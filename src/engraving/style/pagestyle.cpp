@@ -24,18 +24,11 @@
 #include "style.h"
 
 namespace mu::engraving {
-const std::vector<Sid> &page_styles() {
-    static const std::vector<Sid> styles{Sid::PAGE_WIDTH,
-                                         Sid::PAGE_HEIGHT,
-                                         Sid::PAGE_PRINTABLE_WIDTH,
-                                         Sid::PAGE_EVEN_TOP_MARGIN,
-                                         Sid::PAGE_EVEN_BOTTOM_MARGIN,
-                                         Sid::PAGE_EVEN_LEFT_MARGIN,
-                                         Sid::PAGE_ODD_TOP_MARGIN,
-                                         Sid::PAGE_ODD_BOTTOM_MARGIN,
-                                         Sid::PAGE_ODD_LEFT_MARGIN,
-                                         Sid::PAGE_TWOSIDED,
-                                         Sid::SPATIUM};
+const loia::Vec<Sid> &page_styles() {
+    static const loia::Vec<Sid> styles =
+        loia::Vec<Sid>::of(Sid::PAGE_WIDTH, Sid::PAGE_HEIGHT, Sid::PAGE_PRINTABLE_WIDTH, Sid::PAGE_EVEN_TOP_MARGIN,
+                           Sid::PAGE_EVEN_BOTTOM_MARGIN, Sid::PAGE_EVEN_LEFT_MARGIN, Sid::PAGE_ODD_TOP_MARGIN, Sid::PAGE_ODD_BOTTOM_MARGIN,
+                           Sid::PAGE_ODD_LEFT_MARGIN, Sid::PAGE_TWOSIDED, Sid::SPATIUM);
 
     return styles;
 }

@@ -110,7 +110,7 @@ void BeamLayout::layout(Beam *item, const LayoutContext &ctx) {
               [](const ChordRest *a, const ChordRest *b) -> bool { return a->tick() < b->tick(); });
     System *system = item->system();
 
-    std::vector<ChordRest *> crl;
+    loia::Vec<ChordRest *> crl;
 
     size_t n = 0;
     for (ChordRest *cr : item->rendered_elements()) {
@@ -295,7 +295,7 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
                 item->set_up(chord->stem_direction() == DirectionV::UP);
             } else {
                 loia::BTreeSet<BeamBase::NotePosition> note_pos_set(item->note_positions().begin(), item->note_positions().end());
-                std::vector<int> note_lines;
+                loia::Vec<int> note_lines;
                 note_lines.reserve(note_pos_set.size());
                 for (BeamBase::NotePosition pos : note_pos_set) {
                     note_lines.push_back(pos.line);
@@ -320,7 +320,7 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
             item->set_up(item->max_cr_move() > 0);
         }
     } else if (item->rendered_elements().size()) {
-        ldata->visual_staff_idx = item->rendered_elements().at(0)->staff_idx();
+        ldata->visual_staff_idx = item->rendered_elements()[0]->staff_idx();
     }
     item->set_full_cross(is_entirely_moved);
 
@@ -341,7 +341,7 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
     }
 }
 
-void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const std::vector<ChordRest *> &chord_rests, SpannerSegmentType, int frag) {
+void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<ChordRest *> &chord_rests, SpannerSegmentType, int frag) {
 
     BeamTremoloLayout::setup_l_data(item, item->mutldata(), ctx);
     ChordRest *start_cr = nullptr;
@@ -563,8 +563,8 @@ void BeamLayout::break_cross_measure_beams(Measure *measure, LayoutContext &ctx)
             continue;
         }
 
-        std::vector<ChordRest *> m_elements;
-        std::vector<ChordRest *> next_elements;
+        loia::Vec<ChordRest *> m_elements;
+        loia::Vec<ChordRest *> next_elements;
 
         for (ChordRest *beam_cr_value : beam->rendered_elements()) {
             if (beam_cr_value->tick() < next->tick()) {
@@ -616,7 +616,7 @@ void BeamLayout::beam_grace_notes(LayoutContext &ctx, Chord *main_note, bool aft
     ChordRest *a1 = 0; // start of (potential) beam
     Beam *beam = 0;    // current beam
     BeamMode bm = BeamMode::AUTO;
-    std::vector<Chord *> grace_notes = after ? main_note->grace_notes_after() : main_note->grace_notes_before();
+    loia::Vec<Chord *> grace_notes = after ? main_note->grace_notes_after() : main_note->grace_notes_before();
 
     for (ChordRest *cr : grace_notes) {
         bm = Groups::grace_beam_mode(cr);
@@ -917,8 +917,8 @@ void BeamLayout::vertical_adjust_beamed_rests(Rest *rest, Beam *beam, LayoutCont
         Segment *segment = rest->segment();
         staff_idx_t staff_idx = rest->v_staff_idx();
         const Staff *staff = ctx.dom().staff(staff_idx);
-        std::vector<Chord *> chords;
-        std::vector<Rest *> rests;
+        loia::Vec<Chord *> chords;
+        loia::Vec<Rest *> rests;
         collect_chords_and_rest(segment, staff_idx, chords, rests);
         RestLayout::resolve_rest_vs_chord(rests, chords, staff, segment);
         RestLayout::resolve_rest_vs_rest(rests, staff, segment, ctx, /*considerBeams*/ true);
@@ -970,7 +970,7 @@ void BeamLayout::check_cross_pos_and_stem_consistency(Beam *beam, LayoutContext 
     }
 }
 
-void BeamLayout::create_beam_segments(Beam *item, const LayoutContext &ctx, const std::vector<ChordRest *> &chord_rests) {
+void BeamLayout::create_beam_segments(Beam *item, const LayoutContext &ctx, const loia::Vec<ChordRest *> &chord_rests) {
     item->clear_beam_segments();
 
     bool level_has_beam = false;

@@ -1510,7 +1510,7 @@ TEST(AudioInternal, ArticulationProfileJsonKeepsValidFieldsWhenSomeAreMalformed)
     ASSERT_TRUE(engrave::fs::write_file_bytes(path, loia::as_bytes(loia::Span<const char>(partial.data(), partial.size()))));
     const auto profile = resources.repository.load_profile(resource);
     ASSERT_TRUE(profile);
-    EXPECT_EQ(profile->supported_families, (std::vector{ArticulationFamily::STRINGS, ArticulationFamily::UNDEFINED}));
+    EXPECT_EQ(profile->supported_families, loia::Vec<ArticulationFamily>::of(ArticulationFamily::STRINGS, ArticulationFamily::UNDEFINED));
     const auto &pattern = profile->pattern(ArticulationType::STACCATO);
     ASSERT_EQ(pattern.size(), 1u);
     ASSERT_TRUE(pattern.contains(-2));
@@ -1532,7 +1532,7 @@ TEST(AudioInternal, ArticulationProfileSaveWritesSchemaAndReloads) {
     segment.pitch_pattern.pitch_offset_map.emplace(10000, 75);
     segment.expression_pattern.dynamic_offset_map.emplace(2500, -100);
     auto profile = resources.repository.create_new();
-    profile->supported_families = {ArticulationFamily::STRINGS};
+    profile->supported_families = loia::Vec<ArticulationFamily>::of(ArticulationFamily::STRINGS);
     profile->set_pattern(ArticulationType::STACCATO, {{1250, segment}});
     resources.repository.save_profile(path, profile);
 
@@ -1579,7 +1579,7 @@ TEST(AudioInternal, ArticulationProfileSaveWritesSchemaAndReloads) {
 
     const auto reloaded = resources.repository.load_profile(path);
     ASSERT_TRUE(reloaded);
-    EXPECT_EQ(reloaded->supported_families, (std::vector{ArticulationFamily::STRINGS}));
+    EXPECT_EQ(reloaded->supported_families, loia::Vec<ArticulationFamily>::of(ArticulationFamily::STRINGS));
     const auto &pattern = reloaded->pattern(ArticulationType::STACCATO);
     ASSERT_EQ(pattern.size(), 1u);
     ASSERT_TRUE(pattern.contains(1250));

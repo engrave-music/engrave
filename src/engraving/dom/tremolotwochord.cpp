@@ -43,7 +43,7 @@ namespace mu::engraving {
 //   tremoloStyle
 //---------------------------------------------------------
 
-static const ElementStyle tremolo_style{{Sid::TREMOLO_STYLE, Pid::TREMOLO_STYLE}};
+static const ElementStyle tremolo_style = ElementStyle::of(StyledProperty{Sid::TREMOLO_STYLE, Pid::TREMOLO_STYLE});
 
 //---------------------------------------------------------
 //   Tremolo

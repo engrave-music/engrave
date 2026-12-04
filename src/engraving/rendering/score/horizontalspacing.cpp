@@ -70,7 +70,7 @@ double HorizontalSpacing::compute_spacing_for_full_system(System *system, double
     ctx.x_left_barrier = system->left_margin();
     ctx.system_is_full = true;
 
-    std::vector<Measure *> measure_group;
+    loia::Vec<Measure *> measure_group;
     measure_group.reserve(system->measures().size());
 
     for (MeasureBase *mb : system->measures()) {
@@ -123,10 +123,10 @@ double HorizontalSpacing::update_spacing_for_last_added_measure(System *system, 
         last->compute_min_width();
         ctx.x_cur += last->width();
     } else if (!second_to_last || second_to_last->is_h_box() || start_of_continuous_layout_region) {
-        space_measure_group({to_measure(last)}, ctx);
+        space_measure_group(loia::Vec<Measure *>::of(to_measure(last)), ctx);
     } else {
         ctx.start_meas = to_measure(last);
-        space_measure_group({to_measure(second_to_last), to_measure(last)}, ctx);
+        space_measure_group(loia::Vec<Measure *>::of(to_measure(second_to_last), to_measure(last)), ctx);
     }
 
     return ctx.x_cur;
@@ -188,7 +188,7 @@ void HorizontalSpacing::justify_system(System *system, double cur_sys_width, dou
 
     IF_ASSERT_FAILED(rest > 0) { return; }
 
-    std::vector<Spring> springs;
+    loia::Vec<Spring> springs;
 
     for (MeasureBase *mb : system->measures()) {
         if (!mb->is_measure()) {
@@ -217,14 +217,14 @@ void HorizontalSpacing::justify_system(System *system, double cur_sys_width, dou
     }
 }
 
-void HorizontalSpacing::space_measure_group(const std::vector<Measure *> &measure_group, HorizontalSpacingContext &ctx) {
+void HorizontalSpacing::space_measure_group(const loia::Vec<Measure *> &measure_group, HorizontalSpacingContext &ctx) {
     if (measure_group.empty()) {
         return;
     }
 
     measure_group.front()->mutldata()->set_pos_x(ctx.x_cur);
 
-    std::vector<Segment *> seg_list;
+    loia::Vec<Segment *> seg_list;
     seg_list.reserve(2 * measure_group.size());
 
     int start_seg_idx = -1;
@@ -240,7 +240,7 @@ void HorizontalSpacing::space_measure_group(const std::vector<Measure *> &measur
 
     IF_ASSERT_FAILED(!seg_list.empty()) { return; }
 
-    std::vector<SegmentPosition> segment_positions = space_segments(seg_list, start_seg_idx, ctx);
+    loia::Vec<SegmentPosition> segment_positions = space_segments(seg_list, start_seg_idx, ctx);
     move_right_aligned_segments(segment_positions, ctx);
 
     set_positions_and_widths(segment_positions);
@@ -253,9 +253,9 @@ void HorizontalSpacing::space_measure_group(const std::vector<Measure *> &measur
     ctx.x_cur = last_meas->x() + last_meas->width();
 }
 
-std::vector<HorizontalSpacing::SegmentPosition> HorizontalSpacing::space_segments(const std::vector<Segment *> &seg_list, int start_seg_idx,
-                                                                                  HorizontalSpacingContext &ctx) {
-    std::vector<SegmentPosition> placed_segments;
+loia::Vec<HorizontalSpacing::SegmentPosition> HorizontalSpacing::space_segments(const loia::Vec<Segment *> &seg_list, int start_seg_idx,
+                                                                                HorizontalSpacingContext &ctx) {
+    loia::Vec<SegmentPosition> placed_segments;
     placed_segments.reserve(seg_list.size());
 
     for (size_t i = 0; i < seg_list.size(); ++i) {
@@ -324,7 +324,7 @@ bool HorizontalSpacing::ignore_segment_for_spacing(const Segment *segment) {
     return !segment->enabled() || !segment->is_active() || segment->all_elements_invisible();
 }
 
-bool HorizontalSpacing::ignore_all_segments_for_spacing(const std::vector<SegmentPosition> &segment_positions) {
+bool HorizontalSpacing::ignore_all_segments_for_spacing(const loia::Vec<SegmentPosition> &segment_positions) {
     for (const SegmentPosition &seg_pos : segment_positions) {
         if (!seg_pos.ignore_for_spacing) {
             return false;
@@ -334,7 +334,7 @@ bool HorizontalSpacing::ignore_all_segments_for_spacing(const std::vector<Segmen
     return true;
 }
 
-void HorizontalSpacing::space_against_previous_segments(Segment *segment, std::vector<SegmentPosition> &prev_seg_positions,
+void HorizontalSpacing::space_against_previous_segments(Segment *segment, loia::Vec<SegmentPosition> &prev_seg_positions,
                                                         HorizontalSpacingContext &ctx) {
     double x = -DBL_MAX;
     int prev_cr_segments_count = 0;
@@ -475,8 +475,7 @@ void HorizontalSpacing::check_lyrics_against_left_margin(Segment *segment, doubl
     }
 }
 
-void HorizontalSpacing::check_lyrics_against_right_margin(std::vector<SegmentPosition> &seg_positions,
-                                                          const HorizontalSpacingContext &ctx) {
+void HorizontalSpacing::check_lyrics_against_right_margin(loia::Vec<SegmentPosition> &seg_positions, const HorizontalSpacingContext &ctx) {
     const double system_edge = seg_positions.back().x_pos_in_system_coords + seg_positions.back().segment->min_right();
     const MStyle &style = ctx.system->style();
     const bool lyrics_dash_force = style.style_b(Sid::LYRICS_DASH_FORCE);
@@ -595,7 +594,7 @@ double HorizontalSpacing::space_lyrics_against_barlines(Segment *first_seg, Segm
     return w;
 }
 
-void HorizontalSpacing::check_large_time_sig_against_right_margin(std::vector<SegmentPosition> &seg_positions) {
+void HorizontalSpacing::check_large_time_sig_against_right_margin(loia::Vec<SegmentPosition> &seg_positions) {
     SegmentPosition &cautionary_ts_seg_pos = seg_positions.back();
     if (!cautionary_ts_seg_pos.segment->has_time_sig_above_staves()) {
         return;
@@ -610,9 +609,10 @@ void HorizontalSpacing::check_large_time_sig_against_right_margin(std::vector<Se
     }
 
     double x_max = 0.0;
-    for (auto iter = seg_positions.rbegin(); iter != seg_positions.rend(); ++iter) {
-        if (iter->segment->is_type(SegmentType::END_BAR_LINE | SegmentType::KEY_SIG_ANNOUNCE)) {
-            x_max = std::max(x_max, iter->x_pos_in_system_coords + iter->segment->min_right());
+    for (loia::usize i = seg_positions.size(); i-- > 0;) {
+        const SegmentPosition &seg_pos = seg_positions[i];
+        if (seg_pos.segment->is_type(SegmentType::END_BAR_LINE | SegmentType::KEY_SIG_ANNOUNCE)) {
+            x_max = std::max(x_max, seg_pos.x_pos_in_system_coords + seg_pos.segment->min_right());
         }
     }
 
@@ -627,7 +627,7 @@ void HorizontalSpacing::check_large_time_sig_against_right_margin(std::vector<Se
     }
 }
 
-void HorizontalSpacing::move_right_aligned_segments(std::vector<SegmentPosition> &placed_segments, const HorizontalSpacingContext &ctx) {
+void HorizontalSpacing::move_right_aligned_segments(loia::Vec<SegmentPosition> &placed_segments, const HorizontalSpacingContext &ctx) {
     for (size_t i = 0; i < placed_segments.size(); ++i) {
         Segment *segment = placed_segments[i].segment;
         if (!segment->is_right_aligned()) {
@@ -865,7 +865,7 @@ double HorizontalSpacing::min_stem_dist_on_non_adjacent_cross(const Segment *thi
         }
 
         Beam *beam = chord->beam();
-        std::vector<ChordRest *> beam_elements = beam->rendered_elements();
+        loia::Vec<ChordRest *> beam_elements = beam->rendered_elements();
         Chord *prev_chord_on_beam = nullptr;
         for (size_t i = 0; i < beam_elements.size(); ++i) {
             if (beam_elements[i] == chord) {
@@ -1022,7 +1022,7 @@ double HorizontalSpacing::compute_min_measure_width(Measure *m) {
     return min_width;
 }
 
-void HorizontalSpacing::enforce_minimum_measure_widths(const std::vector<Measure *> measure_group) {
+void HorizontalSpacing::enforce_minimum_measure_widths(const loia::Vec<Measure *> measure_group) {
     for (size_t i = 0; i < measure_group.size(); ++i) {
         Measure *measure = measure_group[i];
         if (measure->is_mm_rest()) {
@@ -1042,7 +1042,7 @@ void HorizontalSpacing::enforce_minimum_measure_widths(const std::vector<Measure
 void HorizontalSpacing::stretch_measure_to_target_width(Measure *m, double target_width) {
     IF_ASSERT_FAILED(target_width > m->width()) { return; }
 
-    std::vector<Spring> springs;
+    loia::Vec<Spring> springs;
     for (Segment *rendered = m->rendered_first(); rendered; rendered = rendered->rendered_next()) {
         Segment &s = *rendered;
         if (s.is_chord_rest_type() && s.visible() && s.enabled() && !s.all_elements_invisible()) {
@@ -1058,7 +1058,7 @@ void HorizontalSpacing::stretch_measure_to_target_width(Measure *m, double targe
     m->respace_segments();
 }
 
-void HorizontalSpacing::stretch_segments_to_width(std::vector<Spring> &springs, double width) {
+void HorizontalSpacing::stretch_segments_to_width(loia::Vec<Spring> &springs, double width) {
     if (springs.empty() || muse::real_is_equal_or_less(width, 0.0)) {
         return;
     }
@@ -1067,14 +1067,14 @@ void HorizontalSpacing::stretch_segments_to_width(std::vector<Spring> &springs, 
     double inverse_spring_const = 0.0;
     double force = 0.0;
 
-    //! NOTE springs.cbegin() != springs.cend() because of the emptiness check at the top
-    auto spring = springs.cbegin();
+    //! NOTE springs.begin() != springs.end() because of the emptiness check at the top
+    auto spring = springs.begin();
     do {
         inverse_spring_const += 1 / spring->spring_const;
         width += spring->width;
         force = width / inverse_spring_const;
         ++spring;
-    } while (spring != springs.cend() && !(force < spring->pre_tension));
+    } while (spring != springs.end() && !(force < spring->pre_tension));
 
     for (const Spring &spring2 : springs) {
         if (force > spring2.pre_tension) {
@@ -1084,7 +1084,7 @@ void HorizontalSpacing::stretch_segments_to_width(std::vector<Spring> &springs, 
     }
 }
 
-void HorizontalSpacing::set_positions_and_widths(const std::vector<SegmentPosition> &segment_positions) {
+void HorizontalSpacing::set_positions_and_widths(const loia::Vec<SegmentPosition> &segment_positions) {
     size_t segments_size = segment_positions.size();
     for (size_t i = 0; i < segments_size; ++i) {
         const SegmentPosition &seg_pos = segment_positions[i];
@@ -1751,7 +1751,7 @@ void HorizontalSpacing::compute_hanging_line_width(const Segment *first_seg, con
     const Measure *cr_measure = cr_seg->measure();
     const size_t ntracks = cr_seg->score()->ntracks();
 
-    std::vector<double> tie_lengths;
+    loia::Vec<double> tie_lengths;
 
     for (track_idx_t track = 0; track < ntracks; track++) {
         // Hanging lines only occur at start or end of a measure

@@ -59,9 +59,9 @@ public:
         swing_parameters_.swing_ratio = ratio;
     }
 
-    const std::vector<ChannelActions> &channel_actions() const { return channel_actions_; }
+    const loia::Vec<ChannelActions> &channel_actions() const { return channel_actions_; }
 
-    std::vector<ChannelActions> &channel_actions() { return channel_actions_; }
+    loia::Vec<ChannelActions> &channel_actions() { return channel_actions_; }
 
     const SwingParameters &swing_parameters() const { return swing_parameters_; }
 
@@ -93,7 +93,7 @@ protected:
 
 private:
     String channel_names_[4];
-    std::vector<ChannelActions> channel_actions_;
+    loia::Vec<ChannelActions> channel_actions_;
     SwingParameters swing_parameters_;
     bool set_aeolus_stops_ = false;
     int aeolus_stops_[4]{0, 0, 0, 0};

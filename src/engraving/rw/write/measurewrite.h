@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <vector>
+#include <loia/vec.h>
 
 #include "../xmlwriter.h"
 #include "writecontext.h"
@@ -38,6 +38,6 @@ struct MeasureWrite {
                               bool force_time_sig);
 
 private:
-    static std::vector<Segment *> segments_to_write(const Measure *measure);
+    static loia::Vec<Segment *> segments_to_write(const Measure *measure);
 };
 } // namespace mu::engraving::write

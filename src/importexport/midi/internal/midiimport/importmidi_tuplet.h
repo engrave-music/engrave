@@ -22,9 +22,8 @@
 #ifndef IMPORTMIDI_TUPLET_H
 #define IMPORTMIDI_TUPLET_H
 
-#include <vector>
-
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "importmidi_fraction.h"
 #include "importmidi_timeline.h"
@@ -47,7 +46,7 @@ struct TupletData {
     ReducedFraction on_time;
     ReducedFraction len;
     int tuplet_number;
-    std::vector<engraving::DurationElement *> elements;
+    loia::Vec<engraving::DurationElement *> elements;
 };
 
 struct TupletLimits {
@@ -64,7 +63,7 @@ const TupletLimits &tuplet_limits(int tuplet_number);
 
 void remove_empty_tuplets(MTrack &track);
 
-bool has_non_trivial_chord(const ReducedFraction &chord_on_time, const std::vector<MidiNote> &notes, const ReducedFraction &tuplet_on_time,
+bool has_non_trivial_chord(const ReducedFraction &chord_on_time, const loia::Vec<MidiNote> &notes, const ReducedFraction &tuplet_on_time,
                            const ReducedFraction &tuplet_len);
 
 bool is_tuplet_useless(int voice, const ReducedFraction &on_time, const ReducedFraction &len, const ReducedFraction &max_chord_length,
@@ -76,21 +75,21 @@ MidiEventId remove_tuplet(MidiEventId tuplet_id, MidiTimeline<TupletData> &tuple
 MidiEventId remove_tuplet_if_empty(MidiEventId tuplet_id, MidiTimeline<TupletData> &tuplets, const ReducedFraction &max_chord_length,
                                    MidiTimeline<MidiChord> &chords);
 
-const TupletInfo &tuplet_from_id(int id, const std::vector<TupletInfo> &tuplets);
-TupletInfo &tuplet_from_id(int id, std::vector<TupletInfo> &tuplets);
+const TupletInfo &tuplet_from_id(int id, const loia::Vec<TupletInfo> &tuplets);
+TupletInfo &tuplet_from_id(int id, loia::Vec<TupletInfo> &tuplets);
 
 loia::Pair<ReducedFraction, ReducedFraction> tuplet_interval(const TupletInfo &tuplet, const MidiTimeline<MidiChord> &chords,
                                                              const ReducedFraction &basic_quant);
 
-std::vector<loia::Pair<ReducedFraction, ReducedFraction>>
-find_tuplet_intervals(const std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant);
+loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>
+find_tuplet_intervals(const loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant);
 
-std::vector<TupletData> find_tuplets_in_bar_for_duration(int voice, const ReducedFraction &bar_start_tick,
-                                                         const ReducedFraction &duration_on_time, const ReducedFraction &duration_len,
-                                                         const MidiTimeline<TupletData> &tuplet_events);
+loia::Vec<TupletData> find_tuplets_in_bar_for_duration(int voice, const ReducedFraction &bar_start_tick,
+                                                       const ReducedFraction &duration_on_time, const ReducedFraction &duration_len,
+                                                       const MidiTimeline<TupletData> &tuplet_events);
 
-std::vector<MidiEventId> find_tuplets_for_time_range(int voice, const ReducedFraction &on_time, const ReducedFraction &len,
-                                                     const MidiTimeline<TupletData> &tuplet_events, bool strict_comparison);
+loia::Vec<MidiEventId> find_tuplets_for_time_range(int voice, const ReducedFraction &on_time, const ReducedFraction &len,
+                                                   const MidiTimeline<TupletData> &tuplet_events, bool strict_comparison);
 
 MidiEventId find_tuplet_containing_time(int voice, const ReducedFraction &time, const MidiTimeline<TupletData> &tuplet_events,
                                         bool strict_comparison);

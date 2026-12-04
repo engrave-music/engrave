@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
+#include <loia/vec.h>
+
 #include "dom/authoredoverride.h"
 #include "dom/engravingitem.h"
 #include "dom/masterscore.h"
@@ -39,7 +41,7 @@ void read_child_property(EngravingItem &carrier, Pid pid, const PropertyValue &v
     if (!owner || key.role == AuthoredChildRole::NONE) return;
     auto &table = *authored_override_table(owner);
     if (!table.carrier(key)) table.set_carrier({key, carrier.type(), carrier.master_score()->eid_register()->new_eid(false)});
-    std::vector<AuthoredOverrideEntry> points;
+    loia::Vec<AuthoredOverrideEntry> points;
     if (pid == Pid::SIZE_SPATIUM_DEPENDENT)
         for (const auto &entry : table.entries)
             if (entry.child == key && property_type(entry.pid) == PType::POINT) points.push_back(entry);

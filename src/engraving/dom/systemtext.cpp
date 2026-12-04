@@ -31,10 +31,8 @@ namespace mu::engraving {
 //   systemStyle
 //---------------------------------------------------------
 
-static const ElementStyle system_style{
-    {Sid::SYSTEM_TEXT_PLACEMENT, Pid::PLACEMENT},
-    {Sid::SYSTEM_TEXT_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle system_style = ElementStyle::of(StyledProperty{Sid::SYSTEM_TEXT_PLACEMENT, Pid::PLACEMENT},
+                                                          StyledProperty{Sid::SYSTEM_TEXT_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 //---------------------------------------------------------
 //   SystemText

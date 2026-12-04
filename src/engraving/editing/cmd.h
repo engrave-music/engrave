@@ -20,9 +20,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
-#include <vector>
-
 #include <loia/hash_map.h>
+#include <loia/vec.h>
 
 #include "../dom/engravingobject.h"
 #include "../dom/mscore.h"
@@ -55,7 +54,7 @@ struct ScoreChanges {
 };
 
 bool note_change(EngravingObject *object);
-std::vector<EngravingObject *> compound_objects(EngravingObject *object);
+loia::Vec<EngravingObject *> compound_objects(EngravingObject *object);
 
 //
 //    the following variables are reset on startCmd()
@@ -100,7 +99,7 @@ struct CmdState {
     staff_idx_t end_staff() const { return end_staff_; }
 
     void delete_later(EngravingObject *e);
-    std::vector<EngravingObject *> take_postponed_deletions();
+    loia::Vec<EngravingObject *> take_postponed_deletions();
     void flush_postponed_deletions();
 
     bool locked() const { return locked_; }
@@ -121,7 +120,7 @@ private:
     const MeasureBase *mb_ = nullptr;
     bool one_element_ = true;
     bool one_measure_base_ = true;
-    std::vector<EngravingObject *> postponed_deletions_;
+    loia::Vec<EngravingObject *> postponed_deletions_;
 
     bool locked_ = false;
 };

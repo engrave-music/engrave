@@ -21,10 +21,9 @@
  */
 #pragma once
 
-#include <vector>
-
 #include <loia/btree.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "../../dom/measure.h"
 #include "../../dom/segment.h"
@@ -97,7 +96,7 @@ private:
         double measure_pos = 0.0;
         loia::BTreeMap<EngravingItem *, PointF> element_positions;
         loia::BTreeMap<EngravingItem *, double> element_widths;
-        std::vector<loia::Pair<SharedPart *, RenderedStaveSharingStates>> stave_sharing_states;
+        loia::Vec<loia::Pair<SharedPart *, RenderedStaveSharingStates>> stave_sharing_states;
         bool cur_header = false;
         bool cur_trailer = false;
 
@@ -108,47 +107,47 @@ private:
 
     struct ElementsToLayout {
         System *system;
-        std::vector<Measure *> measures;
-        std::vector<Segment *> segments;
+        loia::Vec<Measure *> measures;
+        loia::Vec<Segment *> segments;
 
-        std::vector<ChordRest *> chord_rests;
-        std::vector<Chord *> chords;
-        std::vector<BarLine *> barlines;
-        std::vector<TimeSig *> time_sig_above_staves;
+        loia::Vec<ChordRest *> chord_rests;
+        loia::Vec<Chord *> chords;
+        loia::Vec<BarLine *> barlines;
+        loia::Vec<TimeSig *> time_sig_above_staves;
 
-        std::vector<MeasureNumber *> measure_numbers;
-        std::vector<MMRestRange *> mmr_ranges;
-        std::vector<EngravingItem *> markers_and_jumps;
+        loia::Vec<MeasureNumber *> measure_numbers;
+        loia::Vec<MMRestRange *> mmr_ranges;
+        loia::Vec<EngravingItem *> markers_and_jumps;
 
-        std::vector<Sticking *> stickings;
-        std::vector<EngravingItem *> fermatas_and_tremolo_bars;
-        std::vector<FiguredBass *> figured_bass;
-        std::vector<Dynamic *> dynamics;
-        std::vector<Expression *> expressions;
-        std::vector<HarpPedalDiagram *> harp_diagrams;
-        std::vector<FretDiagram *> fret_diagrams;
-        std::vector<StaffTextBase *> staff_text;
-        std::vector<InstrumentChange *> instr_changes;
-        std::vector<SystemText *> system_text;
-        std::vector<EngravingItem *> play_tech_capo_string_tun_triplet_feel;
-        std::vector<RehearsalMark *> reh_marks;
-        std::vector<TempoText *> tempo_text;
-        std::vector<Image *> images;
-        std::vector<Parenthesis *> parenthesis;
-        std::vector<Harmony *> harmonies;
-        std::vector<PlayCountText *> play_count_text;
+        loia::Vec<Sticking *> stickings;
+        loia::Vec<EngravingItem *> fermatas_and_tremolo_bars;
+        loia::Vec<FiguredBass *> figured_bass;
+        loia::Vec<Dynamic *> dynamics;
+        loia::Vec<Expression *> expressions;
+        loia::Vec<HarpPedalDiagram *> harp_diagrams;
+        loia::Vec<FretDiagram *> fret_diagrams;
+        loia::Vec<StaffTextBase *> staff_text;
+        loia::Vec<InstrumentChange *> instr_changes;
+        loia::Vec<SystemText *> system_text;
+        loia::Vec<EngravingItem *> play_tech_capo_string_tun_triplet_feel;
+        loia::Vec<RehearsalMark *> reh_marks;
+        loia::Vec<TempoText *> tempo_text;
+        loia::Vec<Image *> images;
+        loia::Vec<Parenthesis *> parenthesis;
+        loia::Vec<Harmony *> harmonies;
+        loia::Vec<PlayCountText *> play_count_text;
 
-        std::vector<Spanner *> slurs;
-        std::vector<Spanner *> trills;
-        std::vector<Spanner *> hairpins;
-        std::vector<Spanner *> ottavas;
-        std::vector<Spanner *> pedal;
-        std::vector<Spanner *> voltas;
-        std::vector<Spanner *> tempo_change_lines;
-        std::vector<Spanner *> partial_lyrics_lines;
-        std::vector<Spanner *> all_other_spanners;
+        loia::Vec<Spanner *> slurs;
+        loia::Vec<Spanner *> trills;
+        loia::Vec<Spanner *> hairpins;
+        loia::Vec<Spanner *> ottavas;
+        loia::Vec<Spanner *> pedal;
+        loia::Vec<Spanner *> voltas;
+        loia::Vec<Spanner *> tempo_change_lines;
+        loia::Vec<Spanner *> partial_lyrics_lines;
+        loia::Vec<Spanner *> all_other_spanners;
 
-        std::vector<GuitarBend *> guitar_bends;
+        loia::Vec<GuitarBend *> guitar_bends;
 
         ElementsToLayout(System *s) : system(s) {}
     };
@@ -158,16 +157,16 @@ private:
 
     static System *get_next_system(LayoutContext &lc);
     static void create_skylines(const ElementsToLayout &elements_to_layout, LayoutContext &ctx);
-    static void process_lines(System *system, LayoutContext &ctx, const std::vector<Spanner *> &lines, bool align = false);
+    static void process_lines(System *system, LayoutContext &ctx, const loia::Vec<Spanner *> &lines, bool align = false);
     static void layout_ties(Chord *ch, System *system, const Fraction &stick, LayoutContext &ctx);
-    static void do_layout_ties(System *system, const std::vector<Segment *> &sl, const Fraction &stick, const Fraction &etick,
+    static void do_layout_ties(System *system, const loia::Vec<Segment *> &sl, const Fraction &stick, const Fraction &etick,
                                LayoutContext &ctx);
     static void do_layout_note_spanners_linear(System *system, LayoutContext &ctx);
     static void layout_note_anchored_spanners(System *system, Chord *chord);
     static void update_cross_beams(System *system, LayoutContext &ctx);
     static bool measure_has_cross_stuff_or_modified_beams(const Measure *measure);
     static void restore_old_system_layout(System *system, LayoutContext &ctx);
-    static void layout_tuplets(const std::vector<ChordRest *> &chord_rests, LayoutContext &ctx);
+    static void layout_tuplets(const loia::Vec<ChordRest *> &chord_rests, LayoutContext &ctx);
 
     static void layout_ties_and_bends(const ElementsToLayout &elements_to_layout, LayoutContext &ctx);
 
@@ -186,7 +185,7 @@ private:
         staff_idx_t lower_staff_idx = muse::nidx;
         double y_staff_diff =
             0.0; // Inside a gap, everything is expressed relative to its upper staff, so we need the y diff between staves
-        std::vector<CenterableItem> items;
+        loia::Vec<CenterableItem> items;
     };
 
     static bool snap_chain_should_be_centered_between_staves(EngravingItem *item, const System *system);
@@ -196,14 +195,14 @@ private:
     static bool element_has_another_stacked_outside(const EngravingItem *element, const Shape &element_shape,
                                                     const SkylineLine &skyline_line);
     static bool shapes_stack_vertically(const Shape &shape1, const Shape &shape2, double min_horizontal_clearance);
-    static void collect_centerable_items(const System *system, std::vector<Gap> &gaps, std::vector<MMRest *> &mm_rests_to_center);
-    static std::vector<std::vector<const CenterableItem *>> group_items_to_center_together(const std::vector<const CenterableItem *> &items,
-                                                                                           double min_horizontal_clearance);
+    static void collect_centerable_items(const System *system, loia::Vec<Gap> &gaps, loia::Vec<MMRest *> &mm_rests_to_center);
+    static loia::Vec<loia::Vec<const CenterableItem *>> group_items_to_center_together(const loia::Vec<const CenterableItem *> &items,
+                                                                                       double min_horizontal_clearance);
     static void center_items_in_gap(const Gap &gap, const System *system, double min_horizontal_clearance);
-    static double gap_converge_distance(const std::vector<const CenterableItem *> &group, double y_staff_diff,
+    static double gap_converge_distance(const loia::Vec<const CenterableItem *> &group, double y_staff_diff,
                                         double min_horizontal_clearance);
     static double convergence_move_for(const CenterableItem *centerable_item, double converge_distance);
-    static void center_item_group(const std::vector<const CenterableItem *> &group, const System *system, const SkylineLine &upper_skyline,
+    static void center_item_group(const loia::Vec<const CenterableItem *> &group, const System *system, const SkylineLine &upper_skyline,
                                   const SkylineLine &lower_skyline, double y_staff_diff, double min_horizontal_clearance);
     static void center_mm_rest_between_staves(MMRest *mm_rest, const System *system);
 
@@ -212,7 +211,7 @@ private:
     static void update_time_sig_above_staves_x_pos(System *system, LayoutContext &ctx);
     static void clear_big_time_sig_not_shown(System *system, LayoutContext &ctx);
 
-    static void layout_sticking(const std::vector<Sticking *> stickings, System *system, LayoutContext &ctx);
+    static void layout_sticking(const loia::Vec<Sticking *> stickings, System *system, LayoutContext &ctx);
 
     static void layout_lyrics(const ElementsToLayout &elements, LayoutContext &ctx);
 
@@ -222,7 +221,7 @@ private:
 
     static void layout_parenthesis_and_big_time_sigs(const ElementsToLayout &elements_to_layout);
 
-    static void layout_harmonies(const std::vector<Harmony *> harmonies, System *system, LayoutContext &ctx);
+    static void layout_harmonies(const loia::Vec<Harmony *> harmonies, System *system, LayoutContext &ctx);
     static void layout_fret_diagrams(const ElementsToLayout &elements, System *system, LayoutContext &ctx);
 
     static void align_rests(const ElementsToLayout &elements_to_layout, LayoutContext &ctx);

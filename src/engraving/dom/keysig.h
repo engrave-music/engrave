@@ -53,7 +53,7 @@ public:
 
     Key concert_key() const { return sig_.concert_key(); }
 
-    const std::vector<CustDef> &custom_key_defs() const { return sig_.custom_key_defs(); }
+    const loia::Vec<CustDef> &custom_key_defs() const { return sig_.custom_key_defs(); }
 
     int deg_in_key(int degree) const { return sig_.deg_in_key(degree); }
 
@@ -110,7 +110,7 @@ public:
     EngravingObject *property_delegate(Pid) const override;
 
     struct LayoutData : public EngravingItem::LayoutData {
-        std::vector<KeySym> key_symbols;
+        loia::Vec<KeySym> key_symbols;
         String jianpu_label; // drawn instead of key_symbols on a Jianpu staff, e.g. "1=C"
     };
     DECLARE_LAYOUTDATA_METHODS(KeySig)

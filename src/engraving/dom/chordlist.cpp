@@ -77,7 +77,7 @@ RenderActionPtr copy_action(const RenderAction &action) {
     throw std::logic_error("unknown chord render action in source snapshot");
 }
 
-void own_actions(std::vector<RenderActionPtr> &actions) {
+void own_actions(loia::Vec<RenderActionPtr> &actions) {
     for (auto &action : actions)
         if (action) action = copy_action(*action);
 }
@@ -346,7 +346,7 @@ void HChord::print() const {
 //   add
 //---------------------------------------------------------
 
-void HChord::add(const std::vector<HDegree> &degree_list) {
+void HChord::add(const loia::Vec<HDegree> &degree_list) {
     // LOGD("HChord::add   ");print();
     // convert degrees to semitones
     static const int degree_table[] = {// 1  2  3  4  5  6   7
@@ -395,7 +395,7 @@ void HChord::add(const std::vector<HDegree> &degree_list) {
 //   readRenderList
 //---------------------------------------------------------
 
-static void read_render_list(String val, std::vector<RenderActionPtr> &render_list, int msc_version) {
+static void read_render_list(String val, loia::Vec<RenderActionPtr> &render_list, int msc_version) {
     render_list.clear();
     loia::Vec<String> sl = val.split(' ', muse::SKIP_EMPTY_PARTS);
     for (const String &s : sl) {
@@ -458,7 +458,7 @@ static void read_render_list(String val, std::vector<RenderActionPtr> &render_li
 //   writeRenderList
 //---------------------------------------------------------
 
-static String render_program(const std::vector<RenderActionPtr> &al) {
+static String render_program(const loia::Vec<RenderActionPtr> &al) {
     String s;
 
     for (const RenderActionPtr &a : al) {
@@ -519,7 +519,7 @@ static String render_program(const std::vector<RenderActionPtr> &al) {
     return s;
 }
 
-static void write_render_list(XmlWriter &xml, const std::vector<RenderActionPtr> &al, loia::StrView name) {
+static void write_render_list(XmlWriter &xml, const loia::Vec<RenderActionPtr> &al, loia::StrView name) {
     xml.tag(name, render_program(al));
 }
 
@@ -640,7 +640,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     size_t i = 0;
     int third_key = 0, seventh_key = 0;
     bool sus_chord = false;
-    std::vector<HDegree> hdl;
+    loia::Vec<HDegree> hdl;
     int key[] = {0, 0, 2, 4, 5, 7, 9, 11, 0, 2, 4, 5, 7, 9, 11};
 
     configure(cl);
@@ -1452,7 +1452,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
 //---------------------------------------------------------
 
 String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text, const String &use_symbols, const String &use_parens,
-                             const std::vector<HDegree> &dl, const ChordList *cl) {
+                             const loia::Vec<HDegree> &dl, const ChordList *cl) {
     String kind = raw_kind;
     String kind_text = raw_kind_text;
     bool syms = (use_symbols == "yes");
@@ -1719,7 +1719,7 @@ double ChordList::position(const loia::Vec<String> &names, bool stack_modifiers,
 //   renderList
 //---------------------------------------------------------
 
-const std::vector<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl, bool stacked) {
+const loia::Vec<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl, bool stacked) {
     // generate anew on each call,
     // in case chord list has changed since last time
     if (!render_list_.empty()) {
@@ -1783,8 +1783,8 @@ const std::vector<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl
         }
         const bool modifier_end = cur_mod.ends_with(n) && mod_idx < final_mod_idx;
 
-        std::vector<RenderActionPtr> rl;
-        std::vector<ChordToken> defined_tokens;
+        loia::Vec<RenderActionPtr> rl;
+        loia::Vec<ChordToken> defined_tokens;
         bool found = false;
         // potential definitions for token
         if (cl) {
@@ -1914,7 +1914,7 @@ const std::vector<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl
             render_list_.emplace_back(new RenderActionMove(0.0, y_adjust));
         }
         if (found) {
-            render_list_.insert(render_list_.end(), rl.begin(), rl.end());
+            render_list_.append_range(rl.as_span());
         } else {
             // no definition for token, so render as literal
             render_list_.emplace_back(new RenderActionSet(tok.names.front()));
@@ -2232,10 +2232,10 @@ void ChordList::read(XmlReader &e, int msc_version) {
 //---------------------------------------------------------
 
 void ChordList::write(XmlWriter &xml) const {
-    using SymbolBucket = std::vector<const ChordSymbol *>;
+    using SymbolBucket = loia::Vec<const ChordSymbol *>;
     auto *budget = active_write_budget;
     if (budget && !budget->charge(static_cast<uint64_t>(fonts.size()) * sizeof(SymbolBucket))) throw WriteBudgetStop{};
-    std::vector<SymbolBucket> symbols_by_font(fonts.size());
+    loia::Vec<SymbolBucket> symbols_by_font(fonts.size());
     for (const auto &[name, symbol] : symbols_) {
         if (budget && !budget->charge(2 * sizeof(const ChordSymbol *))) throw WriteBudgetStop{};
         const auto font_idx = static_cast<std::size_t>(symbol.font_idx);
@@ -2399,7 +2399,7 @@ bool legacy_chord_action(const RenderAction &action) {
     return false;
 }
 
-bool legacy_chord_actions(const std::vector<RenderActionPtr> &actions) {
+bool legacy_chord_actions(const loia::Vec<RenderActionPtr> &actions) {
     for (const RenderActionPtr &action : actions) {
         poll_write_budget();
         if (!legacy_chord_action(*action)) return false;

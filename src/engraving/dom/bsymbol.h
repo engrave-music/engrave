@@ -22,9 +22,8 @@
 
 #pragma once
 
-#include <vector>
-
 #include <loia/fn.h>
+#include <loia/vec.h>
 
 #include "engravingitem.h"
 
@@ -52,7 +51,7 @@ public:
 
     void set_align(Align a) { align_ = a; }
 
-    const std::vector<EngravingItem *> &leafs() const { return leafs_; }
+    const loia::Vec<EngravingItem *> &leafs() const { return leafs_; }
 
     PointF page_pos() const override;
     PointF canvas_pos() const override;
@@ -64,7 +63,7 @@ protected:
 
 private:
 
-    std::vector<EngravingItem *> leafs_;
+    loia::Vec<EngravingItem *> leafs_;
     Align align_ = {AlignH::LEFT, AlignV::BASELINE};
 };
 } // namespace mu::engraving

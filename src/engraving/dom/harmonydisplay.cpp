@@ -12,7 +12,7 @@ using Kind = Action::Kind;
 struct DisplayBuilder {
     const Harmony &harmony;
     Key source_key;
-    std::vector<Action> actions;
+    loia::Vec<Action> actions;
     int tpc = Tpc::TPC_INVALID;
     NoteSpellingType spelling = NoteSpellingType::STANDARD;
     NoteCaseType note_case = NoteCaseType::AUTO;
@@ -74,7 +74,7 @@ struct DisplayBuilder {
         }
     }
 
-    void render(const std::vector<RenderActionPtr> &commands, int pitch, NoteSpellingType note_spelling = NoteSpellingType::STANDARD,
+    void render(const loia::Vec<RenderActionPtr> &commands, int pitch, NoteSpellingType note_spelling = NoteSpellingType::STANDARD,
                 NoteCaseType note_case_value = NoteCaseType::AUTO, double mag = 1.0) {
         tpc = pitch;
         spelling = note_spelling;
@@ -109,7 +109,8 @@ struct DisplayBuilder {
             const bool is69 = name.contains("69") || name.contains("6,9") || name.contains("6/9");
             const bool modifier_stack = stacked && info->parsed_chord() && info->parsed_chord()->modifier_list().size() > 1;
             if (modifier_stack || is69)
-                render({std::make_shared<RenderActionMove>(0.05, 0.0)}, bass, spelling, bass_case, harmony.bass_scale());
+                render(loia::Vec<RenderActionPtr>::of(std::make_shared<RenderActionMove>(0.05, 0.0)), bass, spelling, bass_case,
+                       harmony.bass_scale());
             render(commands, bass, spelling, bass_case, harmony.bass_scale());
         }
     }
@@ -143,22 +144,23 @@ struct DisplayBuilder {
 };
 } // namespace
 
-String Harmony::display_name(std::vector<std::vector<DisplayAction>> *output) const {
+String Harmony::display_name(loia::Vec<loia::Vec<DisplayAction>> *output) const {
     const Staff *source_staff = staff();
     return harmony_display_name(*this, source_staff ? source_staff->key(tick()) : Key::INVALID, output);
 }
 
-String mu::engraving::harmony_display_name(const Harmony &harmony, Key source_key,
-                                           std::vector<std::vector<Harmony::DisplayAction>> *output) {
+String mu::engraving::harmony_display_name(const Harmony &harmony, Key source_key, loia::Vec<loia::Vec<Harmony::DisplayAction>> *output) {
     using DisplayAction = Harmony::DisplayAction;
     const auto chords = harmony.chords();
-    std::vector<std::vector<DisplayAction>> groups;
+    loia::Vec<loia::Vec<DisplayAction>> groups;
     if (harmony.harmony_type() == HarmonyType::ROMAN) {
-        if (!chords.empty()) groups.push_back({{DisplayAction::Kind::TEXT, {}, chords.front()->text_name(), 0, 1.0, true}});
+        if (!chords.empty())
+            groups.push_back(
+                loia::Vec<DisplayAction>::of(DisplayAction{DisplayAction::Kind::TEXT, {}, chords.front()->text_name(), 0, 1.0, true}));
     } else {
-        for (auto i = chords.rbegin(); i != chords.rend(); ++i) {
+        for (loia::usize i = chords.size(); i-- > 0;) {
             DisplayBuilder builder{harmony, source_key};
-            builder.chord(*i);
+            builder.chord(chords[i]);
             groups.push_back(std::move(builder.actions));
         }
     }

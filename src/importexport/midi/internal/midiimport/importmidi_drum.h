@@ -22,9 +22,8 @@
 #ifndef IMPORTMIDI_DRUM_H
 #define IMPORTMIDI_DRUM_H
 
-#include <vector>
-
 #include <loia/btree.h>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct TimeSigMap;
@@ -36,7 +35,7 @@ struct MTrack;
 namespace MidiDrum {
 void split_drum_voices(loia::BTreeMultiMap<int, MTrack> &tracks);
 void split_drum_tracks(loia::BTreeMultiMap<int, MTrack> &tracks);
-void set_staff_bracket_for_drums(std::vector<MTrack> &tracks);
+void set_staff_bracket_for_drums(loia::Vec<MTrack> &tracks);
 } // namespace MidiDrum
 } // namespace mu::iex::midi
 

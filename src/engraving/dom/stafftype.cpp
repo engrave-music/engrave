@@ -62,8 +62,8 @@ constexpr double tab_default_dur_yoffs = -1.0;
 
 Color StaffType::s_default_color = Color::black;
 
-std::vector<TablatureFretFont> StaffType::fret_fonts_ = {};
-std::vector<TablatureDurationFont> StaffType::duration_fonts_ = {};
+loia::Vec<TablatureFretFont> StaffType::fret_fonts_ = {};
+loia::Vec<TablatureDurationFont> StaffType::duration_fonts_ = {};
 
 //---------------------------------------------------------
 //   StaffType
@@ -765,24 +765,21 @@ void StaffType::init_tab_fonts() {
     // keep displayName strings and the order/count of these presets unchanged:
     // saved scores reference a preset by displayName (<460) or by
     // positional index (>=460)
-    fret_fonts_ = {
-        make_fret_font_preset("FreeSans", "MuseScore Tab Sans"),
-        make_fret_font_preset("FreeSerif", "MuseScore Tab Serif"),
+    fret_fonts_ = loia::Vec<TablatureFretFont>::of(
+        make_fret_font_preset("FreeSans", "MuseScore Tab Sans"), make_fret_font_preset("FreeSerif", "MuseScore Tab Serif"),
         make_muse_score_fret_font_preset("MuseScoreTabRenaiss", "MuseScore Tab Renaiss"),
         make_muse_score_fret_font_preset("MuseScoreTabPhalese", "MuseScore Phalèse"),
         make_muse_score_fret_font_preset("MuseScoreTabBonneuilDeVisee", "MuseScore Bonneuil-de Visée"),
         make_muse_score_fret_font_preset("MuseScoreTabBonneuilGaultier", "MuseScore Bonneuil-Gaultier"),
         make_muse_score_fret_font_preset("MuseScoreTabDowland", "MuseScore Dowland"),
-        make_muse_score_fret_font_preset("MuseScoreTabLuteDidactic", "MuseScore Lute Didactic"),
-    };
+        make_muse_score_fret_font_preset("MuseScoreTabLuteDidactic", "MuseScore Lute Didactic"));
 
-    duration_fonts_ = {
+    duration_fonts_ = loia::Vec<TablatureDurationFont>::of(
         make_duration_font_preset("MuseScoreTabModern", "MuseScore Tab Modern", 0.5_sp, 3.0_sp, 0.1_sp, DurationType::V_QUARTER),
         make_duration_font_preset("MuseScoreTabItalian", "MuseScore Tab Italian", 0.15_sp, 1.75_sp, 0.15_sp, DurationType::V_WHOLE),
         make_duration_font_preset("MuseScoreTabFrench", "MuseScore Tab French", 0.30_sp, 3.125_sp, 0.21_sp, DurationType::V_QUARTER),
         make_duration_font_preset("MuseScoreTabFrenchBaroqueHeadless", "MuseScore French Baroque (headless)"),
-        make_duration_font_preset("MuseScoreTabFrenchBaroque", "MuseScore French Baroque"),
-    };
+        make_duration_font_preset("MuseScoreTabFrenchBaroque", "MuseScore French Baroque"));
 }
 
 //---------------------------------------------------------
@@ -792,8 +789,8 @@ void StaffType::init_tab_fonts() {
 //    the index of a name in the list can be used to retrieve the font data with fontData()
 //---------------------------------------------------------
 
-std::vector<String> StaffType::tab_font_names(bool b_duration) {
-    std::vector<String> names;
+loia::Vec<String> StaffType::tab_font_names(bool b_duration) {
+    loia::Vec<String> names;
     if (b_duration) {
         names.reserve(duration_fonts_.size());
         for (const TablatureDurationFont &f : duration_fonts_) {
@@ -818,13 +815,13 @@ std::vector<String> StaffType::tab_font_names(bool b_duration) {
 bool StaffType::tab_font_data(bool b_duration, size_t n_idx, double &p_size, double &p_y_off) {
     if (b_duration) {
         if (n_idx < duration_fonts_.size()) {
-            TablatureDurationFont f = duration_fonts_.at(n_idx);
+            TablatureDurationFont f = duration_fonts_[n_idx];
             p_size = f.def_size;
             p_y_off = f.def_y_offset;
             return true;
         }
     } else {
-        TablatureFretFont f = n_idx < fret_fonts_.size() ? fret_fonts_.at(n_idx) : TablatureFretFont();
+        TablatureFretFont f = n_idx < fret_fonts_.size() ? fret_fonts_[n_idx] : TablatureFretFont();
         p_size = f.def_size;
         p_y_off = f.def_y_offset;
         return true;
@@ -892,7 +889,7 @@ const StaffType *StaffType::get_default_preset(StaffGroup grp) {
 //   initStaffTypes
 //---------------------------------------------------------
 
-std::vector<StaffType> StaffType::presets_;
+loia::Vec<StaffType> StaffType::presets_;
 
 /* *INDENT-OFF* */
 void StaffType::init_staff_types(const Color &default_color) {
@@ -900,7 +897,7 @@ void StaffType::init_staff_types(const Color &default_color) {
     init_tab_fonts(); // set up TAB font presets, before initStaffTypes()
 
     // keep in sync with enum class StaffTypes
-    presets_ = {
+    presets_ = loia::Vec<StaffType>::of(
         //                       group,              staff type,                    lin stpOff  dist clef   bars stmless time  key    ledger invis     color
         StaffType(StaffGroup::STANDARD, StaffTypes::STANDARD, 5, 0, 1, true, true, false, true, true, true, false, default_color),
         StaffType(StaffGroup::PERCUSSION, StaffTypes::PERC_1LINE, 1, 0, 1, true, true, false, true, false, true, false, default_color),
@@ -976,8 +973,7 @@ void StaffType::init_staff_types(const Color &default_color) {
                   "MuseScore Tab Modern", false, true, "MuseScore Tab Sans", TablatureSymbolRepeat::NEVER, false, TablatureMinimStyle::NONE,
                   true, false, true, false, false, false, true, false),
 
-        StaffType(StaffGroup::JIANPU, StaffTypes::JIANPU, 0, 0, 1, true, true, false, true, true, true, false, default_color),
-    };
+        StaffType(StaffGroup::JIANPU, StaffTypes::JIANPU, 0, 0, 1, true, true, false, true, true, true, false, default_color));
 }
 
 /* *INDENT-ON* */

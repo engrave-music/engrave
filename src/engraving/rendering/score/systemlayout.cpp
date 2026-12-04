@@ -232,7 +232,7 @@ System *SystemLayout::collect_system(LayoutContext &ctx) {
             break_measure = ctx.mut_state().cur_measure();
             system->remove_last_measure();
             ctx.mut_state().cur_measure()->set_system(old_system);
-            std::vector<const MeasureBase *> evicted{ctx.state().cur_measure()};
+            loia::Vec<const MeasureBase *> evicted = loia::Vec<const MeasureBase *>::of(ctx.state().cur_measure());
             while (ctx.state().prev_measure() && ctx.state().prev_measure()->no_break() && system->measures().size() > 1) {
                 ctx.mut_state().set_tick(ctx.state().tick() - ctx.state().cur_measure()->ticks());
                 if (ctx.state().cur_measure()->is_measure()) {
@@ -614,7 +614,7 @@ static StaffHideMode compute_hide_mode(const System *system, const Staff *staff,
 }
 
 static bool compute_show_sys_staff(const System *system, const Staff *staff, const staff_idx_t staff_idx, const Fraction &stick,
-                                   const std::vector<Spanner *> &spanners, const StaffHideMode hide_mode) {
+                                   const loia::Vec<Spanner *> &spanners, const StaffHideMode hide_mode) {
     if (hide_mode == StaffHideMode::ALWAYS_SHOW) {
         return true;
     }
@@ -901,7 +901,7 @@ void SystemLayout::clear_big_time_sig_not_shown(System *system, LayoutContext &c
     }
 }
 
-void SystemLayout::layout_sticking(const std::vector<Sticking *> stickings, System *system, LayoutContext &ctx) {
+void SystemLayout::layout_sticking(const loia::Vec<Sticking *> stickings, System *system, LayoutContext &ctx) {
     if (stickings.empty()) {
         return;
     }
@@ -910,7 +910,11 @@ void SystemLayout::layout_sticking(const std::vector<Sticking *> stickings, Syst
         TLayout::layout_item(sticking, ctx);
     }
 
-    std::vector<EngravingItem *> sticking_items(stickings.begin(), stickings.end());
+    loia::Vec<EngravingItem *> sticking_items;
+    sticking_items.reserve(stickings.size());
+    for (Sticking *sticking : stickings) {
+        sticking_items.push_back(sticking);
+    }
     AlignmentLayout::align_items_for_system(sticking_items, system);
 }
 
@@ -959,7 +963,7 @@ void SystemLayout::layout_voltas(const ElementsToLayout &elements_to_layout, Lay
             continue;
         }
 
-        std::vector<EngravingItem *> voltas_to_align;
+        loia::Vec<EngravingItem *> voltas_to_align;
         voltas_to_align.push_back(volta1->back_segment());
 
         for (size_t j = i + 1; j < elements_to_layout.voltas.size(); ++j) {
@@ -982,7 +986,7 @@ void SystemLayout::layout_voltas(const ElementsToLayout &elements_to_layout, Lay
 void SystemLayout::layout_dynamic_expression_and_hairpins(const ElementsToLayout &elements_to_layout, LayoutContext &ctx) {
     System *system = elements_to_layout.system;
 
-    std::vector<EngravingItem *> dynamics_expr_and_hairpins_to_align;
+    loia::Vec<EngravingItem *> dynamics_expr_and_hairpins_to_align;
 
     for (Dynamic *dynamic : elements_to_layout.dynamics) {
         TLayout::layout_item(dynamic, ctx);
@@ -1048,7 +1052,7 @@ static void autoplace_harmony(EngravingItem *harmony) {
     Autoplace::autoplace_segment_element(harmony, harmony->mutldata());
 }
 
-void SystemLayout::layout_harmonies(const std::vector<Harmony *> harmonies, System *system, LayoutContext &ctx) {
+void SystemLayout::layout_harmonies(const loia::Vec<Harmony *> harmonies, System *system, LayoutContext &ctx) {
     if (!ctx.conf().style_b(Sid::VERTICALLY_ALIGN_CHORD_SYMBOLS)) {
         for (Harmony *harmony : harmonies) {
             autoplace_harmony(harmony);
@@ -1058,8 +1062,8 @@ void SystemLayout::layout_harmonies(const std::vector<Harmony *> harmonies, Syst
 
     // Only vertically align one chord symbol per tick & staff
     loia::BTreeSet<loia::Pair<Fraction, staff_idx_t>> harmony_positions;
-    std::vector<EngravingItem *> harmony_items_align;
-    std::vector<EngravingItem *> harmony_items_no_align;
+    loia::Vec<EngravingItem *> harmony_items_align;
+    loia::Vec<EngravingItem *> harmony_items_no_align;
 
     for (Harmony *h : harmonies) {
         if (harmony_positions.contains(loia::Pair{h->tick(), h->staff_idx()})) {
@@ -1104,9 +1108,9 @@ void SystemLayout::layout_fret_diagrams(const ElementsToLayout &elements, System
 
     // Only vertically align one fd per tick & staff
     loia::BTreeSet<loia::Pair<Fraction, staff_idx_t>> fret_harmony_positions;
-    std::vector<EngravingItem *> fret_items_align;
-    std::vector<EngravingItem *> fret_or_harmony_items_no_align;
-    std::vector<Harmony *> harmony_items_align(elements.harmonies.begin(), elements.harmonies.end());
+    loia::Vec<EngravingItem *> fret_items_align;
+    loia::Vec<EngravingItem *> fret_or_harmony_items_no_align;
+    loia::Vec<Harmony *> harmony_items_align = elements.harmonies;
 
     for (FretDiagram *fd : elements.fret_diagrams) {
         if (fret_harmony_positions.contains(loia::Pair{fd->tick(), fd->staff_idx()})) {
@@ -1190,7 +1194,7 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
         collect_elements_to_layout(measure, elements_to_layout, ctx);
     }
 
-    const std::vector<Segment *> &sl = elements_to_layout.segments;
+    const loia::Vec<Segment *> &sl = elements_to_layout.segments;
     if (sl.empty()) {
         return;
     }
@@ -1352,7 +1356,7 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
         TLayout::layout_item(rm, ctx);
     }
 
-    std::vector<EngravingItem *> tempo_elements_to_align;
+    loia::Vec<EngravingItem *> tempo_elements_to_align;
     for (TempoText *tt : elements_to_layout.tempo_text) {
         TLayout::layout_item(tt, ctx);
         tempo_elements_to_align.push_back(tt);
@@ -1694,7 +1698,7 @@ void SystemLayout::create_skylines(const ElementsToLayout &elements_to_layout, L
     }
 }
 
-void SystemLayout::do_layout_ties(System *system, const std::vector<Segment *> &sl, const Fraction &stick,
+void SystemLayout::do_layout_ties(System *system, const loia::Vec<Segment *> &sl, const Fraction &stick,
                                   [[maybe_unused]] const Fraction &etick, LayoutContext &ctx) {
 
     for (Segment *s : sl) {
@@ -1711,10 +1715,10 @@ void SystemLayout::do_layout_ties(System *system, const std::vector<Segment *> &
     }
 }
 
-void SystemLayout::layout_tuplets(const std::vector<ChordRest *> &chord_rests, LayoutContext &ctx) {
+void SystemLayout::layout_tuplets(const loia::Vec<ChordRest *> &chord_rests, LayoutContext &ctx) {
     loia::HashSet<Tuplet *> laidout_tuplets;
-    for (auto rev_iter = chord_rests.rbegin(); rev_iter != chord_rests.rend(); ++rev_iter) {
-        ChordRest *cr = *rev_iter;
+    for (loia::usize i = chord_rests.size(); i-- > 0;) {
+        ChordRest *cr = chord_rests[i];
         Tuplet *tuplet = cr->top_tuplet();
 
         if (!tuplet || muse::contains(laidout_tuplets, tuplet)) {
@@ -1786,8 +1790,8 @@ void SystemLayout::do_layout_note_spanners_linear(System *system, LayoutContext 
     }
 }
 
-void SystemLayout::process_lines(System *system, LayoutContext &ctx, const std::vector<Spanner *> &lines, bool align) {
-    std::vector<SpannerSegment *> segments;
+void SystemLayout::process_lines(System *system, LayoutContext &ctx, const loia::Vec<Spanner *> &lines, bool align) {
+    loia::Vec<SpannerSegment *> segments;
     for (Spanner *sp : lines) {
         SpannerSegment *ss = TLayout::layout_system(sp, system, ctx); // create/layout spanner segment for this system
         if (ss->autoplace()) {
@@ -1798,8 +1802,8 @@ void SystemLayout::process_lines(System *system, LayoutContext &ctx, const std::
     if (align && segments.size() > 1) {
         const size_t nstaves = system->staves().size();
         const double default_y = segments[0]->ldata()->pos().y();
-        std::vector<double> y_above(nstaves, -DBL_MAX);
-        std::vector<double> y_below(nstaves, -DBL_MAX);
+        loia::Vec<double> y_above = loia::Vec<double>::filled(nstaves, -DBL_MAX);
+        loia::Vec<double> y_below = loia::Vec<double>::filled(nstaves, -DBL_MAX);
 
         for (SpannerSegment *ss : segments) {
             if (ss->visible()) {
@@ -1873,8 +1877,8 @@ void SystemLayout::layout_ties(Chord *ch, System *system, const Fraction &stick,
     if (!staff->show()) {
         return;
     }
-    std::vector<TieSegment *> stacked_forward_ties;
-    std::vector<TieSegment *> stacked_backward_ties;
+    loia::Vec<TieSegment *> stacked_forward_ties;
+    loia::Vec<TieSegment *> stacked_backward_ties;
     for (Note *note : ch->notes()) {
         Tie *t = note->tie_for();
         if (t && !t->is_laissez_vib()) {
@@ -2030,7 +2034,7 @@ void SystemLayout::layout_system(System *system, LayoutContext &ctx, double lead
     size_t nstaves = system->staves().size();
 
     for (size_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
-        SysStaff *s = system->staves().at(staff_idx);
+        SysStaff *s = system->staves()[staff_idx];
         const Staff *staff = ctx.dom().staff(staff_idx);
         if (!staff->layout_show() || !s->show()) {
             s->setbbox(RectF());
@@ -2086,11 +2090,11 @@ void SystemLayout::layout2(System *system, LayoutContext &ctx) {
     }
 
     system->set_pos(0.0, 0.0);
-    std::vector<loia::Pair<size_t, SysStaff *>> visible_staves;
+    loia::Vec<loia::Pair<size_t, SysStaff *>> visible_staves;
 
     for (size_t i = 0; i < system->staves().size(); ++i) {
         const Staff *s = ctx.dom().staff(i);
-        SysStaff *ss = system->staves().at(i);
+        SysStaff *ss = system->staves()[i];
         if (s->layout_show() && ss->show()) {
             visible_staves.push_back({i, ss});
         } else {
@@ -2467,8 +2471,8 @@ void SystemLayout::update_skyline_for_element(EngravingItem *element, const Syst
 }
 
 void SystemLayout::center_elements_between_staves(const System *system) {
-    std::vector<Gap> gaps;                    // populated by collectCenterableItems
-    std::vector<MMRest *> mm_rests_to_center; // populated by collectCenterableItems
+    loia::Vec<Gap> gaps;                    // populated by collectCenterableItems
+    loia::Vec<MMRest *> mm_rests_to_center; // populated by collectCenterableItems
 
     collect_centerable_items(system, gaps, mm_rests_to_center);
 
@@ -2500,7 +2504,7 @@ static Shape shape_relative_to_staff(const EngravingItem *item, double system_x)
     return item->ldata()->shape().translated(PointF(x, y));
 }
 
-void SystemLayout::collect_centerable_items(const System *system, std::vector<Gap> &gaps, std::vector<MMRest *> &mm_rests_to_center) {
+void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap> &gaps, loia::Vec<MMRest *> &mm_rests_to_center) {
     const size_t n_staves = system->staves().size();
     if (n_staves < 2) {
         return;
@@ -2511,7 +2515,7 @@ void SystemLayout::collect_centerable_items(const System *system, std::vector<Ga
         size_t for_items_above = muse::nidx;
     };
 
-    std::vector<GapsOfStaff> gaps_of_staff(n_staves);
+    loia::Vec<GapsOfStaff> gaps_of_staff(n_staves);
     gaps.reserve(n_staves - 1);
 
     staff_idx_t upper_staff_idx = system->first_visible_staff();
@@ -2816,7 +2820,7 @@ void SystemLayout::center_items_in_gap(const Gap &gap, const System *system, dou
         const SkylineLine upper_skyline = skyline_facing_gap(system, gap.upper_staff_idx, true, 0.0, movable_items);
         const SkylineLine lower_skyline = skyline_facing_gap(system, gap.lower_staff_idx, false, gap.y_staff_diff, movable_items);
 
-        std::vector<const CenterableItem *> items_to_center;
+        loia::Vec<const CenterableItem *> items_to_center;
         bool can_center_group = true;
         for (const CenterableItem &gap_item : gap.items) {
             const EngravingItem *item = gap_item.item;
@@ -2852,21 +2856,21 @@ void SystemLayout::center_items_in_gap(const Gap &gap, const System *system, dou
             continue;
         }
 
-        for (const std::vector<const CenterableItem *> &group : group_items_to_center_together(items_to_center, min_horizontal_clearance)) {
+        for (const loia::Vec<const CenterableItem *> &group : group_items_to_center_together(items_to_center, min_horizontal_clearance)) {
             center_item_group(group, system, upper_skyline, lower_skyline, gap.y_staff_diff, min_horizontal_clearance);
         }
         return;
     }
 }
 
-std::vector<std::vector<const SystemLayout::CenterableItem *>>
-SystemLayout::group_items_to_center_together(const std::vector<const CenterableItem *> &items, double min_horizontal_clearance) {
+loia::Vec<loia::Vec<const SystemLayout::CenterableItem *>>
+SystemLayout::group_items_to_center_together(const loia::Vec<const CenterableItem *> &items, double min_horizontal_clearance) {
     /* We center lyrics as a single block so that the verses will not lose their alignment (separating the ones
      * below the upper staff from the ones above the lower staff if they don't overlap). Other centerable items
      * join the group if they overlap horizontally, or if they are snapped to each other, so that they will
      * preserve their relative positions. */
     const size_t n_items = items.size();
-    std::vector<size_t> group_ids(n_items, muse::nidx);
+    loia::Vec<size_t> group_ids = loia::Vec<size_t>::filled(n_items, muse::nidx);
     size_t n_group_ids = 0;
 
     for (size_t i = 0; i < n_items; ++i) {
@@ -2897,8 +2901,8 @@ SystemLayout::group_items_to_center_together(const std::vector<const CenterableI
         }
     }
 
-    std::vector<size_t> group_id_to_index(n_group_ids, muse::nidx);
-    std::vector<std::vector<const CenterableItem *>> groups;
+    loia::Vec<size_t> group_id_to_index = loia::Vec<size_t>::filled(n_group_ids, muse::nidx);
+    loia::Vec<loia::Vec<const CenterableItem *>> groups;
 
     for (size_t i = 0; i < n_items; ++i) {
         size_t &index = group_id_to_index[group_ids[i]];
@@ -2917,7 +2921,7 @@ double SystemLayout::convergence_move_for(const CenterableItem *centerable_item,
     return centerable_item->on_upper_gap_staff ? 0.0 : -converge_distance;
 }
 
-double SystemLayout::gap_converge_distance(const std::vector<const CenterableItem *> &group, double y_staff_diff,
+double SystemLayout::gap_converge_distance(const loia::Vec<const CenterableItem *> &group, double y_staff_diff,
                                            double min_horizontal_clearance) {
     /* A group that has items below the upper staff and above the lower one, spreads over the whole gap and
      * has no space left to center the items, so we bring the items together into the middle of the gap. This
@@ -2964,9 +2968,8 @@ double SystemLayout::gap_converge_distance(const std::vector<const CenterableIte
     return slack == DBL_MAX ? 0.0 : std::max(slack, 0.0);
 }
 
-void SystemLayout::center_item_group(const std::vector<const CenterableItem *> &group, const System *system,
-                                     const SkylineLine &upper_skyline, const SkylineLine &lower_skyline, double y_staff_diff,
-                                     double min_horizontal_clearance) {
+void SystemLayout::center_item_group(const loia::Vec<const CenterableItem *> &group, const System *system, const SkylineLine &upper_skyline,
+                                     const SkylineLine &lower_skyline, double y_staff_diff, double min_horizontal_clearance) {
     // The least space each half has on either side
     double upper_half_space_above = DBL_MAX;
     double upper_half_space_below = DBL_MAX;

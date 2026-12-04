@@ -25,6 +25,7 @@
 #include <loia/array.h>
 #include <loia/optional.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "beambase.h"
 #include "engravingitem.h"
@@ -75,16 +76,16 @@ public:
     Staff *visual_staff() const;
     double visual_spatium() const;
 
-    const std::vector<ChordRest *> &elements() const { return elements_; }
+    const loia::Vec<ChordRest *> &elements() const { return elements_; }
 
-    std::vector<ChordRest *> &elements() { return elements_; }
+    loia::Vec<ChordRest *> &elements() { return elements_; }
 
     void clear() { elements_.clear(); }
 
     bool empty() const { return elements_.empty(); }
 
-    const std::vector<ChordRest *> &rendered_elements() const;
-    std::vector<ChordRest *> &rendered_elements();
+    const loia::Vec<ChordRest *> &rendered_elements() const;
+    loia::Vec<ChordRest *> &rendered_elements();
     void add_rendered(ChordRest *cr);
     void remove_rendered(ChordRest *cr);
 
@@ -96,7 +97,7 @@ public:
     void move(const PointF &) override;
 
     void set_direction(DirectionV d) override;
-    std::vector<ChordRest *> source_elements() const;
+    loia::Vec<ChordRest *> source_elements() const;
     loia::Pair<int, int> source_staff_move_bounds() const;
     static bool can_continue_across_measure(const ChordRest *prev, const ChordRest *next);
 
@@ -168,20 +169,20 @@ public:
 
     bool has_all_rests();
 
-    const std::vector<TremAnchor> &trem_anchors() const { return trem_anchors_; }
+    const loia::Vec<TremAnchor> &trem_anchors() const { return trem_anchors_; }
 
-    std::vector<TremAnchor> &trem_anchors() { return trem_anchors_; }
+    loia::Vec<TremAnchor> &trem_anchors() { return trem_anchors_; }
 
-    const std::vector<BeamFragment *> &beam_fragments() const { return ldata()->fragments; }
+    const loia::Vec<BeamFragment *> &beam_fragments() const { return ldata()->fragments; }
 
-    std::vector<BeamFragment *> &beam_fragments() { return mutldata()->fragments; }
+    loia::Vec<BeamFragment *> &beam_fragments() { return mutldata()->fragments; }
 
     void add_beam_fragment(BeamFragment *f) { mutldata()->fragments.push_back(f); }
 
     struct LayoutData : BeamBase::LayoutData {
         ~LayoutData();
-        std::vector<BeamFragment *> fragments;
-        loia::Optional<std::vector<ChordRest *>> members;
+        loia::Vec<BeamFragment *> fragments;
+        loia::Optional<loia::Vec<ChordRest *>> members;
         loia::Optional<staff_idx_t> visual_staff_idx;
     };
     DECLARE_LAYOUTDATA_METHODS(Beam)
@@ -196,9 +197,9 @@ public:
 
     void set_is_beside_tab_staff(bool val) { is_beside_tab_staff_ = val; }
 
-    const std::vector<NotePosition> &note_positions() const { return note_positions_; }
+    const loia::Vec<NotePosition> &note_positions() const { return note_positions_; }
 
-    std::vector<NotePosition> &note_positions() { return note_positions_; }
+    loia::Vec<NotePosition> &note_positions() { return note_positions_; }
 
     const Chord *find_chord_with_custom_stem_direction() const;
 
@@ -216,7 +217,7 @@ private:
     void add_chord_rest(ChordRest *a);
     void remove_chord_rest(ChordRest *a);
 
-    std::vector<ChordRest *> elements_; // must be sorted by tick
+    loia::Vec<ChordRest *> elements_; // must be sorted by tick
 
     bool is_grace_ = false;
     bool cross_ = false;
@@ -239,7 +240,7 @@ private:
     bool no_slope_ = false;
     real_t slope_ = 0.0;
 
-    std::vector<NotePosition> note_positions_;
-    std::vector<TremAnchor> trem_anchors_;
+    loia::Vec<NotePosition> note_positions_;
+    loia::Vec<TremAnchor> trem_anchors_;
 };
 } // namespace mu::engraving

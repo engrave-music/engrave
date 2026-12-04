@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_FIGUREDBASS_H
 #define MU_ENGRAVING_FIGUREDBASS_H
 
+#include <loia/vec.h>
+
 #include "textbase.h"
 
 namespace mu::engraving {
@@ -227,7 +229,7 @@ public:
 
     // static functions for font config files
     static bool read_config_file(const String &file_name);
-    static std::vector<String> font_names();
+    static loia::Vec<String> font_names();
     static bool font_data(int n_idx, String *p_family, String *p_display_name, double *p_size, double *p_line_height);
 
     // standard re-implemented virtual functions
@@ -261,23 +263,23 @@ public:
 
     void append_item(FiguredBassItem *item) { items_.push_back(item); }
 
-    const std::vector<FiguredBassItem *> &items() const { return items_; }
+    const loia::Vec<FiguredBassItem *> &items() const { return items_; }
 
     void clear_items();
     void add_item_to_linked(FiguredBassItem *item);
 
     // the array of configured fonts
-    static const std::vector<FiguredBassFont> &fb_fonts();
+    static const loia::Vec<FiguredBassFont> &fb_fonts();
 
     bool parentheses_mode() const; // read / write MusicXML support
 
     struct LayoutData : public TextBase::LayoutData {
-        std::vector<double> line_lengths; // lengths of duration indicator lines (in raster units)
+        loia::Vec<double> line_lengths;   // lengths of duration indicator lines (in raster units)
         double printed_line_length = 0.0; // the length of lines actually printed (i.e. continuation lines)
 
         double line_length(size_t idx) const {
             if (idx < line_lengths.size()) {
-                return line_lengths.at(idx);
+                return line_lengths[idx];
             }
             return 0.0;
         }
@@ -292,7 +294,7 @@ private:
 
     Sid get_property_style(Pid) const override;
 
-    std::vector<FiguredBassItem *> items_; // the individual lines of the F.B.
+    loia::Vec<FiguredBassItem *> items_; // the individual lines of the F.B.
 
     bool on_note_ = true; // true if this element is on a staff note | false if it is between notes
     Fraction ticks_;      // the duration (used for cont. lines and for multiple F.B.

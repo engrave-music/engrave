@@ -360,7 +360,7 @@ void Ornament::update_cue_note() {
         cue_note->set_ownership_parent(cue_note_chord_);
 
         Transaction &tx = score()->transaction_manager()->current_or_dummy_transaction();
-        EditParentheses::add_parentheses_to_notes(tx, {cue_note});
+        EditParentheses::add_parentheses_to_notes(tx, loia::Vec<Note *>::of(cue_note));
     }
     cue_note_chord_->set_track(track());
     cue_note_chord_->set_ownership_parent(parent_chord->segment());

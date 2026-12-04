@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include <vector>
-
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -68,7 +66,7 @@ struct ImageStoreItem {
 
 private:
 
-    std::vector<Image *> references_;
+    loia::Vec<Image *> references_;
     loia::String type_; // image type (file extension)
     loia::Vec<loia::u8> buffer_;
     loia::Vec<loia::u8> hash_; // 16 byte content key of buffer_
@@ -88,7 +86,7 @@ struct ImageStore {
     ImageStoreItem *add(loia::StrView name, loia::Span<const loia::u8>);
     void clear_unused();
 
-    typedef std::vector<ImageStoreItem *> ItemList;
+    typedef loia::Vec<ImageStoreItem *> ItemList;
     typedef ItemList::iterator iterator;
     typedef ItemList::const_iterator const_iterator;
 

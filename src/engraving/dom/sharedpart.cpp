@@ -48,7 +48,7 @@ SharedPart::SharedPart(Score *score) : Part(score, ElementType::SHARED_PART) {}
 void SharedPart::add_origin_part(Part *p, size_t position) {
     DO_ASSERT(p->type() == ElementType::PART && !muse::contains(origin_parts_, p));
 
-    const std::vector<Part *> &parts = score()->parts();
+    const loia::Vec<Part *> &parts = score()->parts();
     if (position != muse::nidx) {
         origin_parts_.insert(origin_parts_.begin() + std::min(position, origin_parts_.size()), p);
     } else if (muse::contains(parts, p)) {
@@ -143,7 +143,7 @@ void SharedPart::set_authored_state(const Fraction &tick, AuthoredStaveSharingSt
     if (it != authored_states_.end() && it->first == tick) {
         it->second = std::move(state);
     } else {
-        authored_states_.emplace(it, tick, std::move(state));
+        authored_states_.insert(it, {tick, loia::move(state)});
     }
 }
 

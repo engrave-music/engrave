@@ -1043,7 +1043,7 @@ struct ChannelMap {
         }
 
         //!Note ensuring that the default channel being pre-initialized
-        const midi::Program &standard_program = standard_programs_.at(0);
+        const midi::Program &standard_program = standard_programs_[0];
         resolve_channel(0, mpe::ArticulationType::STANDARD, standard_program);
     }
 
@@ -1086,7 +1086,7 @@ private:
             return 0;
         }
 
-        const midi::Program &standard_program = standard_programs_.at(0);
+        const midi::Program &standard_program = standard_programs_[0];
 
         //! NOTE: always resolve the layer's own channel first: it must exist so that articulation
         //! channels below have somewhere to fall back to once the channel budget runs out

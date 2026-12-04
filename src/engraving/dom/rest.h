@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/fn.h>
+#include <loia/vec.h>
 
 #include "chordrest.h"
 #include "containers.h"
@@ -92,7 +93,7 @@ public:
     void remove(EngravingItem *) override;
 
     NoteDot *dot(int n) const;
-    const std::vector<NoteDot *> &dot_list() const;
+    const loia::Vec<NoteDot *> &dot_list() const;
 
     int dot_line() const { return ldata()->dotline; }
 
@@ -126,8 +127,8 @@ public:
         int dotline = -1;
         RestVerticalClearance vertical_clearance;
         ~LayoutData();
-        std::vector<NoteDot *> dots;
-        std::vector<Rest *> merged_rests; // Rests from other voices that may be merged with this
+        loia::Vec<NoteDot *> dots;
+        loia::Vec<Rest *> merged_rests; // Rests from other voices that may be merged with this
         ld_field<SymId> sym = {"[Rest] sym", SymId::REST_QUARTER};
         // The "0" of a Jianpu rest; its bbox also covers the dots and lines.
         RectF jianpu_digit_box;

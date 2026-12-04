@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_INSTRCHANGE_H
 #define MU_ENGRAVING_INSTRCHANGE_H
 
+#include <loia/vec.h>
+
 #include "instrument.h"
 #include "textbase.h"
 
@@ -49,8 +51,8 @@ public:
 
     void set_instrument(const Instrument &i);
 
-    std::vector<KeySig *> key_sigs(bool all = false) const;
-    std::vector<Clef *> clefs() const;
+    loia::Vec<KeySig *> key_sigs(bool all = false) const;
+    loia::Vec<Clef *> clefs() const;
 
     bool init() const { return init_; }
 

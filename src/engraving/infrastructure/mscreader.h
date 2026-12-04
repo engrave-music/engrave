@@ -63,13 +63,13 @@ struct MscReader {
     loia::Vec<loia::u8> read_style_file() const;
     loia::Vec<loia::u8> read_score_file() const;
 
-    std::vector<muse::String> excerpt_file_names() const;
+    loia::Vec<muse::String> excerpt_file_names() const;
     loia::Vec<loia::u8> read_excerpt_style_file(const muse::String &excerpt_file_name) const;
     loia::Vec<loia::u8> read_excerpt_file(const muse::String &excerpt_file_name) const;
 
     loia::Vec<loia::u8> read_chord_list_file() const;
 
-    std::vector<muse::String> image_file_names() const;
+    loia::Vec<muse::String> image_file_names() const;
     loia::Vec<loia::u8> read_image_file(const muse::String &file_name) const;
 
     loia::Vec<loia::u8> read_automation_json_file() const;

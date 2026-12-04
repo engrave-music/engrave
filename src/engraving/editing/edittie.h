@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include <vector>
-
 #include "engraving/editing/cmd.h"
 #include "global/types/string.h"
 

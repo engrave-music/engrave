@@ -21,8 +21,6 @@
  */
 #pragma once
 
-#include <vector>
-
 #include <loia/traits.h>
 #include <loia/variant.h>
 

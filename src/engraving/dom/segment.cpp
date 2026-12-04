@@ -134,11 +134,11 @@ void Segment::remove_display_item(EngravingItem *item) {
     if (item->track() < copies.size() && copies[item->track()] == item)
         copies[item->track()] = nullptr;
     else
-        std::erase(mutldata()->display_annotations, item);
+        muse::remove(mutldata()->display_annotations, item);
 }
 
-std::vector<EngravingItem *> Segment::rendered_annotations() const {
-    std::vector<EngravingItem *> result;
+loia::Vec<EngravingItem *> Segment::rendered_annotations() const {
+    loia::Vec<EngravingItem *> result;
     for_each_rendered_annotation([&](EngravingItem *item) { result.push_back(item); });
     return result;
 }
@@ -148,12 +148,12 @@ EngravingItem *Segment::effective_element(track_idx_t track) const {
     return ld->suppressed ? nullptr : resolve_effective_element(*ld, track);
 }
 
-std::vector<EngravingItem *> Segment::effective_elements() const {
+loia::Vec<EngravingItem *> Segment::effective_elements() const {
     const auto *ld = ldata();
-    if (ld->suppressed) return std::vector<EngravingItem *>(elist_.size());
+    if (ld->suppressed) return loia::Vec<EngravingItem *>(elist_.size());
     if (ld->suppressed_source_tracks.empty() && ld->display_copies.empty() && ld->generated.empty()) return elist_;
 
-    std::vector<EngravingItem *> result(elist_.size());
+    loia::Vec<EngravingItem *> result(elist_.size());
     for (track_idx_t track = 0; track < result.size(); ++track) result[track] = resolve_effective_element(*ld, track);
     return result;
 }
@@ -418,8 +418,8 @@ Segment::Segment(const Segment &s) : EngravingItem(s) {
         elist_.push_back(ne);
     }
     // Reset transient collision shapes and pre-appended slots rather than borrowing source item pointers on an unlaid-out clone.
-    pre_appended_items_.assign(elist_.size(), nullptr);
-    shapes_.assign(s.shapes_.size(), Shape());
+    pre_appended_items_ = loia::Vec<EngravingItem *>::filled(elist_.size(), nullptr);
+    shapes_ = loia::Vec<Shape>(s.shapes_.size());
 }
 
 void Segment::set_ownership_parent(DummyParentOr<Measure> parent) { EngravingItem::set_ownership_parent(parent); }
@@ -470,11 +470,11 @@ Segment::~Segment() {
 void Segment::init() {
     size_t staves = score()->nstaves();
     size_t tracks = staves * ::mu::engraving::voices;
-    elist_.assign(tracks, 0);
-    pre_appended_items_.assign(tracks, nullptr);
+    elist_ = loia::Vec<EngravingItem *>::filled(tracks, nullptr);
+    pre_appended_items_ = loia::Vec<EngravingItem *>::filled(tracks, nullptr);
     pre_appended_count_ = 0;
     has_pre_appended_shapes_ = false;
-    shapes_.assign(staves, Shape());
+    shapes_ = loia::Vec<Shape>(staves);
 }
 
 Fraction Segment::tick() const { return tick_ + measure()->tick(); }
@@ -739,8 +739,8 @@ System *Segment::system() const {
 void Segment::insert_staff(staff_idx_t staff) {
     track_idx_t track = staff * ::mu::engraving::voices;
     for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
-        elist_.insert(elist_.begin() + track, 0);
-        pre_appended_items_.insert(pre_appended_items_.begin() + track, 0);
+        elist_.insert(elist_.begin() + track, nullptr);
+        pre_appended_items_.insert(pre_appended_items_.begin() + track, nullptr);
     }
     shapes_.insert(shapes_.begin() + staff, Shape());
 
@@ -787,7 +787,7 @@ void Segment::add_layout_annotation(EngravingItem *item) {
 
 void Segment::remove_layout_copy(EngravingItem *item) {
     assert(item->is_layout_copy());
-    std::erase(annotations_, item);
+    muse::remove(annotations_, item);
     if (item->track() < elist_.size() && elist_[item->track()] == item) elist_[item->track()] = nullptr;
     delete item;
     check_empty();
@@ -1127,8 +1127,8 @@ SegmentType Segment::segment_type(ElementType type) {
     }
 }
 
-void Segment::sort_staves(std::vector<staff_idx_t> &dst) {
-    std::vector<EngravingItem *> dl;
+void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
+    loia::Vec<EngravingItem *> dl;
     dl.reserve(dst.size());
 
     for (staff_idx_t i = 0; i < dst.size(); ++i) {
@@ -1380,11 +1380,11 @@ bool Segment::all_elements_invisible() const {
 
     System *sys = system();
     for (staff_idx_t staff_idx = 0; staff_idx < score()->nstaves(); ++staff_idx) {
-        Staff *staff = score()->staves().at(staff_idx);
+        Staff *staff = score()->staves()[staff_idx];
         if (!staff->visible()) {
             continue;
         }
-        if (sys && staff_idx < sys->staves().size() && !sys->staves().at(staff_idx)->show()) {
+        if (sys && staff_idx < sys->staves().size() && !sys->staves()[staff_idx]->show()) {
             continue;
         }
         track_idx_t end_track = staff_idx * ::mu::engraving::voices + ::mu::engraving::voices;
@@ -1434,8 +1434,8 @@ EngravingItem *Segment::find_annotation(ElementType type, track_idx_t min_track,
 ///  Returns the list of found annotations
 ///  or an empty list if nothing was found.
 
-std::vector<EngravingItem *> Segment::find_annotations(ElementType type, track_idx_t min_track, track_idx_t max_track) const {
-    std::vector<EngravingItem *> found;
+loia::Vec<EngravingItem *> Segment::find_annotations(ElementType type, track_idx_t min_track, track_idx_t max_track) const {
+    loia::Vec<EngravingItem *> found;
     for (EngravingItem *e : annotations_) {
         if (e->type() == type && e->track() >= min_track && e->track() <= max_track) {
             found.push_back(e);
@@ -1540,7 +1540,7 @@ EngravingItem *Segment::next_element_of_segment(EngravingItem *e, staff_idx_t ac
             }
         }
         if (el->is_chord()) {
-            std::vector<Note *> notes = to_chord(el)->notes();
+            loia::Vec<Note *> notes = to_chord(el)->notes();
             auto i = std::find(notes.begin(), notes.end(), e);
             if (i == notes.end()) {
                 continue;
@@ -1589,7 +1589,7 @@ void Segment::create_shape(staff_idx_t staff_idx) {
     s.clear();
 
     if (const System *system = this->system()) {
-        const std::vector<SysStaff *> &staves = system->staves();
+        const loia::Vec<SysStaff *> &staves = system->staves();
 
         if (staff_idx < staves.size() && !staves[staff_idx]->show()) {
             return;

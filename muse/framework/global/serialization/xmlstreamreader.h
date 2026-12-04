@@ -21,11 +21,10 @@
  */
 #pragma once
 
-#include <vector>
-
 #include <loia/box.h>
 #include <loia/span.h>
 #include <loia/types.h>
+#include <loia/vec.h>
 
 #include "global/flatmap.h"
 #include "io/iodevice.h"
@@ -85,7 +84,7 @@ struct XmlStreamReader {
     int int_attribute(loia::StrView name, int def) const;
     double double_attribute(loia::StrView name) const;
     double double_attribute(loia::StrView name, double def) const;
-    std::vector<Attribute> attributes() const;
+    loia::Vec<Attribute> attributes() const;
 
     bool no_children() const;
 

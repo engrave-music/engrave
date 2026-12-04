@@ -4,6 +4,7 @@
 #include <loia/fn.h>
 #include <loia/span.h>
 #include <loia/variant.h>
+#include <loia/vec.h>
 
 #include "dom/score.h"
 #include "global/types/translatablestring.h"
@@ -98,7 +99,7 @@ struct TransactionManager {
     Transaction &current_or_dummy_transaction() { return transaction_; }
 
     void cleanup_detached();
-    std::vector<DetachedRoot> detached_roots;
+    loia::Vec<DetachedRoot> detached_roots;
 private:
     MasterScore *master_score_;
     Transaction transaction_;

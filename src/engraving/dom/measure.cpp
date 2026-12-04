@@ -1109,7 +1109,7 @@ void Measure::cmd_remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
         }
 
         // Create copy, because s->annotations() will be modified during the loop
-        std::vector<EngravingItem *> annotations = s->annotations();
+        loia::Vec<EngravingItem *> annotations = s->annotations();
         for (EngravingItem *e : annotations) {
             if (allow_remove_when_removing_staves(e, s_staff, e_staff)) {
                 e->undo_unlink();
@@ -1159,7 +1159,7 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
 
     // collect unique staves (only one instance for linked staves):
 
-    std::vector<staff_idx_t> sl;
+    loia::Vec<staff_idx_t> sl;
     for (staff_idx_t staff_idx = s_staff; staff_idx < e_staff; ++staff_idx) {
         Staff *s = score()->staff(staff_idx);
         if (s->links()) {
@@ -1243,7 +1243,7 @@ void Measure::insert_m_staff(MStaff *staff, staff_idx_t idx) {
 }
 
 void Measure::remove_m_staff(MStaff *staff, staff_idx_t idx) {
-    assert(mstaves_.at(idx) == staff);
+    assert(mstaves_[idx] == staff);
     mstaves_.erase(mstaves_.begin() + idx);
     source_child_removed(*this, staff->vspacer_up());
     source_child_removed(*this, staff->vspacer_down());
@@ -1472,8 +1472,8 @@ void Measure::create_voice(int track) {
     }
 }
 
-void Measure::sort_staves(std::vector<staff_idx_t> &dst) {
-    std::vector<MStaff *> ms;
+void Measure::sort_staves(loia::Vec<staff_idx_t> &dst) {
+    loia::Vec<MStaff *> ms;
     ms.reserve(dst.size());
     for (staff_idx_t idx : dst) {
         ms.push_back(mstaves_[idx]);
@@ -1854,8 +1854,8 @@ Measure *Measure::clone_measure(Score *sc, const Fraction &tick, TieMap *tie_map
                     Chord *nch = to_chord(ncr);
                     size_t n = och->notes().size();
                     for (size_t i = 0; i < n; ++i) {
-                        Note *on = och->notes().at(i);
-                        Note *nn = nch->notes().at(i);
+                        Note *on = och->notes()[i];
+                        Note *nn = nch->notes()[i];
                         if (on->tie_for()) {
                             Tie *tie = on->tie_for()->clone();
                             tie->set_score(sc);

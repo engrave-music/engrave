@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include "engraving/dom/textbase.h"
 #include "engraving/rw/xmlwriter.h"
 
@@ -33,11 +35,10 @@ namespace mu::iex::musicxml {
 struct MScoreTextToMusicXml {
     MScoreTextToMusicXml(const muse::String &tag, const muse::String &attr, const engraving::CharFormat &def_fmt, const muse::String &mtf);
     static muse::String to_plain_text(const muse::String &text);
-    static muse::String to_plain_text_plus_symbols(const std::vector<engraving::TextFragment> &list);
-    static bool split(const std::vector<engraving::TextFragment> &in, const int pos, const int len,
-                      std::vector<engraving::TextFragment> &left, std::vector<engraving::TextFragment> &mid,
-                      std::vector<engraving::TextFragment> &right);
-    void write_text_fragments(const std::vector<engraving::TextFragment> &fr, engraving::XmlWriter &xml);
+    static muse::String to_plain_text_plus_symbols(const loia::Vec<engraving::TextFragment> &list);
+    static bool split(const loia::Vec<engraving::TextFragment> &in, const int pos, const int len, loia::Vec<engraving::TextFragment> &left,
+                      loia::Vec<engraving::TextFragment> &mid, loia::Vec<engraving::TextFragment> &right);
+    void write_text_fragments(const loia::Vec<engraving::TextFragment> &fr, engraving::XmlWriter &xml);
 
 private:
     muse::String update_format();

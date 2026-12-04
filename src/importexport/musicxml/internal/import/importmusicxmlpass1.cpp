@@ -81,7 +81,7 @@ struct NoteList {
     bool staves_overlap(const int staff1, const int staff2) const;
     bool any_staff_overlaps() const;
 private:
-    std::vector<StartStopList> staff_note_lists; // The note start/stop times in all staves
+    loia::Vec<StartStopList> staff_note_lists; // The note start/stop times in all staves
     bool notes_overlap(const StartStop &n1, const StartStop &n2) const;
 };
 
@@ -126,8 +126,8 @@ void NoteList::dump(const int &voice) const {
     // dump contents
     for (int i = 0; i < ::mu::engraving::max_staves; ++i) {
         printf("voice %d staff %d:", voice, i);
-        for (size_t j = 0; j < staff_note_lists.at(i).size(); ++j) {
-            printf(" %d-%d", staff_note_lists.at(i).at(j).first, staff_note_lists.at(i).at(j).second);
+        for (size_t j = 0; j < staff_note_lists[i].size(); ++j) {
+            printf(" %d-%d", staff_note_lists[i][j].first, staff_note_lists[i][j].second);
         }
         printf("\n");
     }
@@ -155,9 +155,9 @@ bool NoteList::notes_overlap(const StartStop &n1, const StartStop &n2) const { r
  */
 
 bool NoteList::staves_overlap(const int staff1, const int staff2) const {
-    for (size_t i = 0; i < staff_note_lists.at(staff1).size(); ++i) {
-        for (size_t j = 0; j < staff_note_lists.at(staff2).size(); ++j) {
-            if (notes_overlap(staff_note_lists.at(staff1).at(i), staff_note_lists.at(staff2).at(j))) {
+    for (size_t i = 0; i < staff_note_lists[staff1].size(); ++i) {
+        for (size_t j = 0; j < staff_note_lists[staff2].size(); ++j) {
+            if (notes_overlap(staff_note_lists[staff1][i], staff_note_lists[staff2][j])) {
                 //printf(" %d-%d", staff1, staff2);
                 return true;
             }
@@ -420,11 +420,11 @@ void MusicXmlParserPass1::init_part_state(const String & /* partId */) {
  Return false on error.
  */
 
-bool MusicXmlParserPass1::determine_measure_length(std::vector<Fraction> &ml) const {
+bool MusicXmlParserPass1::determine_measure_length(loia::Vec<Fraction> &ml) const {
     ml.clear();
 
     // Sort by part id so equal-duration fractions keep the representation from the first part.
-    std::vector<loia::Pair<const String *, const MusicXmlPart *>> ordered_parts;
+    loia::Vec<loia::Pair<const String *, const MusicXmlPart *>> ordered_parts;
     ordered_parts.reserve(parts_.size());
     size_t n_measures = 0;
     for (const auto &[id, part] : parts_) {
@@ -621,7 +621,7 @@ track_idx_t MusicXmlParserPass1::track_for_part(const String &id) const {
 
 Fraction MusicXmlParserPass1::get_measure_start(const size_t i) const {
     if (i < measure_start_.size()) {
-        return measure_start_.at(i);
+        return measure_start_[i];
     } else {
         return Fraction(0, 0); // invalid
     }
@@ -763,7 +763,7 @@ static void add_text2(VBox *vbx, Score *score, const String &str_txt, const Text
 //   findYMinYMaxInWords
 //---------------------------------------------------------
 
-static void find_y_min_y_max_in_words(const std::vector<const CreditWords *> &words, int &miny, int &maxy) {
+static void find_y_min_y_max_in_words(const loia::Vec<const CreditWords *> &words, int &miny, int &maxy) {
     miny = 0;
     maxy = 0;
 
@@ -771,8 +771,8 @@ static void find_y_min_y_max_in_words(const std::vector<const CreditWords *> &wo
         return;
     }
 
-    miny = words.at(0)->default_y;
-    maxy = words.at(0)->default_y;
+    miny = words[0]->default_y;
+    maxy = words[0]->default_y;
     for (const CreditWords *w : words) {
         if (w->default_y < miny) {
             miny = w->default_y;
@@ -831,7 +831,7 @@ static TextStyleType credit_word_type_to_tid(const String &type) {
 //   creditWordTypeGuess
 //---------------------------------------------------------
 
-static TextStyleType credit_word_type_guess(const CreditWords *const word, std::vector<const CreditWords *> &words, const int page_width) {
+static TextStyleType credit_word_type_guess(const CreditWords *const word, loia::Vec<const CreditWords *> &words, const int page_width) {
     const double pw1 = page_width / 3;
     const double pw2 = page_width * 2 / 3;
     const double defx = word->default_x;
@@ -867,7 +867,7 @@ static TextStyleType credit_word_type_guess(const CreditWords *const word, std::
 //   tidForCreditWords
 //---------------------------------------------------------
 
-static TextStyleType tid_for_credit_words(const CreditWords *const word, std::vector<const CreditWords *> &words, const int page_width) {
+static TextStyleType tid_for_credit_words(const CreditWords *const word, loia::Vec<const CreditWords *> &words, const int page_width) {
     const TextStyleType tid = credit_word_type_to_tid(word->type);
     if (tid != TextStyleType::DEFAULT) {
         // type recognized, done
@@ -1058,8 +1058,8 @@ static VBox *add_credit_words(Score *score, const CreditWordsList &cr_words, con
     VBox *vbox = nullptr;
     const bool top = tick.is_zero();
 
-    std::vector<const CreditWords *> header_words;
-    std::vector<const CreditWords *> footer_words;
+    loia::Vec<const CreditWords *> header_words;
+    loia::Vec<const CreditWords *> footer_words;
     for (const CreditWords *w : cr_words) {
         if (w->page == 1) {
             if (w->default_y > (page_size.height() / 2)) {
@@ -1070,7 +1070,7 @@ static VBox *add_credit_words(Score *score, const CreditWordsList &cr_words, con
         }
     }
 
-    std::vector<const CreditWords *> words;
+    loia::Vec<const CreditWords *> words;
     // if there are more credit words in the footer than in header,
     // swap header and footer, assuming this will result in a vertical
     // frame with the title on top of the page.
@@ -1177,7 +1177,7 @@ void MusicXmlParserPass1::create_default_header(Score *score) {
  Create required measures with correct number, start tick and length for Score \a score.
  */
 
-void MusicXmlParserPass1::create_measures_and_vboxes(Score *score, const std::vector<Fraction> &ml, const std::vector<Fraction> &ms,
+void MusicXmlParserPass1::create_measures_and_vboxes(Score *score, const loia::Vec<Fraction> &ml, const loia::Vec<Fraction> &ms,
                                                      const loia::HashSet<int> &system_start_measure_nrs,
                                                      const loia::HashSet<int> &page_start_measure_nrs, const CreditWordsList &cr_words,
                                                      const Size &page_size) {
@@ -1203,8 +1203,8 @@ void MusicXmlParserPass1::create_measures_and_vboxes(Score *score, const std::ve
 
         // create and add the measure
         Measure *measure = Factory::create_measure(score);
-        measure->set_tick(ms.at(i));
-        measure->set_ticks(ml.at(i));
+        measure->set_tick(ms[i]);
+        measure->set_ticks(ml[i]);
         measure->set_measure_number(int(i));
         score->measures()->append(measure);
 
@@ -1242,7 +1242,7 @@ bool MusicXmlParserPass1::dolet() const {
  or start tick measure equals start tick previous measure plus length previous measure
  */
 
-static void determine_measure_start(const std::vector<Fraction> &ml, std::vector<Fraction> &ms) {
+static void determine_measure_start(const loia::Vec<Fraction> &ml, loia::Vec<Fraction> &ms) {
     ms.resize(ml.size());
     if (!(ms.size() > 0)) {
         return; // no parts read
@@ -1251,7 +1251,7 @@ static void determine_measure_start(const std::vector<Fraction> &ml, std::vector
     ms[0] = Fraction(0, 1);
     // all others start at start time previous measure plus length previous measure
     for (size_t i = 1; i < ml.size(); i++) {
-        ms[i] = ms.at(i - 1) + ml.at(i - 1);
+        ms[i] = ms[i - 1] + ml[i - 1];
     }
 }
 
@@ -1264,7 +1264,7 @@ static void determine_measure_start(const std::vector<Fraction> &ml, std::vector
  Required by TimeSigMap::tickValues(), called (indirectly) by Segment::add().
  */
 
-static void fixup_sigmap(MusicXmlLogger *logger, Score *score, const std::vector<Fraction> &measure_length) {
+static void fixup_sigmap(MusicXmlLogger *logger, Score *score, const loia::Vec<Fraction> &measure_length) {
     auto it = score->sigmap()->find(0);
 
     if (it == score->sigmap()->end()) {
@@ -1273,7 +1273,7 @@ static void fixup_sigmap(MusicXmlLogger *logger, Score *score, const std::vector
         // use length of first measure instead time signature.
         // if there is no first measure, we probably don't care,
         // but set a default anyway.
-        Fraction tsig = measure_length.empty() ? Fraction(4, 4) : measure_length.at(0);
+        Fraction tsig = measure_length.empty() ? Fraction(4, 4) : measure_length[0];
         score->sigmap()->add(0, tsig);
     }
 }
@@ -1428,13 +1428,13 @@ void MusicXmlParserPass1::score_partwise() {
     loia::HashSet<const Part *> part_set;
 
     // handle the explicit brackets
-    const std::vector<Part *> &il = score_->parts();
+    const loia::Vec<Part *> &il = score_->parts();
     for (const auto &group : part_group_list) {
         // determine span in staves
         // and span all barlines except last if applicable
         size_t staves_span = 0;
         for (int j = 0; j < group.span; j++) {
-            Part *spanned_part = il.at(group.start + j);
+            Part *spanned_part = il[group.start + j];
             staves_span += spanned_part->nstaves();
 
             if (!group.barline_span) {
@@ -1452,17 +1452,17 @@ void MusicXmlParserPass1::score_partwise() {
         }
         // add bracket and set the span
         // TODO: use group-symbol default-x to determine horizontal order of brackets
-        Staff *staff = il.at(group.start)->staff(0);
+        Staff *staff = il[group.start]->staff(0);
         if (group.type != BracketType::NO_BRACKET && !is_redundant_bracket(staff, group.type, staves_span)) {
             EditStaffBrackets::set_bracket_type(score_, staff->idx(), group.column, group.type);
             EditStaffBrackets::set_bracket_span(score_, staff->idx(), group.column, staves_span);
             if ((score_->brackets(staff->idx()).size() > group.column) && group.color.is_valid()) {
-                BracketItem *bracket_item = score_->brackets(staff->idx()).at(group.column);
+                BracketItem *bracket_item = score_->brackets(staff->idx())[group.column];
                 bracket_item->set_color(group.color);
             }
             // add part to set (skip implicit bracket later)
             if (group.span == 1) {
-                part_set.insert(il.at(group.start));
+                part_set.insert(il[group.start]);
             }
         }
 
@@ -3090,8 +3090,8 @@ void MusicXmlParserPass1::direction(const String &part_id, const Fraction &c_tim
     // note: file order is direction-type first, then staff
     // this means staff is still unknown when direction-type is handled
 
-    std::vector<MusicXmlOctaveShiftDesc> starts;
-    std::vector<MusicXmlOctaveShiftDesc> stops;
+    loia::Vec<MusicXmlOctaveShiftDesc> starts;
+    loia::Vec<MusicXmlOctaveShiftDesc> stops;
     int staff = 0;
 
     while (e_.read_next_start_element()) {
@@ -3155,8 +3155,8 @@ void MusicXmlParserPass1::direction(const String &part_id, const Fraction &c_tim
  Parse the /score-partwise/part/measure/direction/direction-type node.
  */
 
-void MusicXmlParserPass1::direction_type(const Fraction c_time, std::vector<MusicXmlOctaveShiftDesc> &starts,
-                                         std::vector<MusicXmlOctaveShiftDesc> &stops) {
+void MusicXmlParserPass1::direction_type(const Fraction c_time, loia::Vec<MusicXmlOctaveShiftDesc> &starts,
+                                         loia::Vec<MusicXmlOctaveShiftDesc> &stops) {
     while (e_.read_next_start_element()) {
         if (e_.name() == "octave-shift") {
             String number = e_.attribute("number");

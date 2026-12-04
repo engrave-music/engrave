@@ -28,11 +28,11 @@
 */
 
 #include <iterator>
-#include <vector>
 
 #include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "articulation.h"
 #include "chordrest.h"
@@ -90,7 +90,7 @@ struct GraceNotesView {
         using reference = Chord *;
         using pointer = Chord **;
 
-        const std::vector<Chord *> *source = nullptr;
+        const loia::Vec<Chord *> *source = nullptr;
         size_t index = 0;
         bool after = false;
         bool filter_unplayable = false;
@@ -109,7 +109,7 @@ struct GraceNotesView {
         void skip_unmatched();
     };
 
-    const std::vector<Chord *> *source;
+    const loia::Vec<Chord *> *source;
     bool after;
     bool filter_unplayable;
 
@@ -132,10 +132,16 @@ struct GraceNotesView {
 
     Chord *operator[](size_t index) const { return at(index); }
 
-    operator std::vector<Chord *>() const { return {begin(), end()}; }
+    operator loia::Vec<Chord *>() const {
+        loia::Vec<Chord *> res;
+        for (Chord *c : *this) {
+            res.push_back(c);
+        }
+        return res;
+    }
 };
 
-struct GraceNotesGroup final : std::vector<Chord *>, EngravingItem {
+struct GraceNotesGroup final : loia::Vec<Chord *>, EngravingItem {
 public:
     GraceNotesGroup *clone() const override { return new GraceNotesGroup(*this); }
 
@@ -171,21 +177,21 @@ private:
 //   @P stemDirection Direction     the stem direction of the chord: AUTO, UP, DOWN (read only)
 
 struct NoteParenthesisInfo {
-    explicit NoteParenthesisInfo(std::vector<Note *> n_list = {}, bool generated = false);
+    explicit NoteParenthesisInfo(loia::Vec<Note *> n_list = {}, bool generated = false);
 
     bool generated() const { return generated_; }
 
-    const std::vector<Note *> &notes() const { return notes_; }
+    const loia::Vec<Note *> &notes() const { return notes_; }
 
     void insert_note(Note *note);
     void remove_note(Note *note);
 
 private:
     bool generated_ = false;
-    std::vector<Note *> notes_;
+    loia::Vec<Note *> notes_;
 };
 
-using NoteParenthesisInfoList = std::vector<NoteParenthesisInfo *>;
+using NoteParenthesisInfoList = loia::Vec<NoteParenthesisInfo *>;
 
 struct Chord final : ChordRest {
 private:
@@ -218,7 +224,7 @@ public:
     Chord *prev() const;
     Chord *next() const;
 
-    const std::vector<LedgerLine *> &ledger_lines() const { return ldata()->ledger_lines; }
+    const loia::Vec<LedgerLine *> &ledger_lines() const { return ldata()->ledger_lines; }
 
     void resize_ledger_lines_to(size_t new_size);
 
@@ -226,9 +232,9 @@ public:
 
     void set_beam_extension(double extension);
 
-    std::vector<Note *> &notes() { return notes_; }
+    loia::Vec<Note *> &notes() { return notes_; }
 
-    const std::vector<Note *> &notes() const { return notes_; }
+    const loia::Vec<Note *> &notes() const { return notes_; }
 
     const NoteParenthesisInfoList &note_parentheses() const { return note_parens_; }
 
@@ -248,7 +254,7 @@ public:
     Note *down_note() const;
     int up_string() const;
     int down_string() const;
-    std::vector<int> note_distances() const;
+    loia::Vec<int> note_distances() const;
 
     double max_head_width() const;
 
@@ -296,9 +302,9 @@ public:
     void set_slash(bool flag, bool stemless);
     void remove_markings(bool keep_tremolo = false) override;
 
-    const std::vector<Chord *> &grace_notes() const { return grace_notes_; }
+    const loia::Vec<Chord *> &grace_notes() const { return grace_notes_; }
 
-    std::vector<Chord *> all_grace_chords_of_main_chord();
+    loia::Vec<Chord *> all_grace_chords_of_main_chord();
 
     void remove_all_grace_notes();
 
@@ -367,14 +373,14 @@ public:
 
     void set_play_event_type(PlayEventType v) { play_event_type_ = v; }
 
-    std::vector<NoteEventList> get_note_event_lists();
-    void set_note_event_lists(std::vector<NoteEventList> &nel);
+    loia::Vec<NoteEventList> get_note_event_lists();
+    void set_note_event_lists(loia::Vec<NoteEventList> &nel);
 
     TremoloChordType tremolo_chord_type() const;
 
-    std::vector<Articulation *> &articulations() { return articulations_; }
+    loia::Vec<Articulation *> &articulations() { return articulations_; }
 
-    const std::vector<Articulation *> &articulations() const { return articulations_; }
+    const loia::Vec<Articulation *> &articulations() const { return articulations_; }
 
     loia::FlatSet<SymId> articulation_symbol_ids() const;
     Articulation *has_articulation(const Articulation *);
@@ -465,7 +471,7 @@ public:
         Parenthesis *right = nullptr;
     };
 
-    const std::vector<ParenthesisGroup> &layout_parentheses() const;
+    const loia::Vec<ParenthesisGroup> &layout_parentheses() const;
     const ParenthesisGroup *layout_parenthesis_group(const Note *note) const;
     const ParenthesisGroup *layout_parenthesis_group(const Parenthesis *paren) const;
 
@@ -480,12 +486,12 @@ public:
         // The up note's y where the Jianpu voice bands last put it: the system's slur
         // segments were laid out against it (ChordLayout::layout_voice_offsets).
         loia::Optional<double> jianpu_band_top;
-        std::vector<ParenthesisGroup> parentheses;
+        loia::Vec<ParenthesisGroup> parentheses;
         Stem *stem = nullptr;
         Hook *hook = nullptr;
         StemSlash *stem_slash = nullptr;
         ~LayoutData();
-        std::vector<LedgerLine *> ledger_lines;
+        loia::Vec<LedgerLine *> ledger_lines;
     };
     DECLARE_LAYOUTDATA_METHODS(Chord)
 
@@ -499,7 +505,7 @@ private:
     // `includeTemporarySiblings`: whether items that are deleted & recreated during every layout should also be processed
     void process_siblings(loia::FnRef<void(EngravingItem *)> func, bool include_temporary_siblings) const;
 
-    std::vector<Note *> notes_; // sorted to decreasing line step
+    loia::Vec<Note *> notes_; // sorted to decreasing line step
     NoteParenthesisInfoList note_parens_;
 
     struct StemOverride {
@@ -515,8 +521,8 @@ private:
     TremoloTwoChord *tremolo_two_chord_ = nullptr;
     TremoloSingleChord *tremolo_single_chord_ = nullptr;
 
-    std::vector<Chord *> grace_notes_; // storage for all grace notes
-    size_t grace_index_ = 0;           // if this is a grace note, index in parent list
+    loia::Vec<Chord *> grace_notes_; // storage for all grace notes
+    size_t grace_index_ = 0;         // if this is a grace note, index in parent list
 
     bool is_trill_cue_note_ = false;
 
@@ -530,6 +536,6 @@ private:
 
     AutoOnOff combine_voice_ = AutoOnOff::AUTO;
 
-    std::vector<Articulation *> articulations_;
+    loia::Vec<Articulation *> articulations_;
 };
 } // namespace mu::engraving

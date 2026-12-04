@@ -47,19 +47,15 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-static std::vector<FiguredBassFont> g_fb_fonts;
+static loia::Vec<FiguredBassFont> g_fb_fonts;
 
-const std::vector<FiguredBassFont> &FiguredBass::fb_fonts() { return g_fb_fonts; }
+const loia::Vec<FiguredBassFont> &FiguredBass::fb_fonts() { return g_fb_fonts; }
 
-static const ElementStyle figured_bass_style{
-    {Sid::FIGURED_BASS_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle figured_bass_style = ElementStyle::of(StyledProperty{Sid::FIGURED_BASS_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
-static const ElementStyle figured_bass_text_style{
-    {Sid::FIGURED_BASS_FONT_FACE, Pid::FONT_FACE},
-    {Sid::FIGURED_BASS_FONT_SIZE, Pid::FONT_SIZE},
-    {Sid::FIGURED_BASS_FONT_STYLE, Pid::FONT_STYLE},
-};
+static const ElementStyle figured_bass_text_style = ElementStyle::of(StyledProperty{Sid::FIGURED_BASS_FONT_FACE, Pid::FONT_FACE},
+                                                                     StyledProperty{Sid::FIGURED_BASS_FONT_SIZE, Pid::FONT_SIZE},
+                                                                     StyledProperty{Sid::FIGURED_BASS_FONT_STYLE, Pid::FONT_STYLE});
 
 //   F I G U R E D   B A S S   I T E M
 
@@ -904,8 +900,8 @@ bool FiguredBass::read_config_file(const String &file_name) {
 //    returns a list of display names for the fonts  configured to work with Figured Bass;
 //    the index of a name in the list can be used to retrieve the font data with fontData()
 
-std::vector<String> FiguredBass::font_names() {
-    std::vector<String> names;
+loia::Vec<String> FiguredBass::font_names() {
+    loia::Vec<String> names;
     names.reserve(g_fb_fonts.size());
     for (const FiguredBassFont &f : g_fb_fonts) {
         names.push_back(f.display_name);
@@ -921,7 +917,7 @@ std::vector<String> FiguredBass::font_names() {
 
 bool FiguredBass::font_data(int n_idx, String *p_family, String *p_display_name, double *p_size, double *p_line_height) {
     if (n_idx >= 0 && n_idx < static_cast<int>(g_fb_fonts.size())) {
-        FiguredBassFont f = g_fb_fonts.at(n_idx);
+        FiguredBassFont f = g_fb_fonts[n_idx];
         if (p_family) {
             *p_family = f.family;
         }

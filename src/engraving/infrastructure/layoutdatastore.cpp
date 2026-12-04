@@ -8,13 +8,13 @@
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
-#include <vector>
 
 #include <loia/box.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "dom/dummyparent.h"
 #include "dom/factory.h"
@@ -43,7 +43,7 @@ bool contains_retired(loia::Span<const EngravingItem *const> targets, const Engr
     return std::binary_search(targets.begin(), targets.end(), item, std::less<>{});
 }
 
-void collect_owned_subtree(const EngravingItem &item, std::vector<const EngravingItem *> &out, loia::HashSet<const EngravingItem *> &seen) {
+void collect_owned_subtree(const EngravingItem &item, loia::Vec<const EngravingItem *> &out, loia::HashSet<const EngravingItem *> &seen) {
     if (!seen.insert(&item).second) return;
     out.push_back(&item);
     const auto visit = [&](const EngravingItem *child) {
@@ -76,7 +76,7 @@ void for_each_score_chord(Score *score, Fn &&visit) {
 
 struct LayoutDataStore::RetireEntry {
     LayoutDataStore *store = nullptr;
-    std::vector<const EngravingItem *> retired;
+    loia::Vec<const EngravingItem *> retired;
 };
 
 namespace {
@@ -151,7 +151,7 @@ struct SlotDestroyGuard {
 
 struct LayoutDataStore::Records : LayoutDataPools<LayoutDataTypes> {};
 
-LayoutDataStore::RetireScope::RetireScope(LayoutDataStore &store, std::vector<const EngravingItem *> retired) {
+LayoutDataStore::RetireScope::RetireScope(LayoutDataStore &store, loia::Vec<const EngravingItem *> retired) {
     if (retired.empty()) return;
     entry_ = loia::make_box<RetireEntry>(RetireEntry{&store, loia::move(retired)});
     store.in_flight_retired_.push_back(entry_->get());
@@ -171,7 +171,7 @@ LayoutDataStore::RetireScope::~RetireScope() { reset(); }
 
 void LayoutDataStore::RetireScope::reset() {
     if (!entry_) return;
-    if ((*entry_)->store) std::erase((*entry_)->store->in_flight_retired_, entry_->get());
+    if ((*entry_)->store) muse::remove((*entry_)->store->in_flight_retired_, entry_->get());
     entry_.reset();
 }
 
@@ -186,7 +186,7 @@ LayoutDataStore::~LayoutDataStore() {
 void LayoutDataStore::register_layout_copy(const EngravingItem &source, EngravingItem &display) {
     if (&source == &display) return;
     const auto collect_direct_children = [](const EngravingItem &owner) {
-        std::vector<EngravingItem *> result;
+        loia::Vec<EngravingItem *> result;
         const auto add = [&](const EngravingItem *child) {
             if (!child) return;
             auto *mutable_child = const_cast<EngravingItem *>(child);
@@ -212,7 +212,7 @@ void LayoutDataStore::register_layout_copy(const EngravingItem &source, Engravin
     }
     if (auto prev = layout_copies_.find(&source); prev != layout_copies_.end()) {
         if (auto rev = layout_copy_sources_.find(prev->second); rev != layout_copy_sources_.end()) {
-            std::erase(rev->second, &source);
+            muse::remove(rev->second, &source);
             if (rev->second.empty()) layout_copy_sources_.erase(rev);
         }
     }
@@ -237,7 +237,7 @@ const EngravingItem *LayoutDataStore::layout_copy(const EngravingItem &source) c
 }
 
 void LayoutDataStore::clear_layout_copies(const Measure &display) {
-    std::vector<const EngravingItem *> doomed;
+    loia::Vec<const EngravingItem *> doomed;
     for (const auto &[copy, _] : layout_copy_sources_) {
         if (copy->find_measure() == &display) doomed.push_back(copy);
     }
@@ -247,7 +247,7 @@ void LayoutDataStore::clear_layout_copies(const Measure &display) {
 void LayoutDataStore::retire_layout_copy(const EngravingItem &item) {
     if (auto it = layout_copies_.find(&item); it != layout_copies_.end()) {
         if (auto rev = layout_copy_sources_.find(it->second); rev != layout_copy_sources_.end()) {
-            std::erase(rev->second, &item);
+            muse::remove(rev->second, &item);
             if (rev->second.empty()) layout_copy_sources_.erase(rev);
         }
         layout_copies_.erase(it);
@@ -316,7 +316,7 @@ void LayoutDataStore::erase(EngravingItem &item) {
 
 LayoutDataStore::RetireScope LayoutDataStore::retire_payload_children(const EngravingItem &item, const ItemLayoutData &data) {
     if (clearing_ || suppress_shape_prune_) return {};
-    std::vector<const EngravingItem *> targets;
+    loia::Vec<const EngravingItem *> targets;
     loia::HashSet<const EngravingItem *> seen;
     if (!is_retired_in_flight(item)) {
         targets.push_back(&item);
@@ -325,8 +325,8 @@ LayoutDataStore::RetireScope LayoutDataStore::retire_payload_children(const Engr
     for_each_layout_payload_child(item, data, [&](const EngravingItem *child) {
         if (child && !is_retired_in_flight(*child)) collect_owned_subtree(*child, targets, seen);
     });
-    std::erase_if(targets, [&](const EngravingItem *candidate) { return is_retired_in_flight(*candidate); });
-    return begin_retire_scope(std::move(targets));
+    targets.erase_if([&](const EngravingItem *candidate) { return is_retired_in_flight(*candidate); });
+    return begin_retire_scope(loia::move(targets));
 }
 
 void LayoutDataStore::for_each_output(loia::FnRef<void(EngravingItem &, ItemLayoutData &)> complete) { records_->for_each_live(complete); }
@@ -384,47 +384,47 @@ bool LayoutDataStore::is_retired_in_flight(const EngravingItem &item) const {
 
 bool LayoutDataStore::has_borrower_containers() const { return total_size_ != 0 || !output_.pages.empty() || !output_.systems.empty(); }
 
-LayoutDataStore::RetireScope LayoutDataStore::begin_retire_scope(std::vector<const EngravingItem *> targets) {
+LayoutDataStore::RetireScope LayoutDataStore::begin_retire_scope(loia::Vec<const EngravingItem *> targets) {
     if (clearing_ || suppress_shape_prune_ || targets.empty()) return {};
     std::sort(targets.begin(), targets.end(), std::less<>{});
     targets.erase(std::unique(targets.begin(), targets.end()), targets.end());
     const bool has_spanner = std::ranges::any_of(targets, [](const EngravingItem *item) { return item && item->is_spanner(); });
     if (has_borrower_containers() || has_spanner) prune_shape_borrowers(targets, nullptr);
-    return RetireScope(*this, std::move(targets));
+    return RetireScope(*this, loia::move(targets));
 }
 
 LayoutDataStore::RetireScope LayoutDataStore::retire_for_disposal(const EngravingItem &item) {
     if (clearing_ || suppress_shape_prune_ || is_retired_in_flight(item)) return {};
-    std::vector<const EngravingItem *> targets;
+    loia::Vec<const EngravingItem *> targets;
     loia::HashSet<const EngravingItem *> seen;
     collect_owned_subtree(item, targets, seen);
-    std::erase_if(targets, [&](const EngravingItem *candidate) { return is_retired_in_flight(*candidate); });
-    return begin_retire_scope(std::move(targets));
+    targets.erase_if([&](const EngravingItem *candidate) { return is_retired_in_flight(*candidate); });
+    return begin_retire_scope(loia::move(targets));
 }
 
-std::vector<LayoutDataStore::RetireScope> LayoutDataStore::retire_batch_for_disposal(loia::Span<EngravingItem *const> roots) {
-    std::vector<const EngravingItem *> collected;
+loia::Vec<LayoutDataStore::RetireScope> LayoutDataStore::retire_batch_for_disposal(loia::Span<EngravingItem *const> roots) {
+    loia::Vec<const EngravingItem *> collected;
     loia::HashSet<const EngravingItem *> seen;
     for (const auto *root : roots) {
         if (root) collect_owned_subtree(*root, collected, seen);
     }
-    loia::HashMap<LayoutDataStore *, std::vector<const EngravingItem *>> by_store;
+    loia::HashMap<LayoutDataStore *, loia::Vec<const EngravingItem *>> by_store;
     for (const auto *item : collected) {
         LayoutDataStore *score_store = (item->score() && Score::is_alive(item->score())) ? item->score()->layout_data_store() : nullptr;
         LayoutDataStore *bound_store = item->layout_store_;
         if (score_store && !score_store->is_retired_in_flight(*item)) by_store[score_store].push_back(item);
         if (bound_store && bound_store != score_store && !bound_store->is_retired_in_flight(*item)) by_store[bound_store].push_back(item);
     }
-    std::vector<RetireScope> scopes;
+    loia::Vec<RetireScope> scopes;
     scopes.reserve(by_store.size());
-    for (auto &[store, targets] : by_store) scopes.push_back(store->begin_retire_scope(std::move(targets)));
+    for (auto &[store, targets] : by_store) scopes.push_back(store->begin_retire_scope(loia::move(targets)));
     return scopes;
 }
 
 void LayoutDataStore::prune_shape_borrowers(loia::Span<const EngravingItem *const> retired, const BeamBase *beam) {
     if (!retired.empty()) {
-        std::vector<const EngravingItem *> borrowed;
-        std::vector<const EngravingItem *> retired_spanners;
+        loia::Vec<const EngravingItem *> borrowed;
+        loia::Vec<const EngravingItem *> retired_spanners;
         for (const EngravingItem *item : retired) {
             if (!item) continue;
             if (item->is_borrowed_in_layout()) borrowed.push_back(item);
@@ -440,8 +440,8 @@ void LayoutDataStore::prune_shape_borrowers(loia::Span<const EngravingItem *cons
             }
             const auto prune_skyline = [&](System &system) {
                 for (auto *staff : system.staves()) {
-                    std::erase_if(staff->skyline().north().elements(), borrows_retired);
-                    std::erase_if(staff->skyline().south().elements(), borrows_retired);
+                    staff->skyline().north().elements().erase_if(borrows_retired);
+                    staff->skyline().south().elements().erase_if(borrows_retired);
                 }
             };
             // Reusable tail systems live outside ScoreOutput during a range pass.
@@ -523,11 +523,11 @@ void LayoutDataStore::prune_shape_borrowers(loia::Span<const EngravingItem *cons
 
 void LayoutDataStore::retire_beam_borrowers(const BeamBase &beam) {
     if (clearing_ || suppress_shape_prune_ || !has_borrower_containers()) return;
-    std::vector<const EngravingItem *> targets;
+    loia::Vec<const EngravingItem *> targets;
     if (!is_retired_in_flight(beam)) {
         loia::HashSet<const EngravingItem *> seen;
         collect_owned_subtree(beam, targets, seen);
-        std::erase_if(targets, [&](const EngravingItem *candidate) { return is_retired_in_flight(*candidate); });
+        targets.erase_if([&](const EngravingItem *candidate) { return is_retired_in_flight(*candidate); });
         std::sort(targets.begin(), targets.end(), std::less<>{});
         targets.erase(std::unique(targets.begin(), targets.end()), targets.end());
     }
@@ -536,7 +536,7 @@ void LayoutDataStore::retire_beam_borrowers(const BeamBase &beam) {
 
 void LayoutDataStore::delete_layout_child(EngravingItem *item) {
     if (!item) return;
-    std::vector<RetireScope> scopes;
+    loia::Vec<RetireScope> scopes;
     LayoutDataStore *score_store = (item->score() && Score::is_alive(item->score())) ? item->score()->layout_data_store() : nullptr;
     if (score_store) scopes.push_back(score_store->retire_for_disposal(*item));
     if (item->layout_store_ && item->layout_store_ != score_store) scopes.push_back(item->layout_store_->retire_for_disposal(*item));
@@ -565,10 +565,10 @@ void LayoutDataStore::retire_spanner_borrowers(const SpannerSegment &segment) { 
 void LayoutDataStore::retire_shape_borrowers(const EngravingItem &retired) {
     if (clearing_ || suppress_shape_prune_ || is_retired_in_flight(retired)) return;
     if (!has_borrower_containers() && !retired.is_spanner()) return;
-    std::vector<const EngravingItem *> targets;
+    loia::Vec<const EngravingItem *> targets;
     loia::HashSet<const EngravingItem *> seen;
     collect_owned_subtree(retired, targets, seen);
-    std::erase_if(targets, [&](const EngravingItem *candidate) { return is_retired_in_flight(*candidate); });
+    targets.erase_if([&](const EngravingItem *candidate) { return is_retired_in_flight(*candidate); });
     if (targets.empty()) return;
     std::sort(targets.begin(), targets.end(), std::less<>{});
     targets.erase(std::unique(targets.begin(), targets.end()), targets.end());
@@ -583,12 +583,12 @@ void LayoutDataStore::retire_item_borrowers(const EngravingItem &item) {
 }
 
 void LayoutDataStore::prune_spanner_segments() {
-    std::vector<Spanner *> spanners;
+    loia::Vec<Spanner *> spanners;
     records_->for_each_spanner_data([&](EngravingItem &owner, Spanner::LayoutData &) {
         if (owner.is_spanner()) spanners.push_back(to_spanner(&owner));
     });
     for (auto *spanner : spanners) spanner->erase_detached_segments();
-    std::erase_if(output_.beams, [](Beam *beam) {
+    output_.beams.erase_if([](Beam *beam) {
         if (!beam->rendered_elements().empty()) return false;
         delete beam;
         return true;
@@ -615,8 +615,8 @@ void LayoutDataStore::retire_measure_borrowers(Measure &measure) {
     }
 }
 
-std::vector<Spanner *> LayoutDataStore::rendered_spanners(int first_tick, int last_tick) const {
-    std::vector<Spanner *> result;
+loia::Vec<Spanner *> LayoutDataStore::rendered_spanners(int first_tick, int last_tick) const {
+    loia::Vec<Spanner *> result;
     for (auto interval : score_->spanner_map().find_overlapping(first_tick, last_tick)) {
         if (std::find(output_.suppressed_shared_spanners.begin(), output_.suppressed_shared_spanners.end(), interval.value) ==
             output_.suppressed_shared_spanners.end())
@@ -724,7 +724,7 @@ void LayoutDataStore::discard_score_output() {
 }
 
 struct ScoreRenderer::ScratchLayouts {
-    std::vector<loia::Box<LayoutDataStore>> stores;
+    loia::Vec<loia::Box<LayoutDataStore>> stores;
 };
 
 ScoreRenderer::ScoreRenderer() = default;

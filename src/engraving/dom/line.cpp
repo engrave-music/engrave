@@ -22,8 +22,6 @@
 
 #include "line.h"
 
-#include <vector>
-
 #include "anchors.h"
 #include "barline.h"
 #include "chord.h"
@@ -273,7 +271,7 @@ Note *SLine::guess_final_note(Note *start_note) {
         }
         chord = to_chord(chord->parent());
     } else {
-        std::vector<Chord *> graces = chord->grace_notes_after();
+        loia::Vec<Chord *> graces = chord->grace_notes_after();
         if (graces.size() > 0) {
             return graces.front()->up_note();
         }
@@ -316,7 +314,7 @@ Note *SLine::guess_final_note(Note *start_note) {
         // same position as the start note relative to the end chord
         size_t start_note_idx = muse::index_of(chord->notes(), start_note);
         size_t end_note_idx = std::min(start_note_idx, target->notes().size() - 1);
-        return target->notes().at(end_note_idx);
+        return target->notes()[end_note_idx];
     }
 
     LOGD("no second note for note anchored line found");

@@ -2075,7 +2075,7 @@ bool Painter::has_clipping() const { return impl_->has_clipping(); }
 
 void Painter::set_clip_rect(const RectF &rect) { impl_->set_clip_rect(rect); }
 
-void Painter::set_mask(const RectF &background, const std::vector<RectF> &mask_rects) { impl_->set_mask(background, mask_rects); }
+void Painter::set_mask(const RectF &background, loia::Span<const RectF> mask_rects) { impl_->set_mask(background, mask_rects); }
 
 void Painter::set_clipping(bool enable) { impl_->set_clipping(enable); }
 

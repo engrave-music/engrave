@@ -29,12 +29,14 @@
 using namespace mu::engraving;
 using namespace mu::iex::musicxml;
 
-static const std::vector<String> vocal_instrument_names = {"Voice",    "Soprano", "Mezzo-Soprano", "Alto", "Tenor",
-                                                           "Baritone", "Bass",    "Women",         "Men"};
+static const loia::Vec<String> vocal_instrument_names =
+    loia::Vec<String>::of(String("Voice"), String("Soprano"), String("Mezzo-Soprano"), String("Alto"), String("Tenor"), String("Baritone"),
+                          String("Bass"), String("Women"), String("Men"));
 
-static const std::vector<String> percussion_instrument_names = {
-    "Percussion", "Timpani", "Glockenspiel", "Xylophone",  "Vibraphone",  "Marimba",   "Bell", "Drum", "Cymbal",
-    "Triangle",   "Claves",  "Wood Blocks",  "Tambourine", "Finger Snap", "Hand Clap", "Slap", "Stamp"};
+static const loia::Vec<String> percussion_instrument_names = loia::Vec<String>::of(
+    String("Percussion"), String("Timpani"), String("Glockenspiel"), String("Xylophone"), String("Vibraphone"), String("Marimba"),
+    String("Bell"), String("Drum"), String("Cymbal"), String("Triangle"), String("Claves"), String("Wood Blocks"), String("Tambourine"),
+    String("Finger Snap"), String("Hand Clap"), String("Slap"), String("Stamp"));
 
 int MusicXmlOctaveShiftList::octave_shift(const Fraction f) const {
     if (empty()) {
@@ -97,7 +99,7 @@ void MusicXmlPart::set_max_staff(const int staff) {
 
 Fraction MusicXmlPart::measure_duration(size_t i) const {
     if (i < measure_durations_.size()) {
-        return measure_durations_.at(i);
+        return measure_durations_[i];
     }
     return Fraction(0, 0); // return invalid fraction
 }
@@ -118,8 +120,8 @@ String MusicXmlPart::to_string() const {
             res += "\n";
         }
         res += String("measure %1 duration %2 (%3)")
-                   .arg(measure_numbers_.at(i), measure_durations_.at(i).to_string())
-                   .arg(measure_durations_.at(i).ticks());
+                   .arg(measure_numbers_[i], measure_durations_[i].to_string())
+                   .arg(measure_durations_[i].ticks());
     }
 
     return res;

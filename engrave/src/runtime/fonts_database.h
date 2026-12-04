@@ -115,8 +115,8 @@ struct RuntimeFontsDatabase {
         return base_key;
     }
 
-    std::vector<muse::draw::FontDataKey> substitution_fonts(const muse::draw::FontDataKey &require_key) const {
-        std::vector<muse::draw::FontDataKey> result = database_->substitution_fonts(require_key);
+    loia::Vec<muse::draw::FontDataKey> substitution_fonts(const muse::draw::FontDataKey &require_key) const {
+        loia::Vec<muse::draw::FontDataKey> result = database_->substitution_fonts(require_key);
         // 5.0 keys the substitution list by family instead of by font type, so
         // the 4.7.6 rule "every registered runtime face is a text fallback" has
         // no type to gate on. Keep the registered faces as extra glyph-fallback

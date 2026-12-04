@@ -22,7 +22,7 @@
 #ifndef MU_ENGRAVING_VERTICALGAPDATALIST_DEV_H
 #define MU_ENGRAVING_VERTICALGAPDATALIST_DEV_H
 
-#include <vector>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct MStyle;
@@ -81,7 +81,7 @@ private:
 //    helper class for spreading staves over a page
 //---------------------------------------------------------
 
-struct VerticalGapDataList : std::vector<VerticalGapData *> {
+struct VerticalGapDataList : loia::Vec<VerticalGapData *> {
     void delete_all();
     double sum_stretch_factor() const;
     double smallest(double limit = -1.0) const;

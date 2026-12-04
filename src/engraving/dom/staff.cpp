@@ -142,7 +142,7 @@ track_idx_t Staff::get_linked_track_in_staff(const Staff *linked_staff, const tr
 
     if (this_score->is_master()) {
         const TracksMap &tracks_map = linked_staff_score->excerpt()->tracks_mapping();
-        std::vector<track_idx_t> linked_tracks = muse::values(tracks_map, ref_track);
+        loia::Vec<track_idx_t> linked_tracks = muse::values(tracks_map, ref_track);
         for (track_idx_t track : linked_tracks) {
             if (track2staff(track) == linked_staff_idx) {
                 return track;
@@ -156,7 +156,7 @@ track_idx_t Staff::get_linked_track_in_staff(const Staff *linked_staff, const tr
     track_idx_t linked_track_in_score = muse::nidx;
     for (auto pair : this_tracks_map) {
         track_idx_t track_in_score = pair.first;
-        std::vector<track_idx_t> tracks_in_part = muse::values(this_tracks_map, track_in_score);
+        loia::Vec<track_idx_t> tracks_in_part = muse::values(this_tracks_map, track_in_score);
         for (track_idx_t track_in_part : tracks_in_part) {
             if (track_in_part == ref_track) {
                 linked_track_in_score = track_in_score;
@@ -173,7 +173,7 @@ track_idx_t Staff::get_linked_track_in_staff(const Staff *linked_staff, const tr
     }
 
     const TracksMap &linked_tracks_map = linked_staff_score->excerpt()->tracks_mapping();
-    std::vector<track_idx_t> linked_tracks = muse::values(linked_tracks_map, linked_track_in_score);
+    loia::Vec<track_idx_t> linked_tracks = muse::values(linked_tracks_map, linked_track_in_score);
     for (track_idx_t track : linked_tracks) {
         if (track2staff(track) == linked_staff_idx) {
             return track;
@@ -277,7 +277,7 @@ void Staff::update_visibility_voices(const Staff *master_staff, const TracksMap 
 
     voice_idx_t voice_index = 0;
     for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; voice++) {
-        std::vector<track_idx_t> master_staff_tracks =
+        loia::Vec<track_idx_t> master_staff_tracks =
             muse::values(tracks, master_staff_idx * ::mu::engraving::voices + voice % ::mu::engraving::voices);
         bool is_voice_visible =
             muse::contains(master_staff_tracks, staff_idx * ::mu::engraving::voices + voice_index % ::mu::engraving::voices);
@@ -751,8 +751,8 @@ bool Staff::is_primary_staff() const {
         return true;
     }
 
-    std::vector<const Staff *> linked_staves_in_this_score;
-    std::vector<const Staff *> linked_non_tab_staves_in_this_score;
+    loia::Vec<const Staff *> linked_staves_in_this_score;
+    loia::Vec<const Staff *> linked_non_tab_staves_in_this_score;
 
     for (const EngravingObject *linked : *links_) {
         const Staff *staff = to_staff(linked);
@@ -1000,8 +1000,8 @@ void Staff::insert_time(const Fraction &tick, const Fraction &len) {
 
 //    return list of linked staves
 
-std::vector<Staff *> Staff::staff_list() const {
-    std::vector<Staff *> staff_list;
+loia::Vec<Staff *> Staff::staff_list() const {
+    loia::Vec<Staff *> staff_list;
     if (links_) {
         staff_list.reserve(links_->size());
         for (EngravingObject *e : *links_) {
@@ -1095,7 +1095,7 @@ bool Staff::set_property(Pid id, const PropertyValue &v) {
             set_bar_line_span(v.to_bool());
             // update non-generated barlines
             track_idx_t track = idx() * ::mu::engraving::voices;
-            std::vector<EngravingItem *> bl_list;
+            loia::Vec<EngravingItem *> bl_list;
             for (Measure *m = score()->first_measure(); m; m = m->next_measure()) {
                 Segment *s = m->get_segment_r(SegmentType::END_BAR_LINE, m->ticks());
                 if (s && s->element(track)) {

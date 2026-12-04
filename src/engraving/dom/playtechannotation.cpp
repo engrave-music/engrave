@@ -29,10 +29,8 @@
 using namespace mu;
 using namespace mu::engraving;
 
-static const ElementStyle annotation_style{
-    {Sid::STAFF_TEXT_PLACEMENT, Pid::PLACEMENT},
-    {Sid::STAFF_TEXT_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle annotation_style = ElementStyle::of(StyledProperty{Sid::STAFF_TEXT_PLACEMENT, Pid::PLACEMENT},
+                                                              StyledProperty{Sid::STAFF_TEXT_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 PlayTechAnnotation::PlayTechAnnotation(DummyParentOr<Segment> parent, PlayingTechniqueType technique_type, TextStyleType tid)
     : StaffTextBase(ElementType::PLAYTECH_ANNOTATION, parent, tid, ElementFlag::ON_STAFF), technique_type_(technique_type) {

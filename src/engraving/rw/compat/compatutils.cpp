@@ -153,7 +153,7 @@ Sid CompatUtils::position_style_from_align(Sid align) {
     return muse::value(::mu::engraving::compat::CompatUtils::align_vals_to_convert, align, Sid::NOSTYLE);
 }
 
-void CompatUtils::set_position_styles_from_align(MStyle *style, std::vector<Sid> ignore_sids) {
+void CompatUtils::set_position_styles_from_align(MStyle *style, loia::Vec<Sid> ignore_sids) {
     // Make sure new position styles are initially the same as align values
     for (const StyleDef::StyleValue &st : StyleDef::style_values) {
         if (muse::contains(ignore_sids, st.sid)) {
@@ -237,7 +237,7 @@ void CompatUtils::do_migrate_note_parens(EngravingItem *item) {
 
     Chord *chord = note->chord();
 
-    EditChord::add_chord_parentheses(chord, {note});
+    EditChord::add_chord_parentheses(chord, loia::Vec<Note *>::of(note));
 }
 
 static constexpr double pre_470_dpi = 360;
@@ -315,7 +315,7 @@ void CompatUtils::remove_mm_rest_elements(MasterScore *master_score) {
             }
 
             // Remove jumps/markers/layout breaks
-            std::vector<EngravingItem *> measure_els = mmrest->el();
+            loia::Vec<EngravingItem *> measure_els = mmrest->el();
             for (EngravingItem *el : measure_els) {
                 el->unlink();
                 score->remove_element(el);
@@ -324,7 +324,7 @@ void CompatUtils::remove_mm_rest_elements(MasterScore *master_score) {
 
             // Remove annotations
             for (Segment &seg : mmrest->segments()) {
-                std::vector<EngravingItem *> annotations = seg.annotations();
+                loia::Vec<EngravingItem *> annotations = seg.annotations();
                 for (EngravingItem *annotation : annotations) {
                     removed_instrument_change |=
                         annotation->is_instrument_change() ||

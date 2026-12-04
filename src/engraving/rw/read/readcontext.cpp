@@ -194,7 +194,7 @@ void ReadContext::reconnect_broken_connectors() {
         return;
     }
     LOGD("Reconnecting broken connectors (%d nodes)", int(connectors.size()));
-    std::vector<loia::Pair<int, loia::Pair<ConnectorInfoReader *, ConnectorInfoReader *>>> broken_pairs;
+    loia::Vec<loia::Pair<int, loia::Pair<ConnectorInfoReader *, ConnectorInfoReader *>>> broken_pairs;
     for (size_t i = 1; i < connectors.size(); ++i) {
         for (size_t j = 0; j < i; ++j) {
             ConnectorInfoReader *c1 = connectors[i].get();

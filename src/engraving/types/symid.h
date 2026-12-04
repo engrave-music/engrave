@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <vector>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 enum class SmuflAnchorId : unsigned char {

@@ -25,6 +25,7 @@
 #include <loia/btree.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "durationelement.h"
@@ -103,7 +104,7 @@ public:
 
     void set_user_point2(PointF p) { user_p2_ = p; }
 
-    const std::vector<DurationElement *> &elements() const { return current_elements_; }
+    const loia::Vec<DurationElement *> &elements() const { return current_elements_; }
 
     void clear() { current_elements_.clear(); }
 
@@ -178,7 +179,7 @@ private:
     loia::BTreeSet<DurationElement *> all_elements_;
 
     // Those DurationElements that are currently really part of this tuplet
-    std::vector<DurationElement *> current_elements_;
+    loia::Vec<DurationElement *> current_elements_;
 
     bool being_destructed_ = false;
 

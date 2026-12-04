@@ -289,7 +289,7 @@ int ScoreOrder::instrument_sorting_index(const String &instrument_id, bool is_so
     Priority priority = Priority::UNDEFINED;
 
     for (size_t i = 0; i < groups.size(); ++i) {
-        const ScoreGroup &sg = groups.at(i);
+        const ScoreGroup &sg = groups[i];
 
         if ((sg.family == soloists_group) && is_soloist) {
             return static_cast<int>(calculate_index(i));
@@ -312,7 +312,7 @@ int ScoreOrder::instrument_sorting_index(const String &instrument_id, bool is_so
 //   isScoreOrder
 //---------------------------------------------------------
 
-bool ScoreOrder::is_score_order(const std::vector<int> &indices) const {
+bool ScoreOrder::is_score_order(const loia::Vec<int> &indices) const {
     if (is_custom()) {
         return true;
     }
@@ -328,7 +328,7 @@ bool ScoreOrder::is_score_order(const std::vector<int> &indices) const {
 }
 
 bool ScoreOrder::is_score_order(const Score *score) const {
-    std::vector<int> indices;
+    loia::Vec<int> indices;
     indices.reserve(score->parts().size());
     for (const Part *part : score->parts()) {
         indices.push_back(instrument_sorting_index(part->instrument()->id(), part->soloist()));
@@ -378,7 +378,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
         const bool barline_spans_all_staves = template_barline_span == (int) instr_template->staff_count - 1;
         for (Staff *staff : part->staves()) {
             // Create copy, because the original is modified while we are iterating over it
-            std::vector<BracketItem *> brackets = score->brackets(staff->idx());
+            loia::Vec<BracketItem *> brackets = score->brackets(staff->idx());
 
             for (BracketItem *bi : brackets) {
                 if (bi->bracket_type() == BracketType::GROUP) {

@@ -23,7 +23,6 @@
 #include "volta.h"
 
 #include <algorithm>
-#include <vector>
 
 #include "barline.h"
 #include "engraving/style/styletypes.h"
@@ -39,39 +38,26 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-static const ElementStyle volta_style{
-    {Sid::VOLTA_FONT_FACE, Pid::BEGIN_FONT_FACE},
-    {Sid::VOLTA_FONT_FACE, Pid::CONTINUE_FONT_FACE},
-    {Sid::VOLTA_FONT_FACE, Pid::END_FONT_FACE},
-    {Sid::VOLTA_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
-    {Sid::VOLTA_FONT_SIZE, Pid::CONTINUE_FONT_SIZE},
-    {Sid::VOLTA_FONT_SIZE, Pid::END_FONT_SIZE},
-    {Sid::VOLTA_FONT_STYLE, Pid::BEGIN_FONT_STYLE},
-    {Sid::VOLTA_FONT_STYLE, Pid::CONTINUE_FONT_STYLE},
-    {Sid::VOLTA_FONT_STYLE, Pid::END_FONT_STYLE},
-    {Sid::VOLTA_ALIGN, Pid::BEGIN_TEXT_ALIGN},
-    {Sid::VOLTA_ALIGN, Pid::CONTINUE_TEXT_ALIGN},
-    {Sid::VOLTA_ALIGN, Pid::END_TEXT_ALIGN},
-    {Sid::VOLTA_POSITION, Pid::BEGIN_TEXT_POSITION},
-    {Sid::VOLTA_POSITION, Pid::CONTINUE_TEXT_POSITION},
-    {Sid::VOLTA_POSITION, Pid::END_TEXT_POSITION},
-    {Sid::VOLTA_OFFSET, Pid::BEGIN_TEXT_OFFSET},
-    {Sid::VOLTA_OFFSET, Pid::CONTINUE_TEXT_OFFSET},
-    {Sid::VOLTA_OFFSET, Pid::END_TEXT_OFFSET},
-    {Sid::VOLTA_MUSICAL_SYMBOL_SIZE, Pid::BEGIN_TEXT_MUSIC_SYMBOLS_SIZE},
-    {Sid::VOLTA_MUSICAL_SYMBOL_SIZE, Pid::CONTINUE_TEXT_MUSIC_SYMBOLS_SIZE},
-    {Sid::VOLTA_MUSICAL_SYMBOL_SIZE, Pid::END_TEXT_MUSIC_SYMBOLS_SIZE},
-    {Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::BEGIN_TEXT_MUSICAL_SYMBOLS_SCALE},
-    {Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
-    {Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE},
-    {Sid::VOLTA_LINE_WIDTH, Pid::LINE_WIDTH},
-    {Sid::VOLTA_LINE_STYLE, Pid::LINE_STYLE},
-    {Sid::VOLTA_DASH_LINE_LEN, Pid::DASH_LINE_LEN},
-    {Sid::VOLTA_DASH_GAP_LEN, Pid::DASH_GAP_LEN},
-    {Sid::VOLTA_HOOK, Pid::BEGIN_HOOK_HEIGHT},
-    {Sid::VOLTA_HOOK, Pid::END_HOOK_HEIGHT},
-    {Sid::VOLTA_FONT_SPATIUM_DEPENDENT, Pid::TEXT_SIZE_SPATIUM_DEPENDENT},
-};
+static const ElementStyle volta_style = ElementStyle::of(
+    StyledProperty{Sid::VOLTA_FONT_FACE, Pid::BEGIN_FONT_FACE}, StyledProperty{Sid::VOLTA_FONT_FACE, Pid::CONTINUE_FONT_FACE},
+    StyledProperty{Sid::VOLTA_FONT_FACE, Pid::END_FONT_FACE}, StyledProperty{Sid::VOLTA_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
+    StyledProperty{Sid::VOLTA_FONT_SIZE, Pid::CONTINUE_FONT_SIZE}, StyledProperty{Sid::VOLTA_FONT_SIZE, Pid::END_FONT_SIZE},
+    StyledProperty{Sid::VOLTA_FONT_STYLE, Pid::BEGIN_FONT_STYLE}, StyledProperty{Sid::VOLTA_FONT_STYLE, Pid::CONTINUE_FONT_STYLE},
+    StyledProperty{Sid::VOLTA_FONT_STYLE, Pid::END_FONT_STYLE}, StyledProperty{Sid::VOLTA_ALIGN, Pid::BEGIN_TEXT_ALIGN},
+    StyledProperty{Sid::VOLTA_ALIGN, Pid::CONTINUE_TEXT_ALIGN}, StyledProperty{Sid::VOLTA_ALIGN, Pid::END_TEXT_ALIGN},
+    StyledProperty{Sid::VOLTA_POSITION, Pid::BEGIN_TEXT_POSITION}, StyledProperty{Sid::VOLTA_POSITION, Pid::CONTINUE_TEXT_POSITION},
+    StyledProperty{Sid::VOLTA_POSITION, Pid::END_TEXT_POSITION}, StyledProperty{Sid::VOLTA_OFFSET, Pid::BEGIN_TEXT_OFFSET},
+    StyledProperty{Sid::VOLTA_OFFSET, Pid::CONTINUE_TEXT_OFFSET}, StyledProperty{Sid::VOLTA_OFFSET, Pid::END_TEXT_OFFSET},
+    StyledProperty{Sid::VOLTA_MUSICAL_SYMBOL_SIZE, Pid::BEGIN_TEXT_MUSIC_SYMBOLS_SIZE},
+    StyledProperty{Sid::VOLTA_MUSICAL_SYMBOL_SIZE, Pid::CONTINUE_TEXT_MUSIC_SYMBOLS_SIZE},
+    StyledProperty{Sid::VOLTA_MUSICAL_SYMBOL_SIZE, Pid::END_TEXT_MUSIC_SYMBOLS_SIZE},
+    StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::BEGIN_TEXT_MUSICAL_SYMBOLS_SCALE},
+    StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
+    StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE},
+    StyledProperty{Sid::VOLTA_LINE_WIDTH, Pid::LINE_WIDTH}, StyledProperty{Sid::VOLTA_LINE_STYLE, Pid::LINE_STYLE},
+    StyledProperty{Sid::VOLTA_DASH_LINE_LEN, Pid::DASH_LINE_LEN}, StyledProperty{Sid::VOLTA_DASH_GAP_LEN, Pid::DASH_GAP_LEN},
+    StyledProperty{Sid::VOLTA_HOOK, Pid::BEGIN_HOOK_HEIGHT}, StyledProperty{Sid::VOLTA_HOOK, Pid::END_HOOK_HEIGHT},
+    StyledProperty{Sid::VOLTA_FONT_SPATIUM_DEPENDENT, Pid::TEXT_SIZE_SPATIUM_DEPENDENT});
 
 //---------------------------------------------------------
 //   VoltaSegment
@@ -117,7 +103,7 @@ Volta::Volta(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::VO
 ///
 /// \brief sorts the provided list in ascending order
 ///
-void Volta::set_endings(const std::vector<int> &l) {
+void Volta::set_endings(const loia::Vec<int> &l) {
     endings_ = l;
     std::sort(endings_.begin(), endings_.end());
 }
@@ -138,9 +124,7 @@ String Volta::text() const { return begin_text(); }
 //   createLineSegment
 //---------------------------------------------------------
 
-static const ElementStyle volta_segment_style{
-    {Sid::VOLTA_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle volta_segment_style = ElementStyle::of(StyledProperty{Sid::VOLTA_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 LineSegment *Volta::create_line_segment() {
     VoltaSegment *vs = new VoltaSegment(this);
@@ -203,7 +187,7 @@ PropertyValue Volta::get_property(Pid property_id) const {
 bool Volta::set_property(Pid property_id, const PropertyValue &val) {
     switch (property_id) {
         case Pid::VOLTA_ENDING: {
-            set_endings(val.value<std::vector<int>>());
+            set_endings(val.value<loia::Vec<int>>());
         } break;
         default:
             if (!TextLineBase::set_property(property_id, val)) {
@@ -221,7 +205,7 @@ bool Volta::set_property(Pid property_id, const PropertyValue &val) {
 
 PropertyValue Volta::property_default(Pid property_id) const {
     switch (property_id) {
-        case Pid::VOLTA_ENDING: return PropertyValue::from_value(std::vector<int>());
+        case Pid::VOLTA_ENDING: return PropertyValue::from_value(loia::Vec<int>());
         case Pid::BEGIN_HOOK_TYPE: return HookType::HOOK_90;
         case Pid::END_HOOK_TYPE: return HookType::NONE;
         case Pid::BEGIN_TEXT:

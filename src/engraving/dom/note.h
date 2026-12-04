@@ -24,6 +24,7 @@
 
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "containers.h"
 #include "engravingitem.h"
@@ -136,7 +137,7 @@ public:
 
     ~Note();
 
-    std::vector<Note *> compound_notes() const;
+    loia::Vec<Note *> compound_notes() const;
 
     Note &operator=(const Note &) = delete;
 
@@ -376,9 +377,9 @@ public:
 
     NoteDot *dot(int n) { return n >= 0 && size_t(n) < dots().size() ? dots()[n] : nullptr; }
 
-    const std::vector<NoteDot *> &dots() const;
+    const loia::Vec<NoteDot *> &dots() const;
 
-    const std::vector<JianpuOctaveDot *> &jianpu_octave_dots() const;
+    const loia::Vec<JianpuOctaveDot *> &jianpu_octave_dots() const;
 
     String jianpu_digit() const { return has_layout_data() ? ldata()->jianpu_digit : String(); }
 
@@ -396,9 +397,9 @@ public:
 
     void set_play_events(const NoteEventList &l) { play_events_ = l; }
 
-    const std::vector<Spanner *> &spanner_for() const { return spanner_for_; }
+    const loia::Vec<Spanner *> &spanner_for() const { return spanner_for_; }
 
-    const std::vector<Spanner *> &spanner_back() const { return spanner_back_; }
+    const loia::Vec<Spanner *> &spanner_back() const { return spanner_back_; }
 
     void add_spanner_back(Spanner *e) {
         if (!muse::contains(spanner_back_, e)) {
@@ -426,7 +427,7 @@ public:
     static SymId note_head(int direction, NoteHeadGroup, NoteHeadType);
     NoteVal note_val() const;
 
-    std::vector<Note *> tied_notes() const;
+    loia::Vec<Note *> tied_notes() const;
 
     void set_off_time_type(int v) { off_time_type_ = v; }
 
@@ -461,9 +462,9 @@ public:
 
     bool has_another_straight_above_or_below(bool above) const;
 
-    std::vector<LineAttachPoint> &line_attach_points() { return mutldata()->line_attach_points; }
+    loia::Vec<LineAttachPoint> &line_attach_points() { return mutldata()->line_attach_points; }
 
-    const std::vector<LineAttachPoint> &line_attach_points() const { return ldata()->line_attach_points; }
+    const loia::Vec<LineAttachPoint> &line_attach_points() const { return ldata()->line_attach_points; }
 
     void add_start_line_attach_point(PointF point, EngravingItem *line) { add_line_attach_point(point, line, true); }
 
@@ -503,10 +504,10 @@ public:
     struct LayoutData : public EngravingItem::LayoutData {
         bool dots_hidden = false;
         String fret_string;
-        std::vector<LineAttachPoint> line_attach_points;
+        loia::Vec<LineAttachPoint> line_attach_points;
         DirectionV dot_position = DirectionV::AUTO;
         ~LayoutData();
-        std::vector<NoteDot *> dots;
+        loia::Vec<NoteDot *> dots;
         // Jianpu display derived from pitch and key during layout; the note itself stays unchanged.
         String jianpu_digit;
         String jianpu_accidental;
@@ -520,7 +521,7 @@ public:
         PointF jianpu_accidental_baseline;
         RectF jianpu_accidental_box;
         RectF jianpu_ink_box;
-        std::vector<JianpuOctaveDot *> jianpu_octave_dots;
+        loia::Vec<JianpuOctaveDot *> jianpu_octave_dots;
         loia::Optional<bool> visible;
         loia::Optional<bool> ghost;
         ld_field<bool> use_tablature = {"[Note] useTablature", false};
@@ -543,9 +544,9 @@ private:
     int concert_pitch_idx() const;
     void update_rel_line(int abs_line, bool undoable);
 
-    static std::vector<Note *> find_tied_notes(Note *start_note, bool follow_partial_ties = true);
+    static loia::Vec<Note *> find_tied_notes(Note *start_note, bool follow_partial_ties = true);
 
-    void get_note_list_for_dots(std::vector<Note *> &top_down_notes, std::vector<Note *> &bottom_up_notes, std::vector<int> &anchored_dots);
+    void get_note_list_for_dots(loia::Vec<Note *> &top_down_notes, loia::Vec<Note *> &bottom_up_notes, loia::Vec<int> &anchored_dots);
 
     void add_line_attach_point(PointF point, EngravingItem *line, bool start);
 
@@ -608,8 +609,8 @@ private:
 
     ElementList el_; // fingering, other text, symbols or images
     NoteEventList play_events_;
-    std::vector<Spanner *> spanner_for_;
-    std::vector<Spanner *> spanner_back_;
+    loia::Vec<Spanner *> spanner_for_;
+    loia::Vec<Spanner *> spanner_back_;
 
     TieJumpPointList jump_points_{this};
 };

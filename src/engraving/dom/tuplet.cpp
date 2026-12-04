@@ -43,19 +43,13 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-static const ElementStyle tuplet_style{
-    {Sid::TUPLET_DIRECTION, Pid::DIRECTION},
-    {Sid::TUPLET_NUMBER_TYPE, Pid::NUMBER_TYPE},
-    {Sid::TUPLET_BRACKET_TYPE, Pid::BRACKET_TYPE},
-    {Sid::TUPLET_BRACKET_WIDTH, Pid::LINE_WIDTH},
-    {Sid::TUPLET_FONT_FACE, Pid::FONT_FACE},
-    {Sid::TUPLET_FONT_SIZE, Pid::FONT_SIZE},
-    {Sid::TUPLET_FONT_STYLE, Pid::FONT_STYLE},
-    {Sid::TUPLET_ALIGN, Pid::ALIGN},
-    {Sid::TUPLET_POSITION, Pid::POSITION},
-    {Sid::TUPLET_MIN_DISTANCE, Pid::MIN_DISTANCE},
-    {Sid::TUPLET_FONT_SPATIUM_DEPENDENT, Pid::SIZE_SPATIUM_DEPENDENT},
-};
+static const ElementStyle tuplet_style = ElementStyle::of(
+    StyledProperty{Sid::TUPLET_DIRECTION, Pid::DIRECTION}, StyledProperty{Sid::TUPLET_NUMBER_TYPE, Pid::NUMBER_TYPE},
+    StyledProperty{Sid::TUPLET_BRACKET_TYPE, Pid::BRACKET_TYPE}, StyledProperty{Sid::TUPLET_BRACKET_WIDTH, Pid::LINE_WIDTH},
+    StyledProperty{Sid::TUPLET_FONT_FACE, Pid::FONT_FACE}, StyledProperty{Sid::TUPLET_FONT_SIZE, Pid::FONT_SIZE},
+    StyledProperty{Sid::TUPLET_FONT_STYLE, Pid::FONT_STYLE}, StyledProperty{Sid::TUPLET_ALIGN, Pid::ALIGN},
+    StyledProperty{Sid::TUPLET_POSITION, Pid::POSITION}, StyledProperty{Sid::TUPLET_MIN_DISTANCE, Pid::MIN_DISTANCE},
+    StyledProperty{Sid::TUPLET_FONT_SPATIUM_DEPENDENT, Pid::SIZE_SPATIUM_DEPENDENT});
 
 Tuplet::Tuplet(DummyParentOr<Measure> parent) : DurationElement(ElementType::TUPLET, parent) {
     direction_ = DirectionV::AUTO;
@@ -537,7 +531,7 @@ void Tuplet::add_missing_elements() {
     // first, fill in any holes in the middle of the tuplet
     Fraction expected_tick = elements().front()->tick();
 
-    const std::vector<DurationElement *> elements_copy = elements(); // mofified during loop
+    const loia::Vec<DurationElement *> elements_copy = elements(); // mofified during loop
     for (const DurationElement *de : elements_copy) {
         if (!de) {
             continue;

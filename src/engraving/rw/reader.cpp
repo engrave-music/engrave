@@ -99,7 +99,7 @@ EngravingResult<void> Reader::read_score_file(Score *score, XmlReader &e, ReadIn
 }
 
 bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
-    std::vector<int> sys_staves;
+    loia::Vec<int> sys_staves;
     while (e.read_next_start_element()) {
         ctx.set_track(muse::nidx);
         const loia::StrView tag(e.name());

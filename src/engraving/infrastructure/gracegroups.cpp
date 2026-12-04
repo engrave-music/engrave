@@ -39,7 +39,10 @@ GraceNotesGroup &LayoutContext::update_grace_group(Chord *chord, bool after) {
         group = loia::make_box<GraceNotesGroup>(chord);
     }
     const auto notes = after ? chord->grace_notes_after() : chord->grace_notes_before();
-    (*group)->assign(notes.begin(), notes.end());
+    (*group)->clear();
+    for (Chord *grace : notes) {
+        (*group)->push_back(grace);
+    }
     return **group;
 }
 

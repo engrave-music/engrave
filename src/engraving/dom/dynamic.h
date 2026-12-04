@@ -24,6 +24,7 @@
 
 #include <loia/optional.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "textbase.h"
 
@@ -119,7 +120,7 @@ public:
 
     static int dynamic_velocity(DynamicType t);
 
-    static const std::vector<Dyn> &dynamic_list() { return ::mu::engraving::Dynamic::dyn_list; }
+    static const loia::Vec<Dyn> &dynamic_list() { return ::mu::engraving::Dynamic::dyn_list; }
 
     bool has_voice_assignment_properties() const override { return true; }
 
@@ -163,7 +164,7 @@ private:
     int change_in_velocity_ = 128;
     DynamicSpeed vel_change_speed_ = DynamicSpeed::NORMAL;
 
-    static const std::vector<Dyn> dyn_list;
+    static const loia::Vec<Dyn> dyn_list;
 
     double left_drag_offset_ = 0.0;
     double right_drag_offset_ = 0.0;

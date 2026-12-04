@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "engravingitem.h"
@@ -99,7 +100,7 @@ public:
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid) const override;
 
-    static bool pitch_steps(const Spanner *spanner, std::vector<int> &pitch_offsets);
+    static bool pitch_steps(const Spanner *spanner, loia::Vec<int> &pitch_offsets);
 
 protected:
     bool is_in_spanner_map() const override { return false; }

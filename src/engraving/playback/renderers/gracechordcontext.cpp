@@ -30,7 +30,7 @@ using namespace mu::engraving;
 using namespace muse;
 using namespace muse::mpe;
 
-static duration_t grace_notes_total_duration(const std::vector<Chord *> &grace_chords, const BeatsPerSecond &bps) {
+static duration_t grace_notes_total_duration(const loia::Vec<Chord *> &grace_chords, const BeatsPerSecond &bps) {
     duration_t result = 0;
 
     for (const Chord *grace_chord : grace_chords) {
@@ -88,9 +88,9 @@ static RenderingContext build_grace_rendering_ctx(const RenderingContext &base_c
     return result;
 }
 
-using GraceChordCtxList = std::vector<loia::Pair<const Chord *, RenderingContext>>;
+using GraceChordCtxList = loia::Vec<loia::Pair<const Chord *, RenderingContext>>;
 
-static void append_grace_chord_ctxs(const std::vector<Chord *> &grace_chords, const double duration_factor, timestamp_t timestamp,
+static void append_grace_chord_ctxs(const loia::Vec<Chord *> &grace_chords, const double duration_factor, timestamp_t timestamp,
                                     const RenderingContext &ctx, GraceChordCtxList &result) {
     for (const Chord *grace_chord : grace_chords) {
         const int duration_ticks = grace_chord->duration_type_ticks().ticks();
@@ -129,7 +129,7 @@ static void erase_grace_types(ArticulationMap &articulations, const Articulation
 
 //! Lays the group out on cumulative boundaries, so the rounded durations add up to `budget` exactly. Each grace keeps
 //! only its own grace type, so another group's type cannot move it
-static void append_grace_group_ctxs(const std::vector<Chord *> &grace_chords, const duration_t budget, const duration_t notated,
+static void append_grace_group_ctxs(const loia::Vec<Chord *> &grace_chords, const duration_t budget, const duration_t notated,
                                     const timestamp_t start, const RenderingContext &ctx, GraceChordCtxList &result) {
     duration_t notated_so_far = 0;
     duration_t boundary = 0;
@@ -148,8 +148,8 @@ static void append_grace_group_ctxs(const std::vector<Chord *> &grace_chords, co
 //! Graces before and after one principal, or a before-group that mixes appoggiaturas and acciaccaturas (empty
 //! after-group). Each group takes its own rule's duration; if two groups together exceed half the principal, both shrink
 //! proportionally to fill exactly half. The principal keeps the rest, without any grace type.
-static GraceChordCtx build_grouped_ctx(const Chord *chord, const ArticulationType before_type, const std::vector<Chord *> &before_chords,
-                                       const std::vector<Chord *> &after_chords, const RenderingContext &ctx) {
+static GraceChordCtx build_grouped_ctx(const Chord *chord, const ArticulationType before_type, const loia::Vec<Chord *> &before_chords,
+                                       const loia::Vec<Chord *> &after_chords, const RenderingContext &ctx) {
     const duration_t before_notated = grace_notes_total_duration(before_chords, ctx.beats_per_second);
     const duration_t after_notated = grace_notes_total_duration(after_chords, ctx.beats_per_second);
     duration_t before_duration = std::min(grace_notes_max_available_duration(before_type, ctx, before_chords.size()), before_notated);
@@ -178,14 +178,14 @@ static GraceChordCtx build_grouped_ctx(const Chord *chord, const ArticulationTyp
 GraceChordCtx GraceChordCtx::build_ctx(const Chord *chord, const mpe::ArticulationType type, const RenderingContext &ctx) {
     if (is_grace_note_placed_before_principal_note(type)) {
         // groups must really exist on this chord, not only as markers in the context
-        const std::vector<Chord *> before_chords = chord->grace_notes_before(true /*filterUnplayable*/);
-        std::vector<Chord *> after_chords;
+        const loia::Vec<Chord *> before_chords = chord->grace_notes_before(true /*filterUnplayable*/);
+        loia::Vec<Chord *> after_chords;
         if (ctx.common_articulations.contains(ArticulationType::POST_APPOGGIATURA)) {
             after_chords = chord->grace_notes_after(true /*filterUnplayable*/);
         }
 
         const auto has_type = [&before_chords](const ArticulationType type) {
-            return std::any_of(before_chords.cbegin(), before_chords.cend(), [type](const Chord *c) { return grace_type_of(c) == type; });
+            return std::any_of(before_chords.begin(), before_chords.end(), [type](const Chord *c) { return grace_type_of(c) == type; });
         };
         const bool mixed_before = has_type(ArticulationType::PRE_APPOGGIATURA) && has_type(ArticulationType::ACCIACCATURA);
 
@@ -194,7 +194,7 @@ GraceChordCtx GraceChordCtx::build_ctx(const Chord *chord, const mpe::Articulati
         }
     }
 
-    std::vector<Chord *> grace_chords;
+    loia::Vec<Chord *> grace_chords;
 
     const bool is_placed_before_principal = is_grace_note_placed_before_principal_note(type);
     if (is_placed_before_principal) {

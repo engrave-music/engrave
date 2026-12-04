@@ -35,21 +35,19 @@ namespace mu::engraving {
 //   tremoloBarStyle
 //---------------------------------------------------------
 
-static const ElementStyle tremolo_bar_style{
-    {Sid::TREMOLO_BAR_LINE_WIDTH, Pid::LINE_WIDTH},
-};
+static const ElementStyle tremolo_bar_style = ElementStyle::of(StyledProperty{Sid::TREMOLO_BAR_LINE_WIDTH, Pid::LINE_WIDTH});
 
-static const PitchValues dip_curve = {PitchValue(0, 0), PitchValue(30, -100), PitchValue(60, 0)};
+static const PitchValues dip_curve = PitchValues::of(PitchValue(0, 0), PitchValue(30, -100), PitchValue(60, 0));
 
-static const PitchValues dive_curve = {PitchValue(0, 0), PitchValue(60, -150)};
+static const PitchValues dive_curve = PitchValues::of(PitchValue(0, 0), PitchValue(60, -150));
 
-static const PitchValues release_up_curve = {PitchValue(0, -150), PitchValue(60, 0)};
+static const PitchValues release_up_curve = PitchValues::of(PitchValue(0, -150), PitchValue(60, 0));
 
-static const PitchValues inverted_dip_curve = {PitchValue(0, 0), PitchValue(30, 100), PitchValue(60, 0)};
+static const PitchValues inverted_dip_curve = PitchValues::of(PitchValue(0, 0), PitchValue(30, 100), PitchValue(60, 0));
 
-static const PitchValues return_curve = {PitchValue(0, 0), PitchValue(60, 150)};
+static const PitchValues return_curve = PitchValues::of(PitchValue(0, 0), PitchValue(60, 150));
 
-static const PitchValues release_down_curve = {PitchValue(0, 150), PitchValue(60, 0)};
+static const PitchValues release_down_curve = PitchValues::of(PitchValue(0, 150), PitchValue(60, 0));
 
 //---------------------------------------------------------
 //   TremoloBar

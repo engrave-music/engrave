@@ -21,10 +21,9 @@
  */
 #pragma once
 
-#include <vector>
-
 #include <loia/array.h>
 #include <loia/str_view.h>
+#include <loia/vec.h>
 
 #include "../dom/property.h"
 #include "../types/propertyvalue.h"
@@ -37,7 +36,7 @@ struct StyledProperty {
     Pid pid;
 };
 
-typedef std::vector<StyledProperty> ElementStyle;
+using ElementStyle = loia::Vec<StyledProperty>;
 
 struct StyleDef {
 public:

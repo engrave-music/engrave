@@ -24,7 +24,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <iterator>
-#include <vector>
 
 #include <loia/array.h>
 #include <loia/btree.h>
@@ -32,6 +31,7 @@
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/drumset.h"
 #include "engraving/dom/instrtemplate.h"
@@ -217,14 +217,14 @@ bool is_same_channel(const MTrack &t1, const MTrack &t2) { return t1.mtrack->out
 
 bool is3_staff_organ(GM1Program program) { return program >= GM1Program::DRAWBAR_ORGAN && program <= GM1Program::REED_ORGAN; }
 
-bool are_next2_grand_staff(int current_track, const std::vector<MTrack> &tracks) {
+bool are_next2_grand_staff(int current_track, const loia::Vec<MTrack> &tracks) {
     if (current_track + 1 >= tracks.size()) {
         return false;
     }
     return is_grand_staff(tracks[current_track], tracks[current_track + 1]);
 }
 
-bool are_next3_organ_staff(int current_track, const std::vector<MTrack> &tracks) {
+bool are_next3_organ_staff(int current_track, const loia::Vec<MTrack> &tracks) {
     if (current_track + 2 >= tracks.size()) {
         return false;
     }
@@ -249,7 +249,7 @@ muse::String concatenate_with_comma(const muse::String &left, const muse::String
 // set program equal to all staves, as it should be
 // often only first stave in Grand Staff have correct program, other - default (piano)
 // also handle track names
-void set_grand_staff_program(std::vector<MTrack> &tracks) {
+void set_grand_staff_program(loia::Vec<MTrack> &tracks) {
     for (int i = 0; i < tracks.size(); ++i) {
         MTrack &mt = tracks[i];
 
@@ -323,7 +323,7 @@ static const InstrumentTemplate *find_instrument(const String &group_id, const S
 
 // returns number of pitches which are present in p1, but missing in p2
 static int count_missing_pitches(const loia::BTreeSet<int> &p1, const loia::BTreeSet<int> &p2) {
-    std::vector<int> missing_pitches = {};
+    loia::Vec<int> missing_pitches;
     missing_pitches.reserve(p1.size());
 
     std::set_difference(p1.begin(), p1.end(), p2.begin(), p2.end(), std::back_inserter(missing_pitches));
@@ -380,8 +380,8 @@ static const InstrumentTemplate *find_closest_instrument(const GM1Program progra
     return closest_template;
 }
 
-static std::vector<const InstrumentTemplate *> find_instruments_for_program(const MTrack &track) {
-    std::vector<const InstrumentTemplate *> suitable_templates;
+static loia::Vec<const InstrumentTemplate *> find_instruments_for_program(const MTrack &track) {
+    loia::Vec<const InstrumentTemplate *> suitable_templates;
     const GM1Program program = track.program;
     const bool is_drum_track = track.mtrack->drum_track();
 
@@ -493,7 +493,7 @@ static int find_max_pitch_diff(const loia::Pair<int, int> &min_max_pitch, const 
     return diff;
 }
 
-static bool has_common_genre(const std::vector<const InstrumentGenre *> &genres) {
+static bool has_common_genre(const loia::Vec<const InstrumentGenre *> &genres) {
     for (const InstrumentGenre *genre : genres) {
         if (genre->id == "common") {
             return true;
@@ -502,7 +502,7 @@ static bool has_common_genre(const std::vector<const InstrumentGenre *> &genres)
     return false;
 }
 
-void sort_instrument_templates(std::vector<const InstrumentTemplate *> &templates, const loia::Pair<int, int> &min_max_pitch) {
+void sort_instrument_templates(loia::Vec<const InstrumentTemplate *> &templates, const loia::Pair<int, int> &min_max_pitch) {
     std::stable_sort(templates.begin(), templates.end(),
                      [min_max_pitch](const InstrumentTemplate *templ1, const InstrumentTemplate *templ2) {
                          const int diff1 = find_max_pitch_diff(min_max_pitch, templ1);
@@ -533,8 +533,8 @@ void sort_instrument_templates(std::vector<const InstrumentTemplate *> &template
                      });
 }
 
-std::vector<const InstrumentTemplate *> find_suitable_instruments(const MTrack &track) {
-    std::vector<const InstrumentTemplate *> templates = find_instruments_for_program(track);
+loia::Vec<const InstrumentTemplate *> find_suitable_instruments(const MTrack &track) {
+    loia::Vec<const InstrumentTemplate *> templates = find_instruments_for_program(track);
     if (templates.empty()) {
         return templates;
     }
@@ -550,7 +550,7 @@ std::vector<const InstrumentTemplate *> find_suitable_instruments(const MTrack &
     return templates;
 }
 
-void find_instruments_for_all_tracks(const std::vector<MTrack> &tracks, bool force_reload) {
+void find_instruments_for_all_tracks(const loia::Vec<MTrack> &tracks, bool force_reload) {
     auto &opers = midi_import_operations;
     auto &instr_list_option = opers.data()->track_opers.ms_instr_list;
 
@@ -571,7 +571,7 @@ void find_instruments_for_all_tracks(const std::vector<MTrack> &tracks, bool for
 }
 
 void instrument_templates_changed() {
-    const std::vector<loia::String> files = midi_import_operations.all_midi_files();
+    const loia::Vec<loia::String> files = midi_import_operations.all_midi_files();
     for (const loia::String &file : files) {
         MidiOperations::CurrentMidiFileSetter s(midi_import_operations, file);
         MidiOperations::FileData *data = midi_import_operations.data();
@@ -581,7 +581,7 @@ void instrument_templates_changed() {
     }
 }
 
-void create_instruments(Score *score, std::vector<MTrack> &tracks) {
+void create_instruments(Score *score, loia::Vec<MTrack> &tracks) {
     const auto &opers = midi_import_operations;
     const auto &instr_list_option = opers.data()->track_opers.ms_instr_list;
 

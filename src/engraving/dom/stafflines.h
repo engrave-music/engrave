@@ -23,7 +23,7 @@
 #ifndef MU_ENGRAVING_STAFFLINES_H
 #define MU_ENGRAVING_STAFFLINES_H
 
-#include <vector>
+#include <loia/vec.h>
 
 #include "engravingitem.h"
 
@@ -45,9 +45,9 @@ public:
     PointF page_pos() const override;   ///< position in page coordinates
     PointF canvas_pos() const override; ///< position in page coordinates
 
-    const std::vector<LineF> &lines() const { return lines_; }
+    const loia::Vec<LineF> &lines() const { return lines_; }
 
-    void set_lines(const std::vector<LineF> &l) { lines_ = l; }
+    void set_lines(const loia::Vec<LineF> &l) { lines_ = l; }
 
     Measure *measure() const { return (Measure *) ownership_parent(); }
 
@@ -64,7 +64,7 @@ private:
     StaffLines(DummyParentOr<Measure> parent);
 
     double lw_ = 0.0;
-    std::vector<LineF> lines_;
+    loia::Vec<LineF> lines_;
 };
 } // namespace mu::engraving
 

@@ -18,10 +18,10 @@
 
 #include <exception>
 #include <stdexcept>
-#include <vector>
 
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/masterscore.h"
@@ -46,7 +46,7 @@ bool generate_score_excerpts(MasterScore *score) {
     }
 
     // _generateExcerpts() documents that only visible parts get excerpts.
-    std::vector<Part *> visible_parts;
+    loia::Vec<Part *> visible_parts;
     visible_parts.reserve(score->parts().size());
     for (Part *part : score->parts()) {
         if (part && part->is_visible()) {
@@ -66,7 +66,7 @@ bool generate_score_excerpts(MasterScore *score) {
     // (notation/internal/masternotation.cpp:456, importmusicxml.cpp:223), so the
     // derived excerpt structure is built, not pushed as a user undo step.
     mu::engraving::ScoreLoad score_load;
-    std::vector<Excerpt *> pending = Excerpt::create_excerpts_from_parts(visible_parts, score);
+    loia::Vec<Excerpt *> pending = Excerpt::create_excerpts_from_parts(visible_parts, score);
     loia::usize added_count = 0;
     std::exception_ptr error;
     try {

@@ -22,11 +22,10 @@
 
 #pragma once
 
-#include <vector>
-
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "cleflist.h"
@@ -223,7 +222,7 @@ public:
     int pitch_offset(const Fraction &tick) const;
     void update_ottava();
 
-    std::vector<Staff *> staff_list() const;
+    loia::Vec<Staff *> staff_list() const;
     Staff *primary_staff() const;
     bool is_primary_staff() const;
 

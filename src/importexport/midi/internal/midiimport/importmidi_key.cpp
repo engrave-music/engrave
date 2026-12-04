@@ -23,7 +23,8 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <vector>
+
+#include <loia/vec.h>
 
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/factory.h"
@@ -94,9 +95,9 @@ void assign_key_list_to_staff(const KeyList &kl, Staff *staff) {
     }
 }
 
-Key find_key(const std::vector<MTrack> &tracks) {
+Key find_key(const loia::Vec<MTrack> &tracks) {
     const int octave = 12;
-    std::vector<int> counts(octave);
+    loia::Vec<int> counts(octave);
 
     for (const auto &track : tracks) {
         if (track.mtrack->drum_track()) {
@@ -117,18 +118,19 @@ Key find_key(const std::vector<MTrack> &tracks) {
         }
     }
 
-    std::vector<KeyData> keys = {{Key::C_B, counts[3] + counts[10]}, {Key::G_B, counts[10] + counts[5]}, {Key::D_B, counts[5] + counts[0]},
-                                 {Key::A_B, counts[0] + counts[7]},  {Key::E_B, counts[7] + counts[2]},  {Key::B_B, counts[2] + counts[9]},
-                                 {Key::F, counts[9] + counts[4]},    {Key::C, counts[4] + counts[11]},   {Key::G, counts[11] + counts[6]},
-                                 {Key::D, counts[6] + counts[1]},    {Key::A, counts[1] + counts[8]},    {Key::E, counts[8] + counts[3]},
-                                 {Key::B, counts[3] + counts[10]},   {Key::F_S, counts[10] + counts[5]}, {Key::C_S, counts[5] + counts[0]}};
+    auto keys = loia::Vec<KeyData>::of(
+        KeyData{Key::C_B, counts[3] + counts[10]}, KeyData{Key::G_B, counts[10] + counts[5]}, KeyData{Key::D_B, counts[5] + counts[0]},
+        KeyData{Key::A_B, counts[0] + counts[7]}, KeyData{Key::E_B, counts[7] + counts[2]}, KeyData{Key::B_B, counts[2] + counts[9]},
+        KeyData{Key::F, counts[9] + counts[4]}, KeyData{Key::C, counts[4] + counts[11]}, KeyData{Key::G, counts[11] + counts[6]},
+        KeyData{Key::D, counts[6] + counts[1]}, KeyData{Key::A, counts[1] + counts[8]}, KeyData{Key::E, counts[8] + counts[3]},
+        KeyData{Key::B, counts[3] + counts[10]}, KeyData{Key::F_S, counts[10] + counts[5]}, KeyData{Key::C_S, counts[5] + counts[0]});
 
     std::sort(keys.begin(), keys.end());
 
     return keys[0].key();
 }
 
-void recognize_main_key_sig(std::vector<MTrack> &tracks) {
+void recognize_main_key_sig(loia::Vec<MTrack> &tracks) {
     bool need_to_find_key = false;
 
     const auto &opers = midi_import_operations;

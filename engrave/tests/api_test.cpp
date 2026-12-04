@@ -2107,7 +2107,7 @@ TEST(NotationEdits, RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass) {
                 const auto pass = static_cast<int>(i + 1);
                 EXPECT_EQ(volta->tick(), Tick(pass, 1));
                 EXPECT_EQ(volta->tick2(), Tick(pass + 1, 1));
-                EXPECT_EQ(volta->endings(), std::vector{pass});
+                EXPECT_EQ(volta->endings(), loia::Vec<int>::of(pass));
                 EXPECT_EQ(volta->text().to_std_string(), std::to_string(pass) + ".");
                 EXPECT_EQ(volta->volta_type(), i == 0 ? mu::engraving::Volta::Type::CLOSED : mu::engraving::Volta::Type::OPEN);
             }

@@ -29,8 +29,9 @@
 #include "types/string.h"
 
 namespace mu::engraving {
-static const ElementStyle triplet_feel_style{{Sid::SUB_TITLE_FONT_SIZE, Pid::FONT_SIZE}, // TODO: add styles
-                                             {Sid::TEMPO_FONT_STYLE, Pid::FONT_STYLE}};
+static const ElementStyle triplet_feel_style =
+    ElementStyle::of(StyledProperty{Sid::SUB_TITLE_FONT_SIZE, Pid::FONT_SIZE}, // TODO: add styles
+                     StyledProperty{Sid::TEMPO_FONT_STYLE, Pid::FONT_STYLE});
 
 static const loia::HashMap<TripletFeelType, String> tuplet_symbols = [] {
     const loia::Pair<TripletFeelType, String> vals[] = {

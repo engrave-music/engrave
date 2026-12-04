@@ -1,5 +1,3 @@
-#include <vector>
-
 #include <loia/hash_map.h>
 
 #include "global/log.h"

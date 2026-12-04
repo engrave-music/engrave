@@ -161,7 +161,7 @@ void GP67DomBuilder::build_gp_tracks(pugi::xml_node tracks_node, pugi::xml_node 
 }
 
 void GP67DomBuilder::build_gp_master_bars(pugi::xml_node master_bars_node) {
-    std::vector<loia::Box<GPMasterBar>> master_bars;
+    loia::Vec<loia::Box<GPMasterBar>> master_bars;
 
     pugi::xml_node inner_node = master_bars_node.first_child();
     int master_bar_idx = 0;
@@ -261,8 +261,8 @@ void GP67DomBuilder::build_gp_rhythms(pugi::xml_node rhythms_node) {
     rhythms_value.swap(rhythms);
 }
 
-std::vector<GPMasterTracks::Automation> GP67DomBuilder::read_tempo_map(pugi::xml_node current_node) {
-    std::vector<GPMasterTracks::Automation> tempo_map;
+loia::Vec<GPMasterTracks::Automation> GP67DomBuilder::read_tempo_map(pugi::xml_node current_node) {
+    loia::Vec<GPMasterTracks::Automation> tempo_map;
     pugi::xml_node current_automation = current_node.first_child();
     while (current_automation) {
         if (xml_node_name(current_automation) == "Automation") {
@@ -1224,7 +1224,7 @@ void GP67DomBuilder::read_track_properties(pugi::xml_node properties_node, GPTra
             properties.fret_count = xml_text(property_node.first_child()).to_int();
         } else if (property_name == "Tuning") {
             String tuning_str = xml_text(property_node.child("Pitches"));
-            std::vector<int> tunning;
+            loia::Vec<int> tunning;
             tunning.reserve(6);
             for (const String &val : tuning_str.split(' ')) {
                 tunning.push_back(val.to_int());
@@ -1291,10 +1291,10 @@ void GP67DomBuilder::read_lyrics(pugi::xml_node items, GPTrack *track) const {
     }
 }
 
-std::vector<int> GP67DomBuilder::read_ending(pugi::xml_node end_node) const {
+loia::Vec<int> GP67DomBuilder::read_ending(pugi::xml_node end_node) const {
     String str = xml_text(end_node);
     loia::Vec<String> str_list = str.split(' ');
-    std::vector<int> ending;
+    loia::Vec<int> ending;
     ending.reserve(str_list.size());
     for (const String &val : str_list) {
         ending.push_back(val.to_int());
@@ -1343,7 +1343,7 @@ loia::Pair<String, String> GP67DomBuilder::read_master_bar_section(pugi::xml_nod
     return section;
 }
 
-std::vector<GPMasterBar::Fermata> GP67DomBuilder::read_fermatas(pugi::xml_node fermatas_node) const {
+loia::Vec<GPMasterBar::Fermata> GP67DomBuilder::read_fermatas(pugi::xml_node fermatas_node) const {
     auto fermata_type = [](const String &str) {
         if (str == "Short") {
             return GPMasterBar::Fermata::Type::SHORT;
@@ -1353,7 +1353,7 @@ std::vector<GPMasterBar::Fermata> GP67DomBuilder::read_fermatas(pugi::xml_node f
         return GPMasterBar::Fermata::Type::LONG;
     };
 
-    std::vector<GPMasterBar::Fermata> fermatas;
+    loia::Vec<GPMasterBar::Fermata> fermatas;
 
     pugi::xml_node fermata_node = fermatas_node.first_child();
 
@@ -1386,8 +1386,8 @@ std::vector<GPMasterBar::Fermata> GP67DomBuilder::read_fermatas(pugi::xml_node f
     return fermatas;
 }
 
-std::vector<GPMasterBar::Direction> GP67DomBuilder::read_repeats_jumps(pugi::xml_node repeats_jumps_node) const {
-    std::vector<GPMasterBar::Direction> repeats_jumps;
+loia::Vec<GPMasterBar::Direction> GP67DomBuilder::read_repeats_jumps(pugi::xml_node repeats_jumps_node) const {
+    loia::Vec<GPMasterBar::Direction> repeats_jumps;
 
     pugi::xml_node inner_node = repeats_jumps_node.first_child();
 

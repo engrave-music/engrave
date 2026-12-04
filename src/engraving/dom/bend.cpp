@@ -75,24 +75,23 @@ String Bend::pitch_label(int pitch) {
     return String::from_ascii(text);
 }
 
-static const ElementStyle bend_style{
-    {Sid::BEND_FONT_FACE, Pid::FONT_FACE},
-    {Sid::BEND_FONT_SIZE, Pid::FONT_SIZE},
-    {Sid::BEND_FONT_STYLE, Pid::FONT_STYLE},
-    {Sid::BEND_LINE_WIDTH, Pid::LINE_WIDTH},
-};
+static const ElementStyle bend_style =
+    ElementStyle::of(StyledProperty{Sid::BEND_FONT_FACE, Pid::FONT_FACE}, StyledProperty{Sid::BEND_FONT_SIZE, Pid::FONT_SIZE},
+                     StyledProperty{Sid::BEND_FONT_STYLE, Pid::FONT_STYLE}, StyledProperty{Sid::BEND_LINE_WIDTH, Pid::LINE_WIDTH});
 
-static const PitchValues bend_curve = {PitchValue(0, 0), PitchValue(15, 100), PitchValue(60, 100)};
+static const PitchValues bend_curve = PitchValues::of(PitchValue(0, 0), PitchValue(15, 100), PitchValue(60, 100));
 
-static const PitchValues bend_release_curve = {PitchValue(0, 0), PitchValue(10, 100), PitchValue(20, 100), PitchValue(30, 0),
-                                               PitchValue(60, 0)};
+static const PitchValues bend_release_curve =
+    PitchValues::of(PitchValue(0, 0), PitchValue(10, 100), PitchValue(20, 100), PitchValue(30, 0), PitchValue(60, 0));
 
-static const PitchValues bend_release_bend_curve = {PitchValue(0, 0),  PitchValue(10, 100), PitchValue(20, 100), PitchValue(30, 0),
-                                                    PitchValue(40, 0), PitchValue(50, 100), PitchValue(60, 100)};
+static const PitchValues bend_release_bend_curve =
+    PitchValues::of(PitchValue(0, 0), PitchValue(10, 100), PitchValue(20, 100), PitchValue(30, 0), PitchValue(40, 0), PitchValue(50, 100),
+                    PitchValue(60, 100));
 
-static const PitchValues prebend_curve = {PitchValue(0, 100), PitchValue(60, 100)};
+static const PitchValues prebend_curve = PitchValues::of(PitchValue(0, 100), PitchValue(60, 100));
 
-static const PitchValues prebend_release_curve = {PitchValue(0, 100), PitchValue(15, 100), PitchValue(30, 0), PitchValue(60, 0)};
+static const PitchValues prebend_release_curve =
+    PitchValues::of(PitchValue(0, 100), PitchValue(15, 100), PitchValue(30, 0), PitchValue(60, 0));
 
 //---------------------------------------------------------
 //   Bend

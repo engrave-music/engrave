@@ -23,15 +23,14 @@
 #ifndef MU_ENGRAVING_BAGPEMBELL_H
 #define MU_ENGRAVING_BAGPEMBELL_H
 
-#include <vector>
-
 #include <loia/str_view.h>
+#include <loia/vec.h>
 
 #include "engravingitem.h"
 #include "global/flatmap.h"
 
 namespace mu::engraving {
-using BagpipeNoteList = std::vector<int>;
+using BagpipeNoteList = loia::Vec<int>;
 
 //---------------------------------------------------------
 //   BagpipeEmbellishmentInfo

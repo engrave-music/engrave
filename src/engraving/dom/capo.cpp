@@ -30,10 +30,8 @@
 
 using namespace mu::engraving;
 
-static const ElementStyle capo_style{
-    {Sid::STAFF_TEXT_PLACEMENT, Pid::PLACEMENT},
-    {Sid::STAFF_TEXT_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle capo_style = ElementStyle::of(StyledProperty{Sid::STAFF_TEXT_PLACEMENT, Pid::PLACEMENT},
+                                                        StyledProperty{Sid::STAFF_TEXT_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 Capo::Capo(DummyParentOr<Segment> parent, TextStyleType text_style_type)
     : StaffTextBase(ElementType::CAPO, parent, text_style_type, ElementFlag::ON_STAFF) {
@@ -51,7 +49,7 @@ PropertyValue Capo::get_property(Pid id) const {
     } else if (id == Pid::CAPO_FRET_POSITION) {
         return params_.fret_position;
     } else if (id == Pid::CAPO_IGNORED_STRINGS) {
-        std::vector<int> ignored_strings;
+        loia::Vec<int> ignored_strings;
         ignored_strings.reserve(params_.ignored_strings.size());
         for (string_idx_t string : params_.ignored_strings) {
             ignored_strings.push_back(static_cast<int>(string));
@@ -72,7 +70,7 @@ PropertyValue Capo::property_default(Pid id) const {
     } else if (id == Pid::CAPO_FRET_POSITION) {
         return 1;
     } else if (id == Pid::CAPO_IGNORED_STRINGS) {
-        return std::vector<int>();
+        return loia::Vec<int>();
     } else if (id == Pid::CAPO_GENERATE_TEXT) {
         return true;
     } else if (id == Pid::CAPO_TRANSPOSE_MODE) {
@@ -89,7 +87,7 @@ bool Capo::set_property(Pid id, const PropertyValue &val) {
         params_.fret_position = val.to_int();
     } else if (id == Pid::CAPO_IGNORED_STRINGS) {
         params_.ignored_strings.clear();
-        auto ignored_strings = val.value<std::vector<int>>();
+        auto ignored_strings = val.value<loia::Vec<int>>();
         for (int string : ignored_strings) {
             params_.ignored_strings.insert(static_cast<string_idx_t>(string));
         }

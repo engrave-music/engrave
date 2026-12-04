@@ -22,6 +22,8 @@
 
 #include "boxlayout.h"
 
+#include <loia/vec.h>
+
 #include "dom/fret.h"
 #include "dom/harmony.h"
 #include "dom/system.h"
@@ -154,7 +156,7 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
 
     ldata->set_pos(PointF());
 
-    std::vector<FretDiagram *> fret_diagrams;
+    loia::Vec<FretDiagram *> fret_diagrams;
     for (EngravingItem *element : item->el()) {
         if (!element || !element->is_fret_diagram()) {
             continue;
@@ -197,11 +199,11 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
 
     //! The height of each row is determined by the height of the tallest cell in that row
     const size_t num_rows = chords_per_row > 0 ? (total_diagrams + chords_per_row - 1) / chords_per_row : 0;
-    std::vector<double> row_heights;
+    loia::Vec<double> row_heights;
     row_heights.reserve(num_rows);
-    std::vector<double> harmony_heights;
+    loia::Vec<double> harmony_heights;
     harmony_heights.reserve(num_rows);
-    std::vector<double> harmony_baselines;
+    loia::Vec<double> harmony_baselines;
     harmony_baselines.reserve(num_rows);
     for (size_t i = 0; i < total_diagrams; i += chords_per_row) {
         size_t items_in_row = std::min(chords_per_row, total_diagrams - i);

@@ -26,7 +26,6 @@
 #include <cstdint>
 #include <math.h>
 #include <memory>
-#include <vector>
 
 #include <loia/algo.h>
 #include <loia/array.h>
@@ -520,7 +519,7 @@ inline const ArticulationPattern &pattern_or_empty(const ArticulationPatternPtr 
 }
 
 struct ArticulationsProfile {
-    std::vector<ArticulationFamily> supported_families;
+    loia::Vec<ArticulationFamily> supported_families;
 
     const ArticulationPatternPtr &pattern_ptr(const ArticulationType type,
                                               const ArticulationType fallback = ArticulationType::UNDEFINED) const {

@@ -22,11 +22,11 @@
 
 #pragma once
 #include <memory>
-#include <vector>
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "../infrastructure/eid.h"
 #include "../types/types.h"
@@ -164,8 +164,8 @@ private:
     Score *score_;
     const int format_version_;
 
-    std::vector<std::shared_ptr<ConnectorInfoReader>> connectors;
-    std::vector<std::shared_ptr<ConnectorInfoReader>> pending_connectors;
+    loia::Vec<std::shared_ptr<ConnectorInfoReader>> connectors;
+    loia::Vec<std::shared_ptr<ConnectorInfoReader>> pending_connectors;
 
     bool paste_mode_value = false; // modifies read behaviour on paste operation
 

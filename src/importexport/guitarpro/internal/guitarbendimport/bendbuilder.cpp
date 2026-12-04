@@ -42,7 +42,7 @@
 using namespace mu::engraving;
 
 namespace mu::iex::guitarpro {
-static std::vector<Chord *> create_grace_chords(Chord *chord, const grace_segment_map_t &bend_info);
+static loia::Vec<Chord *> create_grace_chords(Chord *chord, const grace_segment_map_t &bend_info);
 static void reindex_grace_notes(Chord *chord);
 static void create_slight_bends(const BendDataContext &bend_data_ctx, Score *score);
 static void create_pre_bends(const BendDataContext &bend_data_ctx, Score *score);
@@ -176,8 +176,8 @@ static Chord *create_grace_after_chord(Chord *parent) {
     return grace_chord;
 }
 
-static std::vector<Chord *> create_grace_chords(Chord *chord, const grace_segment_map_t &bend_info) {
-    std::vector<Chord *> grace_chords;
+static loia::Vec<Chord *> create_grace_chords(Chord *chord, const grace_segment_map_t &bend_info) {
+    loia::Vec<Chord *> grace_chords;
 
     size_t max_grace_amount = 0;
     for (size_t note_index = 0; note_index < chord->notes().size(); note_index++) {
@@ -198,7 +198,7 @@ static void create_grace_after_notes(const GraceAfterTrackMap &data, GuitarBendT
     for (const auto &[track, track_info] : data) {
         for (const auto &[tick, tick_entry] : track_info) {
             Chord *chord = utils::get_located_chord(score, tick, track);
-            std::vector<Chord *> grace_chords = create_grace_chords(chord, tick_entry);
+            loia::Vec<Chord *> grace_chords = create_grace_chords(chord, tick_entry);
 
             for (size_t note_index = 0; note_index < chord->notes().size(); note_index++) {
                 if (!muse::contains(tick_entry, note_index)) {

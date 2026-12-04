@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include "renderbase.h"
 
 namespace mu::engraving {
@@ -44,6 +46,6 @@ private:
 
     static void create_events(const muse::mpe::ArticulationType type, NominalNoteCtx &note_ctx, const int alterations_count,
                               const int available_duration_ticks, const int overall_duration_ticks,
-                              const std::vector<muse::mpe::pitch_level_t> &pitch_offsets, const NoteEmitter &emitter);
+                              const loia::Vec<muse::mpe::pitch_level_t> &pitch_offsets, const NoteEmitter &emitter);
 };
 } // namespace mu::engraving

@@ -23,11 +23,12 @@
 
 #include <cmath>
 #include <functional>
-#include <vector>
 
 #include "thirdparty/beatroot/BeatTracker.h"
 #include <loia/btree.h>
 #include <loia/limits.h>
+#include <loia/span.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/sig.h"
@@ -176,7 +177,7 @@ void add_last_beats(loia::BTreeSet<ReducedFraction> &beat_set, const ReducedFrac
     }
 }
 
-MidiOperations::HumanBeatData prepare_human_beat_data(const std::vector<double> &beat_times, const MidiTimeline<MidiChord> &chords,
+MidiOperations::HumanBeatData prepare_human_beat_data(loia::Span<const double> beat_times, const MidiTimeline<MidiChord> &chords,
                                                       double ticks_per_sec, int beats_in_bar) {
     MidiOperations::HumanBeatData beat_data;
     if (chords.empty()) {
@@ -196,13 +197,13 @@ MidiOperations::HumanBeatData prepare_human_beat_data(const std::vector<double> 
     return beat_data;
 }
 
-double find_match_rank(const loia::BTreeSet<ReducedFraction> &beat_set, const ::EventList &events, const std::vector<int> &levels,
+double find_match_rank(const loia::BTreeSet<ReducedFraction> &beat_set, const ::EventList &events, const loia::Vec<int> &levels,
                        int beats_in_bar, double ticks_per_sec) {
     loia::BTreeMap<ReducedFraction, double> saliences;
     for (const auto &e : events) {
         saliences.emplace(MidiTempo::time2_tick(e.time, ticks_per_sec), e.salience);
     }
-    std::vector<ReducedFraction> beats_of_bar;
+    loia::Vec<ReducedFraction> beats_of_bar;
     double match_frac = 0;
     int match_count = 0;
     int beat_count = 0;
@@ -268,8 +269,8 @@ void remove_every2nd_beat(loia::BTreeSet<ReducedFraction> &beat_set) {
 // because it reduces itself only if numerator or denominator
 // is greater than some big number (see ReducedFraction class definition)
 
-std::vector<ReducedFraction> find_time_signatures(const ReducedFraction &time_sig_from_midi_file) {
-    std::vector<ReducedFraction> fractions{ReducedFraction(4, 4), ReducedFraction(3, 4)};
+loia::Vec<ReducedFraction> find_time_signatures(const ReducedFraction &time_sig_from_midi_file) {
+    loia::Vec<ReducedFraction> fractions = loia::Vec<ReducedFraction>::of(ReducedFraction(4, 4), ReducedFraction(3, 4));
     bool match = false;
     for (const ReducedFraction &f : fractions) {
         if (f.is_identical_to(time_sig_from_midi_file)) {
@@ -292,8 +293,8 @@ void set_time_sig(engraving::TimeSigMap *sigmap, const ReducedFraction &time_sig
 void find_beat_locations(const MidiTimeline<MidiChord> &all_chords, engraving::TimeSigMap *sigmap, double ticks_per_sec) {
     const size_t min_beat_count = 8;
     const auto bar_fractions = find_time_signatures(ReducedFraction(sigmap->timesig(0).timesig()));
-    const std::vector<double (*)(const ReducedFraction &, const MidiChord &, double)> salience_funcs = {find_chord_salience1,
-                                                                                                        find_chord_salience2};
+    using SalienceFn = double (*)(const ReducedFraction &, const MidiChord &, double);
+    const auto salience_funcs = loia::Vec<SalienceFn>::of(find_chord_salience1, find_chord_salience2);
 
     struct DoubleGreater {
         bool operator()(double a, double b) const noexcept { return a > b; }
@@ -314,13 +315,14 @@ void find_beat_locations(const MidiTimeline<MidiChord> &all_chords, engraving::T
             const auto div = bar_fraction / beat_len;
             const int beats_in_bar = div.numerator() / div.denominator();
 
-            const std::vector<Meter::DivisionInfo> divs_info = {Meter::metric_divisions_of_bar(bar_fraction)};
+            const auto divs_info = loia::Vec<Meter::DivisionInfo>::of(Meter::metric_divisions_of_bar(bar_fraction));
             const auto levels = Meter::metric_levels_of_bar(bar_fraction, divs_info, beat_len);
 
             assert((int) levels.size() == beats_in_bar);
 
             // beat set - first case
-            MidiOperations::HumanBeatData beat_data = prepare_human_beat_data(beat_times, all_chords, ticks_per_sec, beats_in_bar);
+            MidiOperations::HumanBeatData beat_data = prepare_human_beat_data(
+                loia::Span<const double>(beat_times.data(), beat_times.size()), all_chords, ticks_per_sec, beats_in_bar);
             beat_data.time_sig = bar_fraction;
             const double match_rank = find_match_rank(beat_data.beat_set, events, levels, beats_in_bar, ticks_per_sec);
             beat_results.emplace(match_rank, beat_data);
@@ -343,7 +345,7 @@ void find_beat_locations(const MidiTimeline<MidiChord> &all_chords, engraving::T
     }
 }
 
-void scale_off_times(std::vector<MidiNote> &notes, const loia::BTreeSet<ReducedFraction> &beats,
+void scale_off_times(loia::Vec<MidiNote> &notes, const loia::BTreeSet<ReducedFraction> &beats,
                      const loia::BTreeSet<ReducedFraction>::const_iterator &on_time_beat_end_it,
                      const ReducedFraction &new_on_time_beat_start, const ReducedFraction &new_beat_len) {
     for (auto &note : notes) {

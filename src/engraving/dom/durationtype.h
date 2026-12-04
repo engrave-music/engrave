@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_DURATIONTYPE_H
 #define MU_ENGRAVING_DURATIONTYPE_H
 
+#include <loia/vec.h>
+
 #include "../types/types.h"
 
 namespace mu::engraving {
@@ -58,11 +60,11 @@ struct TDuration {
 
     Fraction ticks() const;
 
-    bool operator==(const TDuration &t) const { return t.val_ == val_ && t.dots_ == dots_; }
+    bool operator==(const TDuration &t) const noexcept { return t.val_ == val_ && t.dots_ == dots_; }
 
-    bool operator==(const DurationType &t) const { return t == val_; }
+    bool operator==(const DurationType &t) const noexcept { return t == val_; }
 
-    bool operator!=(const TDuration &t) const { return t.val_ != val_ || t.dots_ != dots_; }
+    bool operator!=(const TDuration &t) const noexcept { return t.val_ != val_ || t.dots_ != dots_; }
 
     bool operator<(const TDuration &t) const;
     bool operator>(const TDuration &t) const;
@@ -108,9 +110,9 @@ private:
     int dots_ = 0;
 };
 
-std::vector<TDuration> to_duration_list(Fraction l, bool use_dots, int max_dots = 4, bool print_rest_remains = true);
-std::vector<TDuration> to_rhythmic_duration_list(const Fraction &l, bool is_rest, Fraction rtick_start, const TimeSigFrac &nominal,
-                                                 Measure *msr, int max_dots, const Fraction &time_stretch = Fraction(1, 1));
+loia::Vec<TDuration> to_duration_list(Fraction l, bool use_dots, int max_dots = 4, bool print_rest_remains = true);
+loia::Vec<TDuration> to_rhythmic_duration_list(const Fraction &l, bool is_rest, Fraction rtick_start, const TimeSigFrac &nominal,
+                                               Measure *msr, int max_dots, const Fraction &time_stretch = Fraction(1, 1));
 
 bool force_rhythmic_split(bool is_rest, BeatType start_beat, BeatType end_beat, int beats_crossed, BeatType strongest_beat_crossed,
                           const TimeSigFrac &nominal);
@@ -118,9 +120,9 @@ bool force_rhythmic_split_simple(bool is_rest, BeatType start_beat, BeatType end
 bool force_rhythmic_split_compound(bool is_rest, BeatType start_beat, BeatType end_beat, int beats_crossed,
                                    BeatType strongest_beat_crossed);
 
-void populate_rhythmic_list(std::vector<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
+void populate_rhythmic_list(loia::Vec<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
                             const TimeSigFrac &nominal, int max_dots);
-void split_compound_beats_for_list(std::vector<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
+void split_compound_beats_for_list(loia::Vec<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
                                    const TimeSigFrac &nominal, int max_dots);
 } // namespace mu::engraving
 

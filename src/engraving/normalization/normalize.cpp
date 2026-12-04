@@ -3,6 +3,8 @@
 
 #include <algorithm>
 
+#include <loia/vec.h>
+
 #include "dom/box.h"
 #include "dom/chord.h"
 #include "dom/clef.h"
@@ -119,7 +121,7 @@ static void normalize_grace_tracks(Measure *measure, const Score &dom) {
 }
 
 static void remove_and_add_begin_segments(Measure *measure) {
-    std::vector<Segment *> segs_to_sort;
+    loia::Vec<Segment *> segs_to_sort;
     for (Segment &seg : measure->segments()) {
         if (seg.rtick() != Fraction(0, 1) || seg.is_chord_rest_type() || seg.is_end_bar_line_type()) {
             continue;
@@ -149,7 +151,7 @@ static void normalize_segments(Measure *measure, Score &score) {
 
     auto change_applies_to_repeat_and_continuation = [&](const Segment &seg) -> bool {
         // Check if the change applies to the beginning of the repeat section as well as the continuation
-        const std::vector<Measure *> measures = find_following_repeat_measures(measure, false);
+        const loia::Vec<Measure *> measures = find_following_repeat_measures(measure, false);
         for (const Measure *repeat_measure : measures) {
             if (repeat_measure == measure->next_measure()) {
                 continue;
@@ -211,9 +213,9 @@ static void normalize_segments(Measure *measure, Score &score) {
     const bool sigs_should_be_in_this_measure =
         ((measure->repeat_end() && score.style().style_b(Sid::CHANGES_BEFORE_BARLINE_REPEATS)) ||
          (measure->repeat_jump() && score.style().style_b(Sid::CHANGES_BEFORE_BARLINE_OTHER_JUMPS)));
-    std::vector<Segment *> segs_to_remove;
+    loia::Vec<Segment *> segs_to_remove;
 
-    std::vector<Segment *> segs_to_move_to_next_measure;
+    loia::Vec<Segment *> segs_to_move_to_next_measure;
     for (Segment &seg : measure->segments()) {
         if (seg.tick() != measure->end_tick() || seg.is_chord_rest_type()) {
             continue;
@@ -263,7 +265,7 @@ static void normalize_segments(Measure *measure, Score &score) {
         return;
     }
 
-    std::vector<Segment *> segs_to_move_to_this_measure;
+    loia::Vec<Segment *> segs_to_move_to_this_measure;
     for (Segment &seg : next_measure->segments()) {
         if (seg.tick() != next_measure->tick() || seg.is_chord_rest_type()) {
             continue;
@@ -512,7 +514,7 @@ static void normalize_chord_anchors(Chord &chord) {
 static void normalize_anchors(Score &score, bool include_hidden_staves) {
     if (!include_hidden_staves && score.all_staves_invisible()) return;
     // Temporal setters can reindex the registry, so retain a stable work list.
-    std::vector<Spanner *> spanners;
+    loia::Vec<Spanner *> spanners;
     for (const auto &[tick, spanner] : score.spanner_map().map()) spanners.push_back(spanner);
     for (Spanner *spanner : spanners) {
         if (!include_hidden_staves && spanner->staff() && !spanner->staff()->show()) continue;
@@ -534,7 +536,7 @@ static void normalize_anchors(Score &score, bool include_hidden_staves) {
             spanner->compute_end_element();
         }
     }
-    std::vector<Spanner *> moved;
+    loia::Vec<Spanner *> moved;
     for (const auto &[tick, spanner] : score.spanner_map().map()) {
         if (tick != spanner->tick().ticks()) moved.push_back(spanner);
     }
@@ -645,15 +647,15 @@ static void normalize_content(Score &score, const NormalizeOptions &options) {
     }
 }
 
-static void normalize_scores(MasterScore &master, const std::vector<Score *> &scores, NormalizeOptions options) {
-    std::vector<Score *> work;
+static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scores, NormalizeOptions options) {
+    loia::Vec<Score *> work;
     for (auto *score : scores)
         if (needs_normalization(*score, options)) work.push_back(score);
     if (work.empty()) return;
     for (auto *score : work) score->normalize_state.running = true;
 
     struct NormalizeGuard {
-        const std::vector<Score *> &work;
+        const loia::Vec<Score *> &work;
         bool committed = false;
 
         ~NormalizeGuard() noexcept {
@@ -695,13 +697,13 @@ static void normalize_scores(MasterScore &master, const std::vector<Score *> &sc
 }
 
 void mu::engraving::normalize_document(MasterScore &master, NormalizeOptions options) {
-    std::vector<Score *> scores;
+    loia::Vec<Score *> scores;
     for (auto *score : master.score_list()) scores.push_back(score);
     normalize_scores(master, scores, options);
 }
 
 void mu::engraving::normalize_score(Score &score, NormalizeOptions options) {
-    std::vector<Score *> scores{score.master_score()};
+    loia::Vec<Score *> scores = loia::Vec<Score *>::of(score.master_score());
     if (!score.is_master()) scores.push_back(&score);
     normalize_scores(*score.master_score(), scores, options);
 }

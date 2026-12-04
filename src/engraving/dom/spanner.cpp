@@ -281,7 +281,7 @@ void Spanner::remove(EngravingItem *e) {
     if (ss->system()) {
         ss->system()->remove(ss);
     }
-    if (has_layout_data()) std::erase(mutldata()->segments, ss);
+    if (has_layout_data()) muse::remove(mutldata()->segments, ss);
 }
 
 void Spanner::removed() {
@@ -968,14 +968,14 @@ void Spanner::trigger_layout() const {
     score()->set_layout(tick_, tick_ + ticks_, staff_idx(), track2staff(tr2), this);
 }
 
-const std::vector<SpannerSegment *> &Spanner::spanner_segments() const {
-    static const std::vector<SpannerSegment *> empty;
+const loia::Vec<SpannerSegment *> &Spanner::spanner_segments() const {
+    static const loia::Vec<SpannerSegment *> empty;
     return is_layout_data_current() ? ldata()->segments : empty;
 }
 
 void Spanner::reset_segment_overrides(PropertyGroup group) {
     if (score()->is_master()) return;
-    const auto erased = std::erase_if(authored_overrides.entries, [group](const auto &entry) {
+    const auto erased = authored_overrides.entries.erase_if([group](const auto &entry) noexcept {
         const auto key = entry.child;
         return (key.role == AuthoredChildRole::SPANNER_SEGMENT || key.role == AuthoredChildRole::SEGMENT_TEXT ||
                 (nested_spanner_role(key.role) && key.subordinal == 1)) &&

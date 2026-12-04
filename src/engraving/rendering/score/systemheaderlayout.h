@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/vec.h>
+
 #include "dom/instrumentname.h"
 #include "dom/sharedpart.h"
 #include "layoutcontext.h"
@@ -52,15 +54,15 @@ struct SystemHeaderLayout {
     static void set_instrument_names(System *system, LayoutContext &ctx);
     static String formatted_instrument_name(const Instrument &instrument, const MStyle &style, bool long_names);
 
-    static String format_shared_voice_label(const std::vector<const Instrument *> &instruments, bool trailing_dot_single,
+    static String format_shared_voice_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single,
                                             bool trailing_dot_multiple, int hyphen_limit);
 
 private:
     static Bracket *create_bracket(System *system, LayoutContext &ctx, BracketItem *bi, size_t column, staff_idx_t staff_idx,
-                                   std::vector<Bracket *> &bl, Measure *measure);
+                                   loia::Vec<Bracket *> &bl, Measure *measure);
     static void compute_group_brackets_widths(System *system, LayoutContext &ctx);
-    static void compute_stacked_brackets_width(Bracket *first, const std::vector<Bracket *> &all_group_brackets_ordered_by_column,
-                                               double &width, std::vector<Bracket *> &stack);
+    static void compute_stacked_brackets_width(Bracket *first, const loia::Vec<Bracket *> &all_group_brackets_ordered_by_column,
+                                               double &width, loia::Vec<Bracket *> &stack);
 
     static void set_shared_part_names(SharedPart *shared_part, staff_idx_t start_staff_idx, System *system, LayoutContext &ctx,
                                       const Fraction &tick = {0, 1});
@@ -77,8 +79,8 @@ private:
     static InstrumentNameType resolve_instrument_name_type(InstrumentLabelVisibility visibility);
 
     static String formatted_shared_staff_label(staff_idx_t staff_idx, const SharedTrackMap &track_map,
-                                               const std::vector<Part *> &origin_parts);
-    static String format_vertical_shared_label(const std::vector<const Instrument *> &instruments, bool trailing_dot_single);
+                                               const loia::Vec<Part *> &origin_parts);
+    static String format_vertical_shared_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single);
 
     static String &resolve_tokens(String &str, const String &name, const String &transposition, const String &number);
     static double name_width_including_group_brackets(InstrumentName *name, System *system);

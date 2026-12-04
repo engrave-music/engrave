@@ -21,13 +21,12 @@
  */
 #include "importmidi_lyrics.h"
 
-#include <vector>
-
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "../midishared/midifile.h"
 #include "engraving/dom/box.h"
@@ -80,7 +79,7 @@ loia::BTreeMultiMap<ReducedFraction, loia::String> extract_lyrics_from_track(con
 
 #ifndef NDEBUG
 
-bool are_equal_indexes_successive(const std::vector<MTrack> &tracks) {
+bool are_equal_indexes_successive(const loia::Vec<MTrack> &tracks) {
     loia::HashSet<int> used_indexes;
 
     int prev_index = -1;
@@ -106,13 +105,13 @@ bool are_equal_indexes_successive(const std::vector<MTrack> &tracks) {
 struct BestTrack {
     int index = -1;
     // <orig time, current time - after quantization>
-    std::vector<loia::Pair<ReducedFraction, ReducedFraction>> matched_lyric_times;
+    loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> matched_lyric_times;
 };
 
 // find track to insert lyrics
 // it will be the track with max onTime match cases, except drum tracks
 
-BestTrack find_best_track(const std::vector<MTrack> &tracks, const loia::BTreeMultiMap<ReducedFraction, loia::String> &lyric_track,
+BestTrack find_best_track(const loia::Vec<MTrack> &tracks, const loia::BTreeMultiMap<ReducedFraction, loia::String> &lyric_track,
                           const loia::HashSet<int> &used_tracks) {
     BestTrack best_track;
     int max_matches = 0;
@@ -208,7 +207,7 @@ void add_title_if_any(const loia::BTreeMultiMap<ReducedFraction, loia::String> &
 }
 
 void add_lyrics_to_score(const loia::BTreeMultiMap<ReducedFraction, loia::String> &lyric_track,
-                         const std::vector<loia::Pair<ReducedFraction, ReducedFraction>> &matched_lyric_times, const Staff *staff_add_to) {
+                         const loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> &matched_lyric_times, const Staff *staff_add_to) {
     Score *score = staff_add_to->score();
 
     add_title_if_any(lyric_track, score);
@@ -236,7 +235,7 @@ void extract_lyrics_to_midi_data(const MidiFile *mf) {
     }
 }
 
-void set_initial_lyrics_from_midi_data(const std::vector<MTrack> &tracks) {
+void set_initial_lyrics_from_midi_data(const loia::Vec<MTrack> &tracks) {
     loia::HashSet<int> used_tracks;
     auto &data = *midi_import_operations.data();
     const auto &lyric_tracks = data.lyric_tracks;
@@ -254,10 +253,10 @@ void set_initial_lyrics_from_midi_data(const std::vector<MTrack> &tracks) {
     }
 }
 
-std::vector<loia::Pair<ReducedFraction, ReducedFraction>>
+loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>
 find_matched_lyric_times(const MidiTimeline<MidiChord> &chords, const loia::BTreeMultiMap<ReducedFraction, loia::String> &lyric_track) {
     // <chord quantized on time, chord original on time>
-    std::vector<loia::Pair<ReducedFraction, ReducedFraction>> matched_lyric_times;
+    loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> matched_lyric_times;
 
     for (const auto entry : chords.entries()) {
         for (const auto &note : entry.event.notes) {
@@ -270,7 +269,7 @@ find_matched_lyric_times(const MidiTimeline<MidiChord> &chords, const loia::BTre
     return matched_lyric_times;
 }
 
-void set_lyrics_from_operations(const std::vector<MTrack> &tracks) {
+void set_lyrics_from_operations(const loia::Vec<MTrack> &tracks) {
     const auto &lyric_tracks = midi_import_operations.data()->lyric_tracks;
     if (lyric_tracks.empty()) {
         return;
@@ -287,7 +286,7 @@ void set_lyrics_from_operations(const std::vector<MTrack> &tracks) {
     }
 }
 
-void set_lyrics_to_score(std::vector<MTrack> &tracks) {
+void set_lyrics_to_score(loia::Vec<MTrack> &tracks) {
     const auto *data = midi_import_operations.data();
     if (data->processings_of_opened_file == 0) {
         set_initial_lyrics_from_midi_data(tracks);
@@ -296,8 +295,8 @@ void set_lyrics_to_score(std::vector<MTrack> &tracks) {
     }
 }
 
-std::vector<loia::String> make_lyrics_list_for_ui() {
-    std::vector<loia::String> list;
+loia::Vec<loia::String> make_lyrics_list_for_ui() {
+    loia::Vec<loia::String> list;
     const auto &lyrics = midi_import_operations.data()->lyric_tracks;
     if (lyrics.empty()) {
         return list;

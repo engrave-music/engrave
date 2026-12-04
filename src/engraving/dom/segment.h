@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/fn.h>
+#include <loia/vec.h>
 
 #include "engravingitem.h"
 
@@ -184,11 +185,11 @@ public:
     bool has_effective_elements(staff_idx_t staff) const;
     bool has_effective_elements(track_idx_t first, track_idx_t last) const;
     EngravingItem *effective_element(track_idx_t track) const;
-    std::vector<EngravingItem *> effective_elements() const;
+    loia::Vec<EngravingItem *> effective_elements() const;
     void add_display_copy(const EngravingItem &source);
     void add_display_item(EngravingItem *item);
     void remove_display_item(EngravingItem *item);
-    std::vector<EngravingItem *> rendered_annotations() const;
+    loia::Vec<EngravingItem *> rendered_annotations() const;
     void add_generated(EngravingItem *item);
     void remove_generated(EngravingItem *item);
     bool owns_generated(const EngravingItem *item) const;
@@ -207,12 +208,12 @@ public:
 
     struct LayoutData : EngravingItem::LayoutData {
         ~LayoutData();
-        std::vector<EngravingItem *> display_copies;
-        std::vector<EngravingItem *> display_annotations;
-        std::vector<bool> suppressed_source_tracks;
-        std::vector<EngravingItem *> suppressed_annotations;
+        loia::Vec<EngravingItem *> display_copies;
+        loia::Vec<EngravingItem *> display_annotations;
+        loia::Vec<bool> suppressed_source_tracks;
+        loia::Vec<EngravingItem *> suppressed_annotations;
         bool suppressed = false;
-        std::vector<EngravingItem *> generated;
+        loia::Vec<EngravingItem *> generated;
         bool enabled = true;
         bool header = false;
         bool trailer = false;
@@ -257,9 +258,9 @@ public:
 
     EngravingItem *element(track_idx_t track) const;
 
-    const std::vector<EngravingItem *> &elist() const { return elist_; }
+    const loia::Vec<EngravingItem *> &elist() const { return elist_; }
 
-    std::vector<EngravingItem *> &elist() { return elist_; }
+    loia::Vec<EngravingItem *> &elist() { return elist_; }
 
     void remove_element(track_idx_t track);
     void set_element(track_idx_t track, EngravingItem *el);
@@ -276,7 +277,7 @@ public:
     void remove(EngravingItem *) override;
     void swap_elements(track_idx_t i1, track_idx_t i2);
 
-    void sort_staves(std::vector<staff_idx_t> &dst);
+    void sort_staves(loia::Vec<staff_idx_t> &dst);
     const char *sub_type_name() const;
 
     static const char *sub_type_name(SegmentType);
@@ -319,7 +320,7 @@ public:
 
     bool splits_tuplet() const;
 
-    const std::vector<EngravingItem *> &annotations() const { return annotations_; }
+    const loia::Vec<EngravingItem *> &annotations() const { return annotations_; }
 
     // Display-only storage operations: no staff/instrument cache registration.
     void add_layout_annotation(EngravingItem *item);
@@ -329,7 +330,7 @@ public:
     bool has_annotation_or_element(ElementType type, track_idx_t min_track, track_idx_t max_track) const;
     bool has_annotation_or_element(staff_idx_t staff_idx) const;
     EngravingItem *find_annotation(ElementType type, track_idx_t min_track, track_idx_t max_track) const;
-    std::vector<EngravingItem *> find_annotations(ElementType type, track_idx_t min_track, track_idx_t max_track) const;
+    loia::Vec<EngravingItem *> find_annotations(ElementType type, track_idx_t min_track, track_idx_t max_track) const;
     bool has_elements() const;
     bool has_elements(track_idx_t min_track, track_idx_t max_track) const;
     bool has_elements(staff_idx_t staff_idx) const;
@@ -351,9 +352,9 @@ public:
 
     EngravingItem *first_element(staff_idx_t staff_idx) const;
 
-    std::vector<Shape> shapes() { return shapes_; }
+    loia::Vec<Shape> shapes() { return shapes_; }
 
-    const std::vector<Shape> &shapes() const { return shapes_; }
+    const loia::Vec<Shape> &shapes() const { return shapes_; }
 
     const Shape &staff_shape(staff_idx_t staff_idx) const { return shapes_[staff_idx]; }
 
@@ -444,7 +445,7 @@ public:
 
     bool has_accidentals() const;
 
-    const std::vector<EngravingItem *> &pre_appended_items() const { return pre_appended_items_; }
+    const loia::Vec<EngravingItem *> &pre_appended_items() const { return pre_appended_items_; }
 
     EngravingItem *pre_appended_item(track_idx_t track) const { return pre_appended_items_[track]; }
 
@@ -499,7 +500,7 @@ private:
     Segment *next_ = nullptr; // linked list of segments inside a measure
     Segment *prev_ = nullptr;
 
-    std::vector<EngravingItem *> annotations_;
+    loia::Vec<EngravingItem *> annotations_;
 
     EngravingItem *resolve_effective_element(const LayoutData &ld, track_idx_t track) const {
         const auto &suppressed = ld.suppressed_source_tracks;
@@ -510,10 +511,10 @@ private:
 
     size_t pre_appended_count_ = 0;
     bool has_pre_appended_shapes_ = false;
-    std::vector<EngravingItem *> elist_; // EngravingItem storage, size = staves * VOICES.
-    std::vector<EngravingItem *>
-        pre_appended_items_;    // Container for items appended to the left of this segment (example: grace notes), size = staves * VOICES.
-    std::vector<Shape> shapes_; // size = staves
+    loia::Vec<EngravingItem *> elist_; // EngravingItem storage, size = staves * VOICES.
+    loia::Vec<EngravingItem *>
+        pre_appended_items_;  // Container for items appended to the left of this segment (example: grace notes), size = staves * VOICES.
+    loia::Vec<Shape> shapes_; // size = staves
     double spacing_ = 0;
 };
 } // namespace mu::engraving

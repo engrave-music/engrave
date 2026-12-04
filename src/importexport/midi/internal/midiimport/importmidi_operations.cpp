@@ -246,8 +246,8 @@ const MidiFile *Data::midi_file(const loia::String &file_name) {
     return nullptr;
 }
 
-std::vector<loia::String> Data::all_midi_files() const {
-    std::vector<loia::String> list;
+loia::Vec<loia::String> Data::all_midi_files() const {
+    loia::Vec<loia::String> list;
     for (const auto &d : data_value) {
         list.push_back(d.first);
     }

@@ -133,7 +133,7 @@ ChordRest *Navigation::prev_chord_rest(const ChordRest *cr, const ChordRestNavig
                 return nullptr; // unable to find self?
             }
             if (i != group.begin()) {
-                return group.at(static_cast<size_t>(std::distance(group.begin(), i) - 1));
+                return group[static_cast<size_t>(std::distance(group.begin(), i) - 1)];
             }
             // if this was first grace note before, fall through to find previous main note
             cr = pc;
@@ -144,7 +144,7 @@ ChordRest *Navigation::prev_chord_rest(const ChordRest *cr, const ChordRestNavig
                 return nullptr; // unable to find self?
             }
             if (i != group.begin()) {
-                return group.at(static_cast<size_t>(std::distance(group.begin(), i) - 1));
+                return group[static_cast<size_t>(std::distance(group.begin(), i) - 1)];
             }
             // if this was first grace note after, return parent
             return pc;

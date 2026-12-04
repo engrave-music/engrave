@@ -4,6 +4,7 @@
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "gpbar.h"
 #include "gpbeat.h"
@@ -29,7 +30,7 @@ struct GPDomModel {
 
     void add_gp_tracks(loia::BTreeMap<int, loia::Box<GPTrack>> &&tr) { tracks_value.swap(tr); }
 
-    void add_gp_master_bars(std::vector<loia::Box<GPMasterBar>> &&m_b) { master_bars_value.swap(m_b); }
+    void add_gp_master_bars(loia::Vec<loia::Box<GPMasterBar>> &&m_b) { master_bars_value.swap(m_b); }
 
     const GPScore *score() const { return score_value ? score_value->get() : nullptr; }
 
@@ -37,14 +38,14 @@ struct GPDomModel {
 
     const loia::BTreeMap<int, loia::Box<GPTrack>> &tracks() const { return tracks_value; }
 
-    const std::vector<loia::Box<GPMasterBar>> &master_bars() const { return master_bars_value; }
+    const loia::Vec<loia::Box<GPMasterBar>> &master_bars() const { return master_bars_value; }
 
 private:
 
     loia::Optional<loia::Box<GPScore>> score_value;
     loia::Optional<loia::Box<GPMasterTracks>> master_tracks_value;
     loia::BTreeMap<int, loia::Box<GPTrack>> tracks_value;
-    std::vector<loia::Box<GPMasterBar>> master_bars_value;
+    loia::Vec<loia::Box<GPMasterBar>> master_bars_value;
 };
 } // namespace mu::iex::guitarpro
 #endif // MU_IMPORTEXPORT_GPDOMMODEL_H

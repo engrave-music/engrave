@@ -23,7 +23,10 @@
 #ifndef MU_ENGRAVING_SYNTHESIZERSTATE_H
 #define MU_ENGRAVING_SYNTHESIZERSTATE_H
 
-#include <vector>
+#include <initializer_list>
+
+#include <loia/span.h>
+#include <loia/vec.h>
 
 #include "types/string.h"
 
@@ -50,16 +53,16 @@ struct IdValue {
 //   SynthesizerGroup
 //---------------------------------------------------------
 
-struct SynthesizerGroup : std::vector<IdValue> {
+struct SynthesizerGroup : loia::Vec<IdValue> {
 
 public:
     const muse::String &name() const { return name_; }
 
     void set_name(const muse::String &s) { name_ = s; }
 
-    SynthesizerGroup() : std::vector<IdValue>() {}
+    SynthesizerGroup() : loia::Vec<IdValue>() {}
 
-    SynthesizerGroup(const char *n, std::vector<IdValue> l) : std::vector<IdValue>(std::move(l)), name_(muse::String::from_utf8(n)) {}
+    SynthesizerGroup(const char *n, loia::Vec<IdValue> l) : loia::Vec<IdValue>(loia::move(l)), name_(muse::String::from_utf8(n)) {}
 
 private:
     muse::String name_;
@@ -69,12 +72,12 @@ private:
 //   SynthesizerState
 //---------------------------------------------------------
 
-struct SynthesizerState : std::vector<SynthesizerGroup> {
+struct SynthesizerState : loia::Vec<SynthesizerGroup> {
 
 public:
-    SynthesizerState(std::initializer_list<SynthesizerGroup> l) { insert(end(), l.begin(), l.end()); }
+    SynthesizerState(std::initializer_list<SynthesizerGroup> l) { append_range(loia::Span<const SynthesizerGroup>(l.begin(), l.size())); }
 
-    SynthesizerState() : std::vector<SynthesizerGroup>() {}
+    SynthesizerState() : loia::Vec<SynthesizerGroup>() {}
 
     void write(XmlWriter &, bool force = false) const;
     void read(XmlReader &);

@@ -23,18 +23,18 @@
 #pragma once
 
 #include <cstddef>
-#include <vector>
 
 #include <loia/btree.h>
 #include <loia/optional.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/automation/automationtypes.h"
 #include "engraving/types/bps.h"
 
 namespace mu::engraving {
-using PausesMap = loia::BTreeMap<int, double>;            // utick -> held seconds
-using TempoValues = std::vector<loia::Pair<int, double>>; // utick -> bps, sorted by utick, no duplicate uticks
+using PausesMap = loia::BTreeMap<int, double>;          // utick -> held seconds
+using TempoValues = loia::Vec<loia::Pair<int, double>>; // utick -> bps, sorted by utick, no duplicate uticks
 
 struct TempoTimePoint {
     int utick = 0;
@@ -53,14 +53,14 @@ struct TempoTimeline {
 
     const PausesMap &pauses() const { return pauses_; }
 
-    const std::vector<TempoTimePoint> &points() const { return points_; }
+    const loia::Vec<TempoTimePoint> &points() const { return points_; }
 
     const BeatsPerSecond &tempo_multiplier() const { return tempo_multiplier_; }
 
     void set_tempo_multiplier(const BeatsPerSecond &bps);
 
 private:
-    std::vector<TempoTimePoint> points_; // sorted by utick for O(logN) lookup
+    loia::Vec<TempoTimePoint> points_; // sorted by utick for O(logN) lookup
     PausesMap pauses_;
     BeatsPerSecond tempo_multiplier_ = 1.0;
 };

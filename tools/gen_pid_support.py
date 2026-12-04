@@ -207,10 +207,14 @@ def parse_properties(sources):
 def parse_styles(sources):
     """{(file, style variable): {Pid}} for the ElementStyle lists of the classes."""
     styles = {}
-    definition = re.compile(r"\bElementStyle\s+(\w+)\s*\{")
+    definition = re.compile(r"\bElementStyle\s+(\w+)\s*(?:(\{)|=)")
     for path, text in sources.items():
         for match in definition.finditer(text):
-            start, end = blocks(text, match.end() - 1)
+            if match.group(2):
+                start, end = blocks(text, match.end() - 1)
+            else:
+                start = match.end()
+                end = text.index(";", start)
             styles.setdefault((path, match.group(1)), set()).update(
                 re.findall(r"\{\s*Sid::\w+\s*,\s*Pid::(\w+)\s*\}", text[start:end])
             )
@@ -221,7 +225,7 @@ def parse_style_owners(sources):
     """{(file, style variable): {class}} for the classes that install or read a list."""
     owners = {}
     for path, text in sources.items():
-        defined = set(re.findall(r"\bElementStyle\s+(\w+)\s*\{", text))
+        defined = set(re.findall(r"\bElementStyle\s+(\w+)\s*(?:\{|=)", text))
         if not defined:
             continue
         patterns = {name: re.compile(r"\b" + name + r"\b") for name in defined}

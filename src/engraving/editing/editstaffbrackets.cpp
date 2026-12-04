@@ -24,6 +24,8 @@
 
 #include <memory>
 
+#include <loia/vec.h>
+
 #include "../dom/bracket.h"
 #include "../dom/bracketitem.h"
 #include "../dom/factory.h"
@@ -40,7 +42,7 @@ void EditStaffBrackets::undo_add_bracket(Score *score, Staff *staff, size_t leve
     // Make sure this brackets won't overlap with others sharing same column.
     // If overlaps are found, move the other brackets outwards (i.e. increase column).
     for (staff_idx_t staff_idx = start_staff_idx; staff_idx < start_staff_idx + span && staff_idx < tot_staves; ++staff_idx) {
-        const std::vector<BracketItem *> &score_brackets = score->brackets(staff_idx);
+        const loia::Vec<BracketItem *> &score_brackets = score->brackets(staff_idx);
 
         bool collision = false;
         for (BracketItem *b : score_brackets) {
@@ -81,7 +83,7 @@ void EditStaffBrackets::undo_remove_bracket(Score *score, Bracket *b) { score->a
 
 void EditStaffBrackets::fill_brackets(Score *score, staff_idx_t staff_idx, size_t idx) {
     // make sure index idx is valid
-    std::vector<BracketItem *> &staff_brackets = score->brackets(staff_idx);
+    loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
     for (size_t i = staff_brackets.size(); i <= idx; ++i) {
         auto bi = std::unique_ptr<BracketItem>(Factory::create_bracket_item(score->dummy()));
         bi->set_start_staff_idx(staff_idx);
@@ -94,7 +96,7 @@ void EditStaffBrackets::fill_brackets(Score *score, staff_idx_t staff_idx, size_
 
 void EditStaffBrackets::clean_brackets(Score *score, staff_idx_t staff_idx) {
     // remove NO_BRACKET entries from the end of list
-    std::vector<BracketItem *> &staff_brackets = score->brackets(staff_idx);
+    loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
     while (!staff_brackets.empty() && (staff_brackets.back()->bracket_type() == BracketType::NO_BRACKET)) {
         BracketItem *bi = muse::take_last(staff_brackets);
         delete bi;
@@ -105,7 +107,7 @@ void EditStaffBrackets::adjust_brackets_del(Score *score, size_t sidx, size_t ei
     IF_ASSERT_FAILED(sidx < eidx && eidx <= score->staves().size()) { return; }
 
     for (size_t staff_idx = 0; staff_idx < eidx; ++staff_idx) {
-        const std::vector<BracketItem *> staff_brackets = score->brackets(staff_idx);
+        const loia::Vec<BracketItem *> staff_brackets = score->brackets(staff_idx);
         for (BracketItem *bi : staff_brackets) {
             size_t span = bi->bracket_span();
             if ((span == 0) || ((staff_idx + span) <= sidx)) {
@@ -122,13 +124,13 @@ void EditStaffBrackets::adjust_brackets_del(Score *score, size_t sidx, size_t ei
             } else if (ends_outside_deleted_range) {
                 const size_t column = bi->column();
                 const BracketType bracket_type = bi->bracket_type();
-                score->apply_bracket_remove(score->staves().at(staff_idx), bi->column());
+                score->apply_bracket_remove(score->staves()[staff_idx], bi->column());
                 int new_span = int(span - (eidx - staff_idx));
                 if (eidx < score->staves().size() && new_span > 0) {
                     // Move the bracket past the end of the deleted range,
                     // and shorten it by the number of staves deleted that were spanned by it.
 
-                    EditStaffBrackets::undo_add_bracket(score, score->staves().at(eidx), column, bracket_type, new_span);
+                    EditStaffBrackets::undo_add_bracket(score, score->staves()[eidx], column, bracket_type, new_span);
                 }
             }
         }
@@ -136,7 +138,7 @@ void EditStaffBrackets::adjust_brackets_del(Score *score, size_t sidx, size_t ei
 }
 
 void EditStaffBrackets::set_bracket_type(Score *score, staff_idx_t staff_idx, size_t idx, BracketType val) {
-    std::vector<BracketItem *> &staff_brackets = score->brackets(staff_idx);
+    loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
 
     fill_brackets(score, staff_idx, idx);
     staff_brackets[idx]->set_bracket_type(val);
@@ -147,7 +149,7 @@ void EditStaffBrackets::change_bracket_column(Score *score, staff_idx_t staff_id
     if (old_column == new_column) {
         return;
     }
-    std::vector<BracketItem *> &staff_brackets = score->brackets(staff_idx);
+    loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
 
     size_t idx = std::max(old_column, new_column);
     fill_brackets(score, staff_idx, idx);
@@ -163,19 +165,19 @@ void EditStaffBrackets::change_bracket_column(Score *score, staff_idx_t staff_id
 }
 
 void EditStaffBrackets::set_bracket_span(Score *score, staff_idx_t staff_idx, size_t idx, size_t val) {
-    const std::vector<BracketItem *> &staff_brackets = score->brackets(staff_idx);
+    const loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
     fill_brackets(score, staff_idx, idx);
     staff_brackets[idx]->set_bracket_span(val);
 }
 
 void EditStaffBrackets::set_bracket_visible(Score *score, staff_idx_t staff_idx, size_t idx, bool v) {
-    const std::vector<BracketItem *> &staff_brackets = score->brackets(staff_idx);
+    const loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
     fill_brackets(score, staff_idx, idx);
     staff_brackets[idx]->set_visible(v);
 }
 
 void EditStaffBrackets::add_bracket(Score *score, staff_idx_t staff_idx, BracketItem *b) {
-    std::vector<BracketItem *> &staff_brackets = score->brackets(staff_idx);
+    loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
     b->set_start_staff_idx(staff_idx);
     if (!staff_brackets.empty() && staff_brackets[0]->bracket_type() == BracketType::NO_BRACKET) {
         delete staff_brackets[0];
@@ -199,7 +201,7 @@ void EditStaffBrackets::add_bracket(Score *score, staff_idx_t staff_idx, Bracket
 }
 
 void EditStaffBrackets::insert_bracket(Score *score, staff_idx_t staff_idx, BracketItem *b) {
-    std::vector<BracketItem *> &staff_brackets = score->brackets(staff_idx);
+    loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
     b->set_start_staff_idx(staff_idx);
     size_t column = b->column();
     if (column < staff_brackets.size()) {

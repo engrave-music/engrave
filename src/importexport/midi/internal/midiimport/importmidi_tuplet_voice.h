@@ -22,9 +22,8 @@
 #ifndef IMPORTMIDI_TUPLET_VOICE_H
 #define IMPORTMIDI_TUPLET_VOICE_H
 
-#include <vector>
-
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "importmidi_timeline.h"
 
@@ -38,21 +37,21 @@ struct TupletInfo;
 struct TiedTuplet {
     int tuplet_id;
     int voice;
-    MidiEventId chord;                  // chord the tuplet is tied with
-    std::vector<int> tied_note_indexes; // indexes of tied notes of that chord
+    MidiEventId chord;                // chord the tuplet is tied with
+    loia::Vec<int> tied_note_indexes; // indexes of tied notes of that chord
 };
 
 int tuplet_voice_limit();
 
-bool exclude_extra_voice_tuplets(std::vector<TupletInfo> &tuplets, std::vector<MidiEventId> &non_tuplets,
-                                 std::vector<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords,
+bool exclude_extra_voice_tuplets(loia::Vec<TupletInfo> &tuplets, loia::Vec<MidiEventId> &non_tuplets,
+                                 loia::Vec<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords,
                                  const ReducedFraction &basic_quant, const ReducedFraction &bar_start, int bar_index);
 
-std::vector<TiedTuplet> find_back_tied_tuplets(const MidiTimeline<MidiChord> &chords, const std::vector<TupletInfo> &tuplets,
-                                               const ReducedFraction &prev_bar_start, const ReducedFraction &start_bar_tick,
-                                               const ReducedFraction &basic_quant, int current_bar_index);
+loia::Vec<TiedTuplet> find_back_tied_tuplets(const MidiTimeline<MidiChord> &chords, const loia::Vec<TupletInfo> &tuplets,
+                                             const ReducedFraction &prev_bar_start, const ReducedFraction &start_bar_tick,
+                                             const ReducedFraction &basic_quant, int current_bar_index);
 
-void assign_voices(std::vector<TupletInfo> &tuplets, std::vector<MidiEventId> &non_tuplets, std::vector<TiedTuplet> &back_tied_tuplets,
+void assign_voices(loia::Vec<TupletInfo> &tuplets, loia::Vec<MidiEventId> &non_tuplets, loia::Vec<TiedTuplet> &back_tied_tuplets,
                    MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant, const ReducedFraction &bar_start, int bar_index);
 
 loia::Pair<ReducedFraction, ReducedFraction> chord_interval(MidiEventId chord_id, const MidiTimeline<MidiChord> &chords,
@@ -60,8 +59,8 @@ loia::Pair<ReducedFraction, ReducedFraction> chord_interval(MidiEventId chord_id
 
 #ifndef NDEBUG
 
-bool have_overlapping_voices(const std::vector<MidiEventId> &non_tuplets, const std::vector<TupletInfo> &tuplets,
-                             const std::vector<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords,
+bool have_overlapping_voices(const loia::Vec<MidiEventId> &non_tuplets, const loia::Vec<TupletInfo> &tuplets,
+                             const loia::Vec<TiedTuplet> &back_tied_tuplets, const MidiTimeline<MidiChord> &chords,
                              const ReducedFraction &basic_quant, const ReducedFraction &bar_start);
 
 #endif

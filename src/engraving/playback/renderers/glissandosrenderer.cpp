@@ -22,6 +22,8 @@
 
 #include "glissandosrenderer.h"
 
+#include <loia/vec.h>
+
 #include "dom/glissando.h"
 #include "noteemitter.h"
 #include "playback/renderingcontext.h"
@@ -31,7 +33,7 @@ using namespace mu::engraving;
 using namespace muse;
 using namespace muse::mpe;
 
-static std::vector<int> pitch_steps(const Note *note) {
+static loia::Vec<int> pitch_steps(const Note *note) {
     const Glissando *glissando = nullptr;
     for (const Spanner *spanner : note->spanner_for()) {
         if (spanner->is_glissando()) {
@@ -44,14 +46,14 @@ static std::vector<int> pitch_steps(const Note *note) {
         return {};
     }
 
-    std::vector<int> pitch_steps;
+    loia::Vec<int> pitch_steps;
     Glissando::pitch_steps(glissando, pitch_steps);
 
     return pitch_steps;
 }
 
 muse::mpe::duration_t GlissandosRenderer::discrete_glissando_step_duration(const Note *note, const duration_t note_duration) {
-    const std::vector<int> steps = pitch_steps(note);
+    const loia::Vec<int> steps = pitch_steps(note);
     if (steps.empty()) {
         return 0;
     }
@@ -60,7 +62,7 @@ muse::mpe::duration_t GlissandosRenderer::discrete_glissando_step_duration(const
 }
 
 void GlissandosRenderer::render_discrete_glissando(const Note *note, NominalNoteCtx &ctx, const NoteEmitter &emitter) {
-    const std::vector<int> steps = pitch_steps(note);
+    const loia::Vec<int> steps = pitch_steps(note);
     if (steps.empty()) {
         return;
     }
@@ -80,7 +82,7 @@ void GlissandosRenderer::render_discrete_glissando(const Note *note, NominalNote
         NominalNoteCtx note_ctx(ctx);
         note_ctx.duration = duration_step;
         note_ctx.timestamp += i * duration_step;
-        note_ctx.pitch_level += steps.at(i) * mpe::pitch_level_step;
+        note_ctx.pitch_level += steps[i] * mpe::pitch_level_step;
 
         const int utick = timestamp_to_tick(note_ctx.chord_ctx.score, note_ctx.timestamp);
         note_ctx.dynamic_level = ctx.chord_ctx.playback_ctx->appliable_dynamic_level(note->track(), utick);

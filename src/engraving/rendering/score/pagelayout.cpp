@@ -23,6 +23,7 @@
 
 #include <loia/btree.h>
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "arpeggiolayout.h"
 #include "beamlayout.h"
@@ -85,7 +86,7 @@ void PageLayout::get_next_page(LayoutContext &ctx) {
         state.set_page_old_measure(nullptr);
     } else {
         state.set_page(dom.pages()[state.page_idx()]);
-        std::vector<System *> &systems = state.page()->systems();
+        loia::Vec<System *> &systems = state.page()->systems();
         state.set_page_old_measure(systems.empty() || systems.back()->measures().empty() ? nullptr : systems.back()->measures().back());
         const system_idx_t i = muse::index_of(systems, state.cur_system());
         if ((i < systems.size()) && i > 0 && systems[i - 1]->page() == state.page()) {
@@ -103,7 +104,7 @@ void PageLayout::get_next_page(LayoutContext &ctx) {
     double x = 0.0;
     double y = 0.0;
     if (state.page_idx()) {
-        const Page *prev_page = dom.pages().at(state.page_idx() - 1);
+        const Page *prev_page = dom.pages()[state.page_idx() - 1];
         if (MScore::vertical_orientation()) {
             y = prev_page->pos().y() + state.page()->height() + MScore::vertical_page_gap;
         } else {
@@ -506,7 +507,7 @@ void PageLayout::repair_shared_spanners(Score &score) {
             placement = hairpin->placement();
         }
 
-        std::vector<System *> covered;
+        loia::Vec<System *> covered;
         bool stale = false;
         Fraction end = span->tick2();
         const bool layout_on_end_boundary = span->is_slur() || (span->is_pedal() && to_pedal(span)->connect45_hook_to_next());
@@ -641,13 +642,13 @@ void PageLayout::layout_page(LayoutContext &ctx, Page *page, double rest_height,
 
     int gaps = static_cast<int>(page->systems().size()) - 1;
 
-    std::vector<System *> s_list;
+    loia::Vec<System *> s_list;
 
     // build list of systems (excluding last)
     // set initial distance for each to the unstretched minimum distance to next
     for (int i = 0; i < gaps; ++i) {
-        System *s1 = page->systems().at(i);
-        System *s2 = page->systems().at(i + 1);
+        System *s1 = page->systems()[i];
+        System *s2 = page->systems()[i + 1];
         s1->set_distance(s2->y() - s1->y());
         if (s1->vbox() || s2->vbox() || s1->has_fixed_down_distance()) {
             continue;
@@ -714,9 +715,9 @@ void PageLayout::layout_page(LayoutContext &ctx, Page *page, double rest_height,
         }
     }
 
-    double y = page->systems().at(0)->y();
+    double y = page->systems()[0]->y();
     for (int i = 0; i < gaps; ++i) {
-        System *s1 = page->systems().at(i);
+        System *s1 = page->systems()[i];
         s1->mutldata()->set_pos_y(y);
         y += s1->distance();
     }
@@ -932,7 +933,7 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
 }
 
 void PageLayout::layout_system_dividers(LayoutContext &ctx, Page *page) {
-    const std::vector<System *> &systems = page->systems();
+    const loia::Vec<System *> &systems = page->systems();
     for (size_t i = 0; i < systems.size(); ++i) {
         System *system = systems[i];
         if (system->vbox()) {

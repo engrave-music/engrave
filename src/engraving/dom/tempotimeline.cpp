@@ -45,7 +45,7 @@ static TempoValues resample_tempo_values(const AutomationCurve &tempo_curve) {
 
     // No tempo markings at all - hold the default tempo
     if (tempo_curve.empty()) {
-        return {{0, Constants::default_tempo.val}};
+        return TempoValues::of(loia::Pair{0, Constants::default_tempo.val});
     }
 
     // Start with every authored point, denormalized back to bps,

@@ -93,9 +93,9 @@ const Score *DomAccessor::score() const { return get_score_->score(); }
 
 Score *DomAccessor::score() { return get_score_->score(); }
 
-const std::vector<Part *> &DomAccessor::parts() const {
+const loia::Vec<Part *> &DomAccessor::parts() const {
     IF_ASSERT_FAILED(score()) {
-        static const std::vector<Part *> dummy;
+        static const loia::Vec<Part *> dummy;
         return dummy;
     }
     return score()->parts();
@@ -106,7 +106,7 @@ size_t DomAccessor::visible_part_count() const {
     return score()->visible_part_count();
 }
 
-std::vector<Part *> DomAccessor::visible_parts() const {
+loia::Vec<Part *> DomAccessor::visible_parts() const {
     IF_ASSERT_FAILED(score()) { return {}; }
     return score()->visible_parts();
 }
@@ -116,33 +116,33 @@ size_t DomAccessor::npages() const {
     return score()->npages();
 }
 
-const std::vector<Page *> &DomAccessor::pages() const {
+const loia::Vec<Page *> &DomAccessor::pages() const {
     IF_ASSERT_FAILED(score()) {
-        static const std::vector<Page *> dummy;
+        static const loia::Vec<Page *> dummy;
         return dummy;
     }
     return score()->pages();
 }
 
-std::vector<Page *> &DomAccessor::pages() {
+loia::Vec<Page *> &DomAccessor::pages() {
     IF_ASSERT_FAILED(score()) {
-        static std::vector<Page *> dummy;
+        static loia::Vec<Page *> dummy;
         return dummy;
     }
     return score()->pages();
 }
 
-const std::vector<System *> &DomAccessor::systems() const {
+const loia::Vec<System *> &DomAccessor::systems() const {
     IF_ASSERT_FAILED(score()) {
-        static const std::vector<System *> dummy;
+        static const loia::Vec<System *> dummy;
         return dummy;
     }
     return score()->systems();
 }
 
-std::vector<System *> &DomAccessor::systems() {
+loia::Vec<System *> &DomAccessor::systems() {
     IF_ASSERT_FAILED(score()) {
-        static std::vector<System *> dummy;
+        static loia::Vec<System *> dummy;
         return dummy;
     }
     return score()->systems();
@@ -159,9 +159,9 @@ size_t DomAccessor::visible_staff_count() const {
     return std::ranges::count_if(staves(), &Staff::layout_show);
 }
 
-const std::vector<Staff *> &DomAccessor::staves() const {
+const loia::Vec<Staff *> &DomAccessor::staves() const {
     IF_ASSERT_FAILED(score()) {
-        static const std::vector<Staff *> dummy;
+        static const loia::Vec<Staff *> dummy;
         return dummy;
     }
     return score()->staves();
@@ -267,7 +267,7 @@ const RangeLocks *DomAccessor::page_locks() const {
 
 const PaddingTable &DomAccessor::padding_table() const { return score()->padding_tables().horizontal_padding_table(); }
 
-const std::vector<BracketItem *> &DomAccessor::brackets(staff_idx_t staff_idx) const { return score()->brackets(staff_idx); }
+const loia::Vec<BracketItem *> &DomAccessor::brackets(staff_idx_t staff_idx) const { return score()->brackets(staff_idx); }
 
 ChordRest *DomAccessor::find_cr(Fraction tick, track_idx_t track) {
     IF_ASSERT_FAILED(score()) { return nullptr; }
@@ -351,9 +351,9 @@ void DomAccessor::add_unmanaged_spanner(Spanner *s) {
     score()->add_unmanaged_spanner(s);
 }
 
-const std::vector<Spanner *> &DomAccessor::unmanaged_spanners() const {
+const loia::Vec<Spanner *> &DomAccessor::unmanaged_spanners() const {
     IF_ASSERT_FAILED(score()) {
-        static const std::vector<Spanner *> dummy;
+        static const loia::Vec<Spanner *> dummy;
         return dummy;
     }
     return score()->unmanaged_spanners();

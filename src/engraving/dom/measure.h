@@ -30,6 +30,7 @@
 #include <cstdint>
 
 #include <loia/fn.h>
+#include <loia/vec.h>
 
 #include "measurebase.h"
 #include "segmentlist.h"
@@ -187,9 +188,9 @@ public:
 
     void set_measure_number(staff_idx_t staff_idx, MeasureNumber *t) { mstaves_[staff_idx]->set_measure_number(t); }
 
-    const std::vector<MStaff *> &mstaves() const { return mstaves_; }
+    const loia::Vec<MStaff *> &mstaves() const { return mstaves_; }
 
-    std::vector<MStaff *> &mstaves() { return mstaves_; }
+    loia::Vec<MStaff *> &mstaves() { return mstaves_; }
 
     void set_mm_range_text(staff_idx_t staff_idx, MMRestRange *);
     MMRestRange *mm_range_text(staff_idx_t staff_idx) const;
@@ -318,7 +319,7 @@ public:
     double tick2pos(Fraction) const;
     Segment *tick2segment(const Fraction &tick, SegmentType st = SegmentType::CHORD_REST);
 
-    void sort_staves(std::vector<staff_idx_t> &dst);
+    void sort_staves(loia::Vec<staff_idx_t> &dst);
 
     int repeat_count() const { return repeat_count_; }
 
@@ -459,8 +460,8 @@ public:
         Measure *mm_rest = nullptr;
         Measure *mm_rest_first = nullptr;
         Measure *mm_rest_last = nullptr;
-        std::vector<Segment *> segments;
-        std::vector<Segment *> rendered;
+        loia::Vec<Segment *> segments;
+        loia::Vec<Segment *> rendered;
         Fraction output_ticks = Fraction(-1, 1);
         bool segment_output_invalid = false;
         bool has_courtesy_key_sig = false;
@@ -489,7 +490,7 @@ private:
 
     MStaff *mstaff(staff_idx_t staff_index) const;
 
-    std::vector<MStaff *> mstaves_;
+    loia::Vec<MStaff *> mstaves_;
     SegmentList segments_{this};
 
     double user_stretch_ = 0.0;

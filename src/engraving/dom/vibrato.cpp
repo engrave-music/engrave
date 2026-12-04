@@ -95,9 +95,7 @@ EngravingObject *VibratoSegment::property_delegate(Pid pid) const {
 //   vibratoStyle
 //---------------------------------------------------------
 
-static const ElementStyle vibrato_style{
-    {Sid::VIBRATO_PLACEMENT, Pid::PLACEMENT},
-};
+static const ElementStyle vibrato_style = ElementStyle::of(StyledProperty{Sid::VIBRATO_PLACEMENT, Pid::PLACEMENT});
 
 //---------------------------------------------------------
 //   Vibrato
@@ -110,9 +108,7 @@ Vibrato::Vibrato(DummyParentOr<EngravingItem> parent) : SLine(ElementType::VIBRA
 
 Vibrato::~Vibrato() {}
 
-static const ElementStyle vibrato_segment_style{
-    {Sid::VIBRATO_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle vibrato_segment_style = ElementStyle::of(StyledProperty{Sid::VIBRATO_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 //---------------------------------------------------------
 //   createLineSegment

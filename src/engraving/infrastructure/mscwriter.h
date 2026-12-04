@@ -24,6 +24,7 @@
 #include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
+#include <loia/vec.h>
 
 #include "engraving/engravingerrors.h"
 #include "io/iodevice.h"
@@ -122,7 +123,7 @@ private:
     };
 
     struct Meta {
-        std::vector<muse::String> files;
+        loia::Vec<muse::String> files;
         bool is_written = false;
 
         bool contains(const muse::String &file) const;
@@ -161,7 +162,7 @@ private:
     bool add_file_data(const muse::String &file_name, loia::Span<const loia::u8> data);
 
     void write_meta();
-    void write_container(const std::vector<muse::String> &paths);
+    void write_container(const loia::Vec<muse::String> &paths);
 
     muse::String main_file_name() const;
 

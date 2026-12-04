@@ -21,14 +21,14 @@
  */
 #pragma once
 
-#include <vector>
-
 #include <loia/array.h>
 #include <loia/str_view.h>
+#include <loia/vec.h>
 
 #include "clef.h"
 #include "instrument.h"
 #include "mscore.h"
+#include "scoreorder.h"
 #include "stringdata.h"
 
 namespace mu::engraving {
@@ -37,7 +37,6 @@ struct XmlReader;
 struct Part;
 struct Staff;
 struct StaffType;
-struct ScoreOrder;
 
 //---------------------------------------------------------
 //   InstrumentGenre
@@ -103,11 +102,11 @@ struct InstrumentTemplate {
 
     StringData string_data;
 
-    std::vector<NamedEventList> midi_actions;
-    std::vector<MidiArticulation> midi_articulations;
-    std::vector<InstrChannel> channel;
-    std::vector<const InstrumentGenre *> genres; //; list of genres this instrument belongs to
-    const InstrumentFamily *family = nullptr;    //; family the instrument belongs to
+    loia::Vec<NamedEventList> midi_actions;
+    loia::Vec<MidiArticulation> midi_articulations;
+    loia::Vec<InstrChannel> channel;
+    loia::Vec<const InstrumentGenre *> genres; //; list of genres this instrument belongs to
+    const InstrumentFamily *family = nullptr;  //; family the instrument belongs to
 
     ClefTypeList clef_types[::mu::engraving::max_staves];
     int staff_lines[::mu::engraving::max_staves];
@@ -145,7 +144,7 @@ struct InstrumentGroup {
     String id;
     String name;
     bool extended; // belongs to extended instruments set if true
-    std::vector<const InstrumentTemplate *> instrument_templates;
+    loia::Vec<const InstrumentTemplate *> instrument_templates;
     void read(XmlReader &);
     void clear();
 
@@ -172,11 +171,11 @@ struct InstrumentCatalog {
     InstrumentCatalog(const InstrumentCatalog &) = delete;
     InstrumentCatalog &operator=(const InstrumentCatalog &) = delete;
 
-    std::vector<const InstrumentGroup *> groups;
-    std::vector<const InstrumentGenre *> genres;
-    std::vector<const InstrumentFamily *> families;
-    std::vector<MidiArticulation> articulations;
-    std::vector<ScoreOrder> orders;
+    loia::Vec<const InstrumentGroup *> groups;
+    loia::Vec<const InstrumentGenre *> genres;
+    loia::Vec<const InstrumentFamily *> families;
+    loia::Vec<MidiArticulation> articulations;
+    loia::Vec<ScoreOrder> orders;
 };
 
 InstrumentCatalog &instrument_catalog();
@@ -186,7 +185,7 @@ extern InstrumentIndex search_template_index_for_track_name(const String &track_
 extern InstrumentIndex search_template_index_for_id(const String &id);
 extern const InstrumentTemplate *search_template(const String &name);
 extern const InstrumentTemplate *search_template_for_music_xml_id(const String &mxml_id);
-extern const InstrumentTemplate *search_template_for_instr_name_list(const std::vector<String> &name_list, bool use_drumset = false,
+extern const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<String> &name_list, bool use_drumset = false,
                                                                      bool case_sensitive = true);
 extern const InstrumentTemplate *search_template_for_midi_program(int bank, int program, bool use_drumset = false);
 extern const InstrumentGenre *search_instrument_genre(const String &id);

@@ -38,7 +38,7 @@
 #include "systemlayout.h"
 
 namespace mu::engraving::rendering::score {
-void AlignmentLayout::align_items_group(const std::vector<EngravingItem *> &elements, const System *system) {
+void AlignmentLayout::align_items_group(const loia::Vec<EngravingItem *> &elements, const System *system) {
     if (elements.empty()) {
         return;
     }
@@ -57,7 +57,7 @@ void AlignmentLayout::align_items_group(const std::vector<EngravingItem *> &elem
 void AlignmentLayout::align_hopo_letters(const HammerOnPullOff *hopo, const System *system) {
     IF_ASSERT_FAILED(!hopo->segments_empty()) { return; }
 
-    std::vector<EngravingItem *> items_to_align;
+    loia::Vec<EngravingItem *> items_to_align;
     for (SpannerSegment *seg : hopo->spanner_segments()) {
         if (seg->system() == system) {
             HammerOnPullOffSegment *hopo_segment = to_hammer_on_pull_off_segment(seg);
@@ -91,7 +91,7 @@ void AlignmentLayout::align_hopo_letters(const HammerOnPullOff *hopo, const Syst
     align_items_group(items_to_align, system);
 }
 
-void AlignmentLayout::align_items_with_their_snapping_chain(const std::vector<EngravingItem *> &elements, const System *system) {
+void AlignmentLayout::align_items_with_their_snapping_chain(const loia::Vec<EngravingItem *> &elements, const System *system) {
     loia::HashSet<EngravingItem *> aligned_items;
 
     double outermost_y = 0.0;
@@ -121,10 +121,10 @@ void AlignmentLayout::align_items_with_their_snapping_chain(const std::vector<En
     }
 }
 
-void AlignmentLayout::align_items_for_system(const std::vector<EngravingItem *> &elements, const System *system) {
+void AlignmentLayout::align_items_for_system(const loia::Vec<EngravingItem *> &elements, const System *system) {
     struct StaffItemGroups {
-        std::vector<EngravingItem *> items_above;
-        std::vector<EngravingItem *> items_below;
+        loia::Vec<EngravingItem *> items_above;
+        loia::Vec<EngravingItem *> items_below;
     };
 
     loia::BTreeMap<staff_idx_t, StaffItemGroups> staff_items;

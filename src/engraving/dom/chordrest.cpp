@@ -70,8 +70,8 @@ ChordRest::LayoutData::~LayoutData() {
     muse::delete_all(jianpu_duration_lines);
 }
 
-const std::vector<JianpuDurationLine *> &ChordRest::jianpu_duration_lines() const {
-    static const std::vector<JianpuDurationLine *> empty;
+const loia::Vec<JianpuDurationLine *> &ChordRest::jianpu_duration_lines() const {
+    static const loia::Vec<JianpuDurationLine *> empty;
     return has_layout_data() ? ldata()->jianpu_duration_lines : empty;
 }
 
@@ -525,7 +525,7 @@ bool ChordRest::has_following_jump_item() const {
         return false;
     }
 
-    std::vector<Measure *> following_repeat_measures = find_following_repeat_measures(measure);
+    loia::Vec<Measure *> following_repeat_measures = find_following_repeat_measures(measure);
 
     return !following_repeat_measures.empty();
 }
@@ -538,7 +538,7 @@ bool ChordRest::has_preceding_jump_item() const {
         return false;
     }
 
-    std::vector<Measure *> preceding_repeat_measures = find_previous_repeat_measures(measure);
+    loia::Vec<Measure *> preceding_repeat_measures = find_previous_repeat_measures(measure);
 
     return !preceding_repeat_measures.empty();
 }

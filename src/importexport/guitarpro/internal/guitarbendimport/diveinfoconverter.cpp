@@ -28,10 +28,10 @@
 using namespace mu::engraving;
 
 namespace mu::iex::guitarpro {
-static std::vector<SegmentData> classify_dive_segments(const PitchValues &pitch_values) {
+static loia::Vec<SegmentData> classify_dive_segments(const PitchValues &pitch_values) {
     enum class Dir { NONE, UP, DOWN };
 
-    std::vector<SegmentData> segments;
+    loia::Vec<SegmentData> segments;
     Dir prev_dir = Dir::NONE;
     size_t seg_start_idx = 0;
 
@@ -83,7 +83,7 @@ ImportedDiveInfo DiveInfoConverter::from_pitch_values(const PitchValues &pitch_v
     const int dest_pitch = pitch_values.back().pitch;
     const int origin_quarter_tones = gp_pitch_to_quarter_tones(origin_pitch);
 
-    std::vector<SegmentData> chain = classify_dive_segments(pitch_values);
+    loia::Vec<SegmentData> chain = classify_dive_segments(pitch_values);
 
     if (is_continued_whammy && dest_pitch == origin_pitch) {
         return info;

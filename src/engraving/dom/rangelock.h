@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/btree.h>
+#include <loia/vec.h>
 
 #include "measurebase.h"
 
@@ -51,9 +52,9 @@ struct RangeLocks {
 
     const RangeLock *lock_starting_at(const MeasureBase *mb) const;
     const RangeLock *lock_containing(const MeasureBase *mb) const;
-    std::vector<const RangeLock *> locks_contained_in_range(const MeasureBase *start, const MeasureBase *end) const;
+    loia::Vec<const RangeLock *> locks_contained_in_range(const MeasureBase *start, const MeasureBase *end) const;
 
-    std::vector<const RangeLock *> all_locks() const;
+    loia::Vec<const RangeLock *> all_locks() const;
 
 private:
 #ifndef NDEBUG

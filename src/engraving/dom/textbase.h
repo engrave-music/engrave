@@ -22,11 +22,10 @@
 
 #pragma once
 
-#include <vector>
-
 #include <loia/optional.h>
 #include <loia/small_vec.h>
 #include <loia/variant.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "draw/fontmetrics.h"
@@ -251,7 +250,7 @@ public:
     static String un_escape(String s);
     static String escape(String s);
 
-    std::vector<TextFragment> fragment_list() const; // for MusicXML formatted export
+    loia::Vec<TextFragment> fragment_list() const; // for MusicXML formatted export
 
     muse::draw::Font font() const;
     muse::draw::FontMetrics font_metrics() const;
@@ -332,7 +331,7 @@ public:
     void set_frame_round(Spatium val) { frame_round_ = val; }
 
     struct LayoutData : public EngravingItem::LayoutData {
-        std::vector<TextBlock> blocks;
+        loia::Vec<TextBlock> blocks;
         bool layout_invalid = true;
         loia::Optional<AlignH> position;
         loia::Optional<AlignV> vertical_align;
@@ -341,7 +340,7 @@ public:
 
         size_t rows() const { return blocks.size(); }
 
-        const TextBlock &text_block(size_t i) const { return blocks.at(i); }
+        const TextBlock &text_block(size_t i) const { return blocks[i]; }
 
         TextBlock &text_block(size_t i) { return blocks[i]; }
 

@@ -81,8 +81,8 @@ EngravingFontPtr EngravingFontsProvider::font_by_name(loia::StrView name) const 
     return font;
 }
 
-std::vector<EngravingFontPtr> EngravingFontsProvider::fonts() const {
-    std::vector<EngravingFontPtr> fs;
+loia::Vec<EngravingFontPtr> EngravingFontsProvider::fonts() const {
+    loia::Vec<EngravingFontPtr> fs;
     for (const std::shared_ptr<EngravingFont> &f : symbol_fonts_) {
         const loia::String name_lo = muse::text_ops::to_lower_ascii(f->name());
         if (external_symbol_fonts_.find(name_lo) == external_symbol_fonts_.end()) {

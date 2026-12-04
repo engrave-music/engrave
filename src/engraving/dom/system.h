@@ -28,6 +28,7 @@
 */
 
 #include <loia/fn.h>
+#include <loia/vec.h>
 
 #include "engravingitem.h"
 #include "global/flatmap.h"
@@ -134,9 +135,9 @@ public:
 
     void clear(); ///< Clear measure list.
 
-    std::vector<SysStaff *> &staves() { return staves_; }
+    loia::Vec<SysStaff *> &staves() { return staves_; }
 
-    const std::vector<SysStaff *> &staves() const { return staves_; }
+    const loia::Vec<SysStaff *> &staves() const { return staves_; }
 
     double staff_ypage(staff_idx_t staff_idx) const;
     double staff_canvas_ypage(staff_idx_t staff_idx) const;
@@ -152,9 +153,9 @@ public:
     Fraction snap(const Fraction &tick, const PointF p) const;
     Fraction snap_note(const Fraction &tick, const PointF p, int staff) const;
 
-    const std::vector<MeasureBase *> &measures() const { return ml_; }
+    const loia::Vec<MeasureBase *> &measures() const { return ml_; }
 
-    std::vector<MeasureBase *> &measures() { return ml_; }
+    loia::Vec<MeasureBase *> &measures() { return ml_; }
 
     MeasureBase *measure(int idx) { return ml_[idx]; }
 
@@ -178,12 +179,12 @@ public:
 
     Box *vbox() const;
 
-    const std::vector<Bracket *> &brackets() const { return brackets_; }
+    const loia::Vec<Bracket *> &brackets() const { return brackets_; }
 
-    std::vector<Bracket *> &brackets() { return brackets_; }
+    loia::Vec<Bracket *> &brackets() { return brackets_; }
 
-    const std::vector<SpannerSegment *> &spanner_segments() const {
-        static const std::vector<SpannerSegment *> empty;
+    const loia::Vec<SpannerSegment *> &spanner_segments() const {
+        static const loia::Vec<SpannerSegment *> empty;
         return is_layout_data_current() ? spanner_segments_ : empty;
     }
 
@@ -220,8 +221,8 @@ public:
     staff_idx_t first_visible_sys_staff_with_instrument(const String &instrument_id, staff_idx_t start_from);
     staff_idx_t last_sys_staff_of_part(const Part *part) const;
     staff_idx_t last_visible_sys_staff_of_part(const Part *part) const;
-    std::vector<staff_idx_t> visible_staves_of_part(const Part *part) const;
-    std::vector<Part *> visible_parts_of_group(staff_idx_t start, staff_idx_t end) const;
+    loia::Vec<staff_idx_t> visible_staves_of_part(const Part *part) const;
+    loia::Vec<Part *> visible_parts_of_group(staff_idx_t start, staff_idx_t end) const;
 
     size_t get_brackets_columns_count() const;
 
@@ -294,10 +295,10 @@ private:
     SystemDivider *system_divider_left_ = nullptr; // to the next system
     SystemDivider *system_divider_right_ = nullptr;
 
-    std::vector<MeasureBase *> ml_;
-    std::vector<SysStaff *> staves_;
-    std::vector<Bracket *> brackets_;
-    std::vector<SpannerSegment *> spanner_segments_;
+    loia::Vec<MeasureBase *> ml_;
+    loia::Vec<SysStaff *> staves_;
+    loia::Vec<Bracket *> brackets_;
+    loia::Vec<SpannerSegment *> spanner_segments_;
 
     double left_margin_ = 0.0; // left margin for instrument name, brackets etc.
     mutable bool fixed_down_distance_ = false;
@@ -305,6 +306,6 @@ private:
     double system_height_ = 0.0;
 };
 
-typedef std::vector<System *>::iterator iSystem;
-typedef std::vector<System *>::const_iterator ciSystem;
+typedef loia::Vec<System *>::iterator iSystem;
+typedef loia::Vec<System *>::const_iterator ciSystem;
 } // namespace mu::engraving

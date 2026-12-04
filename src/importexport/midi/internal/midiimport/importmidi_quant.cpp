@@ -24,13 +24,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <vector>
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/ring.h>
 #include <loia/tuple.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/sig.h"
@@ -517,7 +517,7 @@ struct QuantData {
     // then chord can be merged with previous chord
     bool can_merge_with_prev = false;
     int metrical_level_for_len;
-    std::vector<QuantPos> positions;
+    loia::Vec<QuantPos> positions;
 };
 
 #ifndef NDEBUG
@@ -548,7 +548,7 @@ bool are_chords_different(const loia::Ring<MidiEventId> &chord_ids) {
     return true;
 }
 
-bool not_less_than_prev(const std::vector<QuantData>::iterator &it, const std::vector<QuantData> &data) {
+bool not_less_than_prev(const loia::Vec<QuantData>::iterator &it, const loia::Vec<QuantData> &data) {
     if (it != data.begin()) {
         const auto prev = std::prev(it);
         if (prev->chord_range_start > it->chord_range_start) {
@@ -693,12 +693,14 @@ ReducedFraction quantize_to_small(const ReducedFraction &time, const ReducedFrac
     return quantized;
 }
 
-void find_metrical_levels(std::vector<QuantData> &data, const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
+void find_metrical_levels(loia::Vec<QuantData> &data, const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
                           const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &tuplet_quant,
                           const ReducedFraction &bar_start, const ReducedFraction &bar_fraction) {
-    const auto divs_info = (tuplet_quant != ReducedFraction(-1, 1)) ?
-                               Meter::division_info(bar_fraction, {tuplets.event(chords.event(chord_ids.front()).tuplet)}) :
-                               Meter::division_info(bar_fraction, {});
+    const auto divs_info =
+        (tuplet_quant != ReducedFraction(-1, 1)) ?
+            Meter::division_info(bar_fraction,
+                                 loia::Vec<MidiTuplet::TupletData>::of(tuplets.event(chords.event(chord_ids.front()).tuplet))) :
+            Meter::division_info(bar_fraction, {});
 
     for (QuantData &d : data) {
         for (auto t = d.chord_range_start; t <= d.chord_range_end; t += d.quant) {
@@ -732,11 +734,11 @@ void find_metrical_levels(std::vector<QuantData> &data, const loia::Ring<MidiEve
     }
 }
 
-void find_chord_range_ends(std::vector<QuantData> &data, const MidiTimeline<MidiChord> &chords,
+void find_chord_range_ends(loia::Vec<QuantData> &data, const MidiTimeline<MidiChord> &chords,
                            [[maybe_unused]] const ReducedFraction &range_start, const ReducedFraction &range_end,
                            const ReducedFraction &bar_start, const ReducedFraction &beat_len) {
-    for (auto it = data.rbegin(); it != data.rend(); ++it) {
-        QuantData &d = *it;
+    for (loia::usize i = data.size(); i-- > 0;) {
+        QuantData &d = data[i];
         const auto &chord_tick = chords.tick(d.chord);
         d.chord_range_end = bar_start + quantize_to_small(range_end - bar_start, d.quant);
 
@@ -745,12 +747,12 @@ void find_chord_range_ends(std::vector<QuantData> &data, const MidiTimeline<Midi
         if (chord_tick + beat_len < range_end) {
             d.chord_range_end = bar_start + quantize_to_small(chord_tick + beat_len - bar_start, d.quant);
         }
-        if (it != data.rbegin()) {
-            const auto prev = std::prev(it); // next in terms of time
-            if (prev->chord_range_end < d.chord_range_end) {
-                d.chord_range_end = bar_start + quantize_to_small(prev->chord_range_end - bar_start, d.quant);
+        if (i + 1 < data.size()) {
+            const QuantData &prev = data[i + 1]; // next in terms of time
+            if (prev.chord_range_end < d.chord_range_end) {
+                d.chord_range_end = bar_start + quantize_to_small(prev.chord_range_end - bar_start, d.quant);
             }
-            if (!prev->can_merge_with_prev && d.chord_range_end == prev->chord_range_end) {
+            if (!prev.can_merge_with_prev && d.chord_range_end == prev.chord_range_end) {
                 d.chord_range_end -= d.quant;
             }
         }
@@ -765,7 +767,7 @@ void find_chord_range_ends(std::vector<QuantData> &data, const MidiTimeline<Midi
     }
 }
 
-void find_chord_range_starts(std::vector<QuantData> &data, const MidiTimeline<MidiChord> &chords, const ReducedFraction &range_start,
+void find_chord_range_starts(loia::Vec<QuantData> &data, const MidiTimeline<MidiChord> &chords, const ReducedFraction &range_start,
                              const ReducedFraction &range_end, const ReducedFraction &bar_start, const ReducedFraction &beat_len) {
     for (auto it = data.begin(); it != data.end(); ++it) {
         QuantData &d = *it;
@@ -808,7 +810,7 @@ void find_chord_range_starts(std::vector<QuantData> &data, const MidiTimeline<Mi
     }
 }
 
-void find_quants(std::vector<QuantData> &data, const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
+void find_quants(loia::Vec<QuantData> &data, const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
                  const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &range_start, const ReducedFraction &range_end,
                  const ReducedFraction &basic_quant, const ReducedFraction &tuplet_quant, const ReducedFraction &bar_fraction) {
     for (auto it = chord_ids.begin(); it != chord_ids.end(); ++it) {
@@ -862,13 +864,13 @@ ReducedFraction find_tuplet_quant(const loia::Ring<MidiEventId> &chord_ids, cons
     return tuplet_quant;
 }
 
-std::vector<QuantData> find_quant_data(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
-                                       const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &range_start,
-                                       const ReducedFraction &range_end, const ReducedFraction &basic_quant,
-                                       const ReducedFraction &bar_start, const ReducedFraction &bar_fraction) {
+loia::Vec<QuantData> find_quant_data(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords,
+                                     const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &range_start,
+                                     const ReducedFraction &range_end, const ReducedFraction &basic_quant, const ReducedFraction &bar_start,
+                                     const ReducedFraction &bar_fraction) {
     assert(!chord_ids.empty());
 
-    std::vector<QuantData> data;
+    loia::Vec<QuantData> data;
     const auto tuplet_quant = find_tuplet_quant(chord_ids, chords, tuplets);
     const auto beat_len = Meter::beat_length(bar_fraction);
 
@@ -886,7 +888,7 @@ struct QuantInfo {
     MidiEventId chord;
 };
 
-int find_last_chord_position(const std::vector<QuantData> &quant_data) {
+int find_last_chord_position(const loia::Vec<QuantData> &quant_data) {
     int pos_index = -1;
     double min_penalty = loia::max_value<double>();
     const auto &last_positions = quant_data[quant_data.size() - 1].positions;
@@ -902,7 +904,7 @@ int find_last_chord_position(const std::vector<QuantData> &quant_data) {
     return pos_index;
 }
 
-void apply_dynamic_programming(std::vector<QuantData> &quant_data, const MidiTimeline<MidiChord> &chords) {
+void apply_dynamic_programming(loia::Vec<QuantData> &quant_data, const MidiTimeline<MidiChord> &chords) {
     const auto &opers = midi_import_operations.data()->track_opers;
     const bool is_human = opers.is_human_performance.value();
     const double merge_penalty_coeff = 5.0;
@@ -983,7 +985,7 @@ void quantize_on_times_in_range(const loia::Ring<MidiEventId> &chord_ids, const 
                is_tuplet_range_correct(tuplets.event(chords.event(chord_ids.front()).tuplet), range_start, range_end) :
                true);
 #endif
-    std::vector<QuantData> quant_data =
+    loia::Vec<QuantData> quant_data =
         find_quant_data(chord_ids, chords, tuplets, range_start, range_end, basic_quant, bar_start, bar_fraction);
     apply_dynamic_programming(quant_data, chords);
 
@@ -1175,7 +1177,7 @@ void quantize_on_times(const MidiTimeline<MidiChord> &chords, const MidiTimeline
 // if on time after quantization become >= note off time
 // then shift note off time preserving old note length
 
-void move_off_times(const ReducedFraction &old_on_time, const ReducedFraction &new_on_time, std::vector<MidiNote> &notes) {
+void move_off_times(const ReducedFraction &old_on_time, const ReducedFraction &new_on_time, loia::Vec<MidiNote> &notes) {
     for (auto &note : notes) {
         if (new_on_time >= note.off_time) {
             assert(new_on_time > old_on_time);
@@ -1208,7 +1210,7 @@ MidiTimeline<MidiChord> find_quantized_chords(const MidiTimeline<MidiChord> &sou
         }
         if (found) {
             MidiChord &fc = *found;
-            fc.notes.insert(fc.notes.end(), chord.notes.begin(), chord.notes.end()); // merge chords with equal on times
+            fc.notes.append_range(chord.notes.as_span()); // merge chords with equal on times
             move_off_times(old_on_time, i.on_time, fc.notes);
             if (chord.is_in_tuplet) {
                 if (!fc.is_in_tuplet) {

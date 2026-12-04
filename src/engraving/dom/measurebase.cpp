@@ -408,7 +408,7 @@ void MeasureBase::sync_break_flags(bool section_changed) {
 
 void MeasureBase::undo_set_break(bool v, LayoutBreakType type) {
     MeasureBase *mb = (is_measure() && to_measure(this)->is_mm_rest()) ? to_measure(this)->mm_rest_last() : this;
-    std::vector<EngravingItem *> remove;
+    loia::Vec<EngravingItem *> remove;
     bool present = false;
     for (auto *item : mb->el()) {
         if (!item->is_layout_break()) continue;
@@ -418,7 +418,7 @@ void MeasureBase::undo_set_break(bool v, LayoutBreakType type) {
     }
     for (auto *item : remove) {
         if (!v && score()->is_master() && type == LayoutBreakType::SECTION) {
-            std::vector<LayoutBreak *> linked_sections;
+            loia::Vec<LayoutBreak *> linked_sections;
             for (auto *linked : item->link_list()) {
                 if (linked == item || !linked->is_layout_break()) continue;
                 auto *lb = to_layout_break(linked);
@@ -438,13 +438,13 @@ void MeasureBase::undo_set_break(bool v, LayoutBreakType type) {
 }
 
 void MeasureBase::cleanup_layout_breaks(bool undo) {
-    std::vector<EngravingItem *> retained;
-    std::vector<EngravingItem *> to_delete;
+    loia::Vec<EngravingItem *> retained;
+    loia::Vec<EngravingItem *> to_delete;
     for (auto *e : el()) {
         if (!e->is_layout_break()) continue;
         const auto incoming = to_layout_break(e)->layout_break_type();
         // Import order determines precedence, independently of the cached flags.
-        std::erase_if(retained, [&](auto *previous) {
+        retained.erase_if([&](auto *previous) {
             if (breaks_coexist(to_layout_break(previous)->layout_break_type(), incoming)) return false;
             to_delete.push_back(previous);
             return true;
@@ -880,8 +880,8 @@ MeasureBase *MeasureBaseList::first_measure_base_at_tick(int tick) const {
     return it->second;
 }
 
-std::vector<MeasureBase *> MeasureBaseList::measure_bases_at_tick(int tick) const {
-    std::vector<MeasureBase *> result;
+loia::Vec<MeasureBase *> MeasureBaseList::measure_bases_at_tick(int tick) const {
+    loia::Vec<MeasureBase *> result;
     if (empty() || tick > last_->end_tick().ticks()) {
         return result;
     }

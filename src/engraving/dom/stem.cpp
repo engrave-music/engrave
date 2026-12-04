@@ -33,7 +33,7 @@ using namespace mu;
 using namespace muse::draw;
 using namespace mu::engraving;
 
-static const ElementStyle stem_style{{Sid::STEM_WIDTH, Pid::LINE_WIDTH}};
+static const ElementStyle stem_style = ElementStyle::of(StyledProperty{Sid::STEM_WIDTH, Pid::LINE_WIDTH});
 
 Stem::Stem(DummyParentOr<Chord> parent) : EngravingItem(ElementType::STEM, parent) {
     init_element_style(&::stem_style);

@@ -23,11 +23,11 @@
 #pragma once
 
 #include <memory>
-#include <vector>
 
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/vec.h>
 
 #include "engravingfont.h"
 #include "global/io/iodevice.h"
@@ -46,7 +46,7 @@ struct EngravingFontsProvider {
     void add_external_font(loia::StrView name, loia::StrView family, std::shared_ptr<muse::io::IODevice> font,
                            std::shared_ptr<muse::io::IODevice> metadata);
     EngravingFontPtr font_by_name(loia::StrView name) const;
-    std::vector<EngravingFontPtr> fonts() const;
+    loia::Vec<EngravingFontPtr> fonts() const;
 
     void set_fallback_font(loia::StrView name);
     EngravingFontPtr fallback_font() const;
@@ -67,7 +67,7 @@ private:
 
     muse::draw::FontProvider &font_provider_;
     mutable Fallback fallback_;
-    std::vector<std::shared_ptr<EngravingFont>> symbol_fonts_;
+    loia::Vec<std::shared_ptr<EngravingFont>> symbol_fonts_;
     loia::HashMap<loia::String, std::shared_ptr<EngravingFont>> external_symbol_fonts_;
 };
 } // namespace mu::engraving

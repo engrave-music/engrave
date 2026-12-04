@@ -22,11 +22,14 @@
 
 #pragma once
 
+#include <initializer_list>
+
 #include <loia/box.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
+#include <loia/vec.h>
 
 #include "global/io/iodevice.h"
 #include "global/types/string.h"
@@ -50,7 +53,14 @@ struct XmlStreamWriter {
     using Value = loia::Variant<loia::Monostate, int, unsigned int, signed long int, unsigned long int, signed long long,
                                 unsigned long long, double, const char *, loia::StrView, String>;
     using Attribute = loia::Pair<loia::StrView, Value>;
-    using Attributes = std::vector<Attribute>;
+
+    struct Attributes : loia::Vec<Attribute> {
+        using trivially_relocatable_self = Attributes;
+        using loia::Vec<Attribute>::Vec;
+        Attributes() noexcept = default;
+
+        Attributes(std::initializer_list<Attribute> init) : loia::Vec<Attribute>(init.begin(), init.end()) {}
+    };
 
     void set_device(io::IODevice *dev);
     void flush();

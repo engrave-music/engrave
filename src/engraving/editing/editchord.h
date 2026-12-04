@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include "../dom/chord.h"
 #include "../dom/parenthesis.h"
 #include "engraving/editing/cmd.h"
@@ -34,17 +36,17 @@ struct Articulation;
 enum class SymId;
 
 struct EditChord {
-    static void add_chord_parentheses(Chord *chord, std::vector<Note *> notes, bool add_to_linked = true, bool generated = false);
-    static void remove_chord_parentheses(Chord *chord, std::vector<Note *> notes, bool add_to_linked = true, bool generated = false);
+    static void add_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked = true, bool generated = false);
+    static void remove_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked = true, bool generated = false);
 
     static bool toggle_articulation(Score *score, EngravingItem *el, Articulation *a);
 
 private:
 
-    static void undo_add_parentheses_to_notes(Chord *chord, std::vector<Note *> notes, bool add_to_linked = true, bool generated = false);
+    static void undo_add_parentheses_to_notes(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked = true, bool generated = false);
     static void undo_remove_parentheses_from_note(Chord *chord, Note *note, const NoteParenthesisInfo *group,
                                                   bool remove_from_linked = true);
-    static void undo_clear_parenthesis_group(Chord *chord, std::vector<Note *> notes, const NoteParenthesisInfo *group,
+    static void undo_clear_parenthesis_group(Chord *chord, loia::Vec<Note *> notes, const NoteParenthesisInfo *group,
                                              bool remove_from_linked = true);
 };
 

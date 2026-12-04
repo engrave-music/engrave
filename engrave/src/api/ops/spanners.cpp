@@ -1,5 +1,3 @@
-#include <vector>
-
 #include <loia/algo.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
@@ -263,7 +261,7 @@ Result<Step> prepare(EditContext &context, const AddVolta &op) {
             if (measure == *end) break;
         }
         auto *volta = mu::engraving::Factory::create_volta(score->dummy());
-        volta->set_endings(std::vector<int>(endings.begin(), endings.end()));
+        volta->set_endings(endings);
         volta->set_text(muse::String::from_utf8(text));
         volta->set_volta_type(closed ? mu::engraving::Volta::Type::CLOSED : mu::engraving::Volta::Type::OPEN);
         add_at_ticks(volta, 0, (*start)->tick(), (*end)->end_tick());

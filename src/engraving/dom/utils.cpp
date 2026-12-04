@@ -472,7 +472,7 @@ Note *search_tie_note(const Note *note, const Segment *next_segment, const bool 
     } else {
         // normal chord
         // try to tie to grace note after if present
-        std::vector<Chord *> gna = chord->grace_notes_after();
+        loia::Vec<Chord *> gna = chord->grace_notes_after();
         if (!gna.empty()) {
             Chord *gc = gna.front();
             note2 = gc->find_note(note->pitch());
@@ -498,7 +498,7 @@ Note *search_tie_note(const Note *note, const Segment *next_segment, const bool 
             continue;
         }
         // if there are grace notes before, try to tie to first one
-        std::vector<Chord *> gnb = c->grace_notes_before();
+        loia::Vec<Chord *> gnb = c->grace_notes_before();
         if (!gnb.empty()) {
             Chord *gc = gnb.front();
             Note *gn2 = gc->find_note(note->pitch());
@@ -942,7 +942,7 @@ bool move_down_when_adding_staves(EngravingItem *item, staff_idx_t start_staff, 
     return true;
 }
 
-void collect_chords_and_rest(Segment *segment, staff_idx_t staff_idx, std::vector<Chord *> &chords, std::vector<Rest *> &rests) {
+void collect_chords_and_rest(Segment *segment, staff_idx_t staff_idx, loia::Vec<Chord *> &chords, loia::Vec<Rest *> &rests) {
     if (!segment) {
         return;
     }
@@ -963,7 +963,7 @@ void collect_chords_and_rest(Segment *segment, staff_idx_t staff_idx, std::vecto
     }
 }
 
-void collect_chords_overlapping_rests(Segment *segment, staff_idx_t staff_idx, std::vector<Chord *> &chords) {
+void collect_chords_overlapping_rests(Segment *segment, staff_idx_t staff_idx, loia::Vec<Chord *> &chords) {
     // Check if previous segments contain chords in other voices
     // whose duration overlaps with rests on this segment
 
@@ -1000,9 +1000,9 @@ void collect_chords_overlapping_rests(Segment *segment, staff_idx_t staff_idx, s
     }
 }
 
-std::vector<EngravingItem *> collect_system_objects(const Score *score, const std::vector<Staff *> &staves) {
+loia::Vec<EngravingItem *> collect_system_objects(const Score *score, const loia::Vec<Staff *> &staves) {
 
-    std::vector<EngravingItem *> result;
+    loia::Vec<EngravingItem *> result;
 
     const TimeSigPlacement time_sig_placement = score->style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>();
     const bool is_on_staff_time_sig = time_sig_placement != TimeSigPlacement::NORMAL;
@@ -1239,7 +1239,7 @@ InstrumentTrackId make_instrument_track_id(const EngravingItem *item) {
     return track_id;
 }
 
-std::vector<Measure *> find_following_repeat_measures(const Measure *measure, bool use_mm_rests) {
+loia::Vec<Measure *> find_following_repeat_measures(const Measure *measure, bool use_mm_rests) {
     const MasterScore *master = measure->master_score();
     const Score *score = measure->score();
 
@@ -1247,7 +1247,7 @@ std::vector<Measure *> find_following_repeat_measures(const Measure *measure, bo
 
     const RepeatList &repeat_list = master->repeat_list(true);
 
-    std::vector<Measure *> measures;
+    loia::Vec<Measure *> measures;
 
     for (auto it = repeat_list.begin(); it != repeat_list.end(); it++) {
         const RepeatSegment *rs = *it;
@@ -1272,7 +1272,7 @@ std::vector<Measure *> find_following_repeat_measures(const Measure *measure, bo
     return measures;
 }
 
-std::vector<Measure *> find_previous_repeat_measures(const Measure *measure) {
+loia::Vec<Measure *> find_previous_repeat_measures(const Measure *measure) {
     const MasterScore *master = measure->master_score();
     const Score *score = measure->score();
 
@@ -1280,7 +1280,7 @@ std::vector<Measure *> find_previous_repeat_measures(const Measure *measure) {
 
     const RepeatList &repeat_list = master->repeat_list(true);
 
-    std::vector<Measure *> measures;
+    loia::Vec<Measure *> measures;
 
     if (repeat_list.empty()) {
         return measures;
@@ -1308,7 +1308,7 @@ std::vector<Measure *> find_previous_repeat_measures(const Measure *measure) {
 }
 
 bool repeat_has_partial_lyric_line(const Measure *end_repeat_measure) {
-    const std::vector<Measure *> measures = find_following_repeat_measures(end_repeat_measure);
+    const loia::Vec<Measure *> measures = find_following_repeat_measures(end_repeat_measure);
     const Score *score = end_repeat_measure->score();
 
     for (const Measure *measure : measures) {
@@ -1346,7 +1346,7 @@ bool segments_are_adjacent(const Segment *first_seg, const Segment *second_seg) 
     const Score *score = first_seg->score();
     const RepeatList &repeat_list = score->repeat_list(true);
 
-    std::vector<const Measure *> measures;
+    loia::Vec<const Measure *> measures;
 
     bool first_measure_segment_found = false;
     bool second_measure_segment_found = false;
@@ -1415,7 +1415,7 @@ bool segments_are_in_different_repeat_segments(const Segment *first_seg, const S
 
     const RepeatList &repeat_list = score->repeat_list(true);
 
-    std::vector<const Measure *> measures;
+    loia::Vec<const Measure *> measures;
 
     for (auto it = repeat_list.begin(); it != repeat_list.end(); it++) {
         const RepeatSegment *rs = *it;
@@ -1449,7 +1449,7 @@ bool is_valid_bar_line_for_repeat_section(const Segment *first_seg, const Segmen
 
     const RepeatList &repeat_list = score->repeat_list(true);
 
-    std::vector<const Measure *> measures;
+    loia::Vec<const Measure *> measures;
 
     bool seg_ends_with_bl = false;
     bool adjacent_and_second_share_segment = false;
@@ -1576,7 +1576,7 @@ void update_percussion_notes(Chord *c, const Drumset *drumset) {
     for (Chord *ch : c->grace_notes()) {
         update_percussion_notes(ch, drumset);
     }
-    std::vector<Note *> lnotes(c->notes()); // we need a copy!
+    loia::Vec<Note *> lnotes(c->notes()); // we need a copy!
     for (Note *note : lnotes) {
         if (!drumset) {
             note->set_line(0);

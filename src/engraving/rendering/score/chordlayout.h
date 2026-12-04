@@ -22,11 +22,10 @@
 #ifndef MU_ENGRAVING_LAYOUTCHORDS_DEV_H
 #define MU_ENGRAVING_LAYOUTCHORDS_DEV_H
 
-#include <vector>
-
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/span.h>
+#include <loia/vec.h>
 
 #include "dom/chord.h"
 #include "dom/measurerepeat.h"
@@ -47,9 +46,9 @@ struct Slur;
 
 namespace mu::engraving::rendering::score {
 struct ChordPosInfo {
-    std::vector<Chord *> chords;
-    std::vector<Note *> up_stem_notes;
-    std::vector<Note *> down_stem_notes;
+    loia::Vec<Chord *> chords;
+    loia::Vec<Note *> up_stem_notes;
+    loia::Vec<Note *> down_stem_notes;
     int up_voices = 0;
     int down_voices = 0;
     double max_up_width = 0.0;
@@ -100,15 +99,15 @@ struct ChordLayout {
 
     static void compute_up(const Chord *item, ChordRest::LayoutData *ldata, const LayoutContext &ctx);
     static void compute_up(ChordRest *item, const LayoutContext &ctx);
-    static int compute_auto_stem_direction(const std::vector<int> &note_distances);
+    static int compute_auto_stem_direction(const loia::Vec<int> &note_distances);
     static bool is_chord_pos_below_beam(const Chord *item, Beam *beam);
     static bool is_chord_pos_below_trem(const Chord *item, TremoloTwoChord *trem);
 
     static void layout_chords1(LayoutContext &ctx, Segment *segment, staff_idx_t staff_idx);
-    static double layout_chords2(std::vector<Note *> &notes, bool up, LayoutContext &ctx);
-    static void layout_chords3(const std::vector<Chord *> &, const std::vector<Note *> &, const Staff *, LayoutContext &ctx);
-    static void layout_ledger_lines(const std::vector<Chord *> &chords, LayoutContext &ctx);
-    static void get_note_list_for_dots(Chord *c, std::vector<Note *> &, std::vector<Note *> &, std::vector<int> &);
+    static double layout_chords2(loia::Vec<Note *> &notes, bool up, LayoutContext &ctx);
+    static void layout_chords3(const loia::Vec<Chord *> &, const loia::Vec<Note *> &, const Staff *, LayoutContext &ctx);
+    static void layout_ledger_lines(const loia::Vec<Chord *> &chords, LayoutContext &ctx);
+    static void get_note_list_for_dots(Chord *c, loia::Vec<Note *> &, loia::Vec<Note *> &, loia::Vec<int> &);
     static void reposition_grace_notes_after(Segment *segment, size_t tracks);
     static void append_grace_notes(Chord *chord, LayoutContext &ctx);
     static Segment *grace_notes_after_segment(const Chord *chord);
@@ -152,10 +151,10 @@ private:
 
     static void create_paren_groups(Chord *chord);
 
-    static void place_dots(const std::vector<Chord *> &chords, const std::vector<Note *> &notes, LayoutContext &ctx);
+    static void place_dots(const loia::Vec<Chord *> &chords, const loia::Vec<Note *> &notes, LayoutContext &ctx);
 
     static void set_dot_relative_line(Note *note, int dot_move, LayoutContext &ctx);
-    static void set_dot_x(const std::vector<Chord *> &chords, const loia::Array<double, 3 * ::mu::engraving::voices> &dot_pos,
+    static void set_dot_x(const loia::Vec<Chord *> &chords, const loia::Array<double, 3 * ::mu::engraving::voices> &dot_pos,
                           const Staff *staff, const double up_dot_pos_x, const double down_dot_pos_x);
 
     static void skip_accidentals(Segment *segment, track_idx_t start_track, track_idx_t end_track);

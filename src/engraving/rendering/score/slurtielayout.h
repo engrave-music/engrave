@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/vec.h>
+
 #include "layoutcontext.h"
 
 namespace mu::engraving {
@@ -54,7 +56,7 @@ struct SlurTieLayout {
 
     static TieSegment *layout_tie_for(Tie *item, System *system);
     static TieSegment *layout_tie_back(Tie *item, System *system, LayoutContext &ctx);
-    static void resolve_vertical_tie_collisions(const std::vector<TieSegment *> &stacked_ties);
+    static void resolve_vertical_tie_collisions(const loia::Vec<TieSegment *> &stacked_ties);
 
     static void compute_up(Slur *slur, LayoutContext &ctx);
     static void calculate_direction(Tie *item);
@@ -64,7 +66,7 @@ struct SlurTieLayout {
     static double note_optical_center_for_tie(const Note *note, bool up);
     static void create_slur_segments(Slur *item, LayoutContext &ctx);
 
-    static void adjust_overlapping_slurs(const std::vector<SpannerSegment *> &spanner_segments, const LayoutContext *ctx = nullptr);
+    static void adjust_overlapping_slurs(const loia::Vec<SpannerSegment *> &spanner_segments, const LayoutContext *ctx = nullptr);
 
     static void layout_laissez_vib_chord(Chord *chord, LayoutContext &ctx);
 private:

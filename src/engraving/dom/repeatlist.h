@@ -23,11 +23,10 @@
 #ifndef MU_ENGRAVING_REPEATLIST_H
 #define MU_ENGRAVING_REPEATLIST_H
 
-#include <vector>
-
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "types/string.h"
 
@@ -37,7 +36,7 @@ struct Measure;
 struct Volta;
 struct Jump;
 struct RepeatListElement;
-using RepeatListElementList = std::vector<loia::Box<RepeatListElement>>;
+using RepeatListElementList = loia::Vec<loia::Box<RepeatListElement>>;
 
 //---------------------------------------------------------
 //   RepeatSegment
@@ -66,15 +65,15 @@ public:
 
     Measure const *last_measure() const { return measure_list_.empty() ? nullptr : measure_list_.back(); }
 
-    const std::vector<const Measure *> &measure_list() const;
+    const loia::Vec<const Measure *> &measure_list() const;
 
-    friend bool operator==(const RepeatSegment &lhs, const RepeatSegment &rhs);
+    friend bool operator==(const RepeatSegment &lhs, const RepeatSegment &rhs) noexcept;
 
-    inline friend bool operator!=(const RepeatSegment &lhs, const RepeatSegment &rhs) { return !(lhs == rhs); }
+    inline friend bool operator!=(const RepeatSegment &lhs, const RepeatSegment &rhs) noexcept { return !(lhs == rhs); }
 
     friend struct RepeatList;
 private:
-    std::vector<const Measure *> measure_list_;
+    loia::Vec<const Measure *> measure_list_;
 };
 
 struct RepeatSegmentInfo {
@@ -87,7 +86,7 @@ struct RepeatSegmentInfo {
 //   RepeatList
 //---------------------------------------------------------
 
-struct RepeatList : std::vector<RepeatSegment *> {
+struct RepeatList : loia::Vec<RepeatSegment *> {
 
 public:
     RepeatList(Score *s);
@@ -107,17 +106,17 @@ public:
     void update_uticks();
     int ticks() const;
 
-    std::vector<RepeatSegment *>::const_iterator find_repeat_segment_from_u_tick(int utick) const;
-    std::vector<RepeatSegmentInfo> segment_info_list() const;
+    loia::Vec<RepeatSegment *>::const_iterator find_repeat_segment_from_u_tick(int utick) const;
+    loia::Vec<RepeatSegmentInfo> segment_info_list() const;
 
 private:
     void clear_segments();
     void collect_repeat_list_elements();
-    loia::Pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator>
-    find_marker(muse::String label, std::vector<RepeatListElementList>::const_iterator reference_section_it,
+    loia::Pair<loia::Vec<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator>
+    find_marker(muse::String label, loia::Vec<RepeatListElementList>::const_iterator reference_section_it,
                 RepeatListElementList::const_iterator reference_repeat_list_element_it) const;
 
-    void perform_jump(std::vector<RepeatListElementList>::const_iterator section_it,
+    void perform_jump(loia::Vec<RepeatListElementList>::const_iterator section_it,
                       RepeatListElementList::const_iterator repeat_list_element_target_it, bool with_repeats, int *const playback_count,
                       Volta const **const active_volta, RepeatListElement const **const start_repeat_reference) const;
     void unwind();
@@ -129,7 +128,7 @@ private:
     bool score_changed_ = true;
 
     loia::BTreeSet<loia::Pair<Jump const *, int>> jumps_taken_; // take the jumps only once, so track them during unwind
-    std::vector<RepeatListElementList> rl_elements_;            // all elements of the score that influence the RepeatList
+    loia::Vec<RepeatListElementList> rl_elements_;              // all elements of the score that influence the RepeatList
 };
 } // namespace mu::engraving
 #endif

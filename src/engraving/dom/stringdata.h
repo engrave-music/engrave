@@ -23,7 +23,8 @@
 #pragma once
 
 #include <cstddef>
-#include <vector>
+
+#include <loia/vec.h>
 
 #include "../types/fraction.h"
 #include "../types/types.h"
@@ -48,14 +49,14 @@ struct InstrString {
     int start_fret = 0; // banjo 5th string starts on 5th fret
     bool use_flat = false;
 
-    bool operator==(const InstrString &d) const { return d.pitch == pitch && d.open == open; }
+    bool operator==(const InstrString &d) const noexcept { return d.pitch == pitch && d.open == open; }
 };
 
 struct StringData {
     StringData() {}
 
     StringData(int num_frets, int num_strings, int strings[], bool use_flats = false);
-    StringData(int num_frets, std::vector<InstrString> &strings);
+    StringData(int num_frets, loia::Vec<InstrString> &strings);
 
     bool is_null() const;
 
@@ -77,15 +78,15 @@ struct StringData {
 
     int fretted_strings() const;
 
-    const std::vector<InstrString> &string_list() const { return string_table_; }
+    const loia::Vec<InstrString> &string_list() const { return string_table_; }
 
-    std::vector<InstrString> &string_list() { return string_table_; }
+    loia::Vec<InstrString> &string_list() { return string_table_; }
 
     int frets() const { return frets_; }
 
     void set_frets(int val) { frets_ = val; }
 
-    bool operator==(const StringData &d) const { return d.frets_ == frets_ && d.string_table_ == string_table_; }
+    bool operator==(const StringData &d) const noexcept { return d.frets_ == frets_ && d.string_table_ == string_table_; }
 
     void config_banjo5th_string();
     int adjust_banjo5th_fret(int fret) const;
@@ -102,12 +103,10 @@ private:
     void update_frets_on_same_strings(const Chord *chord) const;
     void prefer_bass_string_for_negative_fret(const Chord *chord) const;
     void reassign_negative_fret_notes(const Chord *chord) const;
-    bool try_resolve_string_conflict_with_out_of_range_fret(const Note *note, int num_strings, std::vector<int> &b_used, int &n_new_string,
+    bool try_resolve_string_conflict_with_out_of_range_fret(const Note *note, int num_strings, loia::Vec<int> &b_used, int &n_new_string,
                                                             int &n_new_fret) const;
 
-    //      std::vector<int>  stringTable { 40, 45, 50, 55, 59, 64 };   // guitar is default
-    //      int         _frets = 19;
-    std::vector<InstrString> string_table_; // no strings by default
+    loia::Vec<InstrString> string_table_; // no strings by default
     int frets_ = 0;
 
     static bool b_fretting;

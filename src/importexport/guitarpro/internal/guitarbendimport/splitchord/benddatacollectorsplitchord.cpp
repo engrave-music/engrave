@@ -139,7 +139,7 @@ void BendDataCollectorSplitChord::fill_bend_data(BendDataContextSplitChord &bend
     }
 }
 
-static const ImportedBendInfo &top_bend(const std::vector<ImportedBendInfo> &bends) {
+static const ImportedBendInfo &top_bend(const loia::Vec<ImportedBendInfo> &bends) {
     return *std::ranges::max_element(bends, [](const auto &lhs, const auto &rhs) {
         const bool lhs_has_segments = !lhs.segments.empty();
         const bool rhs_has_segments = !rhs.segments.empty();
@@ -151,7 +151,7 @@ static const ImportedBendInfo &top_bend(const std::vector<ImportedBendInfo> &ben
 }
 
 void BendDataCollectorSplitChord::fill_bends_durations(BendDataContextSplitChord &bend_data_ctx) {
-    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<Fraction, std::vector<const Chord *>>> tied_notes_after_bend;
+    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<Fraction, loia::Vec<const Chord *>>> tied_notes_after_bend;
     for (const auto &[track, track_info] : bend_info_for_note_) {
         for (const auto &[main_tick, tick_info] : track_info) {
             const Note *current_note = top_bend(tick_info.bends).note;
@@ -238,10 +238,10 @@ static int get_max_denominator_for_split(const Fraction &duration) {
     return denominator * 2;
 }
 
-static std::vector<Fraction> splitted_durations(const ImportedBendInfo &imported_info, Fraction total_duration) {
+static loia::Vec<Fraction> splitted_durations(const ImportedBendInfo &imported_info, Fraction total_duration) {
     const auto &bend_segments = imported_info.segments;
 
-    std::vector<Fraction> proportions;
+    loia::Vec<Fraction> proportions;
 
     const int max_denominator = get_max_denominator_for_split(total_duration / 4);
 

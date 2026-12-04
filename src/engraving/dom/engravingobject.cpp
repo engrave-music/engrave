@@ -309,9 +309,11 @@ void EngravingObject::add_child(EngravingObject *o) {
 }
 
 void EngravingObject::detach_child_only(EngravingObject *o) {
-    auto it = std::find(children_.rbegin(), children_.rend(), o);
-    if (it != children_.rend()) {
-        children_.erase(std::next(it).base());
+    for (loia::usize i = children_.size(); i-- > 0;) {
+        if (children_[i] == o) {
+            children_.erase(children_.begin() + i);
+            return;
+        }
     }
 }
 

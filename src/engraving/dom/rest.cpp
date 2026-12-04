@@ -150,8 +150,8 @@ Rest::LayoutData::~LayoutData() { muse::delete_all(dots); }
 
 NoteDot *Rest::dot(int n) const { return n >= 0 && size_t(n) < dot_list().size() ? dot_list()[n] : nullptr; }
 
-const std::vector<NoteDot *> &Rest::dot_list() const {
-    static const std::vector<NoteDot *> empty;
+const loia::Vec<NoteDot *> &Rest::dot_list() const {
+    static const loia::Vec<NoteDot *> empty;
     return has_layout_data() ? ldata()->dots : empty;
 }
 

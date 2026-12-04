@@ -51,15 +51,13 @@ static const String harp_string_type_to_string(HarpStringType type) {
     return String();
 }
 
-static const ElementStyle harp_pedal_diagram_style{
-    {Sid::HARP_PEDAL_DIAGRAM_PLACEMENT, Pid::PLACEMENT},
-    {Sid::HARP_PEDAL_DIAGRAM_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle harp_pedal_diagram_style =
+    ElementStyle::of(StyledProperty{Sid::HARP_PEDAL_DIAGRAM_PLACEMENT, Pid::PLACEMENT},
+                     StyledProperty{Sid::HARP_PEDAL_DIAGRAM_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
-static const ElementStyle harp_pedal_text_diagram_style{
-    {Sid::HARP_PEDAL_TEXT_DIAGRAM_PLACEMENT, Pid::PLACEMENT},
-    {Sid::HARP_PEDAL_TEXT_DIAGRAM_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle harp_pedal_text_diagram_style =
+    ElementStyle::of(StyledProperty{Sid::HARP_PEDAL_TEXT_DIAGRAM_PLACEMENT, Pid::PLACEMENT},
+                     StyledProperty{Sid::HARP_PEDAL_TEXT_DIAGRAM_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 static int harp_string_to_step(HarpStringType type) {
     switch (type) {

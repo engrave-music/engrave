@@ -4,9 +4,7 @@
 #include "style/style.h"
 
 namespace mu::engraving {
-static const ElementStyle chord_bracket_style{
-    {Sid::CHORD_BRACKET_HOOK_LEN, Pid::BRACKET_HOOK_LEN},
-};
+static const ElementStyle chord_bracket_style = ElementStyle::of(StyledProperty{Sid::CHORD_BRACKET_HOOK_LEN, Pid::BRACKET_HOOK_LEN});
 
 ChordBracket::ChordBracket(DummyParentOr<Chord> parent) : Arpeggio(parent, ElementType::CHORD_BRACKET) {
     set_arpeggio_type(ArpeggioType::BRACKET);

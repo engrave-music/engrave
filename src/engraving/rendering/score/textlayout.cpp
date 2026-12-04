@@ -21,6 +21,8 @@
  */
 #include "textlayout.h"
 
+#include <loia/vec.h>
+
 #include "dom/box.h"
 #include "dom/capo.h"
 #include "dom/page.h"
@@ -259,7 +261,7 @@ void TextLayout::justify_line(const TextBase *item, TextBlock *text_block, doubl
         double width;
     };
 
-    std::vector<SubFragment> subfrags;
+    loia::Vec<SubFragment> subfrags;
     for (const TextFragment &f : text_block->fragments()) {
         String current;
         FontMetrics fm(f.font(item));

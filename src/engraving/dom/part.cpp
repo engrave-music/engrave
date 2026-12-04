@@ -167,7 +167,7 @@ size_t Part::visible_staves_count() const {
 
 size_t Part::layout_visible_staves_count() const { return std::ranges::count_if(staves_, &Staff::layout_show); }
 
-const std::vector<Staff *> &Part::staves() const { return staves_; }
+const loia::Vec<Staff *> &Part::staves() const { return staves_; }
 
 loia::FlatSet<staff_idx_t> Part::stave_idx_list() const {
     loia::FlatSet<staff_idx_t> result;

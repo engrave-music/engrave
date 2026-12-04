@@ -1267,7 +1267,7 @@ TEST(Handles, StaffSortingAndReparentingPreserveIds) {
     auto *staff = master.staff(0);
     const auto staff_id = engine_id(*staff);
     const auto staff_handle = registry.handle_of(staff);
-    std::vector<mu::engraving::staff_idx_t> order;
+    loia::Vec<mu::engraving::staff_idx_t> order;
     for (size_t i = 0; i < master.staves().size(); ++i) order.push_back(master.staves().size() - i - 1);
     ASSERT_EQ(master.staves().size(), 2u);
     master.sort_staves(order);

@@ -30,11 +30,9 @@
 #include "stafftext.h"
 
 namespace mu::engraving {
-static const ElementStyle expression_style{
-    {Sid::EXPRESSION_PLACEMENT, Pid::PLACEMENT},
-    {Sid::EXPRESSION_MIN_DISTANCE, Pid::MIN_DISTANCE},
-    {Sid::SNAP_TO_DYNAMICS, Pid::SNAP_TO_DYNAMICS},
-};
+static const ElementStyle expression_style = ElementStyle::of(StyledProperty{Sid::EXPRESSION_PLACEMENT, Pid::PLACEMENT},
+                                                              StyledProperty{Sid::EXPRESSION_MIN_DISTANCE, Pid::MIN_DISTANCE},
+                                                              StyledProperty{Sid::SNAP_TO_DYNAMICS, Pid::SNAP_TO_DYNAMICS});
 
 Expression::Expression(DummyParentOr<Segment> parent)
     : TextBase(ElementType::EXPRESSION, parent, TextStyleType::EXPRESSION, ElementFlag::ON_STAFF) {

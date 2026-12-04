@@ -132,7 +132,7 @@ static_assert(loia::is_trivially_copyable_v<Span>);
 static_assert(loia::is_trivially_copyable_v<ArticulationRecord>);
 static_assert(loia::is_trivially_copyable_v<CurvePoint>);
 static_assert(loia::is_trivially_copyable_v<NoteRecord>);
-static_assert(loia::is_trivially_copyable_v<AutomationPoint>, "DynamicPoint must fall back to std::vector");
+static_assert(loia::is_trivially_copyable_v<AutomationPoint>, "DynamicPoint must fall back to loia::Vec");
 static_assert(loia::is_trivially_copyable_v<DynamicPoint>);
 static_assert(loia::is_trivially_copyable_v<DynamicLayer>);
 static_assert(loia::is_trivially_copyable_v<EmptyGroup>);

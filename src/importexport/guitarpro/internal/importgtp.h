@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include <vector>
-
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/hash_map.h>
@@ -85,7 +83,7 @@ struct GpTrack {
 
 struct GPVolta {
     int volta_type;
-    std::vector<int> volta_info;
+    loia::Vec<int> volta_info;
 };
 
 /* How the fermatas are represented in Guitar Pro is two integers, the
@@ -107,8 +105,8 @@ struct GPFermata {
 
 struct GPLyrics {
     loia::Vec<muse::String> lyrics;
-    std::vector<mu::engraving::Segment *> segments;
-    std::vector<size_t> lyric_pos;
+    loia::Vec<mu::engraving::Segment *> segments;
+    loia::Vec<size_t> lyric_pos;
     size_t from_beat = 0;
     size_t beat_counter_value = 0;
     size_t lyric_track = 0;
@@ -126,7 +124,7 @@ struct GpBar {
     muse::String direction;
     muse::String direction_style;
     muse::String section[2];
-    std::vector<muse::String> directions;
+    loia::Vec<muse::String> directions;
 };
 
 //---------------------------------------------------------
@@ -149,7 +147,7 @@ protected:
     enum class TabImportOption { STANDARD = 1, TAB = 2, BOTH = 3 };
 
     struct GPProperties {
-        std::vector<TabImportOption> parts_import_options;
+        loia::Vec<TabImportOption> parts_import_options;
     };
 
     struct ReadNoteResult {
@@ -169,7 +167,7 @@ protected:
 
     GPProperties properties_;
 
-    std::vector<Note *> slide_list; //list of start slide notes
+    loia::Vec<Note *> slide_list; //list of start slide notes
 
     // note effect bit masks
     static const uint8_t effect_bend = 0x1;
@@ -251,13 +249,13 @@ protected:
     Measure *last_measure = nullptr;
     int last_tempo = -1;
 
-    std::vector<mu::engraving::Ottava *> ottava; /// will be removed
+    loia::Vec<mu::engraving::Ottava *> ottava;   /// will be removed
     mu::engraving::Hairpin **hairpins = nullptr; /// will be removed
     mu::engraving::MasterScore *score = nullptr;
     muse::io::IODevice *f = nullptr;
     int cur_pos = 0;
     int previous_tempo = -1;
-    std::vector<int> previous_dynamic_by_track;
+    loia::Vec<int> previous_dynamic_by_track;
     constexpr static int invalid_dynamic = -1;
     constexpr static int default_dynamic = 0;
     int tempo = -1;
@@ -266,7 +264,7 @@ protected:
     GPLyrics gp_lyrics;
     int slide = 0;
     int volta_sequence = 0;
-    std::vector<mu::engraving::Slur *> slurs;
+    loia::Vec<mu::engraving::Slur *> slurs;
 
     void skip(int64_t len);
     void read(void *p, int64_t len);
@@ -280,8 +278,8 @@ protected:
     muse::String read_delphi_string();
     void read_volta(GPVolta *, Measure *);
     void read_bend(Note *);
-    std::vector<mu::engraving::PitchValue> read_bend_data_from_file();
-    void create_bend(Note *note, std::vector<mu::engraving::PitchValue> &bend_data);
+    loia::Vec<mu::engraving::PitchValue> read_bend_data_from_file();
+    void create_bend(Note *note, loia::Vec<mu::engraving::PitchValue> &bend_data);
     virtual bool read_mix_change(Measure *measure);
     virtual int read_beat_effects(int track, mu::engraving::Segment *) = 0;
     void read_lyrics();
@@ -323,7 +321,7 @@ protected:
     void add_tunings();
 
 public:
-    std::vector<loia::String> tunings;
+    loia::Vec<loia::String> tunings;
 
     void set_tempo(int n, Measure *measure);
     muse::String title, subtitle, artist, album, composer, poet;
@@ -331,7 +329,7 @@ public:
     loia::Array<GpTrack, ::mu::iex::guitarpro::gp_max_track_number * 2> channel_defaults;
     size_t staves = 0;
     size_t measures = 0;
-    std::vector<GpBar> bars;
+    loia::Vec<GpBar> bars;
     loia::Optional<loia::Box<ContiniousElementsBuilder>> continious_elements_builder_;
     loia::Optional<loia::Box<GuitarBendImporter>> guitar_bend_importer_;
 
@@ -391,8 +389,8 @@ public:
 
 struct GuitarPro4 : GuitarPro {
 private:
-    std::vector<int> cur_dynam;
-    std::vector<int> tuple_kind;
+    loia::Vec<int> cur_dynam;
+    loia::Vec<int> tuple_kind;
     void read_info();
     ReadNoteResult read_note(int string, int staff_idx, Note *note);
     int read_beat_effects(int track, mu::engraving::Segment *segment) override;
@@ -417,7 +415,7 @@ private:
     loia::HashMap<Note *, Note *> harmonic_notes_;                                         // for adding ties for harmonic notes
     bool current_beat_has_rasgueado_ = false;
     loia::HashSet<ChordRest *> let_ring_for_chords_; // fixing gp5 bug with no storing let ring for tied notes
-    std::vector<loia::Pair<Note *, Note *>> glissando_note_pairs_;
+    loia::Vec<loia::Pair<Note *, Note *>> glissando_note_pairs_;
 
     void read_info();
     void read_page_setup();

@@ -376,7 +376,7 @@ TEST(Checkpoint, RestoresRuntimeTempoForPlayback) {
     ASSERT_TRUE(document);
     auto &master = engrave::harness::master_of(**document);
     mu::engraving::TempoTimeline timeline;
-    timeline.rebuild(mu::engraving::TempoValues{{0, 3.0}}, {});
+    timeline.rebuild(mu::engraving::TempoValues::of(loia::Pair{0, 3.0}), {});
     timeline.set_tempo_multiplier(mu::engraving::BeatsPerSecond(1.5));
     master.set_tempo_timeline_override(timeline);
     ASSERT_TRUE((*document)->checkpoint("tempo"));
@@ -603,7 +603,7 @@ TEST(EditAtomic, LateRejectionRestoresLinkedIdsRevisionsVersionsAndCheckpoints) 
     excerpt.set_mscore_revision(195);
     master.restore_source_revisions(9, 4);
     mu::engraving::TempoTimeline timeline;
-    timeline.rebuild(mu::engraving::TempoValues{{0, 3.0}}, {});
+    timeline.rebuild(mu::engraving::TempoValues::of(loia::Pair{0, 3.0}), {});
     timeline.set_tempo_multiplier(mu::engraving::BeatsPerSecond(1.5));
     master.set_tempo_timeline_override(std::move(timeline));
 

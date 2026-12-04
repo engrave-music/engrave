@@ -21,6 +21,8 @@
  */
 #include "modifydom.h"
 
+#include <loia/vec.h>
+
 #include "dom/chord.h"
 #include "dom/factory.h"
 #include "dom/hook.h"
@@ -114,7 +116,7 @@ void ModifyDom::sort_measure_segments(Measure *measure, LayoutContext &ctx) {
 
     auto change_applies_to_repeat_and_continuation = [&](const Segment &seg) -> bool {
         // Check if the change applies to the beginning of the repeat section as well as the continuation
-        const std::vector<Measure *> measures = find_following_repeat_measures(measure);
+        const loia::Vec<Measure *> measures = find_following_repeat_measures(measure);
         for (const Measure *repeat_measure : measures) {
             if (repeat_measure == measure->next_measure_mm()) {
                 continue;
@@ -175,9 +177,9 @@ void ModifyDom::sort_measure_segments(Measure *measure, LayoutContext &ctx) {
 
     const bool sigs_should_be_in_this_measure = ((measure->repeat_end() && ctx.conf().style_b(Sid::CHANGES_BEFORE_BARLINE_REPEATS)) ||
                                                  (measure->repeat_jump() && ctx.conf().style_b(Sid::CHANGES_BEFORE_BARLINE_OTHER_JUMPS)));
-    std::vector<Segment *> segs_to_remove;
+    loia::Vec<Segment *> segs_to_remove;
 
-    std::vector<Segment *> segs_to_move_to_next_measure;
+    loia::Vec<Segment *> segs_to_move_to_next_measure;
     for (Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
         Segment &seg = *rendered;
         if (seg.tick() != measure->end_tick() || seg.is_chord_rest_type()) {
@@ -229,7 +231,7 @@ void ModifyDom::sort_measure_segments(Measure *measure, LayoutContext &ctx) {
         return;
     }
 
-    std::vector<Segment *> segs_to_move_to_this_measure;
+    loia::Vec<Segment *> segs_to_move_to_this_measure;
     for (Segment *rendered = next_measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
         Segment &seg = *rendered;
         if (seg.tick() != next_measure->tick() || seg.is_chord_rest_type()) {

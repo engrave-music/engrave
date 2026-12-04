@@ -51,9 +51,7 @@ using namespace muse;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-static const ElementStyle beam_style{
-    {Sid::BEAM_NO_SLOPE, Pid::BEAM_NO_SLOPE},
-};
+static const ElementStyle beam_style = ElementStyle::of(StyledProperty{Sid::BEAM_NO_SLOPE, Pid::BEAM_NO_SLOPE});
 
 //---------------------------------------------------------
 //   Beam
@@ -112,12 +110,12 @@ Beam::~Beam() {
     }
 }
 
-const std::vector<ChordRest *> &Beam::rendered_elements() const {
+const loia::Vec<ChordRest *> &Beam::rendered_elements() const {
     const auto &members = ldata()->members;
     return members ? *members : elements_;
 }
 
-std::vector<ChordRest *> &Beam::rendered_elements() {
+loia::Vec<ChordRest *> &Beam::rendered_elements() {
     auto *data = mutldata();
     if (!data->members) data->members = elements_;
     return *data->members;
@@ -216,7 +214,7 @@ const Chord *Beam::find_chord_with_custom_stem_direction() const {
 }
 
 const BeamSegment *Beam::top_level_segment_for_element(const ChordRest *element) const {
-    const std::vector<BeamSegment *> &segments = beam_segments();
+    const loia::Vec<BeamSegment *> &segments = beam_segments();
     size_t segments_size = segments.size();
 
     IF_ASSERT_FAILED(segments_size > 0) { return nullptr; }
@@ -321,14 +319,14 @@ bool Beam::can_continue_across_measure(const ChordRest *prev, const ChordRest *n
            measure->end_tick() == next->measure()->tick() && !(prev->is_chord() && prev->duration_type().type() <= DurationType::V_QUARTER);
 }
 
-std::vector<ChordRest *> Beam::source_elements() const {
-    std::vector<ChordRest *> members;
+loia::Vec<ChordRest *> Beam::source_elements() const {
+    loia::Vec<ChordRest *> members;
     const auto append = [&](ChordRest *cr) {
         if (!muse::contains(members, cr)) members.push_back(cr);
     };
     for (auto *anchor : elements_) {
         ChordRest *pending = nullptr;
-        std::vector<ChordRest *> group;
+        loia::Vec<ChordRest *> group;
         bool found = false;
         const auto finish = [&] {
             const auto at = std::find(group.begin(), group.end(), anchor);
@@ -686,7 +684,7 @@ Shape BeamSegment::shape() const {
     sub_boxes_count = std::max(sub_boxes_count, 1); // at least one rectangle, of course (avoid division by zero)
     double horizontal_step = beam_horizontal_length / sub_boxes_count;
     double vertical_step = beam_height_diff / sub_boxes_count;
-    std::vector<PointF> points_on_beam_line;
+    loia::Vec<PointF> points_on_beam_line;
     points_on_beam_line.reserve(sub_boxes_count);
     points_on_beam_line.push_back(start_point);
     for (int i = 0; i < sub_boxes_count - 1; ++i) {

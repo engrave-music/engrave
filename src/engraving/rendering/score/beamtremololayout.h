@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <vector>
+#include <loia/vec.h>
 
 #include "dom/beambase.h"
 #include "layoutcontext.h"
@@ -49,7 +49,7 @@ struct BeamTremoloLayout {
     static void setup_l_data(const BeamBase *item, BeamBase::LayoutData *ldata, const LayoutContext &ctx);
 
     static bool calculate_anchors(const BeamBase *item, BeamBase::LayoutData *ldata, const LayoutContext &ctx,
-                                  const std::vector<ChordRest *> &chord_rests, const std::vector<BeamBase::NotePosition> &note_positions);
+                                  const loia::Vec<ChordRest *> &chord_rests, const loia::Vec<BeamBase::NotePosition> &note_positions);
 
     static double chord_beam_anchor_x(const BeamBase::LayoutData *ldata, const ChordRest *chord, ChordBeamAnchorType anchor_type);
     static double chord_beam_anchor_y(const BeamBase::LayoutData *ldata, const ChordRest *chord);
@@ -66,11 +66,11 @@ private:
                                      const ChordRest *end_chord, const int staff_lines, const staff_idx_t beam_staff_idx,
                                      const staff_idx_t actual_beam_staff_idx);
     static int compute_desired_slant(const BeamBase *item, const BeamBase::LayoutData *ldata, const BeamBase::NotePosition &start_pos,
-                                     const BeamBase::NotePosition &end_pos, std::vector<Chord *> closest_chords_to_beam, int target_line,
+                                     const BeamBase::NotePosition &end_pos, loia::Vec<Chord *> closest_chords_to_beam, int target_line,
                                      int dictator, int pointer);
     static SlopeConstraint get_slope_constraint(const BeamBase::LayoutData *ldata, const BeamBase::NotePosition &start_pos,
                                                 const BeamBase::NotePosition &end_pos);
-    static void offset_beam_with_anchor_shortening(const BeamBase::LayoutData *ldata, const std::vector<ChordRest *> &chord_rests,
+    static void offset_beam_with_anchor_shortening(const BeamBase::LayoutData *ldata, const loia::Vec<ChordRest *> &chord_rests,
                                                    int &dictator, int &pointer, int staff_lines, bool is_start_dictator,
                                                    int stem_length_dictator, const int target_line);
     static bool is_valid_beam_position(const bool is_up, int y_pos, bool is_start, bool is_ascending, bool is_flat, int staff_lines,
@@ -80,9 +80,9 @@ private:
                                          const bool is_flat, const bool is_small, const LayoutContext &ctx);
     static int get_outer_beam_pos_offset(const BeamBase::LayoutData *ldata, int inner_beam, int beam_count, int staff_lines);
     static void offset_beam_to_remove_collisions(const BeamBase *item, const BeamBase::LayoutData *ldata,
-                                                 const std::vector<ChordRest *> &chord_rests, int &dictator, int &pointer,
+                                                 const loia::Vec<ChordRest *> &chord_rests, int &dictator, int &pointer,
                                                  const double start_x, const double end_x, bool is_flat, bool is_start_dictator);
-    static int get_beam_count(const BeamBase::LayoutData *ldata, const std::vector<const ChordRest *> &chord_rests);
+    static int get_beam_count(const BeamBase::LayoutData *ldata, const loia::Vec<const ChordRest *> &chord_rests);
     static bool is64th_beam_position_exception(const int beam_spacing, int &y_pos, int staff_lines);
     static int find_valid_beam_offset(const BeamBase::LayoutData *ldata, int outer, int beam_count, int staff_lines, bool is_start,
                                       bool is_ascending, bool is_flat);

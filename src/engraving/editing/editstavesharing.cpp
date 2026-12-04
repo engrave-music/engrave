@@ -49,7 +49,7 @@ void EditStaveSharing::handle_remove_part(Transaction &tx, Part *part) {
         }
     } else if (part->is_shared_part()) {
         shared_part = to_shared_part(part);
-        std::vector<Part *> origin_parts = shared_part->origin_parts();
+        loia::Vec<Part *> origin_parts = shared_part->origin_parts();
         for (Part *origin_part : origin_parts) {
             tx.change_shared_origin(shared_part, origin_part, false);
         }

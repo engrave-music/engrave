@@ -748,7 +748,7 @@ void GuitarBendLayout::layout_hold_line(GuitarBendHoldSegment *item) {
         double sym_advance = item->sym_advance(sym_id);
         int syms_count = std::floor(line_length / sym_advance);
         syms_count = std::max(syms_count, 1);
-        item->mutldata()->set_sym_ids(SymIdList(syms_count, sym_id));
+        item->mutldata()->set_sym_ids(SymIdList::filled(syms_count, sym_id));
         item->mutldata()->move_y(0.5 * item->sym_height(sym_id));
         RectF bbox = item->sym_bbox(sym_id);
         for (size_t i = 1; i < item->ldata()->sym_ids().size(); ++i) {

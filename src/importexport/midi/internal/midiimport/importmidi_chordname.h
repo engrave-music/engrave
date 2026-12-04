@@ -22,16 +22,15 @@
 #ifndef IMPORTMIDI_CHORDNAME_H
 #define IMPORTMIDI_CHORDNAME_H
 
-#include <vector>
-
 #include <loia/btree.h>
+#include <loia/vec.h>
 
 namespace mu::iex::midi {
 struct MTrack;
 
 namespace MidiChordName {
 void find_chord_names(const loia::BTreeMultiMap<int, MTrack> &tracks);
-void set_chord_names(std::vector<MTrack> &tracks);
+void set_chord_names(loia::Vec<MTrack> &tracks);
 } // namespace MidiChordName
 } // namespace mu::iex::midi
 

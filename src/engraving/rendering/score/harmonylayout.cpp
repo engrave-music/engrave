@@ -180,10 +180,10 @@ PointF HarmonyLayout::calculate_bounding_rect(const Harmony *item, Harmony::Layo
 
 void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, const LayoutContext &ctx) {
     const double spatium = item->spatium();
-    const std::vector<HarmonyRenderItem *> &item_list = item->ldata()->render_item_list();
+    const loia::Vec<HarmonyRenderItem *> &item_list = item->ldata()->render_item_list();
     const double smufl_parens = ctx.conf().style_b(Sid::HARMONY_PAREN_USE_SMUFL_SYM);
     // Layout parentheses
-    std::vector<ChordSymbolParen *> opening_paren_stack;
+    loia::Vec<ChordSymbolParen *> opening_paren_stack;
     double last_text_seg_height = 0.0;
     double last_text_seg_top = 0.0;
     double root_ref_height = 0.0;
@@ -317,8 +317,8 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, const Layou
     bool prev_paren = false;
 
     for (size_t i = 0; i < item_list.size(); i++) {
-        HarmonyRenderItem *render_item = item_list.at(i);
-        double padding = i != 0 ? compute_padding(item_list.at(i - 1), render_item) : 0.0;
+        HarmonyRenderItem *render_item = item_list[i];
+        double padding = i != 0 ? compute_padding(item_list[i - 1], render_item) : 0.0;
 
         if (ChordSymbolParen *paren = dynamic_cast<ChordSymbolParen *>(render_item)) {
             if (paren->paren_item->direction() == DirectionH::LEFT) {
@@ -352,7 +352,7 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, const Layou
 
 void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx) {
     ldata->render_item_list.clear();
-    std::vector<std::vector<Harmony::DisplayAction>> display_chords;
+    loia::Vec<loia::Vec<Harmony::DisplayAction>> display_chords;
     const Staff *display_staff = item->staff();
     harmony_display_name(*item, display_staff ? display_staff->rendered_key(item->tick()) : Key::INVALID, &display_chords);
     if (item->harmony_type() == HarmonyType::ROMAN) {
@@ -390,7 +390,7 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
     HarmonyRenderCtx harmony_ctx;
 
     // Map of text segments and their final width
-    std::vector<loia::Pair<double, std::vector<HarmonyRenderItem *>>> chord_text_segments;
+    loia::Vec<loia::Pair<double, loia::Vec<HarmonyRenderItem *>>> chord_text_segments;
 
     for (size_t i = 0; i < display_chords.size(); ++i) {
         harmony_ctx.h_align = true;
@@ -466,7 +466,7 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
 
     for (auto &text_segs : chord_text_segments) {
         double width = text_segs.first;
-        std::vector<HarmonyRenderItem *> &segs = text_segs.second;
+        loia::Vec<HarmonyRenderItem *> &segs = text_segs.second;
 
         double diff = longest_line - width;
 

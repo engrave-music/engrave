@@ -24,6 +24,7 @@
 
 #include <loia/hash_map.h>
 #include <loia/string.h>
+#include <loia/vec.h>
 
 #include "draw/types/font.h"
 #include "draw/types/geometry.h"
@@ -131,7 +132,7 @@ private:
     muse::draw::FontProvider *font_provider_ = nullptr;
     const EngravingFontsProvider *engraving_fonts_ = nullptr;
     bool loaded_ = false;
-    std::vector<Sym> symbols_;
+    loia::Vec<Sym> symbols_;
     mutable muse::draw::Font font_;
 
     loia::String name_;

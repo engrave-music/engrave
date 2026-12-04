@@ -51,7 +51,7 @@ void MaskLayout::compute_masks(LayoutContext &ctx, Page *page) {
     bool mask_ties = ctx.conf().style_b(Sid::MASK_TIES);
 
     for (const System *system : page->systems()) {
-        std::vector<TextBase *> all_system_text = collect_all_system_text(system);
+        loia::Vec<TextBase *> all_system_text = collect_all_system_text(system);
 
         for (MeasureBase *mb : system->measures()) {
             if (!mb->is_measure()) {
@@ -100,16 +100,11 @@ void MaskLayout::compute_masks(LayoutContext &ctx, Page *page) {
     }
 }
 
-void MaskLayout::compute_barline_masks(const Segment *barline_sement, const System *system, const std::vector<TextBase *> &all_system_text,
+void MaskLayout::compute_barline_masks(const Segment *barline_sement, const System *system, const loia::Vec<TextBase *> &all_system_text,
                                        LayoutContext &ctx) {
     if (barline_sement->measure()->is_last_in_system() && barline_sement == barline_sement->measure()->rendered_last_enabled()) {
         return;
     }
-
-    staff_idx_t nstaves = ctx.dom().nstaves();
-
-    std::vector<BarLine *> barlines;
-    barlines.reserve(nstaves);
 
     for (staff_idx_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
         if (!system->staff(staff_idx)->show()) {
@@ -123,7 +118,7 @@ void MaskLayout::compute_barline_masks(const Segment *barline_sement, const Syst
     }
 }
 
-void MaskLayout::mask_barline_for_text(BarLine *barline, const std::vector<TextBase *> &all_system_text) {
+void MaskLayout::mask_barline_for_text(BarLine *barline, const loia::Vec<TextBase *> &all_system_text) {
 
     PointF barline_pos = barline->page_pos();
     Shape barline_shape = barline->shape().translated(barline_pos);
@@ -207,9 +202,9 @@ void MaskLayout::cleanup_mask(const Shape &item_shape, Shape &mask, double min_f
     }
 }
 
-std::vector<TextBase *> MaskLayout::collect_all_system_text(const System *system) {
+loia::Vec<TextBase *> MaskLayout::collect_all_system_text(const System *system) {
 
-    std::vector<TextBase *> all_text;
+    loia::Vec<TextBase *> all_text;
 
     for (const MeasureBase *mb : system->measures()) {
         if (!mb->is_measure()) {
@@ -374,7 +369,7 @@ void MaskLayout::compute_slur_tie_masks(SlurTieSegment *slur_tie_segment) {
         std::swap(start_staff_idx, end_staff_idx);
     }
 
-    std::vector<const EngravingItem *> items_to_mask_over;
+    loia::Vec<const EngravingItem *> items_to_mask_over;
     for (const Segment *seg = start_seg; seg && seg != end_seg; seg = seg->rendered_next1()) {
         if (!seg->enabled() || !seg->is_type(SegmentType::KEY_SIG_TYPES | SegmentType::TIME_SIG_TYPES | SegmentType::CLEF_TYPES) ||
             seg->system() != slur_tie_segment->system()) {

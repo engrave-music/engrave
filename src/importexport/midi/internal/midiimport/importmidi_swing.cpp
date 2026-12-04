@@ -21,6 +21,8 @@
  */
 #include "importmidi_swing.h"
 
+#include <loia/vec.h>
+
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/engravingitem.h"
 #include "engraving/dom/masterscore.h"
@@ -42,7 +44,7 @@ struct SwingDetector {
     bool was_swing_applied() const { return swing_applied; }
 
 private:
-    std::vector<ChordRest *> elements;
+    loia::Vec<ChordRest *> elements;
     ReducedFraction sum_len;
     const ReducedFraction full_len = {1, 4};
     MidiOperations::Swing swing_type;

@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/array.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "pitchspelling.h"
@@ -37,7 +38,7 @@ struct DrumInstrumentVariant {
     TremoloType tremolo = TremoloType::INVALID_TREMOLO;
     String articulation_name;
 
-    bool operator==(const DrumInstrumentVariant &other) const {
+    bool operator==(const DrumInstrumentVariant &other) const noexcept {
         return pitch == other.pitch && tremolo == other.tremolo && articulation_name == other.articulation_name;
     }
 };
@@ -62,7 +63,7 @@ struct DrumInstrument {
 
     int voice = 0;
     String shortcut;
-    std::vector<DrumInstrumentVariant> variants;
+    loia::Vec<DrumInstrumentVariant> variants;
 
     DrumInstrument() {}
 
@@ -71,7 +72,7 @@ struct DrumInstrument {
 
     void add_variant(DrumInstrumentVariant v) { variants.push_back(v); }
 
-    bool operator==(const DrumInstrument &other) const {
+    bool operator==(const DrumInstrument &other) const noexcept {
         return name == other.name && notehead == other.notehead && noteheads == other.noteheads && line == other.line &&
                stem_direction == other.stem_direction && voice == other.voice && shortcut == other.shortcut && variants == other.variants &&
                panel_row == other.panel_row && panel_column == other.panel_column;
@@ -105,7 +106,7 @@ struct Drumset {
 
     String shortcut(int pitch) const { return drums_[pitch].shortcut; }
 
-    const std::vector<DrumInstrumentVariant> &variants(int pitch) const { return drums_[pitch].variants; }
+    const loia::Vec<DrumInstrumentVariant> &variants(int pitch) const { return drums_[pitch].variants; }
 
     int panel_row(int pitch) const { return drums_[pitch].panel_row; }
 
@@ -134,7 +135,7 @@ struct Drumset {
 
     void set_drum(int pitch, const DrumInstrument &di) { drums_[pitch] = di; }
 
-    DrumInstrumentVariant find_variant(int pitch, const std::vector<Articulation *> &articulations, TremoloType trem_type) const;
+    DrumInstrumentVariant find_variant(int pitch, const loia::Vec<Articulation *> &articulations, TremoloType trem_type) const;
 
     static void init_drumset();
 

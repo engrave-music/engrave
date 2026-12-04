@@ -37,9 +37,7 @@ namespace mu::engraving {
 //   defaultStyle
 //---------------------------------------------------------
 
-static const ElementStyle default_style{
-    {Sid::DEFAULT_SYSTEM_FLAG, Pid::SYSTEM_FLAG},
-};
+static const ElementStyle default_style = ElementStyle::of(StyledProperty{Sid::DEFAULT_SYSTEM_FLAG, Pid::SYSTEM_FLAG});
 
 Text::Text(DummyParentOr<EngravingItem> parent, TextStyleType tid) : TextBase(ElementType::TEXT, parent, tid, ElementFlag::NOTHING) {
     init_element_style(&::mu::engraving::default_style);

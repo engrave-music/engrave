@@ -422,8 +422,8 @@ TDuration &TDuration::operator+=(const TDuration &t) {
 //    - returned durations are in local time
 //---------------------------------------------------------
 
-std::vector<TDuration> to_duration_list(Fraction l, bool use_dots, int max_dots, bool print_rest_remains) {
-    std::vector<TDuration> d_list;
+loia::Vec<TDuration> to_duration_list(Fraction l, bool use_dots, int max_dots, bool print_rest_remains) {
+    loia::Vec<TDuration> d_list;
     d_list.reserve(8);
 
     if (!use_dots) {
@@ -448,11 +448,11 @@ std::vector<TDuration> to_duration_list(Fraction l, bool use_dots, int max_dots,
 //    - returned durations are in local time
 //---------------------------------------------------------
 
-std::vector<TDuration> to_rhythmic_duration_list(const Fraction &l, bool is_rest, Fraction rtick_start, const TimeSigFrac &nominal,
-                                                 Measure *msr, int max_dots, const Fraction &time_stretch) {
+loia::Vec<TDuration> to_rhythmic_duration_list(const Fraction &l, bool is_rest, Fraction rtick_start, const TimeSigFrac &nominal,
+                                               Measure *msr, int max_dots, const Fraction &time_stretch) {
     IF_ASSERT_FAILED(l > Fraction(0, 1)) { return {}; }
 
-    std::vector<TDuration> d_list;
+    loia::Vec<TDuration> d_list;
     d_list.reserve(8);
 
     if (msr->is_anacrusis()) {
@@ -476,7 +476,7 @@ std::vector<TDuration> to_rhythmic_duration_list(const Fraction &l, bool is_rest
 //   populateRhythmicList
 //---------------------------------------------------------
 
-void populate_rhythmic_list(std::vector<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
+void populate_rhythmic_list(loia::Vec<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
                             const TimeSigFrac &nominal, int max_dots) {
     Fraction rtick_end = rtick_start + l;
 
@@ -492,8 +492,8 @@ void populate_rhythmic_list(std::vector<TDuration> *d_list, const Fraction &l, b
 
     if ((start_level < 0) || (end_level < 0) || (strongest_level_crossed < 0)) {
         // Beyond maximum subbeat level so just split into largest possible durations.
-        std::vector<TDuration> d_list2 = to_duration_list(l, max_dots > 0, max_dots, false);
-        d_list->insert(d_list->end(), d_list2.begin(), d_list2.end());
+        loia::Vec<TDuration> d_list2 = to_duration_list(l, max_dots > 0, max_dots, false);
+        d_list->append_range(d_list2.as_span());
         return;
     }
 
@@ -542,8 +542,8 @@ void populate_rhythmic_list(std::vector<TDuration> *d_list, const Fraction &l, b
 
     // Prevent infinite recursion if there is no splitting point other than the start and end ticks
     IF_ASSERT_FAILED(rtick_start.ticks() < rtick_split && rtick_split < rtick_end.ticks()) {
-        std::vector<TDuration> d_list2 = to_duration_list(l, max_dots > 0, max_dots, false);
-        d_list->insert(d_list->end(), d_list2.begin(), d_list2.end());
+        loia::Vec<TDuration> d_list2 = to_duration_list(l, max_dots > 0, max_dots, false);
+        d_list->append_range(d_list2.as_span());
         return;
     }
 
@@ -561,7 +561,7 @@ void populate_rhythmic_list(std::vector<TDuration> *d_list, const Fraction &l, b
 //    Split compound notes/rests where they enter a compound beat.
 //---------------------------------------------------------
 
-void split_compound_beats_for_list(std::vector<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
+void split_compound_beats_for_list(loia::Vec<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
                                    const TimeSigFrac &nominal, int max_dots) {
     Fraction rtick_end = rtick_start + l;
 

@@ -302,8 +302,8 @@ OpCase time_sig_case(std::string name, std::string fixture, int at, Fraction sig
 std::string expect_key(Document &document, const mu::engraving::Fraction &tick, int staff, int key,
                        const std::vector<std::vector<Key>> &was) {
     const std::vector<std::vector<Key>> now = keys_of(document, tick);
-    const std::vector<Staff *> group =
-        staff < 0 ? std::vector<Staff *>{} : master_of(document).staff(mu::engraving::staff_idx_t(staff))->staff_list();
+    const loia::Vec<Staff *> group =
+        staff < 0 ? loia::Vec<Staff *>{} : master_of(document).staff(mu::engraving::staff_idx_t(staff))->staff_list();
     const std::vector<Score *> scores = scores_of(document);
     for (std::size_t s = 0; s < now.size(); ++s) {
         for (std::size_t i = 0; i < now[s].size(); ++i) {
@@ -351,7 +351,7 @@ OpCase key_case(std::string name, std::string fixture, int at, int key, loia::Op
 std::string expect_clef(Document &document, const mu::engraving::Fraction &tick, int staff, ClefType clef,
                         const std::vector<std::vector<ClefType>> &was) {
     const std::vector<std::vector<ClefType>> now = clefs_of(document, tick);
-    const std::vector<Staff *> group = master_of(document).staff(mu::engraving::staff_idx_t(staff))->staff_list();
+    const loia::Vec<Staff *> group = master_of(document).staff(mu::engraving::staff_idx_t(staff))->staff_list();
     const std::vector<Score *> scores = scores_of(document);
     for (std::size_t s = 0; s < now.size(); ++s) {
         for (std::size_t i = 0; i < now[s].size(); ++i) {

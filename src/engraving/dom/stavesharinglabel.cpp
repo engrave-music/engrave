@@ -24,10 +24,9 @@
 #include "engraving/style/styletypes.h"
 
 namespace mu::engraving {
-static const ElementStyle stave_sharing_label_element_style{
-    {Sid::STAVE_SHARING_LABEL_PLACEMENT, Pid::PLACEMENT},
-    {Sid::STAVE_SHARING_LABEL_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle stave_sharing_label_element_style =
+    ElementStyle::of(StyledProperty{Sid::STAVE_SHARING_LABEL_PLACEMENT, Pid::PLACEMENT},
+                     StyledProperty{Sid::STAVE_SHARING_LABEL_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 StaveSharingLabel::StaveSharingLabel(DummyParentOr<Segment> parent, TextStyleType tid)
     : StaffTextBase(ElementType::STAVE_SHARING_LABEL, parent, tid, ElementFlag::ON_STAFF) {

@@ -32,8 +32,8 @@
 
 namespace mu::engraving {
 
-std::vector<EngravingObject *> compound_objects(EngravingObject *object) {
-    std::vector<EngravingObject *> objects;
+loia::Vec<EngravingObject *> compound_objects(EngravingObject *object) {
+    loia::Vec<EngravingObject *> objects;
 
     if (object->is_chord()) {
         const Chord *chord = to_chord(object);
@@ -450,7 +450,7 @@ void TransactionManager::cleanup_detached() {
                 delete *lock;
         }
     }
-    std::vector<EngravingItem *> detached_items;
+    loia::Vec<EngravingItem *> detached_items;
     detached_items.reserve(roots.size());
     for (auto &root : roots) {
         if (auto *handle = loia::get_if<SourceHandle>(&root.object)) {

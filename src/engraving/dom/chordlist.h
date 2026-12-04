@@ -110,9 +110,9 @@ struct HChord {
         return *this;
     }
 
-    bool operator==(const HChord &o) const { return keys_ == o.keys_; }
+    bool operator==(const HChord &o) const noexcept { return keys_ == o.keys_; }
 
-    bool operator!=(const HChord &o) const { return keys_ != o.keys_; }
+    bool operator!=(const HChord &o) const noexcept { return keys_ != o.keys_; }
 
     int get_keys() const { return keys_; }
 
@@ -120,7 +120,7 @@ struct HChord {
 
     String name(int tpc) const;
     String voicing() const;
-    void add(const std::vector<HDegree> &degree_list);
+    void add(const loia::Vec<HDegree> &degree_list);
 
 protected:
     int keys_ = 0;
@@ -327,7 +327,7 @@ enum class ChordTokenClass : char { ALL, QUALITY, EXTENSION, MODIFIER, TYPE, ACC
 struct ChordToken {
     ChordTokenClass token_class;
     loia::Vec<String> names;
-    std::vector<RenderActionPtr> render_list;
+    loia::Vec<RenderActionPtr> render_list;
     void read(XmlReader &, int msc_version);
     void write(XmlWriter &) const;
 
@@ -345,8 +345,8 @@ struct ParsedChord {
     ParsedChord() = default;
 
     bool parse(const String &, const ChordList *, bool syntax_only = false, bool prefer_minor = false);
-    String from_xml(const String &, const String &, const String &, const String &, const std::vector<HDegree> &, const ChordList *);
-    const std::vector<RenderActionPtr> &render_list(const ChordList *cl, bool stacked);
+    String from_xml(const String &, const String &, const String &, const String &, const loia::Vec<HDegree> &, const ChordList *);
+    const loia::Vec<RenderActionPtr> &render_list(const ChordList *cl, bool stacked);
 
     bool parseable() const { return parseable_; }
 
@@ -378,9 +378,9 @@ struct ParsedChord {
 
     operator String() const { return handle_; }
 
-    bool operator==(const ParsedChord &c) const { return this->handle_ == c.handle_; }
+    bool operator==(const ParsedChord &c) const noexcept { return this->handle_ == c.handle_; }
 
-    bool operator!=(const ParsedChord &c) const { return !(*this == c); }
+    bool operator!=(const ParsedChord &c) const noexcept { return !(*this == c); }
 
 private:
     void configure(const ChordList *);
@@ -393,8 +393,8 @@ private:
     String extension_;
     String modifiers_;
     loia::Vec<String> modifier_list_;
-    std::vector<ChordToken> token_list_;
-    std::vector<RenderActionPtr> render_list_;
+    loia::Vec<ChordToken> token_list_;
+    loia::Vec<RenderActionPtr> render_list_;
     String xml_kind_;
     String xml_text_;
     String xml_symbols_;
@@ -415,7 +415,7 @@ struct ChordDescription {
     int id = 0;              // Chord id number (Band In A Box Chord Number)
     loia::Vec<String> names; // list of alternative chord names
                              // that will by recognized from keyboard entry (without root/base)
-    std::vector<ParsedChord> parsed_chords;
+    loia::Vec<ParsedChord> parsed_chords;
     // parsed forms of primary name (optionally also include parsed forms of other names)
     String xml_kind;               // MusicXML: kind
     String xml_text;               // MusicXML: kind text=
@@ -423,8 +423,8 @@ struct ChordDescription {
     String xml_parens;             // MusicXML: kind parentheses-degrees=
     loia::Vec<String> xml_degrees; // MusicXML: list of degrees (if any)
     HChord chord;                  // C based chord
-    std::vector<RenderActionPtr> render_list;
-    std::vector<RenderActionPtr> render_list_stacked;
+    loia::Vec<RenderActionPtr> render_list;
+    loia::Vec<RenderActionPtr> render_list_stacked;
     bool generated = false;
     bool render_list_generated = false;
     bool export_ok = false;
@@ -491,12 +491,12 @@ struct ChordList : ChordDescriptions {
 
 public:
     ChordList owned_copy() const;
-    std::vector<ChordFont> fonts;
-    std::vector<RenderActionPtr> render_list_root;
-    std::vector<RenderActionPtr> render_list_function;
-    std::vector<RenderActionPtr> render_list_bass;
-    std::vector<RenderActionPtr> render_list_bass_offset;
-    std::vector<ChordToken> chord_token_list;
+    loia::Vec<ChordFont> fonts;
+    loia::Vec<RenderActionPtr> render_list_root;
+    loia::Vec<RenderActionPtr> render_list_function;
+    loia::Vec<RenderActionPtr> render_list_bass;
+    loia::Vec<RenderActionPtr> render_list_bass_offset;
+    loia::Vec<ChordToken> chord_token_list;
     static int private_id;
 
     bool auto_adjust() const { return auto_adjust_; }

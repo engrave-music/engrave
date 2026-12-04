@@ -40,10 +40,9 @@
 using namespace mu;
 
 namespace mu::engraving {
-static const ElementStyle instrument_change_style{
-    {Sid::INSTRUMENT_CHANGE_PLACEMENT, Pid::PLACEMENT},
-    {Sid::INSTRUMENT_CHANGE_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle instrument_change_style =
+    ElementStyle::of(StyledProperty{Sid::INSTRUMENT_CHANGE_PLACEMENT, Pid::PLACEMENT},
+                     StyledProperty{Sid::INSTRUMENT_CHANGE_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 InstrumentChange::InstrumentChange(EngravingObject *parent)
     : TextBase(ElementType::INSTRUMENT_CHANGE, parent, TextStyleType::INSTRUMENT_CHANGE, ElementFlag::ON_STAFF) {
@@ -70,8 +69,8 @@ void InstrumentChange::set_instrument(const Instrument &i) {
     //_instrument = new Instrument(i);
 }
 
-std::vector<KeySig *> InstrumentChange::key_sigs(bool all) const {
-    std::vector<KeySig *> keysigs;
+loia::Vec<KeySig *> InstrumentChange::key_sigs(bool all) const {
+    loia::Vec<KeySig *> keysigs;
     Segment *seg = segment()->prev1(SegmentType::KEY_SIG);
     if (seg) {
         voice_idx_t start_voice = part()->staff(0)->idx() * ::mu::engraving::voices;
@@ -87,8 +86,8 @@ std::vector<KeySig *> InstrumentChange::key_sigs(bool all) const {
     return keysigs;
 }
 
-std::vector<Clef *> InstrumentChange::clefs() const {
-    std::vector<Clef *> clefs;
+loia::Vec<Clef *> InstrumentChange::clefs() const {
+    loia::Vec<Clef *> clefs;
     Segment *seg = segment()->prev1(SegmentType::CLEF);
     if (seg) {
         voice_idx_t start_voice = part()->staff(0)->idx() * ::mu::engraving::voices;

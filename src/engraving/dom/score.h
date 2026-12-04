@@ -36,6 +36,7 @@
 #include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "../automation/automationtypes_fwd.h"
 #include "../editing/cmd.h"
@@ -206,7 +207,7 @@ public:
 
     void remove_chord_rest(ChordRest *cr, bool clear_segment);
 
-    const std::vector<Staff *> &staves() const { return staves_; }
+    const loia::Vec<Staff *> &staves() const { return staves_; }
 
     size_t nstaves() const { return staves_.size(); }
 
@@ -218,7 +219,7 @@ public:
     staff_idx_t staff_idx(const Staff *) const;
     staff_idx_t staff_idx(const Part *) const;
 
-    Staff *staff(size_t n) const { return (n < staves_.size()) ? staves_.at(n) : nullptr; }
+    Staff *staff(size_t n) const { return (n < staves_.size()) ? staves_[n] : nullptr; }
 
     Staff *staff_by_id(const muse::ID &staff_id) const;
     Part *part_by_id(const muse::ID &part_id) const;
@@ -227,9 +228,9 @@ public:
     void add_system_object_staff(Staff *staff, size_t position = muse::nidx);
     void remove_system_object_staff(Staff *staff);
 
-    const std::vector<Staff *> &system_object_staves() const { return system_object_staves_; }
+    const loia::Vec<Staff *> &system_object_staves() const { return system_object_staves_; }
 
-    const std::vector<Staff *> system_object_staves_with_top_staff() const;
+    const loia::Vec<Staff *> system_object_staves_with_top_staff() const;
 
     void undo_add_element(EngravingItem *element, bool add_to_linked_staves = true, bool ctrl_modifier = false,
                           EngravingItem *element_to_relink = nullptr);
@@ -307,8 +308,8 @@ public:
     ChordRest *add_clone(ChordRest *cr, const Fraction &tick, const TDuration &d);
     Rest *set_rest(const Fraction &tick, track_idx_t track, const Fraction &, bool use_dots, Tuplet *tuplet,
                    bool use_full_measure_rest = true);
-    std::vector<Rest *> set_rests(const Fraction &tick, track_idx_t track, const Fraction &l, bool use_dots, Tuplet *tuplet,
-                                  bool use_full_measure_rest = true);
+    loia::Vec<Rest *> set_rests(const Fraction &tick, track_idx_t track, const Fraction &l, bool use_dots, Tuplet *tuplet,
+                                bool use_full_measure_rest = true);
 
     // undo/redo ops
     void add_element(EngravingItem *);
@@ -337,10 +338,10 @@ public:
     virtual void add_layout_flags(LayoutFlags);
     virtual void set_instruments_changed(bool);
 
-    const std::vector<Part *> &parts() const;
+    const loia::Vec<Part *> &parts() const;
     size_t visible_part_count() const;
-    std::vector<Part *> visible_parts() const;
-    std::vector<SharedPart *> shared_parts() const;
+    loia::Vec<Part *> visible_parts() const;
+    loia::Vec<SharedPart *> shared_parts() const;
     bool has_shared_parts() const;
 
     using StaffAccepted = loia::Optional<loia::FnRef<bool(const Staff &)>>;
@@ -348,8 +349,8 @@ public:
                                                         StaffAccepted staff_accepted = loia::nullopt) const;
 
     void append_part(const InstrumentTemplate *);
-    void sort_system_objects(std::vector<staff_idx_t> &dst);
-    void sort_staves(std::vector<staff_idx_t> &dst);
+    void sort_system_objects(loia::Vec<staff_idx_t> &dst);
+    void sort_staves(loia::Vec<staff_idx_t> &dst);
 
     Measure *tick2measure(const Fraction &tick) const;
     Measure *tick2measure_mm(const Fraction &tick) const;
@@ -473,7 +474,7 @@ public:
     /// For small, one-step operations, where you need to get the relevant repeatList just once
     const RepeatList &repeat_list(bool expand_repeats) const;
     /// Read-only snapshot, safe to call mid-edit (e.g. before a structural change invalidates the current repeatList)
-    std::vector<RepeatSegmentInfo> repeat_segment_info_list(bool expand_repeats) const;
+    loia::Vec<RepeatSegmentInfo> repeat_segment_info_list(bool expand_repeats) const;
     /// Always the repeat-expanded list, regardless of the current playback setting
     const RepeatList &expanded_repeat_list() const;
 
@@ -490,13 +491,13 @@ public:
 
     page_idx_t page_idx(const Page *page) const { return muse::index_of(pages(), page); }
 
-    const std::vector<Page *> &pages() const;
+    const loia::Vec<Page *> &pages() const;
 
-    std::vector<Page *> &pages();
+    loia::Vec<Page *> &pages();
 
-    const std::vector<System *> &systems() const;
+    const loia::Vec<System *> &systems() const;
 
-    std::vector<System *> &systems();
+    loia::Vec<System *> &systems();
 
     MeasureBaseList *measures() { return &measures_; }
 
@@ -641,7 +642,7 @@ public:
     MeasureBase *insert_box(MeasureBase *box, MeasureBase *before_measure = nullptr,
                             const InsertMeasureOptions &options = InsertMeasureOptions());
 
-    std::vector<Score *> score_list();
+    loia::Vec<Score *> score_list();
 
     void append_measures(int num_measures);
 
@@ -651,13 +652,13 @@ public:
 
     const SpannerMap &spanner_map() const { return spanner_; }
 
-    std::vector<Spanner *> spanner_list() const; // Return all spanners as a vector for Plugin API
+    loia::Vec<Spanner *> spanner_list() const; // Return all spanners as a vector for Plugin API
     bool is_spanner_start_end(const Fraction &tick, track_idx_t track) const;
     void remove_spanner(Spanner *);
     void add_spanner(Spanner *, bool compute_start_end = true);
     void check_spanner(const Fraction &start_tick, const Fraction &last_tick, bool remove_orphans = true);
 
-    const std::vector<Spanner *> &unmanaged_spanners() const { return unmanaged_spanner_; }
+    const loia::Vec<Spanner *> &unmanaged_spanners() const { return unmanaged_spanner_; }
 
     void add_unmanaged_spanner(Spanner *);
     void remove_unmanaged_spanner(Spanner *);
@@ -666,13 +667,13 @@ public:
     ChordRest *find_chord_rest_ending_before_tick_in_staff(const Fraction &tick, staff_idx_t staff_idx) const;
     ChordRest *find_chord_rest_ending_before_tick_in_staff_and_voice(const Fraction &tick, staff_idx_t staff_idx, voice_idx_t voice) const;
     ChordRest *find_chord_rest_ending_before_tick_in_track(const Fraction &tick, track_idx_t track_idx) const;
-    void insert_time(const Fraction &tick_pos, const Fraction &tick_len, const std::vector<RepeatSegmentInfo> &old_segments);
+    void insert_time(const Fraction &tick_pos, const Fraction &tick_len, const loia::Vec<RepeatSegmentInfo> &old_segments);
 
     std::shared_ptr<EngravingFont> engraving_font() const { return engraving_font_; }
 
     void set_engraving_font(std::shared_ptr<EngravingFont> f) { engraving_font_ = f; }
 
-    std::vector<staff_idx_t> unique_staves() const;
+    loia::Vec<staff_idx_t> unique_staves() const;
 
     size_t nmeasures() const;
 
@@ -681,7 +682,7 @@ public:
 
     bool has_lyrics() const;
     int lyric_count() const;
-    std::vector<Lyrics *> lyrics() const;
+    loia::Vec<Lyrics *> lyrics() const;
     String extract_lyrics() const;
 
     int keysig() const;
@@ -735,12 +736,12 @@ public:
 
     BracketType bracket_type(staff_idx_t staff_idx, size_t idx) const;
     size_t bracket_span(staff_idx_t staff_idx, size_t idx) const;
-    const std::vector<BracketItem *> &brackets(staff_idx_t staff_idx) const;
-    std::vector<BracketItem *> &brackets(staff_idx_t staff_idx);
+    const loia::Vec<BracketItem *> &brackets(staff_idx_t staff_idx) const;
+    loia::Vec<BracketItem *> &brackets(staff_idx_t staff_idx);
     size_t bracket_levels(staff_idx_t staff_idx) const;
 
 protected:
-    virtual void on_time_inserted(const Fraction &tick, const Fraction &len, const std::vector<RepeatSegmentInfo> &old_segments);
+    virtual void on_time_inserted(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments);
 
     friend struct MasterScore;
     explicit Score(const EngravingServices &services);
@@ -760,7 +761,7 @@ private:
 
     void check_score();
 
-    std::vector<Fraction> split_gap_to_measure_boundaries(ChordRest *, Fraction);
+    loia::Vec<Fraction> split_gap_to_measure_boundaries(ChordRest *, Fraction);
 
     void rebuild_time_sig_map(Measure *m);
 
@@ -791,17 +792,17 @@ private:
     int page_number_offset_ = 0; // Offset for page numbers.
 
     MeasureBaseList measures_{this}; // here are the notes
-    std::vector<Part *> parts_;
-    std::vector<Staff *> staves_;
-    std::vector<Staff *> system_object_staves_;
+    loia::Vec<Part *> parts_;
+    loia::Vec<Staff *> staves_;
+    loia::Vec<Staff *> system_object_staves_;
     RangeLocks system_locks_;
 
     RangeLocks page_locks_;
 
     SpannerMap spanner_;
-    std::vector<Spanner *> unmanaged_spanner_;
+    loia::Vec<Spanner *> unmanaged_spanner_;
 
-    std::vector<std::vector<BracketItem *>> brackets_;
+    loia::Vec<loia::Vec<BracketItem *>> brackets_;
 
     //
     // objects generated by layout:

@@ -46,7 +46,7 @@ Instrument InstrumentList::default_instrument;
 //   operator
 //---------------------------------------------------------
 
-bool MidiArticulation::operator==(const MidiArticulation &i) const {
+bool MidiArticulation::operator==(const MidiArticulation &i) const noexcept {
     return (i.name == name) && (i.velocity == velocity) && (i.gate_time == gate_time);
 }
 
@@ -113,7 +113,7 @@ Instrument::~Instrument() { clear_channels(); }
 void Instrument::append_channel(loia::Box<InstrChannel> channel) { channel_.push_back(loia::move(channel).into_raw()); }
 
 void Instrument::remove_channel(InstrChannel *channel) {
-    if (std::erase(channel_, channel)) {
+    if (channel_.erase_if([channel](const InstrChannel *item) noexcept { return item == channel; }) > 0) {
         (void) loia::Box<InstrChannel>::from_raw(channel);
     }
 }
@@ -131,7 +131,7 @@ String Instrument::recognize_music_xml_id() const {
     static const String default_music_xml_id("keyboard.piano");
     static const String default_music_xml_percussion_id("drum.group"); // our General MIDI Percussion
 
-    std::vector<String> name_list;
+    loia::Vec<String> name_list;
     name_list.reserve(3);
 
     name_list.push_back(track_name_);
@@ -304,7 +304,7 @@ InstrChannel::InstrChannel() {
 //   initList
 //---------------------------------------------------------
 
-std::vector<MidiCoreEvent> &InstrChannel::init_list() const {
+loia::Vec<MidiCoreEvent> &InstrChannel::init_list() const {
     if (must_update_init_) {
         update_init_list();
         must_update_init_ = false;
@@ -515,7 +515,7 @@ PartChannelSettingsLink::PartChannelSettingsLink(InstrChannel *main, InstrChanne
 //   PartChannelSettingsLink
 //---------------------------------------------------------
 
-PartChannelSettingsLink::PartChannelSettingsLink(PartChannelSettingsLink &&other)
+PartChannelSettingsLink::PartChannelSettingsLink(PartChannelSettingsLink &&other) noexcept
     : ChannelListener(), // swap() will set the notifier instead
       main_(nullptr), bound_(nullptr), excerpt_(false) {
     swap(*this, other);
@@ -525,7 +525,7 @@ PartChannelSettingsLink::PartChannelSettingsLink(PartChannelSettingsLink &&other
 //   PartChannelSettingsLink::operator=
 //---------------------------------------------------------
 
-PartChannelSettingsLink &PartChannelSettingsLink::operator=(PartChannelSettingsLink &&other) {
+PartChannelSettingsLink &PartChannelSettingsLink::operator=(PartChannelSettingsLink &&other) noexcept {
     if (this != &other) {
         swap(*this, other);
     }
@@ -536,7 +536,7 @@ PartChannelSettingsLink &PartChannelSettingsLink::operator=(PartChannelSettingsL
 //   swap
 //---------------------------------------------------------
 
-void swap(PartChannelSettingsLink &l1, PartChannelSettingsLink &l2) {
+void swap(PartChannelSettingsLink &l1, PartChannelSettingsLink &l2) noexcept {
     mu::engraving::swap(static_cast<ChannelListener &>(l1), static_cast<ChannelListener &>(l2));
     mu::engraving::swap(l1.bound_lifetime_, l2.bound_lifetime_);
     using std::swap;

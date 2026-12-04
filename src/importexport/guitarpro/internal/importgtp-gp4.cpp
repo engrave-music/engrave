@@ -485,7 +485,7 @@ GuitarPro::ReadNoteResult GuitarPro4::read_note(int string, int staff_idx, Note 
         Chord *chord = note->chord();
         Segment *segment = chord->segment()->prev1(SegmentType::CHORD_REST);
         track_idx_t track = note->track();
-        std::vector<ChordRest *> chords;
+        loia::Vec<ChordRest *> chords;
         Note *true_note = 0;
         while (segment) {
             EngravingItem *e = segment->element(track);
@@ -519,7 +519,7 @@ GuitarPro::ReadNoteResult GuitarPro4::read_note(int string, int staff_idx, Note 
             Note *end_note = note;
             for (unsigned int i = 0; i < chords.size(); ++i) {
                 Chord *chord1 = nullptr;
-                auto cr = chords.at(i);
+                auto cr = chords[i];
                 if (cr->is_chord()) {
                     chord1 = to_chord(cr);
                 } else {
@@ -742,7 +742,7 @@ bool GuitarPro4::read(IODevice *io) {
         int capo = read_int();
         /*int color        =*/read_int();
 
-        std::vector<int> tuning2(strings);
+        loia::Vec<int> tuning2(strings);
         //int tuning2[strings];
         for (int k = 0; k < strings; ++k) {
             tuning2[strings - k - 1] = tuning[k];
@@ -848,7 +848,7 @@ bool GuitarPro4::read(IODevice *io) {
             segment->add(s);
         }
 
-        std::vector<Tuplet *> tuplets(staves);
+        loia::Vec<Tuplet *> tuplets(staves);
         for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
             tuplets[staff_idx] = 0;
         }

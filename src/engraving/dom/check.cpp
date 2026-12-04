@@ -287,7 +287,7 @@ void Measure::fill_gap(const Fraction &rtick_start, const Fraction &len, track_i
          stretch.numerator(), stretch.denominator(), track);
 
     // break the gap into shorter durations if necessary
-    std::vector<TDuration> duration_list = to_rhythmic_duration_list(len, true, rtick_start, timesig(), this, 0, stretch);
+    loia::Vec<TDuration> duration_list = to_rhythmic_duration_list(len, true, rtick_start, timesig(), this, 0, stretch);
 
     Fraction cur_tick = tick() + actual_ticks(rtick_start, nullptr, stretch);
     for (TDuration d : duration_list) {

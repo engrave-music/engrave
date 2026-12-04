@@ -24,6 +24,7 @@
 #include <stdexcept>
 
 #include <loia/array.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "sid.h"
@@ -99,7 +100,7 @@ struct TextStyle {
 };
 
 const TextStyle *text_style(TextStyleType);
-const std::vector<TextStyleType> &all_text_styles();
-const std::vector<TextStyleType> &editable_text_styles();
-const std::vector<TextStyleType> &primary_text_styles();
+const loia::Vec<TextStyleType> &all_text_styles();
+const loia::Vec<TextStyleType> &editable_text_styles();
+const loia::Vec<TextStyleType> &primary_text_styles();
 } // namespace mu::engraving

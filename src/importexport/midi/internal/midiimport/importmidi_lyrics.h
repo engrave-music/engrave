@@ -22,9 +22,8 @@
 #ifndef IMPORTMIDI_LYRICS_H
 #define IMPORTMIDI_LYRICS_H
 
-#include <vector>
-
 #include <loia/string.h>
+#include <loia/vec.h>
 
 namespace mu::iex::midi {
 struct MidiFile;
@@ -32,8 +31,8 @@ struct MTrack;
 
 namespace MidiLyrics {
 void extract_lyrics_to_midi_data(const MidiFile *mf);
-void set_lyrics_to_score(std::vector<MTrack> &tracks);
-std::vector<loia::String> make_lyrics_list_for_ui();
+void set_lyrics_to_score(loia::Vec<MTrack> &tracks);
+loia::Vec<loia::String> make_lyrics_list_for_ui();
 } // namespace MidiLyrics
 } // namespace mu::iex::midi
 

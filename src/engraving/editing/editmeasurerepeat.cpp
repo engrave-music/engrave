@@ -22,8 +22,6 @@
 
 #include "editmeasurerepeat.h"
 
-#include <vector>
-
 #include "../dom/barline.h"
 #include "../dom/factory.h"
 #include "../dom/measure.h"

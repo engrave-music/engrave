@@ -59,7 +59,7 @@ void MasterScore::check_midi_mapping() {
     is_simple_midi_mapping_ = true;
     rebuild_midi_mapping();
 
-    std::vector<bool> drum;
+    loia::Vec<bool> drum;
     drum.reserve(midi_mapping_.size());
     for (Part *part : parts()) {
         for (const auto &pair : part->instruments()) {
@@ -312,7 +312,7 @@ void MasterScore::do_update_midi_mapping(int &maxport, loia::HashSet<int> &occup
     }
 
     // Channel could already exist, but have unassigned port or channel...
-    MidiMapping &mapping = midi_mapping_.at(channel->channel());
+    MidiMapping &mapping = midi_mapping_[channel->channel()];
 
     if (mapping.port() == -1) {
         const int nm = get_next_free_midi_mapping(occupied_midi_channels, search_midi_mapping_from, -1, mapping.channel());

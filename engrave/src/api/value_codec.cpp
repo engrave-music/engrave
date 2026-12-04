@@ -1,7 +1,5 @@
 #include "engrave/src/api/value_codec.h"
 
-#include <vector>
-
 #include <loia/expected.h>
 #include <loia/fmt.h>
 #include <loia/limits.h>
@@ -612,7 +610,7 @@ Value to_value(PType type, const PropertyValue &value) {
         case PType::BOOL: return value.to_bool();
         case PType::INT: return loia::i64(value.to_int());
         case PType::SIZE_T: return loia::i64(value.value<size_t>());
-        case PType::INT_VEC: return int_list(value.value<std::vector<int>>());
+        case PType::INT_VEC: return int_list(value.value<loia::Vec<int>>());
         case PType::REAL: return value.to_double();
         case PType::SPATIUM: return value.value<Spatium>().val();
         case PType::ABSOLUTE: return value.to_double();
@@ -733,7 +731,7 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             return fail(ValueKind::INT);
         case PType::INT_VEC:
             if (const auto *v = loia::get_if<loia::Vec<loia::i64>>(&value)) {
-                std::vector<int> ints;
+                loia::Vec<int> ints;
                 ints.reserve(v->size());
                 for (const loia::i64 entry : *v) {
                     if (!fits_int(entry)) return out_of_range(loia::format("the int {} in the list", entry));

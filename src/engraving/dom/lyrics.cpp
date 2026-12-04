@@ -41,10 +41,8 @@ namespace mu::engraving {
 //   lyricsElementStyle
 //---------------------------------------------------------
 
-static const ElementStyle lyrics_element_style{
-    {Sid::LYRICS_PLACEMENT, Pid::PLACEMENT},
-    {Sid::LYRICS_AVOID_BARLINES, Pid::AVOID_BARLINES},
-};
+static const ElementStyle lyrics_element_style = ElementStyle::of(StyledProperty{Sid::LYRICS_PLACEMENT, Pid::PLACEMENT},
+                                                                  StyledProperty{Sid::LYRICS_AVOID_BARLINES, Pid::AVOID_BARLINES});
 
 //---------------------------------------------------------
 //   Lyrics

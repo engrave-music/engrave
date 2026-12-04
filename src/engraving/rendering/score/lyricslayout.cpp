@@ -139,7 +139,7 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
         DO_ASSERT(ldata->blocks.size() != 0);
         if (!leading.is_empty() || !trailing.is_empty()) {
             //                   LOGD("create leading, trailing <%s> -- <%s><%s>", muPrintable(text), muPrintable(leading), muPrintable(trailing));
-            const TextBlock &tb = ldata->blocks.at(0);
+            const TextBlock &tb = ldata->blocks[0];
 
             const double leading_width = tb.xpos(leading.codepoint_count(), item) - tb.bounding_rect().x();
             const size_t trailing_pos = text.codepoint_count() - trailing.codepoint_count();
@@ -429,9 +429,6 @@ void LyricsLayout::create_or_remove_lyrics_line(Lyrics *item, LayoutContext &ctx
 
 void LyricsLayout::compute_vertical_positions(System *system, LayoutContext &ctx) {
     staff_idx_t n_staves = system->score()->nstaves();
-
-    std::vector<staff_idx_t> visible_staves;
-    visible_staves.reserve(system->staves().size());
 
     for (staff_idx_t staff_idx = 0; staff_idx < n_staves; ++staff_idx) {
         if (system->staff(staff_idx)->show()) {

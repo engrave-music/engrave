@@ -117,9 +117,8 @@ void BeamBase::set_user_modified(bool val) {
         if (val) {
             if (!user_modified()) beam->set_beam_pos(PairF(0.0, 0.0));
         } else {
-            std::erase_if(beam->authored_overrides.entries, [idx](const auto &entry) {
-                return entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == idx;
-            });
+            beam->authored_overrides.entries.erase_if(
+                [idx](const auto &entry) { return entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == idx; });
         }
         return;
     }

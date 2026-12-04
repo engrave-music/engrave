@@ -5,6 +5,7 @@
 #include <loia/hash_map.h>
 #include <loia/string.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "types/string.h"
 
@@ -22,7 +23,7 @@ struct GPTrack {
     struct StaffProperties {
         int fret_count{24};
         int capo_fret{0};
-        std::vector<int> tuning;
+        loia::Vec<int> tuning;
         bool use_flats{false};
         bool ignore_flats{false};
     };
@@ -113,10 +114,10 @@ struct GPTrack {
 
     const loia::BTreeMap<SoundAutomationPos, SoundAutomation> &sound_automations() const { return automations; }
 
-    std::vector<InstrumentString> strings() const {
-        std::vector<InstrumentString> ss;
+    loia::Vec<InstrumentString> strings() const {
+        loia::Vec<InstrumentString> ss;
         for (size_t i = 0; i < staff_properties_value.tuning.size(); ++i) {
-            ss.push_back({static_cast<int>(i + 1), staff_properties_value.tuning.at(i)});
+            ss.push_back({static_cast<int>(i + 1), staff_properties_value.tuning[i]});
         }
 
         return ss;

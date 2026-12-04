@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/fn.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "draw/types/color.h"
@@ -166,7 +167,7 @@ public:
     AuthoredOverrideTable authored_overrides;
 
     struct LayoutData : EngravingItem::LayoutData {
-        std::vector<SpannerSegment *> segments;
+        loia::Vec<SpannerSegment *> segments;
         ~LayoutData();
     };
     DECLARE_LAYOUTDATA_METHODS(Spanner)
@@ -201,7 +202,7 @@ public:
 
     virtual Anchor anchor() const = 0;
 
-    const std::vector<SpannerSegment *> &spanner_segments() const;
+    const loia::Vec<SpannerSegment *> &spanner_segments() const;
 
     SpannerSegment *front_segment() { return segments_empty() ? nullptr : spanner_segments().front(); }
 

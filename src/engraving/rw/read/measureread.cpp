@@ -205,7 +205,7 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
 
 void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, int staff_idx, bool irregular) {
     Segment *segment = nullptr;
-    std::vector<Chord *> grace_notes;
+    loia::Vec<Chord *> grace_notes;
     Beam *starting_beam = nullptr;
     Tuplet *tuplet = nullptr;
     Fermata *fermata = nullptr;

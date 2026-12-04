@@ -23,6 +23,7 @@
 
 #include <loia/string.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "../types/stavesharing.h"
 #include "part.h"
@@ -36,7 +37,7 @@ struct AuthoredStaveSharingState {
     bool operator==(const AuthoredStaveSharingState &) const noexcept = default;
 };
 
-using AuthoredStaveSharingStates = std::vector<loia::Pair<Fraction, AuthoredStaveSharingState>>;
+using AuthoredStaveSharingStates = loia::Vec<loia::Pair<Fraction, AuthoredStaveSharingState>>;
 
 struct SharedPart final : Part {
 private:
@@ -48,7 +49,7 @@ public:
     void add_origin_part(Part *p, size_t position = muse::nidx);
     void remove_origin_part(Part *p);
 
-    const std::vector<Part *> &origin_parts() const { return origin_parts_; }
+    const loia::Vec<Part *> &origin_parts() const { return origin_parts_; }
 
     const Part *origin_part(track_idx_t shared_track, const Fraction &tick) const override;
     using Part::origin_part;
@@ -88,6 +89,6 @@ private:
 
     AuthoredStaveSharingStates authored_states_;
     bool enabled_ = true;
-    std::vector<Part *> origin_parts_;
+    loia::Vec<Part *> origin_parts_;
 };
 } // namespace mu::engraving

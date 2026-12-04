@@ -42,10 +42,8 @@ namespace mu::engraving {
 //   fingeringStyle
 //---------------------------------------------------------
 
-static const ElementStyle fingering_style{
-    {Sid::FINGERING_PLACEMENT, Pid::PLACEMENT},
-    {Sid::FINGERING_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle fingering_style = ElementStyle::of(StyledProperty{Sid::FINGERING_PLACEMENT, Pid::PLACEMENT},
+                                                             StyledProperty{Sid::FINGERING_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 //---------------------------------------------------------
 //   Fingering

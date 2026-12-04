@@ -1,7 +1,7 @@
 #ifndef MU_IMPORTEXPORT_GPVOICE_H
 #define MU_IMPORTEXPORT_GPVOICE_H
 
-#include <vector>
+#include <loia/vec.h>
 
 #include "gpbeat.h"
 
@@ -16,13 +16,13 @@ struct GPVoice {
 
     int position() const { return pos_value; }
 
-    const std::vector<std::shared_ptr<GPBeat>> &beats() const { return beats_value; }
+    const loia::Vec<std::shared_ptr<GPBeat>> &beats() const { return beats_value; }
 
 private:
 
     int id_value = -1; // imported id
     int pos_value = 0; // for defining correct track number
-    std::vector<std::shared_ptr<GPBeat>> beats_value;
+    loia::Vec<std::shared_ptr<GPBeat>> beats_value;
 };
 } // namespace mu::iex::guitarpro
 

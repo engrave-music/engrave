@@ -23,6 +23,7 @@
 #define MU_ENGRAVING_SCOREORDER_H
 
 #include <loia/btree.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "types/translatablestring.h"
@@ -66,7 +67,7 @@ struct ScoreOrder {
     String id;
     TranslatableString name;
     loia::BTreeMap<String, InstrumentOverwrite> instrument_map;
-    std::vector<ScoreGroup> groups;
+    loia::Vec<ScoreGroup> groups;
     bool customized = false;
 
     ScoreOrder() = default;
@@ -88,7 +89,7 @@ struct ScoreOrder {
     ScoreGroup new_unsorted_group(const String group, const String section) const;
     ScoreGroup get_group(const String family, const String instrument_group) const;
     int instrument_sorting_index(const String &instrument_id, bool is_soloist) const;
-    bool is_score_order(const std::vector<int> &indices) const;
+    bool is_score_order(const loia::Vec<int> &indices) const;
     bool is_score_order(const Score *score) const;
 
     void set_brackets_and_barlines(Score *score);

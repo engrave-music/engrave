@@ -25,6 +25,7 @@
 #include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/vec.h>
 
 #include "dom/sharedpart.h"
 #include "dom/stavesharinglabel.h"
@@ -39,23 +40,23 @@ struct StaveSharingLayout {
     static void update_notation_without_recomputing_track_map(Measure *measure, LayoutContext &ctx);
 
 private:
-    using TrackGroup = std::vector<track_idx_t>;
+    using TrackGroup = loia::Vec<track_idx_t>;
 
     struct StaveSharingContext {
         bool update_for_last_added = true;
         bool track_map_changed = false;
         Fraction s_tick = Fraction(0, 1);
         Fraction e_tick = Fraction(0, 1);
-        std::vector<Segment *> all_segments;
-        std::vector<Segment *> cr_segments;
-        std::vector<Segment *> segments_to_update;
-        std::vector<Segment *> cr_segments_to_update;
-        std::vector<Spanner *> overlapping_spanners;
+        loia::Vec<Segment *> all_segments;
+        loia::Vec<Segment *> cr_segments;
+        loia::Vec<Segment *> segments_to_update;
+        loia::Vec<Segment *> cr_segments_to_update;
+        loia::Vec<Spanner *> overlapping_spanners;
 
         SharedPart *cur_shared_part = nullptr;
         loia::HashSet<Note *> shared_unison_notes;
-        std::vector<StaveSharingLabel *> old_stave_sharing_labels;
-        std::vector<StaveSharingLabel *> updated_stave_sharing_labels;
+        loia::Vec<StaveSharingLabel *> old_stave_sharing_labels;
+        loia::Vec<StaveSharingLabel *> updated_stave_sharing_labels;
 
         Score *score = nullptr;
         LayoutContext &layout_ctx;

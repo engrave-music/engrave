@@ -48,11 +48,11 @@ void Skyline::add(const ShapeElement &r) {
             TremoloTwoChord *tremolo = chord->tremolo_two_chord();
             bool is_cross = (beam && beam->cross()) || (tremolo && tremolo->chord1()->staff_move() != tremolo->chord2()->staff_move());
             if (is_cross) {
-                std::vector<ChordRest *> elements;
+                loia::Vec<ChordRest *> elements;
                 if (beam) {
                     elements = beam->rendered_elements();
                 } else if (tremolo) {
-                    elements = {tremolo->chord1(), tremolo->chord2()};
+                    elements = loia::Vec<ChordRest *>::of(tremolo->chord1(), tremolo->chord2());
                 }
                 int this_staff_move = chord->staff_move();
                 if (this_staff_move < 0) {

@@ -24,10 +24,10 @@
 
 #include <cassert>
 #include <stdexcept>
-#include <vector>
 
 #include <loia/array.h>
 #include <loia/fn.h>
+#include <loia/vec.h>
 
 #include "engravingitem.h"
 #include "mscore.h"
@@ -63,13 +63,18 @@ public:
 
     EngravingItem *layout_parent() const override;
 
-    const std::vector<System *> &systems() const { return systems_; }
+    const loia::Vec<System *> &systems() const { return systems_; }
 
-    std::vector<System *> &systems() { return systems_; }
+    loia::Vec<System *> &systems() { return systems_; }
 
     System *system(size_t idx) { return systems_[idx]; }
 
-    const System *system(size_t idx) const { return systems_.at(idx); }
+    const System *system(size_t idx) const {
+        if (idx >= systems_.size()) {
+            throw std::out_of_range("Page::system");
+        }
+        return systems_[idx];
+    }
 
     MeasureBase *first_measure_base() const;
     MeasureBase *last_measure_base() const;
@@ -89,12 +94,12 @@ public:
 
     void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
 
-    std::vector<EngravingItem *> items(const RectF &r);
+    loia::Vec<EngravingItem *> items(const RectF &r);
 
     PointF page_pos() const override { return PointF(); } ///< position in page coordinates
 
-    std::vector<EngravingItem *> elements() const; ///< list of visible elements
-    RectF tbbox() const;                           // tight bounding box, excluding white space
+    loia::Vec<EngravingItem *> elements() const; ///< list of visible elements
+    RectF tbbox() const;                         // tight bounding box, excluding white space
     Fraction end_tick() const;
     Measure *first_measure() const;
 
@@ -132,7 +137,7 @@ private:
     friend struct Factory;
     Page(Score *parent);
 
-    std::vector<System *> systems_;
+    loia::Vec<System *> systems_;
     page_idx_t page_number_ = 0;
 
     loia::Array<Text *, ::mu::engraving::max_headers> header_texts_{};

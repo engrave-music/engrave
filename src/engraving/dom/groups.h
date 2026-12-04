@@ -51,12 +51,12 @@ struct Groups {
     BeamMode beam_mode(int tick, DurationType d) const;
     void add_stop(int pos, DurationType d, BeamMode bm);
 
-    bool operator==(const Groups &g) const {
+    bool operator==(const Groups &g) const noexcept {
         if (g.nodes_.size() != nodes_.size()) {
             return false;
         }
         for (size_t i = 0; i < nodes_.size(); ++i) {
-            if (!(g.nodes_.at(i) == nodes_.at(i))) {
+            if (!(g.nodes_[i] == nodes_[i])) {
                 return false;
             }
         }

@@ -33,23 +33,19 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-static const ElementStyle marker_style{
-    {Sid::REPEAT_LEFT_PLACEMENT, Pid::PLACEMENT},
-    {Sid::REPEAT_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle marker_style = ElementStyle::of(StyledProperty{Sid::REPEAT_LEFT_PLACEMENT, Pid::PLACEMENT},
+                                                          StyledProperty{Sid::REPEAT_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
-const std::vector<MarkerTypeTableItem> marker_type_table{
-    {MarkerType::SEGNO, "<sym>segno</sym>", "segno", false},
-    {MarkerType::VARSEGNO, "<sym>segnoSerpent1</sym>", "varsegno", false},
-    {MarkerType::CODA, "<sym>coda</sym>", "codab", false},
-    {MarkerType::VARCODA, "<sym>codaSquare</sym>", "varcoda", false},
-    {MarkerType::CODETTA, "<sym>coda</sym><sym>coda</sym>", "codetta", false},
-    {MarkerType::FINE, "Fine", "fine", true},
-    {MarkerType::TOCODA, "To Coda", "coda", true},
-    {MarkerType::TOCODASYM, "To <sym>coda</sym>", "coda", true},
-    {MarkerType::DA_CODA, "Da Coda", "coda", true},
-    {MarkerType::DA_DBLCODA, "Da Doppia Coda", "coda", true},
-};
+const loia::Vec<MarkerTypeTableItem> marker_type_table = loia::Vec<MarkerTypeTableItem>::of(
+    MarkerTypeTableItem{MarkerType::SEGNO, "<sym>segno</sym>", "segno", false},
+    MarkerTypeTableItem{MarkerType::VARSEGNO, "<sym>segnoSerpent1</sym>", "varsegno", false},
+    MarkerTypeTableItem{MarkerType::CODA, "<sym>coda</sym>", "codab", false},
+    MarkerTypeTableItem{MarkerType::VARCODA, "<sym>codaSquare</sym>", "varcoda", false},
+    MarkerTypeTableItem{MarkerType::CODETTA, "<sym>coda</sym><sym>coda</sym>", "codetta", false},
+    MarkerTypeTableItem{MarkerType::FINE, "Fine", "fine", true}, MarkerTypeTableItem{MarkerType::TOCODA, "To Coda", "coda", true},
+    MarkerTypeTableItem{MarkerType::TOCODASYM, "To <sym>coda</sym>", "coda", true},
+    MarkerTypeTableItem{MarkerType::DA_CODA, "Da Coda", "coda", true},
+    MarkerTypeTableItem{MarkerType::DA_DBLCODA, "Da Doppia Coda", "coda", true});
 
 Marker::Marker(DummyParentOr<EngravingItem> parent) : Marker(parent, TextStyleType::REPEAT_LEFT) { reset_property(Pid::MUSIC_SYMBOL_SIZE); }
 

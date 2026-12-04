@@ -22,7 +22,6 @@
 #pragma once
 
 #include <iterator>
-#include <vector>
 
 #include <loia/algo.h>
 #include <loia/array.h>
@@ -35,115 +34,6 @@
 
 namespace muse {
 static constexpr size_t nidx = static_cast<size_t>(-1);
-
-// vector
-template <typename T>
-inline bool contains(const std::vector<T> &vec, const T &v) {
-    return loia::find(vec.cbegin(), vec.cend(), v) != vec.cend();
-}
-
-template <typename T>
-inline T value(const std::vector<T> &vec, size_t idx) {
-    if (idx < vec.size()) {
-        return vec.at(idx);
-    }
-
-    if constexpr (loia::is_pointer_v<T>) {
-        return nullptr;
-    } else {
-        return T();
-    }
-}
-
-template <typename T>
-inline bool remove(std::vector<T> &vec, const T &v) {
-    size_t orig_size = vec.size();
-    auto dst = vec.begin();
-    for (auto it = vec.begin(); it != vec.end(); ++it) {
-        if (!(*it == v)) {
-            if (dst != it) {
-                *dst = loia::move(*it);
-            }
-            ++dst;
-        }
-    }
-    vec.erase(dst, vec.end());
-    return orig_size != vec.size();
-}
-
-template <typename T, typename Predicate>
-inline bool remove_if(std::vector<T> &vec, Predicate p) {
-    size_t orig_size = vec.size();
-    auto dst = vec.begin();
-    for (auto it = vec.begin(); it != vec.end(); ++it) {
-        if (!p(*it)) {
-            if (dst != it) {
-                *dst = loia::move(*it);
-            }
-            ++dst;
-        }
-    }
-    vec.erase(dst, vec.end());
-    return orig_size != vec.size();
-}
-
-template <typename T>
-inline T take_at(std::vector<T> &vec, size_t idx) {
-    T v = value(vec, idx);
-    vec.erase(vec.begin() + idx);
-    return v;
-}
-
-template <typename T>
-inline T take_first(std::vector<T> &vec) {
-    return take_at(vec, 0);
-}
-
-template <typename T>
-inline T take_last(std::vector<T> &vec) {
-    return take_at(vec, vec.size() - 1);
-}
-
-template <typename T>
-inline void swap_items_at(std::vector<T> &vec, size_t idx1, size_t idx2) {
-    T v1 = vec[idx1];
-    vec[idx1] = vec[idx2];
-    vec[idx2] = v1;
-}
-
-template <typename T>
-std::vector<T> mid(const std::vector<T> &c, size_t pos, int alength = -1) {
-    if (c.empty()) {
-        return std::vector<T>();
-    }
-
-    size_t end = 0;
-    if (alength < 0) {
-        end = c.size();
-    } else {
-        end = pos + static_cast<size_t>(alength);
-    }
-
-    if (end > (c.size())) {
-        end = c.size();
-    }
-
-    if (end == 0) {
-        return std::vector<T>();
-    }
-
-    if (pos >= end) {
-        return std::vector<T>();
-    }
-
-    std::vector<T> sub(c.begin() + pos, c.begin() + end);
-    return sub;
-}
-
-template <typename T>
-inline void join(std::vector<T> &l1, const std::vector<T> &l2) {
-    l1.insert(l1.end(), l2.begin(), l2.end());
-}
 
 // loia::Vec
 template <typename T>
@@ -264,8 +154,8 @@ inline auto unique_keys(const Map &m) {
 }
 
 template <typename Map, typename K = typename Map::key_type>
-inline auto values(const Map &m, const K &key) -> std::vector<typename Map::mapped_type> {
-    std::vector<typename Map::mapped_type> result;
+inline auto values(const Map &m, const K &key) -> loia::Vec<typename Map::mapped_type> {
+    loia::Vec<typename Map::mapped_type> result;
     if constexpr (requires { m.equal_range(key); }) {
         const auto [first, last] = m.equal_range(key);
         for (auto it = first; it != last; ++it) {
@@ -278,8 +168,8 @@ inline auto values(const Map &m, const K &key) -> std::vector<typename Map::mapp
 }
 
 template <typename Map>
-inline auto values(const Map &m) -> std::vector<typename Map::mapped_type> {
-    std::vector<typename Map::mapped_type> result;
+inline auto values(const Map &m) -> loia::Vec<typename Map::mapped_type> {
+    loia::Vec<typename Map::mapped_type> result;
     result.reserve(m.size());
     for (const auto &p : m) {
         result.push_back(p.second);

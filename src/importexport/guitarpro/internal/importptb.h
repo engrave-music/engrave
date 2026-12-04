@@ -22,11 +22,10 @@
 #ifndef MU_IMPORTEXPORT_IMPORTPTB_H
 #define MU_IMPORTEXPORT_IMPORTPTB_H
 
-#include <vector>
-
 #include <loia/btree.h>
 #include <loia/ring.h>
 #include <loia/string.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/clef.h"
@@ -132,7 +131,7 @@ private:
         Type type() override { return BAR; }
     };
 
-    std::vector<PtBar *> bars;
+    loia::Vec<PtBar *> bars;
 
     struct PtNote final : public PtComponent {
         int value{0};
@@ -152,7 +151,7 @@ private:
         int modification;
         int extra;
         int top_fret;
-        std::vector<int> frets;
+        loia::Vec<int> frets;
     };
 
     struct PtChordText final : public PtComponent {
@@ -182,7 +181,7 @@ private:
         bool palm_mute{false};
         bool accent{false};
         bool staccato{false};
-        std::vector<PtNote> notes;
+        loia::Vec<PtNote> notes;
 
         PtBeat(int input_staff, int input_voice) : staff(input_staff), voice(input_voice) {}
 
@@ -227,7 +226,7 @@ private:
 
     struct PtPosition {
         int position{0};
-        std::vector<std::shared_ptr<PtComponent>> components;
+        loia::Vec<std::shared_ptr<PtComponent>> components;
         void add_component(PtComponent *c);
     };
 
@@ -244,7 +243,7 @@ private:
         int capo{0};
         loia::String tuning_name;
         int offset{0};
-        std::vector<int> strings;
+        loia::Vec<int> strings;
         int notes_count{0};
     };
 
@@ -258,16 +257,16 @@ private:
         loia::String part_name;
         char part_marker{0};
 
-        std::vector<PtPosition> positions;
+        loia::Vec<PtPosition> positions;
 
-        std::vector<int> staff_map;
+        loia::Vec<int> staff_map;
 
         int tempo{0};
 
-        std::vector<StRhytmSlash> rhythm;
+        loia::Vec<StRhytmSlash> rhythm;
 
         loia::BTreeMap<int, PtChordText> chord_text_map;
-        std::vector<tBeatList> beats;
+        loia::Vec<tBeatList> beats;
         loia::Ring<std::shared_ptr<PtBar>> bars;
         bool readed{false};
 
@@ -305,8 +304,8 @@ private:
     };
 
     struct PtTrack {
-        std::vector<TrackInfo> infos;
-        std::vector<PtSection> sections;
+        loia::Vec<TrackInfo> infos;
+        loia::Vec<PtSection> sections;
         PtSection &get_section(int ind);
         loia::BTreeMap<ChordData, PtChord> diagram_map;
 
@@ -345,13 +344,13 @@ private:
     bool read_version();
     int read_header_items();
 
-    std::vector<int> last_staff_map;
-    std::vector<int> get_staff_map(PtSection &sec);
+    loia::Vec<int> last_staff_map;
+    loia::Vec<int> get_staff_map(PtSection &sec);
     int repeat_count{0};
     void add_to_score(PtSection &sec);
 
     mu::engraving::Measure *create_measure(PtBar *bar, const mu::engraving::Fraction &tick);
-    void fill_measure(tBeatList &elist, mu::engraving::Measure *measure, int staff, std::vector<mu::engraving::Note *> &);
+    void fill_measure(tBeatList &elist, mu::engraving::Measure *measure, int staff, loia::Vec<mu::engraving::Note *> &);
 
     int staves{0};
 
@@ -361,7 +360,7 @@ private:
 
     PtSection *cur_section;
 
-    std::vector<mu::engraving::PalmMute *> palm_mutes;
+    loia::Vec<mu::engraving::PalmMute *> palm_mutes;
     void add_palm_mute(mu::engraving::Chord *);
 
 public:

@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/vec.h>
+
 #include "../../dom/property.h"
 #include "../xmlwriter.h"
 #include "writecontext.h"
@@ -305,7 +307,7 @@ struct TWrite {
     static void write(const WhammyBar *item, XmlWriter &xml, WriteContext &ctx);
 
     static void write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t st, track_idx_t et, Segment *sseg, Segment *eseg, bool, bool);
-    static void write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t st, track_idx_t et, const std::vector<Segment *> &segments,
+    static void write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t st, track_idx_t et, const loia::Vec<Segment *> &segments,
                                bool, bool);
 
     static void write_property(const EngravingItem *item, XmlWriter &xml, Pid pid, bool force = false);

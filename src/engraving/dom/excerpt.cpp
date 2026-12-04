@@ -176,7 +176,7 @@ void Excerpt::remove_part(const ID &id) {
         return;
     }
 
-    excerpt_score()->undo_remove_part(excerpt_score()->parts().at(index), index);
+    excerpt_score()->undo_remove_part(excerpt_score()->parts()[index], index);
 }
 
 size_t Excerpt::nstaves() const {
@@ -306,8 +306,8 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
     Score *score = excerpt->excerpt_score();
     Transaction &tx = master_score->transaction_manager()->current_or_dummy_transaction();
 
-    std::vector<Part *> &parts = excerpt->parts();
-    std::vector<staff_idx_t> src_staves;
+    loia::Vec<Part *> &parts = excerpt->parts();
+    loia::Vec<staff_idx_t> src_staves;
 
     score->set_page_number_offset(master_score->page_number_offset());
 
@@ -778,8 +778,8 @@ static void add_grace_note_ties_and_back_spanners(GraceNotesView original_grace_
 
         size_t notes = old_grace->notes().size();
         for (size_t i = 0; i < notes; ++i) {
-            Note *original_note = old_grace->notes().at(i);
-            Note *new_note = new_grace->notes().at(i);
+            Note *original_note = old_grace->notes()[i];
+            Note *new_note = new_grace->notes()[i];
 
             add_ties(original_note, new_note, tie_map, score);
             add_back_spanners(original_note, new_note, score);
@@ -833,7 +833,7 @@ static void transpose_harmony(Harmony *harmony, const Staff *src_staff, bool sco
     Transpose::do_undo_transpose_harmony(harmony, interval);
 }
 
-static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *oscore, const std::vector<staff_idx_t> &source_staves_indexes,
+static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *oscore, const loia::Vec<staff_idx_t> &source_staves_indexes,
                                   const TracksMap &track_list, TieMap &tie_map) {
     MeasureBase *nmb = nullptr;
 
@@ -931,7 +931,7 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
                 }
 
                 //There are probably more destination tracks for the same source
-                std::vector<track_idx_t> t = muse::values(track_list, src_track);
+                loia::Vec<track_idx_t> t = muse::values(track_list, src_track);
 
                 for (track_idx_t track : t) {
                     //Clone KeySig TimeSig and Clefs if voice 1 of source staff is not mapped to a track
@@ -984,7 +984,7 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
                                 add_grace_note_ties_and_back_spanners(och->grace_notes_before(), nch, tie_map, score);
                                 size_t n = och->notes().size();
                                 for (size_t i = 0; i < n; ++i) {
-                                    Note *on = och->notes().at(i);
+                                    Note *on = och->notes()[i];
                                     Note *nn = to_note(on->find_linked_in_staff(nch->staff()));
                                     if (!nn) {
                                         continue;
@@ -1101,7 +1101,7 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
     return nmb;
 }
 
-void Excerpt::clone_staves(Score *source_score, Score *dst_score, const std::vector<staff_idx_t> &source_staves_indexes,
+void Excerpt::clone_staves(Score *source_score, Score *dst_score, const loia::Vec<staff_idx_t> &source_staves_indexes,
                            const TracksMap &track_list) {
     MeasureBaseList *measures = dst_score->measures();
     TieMap tie_map;
@@ -1162,8 +1162,8 @@ void Excerpt::clone_staves(Score *source_score, Score *dst_score, const std::vec
                 muse::value(track_list, s->track2(), muse::nidx) == muse::nidx) {
                 continue;
             }
-            std::vector<track_idx_t> track1 = muse::values(track_list, s->track());
-            std::vector<track_idx_t> track2 = muse::values(track_list, s->track2());
+            loia::Vec<track_idx_t> track1 = muse::values(track_list, s->track());
+            loia::Vec<track_idx_t> track2 = muse::values(track_list, s->track2());
 
             if (track1.size() != track2.size()) {
                 continue;
@@ -1281,7 +1281,7 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
 
                     ncr->check_staff_move_validity();
                     // creating copy for iteration, cause seg->annotations() may change during loop
-                    const std::vector<EngravingItem *> iterable_annotations = seg->annotations();
+                    const loia::Vec<EngravingItem *> iterable_annotations = seg->annotations();
 
                     for (EngravingItem *e : iterable_annotations) {
                         if (!e) {
@@ -1338,7 +1338,7 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
                         add_grace_note_ties_and_back_spanners(och->grace_notes_before(), nch, tie_map, score);
                         size_t n = och->notes().size();
                         for (size_t i = 0; i < n; ++i) {
-                            Note *on = och->notes().at(i);
+                            Note *on = och->notes()[i];
                             Note *nn = to_note(on->find_linked_in_staff(dst_staff));
                             if (!nn) {
                                 continue;
@@ -1578,7 +1578,7 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
                 add_grace_note_ties_and_back_spanners(och->grace_notes_before(), nch, tie_map, score);
                 size_t n = och->notes().size();
                 for (size_t i = 0; i < n; ++i) {
-                    Note *on = och->notes().at(i);
+                    Note *on = och->notes()[i];
                     Note *nn = to_note(on->find_linked_in_staff(dst_staff));
                     if (!nn) {
                         continue;
@@ -1616,7 +1616,7 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
                 add_tremolo_two_chord(och, nch, prev_tremolo);
             }
         }
-        std::vector<Segment *> empty_segments;
+        loia::Vec<Segment *> empty_segments;
         for (Segment &seg : nm->segments()) {
             seg.check_empty();
             if (seg.empty()) {
@@ -1695,14 +1695,14 @@ void Excerpt::promote_gap_rests_to_real_rests(const Measure *measure, staff_idx_
     }
 }
 
-std::vector<Excerpt *> Excerpt::create_excerpts_from_parts(const std::vector<Part *> &parts, MasterScore *score) {
+loia::Vec<Excerpt *> Excerpt::create_excerpts_from_parts(const loia::Vec<Part *> &parts, MasterScore *score) {
     loia::Vec<String> all_excerpt_lower_names;
     all_excerpt_lower_names.reserve(score->excerpts().size() + parts.size());
     for (const Excerpt *e : score->excerpts()) {
         all_excerpt_lower_names.push_back(e->name().to_lower());
     }
 
-    std::vector<Excerpt *> result;
+    loia::Vec<Excerpt *> result;
     result.reserve(parts.size());
 
     for (Part *part : parts) {
@@ -1728,7 +1728,7 @@ std::vector<Excerpt *> Excerpt::create_excerpts_from_parts(const std::vector<Par
 
 void Excerpt::create_linked_tabs(MasterScore *score) {
     // store map of all initial spanners
-    loia::BTreeMap<staff_idx_t, std::vector<Spanner *>> spanners;
+    loia::BTreeMap<staff_idx_t, loia::Vec<Spanner *>> spanners;
     // for moving initial spanner to new index
     loia::HashMap<staff_idx_t, staff_idx_t> index_mapping;
     loia::FlatSet<staff_idx_t> staff_indexes_to_copy;
@@ -1768,14 +1768,13 @@ void Excerpt::create_linked_tabs(MasterScore *score) {
             Staff *dst_staff = part->staff(1);
             clone_staff(src_staff, dst_staff, false);
 
-            static const std::vector<StaffTypes> types{
-                StaffTypes::TAB_4SIMPLE, StaffTypes::TAB_5SIMPLE, StaffTypes::TAB_6SIMPLE,  StaffTypes::TAB_7SIMPLE,
-                StaffTypes::TAB_8SIMPLE, StaffTypes::TAB_9SIMPLE, StaffTypes::TAB_10SIMPLE,
-            };
+            static const loia::Vec<StaffTypes> types = loia::Vec<StaffTypes>::of(
+                StaffTypes::TAB_4SIMPLE, StaffTypes::TAB_5SIMPLE, StaffTypes::TAB_6SIMPLE, StaffTypes::TAB_7SIMPLE, StaffTypes::TAB_8SIMPLE,
+                StaffTypes::TAB_9SIMPLE, StaffTypes::TAB_10SIMPLE);
 
             size_t index = (lines >= 4 && lines <= 10) ? lines - 4 : 2;
 
-            dst_staff->set_staff_type(fr, *StaffType::preset(types.at(index)));
+            dst_staff->set_staff_type(fr, *StaffType::preset(types[index]));
             dst_staff->set_lines(fr, static_cast<int>(lines));
 
             staff_indexes_to_copy.insert(cur_staff_idx);

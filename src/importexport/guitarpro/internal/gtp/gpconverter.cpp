@@ -338,11 +338,11 @@ void GPConverter::fill_tuplet() {
     next_tuplet_info_.lowest_base = NextTupletInfo::initial_lowest_base;
 }
 
-void GPConverter::convert(const std::vector<loia::Box<GPMasterBar>> &master_bars) {
+void GPConverter::convert(const loia::Vec<loia::Box<GPMasterBar>> &master_bars) {
     for (uint32_t mi = 0; mi < master_bars.size(); ++mi) {
         Context ctx;
         ctx.master_bar_index = mi;
-        convert_master_bar(master_bars.at(mi).get(), ctx);
+        convert_master_bar(master_bars[mi].get(), ctx);
     }
 
     // glueing line segment elements separated with rests
@@ -376,7 +376,7 @@ void GPConverter::convert_master_bar(const GPMasterBar *m_b, Context ctx) {
 void GPConverter::fix_empty_measures() {
     // Get all ChordRest elems and sort them by staves
     // Also store root Segment ptr will need it later to delete some rest elems
-    loia::BTreeMap<track_idx_t, std::vector<loia::Pair<Segment *, EngravingItem *>>> elems;
+    loia::BTreeMap<track_idx_t, loia::Vec<loia::Pair<Segment *, EngravingItem *>>> elems;
 
     size_t ntracks = score_value->ntracks();
     SegmentType type = SegmentType::CHORD_REST;
@@ -409,15 +409,15 @@ void GPConverter::fix_empty_measures() {
                 continue;
             }
             for (size_t i = 1; i < seg_item_pairs.size(); ++i) {
-                Rest *rest = to_rest(seg_item_pairs.at(i).second);
+                Rest *rest = to_rest(seg_item_pairs[i].second);
                 if (Tuplet *tuplet = rest->tuplet()) {
                     tuplet->remove(rest);
                 }
 
-                seg_item_pairs.at(i).first->remove(rest);
+                seg_item_pairs[i].first->remove(rest);
             }
 
-            Rest *rest = to_rest(seg_item_pairs.at(0).second);
+            Rest *rest = to_rest(seg_item_pairs[0].second);
             rest->set_ticks(last_measure->ticks());
             rest->set_duration_type(DurationType::V_MEASURE);
             if (Tuplet *tuplet = rest->tuplet()) {
@@ -434,7 +434,7 @@ void GPConverter::fix_empty_measures() {
     }
 }
 
-void GPConverter::convert_bars(const std::vector<loia::Box<GPBar>> &bars, Context ctx) {
+void GPConverter::convert_bars(const loia::Vec<loia::Box<GPBar>> &bars, Context ctx) {
     ctx.cur_track = 0;
     for (const auto &bar : bars) {
         chord_exists_in_bar_ = false;
@@ -510,7 +510,7 @@ void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, int32_t 
     last_time_sig.denominator = sig.denominator;
 }
 
-void GPConverter::convert_voices(const std::vector<loia::Box<GPVoice>> &voices, Context ctx) {
+void GPConverter::convert_voices(const loia::Vec<loia::Box<GPVoice>> &voices, Context ctx) {
     if (voices.empty()) {
         ctx.cur_tick = score_value->last_measure()->tick();
         fill_uncompleted_measure(ctx);
@@ -536,7 +536,7 @@ void GPConverter::convert_voice(const GPVoice *voice, Context ctx) {
     convert_beats(voice->beats(), ctx);
 }
 
-void GPConverter::convert_beats(const std::vector<std::shared_ptr<GPBeat>> &beats, Context ctx) {
+void GPConverter::convert_beats(const loia::Vec<std::shared_ptr<GPBeat>> &beats, Context ctx) {
     ChordRestContainer grace_chords;
     for (const auto &beat : beats) {
         current_gp_beat_ = beat.get();
@@ -651,7 +651,7 @@ Fraction GPConverter::convert_beat(const GPBeat *beat, ChordRestContainer &grace
     return ctx.cur_tick;
 }
 
-void GPConverter::convert_notes(const std::vector<std::shared_ptr<GPNote>> &notes, ChordRest *cr) {
+void GPConverter::convert_notes(const loia::Vec<std::shared_ptr<GPNote>> &notes, ChordRest *cr) {
     for (const auto &note : notes) {
         convert_note(note.get(), cr);
     }
@@ -928,13 +928,13 @@ void GPConverter::add_key_sig(const GPMasterBar *m_b, Measure *measure) {
     auto get_num_sharps = [this](int key) {
         if (key > 0) {
             for (size_t i = 0; i < sharps_to_key_converter_.size(); ++i) {
-                if (sharps_to_key_converter_.at(i) == key) {
+                if (sharps_to_key_converter_[i] == key) {
                     return i;
                 }
             }
         } else {
             for (size_t i = 0; i < sharps_to_flat_keys_converter_.size(); ++i) {
-                if (sharps_to_flat_keys_converter_.at(i) == key) {
+                if (sharps_to_flat_keys_converter_[i] == key) {
                     return i;
                 }
             }
@@ -957,9 +957,9 @@ void GPConverter::add_key_sig(const GPMasterBar *m_b, Measure *measure) {
         }
         num_sharps = static_cast<int>(num_sharps) % 12;
         if (use_flats) {
-            key = sharps_to_flat_keys_converter_.at(num_sharps);
+            key = sharps_to_flat_keys_converter_[num_sharps];
         } else {
-            key = sharps_to_key_converter_.at(num_sharps);
+            key = sharps_to_key_converter_[num_sharps];
         }
 
         auto score_key_sig = convert_key_sig(static_cast<KS>(key));
@@ -981,8 +981,8 @@ void GPConverter::add_key_sig(const GPMasterBar *m_b, Measure *measure) {
 void GPConverter::set_up_gp_score(const GPScore *gpscore) {
     engraving_configuration()->set_guitar_pro_multivoice_enabled(gpscore->multi_voice());
 
-    std::vector<String> field_names = {gpscore->title(), gpscore->sub_title(), gpscore->artist(),
-                                       gpscore->album(), gpscore->composer(),  gpscore->poet()};
+    loia::Vec<String> field_names = loia::Vec<String>::of(gpscore->title(), gpscore->sub_title(), gpscore->artist(), gpscore->album(),
+                                                          gpscore->composer(), gpscore->poet());
 
     bool create_title_field =
         loia::any_of(field_names.begin(), field_names.end(), [](const String &field_name) { return !field_name.is_empty(); });
@@ -2138,8 +2138,8 @@ void GPConverter::add_tie(const GPNote *gpnote, Note *note, TieMap &ties) {
 
     auto end_tie = [this](Note *end_note, TieMap &ties, track_idx_t cur_track) {
         auto &ties_on_track = ties[cur_track];
-        for (auto it = ties_on_track.rbegin(); it != ties_on_track.rend(); it++) {
-            Tie *tie = *it;
+        for (loia::usize i = ties_on_track.size(); i-- > 0;) {
+            Tie *tie = ties_on_track[i];
             Note *start_note = tie->start_note();
             int start_pitch = start_note->pitch();
             if (original_pitches_.find(start_note) != original_pitches_.end()) {
@@ -2901,9 +2901,9 @@ void GPConverter::add_tuning() {
             }
 
             const StringData sd = string_datas.at(p->id().to_uint64());
-            std::vector<int> tuning(sd.strings());
+            loia::Vec<int> tuning(sd.strings());
             for (size_t i = 0; i < tuning.size(); ++i) {
-                tuning[i] = sd.string_list().at(i).pitch + p->instrument()->transpose().chromatic;
+                tuning[i] = sd.string_list()[i].pitch + p->instrument()->transpose().chromatic;
             }
 
             if (utils::is_standard_tuning(p->instrument()->channel(0)->program(), tuning)) {

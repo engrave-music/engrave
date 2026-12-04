@@ -22,9 +22,9 @@
 #pragma once
 
 #include <memory>
-#include <vector>
 
 #include <loia/algo.h>
+#include <loia/vec.h>
 
 #include "automationpoint.h"
 #include "global/flatmap.h"
@@ -42,19 +42,21 @@ struct TextArticulationEvent {
     layer_idx_t layer_idx = 0;
     Flags<FlagType> flags;
 
-    bool operator==(const TextArticulationEvent &e) const { return text == e.text && layer_idx == e.layer_idx && flags == e.flags; }
+    bool operator==(const TextArticulationEvent &e) const noexcept {
+        return text == e.text && layer_idx == e.layer_idx && flags == e.flags;
+    }
 };
 
-using TextArticulationEventList = std::vector<TextArticulationEvent>;
+using TextArticulationEventList = loia::Vec<TextArticulationEvent>;
 
 struct SoundPresetChangeEvent {
     String code;
     layer_idx_t layer_idx = 0;
 
-    bool operator==(const SoundPresetChangeEvent &e) const { return code == e.code && layer_idx == e.layer_idx; }
+    bool operator==(const SoundPresetChangeEvent &e) const noexcept { return code == e.code && layer_idx == e.layer_idx; }
 };
 
-using SoundPresetChangeEventList = std::vector<SoundPresetChangeEvent>;
+using SoundPresetChangeEventList = loia::Vec<SoundPresetChangeEvent>;
 
 struct SyllableEvent {
     enum FlagType : unsigned char {
@@ -67,10 +69,10 @@ struct SyllableEvent {
     layer_idx_t layer_idx = 0;
     Flags<FlagType> flags;
 
-    bool operator==(const SyllableEvent &e) const { return text == e.text && layer_idx == e.layer_idx && flags == e.flags; }
+    bool operator==(const SyllableEvent &e) const noexcept { return text == e.text && layer_idx == e.layer_idx && flags == e.flags; }
 };
 
-using SyllableEventList = std::vector<SyllableEvent>;
+using SyllableEventList = loia::Vec<SyllableEvent>;
 
 using DynamicAutomationMap = AutomationCurve<timestamp_t>;
 

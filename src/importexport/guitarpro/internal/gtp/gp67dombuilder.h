@@ -96,7 +96,7 @@ protected:
     GPBeat::Whammy read_whammy(pugi::xml_node elem) const;
     void read_harmonic(pugi::xml_node property_node, GPNote *note) const;
 
-    std::vector<GPMasterTracks::Automation> read_tempo_map(pugi::xml_node current_node);
+    loia::Vec<GPMasterTracks::Automation> read_tempo_map(pugi::xml_node current_node);
     GPTrack::RSE read_track_rse(pugi::xml_node track_child_node) const;
     GPMasterBar::KeySig read_key_sig(pugi::xml_node key_node) const;
     bool read_use_flats(pugi::xml_node key_node) const;
@@ -105,11 +105,11 @@ protected:
     void read_beat_properties(pugi::xml_node properties_node, GPBeat *beat) const;
     void read_diagram(pugi::xml_node items, GPTrack *track) const;
     void read_lyrics(pugi::xml_node items, GPTrack *track) const;
-    std::vector<GPMasterBar::Fermata> read_fermatas(pugi::xml_node fermatas_node) const;
-    std::vector<GPMasterBar::Direction> read_repeats_jumps(pugi::xml_node repeats_jumps_node) const;
+    loia::Vec<GPMasterBar::Fermata> read_fermatas(pugi::xml_node fermatas_node) const;
+    loia::Vec<GPMasterBar::Direction> read_repeats_jumps(pugi::xml_node repeats_jumps_node) const;
     loia::Pair<muse::String, muse::String> read_master_bar_section(pugi::xml_node section_node) const;
     GPMasterBar::Repeat read_repeat(pugi::xml_node repeat_node) const;
-    std::vector<int> read_ending(pugi::xml_node end_node) const;
+    loia::Vec<int> read_ending(pugi::xml_node end_node) const;
 
     loia::HashMap<int, std::shared_ptr<GPNote>> notes;
     loia::HashMap<int, std::shared_ptr<GPRhythm>> rhythms_value;

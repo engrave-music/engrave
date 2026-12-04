@@ -43,11 +43,9 @@ namespace mu::engraving {
 //   tempoStyle
 //---------------------------------------------------------
 
-static const ElementStyle tempo_style{
-    {Sid::TEMPO_SYSTEM_FLAG, Pid::SYSTEM_FLAG},
-    {Sid::TEMPO_PLACEMENT, Pid::PLACEMENT},
-    {Sid::TEMPO_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle tempo_style =
+    ElementStyle::of(StyledProperty{Sid::TEMPO_SYSTEM_FLAG, Pid::SYSTEM_FLAG}, StyledProperty{Sid::TEMPO_PLACEMENT, Pid::PLACEMENT},
+                     StyledProperty{Sid::TEMPO_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 //---------------------------------------------------------
 //   TempoText

@@ -30,7 +30,7 @@
 namespace mu::iex::guitarpro {
 struct BendDataContextSplitChord {
     loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<int, BendChordData>> bend_data_by_end_tick;
-    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<int, std::vector<mu::engraving::Fraction>>> bend_chord_durations;
+    loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<int, loia::Vec<mu::engraving::Fraction>>> bend_chord_durations;
     loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeSet<mu::engraving::Fraction>> reduntant_chord_ticks;
     loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeSet<mu::engraving::Fraction>> chord_ticks_for_tie_back;
 };

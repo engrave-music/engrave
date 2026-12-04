@@ -41,7 +41,7 @@ namespace mu::engraving {
 //   LyricsLine
 //---------------------------------------------------------
 
-static const ElementStyle lyrics_line_element_style{{Sid::LYRICS_DASH_LINE_THICKNESS, Pid::LINE_WIDTH}};
+static const ElementStyle lyrics_line_element_style = ElementStyle::of(StyledProperty{Sid::LYRICS_DASH_LINE_THICKNESS, Pid::LINE_WIDTH});
 
 LyricsLine::LyricsLine(DummyParentOr<EngravingItem> parent) : SLine(ElementType::LYRICSLINE, parent) {
     set_diagonal(false);
@@ -191,10 +191,8 @@ EngravingObject *LyricsLineSegment::property_delegate(Pid property_id) const {
 //   PartialLyricsLine
 //=========================================================
 
-static const ElementStyle partial_lyrics_line_element_style{
-    {Sid::LYRICS_DASH_LINE_THICKNESS, Pid::LINE_WIDTH},
-    {Sid::LYRICS_PLACEMENT, Pid::PLACEMENT},
-};
+static const ElementStyle partial_lyrics_line_element_style = ElementStyle::of(
+    StyledProperty{Sid::LYRICS_DASH_LINE_THICKNESS, Pid::LINE_WIDTH}, StyledProperty{Sid::LYRICS_PLACEMENT, Pid::PLACEMENT});
 
 PartialLyricsLine::PartialLyricsLine(DummyParentOr<EngravingItem> parent) : LyricsLine(ElementType::PARTIAL_LYRICSLINE, parent) {
     set_generated(false);
@@ -288,9 +286,8 @@ void PartialLyricsLine::do_compute_end_element() {
 //   PartialLyricsLineSegment
 //=========================================================
 
-static const ElementStyle partial_lyrics_line_segment_element_style{
-    {Sid::LYRICS_MIN_TOP_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle partial_lyrics_line_segment_element_style =
+    ElementStyle::of(StyledProperty{Sid::LYRICS_MIN_TOP_DISTANCE, Pid::MIN_DISTANCE});
 
 PartialLyricsLineSegment::PartialLyricsLineSegment(PartialLyricsLine *line)
     : LyricsLineSegment(ElementType::PARTIAL_LYRICSLINE_SEGMENT, line, ElementFlag::ON_STAFF) {
@@ -333,7 +330,7 @@ EngravingObject *PartialLyricsLineSegment::property_delegate(Pid pid) const {
 }
 
 Lyrics *PartialLyricsLine::find_lyrics_in_previous_repeat_seg() const {
-    const std::vector<Measure *> measures = find_previous_repeat_measures(find_start_measure());
+    const loia::Vec<Measure *> measures = find_previous_repeat_measures(find_start_measure());
 
     for (const Measure *measure : measures) {
         Lyrics *prev = Navigation::last_lyrics_in_measure(measure->last(SegmentType::CHORD_REST), staff_idx(), verse(), placement());

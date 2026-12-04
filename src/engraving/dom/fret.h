@@ -22,11 +22,10 @@
 
 #pragma once
 
-#include <vector>
-
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
+#include <loia/vec.h>
 
 #include "draw/types/font.h"
 #include "engravingitem.h"
@@ -92,8 +91,8 @@ struct FretItem {
         const char *name = nullptr;
     };
 
-    static const std::vector<FretItem::MarkerTypeNameItem> marker_type_name_map;
-    static const std::vector<FretItem::DotTypeNameItem> dot_type_name_map;
+    static const loia::Vec<FretItem::MarkerTypeNameItem> marker_type_name_map;
+    static const loia::Vec<FretItem::DotTypeNameItem> dot_type_name_map;
 
     static Char marker_to_char(FretMarkerType t);
     static String marker_type_to_name(FretMarkerType t);
@@ -105,7 +104,7 @@ struct FretItem {
 // The three main storage containers used by fret diagrams
 typedef muse::FlatMap<int, FretItem::Barre> BarreMap;
 typedef muse::FlatMap<int, FretItem::Marker> MarkerMap;
-typedef muse::FlatMap<int, std::vector<FretItem::Dot>> DotMap;
+typedef muse::FlatMap<int, loia::Vec<FretItem::Dot>> DotMap;
 
 struct DiagramInfo {
     String harmony_name;
@@ -137,8 +136,8 @@ public:
     Segment *segment() const;
 
     String pattern_from_diagram() const;
-    std::vector<String> harmonies_from_pattern(const String &pattern) const;
-    std::vector<DiagramInfo> patterns_from_harmony(const String &harmony_name);
+    loia::Vec<String> harmonies_from_pattern(const String &pattern) const;
+    loia::Vec<DiagramInfo> patterns_from_harmony(const String &harmony_name);
 
     void update_diagram(const String &harmony_name);
 
@@ -195,7 +194,7 @@ public:
 
     void set_harmony(String harmony_text);
 
-    std::vector<FretItem::Dot> dot(int s, int f = 0) const;
+    loia::Vec<FretItem::Dot> dot(int s, int f = 0) const;
     FretItem::Marker marker(int s) const;
     FretItem::Barre barre(int fret) const;
 
@@ -226,9 +225,9 @@ public:
 
     void set_show_fingering(bool v) { show_fingering_ = v; }
 
-    const std::vector<int> &fingering() const { return fingering_; }
+    const loia::Vec<int> &fingering() const { return fingering_; }
 
-    void set_fingering(std::vector<int> v);
+    void set_fingering(loia::Vec<int> v);
 
     static FretDiagram *make_from_harmony_or_fret_diagram(const EngravingItem *harmony_or_fret_diagram);
     static void clear_harmony_caches();
@@ -259,8 +258,8 @@ public:
         double dot_diameter = 0.0;
         double fret_num_padding = 0.0;
         double grid_height = 0.0;
-        std::vector<FingeringItem> fingering_items;
-        std::vector<PainterPath> slur_paths;
+        loia::Vec<FingeringItem> fingering_items;
+        loia::Vec<PainterPath> slur_paths;
         String fret_text = String();
     };
     DECLARE_LAYOUTDATA_METHODS(FretDiagram)
@@ -302,6 +301,6 @@ private:
     double user_mag_ = 1.0; // allowed 0.1 - 10.0
 
     bool show_fingering_ = false;
-    std::vector<int> fingering_ = std::vector<int>(strings_, 0);
+    loia::Vec<int> fingering_ = loia::Vec<int>::filled(strings_, 0);
 };
 } // namespace mu::engraving

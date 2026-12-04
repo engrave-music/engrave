@@ -22,9 +22,9 @@
 #pragma once
 
 #include <cstdint>
-#include <vector>
 
 #include <loia/btree.h>
+#include <loia/vec.h>
 
 #include "io/iodevice.h"
 
@@ -45,7 +45,11 @@ private:
 
 public:
     MidiTrack();
-    ~MidiTrack();
+    MidiTrack(const MidiTrack &) = default;
+    MidiTrack &operator=(const MidiTrack &) = default;
+    MidiTrack(MidiTrack &&) noexcept = default;
+    MidiTrack &operator=(MidiTrack &&) noexcept = default;
+    ~MidiTrack() noexcept;
 
     bool empty() const;
 
@@ -74,7 +78,7 @@ public:
 struct MidiFile {
 private:
     MidiIODevice *fp;
-    std::vector<MidiTrack> tracks_value;
+    loia::Vec<MidiTrack> tracks_value;
     int division_value;
     bool is_division_in_tps_value; ///< ticks per second, alternative - ticks per beat
     int format_value;
@@ -104,7 +108,7 @@ protected:
 
     // read
     void read(void *, size_t);
-    std::vector<unsigned char> read_payload(size_t length);
+    loia::Vec<unsigned char> read_payload(size_t length);
     int getvl();
     int read_short();
     uint32_t read_long();
@@ -118,9 +122,9 @@ public:
     bool read(MidiIODevice *);
     bool write(MidiIODevice *);
 
-    std::vector<MidiTrack> &tracks() { return tracks_value; }
+    loia::Vec<MidiTrack> &tracks() { return tracks_value; }
 
-    const std::vector<MidiTrack> &tracks() const { return tracks_value; }
+    const loia::Vec<MidiTrack> &tracks() const { return tracks_value; }
 
     int format() const { return format_value; }
 

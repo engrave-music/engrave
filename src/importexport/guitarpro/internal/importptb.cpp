@@ -490,9 +490,9 @@ void PowerTab::read_position(int staff, int voice, PtSection &sec) {
     //sec.getPosition(position).addComponent(beat);
 }
 
-std::vector<int> PowerTab::get_staff_map(PtSection &sec) {
-    std::vector<int> result;
-    std::vector<int> slash;
+loia::Vec<int> PowerTab::get_staff_map(PtSection &sec) {
+    loia::Vec<int> result;
+    loia::Vec<int> slash;
     if (!staff_inc && cur_track->guitar_ins.size()) {
         auto first = cur_track->guitar_ins.front();
         while (first.section == sec.number) {
@@ -583,7 +583,7 @@ void PowerTab::add_palm_mute(Chord *chord) {
     }
 }
 
-void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, std::vector<Note *> &tied_notes) {
+void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, loia::Vec<Note *> &tied_notes) {
     Tuplet *tuple = nullptr;
     int tuple_beat_counter{0};
     Fraction tick = measure->tick();
@@ -645,7 +645,7 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, std::
                     continue;
                 }
 
-                const std::vector<int> &track_strings = cur_track->infos[staff].strings;
+                const loia::Vec<int> &track_strings = cur_track->infos[staff].strings;
                 if (track_strings.empty()) {
                     LOGE() << "track has no strings, skipping note";
                     continue;
@@ -693,7 +693,7 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, std::
                 tied_notes[n.str] = note;
                 note->set_fret(n.value);
                 note->set_string(n.str);
-                int pitch = sd->string_list().at(k).pitch + n.value; //getPitch(n.str, n.value, 0);
+                int pitch = sd->string_list()[k].pitch + n.value; //getPitch(n.str, n.value, 0);
                 note->set_pitch(pitch);
                 note->set_tpc_from_pitch();
             }
@@ -795,9 +795,9 @@ void PowerTab::add_to_score(PtSection &sec) {
             }
             part->set_plain_long_name(staff_name);
 
-            std::vector<int> reverse_str;
-            for (auto it = info->strings.rbegin(); it != info->strings.rend(); ++it) {
-                reverse_str.push_back(*it);
+            loia::Vec<int> reverse_str;
+            for (loia::usize j = info->strings.size(); j-- > 0;) {
+                reverse_str.push_back(info->strings[j]);
             }
             StringData string_data(32, int(info->strings.size()), reverse_str.data());
             part->instrument()->set_string_data(string_data);
@@ -875,7 +875,7 @@ void PowerTab::add_to_score(PtSection &sec) {
         }
     }
 
-    std::vector<std::vector<Note *>> tied_notes(staves);
+    loia::Vec<loia::Vec<Note *>> tied_notes(staves);
     for (auto &nvec : tied_notes) {
         nvec.resize(10);
         memset(nvec.data(), 0, sizeof(Note *) * 10);
@@ -885,7 +885,6 @@ void PowerTab::add_to_score(PtSection &sec) {
         LOGE() << "Found more beat lists than staves, some beat lists will be skipped";
     }
 
-    //std::vector<tBeatList>
     while (true) {
         bool empty = true;
         while (int(sec.beats.size()) < staves) {
@@ -1149,7 +1148,7 @@ void PowerTab::read_data_instruments(PtTrack &info) {
 
 loia::String cr_ts(int strings, int tuning[]) {
     const static char *tune[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-    std::vector<int> pitch;
+    loia::Vec<int> pitch;
     for (int i = 0; i < strings; ++i) {
         pitch.push_back(tuning[i]);
     }
@@ -1230,7 +1229,7 @@ Err PowerTab::read() {
 
         staves = int(song.track1.infos.size());
 
-        std::vector<tBeatList> parts(staves);
+        loia::Vec<tBeatList> parts(staves);
         for (int i = staff_inc; i < staves; ++i) {
             for (auto &sec : song.track1.sections) {
                 while (int(sec.beats.size()) < staves) {

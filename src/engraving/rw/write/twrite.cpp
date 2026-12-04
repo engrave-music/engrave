@@ -701,7 +701,7 @@ void write_authored_segment_text(const EngravingItem *owner, const AuthoredOverr
                                                                                  TextStyleType::HAMMER_ON_PULL_OFF;
     xml.tag_property(Pid::TEXT_STYLE, PropertyValue::from_value(text_style_type), PropertyValue::from_value(TextStyleType::DEFAULT));
     write_authored_common(owner, key, xml, ctx);
-    std::vector<Pid> written;
+    loia::Vec<Pid> written;
     for (const auto &property : *text_style(text_style_type)) {
         if (common_authored_property(property.pid) || property.pid == Pid::TEXT_STYLE) continue;
         write_authored_property(owner, key, xml, ctx, property.pid);
@@ -824,7 +824,7 @@ void TWrite::write_property(const EngravingItem *item, XmlWriter &xml, Pid pid, 
 }
 
 void TWrite::write_page_locks(const Score *score, XmlWriter &xml) {
-    std::vector<const RangeLock *> locks = score->page_locks()->all_locks();
+    loia::Vec<const RangeLock *> locks = score->page_locks()->all_locks();
     if (locks.empty()) {
         return;
     }
@@ -837,7 +837,7 @@ void TWrite::write_page_locks(const Score *score, XmlWriter &xml) {
 }
 
 void TWrite::write_system_locks(const Score *score, XmlWriter &xml) {
-    std::vector<const RangeLock *> locks = score->system_locks()->all_locks();
+    loia::Vec<const RangeLock *> locks = score->system_locks()->all_locks();
     if (locks.empty()) {
         return;
     }
@@ -897,7 +897,7 @@ void TWrite::write_score_spanners(const Score *score, track_idx_t start_track, t
                                   Segment *end_segment, XmlWriter &xml, WriteContext &ctx) {
     IF_ASSERT_FAILED(ctx.clipboardmode()) { LOGD() << "Should only be used in clipboard mode"; }
 
-    std::vector<Spanner *> spanners_to_write;
+    loia::Vec<Spanner *> spanners_to_write;
     Fraction start_tick = start_segment->tick();
     Fraction end_tick = end_segment ? end_segment->tick() : score->end_tick();
     const SpannerMap::IntervalList &spanners = score->spanner_map().find_contained(start_tick.ticks(), end_tick.ticks());
@@ -1758,7 +1758,7 @@ void TWrite::write(const FretDiagram *item, XmlWriter &xml, WriteContext &ctx) {
     {
         for (int i = 0; i < item->strings(); ++i) {
             FretItem::Marker m = item->marker(i);
-            std::vector<FretItem::Dot> all_dots = item->dot(i);
+            loia::Vec<FretItem::Dot> all_dots = item->dot(i);
 
             bool dot_exists = false;
             for (auto const &d : all_dots) {
@@ -3693,7 +3693,7 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
         }
     }
 
-    std::vector<Segment *> segments;
+    loia::Vec<Segment *> segments;
     for (Segment *segment = sseg; segment && segment != eseg; segment = segment->next1()) {
         segments.push_back(segment);
     }
@@ -3701,8 +3701,8 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
     write_segments(xml, ctx, strack, etrack, segments, write_system_elements, force_time_sig);
 }
 
-void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strack, track_idx_t etrack,
-                            const std::vector<Segment *> &segments, bool write_system_elements, bool force_time_sig) {
+void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strack, track_idx_t etrack, const loia::Vec<Segment *> &segments,
+                            bool write_system_elements, bool force_time_sig) {
     if (segments.empty()) {
         return;
     }

@@ -40,7 +40,7 @@
 
 using namespace mu::engraving;
 
-void EditChord::add_chord_parentheses(Chord *chord, std::vector<Note *> notes, bool add_to_linked, bool generated) {
+void EditChord::add_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked, bool generated) {
     if (notes.empty()) {
         return;
     }
@@ -91,11 +91,11 @@ bool EditChord::toggle_articulation(Score *score, EngravingItem *el, Articulatio
     return true;
 }
 
-void EditChord::remove_chord_parentheses(Chord *chord, std::vector<Note *> notes, bool add_to_linked, bool generated) {
+void EditChord::remove_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked, bool generated) {
     if (notes.empty()) {
         return;
     }
-    loia::BTreeMap<const NoteParenthesisInfo *, std::vector<Note *>> notes_by_group;
+    loia::BTreeMap<const NoteParenthesisInfo *, loia::Vec<Note *>> notes_by_group;
 
     for (Note *n : notes) {
         const NoteParenthesisInfo *note_paren_info = chord->find_note_parenthesis_info(n);
@@ -106,8 +106,7 @@ void EditChord::remove_chord_parentheses(Chord *chord, std::vector<Note *> notes
         auto group_it = notes_by_group.find(note_paren_info);
 
         if (group_it == notes_by_group.end()) {
-            std::vector<Note *> note_vec{n};
-            notes_by_group.emplace(note_paren_info, std::move(note_vec));
+            notes_by_group.emplace(note_paren_info, loia::Vec<Note *>::of(n));
             continue;
         }
 
@@ -127,15 +126,15 @@ void EditChord::remove_chord_parentheses(Chord *chord, std::vector<Note *> notes
              note_iterator = std::next(note_iterator)) {
             Note *note = *note_iterator;
             const NoteParenthesisInfo *cur_paren_info = note->parenthesis_info();
-            const std::vector<Note *> notes_list = cur_paren_info->notes();
+            const loia::Vec<Note *> notes_list = cur_paren_info->notes();
             auto note_pos = std::find(notes_list.begin(), notes_list.end(), note);
 
             if (note_pos != notes_list.end() && std::next(note_pos) != notes_list.end() && note_pos != notes_list.begin()) {
-                std::vector<Note *> new_note_group(note_pos + 1, notes_list.end());
+                loia::Vec<Note *> new_note_group(note_pos + 1, notes_list.end());
 
                 for (Note *note_to_remove : new_note_group) {
                     if (cur_paren_info->notes().size() == 1) {
-                        undo_clear_parenthesis_group(chord, {note_to_remove}, cur_paren_info, add_to_linked);
+                        undo_clear_parenthesis_group(chord, loia::Vec<Note *>::of(note_to_remove), cur_paren_info, add_to_linked);
                     } else {
                         undo_remove_parentheses_from_note(chord, note_to_remove, cur_paren_info, add_to_linked);
                     }
@@ -144,7 +143,7 @@ void EditChord::remove_chord_parentheses(Chord *chord, std::vector<Note *> notes
                 undo_add_parentheses_to_notes(chord, new_note_group, add_to_linked, generated);
             }
             if (cur_paren_info->notes().size() == 1) {
-                undo_clear_parenthesis_group(chord, {note}, cur_paren_info, add_to_linked);
+                undo_clear_parenthesis_group(chord, loia::Vec<Note *>::of(note), cur_paren_info, add_to_linked);
             } else {
                 undo_remove_parentheses_from_note(chord, note, cur_paren_info, add_to_linked);
             }
@@ -152,7 +151,7 @@ void EditChord::remove_chord_parentheses(Chord *chord, std::vector<Note *> notes
     }
 }
 
-void EditChord::undo_add_parentheses_to_notes(Chord *chord, std::vector<Note *> notes, bool add_to_linked, bool generated) {
+void EditChord::undo_add_parentheses_to_notes(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked, bool generated) {
     if (!add_to_linked) {
         apply_add_note_parenthesis_info(chord, new NoteParenthesisInfo(notes, generated));
         return;
@@ -167,7 +166,7 @@ void EditChord::undo_add_parentheses_to_notes(Chord *chord, std::vector<Note *> 
         Chord *linked_chord = to_chord(linked_object);
         Staff *linked_staff = linked_chord->staff();
 
-        std::vector<Note *> linked_notes;
+        loia::Vec<Note *> linked_notes;
         linked_notes.reserve(notes.size());
         for (Note *note : notes) {
             Note *linked_note = to_note(note->find_linked_in_staff(linked_staff));
@@ -199,7 +198,7 @@ void EditChord::undo_remove_parentheses_from_note(Chord *chord, Note *note, cons
     }
 }
 
-void EditChord::undo_clear_parenthesis_group(Chord *chord, std::vector<Note *> notes, const NoteParenthesisInfo *group,
+void EditChord::undo_clear_parenthesis_group(Chord *chord, loia::Vec<Note *> notes, const NoteParenthesisInfo *group,
                                              bool remove_from_linked) {
     if (!remove_from_linked) {
         apply_remove_note_parenthesis_info(chord, const_cast<NoteParenthesisInfo *>(group));

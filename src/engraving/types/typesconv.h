@@ -35,11 +35,11 @@ namespace mu::engraving {
 struct TConv {
     TConv() = default;
 
-    static String to_xml(const std::vector<int> &v);
-    static std::vector<int> from_xml(const String &tag, const std::vector<int> &def);
+    static String to_xml(const loia::Vec<int> &v);
+    static loia::Vec<int> from_xml(const String &tag, const loia::Vec<int> &def);
 
-    static String to_xml(const std::vector<string_idx_t> &v);
-    static std::vector<string_idx_t> from_xml(const String &tag, const std::vector<string_idx_t> &def);
+    static String to_xml(const loia::Vec<string_idx_t> &v);
+    static loia::Vec<string_idx_t> from_xml(const String &tag, const loia::Vec<string_idx_t> &def);
 
     static loia::StrView to_xml(ElementType v);
     static ElementType from_xml(loia::StrView tag, ElementType def, bool silent = false);

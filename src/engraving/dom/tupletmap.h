@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <vector>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct Tuplet;
@@ -50,6 +50,6 @@ struct TupletMap {
     void add(Tuplet *input_o, Tuplet *input_n) { map_.emplace_back(input_o, input_n); }
 
 private:
-    std::vector<Tuplet2> map_;
+    loia::Vec<Tuplet2> map_;
 };
 } // namespace mu::engraving

@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include "global/types/string.h"
 
 namespace mu::engraving {
@@ -85,16 +87,16 @@ struct TieJumpPointList {
     void undo_add_tie_to_score(TieJumpPoint *jump_point);
     void undo_remove_tie_from_score(TieJumpPoint *jump_point);
 
-    std::vector<TieJumpPoint *>::iterator begin() { return jump_points_.begin(); }
+    loia::Vec<TieJumpPoint *>::iterator begin() { return jump_points_.begin(); }
 
-    std::vector<TieJumpPoint *>::const_iterator begin() const { return jump_points_.begin(); }
+    loia::Vec<TieJumpPoint *>::const_iterator begin() const { return jump_points_.begin(); }
 
-    std::vector<TieJumpPoint *>::iterator end() { return jump_points_.end(); }
+    loia::Vec<TieJumpPoint *>::iterator end() { return jump_points_.end(); }
 
-    std::vector<TieJumpPoint *>::const_iterator end() const { return jump_points_.end(); }
+    loia::Vec<TieJumpPoint *>::const_iterator end() const { return jump_points_.end(); }
 
 private:
-    std::vector<TieJumpPoint *> jump_points_;
+    loia::Vec<TieJumpPoint *> jump_points_;
     Note *note_ = nullptr;
 };
 } // namespace mu::engraving

@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <vector>
+#include <loia/vec.h>
 
 #include "global/types/string.h"
 #include "internal/midishared/generalmidi.h"
@@ -38,9 +38,9 @@ muse::String instrument_name(GM1Program, bool is_drum_track);
 muse::String ms_instr_name(int track_index);
 muse::String concatenate_with_comma(const muse::String &left, const muse::String &right);
 bool is_grand_staff(const MTrack &t1, const MTrack &t2);
-void set_grand_staff_program(std::vector<MTrack> &tracks);
-void find_instruments_for_all_tracks(const std::vector<MTrack> &tracks, bool force_reload = false);
-void create_instruments(engraving::Score *score, std::vector<MTrack> &tracks);
+void set_grand_staff_program(loia::Vec<MTrack> &tracks);
+void find_instruments_for_all_tracks(const loia::Vec<MTrack> &tracks, bool force_reload = false);
+void create_instruments(engraving::Score *score, loia::Vec<MTrack> &tracks);
 
 extern void instrument_templates_changed();
 } // namespace MidiInstr

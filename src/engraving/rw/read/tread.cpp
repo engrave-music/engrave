@@ -338,7 +338,7 @@ PropertyValue TRead::read_property_value(Pid id, XmlReader &e, ReadContext &ctx)
             return PropertyValue::from_value(g.nodes());
         }
         case PType::DURATION_TYPE_WITH_DOTS:
-        case PType::INT_VEC: return PropertyValue(TConv::from_xml(String(e.read_text()), std::vector<int>()));
+        case PType::INT_VEC: return PropertyValue(TConv::from_xml(String(e.read_text()), loia::Vec<int>()));
 
         case PType::PLAYTECH_TYPE: return PropertyValue(TConv::from_xml(e.read_ascii_text(), PlayingTechniqueType::NATURAL));
         case PType::TEMPOCHANGE_TYPE: return PropertyValue(TConv::from_xml(e.read_ascii_text(), GradualTempoChangeType::UNDEFINED));
@@ -1359,8 +1359,8 @@ void TRead::read(FiguredBassItem *i, XmlReader &e, ReadContext &ctx) {
 }
 
 void TRead::read(Excerpt *item, XmlReader &e, ReadContext &) {
-    const std::vector<Part *> &pl = item->master_score()->parts();
-    std::vector<Part *> parts;
+    const loia::Vec<Part *> &pl = item->master_score()->parts();
+    loia::Vec<Part *> parts;
     while (e.read_next_start_element()) {
         const loia::StrView tag = e.name();
         if (tag == "name" || tag == "title") {
@@ -1370,7 +1370,7 @@ void TRead::read(Excerpt *item, XmlReader &e, ReadContext &) {
             if (part_idx >= pl.size()) {
                 LOGD("Excerpt::read: bad part index");
             } else {
-                parts.push_back(pl.at(part_idx));
+                parts.push_back(pl[part_idx]);
             }
         }
     }
@@ -3421,10 +3421,10 @@ void TRead::read(Parenthesis *p, XmlReader &xml, ReadContext &ctx) {
         finish_child_read(*p, ctx);
         const AuthoredChildKey key{p->direction() == DirectionH::LEFT ? AuthoredChildRole::PAREN_LEFT : AuthoredChildRole::PAREN_RIGHT,
                                    context.ordinal, 0, context.subordinal};
-        std::vector<AuthoredOverrideEntry> entries;
+        loia::Vec<AuthoredOverrideEntry> entries;
         for (const auto &entry : table->entries)
             if (entry.child == pending) entries.push_back(entry);
-        std::erase_if(table->entries, [&](const auto &entry) { return entry.child == pending; });
+        table->entries.erase_if([&](const auto &entry) { return entry.child == pending; });
         for (auto &entry : entries) {
             entry.child = key;
             table->set(std::move(entry));
@@ -3796,7 +3796,7 @@ void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
     }
     Parenthesis *left_paren = nullptr;
     Parenthesis *right_paren = nullptr;
-    std::vector<Note *> notes;
+    loia::Vec<Note *> notes;
     while (e.read_next_start_element()) {
         const loia::StrView t(e.name());
 
@@ -3820,7 +3820,7 @@ void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
                         LOGE() << "Note index " << idx << " out of bounds " << ch->notes().size();
                         continue;
                     }
-                    Note *note = ch->notes().at(idx);
+                    Note *note = ch->notes()[idx];
                     notes.push_back(note);
                 } else if (!legacy_format && note_tag == "NoteEID") {
                     loia::StrView s = e.read_ascii_text();
@@ -4122,7 +4122,7 @@ bool TRead::read_properties(Staff *s, XmlReader &e, ReadContext &ctx) {
         EditStaffBrackets::set_bracket_type(ctx.score(), s->idx(), col, BracketType(e.int_attribute("type", -1)));
         EditStaffBrackets::set_bracket_span(ctx.score(), s->idx(), col, e.int_attribute("span", 0));
         EditStaffBrackets::set_bracket_visible(ctx.score(), s->idx(), col, static_cast<bool>(e.int_attribute("visible", 1)));
-        BracketItem *bi = ctx.score()->brackets(s->idx()).at(col);
+        BracketItem *bi = ctx.score()->brackets(s->idx())[col];
         if (color.is_valid()) {
             bi->set_color(color);
         }
@@ -4211,7 +4211,7 @@ static muse::String parse_legacy_html(const muse::String &in_html) {
     }
     const loia::StrView body = html.substr(*body_b, *body_e - *body_b);
 
-    std::vector<loia::StrView> blocks;
+    loia::Vec<loia::StrView> blocks;
     loia::usize p_e = 0;
     while (true) {
         const auto p_b = body.find("<p", p_e);
@@ -4462,7 +4462,7 @@ void TRead::read(StringTunings *s, XmlReader &xml, ReadContext &ctx) {
             read(&sd, xml);
             s->set_string_data(sd);
         } else if (tag == "visibleStrings") {
-            s->set_visible_strings(TConv::from_xml(xml.read_text(), std::vector<string_idx_t>()));
+            s->set_visible_strings(TConv::from_xml(xml.read_text(), loia::Vec<string_idx_t>()));
         } else if (!read_properties(static_cast<StaffTextBase *>(s), xml, ctx)) {
             xml.unknown();
         }
@@ -4843,7 +4843,7 @@ void TRead::read(Volta *v, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "endings") {
-            v->set_endings(TConv::from_xml(e.read_text(), std::vector<int>()));
+            v->set_endings(TConv::from_xml(e.read_text(), loia::Vec<int>()));
         } else if (ctx.is_legacy_format() && TRead::read_styled_property(v, tag, e, ctx)) {
         } else if (!read_properties(v, e, ctx)) {
             e.unknown();

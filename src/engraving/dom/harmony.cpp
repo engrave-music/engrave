@@ -179,7 +179,7 @@ String Harmony::harmony_name() const {
     }
 
     for (size_t i = 0; i < chords_.size(); i++) {
-        const HarmonyInfo *info = chords_.at(i);
+        const HarmonyInfo *info = chords_[i];
         HChord hc = info->descr() ? info->descr()->chord : HChord();
         String s, r, e, b;
 
@@ -283,14 +283,11 @@ bool Harmony::is_in_fret_box() const {
 //   chordSymbolStyle
 //---------------------------------------------------------
 
-const ElementStyle chord_symbol_style{
-    {Sid::HARMONY_PLACEMENT, Pid::PLACEMENT},
-    {Sid::MIN_HARMONY_DISTANCE, Pid::MIN_DISTANCE},
-    {Sid::CHORD_BASS_NOTE_SCALE, Pid::HARMONY_BASS_SCALE},
-    {Sid::HARMONY_VOICE_LITERAL, Pid::HARMONY_VOICE_LITERAL},
-    {Sid::HARMONY_VOICING, Pid::HARMONY_VOICING},
-    {Sid::HARMONY_DURATION, Pid::HARMONY_DURATION},
-};
+const ElementStyle chord_symbol_style = ElementStyle::of(
+    StyledProperty{Sid::HARMONY_PLACEMENT, Pid::PLACEMENT}, StyledProperty{Sid::MIN_HARMONY_DISTANCE, Pid::MIN_DISTANCE},
+    StyledProperty{Sid::CHORD_BASS_NOTE_SCALE, Pid::HARMONY_BASS_SCALE},
+    StyledProperty{Sid::HARMONY_VOICE_LITERAL, Pid::HARMONY_VOICE_LITERAL}, StyledProperty{Sid::HARMONY_VOICING, Pid::HARMONY_VOICING},
+    StyledProperty{Sid::HARMONY_DURATION, Pid::HARMONY_DURATION});
 
 //---------------------------------------------------------
 //   Harmony
@@ -348,7 +345,7 @@ void HarmonyRenderItems::append(HarmonyRenderItems &&source) {
     items_.reserve(items_.size() + source.items_.size());
     view_.reserve(view_.size() + source.view_.size());
     for (auto &item : source.items_) items_.push_back(std::move(item));
-    view_.insert(view_.end(), source.view_.begin(), source.view_.end());
+    view_.append_range(source.view_.as_span());
     source.clear();
 }
 
@@ -450,7 +447,7 @@ bool Harmony::has_modifiers() const {
 //    return true if chord is recognized
 //---------------------------------------------------------
 
-const std::vector<const ChordDescription *> Harmony::parse_harmony(const String &ss, bool syntax_only) {
+const loia::Vec<const ChordDescription *> Harmony::parse_harmony(const String &ss, bool syntax_only) {
     // pre-process for parentheses
     String s = ss;
     if (s.starts_with('(')) {
@@ -470,7 +467,7 @@ const std::vector<const ChordDescription *> Harmony::parse_harmony(const String 
     muse::delete_all(chords_);
     chords_.clear();
 
-    std::vector<const ChordDescription *> descriptions;
+    loia::Vec<const ChordDescription *> descriptions;
     if (s.is_empty()) {
         return descriptions;
     }
@@ -662,10 +659,10 @@ bool Harmony::is_playable() const { return !is_in_fret_box(); }
 void Harmony::set_harmony(const String &s) {
     realized_harmony_.set_dirty(true);
 
-    std::vector<const ChordDescription *> descriptions = parse_harmony(s);
+    loia::Vec<const ChordDescription *> descriptions = parse_harmony(s);
     for (size_t i = 0; i < chords_.size(); i++) {
-        HarmonyInfo *info = chords_.at(i);
-        const ChordDescription *cd = i < descriptions.size() ? descriptions.at(i) : nullptr;
+        HarmonyInfo *info = chords_[i];
+        const ChordDescription *cd = i < descriptions.size() ? descriptions[i] : nullptr;
 
         if (!cd && info->get_parsed_chord()->parseable()) {
             // our first time encountering this chord
@@ -804,7 +801,7 @@ Fraction Harmony::ticks_till_next(int utick, bool stop_at_measure_end) const {
 
     const RepeatList &repeats = score()->repeat_list();
     auto rs_it = repeats.find_repeat_segment_from_u_tick(utick);
-    if (rs_it == repeats.cend()) {
+    if (rs_it == repeats.end()) {
         return duration;
     }
 
@@ -984,7 +981,7 @@ void Harmony::add_degree(const HDegree &d) { degree_list_.push_back(d); }
 //   degreeList
 //---------------------------------------------------------
 
-const std::vector<HDegree> &Harmony::degree_list() const { return degree_list_; }
+const loia::Vec<HDegree> &Harmony::degree_list() const { return degree_list_; }
 
 //---------------------------------------------------------
 //   setHarmonyType

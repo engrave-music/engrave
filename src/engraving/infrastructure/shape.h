@@ -27,6 +27,7 @@
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/vec.h>
 
 #include "draw/types/geometry.h"
 #include "draw/types/transform.h"
@@ -81,7 +82,7 @@ struct Shape {
 
     Shape(const RectF &r, const EngravingItem *p = nullptr, Type t = Type::FIXED) : type_(t) { set_b_box(r, p); }
 
-    Shape(const std::vector<RectF> &rects, const EngravingItem *p = nullptr);
+    Shape(const loia::Vec<RectF> &rects, const EngravingItem *p = nullptr);
 
     Type type() const { return type_; }
 
@@ -131,18 +132,16 @@ struct Shape {
 
     template <typename Predicate>
     inline bool remove_if(Predicate p) {
-        size_t orig_size = elements_.size();
-        elements_.erase(std::remove_if(elements_.begin(), elements_.end(), p), elements_.end());
-        return orig_size != elements_.size();
+        return elements_.erase_if(p) > 0;
     }
 
     // ---
 
-    const std::vector<ShapeElement> &elements() const { return elements_; }
+    const loia::Vec<ShapeElement> &elements() const { return elements_; }
 
-    std::vector<ShapeElement> &elements() { return elements_; }
+    loia::Vec<ShapeElement> &elements() { return elements_; }
 
-    std::vector<RectF> to_rects() const;
+    loia::Vec<RectF> to_rects() const;
 
     loia::Optional<ShapeElement> find_if(loia::FnRef<bool(const ShapeElement &)> func) const;
     loia::Optional<ShapeElement> find_first(ElementType type) const;
@@ -192,7 +191,7 @@ struct Shape {
 private:
 
     Type type_ = Type::FIXED;
-    std::vector<ShapeElement> elements_;
+    loia::Vec<ShapeElement> elements_;
 };
 
 void dump(const ShapeElement &sh, loia::String &out);

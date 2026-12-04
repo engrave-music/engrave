@@ -21,6 +21,8 @@
  */
 #include "tremololayout.h"
 
+#include <loia/vec.h>
+
 #include "beamtremololayout.h"
 #include "chordlayout.h"
 #include "dom/chord.h"
@@ -165,9 +167,9 @@ void TremoloLayout::calc_is_up(TremoloTwoChord *item) {
                                                                      item->chord2()->tick() - item->chord1()->tick());
     if (item->chord1()->stem_direction() == DirectionV::AUTO && item->chord2()->stem_direction() == DirectionV::AUTO &&
         item->chord1()->staff_move() == item->chord2()->staff_move() && !has_voices) {
-        std::vector<int> chord1_distances = item->chord1()->note_distances();
-        std::vector<int> chord2_distances = item->chord2()->note_distances();
-        std::vector<int> note_distances;
+        loia::Vec<int> chord1_distances = item->chord1()->note_distances();
+        loia::Vec<int> chord2_distances = item->chord2()->note_distances();
+        loia::Vec<int> note_distances;
         note_distances.reserve(chord1_distances.size() + chord2_distances.size());
         for (int distance : chord1_distances) {
             note_distances.push_back(distance);
@@ -251,8 +253,8 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
         return;
     }
     ldata->set_pos_y(0.);
-    std::vector<ChordRest *> chord_rests{item->chord1(), item->chord2()};
-    std::vector<BeamBase::NotePosition> notes;
+    loia::Vec<ChordRest *> chord_rests = loia::Vec<ChordRest *>::of(item->chord1(), item->chord2());
+    loia::Vec<BeamBase::NotePosition> notes;
     double mag = 0.0;
 
     notes.clear();

@@ -27,6 +27,7 @@
 #include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "engraving/automation/automationtypes.h"
@@ -107,8 +108,8 @@ private:
                                     const track_idx_t track_to);
     void handle_segment_elements(const RepeatSegment *repeat, const Segment *segment, const int segment_position_tick,
                                  const track_idx_t track_from, const track_idx_t track_to,
-                                 std::vector<const MeasureRepeat *> &found_measure_repeats);
-    void handle_measure_repeats(const std::vector<const MeasureRepeat *> &measure_repeats, const int tick_position_offset);
+                                 loia::Vec<const MeasureRepeat *> &found_measure_repeats);
+    void handle_measure_repeats(const loia::Vec<const MeasureRepeat *> &measure_repeats, const int tick_position_offset);
 
     const AutomationCurve *dynamics_curve(const track_idx_t track_idx) const;
 

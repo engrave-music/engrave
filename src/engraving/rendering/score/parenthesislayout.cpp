@@ -22,6 +22,8 @@
 
 #include "parenthesislayout.h"
 
+#include <loia/vec.h>
+
 #include "dom/chord.h"
 #include "dom/harmony.h"
 #include "dom/ledgerline.h"
@@ -387,7 +389,7 @@ void ParenthesisLayout::set_chord_values(Parenthesis *item, Parenthesis::LayoutD
         return;
     }
 
-    const std::vector<Note *> &notes = paren_info->info.notes();
+    const loia::Vec<Note *> &notes = paren_info->info.notes();
 
     assert(!notes.empty());
 

@@ -43,9 +43,9 @@ double SystemHeaderLayout::layout_brackets(System *system, LayoutContext &ctx) {
     size_t nstaves = system->staves().size();
     size_t columns = system->get_brackets_columns_count();
 
-    std::vector<double> bracket_width(columns, 0.0);
+    loia::Vec<double> bracket_width = loia::Vec<double>::filled(columns, 0.0);
 
-    std::vector<Bracket *> bl;
+    loia::Vec<Bracket *> bl;
     bl.swap(system->brackets());
 
     for (size_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
@@ -82,7 +82,7 @@ double SystemHeaderLayout::layout_brackets(System *system, LayoutContext &ctx) {
 }
 
 Bracket *SystemHeaderLayout::create_bracket(System *system, LayoutContext &ctx, BracketItem *bi, size_t column, staff_idx_t staff_idx,
-                                            std::vector<Bracket *> &bl, Measure *measure) {
+                                            loia::Vec<Bracket *> &bl, Measure *measure) {
     if (!measure) {
         return nullptr;
     }
@@ -161,7 +161,7 @@ void SystemHeaderLayout::add_brackets(System *system, Measure *measure, LayoutCo
 
     size_t columns = system->get_brackets_columns_count();
 
-    std::vector<Bracket *> bl;
+    loia::Vec<Bracket *> bl;
     bl.swap(system->brackets());
 
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
@@ -201,7 +201,7 @@ double SystemHeaderLayout::total_bracket_offset(LayoutContext &ctx) {
     }
 
     size_t nstaves = ctx.dom().nstaves();
-    std::vector<double> bracket_width(nstaves, 0.0);
+    loia::Vec<double> bracket_width = loia::Vec<double>::filled(nstaves, 0.0);
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         for (BracketItem *bi : ctx.dom().brackets(staff_idx)) {
             if (bi->bracket_type() == BracketType::NO_BRACKET || !bi->visible() || bi->bracket_type() == BracketType::GROUP) {
@@ -255,7 +255,7 @@ double SystemHeaderLayout::total_bracket_offset(LayoutContext &ctx) {
 }
 
 void SystemHeaderLayout::set_brackets_x_position(System *system, double x_position) {
-    std::vector<Bracket *> brackets = system->brackets();
+    loia::Vec<Bracket *> brackets = system->brackets();
     for (Bracket *b1 : brackets) {
         BracketType bracket_type = b1->bracket_type();
         // For brackets that are drawn, we must correct for half line width
@@ -286,11 +286,11 @@ void SystemHeaderLayout::layout_brackets_vertical(System *system, LayoutContext 
         double sy = 0; // assume bracket not visible
         double ey = 0;
         // if start staff not visible, try next staff
-        while (staff_idx1 <= staff_idx2 && !system->staves().at(staff_idx1)->show()) {
+        while (staff_idx1 <= staff_idx2 && !system->staves()[staff_idx1]->show()) {
             ++staff_idx1;
         }
         // if end staff not visible, try prev staff
-        while (staff_idx1 <= staff_idx2 && !system->staves().at(staff_idx2)->show()) {
+        while (staff_idx1 <= staff_idx2 && !system->staves()[staff_idx2]->show()) {
             --staff_idx2;
         }
         // if the score doesn't have "alwaysShowBracketsWhenEmptyStavesAreHidden" as true,
@@ -302,8 +302,8 @@ void SystemHeaderLayout::layout_brackets_vertical(System *system, LayoutContext 
                               (staff_idx1 <= staff_idx2) :
                               (staff_idx1 < staff_idx2) || (b->span() == 1 && staff_idx1 == staff_idx2);
         if (not_hidden) { // set vert. pos. and height to visible spanned staves
-            sy = system->staves().at(staff_idx1)->bbox().top();
-            ey = system->staves().at(staff_idx2)->bbox().bottom();
+            sy = system->staves()[staff_idx1]->bbox().top();
+            ey = system->staves()[staff_idx2]->bbox().bottom();
         }
 
         Bracket::LayoutData *bldata = b->mutldata();
@@ -354,7 +354,7 @@ void SystemHeaderLayout::compute_group_brackets_widths(System *system, LayoutCon
     System::LayoutData *ldata = system->mutldata();
     ldata->clear_group_brackets_width();
 
-    std::vector<Bracket *> group_brackets;
+    loia::Vec<Bracket *> group_brackets;
     for (Bracket *bracket : system->brackets()) {
         if (bracket->bracket_type() == BracketType::GROUP) {
             group_brackets.push_back(bracket);
@@ -384,7 +384,7 @@ void SystemHeaderLayout::compute_group_brackets_widths(System *system, LayoutCon
             continue;
         }
 
-        std::vector<Bracket *> stack;
+        loia::Vec<Bracket *> stack;
         double bracket_width = 0.0;
         compute_stacked_brackets_width(first_bracket_on_this_staff, group_brackets, bracket_width, stack);
         if (hang_into_margin) {
@@ -405,8 +405,8 @@ void SystemHeaderLayout::compute_group_brackets_widths(System *system, LayoutCon
     }
 }
 
-void SystemHeaderLayout::compute_stacked_brackets_width(Bracket *first, const std::vector<Bracket *> &all_group_brackets_ordered_by_column,
-                                                        double &width, std::vector<Bracket *> &stack) {
+void SystemHeaderLayout::compute_stacked_brackets_width(Bracket *first, const loia::Vec<Bracket *> &all_group_brackets_ordered_by_column,
+                                                        double &width, loia::Vec<Bracket *> &stack) {
     stack.push_back(first);
 
     width += first->ldata()->bbox().width();
@@ -445,9 +445,9 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
     loia::HashSet<Part *> parts_with_individual_staff_names;
     loia::HashSet<Part *> parts_with_group_names;
 
-    std::vector<InstrumentName *> group_names;
-    std::vector<InstrumentName *> instrument_names;
-    std::vector<InstrumentName *> shared_stave_names;
+    loia::Vec<InstrumentName *> group_names;
+    loia::Vec<InstrumentName *> instrument_names;
+    loia::Vec<InstrumentName *> shared_stave_names;
 
     for (staff_idx_t staff_idx = 0; staff_idx < system->staves().size(); ++staff_idx) {
         const SysStaff *sys_staff = system->staff(staff_idx);
@@ -631,7 +631,7 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
         const RectF &bbox = t->ldata()->bbox();
         double y_center = 0.5 * (bbox.bottom() + bbox.top());
 
-        std::vector<staff_idx_t> visible_staves_of_part = system->visible_staves_of_part(p);
+        loia::Vec<staff_idx_t> visible_staves_of_part = system->visible_staves_of_part(p);
         size_t visible_staves_count = visible_staves_of_part.size();
         DO_ASSERT(visible_staves_count > 0);
 
@@ -690,7 +690,7 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
         const RectF &bbox = group_name->ldata()->bbox();
         double y_center = 0.5 * (bbox.bottom() + bbox.top());
 
-        std::vector<Part *> visible_parts = system->visible_parts_of_group(idx, group_name->ldata()->end_idx_of_group());
+        loia::Vec<Part *> visible_parts = system->visible_parts_of_group(idx, group_name->ldata()->end_idx_of_group());
         size_t visible_parts_count = visible_parts.size();
         DO_ASSERT(visible_parts_count > 0);
 
@@ -717,7 +717,7 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
 
         Part *mid_part = visible_parts[visible_parts_count / 2];
         InstrumentName *instr_name = system->staff(*mid_part->stave_idx_list().begin())->name(InstrumentNameRole::PART);
-        std::vector<staff_idx_t> visible_staves = system->visible_staves_of_part(mid_part);
+        loia::Vec<staff_idx_t> visible_staves = system->visible_staves_of_part(mid_part);
         size_t visible_staves_count = visible_staves.size();
 
         if (visible_staves_count % 2) {
@@ -862,7 +862,7 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
 
         if (name->instrument_name_role() == InstrumentNameRole::PART) {
             const Part *p = system->score()->staff(staff_idx)->part();
-            std::vector<staff_idx_t> visible_staves_for_part = system->visible_staves_of_part(p);
+            loia::Vec<staff_idx_t> visible_staves_for_part = system->visible_staves_of_part(p);
             size_t visible_stave_count = visible_staves_for_part.size();
             if (visible_stave_count % 2 == 0) {
                 name->mutldata()->set_pos_x(total_names_width - bbox.right());
@@ -880,7 +880,7 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
             return;
         }
 
-        std::vector<Part *> visible_parts_of_group = system->visible_parts_of_group(staff_idx, name->ldata()->end_idx_of_group());
+        loia::Vec<Part *> visible_parts_of_group = system->visible_parts_of_group(staff_idx, name->ldata()->end_idx_of_group());
         size_t visible_parts_count = visible_parts_of_group.size();
         if (visible_parts_count % 2 == 0) {
             name->mutldata()->set_pos_x(total_names_width - bbox.right());
@@ -894,7 +894,7 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
             return;
         }
 
-        std::vector<staff_idx_t> visible_staves_of_part = system->visible_staves_of_part(center_part);
+        loia::Vec<staff_idx_t> visible_staves_of_part = system->visible_staves_of_part(center_part);
         size_t visible_staves_count = visible_staves_of_part.size();
         if (visible_staves_count % 2 == 0) {
             name->mutldata()->set_pos_x(total_names_width - bbox.right());
@@ -934,7 +934,7 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
 }
 
 void SystemHeaderLayout::set_group_brackets_horizontal_pos(System *system) {
-    std::vector<Bracket *> group_brackets;
+    loia::Vec<Bracket *> group_brackets;
     for (Bracket *b : system->brackets()) {
         if (b->bracket_type() == BracketType::GROUP) {
             group_brackets.push_back(b);
@@ -1107,7 +1107,7 @@ String SystemHeaderLayout::formatted_group_name(System *system, Part *part, cons
 }
 
 String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_idx, const SharedTrackMap &track_map,
-                                                        const std::vector<Part *> &origin_parts) {
+                                                        const loia::Vec<Part *> &origin_parts) {
     if (origin_parts.empty()) {
         return String();
     }
@@ -1122,8 +1122,8 @@ String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_idx, c
     int hyphen_limit =
         style.style_b(Sid::INSTRUMENT_NUMERALS_HYPHEN_ENABLE) ? style.style_i(Sid::INSTRUMENT_NUMERALS_HYPHEN_THRESHOLD) : INT_MAX;
 
-    std::vector<const Instrument *> instruments_mapped_to_first_voice;
-    std::vector<const Instrument *> instruments_mapped_to_second_voice;
+    loia::Vec<const Instrument *> instruments_mapped_to_first_voice;
+    loia::Vec<const Instrument *> instruments_mapped_to_second_voice;
     for (auto [origin_track, shared_track] : track_map) {
         if (track2staff(shared_track) == staff_idx) {
             if (track2voice(shared_track) == 0) {
@@ -1153,8 +1153,7 @@ String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_idx, c
 
     if (actual_orientation == SharedLabelOrientation::HORIZONTAL || actual_orientation == SharedLabelOrientation::VERTICAL) {
         // Put all instruments in single vector
-        instruments_mapped_to_first_voice.insert(instruments_mapped_to_first_voice.end(), instruments_mapped_to_second_voice.begin(),
-                                                 instruments_mapped_to_second_voice.end());
+        instruments_mapped_to_first_voice.append_range(instruments_mapped_to_second_voice.as_span());
         std::sort(instruments_mapped_to_first_voice.begin(), instruments_mapped_to_first_voice.end(),
                   [](const Instrument *a, const Instrument *b) { return a->number() < b->number(); });
 
@@ -1181,7 +1180,7 @@ String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_idx, c
     return result;
 }
 
-String SystemHeaderLayout::format_vertical_shared_label(const std::vector<const Instrument *> &instruments, bool trailing_dot_single) {
+String SystemHeaderLayout::format_vertical_shared_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single) {
     String result;
 
     for (const Instrument *instr : instruments) {
@@ -1199,7 +1198,7 @@ String SystemHeaderLayout::format_vertical_shared_label(const std::vector<const 
     return result;
 }
 
-String SystemHeaderLayout::format_shared_voice_label(const std::vector<const Instrument *> &instruments, bool trailing_dot_single,
+String SystemHeaderLayout::format_shared_voice_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single,
                                                      bool trailing_dot_multiple, int hyphen_limit) {
     String result;
 
@@ -1278,7 +1277,7 @@ InstrumentLabelVisibility SystemHeaderLayout::resolve_instrument_label_visibilit
     }
 
     if (ctx.conf().style_b(Sid::HIDE_INSTRUMENT_NAME_IF_ONE_INSTRUMENT) && ctx.dom().visible_part_count() <= 1) {
-        std::vector<Part *> visible_parts = ctx.dom().visible_parts();
+        loia::Vec<Part *> visible_parts = ctx.dom().visible_parts();
         if (visible_parts.size() == 0) {
             return InstrumentLabelVisibility::HIDE;
         }
@@ -1387,7 +1386,7 @@ void SystemHeaderLayout::set_shared_part_names(SharedPart *shared_part, staff_id
     bool use_group = use_group_names(instr->group(), ctx) && shared_part->is_same_instruments_at_tick(tick);
 
     const SharedTrackMap &track_map = shared_part->track_map_at_tick(tick);
-    const std::vector<Part *> origin_parts = shared_part->origin_parts();
+    const loia::Vec<Part *> origin_parts = shared_part->origin_parts();
 
     // If using group names, assign normal PART name (one name covers all shared staves). Obtains the style
     //
@@ -1458,7 +1457,7 @@ void SystemHeaderLayout::update_group_names(System *system, LayoutContext &ctx, 
         InstrumentNameType type = resolve_instrument_name_type(visibility);
         bool hide = visibility == InstrumentLabelVisibility::HIDE;
 
-        std::vector<Part *> parts_in_this_group;
+        loia::Vec<Part *> parts_in_this_group;
 
         staff_idx_t end_of_group = start_of_group;
         while (end_of_group < system->staves().size()) {

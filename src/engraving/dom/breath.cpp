@@ -33,12 +33,12 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-const std::vector<BreathType> Breath::breath_list{
-    {SymId::BREATH_MARK_COMMA, false, 0.0},    {SymId::BREATH_MARK_TICK, false, 0.0}, {SymId::BREATH_MARK_SALZEDO, false, 0.0},
-    {SymId::BREATH_MARK_UPBOW, false, 0.0},    {SymId::CAESURA_CURVED, true, 2.0},    {SymId::CAESURA, true, 2.0},
-    {SymId::CAESURA_SHORT, true, 2.0},         {SymId::CAESURA_THICK, true, 2.0},     {SymId::CHANT_CAESURA, true, 2.0},
-    {SymId::CAESURA_SINGLE_STROKE, true, 2.0},
-};
+const loia::Vec<BreathType> Breath::breath_list =
+    loia::Vec<BreathType>::of(BreathType{SymId::BREATH_MARK_COMMA, false, 0.0}, BreathType{SymId::BREATH_MARK_TICK, false, 0.0},
+                              BreathType{SymId::BREATH_MARK_SALZEDO, false, 0.0}, BreathType{SymId::BREATH_MARK_UPBOW, false, 0.0},
+                              BreathType{SymId::CAESURA_CURVED, true, 2.0}, BreathType{SymId::CAESURA, true, 2.0},
+                              BreathType{SymId::CAESURA_SHORT, true, 2.0}, BreathType{SymId::CAESURA_THICK, true, 2.0},
+                              BreathType{SymId::CHANT_CAESURA, true, 2.0}, BreathType{SymId::CAESURA_SINGLE_STROKE, true, 2.0});
 
 Breath::Breath(DummyParentOr<Segment> parent) : EngravingItem(ElementType::BREATH, parent, ElementFlag::ON_STAFF) {
     sym_id_ = SymId::BREATH_MARK_COMMA;

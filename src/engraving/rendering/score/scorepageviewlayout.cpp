@@ -21,6 +21,8 @@
  */
 #include "scorepageviewlayout.h"
 
+#include <loia/vec.h>
+
 #include "containers.h"
 #include "dom/layoutbreak.h"
 #include "dom/page.h"
@@ -92,7 +94,7 @@ void ScorePageViewLayout::init_layout_context(const Score *score, LayoutContext 
         if (system_index == 0) {
             next_measure = ctx.conf().is_show_v_box() ? score->first() : score->first_measure();
         } else {
-            System *prev_system = score->systems().at(system_index - 1);
+            System *prev_system = score->systems()[system_index - 1];
             next_measure = prev_system->measures().back()->next();
         }
         state.set_next_measure(next_measure);
@@ -149,7 +151,7 @@ void ScorePageViewLayout::layout_page_view(Score *score, LayoutContext &ctx, con
     // them back, so that the next layout collects, reuses or deletes them again.
     struct ReturnsReusableSystems {
         Score *score;
-        std::vector<System *> &reusable;
+        loia::Vec<System *> &reusable;
 
         ~ReturnsReusableSystems() {
             if (reusable.empty()) {
@@ -158,7 +160,7 @@ void ScorePageViewLayout::layout_page_view(Score *score, LayoutContext &ctx, con
             // This runs while unwinding, where a throw would terminate the process:
             // if growing the score's list cannot allocate, leave them leaked instead.
             try {
-                score->systems().insert(score->systems().end(), reusable.begin(), reusable.end());
+                score->systems().append_range(reusable.as_span());
                 reusable.clear();
             } catch (...) {}
         }
@@ -233,7 +235,7 @@ void ScorePageViewLayout::layout_finished(Score *score, LayoutContext &ctx) {
         }
     }
 
-    score->systems().insert(score->systems().end(), state.system_list().begin(), state.system_list().end());
+    score->systems().append_range(state.system_list().as_span());
     // The reusable systems now belong to the score again; anything left in the list
     // would make layoutPageView's guard insert them a second time.
     state.system_list().clear();

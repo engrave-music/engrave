@@ -594,8 +594,8 @@ Note::~Note() {
     }
 }
 
-std::vector<Note *> Note::compound_notes() const {
-    std::vector<Note *> elements;
+loia::Vec<Note *> Note::compound_notes() const {
+    loia::Vec<Note *> elements;
     if (Note *note = first_tied_note()) {
         elements.push_back(note);
     }
@@ -1313,7 +1313,7 @@ void Note::set_visible(bool v) {
         return;
     }
 
-    const std::vector<Note *> &notes = note_paren_info->notes();
+    const loia::Vec<Note *> &notes = note_paren_info->notes();
     bool visible = false;
     for (const Note *note : notes) {
         if (note->visible()) {
@@ -2131,7 +2131,7 @@ NoteVal Note::note_val() const {
 }
 
 Note *Note::last_tied_note(bool ignore_playback) const {
-    std::vector<const Note *> notes;
+    loia::Vec<const Note *> notes;
     const Note *note = this;
     notes.push_back(note);
     while (note->tie_for() && (ignore_playback || note->tie_for()->play_spanner())) {
@@ -2151,7 +2151,7 @@ Note *Note::last_tied_note(bool ignore_playback) const {
 //    - handle recursion in connected notes
 
 Note *Note::first_tied_note(bool ignore_playback) const {
-    std::vector<const Note *> notes;
+    loia::Vec<const Note *> notes;
     const Note *note = this;
     notes.push_back(note);
     while (note->tie_back() && (ignore_playback || note->tie_back()->play_spanner())) {
@@ -2167,11 +2167,11 @@ Note *Note::first_tied_note(bool ignore_playback) const {
     return const_cast<Note *>(note);
 }
 
-std::vector<Note *> Note::find_tied_notes(Note *start_note, bool follow_partial_ties) {
+loia::Vec<Note *> Note::find_tied_notes(Note *start_note, bool follow_partial_ties) {
     // Returns all notes ahead of startNote in a chain of ties
     // Follows partial tie paths recursively
     Note *note = start_note;
-    std::vector<Note *> notes;
+    loia::Vec<Note *> notes;
     notes.push_back(note);
 
     while (note->tie_for()) {
@@ -2186,8 +2186,8 @@ std::vector<Note *> Note::find_tied_notes(Note *start_note, bool follow_partial_
                 // ONLY backtrack when end point is a full tie eg. around a segno
                 const bool end_tie_is_full_tie = jump_point->end_tie() && !jump_point->end_tie()->is_partial_tie();
                 Note *jump_point_note = end_tie_is_full_tie ? jump_point->end_tie()->start_note()->first_tied_note() : jump_point->note();
-                std::vector<Note *> partial_tie_notes = find_tied_notes(jump_point_note, !end_tie_is_full_tie);
-                notes.insert(notes.end(), partial_tie_notes.begin(), partial_tie_notes.end());
+                loia::Vec<Note *> partial_tie_notes = find_tied_notes(jump_point_note, !end_tie_is_full_tie);
+                notes.append_range(partial_tie_notes.as_span());
             }
         }
 
@@ -2202,11 +2202,11 @@ std::vector<Note *> Note::find_tied_notes(Note *start_note, bool follow_partial_
     return notes;
 }
 
-std::vector<Note *> Note::tied_notes() const {
+loia::Vec<Note *> Note::tied_notes() const {
     // Backtrack to the first tied note in a chain, then return all notes in the chain ahead of it
     Note *note = first_tied_note();
 
-    std::vector<Note *> notes = find_tied_notes(note);
+    loia::Vec<Note *> notes = find_tied_notes(note);
 
     return notes;
 }
@@ -2315,9 +2315,9 @@ void Note::set_parentheses_mode(const ParenthesesMode &v, bool add_to_linked, bo
     has_parens_ = has_paren;
 
     if (has_paren) {
-        EditChord::add_chord_parentheses(chord(), {this}, add_to_linked, generated);
+        EditChord::add_chord_parentheses(chord(), loia::Vec<Note *>::of(this), add_to_linked, generated);
     } else {
-        EditChord::remove_chord_parentheses(chord(), {this}, add_to_linked, generated);
+        EditChord::remove_chord_parentheses(chord(), loia::Vec<Note *>::of(this), add_to_linked, generated);
     }
 }
 
@@ -2377,7 +2377,7 @@ bool Note::has_another_straight_above_or_below(bool above) const {
         return false;
     }
 
-    const std::vector<Note *> &notes = chord()->notes();
+    const loia::Vec<Note *> &notes = chord()->notes();
 
     if ((above && this == notes.back()) || (!above && this == notes.front())) {
         return false;
@@ -2504,13 +2504,13 @@ Note::LayoutData::~LayoutData() {
     muse::delete_all(jianpu_octave_dots);
 }
 
-const std::vector<NoteDot *> &Note::dots() const {
-    static const std::vector<NoteDot *> empty;
+const loia::Vec<NoteDot *> &Note::dots() const {
+    static const loia::Vec<NoteDot *> empty;
     return has_layout_data() ? ldata()->dots : empty;
 }
 
-const std::vector<JianpuOctaveDot *> &Note::jianpu_octave_dots() const {
-    static const std::vector<JianpuOctaveDot *> empty;
+const loia::Vec<JianpuOctaveDot *> &Note::jianpu_octave_dots() const {
+    static const loia::Vec<JianpuOctaveDot *> empty;
     return has_layout_data() ? ldata()->jianpu_octave_dots : empty;
 }
 } // namespace mu::engraving

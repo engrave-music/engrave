@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_VOLTA_H
 #define MU_ENGRAVING_VOLTA_H
 
+#include <loia/vec.h>
+
 #include "textlinebase.h"
 
 namespace mu::engraving {
@@ -73,11 +75,11 @@ public:
 
     void set_channel() const;
 
-    std::vector<int> endings() const { return endings_; }
+    loia::Vec<int> endings() const { return endings_; }
 
-    std::vector<int> &endings() { return endings_; }
+    loia::Vec<int> &endings() { return endings_; }
 
-    void set_endings(const std::vector<int> &l);
+    void set_endings(const loia::Vec<int> &l);
     void set_text(const String &s);
     String text() const;
 
@@ -99,7 +101,7 @@ protected:
     Sid default_pos_sid() const override;
 
 private:
-    std::vector<int> endings_;
+    loia::Vec<int> endings_;
 };
 } // namespace mu::engraving
 

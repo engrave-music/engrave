@@ -24,12 +24,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <vector>
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/durationtype.h"
 #include "engraving/dom/mscore.h"
@@ -68,7 +68,7 @@ int voice_limit() {
 
 #ifndef NDEBUG
 
-bool are_notes_sorted_by_off_time_in_asc_order(const std::vector<MidiNote> &notes, const std::vector<int> &group_of_indexes) {
+bool are_notes_sorted_by_off_time_in_asc_order(const loia::Vec<MidiNote> &notes, const loia::Vec<int> &group_of_indexes) {
     for (size_t i = 0; i != group_of_indexes.size() - 1; ++i) {
         if (notes[group_of_indexes[i]].off_time > notes[group_of_indexes[i + 1]].off_time) {
             return false;
@@ -77,7 +77,7 @@ bool are_notes_sorted_by_off_time_in_asc_order(const std::vector<MidiNote> &note
     return true;
 }
 
-bool are_notes_sorted_by_off_time_in_asc_order(const std::vector<MidiNote> &notes) {
+bool are_notes_sorted_by_off_time_in_asc_order(const loia::Vec<MidiNote> &notes) {
     for (int i = 0; i != (int) notes.size() - 1; ++i) {
         if (notes[i].off_time > notes[i + 1].off_time) {
             return false;
@@ -112,7 +112,7 @@ bool are_voices_same(const MidiTimeline<MidiChord> &chords, const MidiTimeline<M
 
 #endif
 
-bool all_notes_have_equal_length(const std::vector<MidiNote> &notes) {
+bool all_notes_have_equal_length(const loia::Vec<MidiNote> &notes) {
     const auto &off_time = notes[0].off_time;
     for (int i = 1; i != notes.size(); ++i) {
         if (notes[i].off_time != off_time) {
@@ -122,8 +122,8 @@ bool all_notes_have_equal_length(const std::vector<MidiNote> &notes) {
     return true;
 }
 
-int find_duration_count_in_group(const ReducedFraction &chord_on_time, const std::vector<MidiNote> &notes, int voice,
-                                 const std::vector<int> &group_of_indexes, const TimeSigMap *sigmap,
+int find_duration_count_in_group(const ReducedFraction &chord_on_time, const loia::Vec<MidiNote> &notes, int voice,
+                                 const loia::Vec<int> &group_of_indexes, const TimeSigMap *sigmap,
                                  const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
 #ifndef NDEBUG
     assert(are_notes_sorted_by_off_time_in_asc_order(notes, group_of_indexes));
@@ -177,10 +177,10 @@ int find_duration_count_in_group(const ReducedFraction &chord_on_time, const std
 
 // count of resulting durations in music notation
 
-int find_duration_count(const std::vector<MidiNote> &notes, int voice, int split_point, const ReducedFraction &chord_on_time,
+int find_duration_count(const loia::Vec<MidiNote> &notes, int voice, int split_point, const ReducedFraction &chord_on_time,
                         const TimeSigMap *sigmap, const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
-    std::vector<int> low_group;
-    std::vector<int> high_group;
+    loia::Vec<int> low_group;
+    loia::Vec<int> high_group;
 
     for (int i = 0; i != split_point; ++i) {
         low_group.push_back(i);
@@ -284,7 +284,7 @@ bool has_intersection_with_tuplets(int voice, const ReducedFraction &on_time, co
     return false;
 }
 
-void add_group_splits(std::vector<VoiceSplit> &splits, const ReducedFraction &max_chord_length, const MidiTimeline<MidiChord> &chords,
+void add_group_splits(loia::Vec<VoiceSplit> &splits, const ReducedFraction &max_chord_length, const MidiTimeline<MidiChord> &chords,
                       const MidiTimeline<MidiTuplet::TupletData> &tuplets,
                       const loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets, const ReducedFraction &tuplet_on_time,
                       const ReducedFraction &on_time, const ReducedFraction &group_off_time, int orig_voice, MovedVoiceGroup group_type,
@@ -330,12 +330,11 @@ ReducedFraction maximize_off_time(const MidiNote &note, const ReducedFraction &o
     return result;
 }
 
-std::vector<VoiceSplit> find_possible_voice_splits(int orig_voice, MidiEventId chord_id, int split_point,
-                                                   const MidiTimeline<MidiChord> &chords,
-                                                   const MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                                                   const loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets,
-                                                   int max_occupied_voice) {
-    std::vector<VoiceSplit> splits;
+loia::Vec<VoiceSplit> find_possible_voice_splits(int orig_voice, MidiEventId chord_id, int split_point,
+                                                 const MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTuplet::TupletData> &tuplets,
+                                                 const loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets,
+                                                 int max_occupied_voice) {
+    loia::Vec<VoiceSplit> splits;
 
     ReducedFraction on_time = chords.tick(chord_id);
     ReducedFraction low_group_off_time(0, 1);
@@ -417,7 +416,7 @@ int find_min_pitch_dist(int average_pitch, const int voice, MidiEventId chord_id
     return pitch_dist;
 }
 
-int find_average_low_pitch(const std::vector<MidiNote> &notes, int split_point) {
+int find_average_low_pitch(const loia::Vec<MidiNote> &notes, int split_point) {
     int average_low_pitch = 0;
     for (int j = 0; j != split_point; ++j) {
         average_low_pitch += notes[j].pitch;
@@ -427,7 +426,7 @@ int find_average_low_pitch(const std::vector<MidiNote> &notes, int split_point) 
     return average_low_pitch;
 }
 
-int find_average_high_pitch(const std::vector<MidiNote> &notes, int split_point) {
+int find_average_high_pitch(const loia::Vec<MidiNote> &notes, int split_point) {
     int average_high_pitch = 0;
     for (int j = split_point; j != notes.size(); ++j) {
         average_high_pitch += notes[j].pitch;
@@ -437,7 +436,7 @@ int find_average_high_pitch(const std::vector<MidiNote> &notes, int split_point)
     return average_high_pitch;
 }
 
-VoiceSplit find_best_split(MidiEventId chord_id, const MidiTimeline<MidiChord> &chords, const std::vector<VoiceSplit> &possible_splits,
+VoiceSplit find_best_split(MidiEventId chord_id, const MidiTimeline<MidiChord> &chords, const loia::Vec<VoiceSplit> &possible_splits,
                            int split_point) {
     // to minimize <pitch distance, voice>
     loia::Pair<int, int> min_error{loia::max_value<int>(), loia::max_value<int>()};
@@ -496,7 +495,7 @@ void insert_new_tuplet(MidiEventId &tuplet_id, const ReducedFraction &tuplet_on_
     }
 }
 
-bool can_split_tuplet(MidiEventId tuplet_id, int new_voice, const ReducedFraction &chord_on_time, const std::vector<MidiNote> &notes,
+bool can_split_tuplet(MidiEventId tuplet_id, int new_voice, const ReducedFraction &chord_on_time, const loia::Vec<MidiNote> &notes,
                       const loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets, const MidiTimeline<MidiChord> &chords,
                       const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &max_chord_length) {
     const auto tuplet_on_time = tuplets.tick(tuplet_id);
@@ -520,10 +519,10 @@ bool can_split_tuplet(MidiEventId tuplet_id, int new_voice, const ReducedFractio
     return true;
 }
 
-void split_tuplet(MidiEventId &tuplet_id, int new_voice, const ReducedFraction &chord_on_time, const std::vector<MidiNote> &notes,
+void split_tuplet(MidiEventId &tuplet_id, int new_voice, const ReducedFraction &chord_on_time, const loia::Vec<MidiNote> &notes,
                   bool &is_in_tuplet, loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets, MidiTimeline<MidiChord> &chords,
                   MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &max_chord_length, bool allow_parallel_tuplets,
-                  std::vector<MidiEventId> &tuplets_to_remove) {
+                  loia::Vec<MidiEventId> &tuplets_to_remove) {
     assert(is_in_tuplet);
 
     const MidiEventId old_tuplet = tuplet_id;
@@ -582,8 +581,8 @@ bool update_chord_tuplets(MidiChord &chord, const ReducedFraction &on_time,
         }
         if (can_do_split) {
             for (auto &note : chord.notes) {
-                if (note.is_in_tuplet &&
-                    !can_split_tuplet(note.tuplet, chord.voice, on_time, {note}, inserted_tuplets, chords, tuplets, max_chord_length)) {
+                if (note.is_in_tuplet && !can_split_tuplet(note.tuplet, chord.voice, on_time, loia::Vec<MidiNote>::of(note),
+                                                           inserted_tuplets, chords, tuplets, max_chord_length)) {
                     can_do_split = false;
                     break;
                 }
@@ -594,15 +593,15 @@ bool update_chord_tuplets(MidiChord &chord, const ReducedFraction &on_time,
         }
     }
 
-    std::vector<MidiEventId> tuplets_to_remove;
+    loia::Vec<MidiEventId> tuplets_to_remove;
     if (chord.is_in_tuplet) {
         split_tuplet(chord.tuplet, chord.voice, on_time, chord.notes, chord.is_in_tuplet, inserted_tuplets, chords, tuplets,
                      max_chord_length, allow_parallel_tuplets, tuplets_to_remove);
     }
     for (auto &note : chord.notes) {
         if (note.is_in_tuplet) {
-            split_tuplet(note.tuplet, chord.voice, on_time, {note}, note.is_in_tuplet, inserted_tuplets, chords, tuplets, max_chord_length,
-                         allow_parallel_tuplets, tuplets_to_remove);
+            split_tuplet(note.tuplet, chord.voice, on_time, loia::Vec<MidiNote>::of(note), note.is_in_tuplet, inserted_tuplets, chords,
+                         tuplets, max_chord_length, allow_parallel_tuplets, tuplets_to_remove);
         }
     }
     for (const MidiEventId old_tuplet : tuplets_to_remove) {
@@ -676,7 +675,7 @@ bool split_chord_to_voice(MidiEventId &chord_id, const loia::HashSet<int> &notes
         MidiChord new_chord(chord);
         new_chord.notes.clear();
         new_chord.voice = new_voice;
-        std::vector<MidiNote> updated_old_notes;
+        loia::Vec<MidiNote> updated_old_notes;
 
         for (int i = 0; i != static_cast<int>(notes.size()); ++i) {
             if (notes_to_move.find(i) != notes_to_move.end()) {
@@ -709,7 +708,7 @@ bool split_chord_to_voice(MidiEventId &chord_id, const loia::HashSet<int> &notes
     return split_done;
 }
 
-loia::HashSet<int> find_notes_to_move(const std::vector<MidiNote> &notes, int split_point, MovedVoiceGroup split_group) {
+loia::HashSet<int> find_notes_to_move(const loia::Vec<MidiNote> &notes, int split_point, MovedVoiceGroup split_group) {
     loia::HashSet<int> notes_to_move;
     if (split_point == 0 || split_point == notes.size()) {
         // don't split chord, just move it to another voice
@@ -789,7 +788,7 @@ int find_bar_index_for_off_time(const ReducedFraction &off_time, const TimeSigMa
     return bar_index;
 }
 
-int average_pitch_of_chords(const std::vector<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords) {
+int average_pitch_of_chords(const loia::Vec<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords) {
     if (chord_ids.empty()) {
         return -1;
     }
@@ -807,10 +806,10 @@ int average_pitch_of_chords(const std::vector<MidiEventId> &chord_ids, const Mid
     return static_cast<int>(std::lround(sum_pitch * 1.0 / note_counter));
 }
 
-void sort_voices_by_pitch(const loia::BTreeMap<int, std::vector<MidiEventId>> &voice_chords, MidiTimeline<MidiChord> &chords,
+void sort_voices_by_pitch(const loia::BTreeMap<int, loia::Vec<MidiEventId>> &voice_chords, MidiTimeline<MidiChord> &chords,
                           MidiTimeline<MidiTuplet::TupletData> &tuplets) {
     // [newVoice] = <average pitch, old voice>
-    std::vector<loia::Pair<int, int>> pitch_voices;
+    loia::Vec<loia::Pair<int, int>> pitch_voices;
     for (const auto &v : voice_chords) {
         pitch_voices.push_back({average_pitch_of_chords(v.second, chords), v.first});
     }
@@ -852,7 +851,7 @@ void sort_voices_by_pitch(const loia::BTreeMap<int, std::vector<MidiEventId>> &v
 
 void sort_voices(MidiTimeline<MidiChord> &chords, MidiTimeline<MidiTuplet::TupletData> &tuplets, const TimeSigMap *sigmap) {
     // <voice, chords>
-    loia::BTreeMap<int, std::vector<MidiEventId>> voice_chords;
+    loia::BTreeMap<int, loia::Vec<MidiEventId>> voice_chords;
     int max_bar_index = 0;
 
     for (const auto entry : chords.entries()) {

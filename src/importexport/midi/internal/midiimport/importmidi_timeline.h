@@ -3,7 +3,6 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
-#include <vector>
 
 #include <loia/array.h>
 #include <loia/box.h>
@@ -12,6 +11,7 @@
 #include <loia/optional.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "importmidi_fraction.h"
 
@@ -369,7 +369,7 @@ private:
         return MidiEventId{s.self_idx, s.generation};
     }
 
-    std::vector<loia::Box<SlotPage>> pages_;
+    loia::Vec<loia::Box<SlotPage>> pages_;
     loia::BTreeMultiMap<ReducedFraction, uint32_t> index_;
     Slot *head_ = nullptr;
     Slot *tail_ = nullptr;

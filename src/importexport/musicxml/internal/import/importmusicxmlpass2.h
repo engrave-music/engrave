@@ -82,7 +82,7 @@ struct MusicXmlDynamic {
     muse::String text;
     // Escaped literal text with markup-looking content must not be parsed as
     // dynamic symbols. Ranges exist only while importing, not in the score.
-    std::vector<loia::Pair<size_t, size_t>> protected_literal_ranges;
+    loia::Vec<loia::Pair<size_t, size_t>> protected_literal_ranges;
     engraving::Color color;
     muse::String placement;
     muse::String enclosure;
@@ -90,8 +90,8 @@ struct MusicXmlDynamic {
     double total_y = 0.0;
 };
 
-using GraceChordList = std::vector<engraving::Chord *>;
-using FiguredBassList = std::vector<engraving::FiguredBass *>;
+using GraceChordList = loia::Vec<engraving::Chord *>;
+using FiguredBassList = loia::Vec<engraving::FiguredBass *>;
 using Tuplets = loia::BTreeMap<muse::String, engraving::Tuplet *>;
 using Beams = loia::BTreeMap<muse::String, engraving::Beam *>;
 
@@ -243,7 +243,7 @@ struct InferredPercInstr {
     InferredPercInstr() : pitch(-1), track(muse::nidx), name(""), tick(engraving::Fraction(0, -1)) {}
 };
 
-typedef std::vector<InferredPercInstr> InferredPercList;
+typedef loia::Vec<InferredPercInstr> InferredPercList;
 
 //---------------------------------------------------------
 //   MusicXmlParserLyric
@@ -257,7 +257,7 @@ struct MusicXmlParserLyric {
 
     loia::BTreeMap<int, engraving::Lyrics *> numbered_lyrics() const { return numbered_lyrics_; }
 
-    std::vector<engraving::Sticking *> inferred_stickings() const { return inferred_stickings_; }
+    loia::Vec<engraving::Sticking *> inferred_stickings() const { return inferred_stickings_; }
 
     void parse(bool visibility = true);
 private:
@@ -270,7 +270,7 @@ private:
     MusicXmlLogger *logger_ = nullptr;                         // Error logger
     loia::BTreeMap<int, engraving::Lyrics *> numbered_lyrics_; // lyrics with valid number
     loia::BTreeSet<engraving::Lyrics *> extended_lyrics_;      // lyrics with the extend flag set
-    std::vector<engraving::Sticking *> inferred_stickings_;    // stickings with valid number
+    loia::Vec<engraving::Sticking *> inferred_stickings_;      // stickings with valid number
     double default_y_ = 0.0;
     double relative_y_ = 0.0;
     muse::String placement_;
@@ -323,7 +323,7 @@ struct Notation {
 
     bool visible() const { return visible_; }
 
-    static Notation notation_with_attributes(const muse::String &name, const std::vector<muse::XmlStreamReader::Attribute> &attributes,
+    static Notation notation_with_attributes(const muse::String &name, const loia::Vec<muse::XmlStreamReader::Attribute> &attributes,
                                              const muse::String &parent = {}, const engraving::SymId &sym_id = engraving::SymId::NO_SYM);
 private:
     muse::String name_;
@@ -358,15 +358,15 @@ struct MusicXmlDelayedDirectionElement;
 struct MusicXmlInferredFingering;
 struct MusicXmlParserPass2;
 
-using DelayedDirectionsList = std::vector<MusicXmlDelayedDirectionElement *>;
-using InferredFingeringsList = std::vector<MusicXmlInferredFingering *>;
+using DelayedDirectionsList = loia::Vec<MusicXmlDelayedDirectionElement *>;
+using InferredFingeringsList = loia::Vec<MusicXmlInferredFingering *>;
 using SlurStack = loia::Array<SlurDesc, ::mu::iex::musicxml::max_number_level>;
 using TrillStack = loia::Array<engraving::Trill *, ::mu::iex::musicxml::max_number_level>;
 using BracketsStack = loia::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicxml::max_number_level>;
 using OttavasStack = loia::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicxml::max_number_level>;
 using HairpinsStack = loia::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicxml::max_number_level>;
-using InferredHairpinsStack = std::vector<engraving::Hairpin *>;
-using InferredTempoLineStack = std::vector<engraving::GradualTempoChange *>;
+using InferredHairpinsStack = loia::Vec<engraving::Hairpin *>;
+using InferredTempoLineStack = loia::Vec<engraving::GradualTempoChange *>;
 using SpannerStack = loia::Array<MusicXmlExtendedSpannerDesc, ::mu::iex::musicxml::max_number_level>;
 using SpannerSet = loia::BTreeSet<engraving::Spanner *>;
 using DelayedArpMap = loia::BTreeMap<int, DelayedArpeggio>;
@@ -386,8 +386,8 @@ struct MusicXmlParserNotations {
     void parse();
     void add_to_score(engraving::ChordRest *const cr, engraving::Note *const note, const engraving::Fraction &tick, SlurStack &slurs,
                       engraving::Glissando *glissandi[::mu::iex::musicxml::max_number_level][2], MusicXmlSpannerMap &spanners,
-                      TrillStack &trills, MusicXmlTieMap &ties, std::vector<engraving::Note *> &unstarted_tie_notes,
-                      std::vector<engraving::Note *> &unended_tie_notes, ArpeggioMap &arp_map, DelayedArpMap &delayed_arps);
+                      TrillStack &trills, MusicXmlTieMap &ties, loia::Vec<engraving::Note *> &unstarted_tie_notes,
+                      loia::Vec<engraving::Note *> &unended_tie_notes, ArpeggioMap &arp_map, DelayedArpMap &delayed_arps);
 
     muse::String errors() const { return errors_; }
 
@@ -431,8 +431,8 @@ private:
     MusicXmlLogger *logger_ = nullptr;  // the error logger
     muse::String errors_;               // errors to present to the user
     MusicXmlTupletDesc tuplet_desc_;
-    std::vector<MusicXmlDynamic> dynamics_list_;
-    std::vector<Notation> notations_;
+    loia::Vec<MusicXmlDynamic> dynamics_list_;
+    loia::Vec<Notation> notations_;
     bool has_tremolo_ = false;
     muse::String tremolo_type_;
     int tremolo_nr_ = 0;
@@ -570,8 +570,8 @@ private:
     engraving::Glissando *glissandi_[::mu::iex::musicxml::max_number_level][2]{{}}; // Current slides ([0]) / glissandi ([1])
 
     MusicXmlTieMap ties_;
-    std::vector<engraving::Note *> unstarted_tie_notes_;
-    std::vector<engraving::Note *> unended_tie_notes_;
+    loia::Vec<engraving::Note *> unstarted_tie_notes_;
+    loia::Vec<engraving::Note *> unended_tie_notes_;
     engraving::Volta *last_volta_ = nullptr;
     bool has_drumset_ = false; // drumset defined TODO: move to pass 1
 
@@ -585,15 +585,15 @@ private:
     engraving::SLine *delayed_ottava_ = nullptr; // Current delayed ottava
     SegnoStack segnos_;                          // List of segno markings
     int multi_measure_rest_count_ = 0;
-    int measure_number_ = 0;                         // Current measure number as written in the score
-    MusicXmlLyricsExtend extended_lyrics_;           // Lyrics with "extend" requiring fixup
-    std::vector<GraceNoteLyrics> grace_note_lyrics_; // Lyrics to be moved from grace note to main note
+    int measure_number_ = 0;                       // Current measure number as written in the score
+    MusicXmlLyricsExtend extended_lyrics_;         // Lyrics with "extend" requiring fixup
+    loia::Vec<GraceNoteLyrics> grace_note_lyrics_; // Lyrics to be moved from grace note to main note
 
     MusicXmlSlash measure_style_slash_ = MusicXmlSlash::NONE; // Are we inside a measure to be displayed as slashes?
 
     size_t nstaves_ = 0; // Number of staves in current part
-    std::vector<int> measure_repeat_num_measures_;
-    std::vector<int> measure_repeat_count_;
+    loia::Vec<int> measure_repeat_num_measures_;
+    loia::Vec<int> measure_repeat_count_;
 
     SystemElements sys_elements_;
     InferredPercList inferred_perc_;
@@ -620,17 +620,13 @@ struct MusicXmlParserDirection {
     void set_bpm(const double bpm) { tpo_sound_ = bpm; }
 
 private:
-    void direction_type(std::vector<MusicXmlSpannerDesc> &starts, std::vector<MusicXmlSpannerDesc> &stops);
-    void bracket(const muse::String &type, const int number, std::vector<MusicXmlSpannerDesc> &starts,
-                 std::vector<MusicXmlSpannerDesc> &stops);
-    void octave_shift(const muse::String &type, const int number, std::vector<MusicXmlSpannerDesc> &starts,
-                      std::vector<MusicXmlSpannerDesc> &stops);
-    void pedal(const muse::String &type, const int number, std::vector<MusicXmlSpannerDesc> &starts,
-               std::vector<MusicXmlSpannerDesc> &stops);
-    void dashes(const muse::String &type, const int number, std::vector<MusicXmlSpannerDesc> &starts,
-                std::vector<MusicXmlSpannerDesc> &stops);
-    void wedge(const muse::String &type, const int number, std::vector<MusicXmlSpannerDesc> &starts,
-               std::vector<MusicXmlSpannerDesc> &stops);
+    void direction_type(loia::Vec<MusicXmlSpannerDesc> &starts, loia::Vec<MusicXmlSpannerDesc> &stops);
+    void bracket(const muse::String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts, loia::Vec<MusicXmlSpannerDesc> &stops);
+    void octave_shift(const muse::String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts,
+                      loia::Vec<MusicXmlSpannerDesc> &stops);
+    void pedal(const muse::String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts, loia::Vec<MusicXmlSpannerDesc> &stops);
+    void dashes(const muse::String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts, loia::Vec<MusicXmlSpannerDesc> &stops);
+    void wedge(const muse::String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts, loia::Vec<MusicXmlSpannerDesc> &stops);
     muse::String metronome(double &r);
     void sound();
     void play();
@@ -659,14 +655,14 @@ private:
     void handle_fraction();
     bool is_likely_tempo_line(const engraving::track_idx_t track) const;
     engraving::Text *add_text_to_header(const engraving::TextStyleType text_style_type);
-    void hide_redundant_header_text(const engraving::Text *inferred_text, const std::vector<muse::String> meta_tags);
+    void hide_redundant_header_text(const engraving::Text *inferred_text, const loia::Vec<muse::String> &meta_tags);
     bool is_likely_fingering(const muse::String &fingering_str) const;
     bool is_likely_sticking();
     bool is_likely_dynamic_range() const;
     engraving::PlayingTechniqueType get_playing_technique() const;
     void handle_drum_instrument(bool is_perc, engraving::Fraction tick) const;
 
-    // void terminateInferredLine(const std::vector<TextLineBase*> lines, const Fraction& tick);
+    // void terminateInferredLine(const loia::Vec<TextLineBase*> &lines, const Fraction& tick);
 
     bool has_total_y() const { return has_relative_y_ || has_default_y_; }
 
@@ -679,7 +675,7 @@ private:
     engraving::Color color_;
     engraving::Hairpin *inferred_hairpin_start_ = nullptr;
     engraving::GradualTempoChange *inferred_tempo_line_start_ = nullptr;
-    std::vector<MusicXmlDynamic> dynamics_list_;
+    loia::Vec<MusicXmlDynamic> dynamics_list_;
     muse::String font_family_;
     muse::String enclosure_;
     muse::String words_text_;
@@ -707,7 +703,7 @@ private:
     bool visible_ = true;
     bool system_direction_ = false;
     loia::Pair<int, int> swing_ = {0, 0};
-    std::vector<engraving::EngravingItem *> elems_;
+    loia::Vec<engraving::EngravingItem *> elems_;
     engraving::Fraction offset_;
     engraving::track_idx_t track_ = muse::nidx;
 };
@@ -780,6 +776,6 @@ private:
     bool need_use_default_font_ = false;
 
     void round_tick(engraving::Measure *measure);
-    void add_to_notes(std::vector<engraving::Note *> &notes) const;
+    void add_to_notes(loia::Vec<engraving::Note *> &notes) const;
 };
 } // namespace mu::iex::musicxml

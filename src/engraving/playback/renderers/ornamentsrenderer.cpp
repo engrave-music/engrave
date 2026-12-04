@@ -46,13 +46,13 @@ struct IntervalsInfo {
 
 struct DisclosurePattern {
     int prefix_duration_ticks = 0;
-    std::vector<mpe::pitch_level_t> prefix_pitch_offsets;
+    loia::Vec<mpe::pitch_level_t> prefix_pitch_offsets;
 
     bool is_alterations_repeat_allowed = false;
-    std::vector<mpe::pitch_level_t> alteration_step_pitch_offsets;
+    loia::Vec<mpe::pitch_level_t> alteration_step_pitch_offsets;
 
     int suffix_duration_ticks = 0;
-    std::vector<mpe::pitch_level_t> suffix_pitch_offsets;
+    loia::Vec<mpe::pitch_level_t> suffix_pitch_offsets;
 
     struct DurationBoundaries {
         float low_tempo_duration_ticks = 0.f;
@@ -66,7 +66,7 @@ struct DisclosurePattern {
     DisclosurePattern build_actual_pattern(const Note *note, const IntervalsInfo &intervals_info, const double bps) const;
 
 private:
-    void update_pitch_offsets(const Note *note, const IntervalsInfo &intervals_info, std::vector<mpe::pitch_level_t> &pitch_offsets);
+    void update_pitch_offsets(const Note *note, const IntervalsInfo &intervals_info, loia::Vec<mpe::pitch_level_t> &pitch_offsets);
 };
 
 static IntervalsInfo make_intervals_info(const OrnamentInterval &below, const OrnamentInterval &above) {
@@ -85,7 +85,7 @@ static const auto disclosure_rules = mu::engraving::make_sorted_table<Articulati
      {/*prefixDurationTicks*/ 0,
       /*prefixPitchOffsets*/ {},
       /*isAlterationsRepeatAllowed*/ true,
-      /*alterationStepPitchOffsets*/ {0, ::muse::mpe::pitch_level_step},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(0, ::muse::mpe::pitch_level_step),
       /*suffixDurationTicks*/ 0,
       /*suffixPitchOffsets*/ {},
       /*minSupportedNoteDurationTicks*/
@@ -94,124 +94,128 @@ static const auto disclosure_rules = mu::engraving::make_sorted_table<Articulati
      {/*prefixDurationTicks*/ 0,
       /*prefixPitchOffsets*/ {},
       /*isAlterationsRepeatAllowed*/ true,
-      /*alterationStepPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*suffixDurationTicks*/ ::mu::engraving::demisemiquaver_ticks * 2,
-      /*suffixPitchOffsets*/ {-::muse::mpe::pitch_level_step, 0},
+      /*suffixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(-::muse::mpe::pitch_level_step, 0),
       /*minSupportedNoteDurationTicks*/
       {::mu::engraving::quaver_ticks / 10.f, ::mu::engraving::demisemiquaver_ticks, ::mu::engraving::semiquaver_ticks}}},
     {ArticulationType::LINE_PRALL,
      {/*prefixDurationTicks*/ ::mu::engraving::demisemiquaver_ticks * 3,
-      /*prefixPitchOffsets*/ {2 * ::muse::mpe::pitch_level_step, 2 * ::muse::mpe::pitch_level_step, 2 * ::muse::mpe::pitch_level_step},
+      /*prefixPitchOffsets*/
+      loia::Vec<mpe::pitch_level_t>::of(2 * ::muse::mpe::pitch_level_step, 2 * ::muse::mpe::pitch_level_step,
+                                        2 * ::muse::mpe::pitch_level_step),
       /*isAlterationsRepeatAllowed*/ true,
-      /*alterationStepPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*suffixDurationTicks*/ ::mu::engraving::demisemiquaver_ticks * 2,
-      /*suffixPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*suffixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*minSupportedNoteDurationTicks*/
       {::mu::engraving::demisemiquaver_ticks, ::mu::engraving::demisemiquaver_ticks, ::mu::engraving::demisemiquaver_ticks}}},
     {ArticulationType::UP_PRALL,
      {/*prefixDurationTicks*/ ::mu::engraving::semiquaver_ticks * 2,
-      /*prefixPitchOffsets*/ {-::muse::mpe::pitch_level_step, 0},
+      /*prefixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(-::muse::mpe::pitch_level_step, 0),
       /*isAlterationsRepeatAllowed*/ true,
-      /*alterationStepPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*suffixDurationTicks*/ ::mu::engraving::semiquaver_ticks * 2,
-      /*suffixPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*suffixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*minSupportedNoteDurationTicks*/
       {::mu::engraving::demisemiquaver_ticks, ::mu::engraving::demisemiquaver_ticks, ::mu::engraving::demisemiquaver_ticks}}},
     {ArticulationType::UP_MORDENT,
      {/*prefixDurationTicks*/ ::mu::engraving::semiquaver_ticks * 2,
-      /*prefixPitchOffsets*/ {-::muse::mpe::pitch_level_step, 0},
+      /*prefixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(-::muse::mpe::pitch_level_step, 0),
       /*isAlterationsRepeatAllowed*/ true,
-      /*alterationStepPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*suffixDurationTicks*/ ::mu::engraving::semiquaver_ticks * 2,
-      /*suffixPitchOffsets*/ {-::muse::mpe::pitch_level_step, 0},
+      /*suffixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(-::muse::mpe::pitch_level_step, 0),
       /*minSupportedNoteDurationTicks*/
       {::mu::engraving::semiquaver_ticks, ::mu::engraving::semiquaver_ticks, ::mu::engraving::semiquaver_ticks}}},
     {ArticulationType::UPPER_MORDENT,
      {/*prefixDurationTicks*/ ::mu::engraving::demisemiquaver_ticks * 2,
-      /*prefixPitchOffsets*/ {0, ::muse::mpe::pitch_level_step},
+      /*prefixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(0, ::muse::mpe::pitch_level_step),
       /*isAlterationsRepeatAllowed*/ false,
-      /*alterationStepPitchOffsets*/ {0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(0),
       /*suffixDurationTicks*/ 0,
       /*suffixPitchOffsets*/ {},
       /*minSupportedNoteDurationTicks*/
       {::mu::engraving::demisemiquaver_ticks / 2.f, ::mu::engraving::demisemiquaver_ticks, ::mu::engraving::semiquaver_ticks}}},
     {ArticulationType::LOWER_MORDENT,
      {/*prefixDurationTicks*/ ::mu::engraving::demisemiquaver_ticks * 2,
-      /*prefixPitchOffsets*/ {0, -::muse::mpe::pitch_level_step},
+      /*prefixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(0, -::muse::mpe::pitch_level_step),
       /*isAlterationsRepeatAllowed*/ false,
-      /*alterationStepPitchOffsets*/ {0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(0),
       /*suffixDurationTicks*/ 0,
       /*suffixPitchOffsets*/ {},
       /*minSupportedNoteDurationTicks*/
       {::mu::engraving::demisemiquaver_ticks / 2.f, ::mu::engraving::demisemiquaver_ticks, ::mu::engraving::semiquaver_ticks}}},
     {ArticulationType::UPPER_MORDENT_BAROQUE,
      {/*prefixDurationTicks*/ ::mu::engraving::demisemiquaver_ticks * 3,
-      /*prefixPitchOffsets*/ {::muse::mpe::pitch_level_step, 0, ::muse::mpe::pitch_level_step},
+      /*prefixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0, ::muse::mpe::pitch_level_step),
       /*isAlterationsRepeatAllowed*/ false,
-      /*alterationStepPitchOffsets*/ {0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(0),
       /*suffixDurationTicks*/ 0,
       /*suffixPitchOffsets*/ {},
       /*minSupportedNoteDurationTicks*/
       {::mu::engraving::demisemiquaver_ticks / 2.f, ::mu::engraving::demisemiquaver_ticks, ::mu::engraving::semiquaver_ticks}}},
     {ArticulationType::MORDENT_WITH_UPPER_PREFIX,
      {/*prefixDurationTicks*/ ::mu::engraving::semiquaver_ticks * 4,
-      /*prefixPitchOffsets*/ {::muse::mpe::pitch_level_step, ::muse::mpe::pitch_level_step, ::muse::mpe::pitch_level_step, 0},
+      /*prefixPitchOffsets*/
+      loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, ::muse::mpe::pitch_level_step, ::muse::mpe::pitch_level_step, 0),
       /*isAlterationsRepeatAllowed*/ true,
-      /*alterationStepPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*suffixDurationTicks*/ 0,
       /*suffixPitchOffsets*/ {},
       /*minSupportedNoteDurationTicks*/
       {::mu::engraving::semiquaver_ticks, ::mu::engraving::semiquaver_ticks, ::mu::engraving::semiquaver_ticks}}},
     {ArticulationType::DOWN_MORDENT,
      {/*prefixDurationTicks*/ ::mu::engraving::semiquaver_ticks * 4,
-      /*prefixPitchOffsets*/ {::muse::mpe::pitch_level_step, ::muse::mpe::pitch_level_step, ::muse::mpe::pitch_level_step, 0},
+      /*prefixPitchOffsets*/
+      loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, ::muse::mpe::pitch_level_step, ::muse::mpe::pitch_level_step, 0),
       /*isAlterationsRepeatAllowed*/ true,
-      /*alterationStepPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*suffixDurationTicks*/ ::mu::engraving::semiquaver_ticks * 2,
-      /*suffixPitchOffsets*/ {-::muse::mpe::pitch_level_step, 0},
+      /*suffixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(-::muse::mpe::pitch_level_step, 0),
       /*minSupportedNoteDurationTicks*/
       {::mu::engraving::semiquaver_ticks, ::mu::engraving::semiquaver_ticks, ::mu::engraving::semiquaver_ticks}}},
     {ArticulationType::PRALL_UP,
      {/*prefixDurationTicks*/ ::mu::engraving::semiquaver_ticks * 2,
-      /*prefixPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*prefixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*isAlterationsRepeatAllowed*/ true,
-      /*alterationStepPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*suffixDurationTicks*/ ::mu::engraving::semiquaver_ticks * 2,
-      /*suffixPitchOffsets*/ {-::muse::mpe::pitch_level_step, 0},
+      /*suffixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(-::muse::mpe::pitch_level_step, 0),
       /*minSupportedNoteDurationTicks*/
       {::mu::engraving::semiquaver_ticks, ::mu::engraving::semiquaver_ticks, ::mu::engraving::semiquaver_ticks}}},
     {ArticulationType::PRALL_DOWN,
      {/*prefixDurationTicks*/ ::mu::engraving::semiquaver_ticks * 2,
-      /*prefixPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*prefixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*isAlterationsRepeatAllowed*/ true,
-      /*alterationStepPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*suffixDurationTicks*/ ::mu::engraving::semiquaver_ticks * 4,
-      /*suffixPitchOffsets*/ {-::muse::mpe::pitch_level_step, 0, 0, 0},
+      /*suffixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(-::muse::mpe::pitch_level_step, 0, 0, 0),
       /*minSupportedNoteDurationTicks*/
       {::mu::engraving::semiquaver_ticks, ::mu::engraving::semiquaver_ticks, ::mu::engraving::semiquaver_ticks}}},
     {ArticulationType::TURN,
      {/*prefixDurationTicks*/ ::mu::engraving::demisemiquaver_ticks * 3,
-      /*prefixPitchOffsets*/ {::muse::mpe::pitch_level_step, 0, -::muse::mpe::pitch_level_step},
+      /*prefixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0, -::muse::mpe::pitch_level_step),
       /*isAlterationsRepeatAllowed*/ false,
-      /*alterationStepPitchOffsets*/ {0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(0),
       /*suffixDurationTicks*/ 0,
       /*suffixPitchOffsets*/ {},
       /*minSupportedNoteDurationTicks*/
       {::mu::engraving::demisemiquaver_ticks / 2.f, ::mu::engraving::demisemiquaver_ticks, ::mu::engraving::semiquaver_ticks}}},
     {ArticulationType::INVERTED_TURN,
      {/*prefixDurationTicks*/ ::mu::engraving::demisemiquaver_ticks * 3,
-      /*prefixPitchOffsets*/ {-::muse::mpe::pitch_level_step, 0, ::muse::mpe::pitch_level_step},
+      /*prefixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(-::muse::mpe::pitch_level_step, 0, ::muse::mpe::pitch_level_step),
       /*isAlterationsRepeatAllowed*/ false,
-      /*alterationStepPitchOffsets*/ {0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(0),
       /*suffixDurationTicks*/ 0,
       /*suffixPitchOffsets*/ {},
       /*minSupportedNoteDurationTicks*/
       {::mu::engraving::demisemiquaver_ticks / 2.f, ::mu::engraving::demisemiquaver_ticks, ::mu::engraving::semiquaver_ticks}}},
     {ArticulationType::TREMBLEMENT,
      {/*prefixDurationTicks*/ ::mu::engraving::semiquaver_ticks * 2,
-      /*prefixPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*prefixPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*isAlterationsRepeatAllowed*/ false,
-      /*alterationStepPitchOffsets*/ {::muse::mpe::pitch_level_step, 0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0),
       /*suffixDurationTicks*/ 0,
       /*suffixPitchOffsets*/ {},
       /*minSupportedNoteDurationTicks*/
@@ -220,7 +224,7 @@ static const auto disclosure_rules = mu::engraving::make_sorted_table<Articulati
      {/*prefixDurationTicks*/ 0,
       /*prefixPitchOffsets*/ {},
       /*isAlterationsRepeatAllowed*/ false,
-      /*alterationStepPitchOffsets*/ {::muse::mpe::pitch_level_step, 0, -::muse::mpe::pitch_level_step, 0},
+      /*alterationStepPitchOffsets*/ loia::Vec<mpe::pitch_level_t>::of(::muse::mpe::pitch_level_step, 0, -::muse::mpe::pitch_level_step, 0),
       /*suffixDurationTicks*/ 0,
       /*suffixPitchOffsets*/ {},
       /*minSupportedNoteDurationTicks*/
@@ -351,7 +355,7 @@ int OrnamentsRenderer::alterations_number_by_tempo(const double beats_per_second
 
 void OrnamentsRenderer::create_events(const ArticulationType type, NominalNoteCtx &note_ctx, const int alterations_count,
                                       const int available_duration_ticks, const int overall_duration_ticks,
-                                      const std::vector<mpe::pitch_level_t> &pitch_offsets, const NoteEmitter &emitter) {
+                                      const loia::Vec<mpe::pitch_level_t> &pitch_offsets, const NoteEmitter &emitter) {
     float available_duration_ratio = available_duration_ticks / static_cast<float>(overall_duration_ticks);
 
     size_t total_notes_count = alterations_count * pitch_offsets.size();
@@ -363,7 +367,7 @@ void OrnamentsRenderer::create_events(const ArticulationType type, NominalNoteCt
         for (size_t alteration_sub_note_idx = 0; alteration_sub_note_idx < pitch_offsets.size(); ++alteration_sub_note_idx) {
             NominalNoteCtx sub_note_ctx(note_ctx);
             sub_note_ctx.duration = duration_step;
-            sub_note_ctx.pitch_level += pitch_offsets.at(alteration_sub_note_idx);
+            sub_note_ctx.pitch_level += pitch_offsets[alteration_sub_note_idx];
 
             int utick = timestamp_to_tick(sub_note_ctx.chord_ctx.score, sub_note_ctx.timestamp);
             sub_note_ctx.dynamic_level = note_ctx.chord_ctx.playback_ctx->appliable_dynamic_level(track_idx, utick);
@@ -405,7 +409,7 @@ DisclosurePattern DisclosurePattern::build_actual_pattern(const Note *note, cons
 }
 
 void DisclosurePattern::update_pitch_offsets(const Note *note, const IntervalsInfo &intervals_info,
-                                             std::vector<mpe::pitch_level_t> &pitch_offsets) {
+                                             loia::Vec<mpe::pitch_level_t> &pitch_offsets) {
     for (pitch_level_t &pitch_offset : pitch_offsets) {
         if (pitch_offset == 0) {
             continue;

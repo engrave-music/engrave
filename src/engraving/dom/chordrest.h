@@ -24,6 +24,7 @@
 
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "durationelement.h"
@@ -121,9 +122,9 @@ public:
 
     void set_track(track_idx_t val) override;
 
-    const std::vector<Lyrics *> &lyrics() const { return lyrics_; }
+    const loia::Vec<Lyrics *> &lyrics() const { return lyrics_; }
 
-    std::vector<Lyrics *> &lyrics() { return lyrics_; }
+    loia::Vec<Lyrics *> &lyrics() { return lyrics_; }
 
     Lyrics *lyrics(int verse) const;
     Lyrics *lyrics(int verse, PlacementV) const;
@@ -181,7 +182,7 @@ public:
 
     TabDurationSymbol *tab_dur() const { return has_layout_data() ? ldata()->tab_dur : nullptr; }
 
-    const std::vector<JianpuDurationLine *> &jianpu_duration_lines() const;
+    const loia::Vec<JianpuDurationLine *> &jianpu_duration_lines() const;
 
     bool is_below_cross_beam(const BeamBase *beam_base) const;
 
@@ -191,7 +192,7 @@ public:
     struct LayoutData : public DurationElement::LayoutData {
         ~LayoutData();
         TabDurationSymbol *tab_dur = nullptr;
-        std::vector<JianpuDurationLine *> jianpu_duration_lines;
+        loia::Vec<JianpuDurationLine *> jianpu_duration_lines;
         bool melisma_end = false;
         loia::Optional<Beam *> rendered_beam;
         BeamSegment *beamlet = nullptr;
@@ -221,7 +222,7 @@ protected:
 
     void clear_els() { el_.clear(); }
 
-    std::vector<Lyrics *> lyrics_;
+    loia::Vec<Lyrics *> lyrics_;
 
     Beam *beam_ = nullptr;
     BeamMode beam_mode_ = BeamMode::INVALID;

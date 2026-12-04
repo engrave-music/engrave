@@ -25,12 +25,12 @@
 #include <algorithm>
 #include <cstdint>
 #include <exception>
-#include <vector>
 
 #include <loia/btree.h>
 #include <loia/span.h>
 #include <loia/string.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "../midishared/midifile.h"
 #include "engraving/dom/articulation.h"
@@ -160,8 +160,8 @@ bool no_too_short_notes(const loia::BTreeMultiMap<int, MTrack> &tracks) {
 
 #endif
 
-std::vector<MidiTimeline<MidiChord>> separate_drum_chords_to2_voices(const MidiTimeline<MidiChord> &chords) {
-    std::vector<MidiTimeline<MidiChord>> separated_chords(2);
+loia::Vec<MidiTimeline<MidiChord>> separate_drum_chords_to2_voices(const MidiTimeline<MidiChord> &chords) {
+    loia::Vec<MidiTimeline<MidiChord>> separated_chords(2);
     for (const auto entry : chords.entries()) {
         const MidiChord &c = entry.event;
 
@@ -193,7 +193,7 @@ void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const Reduce
     // it's a small hack due to the fact that tuplet detection
     // is designed to work before voice setting
 
-    std::vector<MidiTimeline<MidiChord>> chords(drum_voice_count);
+    loia::Vec<MidiTimeline<MidiChord>> chords(drum_voice_count);
     for (const auto entry : mtrack.chords.entries()) {
         const MidiChord &c = entry.event;
 
@@ -202,7 +202,7 @@ void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const Reduce
         chords[c.voice].insert(entry.tick, c);
     }
 
-    std::vector<MidiTimeline<MidiTuplet::TupletData>> tuplets(drum_voice_count);
+    loia::Vec<MidiTimeline<MidiTuplet::TupletData>> tuplets(drum_voice_count);
     for (size_t voice = 0; voice < drum_voice_count; ++voice) {
         if (!chords[voice].empty()) {
             MidiTuplet::find_all_tuplets(tuplets[voice], chords[voice], sigmap, basic_quant);
@@ -366,9 +366,9 @@ void MTrack::process_meta(int tick, const MidiEvent &mm) {
     }
 }
 
-std::vector<loia::Pair<ReducedFraction, TDuration>> MTrack::to_duration_list(const Measure *measure, int voice,
-                                                                             const ReducedFraction &start_tick, const ReducedFraction &len,
-                                                                             Meter::DurationType duration_type) {
+loia::Vec<loia::Pair<ReducedFraction, TDuration>> MTrack::to_duration_list(const Measure *measure, int voice,
+                                                                           const ReducedFraction &start_tick, const ReducedFraction &len,
+                                                                           Meter::DurationType duration_type) {
     // find tuplets over which duration goes
     auto bar_tick = ReducedFraction(measure->tick());
     auto tuplets_data = MidiTuplet::find_tuplets_in_bar_for_duration(voice, bar_tick, start_tick, len, tuplets);
@@ -378,7 +378,7 @@ std::vector<loia::Pair<ReducedFraction, TDuration>> MTrack::to_duration_list(con
     } comparator;
 
     // sort by tuplet length in desc order
-    sort(tuplets_data.begin(), tuplets_data.end(), comparator);
+    std::sort(tuplets_data.begin(), tuplets_data.end(), comparator);
 
     const ReducedFraction start_tick_in_bar = start_tick - bar_tick;
     const ReducedFraction end_tick_in_bar = start_tick_in_bar + len;
@@ -451,7 +451,7 @@ void MTrack::fill_gap_with_rests(Score *score, int voice, const ReducedFraction 
     }
 }
 
-void set_music_notes_from_midi(Score *, const std::vector<MidiNote> &midi_notes, Chord *chord, const Drumset *drumset, bool use_drumset) {
+void set_music_notes_from_midi(Score *, const loia::Vec<MidiNote> &midi_notes, Chord *chord, const Drumset *drumset, bool use_drumset) {
     for (int i = 0; i < midi_notes.size(); ++i) {
         const MidiNote &mn = midi_notes[i];
         Note *note = Factory::create_note(chord);
@@ -483,7 +483,7 @@ void set_music_notes_from_midi(Score *, const std::vector<MidiNote> &midi_notes,
     }
 }
 
-void set_ties(Chord *chord, std::vector<MidiNote> &midi_notes) {
+void set_ties(Chord *chord, loia::Vec<MidiNote> &midi_notes) {
     for (int i = 0; i < midi_notes.size(); ++i) {
         const MidiNote &midi_note = midi_notes[i];
         Note *note = chord->find_note(midi_note.pitch);
@@ -496,7 +496,7 @@ void set_ties(Chord *chord, std::vector<MidiNote> &midi_notes) {
 // convert midiChords with the same onTime value to music notation
 // and fill the remaining empty duration with rests
 
-void MTrack::process_pending_notes(std::vector<MidiChord> &midi_chords, int voice, const ReducedFraction &start_chord_tick_frac,
+void MTrack::process_pending_notes(loia::Vec<MidiChord> &midi_chords, int voice, const ReducedFraction &start_chord_tick_frac,
                                    const ReducedFraction &next_chord_tick) {
     Score *score = staff->score();
     const track_idx_t track = staff->idx() * ::mu::engraving::voices + voice;
@@ -588,7 +588,7 @@ void MTrack::create_notes(const ReducedFraction &last_tick) {
         // chords here are consist of notes with equal durations
         // several chords may have the same onTime value
         ReducedFraction start_chord_tick;
-        std::vector<MidiChord> midi_chords;
+        loia::Vec<MidiChord> midi_chords;
 
         for (MidiEventId it = chords.first(); it;) {
             const auto &next_chord_tick = chords.tick(it);
@@ -632,8 +632,8 @@ Fraction meta_time_signature(const MidiEvent &e) {
     return Fraction(z, n);
 }
 
-std::vector<MTrack> prepare_track_list(const loia::BTreeMultiMap<int, MTrack> &tracks) {
-    std::vector<MTrack> track_list;
+loia::Vec<MTrack> prepare_track_list(const loia::BTreeMultiMap<int, MTrack> &tracks) {
+    loia::Vec<MTrack> track_list;
     for (const auto &track : tracks) {
         // show track even if all initial notes were cleaned up
         if (track.second.had_initial_notes) {
@@ -908,7 +908,7 @@ void process_meta(MTrack &mt, bool is_lyric) {
 
 // key list with key signatures of all tracks
 //   to assign it to tracks without any specified key signature
-KeyList find_all_key_list(const std::vector<MTrack> &tracks) {
+KeyList find_all_key_list(const loia::Vec<MTrack> &tracks) {
     KeyList kl;
     for (int i = 0; i < tracks.size(); ++i) {
         if (tracks[i].has_key) {
@@ -920,7 +920,7 @@ KeyList find_all_key_list(const std::vector<MTrack> &tracks) {
     return kl;
 }
 
-void create_notes(const ReducedFraction &last_tick, std::vector<MTrack> &tracks) {
+void create_notes(const ReducedFraction &last_tick, loia::Vec<MTrack> &tracks) {
     for (int i = 0; i < tracks.size(); ++i) {
         MTrack &mt = tracks[i];
         mt.create_notes(last_tick);
@@ -928,28 +928,28 @@ void create_notes(const ReducedFraction &last_tick, std::vector<MTrack> &tracks)
     }
 }
 
-void process_non_lyric_meta(std::vector<MTrack> &tracks) {
+void process_non_lyric_meta(loia::Vec<MTrack> &tracks) {
     for (int i = 0; i < tracks.size(); ++i) {
         MTrack &mt = tracks[i];
         process_meta(mt, false);
     }
 }
 
-void set_track_info(std::vector<MTrack> &tracks) {
+void set_track_info(loia::Vec<MTrack> &tracks) {
     for (int i = 0; i < tracks.size(); ++i) {
         MTrack &mt = tracks[i];
         set_track_info(mt);
     }
 }
 
-void process_lyric_meta(std::vector<MTrack> &tracks) {
+void process_lyric_meta(loia::Vec<MTrack> &tracks) {
     for (int i = 0; i < tracks.size(); ++i) {
         MTrack &mt = tracks[i];
         process_meta(mt, true);
     }
 }
 
-void create_keys(std::vector<MTrack> &tracks) {
+void create_keys(loia::Vec<MTrack> &tracks) {
     const Key default_key = Key::C; // TODO-LIB findKey(mtrack, score->sigmap());
     const KeyList &all_key_list = find_all_key_list(tracks);
 
@@ -959,7 +959,7 @@ void create_keys(std::vector<MTrack> &tracks) {
     }
 }
 
-void apply_swing(std::vector<MTrack> &tracks) {
+void apply_swing(loia::Vec<MTrack> &tracks) {
     for (int i = 0; i < tracks.size(); ++i) {
         MTrack &mt = tracks[i];
 
@@ -974,7 +974,7 @@ void apply_swing(std::vector<MTrack> &tracks) {
     }
 }
 
-void create_clefs(std::vector<MTrack> &tracks) {
+void create_clefs(loia::Vec<MTrack> &tracks) {
     for (int i = 0; i < tracks.size(); ++i) {
         MTrack &mt = tracks[i];
         MidiClef::create_clefs(mt.staff, mt.index_of_operation, mt.mtrack->drum_track());
@@ -1004,7 +1004,7 @@ void set_left_right_hand_split(const loia::BTreeMultiMap<int, MTrack> &tracks) {
     }
 }
 
-ReducedFraction find_first_chord_tick(const std::vector<MTrack> &tracks) {
+ReducedFraction find_first_chord_tick(const loia::Vec<MTrack> &tracks) {
     ReducedFraction first_tick(0, 1);
     for (const auto &track : tracks) {
         if (track.chords.empty()) {
@@ -1034,7 +1034,7 @@ ReducedFraction find_last_chord_tick(const loia::BTreeMultiMap<int, MTrack> &tra
     return last_tick;
 }
 
-std::vector<MTrack> convert_midi(Score *score, const MidiFile *mf) {
+loia::Vec<MTrack> convert_midi(Score *score, const MidiFile *mf) {
     auto *sigmap = score->sigmap();
 
     auto tracks = create_m_track_list(sigmap, mf);
@@ -1099,7 +1099,7 @@ std::vector<MTrack> convert_midi(Score *score, const MidiFile *mf) {
     Simplify::simplify_durations_for_drums(tracks, sigmap);
     MChord::split_unequal_chords(tracks);
     // no more track insertion/reordering/deletion from now
-    std::vector<MTrack> track_list = prepare_track_list(tracks);
+    loia::Vec<MTrack> track_list = prepare_track_list(tracks);
     MidiInstr::set_grand_staff_program(track_list);
     MidiInstr::find_instruments_for_all_tracks(track_list);
     MidiInstr::create_instruments(score, track_list);

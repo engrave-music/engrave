@@ -193,7 +193,7 @@ TEST(AutomationJson, BoundaryTicksAreOverflowSafeInTimelineAndPlayback) {
     EXPECT_EQ(timeline.utime2utick(t_end), k_max);
 
     // Exercise an inverse conversion spanning more than INT_MAX ticks from a single anchor.
-    timeline.rebuild(TempoValues{{k_min, 2.0}, {k_max, 2.0}}, {});
+    timeline.rebuild(TempoValues::of(loia::Pair{k_min, 2.0}, loia::Pair{k_max, 2.0}), {});
     EXPECT_EQ(timeline.utime2utick(timeline.utick2utime(0)), 0);
     EXPECT_EQ(timeline.utime2utick(timeline.utick2utime(k_max - 1)), k_max - 1);
     EXPECT_EQ(timeline.utime2utick(-loia::infinity<double>()), k_min);

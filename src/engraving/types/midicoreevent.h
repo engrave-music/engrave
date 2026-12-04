@@ -232,7 +232,7 @@ public:
         return false;
     }
 
-    bool operator==(const MidiCoreEvent &e) const {
+    bool operator==(const MidiCoreEvent &e) const noexcept {
         return e.type_value == type_value && e.channel_value == channel_value && e.a_value == a_value && e.b_value == b_value;
     }
 

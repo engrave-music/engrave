@@ -31,10 +31,8 @@
 
 using namespace mu::engraving;
 
-static ElementStyle play_count_style{
-    {Sid::REPEAT_PLAY_COUNT_PLACEMENT, Pid::PLACEMENT},
-    {Sid::REPEAT_PLAY_COUNT_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static ElementStyle play_count_style = ElementStyle::of(StyledProperty{Sid::REPEAT_PLAY_COUNT_PLACEMENT, Pid::PLACEMENT},
+                                                        StyledProperty{Sid::REPEAT_PLAY_COUNT_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 PlayCountText::PlayCountText(DummyParentOr<Segment> parent, TextStyleType tid)
     : TextBase(ElementType::PLAY_COUNT_TEXT, parent, tid, ElementFlag::SYSTEM | ElementFlag::ON_STAFF) {

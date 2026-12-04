@@ -52,7 +52,7 @@ struct NoteComparator {
     }
 };
 
-static loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> get_notes_by_chord(const std::vector<Note *> &notes) {
+static loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> get_notes_by_chord(const loia::Vec<Note *> &notes) {
     // Return map of notes by chord
     // Include all notes between highest and lowest in each chord
     loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> notes_by_chord;
@@ -72,14 +72,14 @@ static loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> get_notes
         const Note *first_note = note_is_before(note_to_add, prev_note) ? note_to_add : prev_note;
         const Note *second_note = first_note == note_to_add ? prev_note : note_to_add;
 
-        const std::vector<Note *> &chord_notes = chord->notes();
+        const loia::Vec<Note *> &chord_notes = chord->notes();
 
-        std::vector<Note *>::const_iterator first_note_it = std::find(chord_notes.begin(), chord_notes.end(), first_note);
-        std::vector<Note *>::const_iterator second_note_it = std::find(chord_notes.begin(), chord_notes.end(), second_note);
+        loia::Vec<Note *>::const_iterator first_note_it = std::find(chord_notes.begin(), chord_notes.end(), first_note);
+        loia::Vec<Note *>::const_iterator second_note_it = std::find(chord_notes.begin(), chord_notes.end(), second_note);
 
         assert(first_note_it != chord_notes.end() && second_note_it != chord_notes.end());
 
-        for (std::vector<Note *>::const_iterator chord_note_it = first_note_it; chord_note_it != std::next(second_note_it);
+        for (loia::Vec<Note *>::const_iterator chord_note_it = first_note_it; chord_note_it != std::next(second_note_it);
              chord_note_it = std::next(chord_note_it)) {
             Note *note = *chord_note_it;
             notes_by_chord_it->second.insert(note);
@@ -90,11 +90,15 @@ static loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> get_notes
 }
 } // namespace
 
-void EditParentheses::add_parentheses_to_notes(Transaction &, const std::vector<Note *> &notes) {
+void EditParentheses::add_parentheses_to_notes(Transaction &, const loia::Vec<Note *> &notes) {
     loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> notes_by_chord = get_notes_by_chord(notes);
 
     for (auto &[chord, note_set] : notes_by_chord) {
-        std::vector<Note *> note_vec(note_set.begin(), note_set.end());
+        loia::Vec<Note *> note_vec;
+        note_vec.reserve(note_set.size());
+        for (Note *note : note_set) {
+            note_vec.push_back(note);
+        }
 
         for (Note *note : note_vec) {
             // User has overriden generated parentheses

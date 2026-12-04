@@ -26,6 +26,7 @@
 #include <loia/box.h>
 #include <loia/optional.h>
 #include <loia/variant.h>
+#include <loia/vec.h>
 
 #include "../types/symid.h"
 #include "../types/types.h"
@@ -41,7 +42,7 @@ enum class PType : unsigned char {
     // Base
     BOOL,
     INT,
-    INT_VEC, // std::vector<int>
+    INT_VEC, // loia::Vec<int>
     SIZE_T,  // size_t
     REAL,
     STRING,
@@ -168,7 +169,7 @@ struct PropertyValue {
 
     PropertyValue(int v) : type_(PType::INT), data_(make_data<int>(v)) {}
 
-    PropertyValue(const std::vector<int> &v) : type_(PType::INT_VEC), data_(make_data<std::vector<int>>(v)) {}
+    PropertyValue(const loia::Vec<int> &v) : type_(PType::INT_VEC), data_(make_data<loia::Vec<int>>(v)) {}
 
     PropertyValue(size_t v) : type_(PType::SIZE_T), data_(make_data<size_t>(v)) {}
 
@@ -475,7 +476,7 @@ private:
         bool operator==(const EnumValue &) const = default;
     };
 
-    using Storage = loia::Variant<loia::Monostate, EnumValue, bool, int, std::vector<int>, size_t, double, String, PointF, PairF, SizeF,
+    using Storage = loia::Variant<loia::Monostate, EnumValue, bool, int, loia::Vec<int>, size_t, double, String, PointF, PairF, SizeF,
                                   PathValue, ScaleF, Spatium, Color, Align, Fraction, DurationTypeWithDots, PitchValues, BeatsPerSecond,
                                   GroupNodes, OrnamentInterval>;
 

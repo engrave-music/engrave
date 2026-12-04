@@ -23,23 +23,26 @@
 #ifndef MIDISHARED_MIDIEVENT_H
 #define MIDISHARED_MIDIEVENT_H
 
+#include <loia/utility.h>
+#include <loia/vec.h>
+
 #include "engraving/types/midicoreevent.h"
 
 namespace mu::iex::midi {
 struct MidiEvent : engraving::MidiCoreEvent {
 protected:
-    std::vector<uchar> edata_value;
+    loia::Vec<uchar> edata_value;
     int len_value{0};
     int meta_type_value{0};
 
 public:
     MidiEvent() {}
 
-    MidiEvent(uchar t, uchar c, uchar a, uchar b) : MidiCoreEvent(t, c, a, b), edata_value(0), len_value(0) {}
+    MidiEvent(uchar t, uchar c, uchar a, uchar b) : MidiCoreEvent(t, c, a, b), len_value(0) {}
 
     const uchar *edata() const { return edata_value.data(); }
 
-    void set_e_data(std::vector<uchar> &&d) { edata_value = d; }
+    void set_e_data(loia::Vec<uchar> &&d) { edata_value = loia::move(d); }
 
     int len() const { return len_value; }
 

@@ -23,7 +23,6 @@
 #define IMPORTMIDI_OPERATIONS_H
 
 #include <cstdint>
-#include <vector>
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
@@ -156,8 +155,8 @@ struct Opers {
     TrackOp<int> channel = TrackOp<int>(int());
     TrackOp<loia::String> staff_name = TrackOp<loia::String>(loia::String()); // will be converted to unicode later
     TrackOp<muse::String> midi_instr_name = TrackOp<muse::String>(muse::String());
-    TrackOp<std::vector<const engraving::InstrumentTemplate *>> ms_instr_list =
-        TrackOp<std::vector<const engraving::InstrumentTemplate *>>(std::vector<const engraving::InstrumentTemplate *>());
+    TrackOp<loia::Vec<const engraving::InstrumentTemplate *>> ms_instr_list =
+        TrackOp<loia::Vec<const engraving::InstrumentTemplate *>>(loia::Vec<const engraving::InstrumentTemplate *>());
     TrackOp<bool> is_drum_track = TrackOp<bool>(false);
 
     // operations for all tracks
@@ -205,7 +204,7 @@ struct HumanBeatData {
 
 struct FileData {
     MidiFile midi_file;
-    std::vector<MTrack> tracks;
+    loia::Vec<MTrack> tracks;
     int processings_of_opened_file = 0;
     int64_t file_modification_time = 0;
     bool has_tempo_text = false;
@@ -219,7 +218,7 @@ struct FileData {
     // tracks of <tick, lyric fragment> from karaoke files: there can be
     // multiple lyric tracks, and lyric track count != MIDI track count in
     // general.
-    std::vector<loia::BTreeMultiMap<ReducedFraction, loia::String>> lyric_tracks;
+    loia::Vec<loia::BTreeMultiMap<ReducedFraction, loia::String>> lyric_tracks;
     loia::BTreeMultiMap<ReducedFraction, muse::String> chord_names;
     HumanBeatData human_beat_data;
 };
@@ -234,7 +233,7 @@ struct Data {
     void exclude_midi_file(const loia::String &file_name);
     bool has_midi_file(const loia::String &file_name);
     const MidiFile *midi_file(const loia::String &file_name);
-    std::vector<loia::String> all_midi_files() const;
+    loia::Vec<loia::String> all_midi_files() const;
     void set_operations_file(const loia::String &file_name);
 
 

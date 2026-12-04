@@ -27,6 +27,7 @@
 
 #include <loia/fn.h>
 #include <loia/string.h>
+#include <loia/vec.h>
 
 #include "../infrastructure/ld_access.h"
 #include "../infrastructure/shape.h"
@@ -127,7 +128,7 @@ struct ItemLayoutData {
 
     struct SharingLinks {
         EngravingItem *shared_item = nullptr;
-        std::vector<EngravingItem *> origin_items;
+        loia::Vec<EngravingItem *> origin_items;
     };
 
     SharingLinks sharing_links;
@@ -313,7 +314,7 @@ protected:
 };
 
 static_assert(!__is_polymorphic(ItemLayoutData));
-static_assert(sizeof(void *) != 8 || sizeof(std::vector<int>) != 24 || sizeof(ItemLayoutData) <= 152);
+static_assert(sizeof(void *) != 8 || sizeof(loia::Vec<int>) != 24 || sizeof(ItemLayoutData) <= 152);
 
 ///     \brief Base class of score layout elements
 ///
@@ -648,7 +649,7 @@ public:
     virtual void manage_exclusion_from_parts(bool exclude);
 
     EngravingItem *shared_item() const;
-    const std::vector<EngravingItem *> &origin_items() const;
+    const loia::Vec<EngravingItem *> &origin_items() const;
     static void connect_shared_item(EngravingItem *shared_item, EngravingItem *origin_item);
     static void disconnect_shared_item(EngravingItem *shared_item, EngravingItem *origin_item);
     static void disconnect_all_origin_items(EngravingItem *shared_item);
@@ -747,7 +748,7 @@ static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) <= 208);
 
 using ElementPtr = std::shared_ptr<EngravingItem>;
 
-struct ElementList : std::vector<EngravingItem *> {
+struct ElementList : loia::Vec<EngravingItem *> {
 public:
     ElementList() {}
 

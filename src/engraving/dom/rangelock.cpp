@@ -73,10 +73,10 @@ const RangeLock *RangeLocks::lock_containing(const MeasureBase *mb) const {
     return lock->contains(mb) ? lock : nullptr;
 }
 
-std::vector<const RangeLock *> RangeLocks::locks_contained_in_range(const MeasureBase *start, const MeasureBase *end) const {
+loia::Vec<const RangeLock *> RangeLocks::locks_contained_in_range(const MeasureBase *start, const MeasureBase *end) const {
     if (start->is_measure() && to_measure(start)->is_mm_rest()) start = to_measure(start)->mm_rest_first();
     if (end->is_measure() && to_measure(end)->is_mm_rest()) end = to_measure(end)->mm_rest_last();
-    std::vector<const RangeLock *> result;
+    loia::Vec<const RangeLock *> result;
 
     for (auto &pair : range_locks_) {
         const RangeLock *lock = pair.second;
@@ -91,7 +91,7 @@ std::vector<const RangeLock *> RangeLocks::locks_contained_in_range(const Measur
     return result;
 }
 
-std::vector<const RangeLock *> RangeLocks::all_locks() const { return muse::values(range_locks_); }
+loia::Vec<const RangeLock *> RangeLocks::all_locks() const { return muse::values(range_locks_); }
 
 #ifndef NDEBUG
 void RangeLocks::sanity_check() {

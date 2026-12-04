@@ -54,17 +54,13 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-static const ElementStyle glissando_element_style{{Sid::GLISSANDO_FONT_FACE, Pid::FONT_FACE},
-                                                  {Sid::GLISSANDO_FONT_SIZE, Pid::FONT_SIZE},
-                                                  {Sid::GLISSANDO_FONT_STYLE, Pid::FONT_STYLE},
-                                                  {Sid::GLISSANDO_LINE_WIDTH, Pid::LINE_WIDTH},
-                                                  {Sid::GLISSANDO_SHOW_TEXT, Pid::GLISS_SHOW_TEXT},
-                                                  {Sid::GLISSANDO_TEXT, Pid::GLISS_TEXT},
-                                                  {Sid::GLISSANDO_STYLE, Pid::GLISS_STYLE},
-                                                  {Sid::GLISSANDO_LINE_STYLE, Pid::LINE_STYLE},
-                                                  {Sid::GLISSANDO_DASH_LINE_LEN, Pid::DASH_LINE_LEN},
-                                                  {Sid::GLISSANDO_DASH_GAP_LEN, Pid::DASH_GAP_LEN},
-                                                  {Sid::GLISSANDO_TYPE, Pid::GLISS_TYPE}};
+static const ElementStyle glissando_element_style =
+    ElementStyle::of(StyledProperty{Sid::GLISSANDO_FONT_FACE, Pid::FONT_FACE}, StyledProperty{Sid::GLISSANDO_FONT_SIZE, Pid::FONT_SIZE},
+                     StyledProperty{Sid::GLISSANDO_FONT_STYLE, Pid::FONT_STYLE}, StyledProperty{Sid::GLISSANDO_LINE_WIDTH, Pid::LINE_WIDTH},
+                     StyledProperty{Sid::GLISSANDO_SHOW_TEXT, Pid::GLISS_SHOW_TEXT}, StyledProperty{Sid::GLISSANDO_TEXT, Pid::GLISS_TEXT},
+                     StyledProperty{Sid::GLISSANDO_STYLE, Pid::GLISS_STYLE}, StyledProperty{Sid::GLISSANDO_LINE_STYLE, Pid::LINE_STYLE},
+                     StyledProperty{Sid::GLISSANDO_DASH_LINE_LEN, Pid::DASH_LINE_LEN},
+                     StyledProperty{Sid::GLISSANDO_DASH_GAP_LEN, Pid::DASH_GAP_LEN}, StyledProperty{Sid::GLISSANDO_TYPE, Pid::GLISS_TYPE});
 
 //=========================================================
 //   GlissandoSegment
@@ -140,7 +136,7 @@ Sid Glissando::get_property_style(Pid id) const {
     return SLine::get_property_style(id);
 }
 
-bool Glissando::pitch_steps(const Spanner *spanner, std::vector<int> &pitch_offsets) {
+bool Glissando::pitch_steps(const Spanner *spanner, loia::Vec<int> &pitch_offsets) {
     if (!spanner->end_element()->is_note()) {
         return false;
     }
@@ -168,7 +164,7 @@ bool Glissando::pitch_steps(const Spanner *spanner, std::vector<int> &pitch_offs
             HarpPedalDiagram *hd = spanner->origin_part()->current_harp_diagram(spanner->tick());
             static constexpr int default_tpcs[] = {14, 16, 18, 13, 15, 17, 19};
             loia::FlatSet<int> playable_tpcs = hd ? hd->playable_tpcs() : loia::FlatSet<int>::from_span(default_tpcs);
-            std::vector<int> playable_pitches;
+            loia::Vec<int> playable_pitches;
             playable_pitches.reserve(playable_tpcs.size());
             for (int t : playable_tpcs) {
                 playable_pitches.push_back(tpc2pitch(t) % ::mu::engraving::pitch_delta_octave);
@@ -187,7 +183,9 @@ bool Glissando::pitch_steps(const Spanner *spanner, std::vector<int> &pitch_offs
                 int pitch_occurrences =
                     std::count(playable_pitches.begin(), playable_pitches.end(), p % ::mu::engraving::pitch_delta_octave);
                 if (pitch_occurrences > 0) {
-                    pitch_offsets.insert(pitch_offsets.end(), pitch_occurrences, p - pitch_start);
+                    for (int i = 0; i < pitch_occurrences; ++i) {
+                        pitch_offsets.push_back(p - pitch_start);
+                    }
                 }
             }
 
@@ -218,7 +216,8 @@ bool Glissando::pitch_steps(const Spanner *spanner, std::vector<int> &pitch_offs
         }
         return true;
     }
-    static const std::vector<bool> white_notes = {true, false, true, false, true, true, false, true, false, true, false, true};
+    static const loia::Vec<bool> white_notes =
+        loia::Vec<bool>::of(true, false, true, false, true, true, false, true, false, true, false, true);
     int cnote = 60; // pitch of middle C
     bool note_pick = glissando_style == GlissandoStyle::WHITE_KEYS;
     for (int pitch = pitch_start; pitch != pitch_end; pitch += direction) {
@@ -271,7 +270,7 @@ Note *Glissando::guess_initial_note(Chord *chord) {
             }
         case NoteType::NORMAL: {
             // if chord has grace notes before, the last one is the previous note
-            std::vector<Chord *> graces = chord->grace_notes_before();
+            loia::Vec<Chord *> graces = chord->grace_notes_before();
             if (graces.size() > 0) {
                 return graces.back()->up_note();
             }
@@ -310,7 +309,7 @@ Note *Glissando::guess_initial_note(Chord *chord) {
             // if we found a target previous chord
             if (target) {
                 // if chord has grace notes after, the last one is the previous note
-                std::vector<Chord *> graces = target->grace_notes_after();
+                loia::Vec<Chord *> graces = target->grace_notes_after();
                 if (graces.size() > 0) {
                     return graces.back()->up_note();
                 }

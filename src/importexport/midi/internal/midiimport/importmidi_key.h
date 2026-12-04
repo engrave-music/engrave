@@ -22,7 +22,7 @@
 #ifndef IMPORTMIDI_KEY_H
 #define IMPORTMIDI_KEY_H
 
-#include <vector>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct KeyList;
@@ -34,7 +34,7 @@ struct MTrack;
 
 namespace MidiKey {
 void assign_key_list_to_staff(const engraving::KeyList &kl, engraving::Staff *staff);
-void recognize_main_key_sig(std::vector<MTrack> &tracks);
+void recognize_main_key_sig(loia::Vec<MTrack> &tracks);
 } // namespace MidiKey
 } // namespace mu::iex::midi
 

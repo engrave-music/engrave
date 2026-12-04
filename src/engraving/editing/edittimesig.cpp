@@ -24,10 +24,10 @@
 
 #include <algorithm>
 #include <stdexcept>
-#include <vector>
 
 #include <loia/hash_map.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "../dom/excerpt.h"
 #include "../dom/factory.h"
@@ -145,7 +145,7 @@ bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *start
         track_idx_t track = 0;
     };
 
-    std::vector<TremoloChordTicks> tremolo_chord_ticks;
+    loia::Vec<TremoloChordTicks> tremolo_chord_ticks;
 
     track_idx_t strack, etrack;
     if (staff_idx == muse::nidx) {
@@ -156,7 +156,7 @@ bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *start
         etrack = strack + ::mu::engraving::voices;
     }
 
-    std::vector<Segment *> end_of_measure_time_sigs_to_remove;
+    loia::Vec<Segment *> end_of_measure_time_sigs_to_remove;
 
     for (Measure *m = start_measure; m; m = m->next_measure()) {
         if (!m->is_full_measure_rest()) {
@@ -240,7 +240,7 @@ bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *start
         Fraction tick1 = m1->tick();
         Fraction tick2 = m2->end_tick();
         // The measure replacement shifts later events by the padding but removes events inside the old bars.
-        std::vector<loia::Pair<SharedPart *, AuthoredStaveSharingStates>> preserved_states;
+        loia::Vec<loia::Pair<SharedPart *, AuthoredStaveSharingStates>> preserved_states;
         for (auto *part : s->shared_parts()) {
             const auto &states = part->authored_states();
             const auto first = std::ranges::lower_bound(states, tick1, std::less<>{}, &AuthoredStaveSharingStates::value_type::first);

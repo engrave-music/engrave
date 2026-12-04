@@ -22,6 +22,8 @@
 
 #include "ottava.h"
 
+#include <loia/array.h>
+
 #include "chordrest.h"
 #include "engraving/style/styletypes.h"
 #include "log.h"
@@ -33,47 +35,35 @@
 
 using namespace mu::engraving;
 
-static const ElementStyle ottava_style{
-    {Sid::OTTAVA_NUMBERS_ONLY, Pid::NUMBERS_ONLY},
-    {Sid::OTTAVA8_VA_PLACEMENT, Pid::PLACEMENT},
-    {Sid::OTTAVA8_VA_TEXT, Pid::BEGIN_TEXT},
-    {Sid::OTTAVA8_VA_CONTINUE_TEXT, Pid::CONTINUE_TEXT},
-    {Sid::OTTAVA_HOOK_ABOVE, Pid::END_HOOK_HEIGHT},
-    {Sid::OTTAVA_FONT_FACE, Pid::BEGIN_FONT_FACE},
-    {Sid::OTTAVA_FONT_FACE, Pid::CONTINUE_FONT_FACE},
-    {Sid::OTTAVA_FONT_FACE, Pid::END_FONT_FACE},
-    {Sid::OTTAVA_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
-    {Sid::OTTAVA_FONT_SIZE, Pid::CONTINUE_FONT_SIZE},
-    {Sid::OTTAVA_FONT_SIZE, Pid::END_FONT_SIZE},
-    {Sid::OTTAVA_FONT_STYLE, Pid::BEGIN_FONT_STYLE},
-    {Sid::OTTAVA_FONT_STYLE, Pid::CONTINUE_FONT_STYLE},
-    {Sid::OTTAVA_FONT_STYLE, Pid::END_FONT_STYLE},
-    {Sid::OTTAVA_MUSICAL_SYMBOLS_SCALE, Pid::BEGIN_TEXT_MUSICAL_SYMBOLS_SCALE},
-    {Sid::OTTAVA_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
-    {Sid::OTTAVA_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE},
-    {Sid::DUMMY_MUSICAL_SYMBOL_SIZE, Pid::BEGIN_TEXT_MUSIC_SYMBOLS_SIZE},
-    {Sid::DUMMY_MUSICAL_SYMBOL_SIZE, Pid::CONTINUE_TEXT_MUSIC_SYMBOLS_SIZE},
-    {Sid::DUMMY_MUSICAL_SYMBOL_SIZE, Pid::END_TEXT_MUSIC_SYMBOLS_SIZE},
-    {Sid::OTTAVA_TEXT_ALIGN_ABOVE, Pid::BEGIN_TEXT_ALIGN},
-    {Sid::OTTAVA_TEXT_ALIGN_ABOVE, Pid::CONTINUE_TEXT_ALIGN},
-    {Sid::OTTAVA_TEXT_ALIGN_ABOVE, Pid::END_TEXT_ALIGN},
-    {Sid::OTTAVA_POSITION, Pid::BEGIN_TEXT_POSITION},
-    {Sid::OTTAVA_POSITION, Pid::CONTINUE_TEXT_POSITION},
-    {Sid::OTTAVA_POSITION, Pid::END_TEXT_POSITION},
-    {Sid::OTTAVA_LINE_WIDTH, Pid::LINE_WIDTH},
-    {Sid::OTTAVA_LINE_STYLE, Pid::LINE_STYLE},
-    {Sid::OTTAVA_DASH_LINE_LEN, Pid::DASH_LINE_LEN},
-    {Sid::OTTAVA_DASH_GAP_LEN, Pid::DASH_GAP_LEN},
-    {Sid::OTTAVA_FONT_SPATIUM_DEPENDENT, Pid::TEXT_SIZE_SPATIUM_DEPENDENT},
-    {Sid::OTTAVA_END_LINE_ARROW_HEIGHT, Pid::END_LINE_ARROW_HEIGHT},
-    {Sid::OTTAVA_END_LINE_ARROW_WIDTH, Pid::END_LINE_ARROW_WIDTH},
-    {Sid::OTTAVA_BEGIN_LINE_ARROW_HEIGHT, Pid::BEGIN_LINE_ARROW_HEIGHT},
-    {Sid::OTTAVA_BEGIN_LINE_ARROW_WIDTH, Pid::BEGIN_LINE_ARROW_WIDTH},
-    {Sid::OTTAVA_END_FILLED_ARROW_HEIGHT, Pid::END_FILLED_ARROW_HEIGHT},
-    {Sid::OTTAVA_END_FILLED_ARROW_WIDTH, Pid::END_FILLED_ARROW_WIDTH},
-    {Sid::OTTAVA_BEGIN_FILLED_ARROW_HEIGHT, Pid::BEGIN_FILLED_ARROW_HEIGHT},
-    {Sid::OTTAVA_BEGIN_FILLED_ARROW_WIDTH, Pid::BEGIN_FILLED_ARROW_WIDTH},
-};
+static const ElementStyle ottava_style = ElementStyle::of(
+    StyledProperty{Sid::OTTAVA_NUMBERS_ONLY, Pid::NUMBERS_ONLY}, StyledProperty{Sid::OTTAVA8_VA_PLACEMENT, Pid::PLACEMENT},
+    StyledProperty{Sid::OTTAVA8_VA_TEXT, Pid::BEGIN_TEXT}, StyledProperty{Sid::OTTAVA8_VA_CONTINUE_TEXT, Pid::CONTINUE_TEXT},
+    StyledProperty{Sid::OTTAVA_HOOK_ABOVE, Pid::END_HOOK_HEIGHT}, StyledProperty{Sid::OTTAVA_FONT_FACE, Pid::BEGIN_FONT_FACE},
+    StyledProperty{Sid::OTTAVA_FONT_FACE, Pid::CONTINUE_FONT_FACE}, StyledProperty{Sid::OTTAVA_FONT_FACE, Pid::END_FONT_FACE},
+    StyledProperty{Sid::OTTAVA_FONT_SIZE, Pid::BEGIN_FONT_SIZE}, StyledProperty{Sid::OTTAVA_FONT_SIZE, Pid::CONTINUE_FONT_SIZE},
+    StyledProperty{Sid::OTTAVA_FONT_SIZE, Pid::END_FONT_SIZE}, StyledProperty{Sid::OTTAVA_FONT_STYLE, Pid::BEGIN_FONT_STYLE},
+    StyledProperty{Sid::OTTAVA_FONT_STYLE, Pid::CONTINUE_FONT_STYLE}, StyledProperty{Sid::OTTAVA_FONT_STYLE, Pid::END_FONT_STYLE},
+    StyledProperty{Sid::OTTAVA_MUSICAL_SYMBOLS_SCALE, Pid::BEGIN_TEXT_MUSICAL_SYMBOLS_SCALE},
+    StyledProperty{Sid::OTTAVA_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
+    StyledProperty{Sid::OTTAVA_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE},
+    StyledProperty{Sid::DUMMY_MUSICAL_SYMBOL_SIZE, Pid::BEGIN_TEXT_MUSIC_SYMBOLS_SIZE},
+    StyledProperty{Sid::DUMMY_MUSICAL_SYMBOL_SIZE, Pid::CONTINUE_TEXT_MUSIC_SYMBOLS_SIZE},
+    StyledProperty{Sid::DUMMY_MUSICAL_SYMBOL_SIZE, Pid::END_TEXT_MUSIC_SYMBOLS_SIZE},
+    StyledProperty{Sid::OTTAVA_TEXT_ALIGN_ABOVE, Pid::BEGIN_TEXT_ALIGN},
+    StyledProperty{Sid::OTTAVA_TEXT_ALIGN_ABOVE, Pid::CONTINUE_TEXT_ALIGN},
+    StyledProperty{Sid::OTTAVA_TEXT_ALIGN_ABOVE, Pid::END_TEXT_ALIGN}, StyledProperty{Sid::OTTAVA_POSITION, Pid::BEGIN_TEXT_POSITION},
+    StyledProperty{Sid::OTTAVA_POSITION, Pid::CONTINUE_TEXT_POSITION}, StyledProperty{Sid::OTTAVA_POSITION, Pid::END_TEXT_POSITION},
+    StyledProperty{Sid::OTTAVA_LINE_WIDTH, Pid::LINE_WIDTH}, StyledProperty{Sid::OTTAVA_LINE_STYLE, Pid::LINE_STYLE},
+    StyledProperty{Sid::OTTAVA_DASH_LINE_LEN, Pid::DASH_LINE_LEN}, StyledProperty{Sid::OTTAVA_DASH_GAP_LEN, Pid::DASH_GAP_LEN},
+    StyledProperty{Sid::OTTAVA_FONT_SPATIUM_DEPENDENT, Pid::TEXT_SIZE_SPATIUM_DEPENDENT},
+    StyledProperty{Sid::OTTAVA_END_LINE_ARROW_HEIGHT, Pid::END_LINE_ARROW_HEIGHT},
+    StyledProperty{Sid::OTTAVA_END_LINE_ARROW_WIDTH, Pid::END_LINE_ARROW_WIDTH},
+    StyledProperty{Sid::OTTAVA_BEGIN_LINE_ARROW_HEIGHT, Pid::BEGIN_LINE_ARROW_HEIGHT},
+    StyledProperty{Sid::OTTAVA_BEGIN_LINE_ARROW_WIDTH, Pid::BEGIN_LINE_ARROW_WIDTH},
+    StyledProperty{Sid::OTTAVA_END_FILLED_ARROW_HEIGHT, Pid::END_FILLED_ARROW_HEIGHT},
+    StyledProperty{Sid::OTTAVA_END_FILLED_ARROW_WIDTH, Pid::END_FILLED_ARROW_WIDTH},
+    StyledProperty{Sid::OTTAVA_BEGIN_FILLED_ARROW_HEIGHT, Pid::BEGIN_FILLED_ARROW_HEIGHT},
+    StyledProperty{Sid::OTTAVA_BEGIN_FILLED_ARROW_WIDTH, Pid::BEGIN_FILLED_ARROW_WIDTH});
 
 OttavaSegment::OttavaSegment(Ottava *sp) : TextLineBaseSegment(ElementType::OTTAVA_SEGMENT, sp, ElementFlag::ON_STAFF) {
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
@@ -119,7 +109,7 @@ void Ottava::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags 
 Sid Ottava::get_property_style(Pid pid) const {
     static_assert(int(OttavaType::OTTAVA_22MB) - int(OttavaType::OTTAVA_8VA) == 5);
 
-    static const std::vector<Sid> ss = {
+    static constexpr loia::Array<Sid, 36> ss = {
         Sid::OTTAVA8_VA_PLACEMENT,  Sid::OTTAVA8_V_ANO_TEXT,  Sid::OTTAVA8_V_ANO_CONTINUE_TEXT,
         Sid::OTTAVA8_VB_PLACEMENT,  Sid::OTTAVA8_V_BNO_TEXT,  Sid::OTTAVA8_V_BNO_CONTINUE_TEXT,
         Sid::OTTAVA15_MA_PLACEMENT, Sid::OTTAVA15_M_ANO_TEXT, Sid::OTTAVA15_M_ANO_CONTINUE_TEXT,
@@ -173,9 +163,7 @@ Ottava::Ottava(const Ottava &o) : TextLineBase(o) {
 
 int Ottava::pitch_shift() const { return ::mu::engraving::ottava_default[int(ottava_type_)].shift; }
 
-static const ElementStyle ottava_segment_style{
-    {Sid::OTTAVA_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle ottava_segment_style = ElementStyle::of(StyledProperty{Sid::OTTAVA_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 LineSegment *Ottava::create_line_segment() {
     OttavaSegment *os = new OttavaSegment(this);

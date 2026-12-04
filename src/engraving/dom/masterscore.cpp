@@ -130,7 +130,7 @@ void MasterScore::apply_automation_points(const AutomationCurveKey &key, Automat
     automation_controller_->edit_points(key, edits);
 }
 
-void MasterScore::on_time_inserted(const Fraction &tick, const Fraction &len, const std::vector<RepeatSegmentInfo> &old_segments) {
+void MasterScore::on_time_inserted(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments) {
     update_repeat_list(false);
     automation_controller_->insert_time(tick, len, old_segments);
 }
@@ -593,13 +593,13 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
             master_measure = new_measure;
         }
 
-        std::vector<TimeSig *> time_sig_list;
-        std::vector<KeySig *> key_sig_list;
-        std::vector<Clef *> init_clef_list;
-        std::vector<Clef *> previous_clef_list;
-        std::vector<Clef *> special_case_clefs;
-        std::vector<Clef *> after_barline_clefs;
-        std::vector<BarLine *> previous_bar_lines_list;
+        loia::Vec<TimeSig *> time_sig_list;
+        loia::Vec<KeySig *> key_sig_list;
+        loia::Vec<Clef *> init_clef_list;
+        loia::Vec<Clef *> previous_clef_list;
+        loia::Vec<Clef *> special_case_clefs;
+        loia::Vec<Clef *> after_barline_clefs;
+        loia::Vec<BarLine *> previous_bar_lines_list;
 
         Measure *pm = new_measure->prev_measure();
 

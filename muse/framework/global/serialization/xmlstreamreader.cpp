@@ -428,8 +428,8 @@ double XmlStreamReader::double_attribute(loia::StrView name, double def) const {
     return has_attribute(name) ? double_attribute(name) : def;
 }
 
-std::vector<XmlStreamReader::Attribute> XmlStreamReader::attributes() const {
-    std::vector<Attribute> attrs;
+loia::Vec<XmlStreamReader::Attribute> XmlStreamReader::attributes() const {
+    loia::Vec<Attribute> attrs;
     if (token_ != TokenType::START_ELEMENT) {
         return attrs;
     }

@@ -23,7 +23,7 @@
 #ifndef MU_ENGRAVING_PITCHVALUE_H
 #define MU_ENGRAVING_PITCHVALUE_H
 
-#include <vector>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 //---------------------------------------------------------
@@ -45,12 +45,12 @@ struct PitchValue {
 
     PitchValue(int a, int b, bool c = false) : time(a), pitch(b), vibrato(c) {}
 
-    inline bool operator==(const PitchValue &pv) const { return pv.time == time && pv.pitch == pitch && pv.vibrato == vibrato; }
+    inline bool operator==(const PitchValue &pv) const noexcept { return pv.time == time && pv.pitch == pitch && pv.vibrato == vibrato; }
 
-    inline bool operator!=(const PitchValue &pv) const { return !operator==(pv); }
+    inline bool operator!=(const PitchValue &pv) const noexcept { return !operator==(pv); }
 };
 
-using PitchValues = std::vector<PitchValue>;
+using PitchValues = loia::Vec<PitchValue>;
 
 } // namespace mu::engraving
 

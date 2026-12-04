@@ -1015,7 +1015,7 @@ void SlurTieLayout::avoid_collisions(SlurSegment *slur_seg, PointF &pp1, PointF 
 
     // Divide slur in several rectangles to localize collisions
     const unsigned npoints = 20;
-    std::vector<RectF> slur_rects;
+    loia::Vec<RectF> slur_rects;
     slur_rects.reserve(npoints);
 
     // Define separate collision areas (left-mid-center)
@@ -1231,8 +1231,8 @@ Shape SlurTieLayout::get_segment_shape(SlurSegment *slur_seg, Segment *seg, Chor
     // If cross-staff, also add the shape of second staff
     if (cross_staff_slur) {
         end_staff_idx = (end_cr->staff_idx() != start_staff_idx) ? end_cr->staff_idx() : end_cr->v_staff_idx();
-        SysStaff *start_staff = slur_seg->system()->staves().at(start_staff_idx);
-        SysStaff *end_staff = slur_seg->system()->staves().at(end_staff_idx);
+        SysStaff *start_staff = slur_seg->system()->staves()[start_staff_idx];
+        SysStaff *end_staff = slur_seg->system()->staves()[end_staff_idx];
         double dist = end_staff->y() - start_staff->y();
         Shape second_staff_shape = seg->staff_shape(end_staff_idx).translated(seg->pos() + seg->measure()->pos()); // translate horizontally
         second_staff_shape.translate(PointF(0.0, dist));                                                           // translate vertically
@@ -1479,10 +1479,10 @@ bool SlurTieLayout::is_over_beams(Slur *slur) {
     size_t track = start_cr->track();
     Segment *seg = start_cr->segment();
     while (seg && seg->tick() <= end_cr->tick()) {
-        if (!seg->is_chord_rest_type() || !seg->effective_elements().at(track) || !seg->effective_elements().at(track)->is_chord_rest()) {
+        if (!seg->is_chord_rest_type() || !seg->effective_elements()[track] || !seg->effective_elements()[track]->is_chord_rest()) {
             return false;
         }
-        ChordRest *cr = to_chord_rest(seg->effective_elements().at(track));
+        ChordRest *cr = to_chord_rest(seg->effective_elements()[track]);
         bool has_beam = cr->beam() && cr->up() == slur->up();
         bool has_trem = false;
         if (cr->is_chord()) {
@@ -1804,7 +1804,7 @@ void SlurTieLayout::create_slur_segments(Slur *item, LayoutContext &ctx) {
     const System *start_sys = start_cr->measure()->system();
     const System *end_sys = end_cr->measure()->system();
 
-    const std::vector<System *> &systems = ctx.dom().systems();
+    const loia::Vec<System *> &systems = ctx.dom().systems();
     system_idx_t start_sys_idx = muse::index_of(systems, start_sys);
     system_idx_t end_sys_idx = muse::index_of(systems, end_sys);
     if (start_sys_idx == muse::nidx || end_sys_idx == muse::nidx) {
@@ -1813,7 +1813,7 @@ void SlurTieLayout::create_slur_segments(Slur *item, LayoutContext &ctx) {
 
     int segments_needed = 0;
     for (system_idx_t i = start_sys_idx; i <= end_sys_idx; ++i) {
-        if (systems.at(i)->vbox()) {
+        if (systems[i]->vbox()) {
             continue;
         }
         ++segments_needed;
@@ -1826,7 +1826,7 @@ void SlurTieLayout::create_slur_segments(Slur *item, LayoutContext &ctx) {
 
     int seg_idx = 0;
     for (system_idx_t i = start_sys_idx; i <= end_sys_idx; ++i) {
-        System *system = systems.at(i);
+        System *system = systems[i];
         if (system->vbox()) {
             continue;
         }
@@ -1844,8 +1844,8 @@ void SlurTieLayout::create_slur_segments(Slur *item, LayoutContext &ctx) {
     }
 }
 
-void SlurTieLayout::adjust_overlapping_slurs(const std::vector<SpannerSegment *> &spanner_segments, const LayoutContext *ctx) {
-    std::vector<SlurSegment *> segments;
+void SlurTieLayout::adjust_overlapping_slurs(const loia::Vec<SpannerSegment *> &spanner_segments, const LayoutContext *ctx) {
+    loia::Vec<SlurSegment *> segments;
     for (SpannerSegment *seg : spanner_segments) {
         if (seg->is_slur_segment()) {
             segments.push_back(to_slur_segment(seg));
@@ -2512,7 +2512,7 @@ bool SlurTieLayout::has_end_point_above_note(TieSegment *tie_segment) {
            (tie_end_pos.x() > end_note_pos.x() && !end_note->should_hide_fret());
 }
 
-void SlurTieLayout::resolve_vertical_tie_collisions(const std::vector<TieSegment *> &stacked_ties) {
+void SlurTieLayout::resolve_vertical_tie_collisions(const loia::Vec<TieSegment *> &stacked_ties) {
     if (stacked_ties.size() < 2) {
         return;
     }
@@ -3039,7 +3039,7 @@ void SlurTieLayout::calculate_direction(Tie *item) {
     const Measure *secondary_measure = secondary_chord ? secondary_chord->measure() : nullptr;
 
     if (item->slur_direction() == DirectionV::AUTO) {
-        std::vector<Note *> notes = primary_chord->notes();
+        loia::Vec<Note *> notes = primary_chord->notes();
         size_t n = notes.size();
         StaffType *st = item->staff()->staff_type(primary_note ? primary_note->tick() : Fraction(0, 1));
         bool simple_exception = st && st->is_simple_tab_staff();

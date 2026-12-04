@@ -24,10 +24,10 @@
 #define MU_ENGRAVING_SKYLINE_H
 
 #include <cfloat>
-#include <vector>
 
 #include <loia/btree.h>
 #include <loia/fn.h>
+#include <loia/vec.h>
 
 #include "draw/types/geometry.h"
 #include "shape.h"
@@ -73,9 +73,9 @@ struct SkylineLine {
 
     bool is_north() const { return is_north_; }
 
-    const std::vector<ShapeElement> &elements() const { return shape_.elements(); }
+    const loia::Vec<ShapeElement> &elements() const { return shape_.elements(); }
 
-    std::vector<ShapeElement> &elements() { return shape_.elements(); }
+    loia::Vec<ShapeElement> &elements() { return shape_.elements(); }
 
 private:
     double staff_lines_top_at_x(double x) const;

@@ -22,7 +22,8 @@
 #pragma once
 
 #include <memory>
-#include <vector>
+
+#include <loia/vec.h>
 
 #include "chordlist.h"
 #include "draw/types/font.h"
@@ -90,9 +91,9 @@ struct HarmonyRenderItems {
     HarmonyRenderItems(HarmonyRenderItems &&) = default;
     HarmonyRenderItems &operator=(HarmonyRenderItems &&) = default;
 
-    const std::vector<HarmonyRenderItem *> &value() const { return view_; }
+    const loia::Vec<HarmonyRenderItem *> &value() const { return view_; }
 
-    const std::vector<HarmonyRenderItem *> &operator()() const { return view_; }
+    const loia::Vec<HarmonyRenderItem *> &operator()() const { return view_; }
 
     bool empty() const { return view_.empty(); }
 
@@ -109,8 +110,8 @@ struct HarmonyRenderItems {
     void append(HarmonyRenderItems &&source);
 
 private:
-    std::vector<std::unique_ptr<HarmonyRenderItem>> items_;
-    std::vector<HarmonyRenderItem *> view_;
+    loia::Vec<std::unique_ptr<HarmonyRenderItem>> items_;
+    loia::Vec<HarmonyRenderItem *> view_;
 };
 
 struct ChordSymbolParen : HarmonyRenderItem {
@@ -300,7 +301,7 @@ public:
     int bass_tpc() const; // WILL BE DEPRECATED AFTER RelaizedHarmony IS UPDATED
     int root_tpc() const; // WILL BE DEPRECATED AFTER RelaizedHarmony IS UPDATED
     void add_degree(const HDegree &d);
-    const std::vector<HDegree> &degree_list() const;
+    const loia::Vec<HDegree> &degree_list() const;
 
     HarmonyType harmony_type() const { return harmony_type_; }
 
@@ -313,7 +314,7 @@ public:
 
     bool is_polychord() const { return chords_.size() > 1; }
 
-    const std::vector<HarmonyInfo *> chords() const { return chords_; }
+    const loia::Vec<HarmonyInfo *> chords() const { return chords_; }
 
     void add_chord(HarmonyInfo *info) { chords_.push_back(info); }
 
@@ -330,7 +331,7 @@ public:
     };
 
     // Retain positioning commands for layout while deriving all text from source.
-    String display_name(std::vector<std::vector<DisplayAction>> *chords = nullptr) const;
+    String display_name(loia::Vec<loia::Vec<DisplayAction>> *chords = nullptr) const;
     String display_text() const;
     String harmony_name() const;
 
@@ -374,18 +375,18 @@ public:
 
     struct LayoutData : public TextBase::LayoutData {
         ld_field<double> harmony_height = {"[Harmony] harmonyHeight", 0.0}; // used for calculating the height is frame while editing.
-        ld_field<std::vector<LineF>> polychord_divider_lines = {"[Harmony] polychordDividerLine", std::vector<LineF>()};
+        ld_field<loia::Vec<LineF>> polychord_divider_lines = {"[Harmony] polychordDividerLine", loia::Vec<LineF>()};
         ld_field<double> polychord_divider_offset = {"[Harmony] polychordDividerOffset", 0.0};
         ld_field<double> baseline = {"[Harmony] baseline", 0.0};
-        ld_field<std::vector<muse::draw::Font>> font_list = "[Harmony] fontList"; // temp values used in render()
+        ld_field<loia::Vec<muse::draw::Font>> font_list = "[Harmony] fontList"; // temp values used in render()
         HarmonyRenderItems render_item_list;
     };
     DECLARE_LAYOUTDATA_METHODS(Harmony)
 
 private:
-    std::vector<HarmonyInfo *> chords_;
+    loia::Vec<HarmonyInfo *> chords_;
 
-    const std::vector<const ChordDescription *> parse_harmony(const String &s, bool syntax_only = false);
+    const loia::Vec<const ChordDescription *> parse_harmony(const String &s, bool syntax_only = false);
     const ChordDescription *parse_single_harmony(const String &s, HarmonyInfo *info, bool syntax_only = false);
 
     Sid get_property_style(Pid) const override;
@@ -397,7 +398,7 @@ private:
 
     mutable RealizedHarmony realized_harmony_; // the realized harmony used for playback
 
-    std::vector<HDegree> degree_list_;
+    loia::Vec<HDegree> degree_list_;
 
     bool play_ = true; // whether or not to play back the harmony
     bool do_not_stack_modifiers_ = false;

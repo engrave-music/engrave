@@ -3,9 +3,9 @@
 
 #include <compare>
 #include <cstdint>
-#include <vector>
 
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "../infrastructure/eid.h"
 #include "property.h"
@@ -72,8 +72,8 @@ struct AuthoredOverrideCarrier {
 };
 
 struct AuthoredOverrideTable {
-    std::vector<AuthoredOverrideEntry> entries;
-    std::vector<AuthoredOverrideCarrier> carriers;
+    loia::Vec<AuthoredOverrideEntry> entries;
+    loia::Vec<AuthoredOverrideCarrier> carriers;
 
     const AuthoredOverrideEntry *find(AuthoredChildKey child, Pid pid) const;
     void set(AuthoredOverrideEntry entry);

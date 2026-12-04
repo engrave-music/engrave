@@ -27,6 +27,7 @@
 
 #include <loia/limits.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordrest.h"
@@ -242,7 +243,7 @@ static loia::Pair<ElementType, ReducedFraction> find_chord_rest(const Segment *s
     return {el_type, new_rest_len};
 }
 
-int find_clef_change_penalty(int pos, int clef_index, const std::vector<std::vector<int>> &treble_bass_path, const Segment *segment,
+int find_clef_change_penalty(int pos, int clef_index, const loia::Vec<loia::Vec<int>> &treble_bass_path, const Segment *segment,
                              const Staff *staff) {
     if (pos == 0) {
         return 0;
@@ -319,7 +320,7 @@ int find_clef_change_penalty(int pos, int clef_index, const std::vector<std::vec
 
 ClefType clef_from_index(int index) { return (index == 0) ? ClefType::G : ClefType::F; }
 
-void make_dynamic_programming_step(std::vector<std::vector<int>> &penalties, std::vector<std::vector<int>> &optimal_paths, int pos,
+void make_dynamic_programming_step(loia::Vec<loia::Vec<int>> &penalties, loia::Vec<loia::Vec<int>> &optimal_paths, int pos,
                                    MidiTie::TieStateMachine::State tie_state, const MinMaxPitch &min_max_pitch, const Segment *seg,
                                    const Staff *staff) {
     for (int clef_index = 0; clef_index != 2; ++clef_index) {
@@ -359,8 +360,8 @@ void make_dynamic_programming_step(std::vector<std::vector<int>> &penalties, std
 // results of dynamic programming are collected from the end to the beginning
 // so we need to store temporary results
 
-bool create_clefs(Staff *staff, const std::vector<std::vector<int>> &optimal_paths, int last_clef, const std::vector<Segment *> &segments) {
-    std::vector<loia::Pair<ClefType, int>> clefs_and_ticks;
+bool create_clefs(Staff *staff, const loia::Vec<loia::Vec<int>> &optimal_paths, int last_clef, const loia::Vec<Segment *> &segments) {
+    loia::Vec<loia::Pair<ClefType, int>> clefs_and_ticks;
 
     int current_clef = last_clef;
     for (size_t i = optimal_paths[0].size() - 1; i; --i) {
@@ -427,13 +428,13 @@ void create_clefs(Staff *staff, int index_of_operation, bool is_drum_track) {
         MidiTie::TieStateMachine tie_tracker;
 
         // find optimal clef changes via dynamic programming
-        std::vector<std::vector<int>> penalties(2); // 0 - treble, 1 - bass
+        loia::Vec<loia::Vec<int>> penalties(2); // 0 - treble, 1 - bass
         // remember only 2 last positions to save memory
         for (size_t i = 0; i != penalties.size(); ++i) {
             penalties[i].resize(2); // 2 = current + prev
         }
-        std::vector<std::vector<int>> optimal_paths(2); // first col is unused
-        std::vector<Segment *> segments;
+        loia::Vec<loia::Vec<int>> optimal_paths(2); // first col is unused
+        loia::Vec<Segment *> segments;
 
         int pos = 0;
         for (Segment *seg = staff->score()->first_segment(SegmentType::CHORD_REST); seg; seg = seg->next1(SegmentType::CHORD_REST)) {

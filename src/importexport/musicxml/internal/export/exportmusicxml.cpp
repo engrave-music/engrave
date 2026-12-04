@@ -392,15 +392,15 @@ private:
     int find_hairpin(const Hairpin *tl) const;
     int find_ottava(const Ottava *tl) const;
     int find_trill(const Trill *tl) const;
-    void chord(Chord *chord, staff_idx_t staff, const std::vector<Lyrics *> &ll, bool use_drumset);
-    void rest(Rest *chord, staff_idx_t staff, const std::vector<Lyrics *> &ll);
+    void chord(Chord *chord, staff_idx_t staff, const loia::Vec<Lyrics *> &ll, bool use_drumset);
+    void rest(Rest *chord, staff_idx_t staff, const loia::Vec<Lyrics *> &ll);
     void clef(staff_idx_t staff, const ClefType ct, const String &extra_attributes = "");
     void timesig(const TimeSig *tsig, staff_idx_t staff);
     void keysig(const KeySig *ks, ClefType ct, staff_idx_t staff = 0);
     void barline_left(const Measure *const m, const track_idx_t track);
     void barline_middle(const BarLine *bl);
     void barline_right(const Measure *const m, const track_idx_t strack, const track_idx_t etrack);
-    void lyrics(const std::vector<Lyrics *> &ll, const track_idx_t trk);
+    void lyrics(const loia::Vec<Lyrics *> &ll, const track_idx_t trk);
     void work(const MeasureBase *measure);
     void calc_div_move_to_tick(const Fraction &t, const Fraction &stretch = {1, 1});
     void calc_divisions();
@@ -441,14 +441,14 @@ private:
     const Hairpin *hairpins_[::mu::iex::musicxml::max_number_level];
     const Ottava *ottavas_[::mu::iex::musicxml::max_number_level];
     const Trill *trills_[::mu::iex::musicxml::max_number_level];
-    std::vector<const Jump *> jump_elements_;
+    loia::Vec<const Jump *> jump_elements_;
     ArpeggioMap meas_arpeggios_;
     int div_ = 0;
     double millimeters_ = 0.0;
     int tenths_ = 0;
     bool tboxes_above_written_ = false;
     bool tboxes_below_written_ = false;
-    std::vector<size_t> hidden_staves_;
+    loia::Vec<size_t> hidden_staves_;
     TrillHash trill_start_;
     TrillHash trill_stop_;
     MusicXmlInstrumentMap instr_map_;
@@ -1216,10 +1216,10 @@ void ExportMusicXml::calc_divisions() {
     // init
     fractions.clear();
 
-    const std::vector<Part *> &il = score_->parts();
+    const loia::Vec<Part *> &il = score_->parts();
 
     for (size_t idx = 0; idx < il.size(); ++idx) {
-        Part *part = il.at(idx);
+        Part *part = il[idx];
         tick_ = {0, 1};
 
         size_t staves = part->nstaves();
@@ -1423,7 +1423,7 @@ static CharFormat format_for_words(const MStyle &s) {
 //---------------------------------------------------------
 
 static void credit_words(XmlWriter &xml, const MStyle &s, const page_idx_t page_nr, const double x, const double y, const String &just,
-                         const String &val, const std::vector<TextFragment> &words, const String &credit_type) {
+                         const String &val, const loia::Vec<TextFragment> &words, const String &credit_type) {
     // prevent incorrect MusicXML for empty text
     if (words.empty()) {
         return;
@@ -1572,7 +1572,7 @@ void ExportMusicXml::credits(XmlWriter &xml) {
         TextFragment f(XmlWriter::xml_string(rights));
         f.change_format(FormatId::FONT_FAMILY, style.style_st(Sid::FOOTER_FONT_FACE));
         f.change_format(FormatId::FONT_SIZE, style.style_d(Sid::FOOTER_FONT_SIZE));
-        std::vector<TextFragment> list;
+        loia::Vec<TextFragment> list;
         list.push_back(std::move(f));
         for (page_idx_t page_idx = 0; page_idx < score_->npages(); ++page_idx) {
             credit_words(xml, style, page_idx + 1, w / 2, bm, "center", "bottom", list, "rights");
@@ -2287,7 +2287,7 @@ void ExportMusicXml::keysig(const KeySig *ks, ClefType ct, staff_idx_t staff) {
     //! layout data should not be used to write to a file or export
     const EngravingItem *display = ks->score()->layout_copy(*ks);
     const KeySig::LayoutData *ldata = display ? to_key_sig(display)->ldata() : ks->ldata();
-    const std::vector<KeySym> &keysyms = ldata->key_symbols;
+    const loia::Vec<KeySym> &keysyms = ldata->key_symbols;
     if (ks->is_custom() && !ks->is_atonal() && keysyms.size() > 0) {
         // non-traditional key signature
         // MusicXML order is left-to-right order, while KeySims in keySymbols()
@@ -2331,58 +2331,58 @@ struct MusicXmlClefInfo {
 };
 
 // table must be in sync with enum ClefType in types.h
-static const std::vector<MusicXmlClefInfo> clef_infos = {
-    {ClefType::G, "G", 0},
-    {ClefType::G15_MB, "G", -2},
-    {ClefType::G8_VB, "G", -1},
-    {ClefType::G8_VA, "G", 1},
-    {ClefType::G15_MA, "G", 2},
-    {ClefType::G8_VB_O, "G", -1},
-    {ClefType::G8_VB_P, "G", 0},
-    {ClefType::G_1, "G", 0},
+static constexpr loia::Array clef_infos = {
+    MusicXmlClefInfo{ClefType::G, "G", 0},
+    MusicXmlClefInfo{ClefType::G15_MB, "G", -2},
+    MusicXmlClefInfo{ClefType::G8_VB, "G", -1},
+    MusicXmlClefInfo{ClefType::G8_VA, "G", 1},
+    MusicXmlClefInfo{ClefType::G15_MA, "G", 2},
+    MusicXmlClefInfo{ClefType::G8_VB_O, "G", -1},
+    MusicXmlClefInfo{ClefType::G8_VB_P, "G", 0},
+    MusicXmlClefInfo{ClefType::G_1, "G", 0},
 
-    {ClefType::C1, "C", 0},
-    {ClefType::C2, "C", 0},
-    {ClefType::C3, "C", 0},
-    {ClefType::C4, "C", 0},
-    {ClefType::C5, "C", 0},
+    MusicXmlClefInfo{ClefType::C1, "C", 0},
+    MusicXmlClefInfo{ClefType::C2, "C", 0},
+    MusicXmlClefInfo{ClefType::C3, "C", 0},
+    MusicXmlClefInfo{ClefType::C4, "C", 0},
+    MusicXmlClefInfo{ClefType::C5, "C", 0},
 
-    {ClefType::C_19C, "G", 0},
+    MusicXmlClefInfo{ClefType::C_19C, "G", 0},
 
-    {ClefType::C1_F18C, "C", 0},
-    {ClefType::C3_F18C, "C", 0},
-    {ClefType::C4_F18C, "C", 0},
-    {ClefType::C1_F20C, "C", 0},
-    {ClefType::C3_F20C, "C", 0},
-    {ClefType::C4_F20C, "C", 0},
+    MusicXmlClefInfo{ClefType::C1_F18C, "C", 0},
+    MusicXmlClefInfo{ClefType::C3_F18C, "C", 0},
+    MusicXmlClefInfo{ClefType::C4_F18C, "C", 0},
+    MusicXmlClefInfo{ClefType::C1_F20C, "C", 0},
+    MusicXmlClefInfo{ClefType::C3_F20C, "C", 0},
+    MusicXmlClefInfo{ClefType::C4_F20C, "C", 0},
 
-    {ClefType::F, "F", 0},
-    {ClefType::F15_MB, "F", -2},
-    {ClefType::F8_VB, "F", -1},
-    {ClefType::F_8VA, "F", 1},
-    {ClefType::F_15MA, "F", 2},
-    {ClefType::F_B, "F", 0},
-    {ClefType::F_C, "F", 0},
-    {ClefType::F_F18C, "F", 0},
-    {ClefType::F_19C, "F", 0},
+    MusicXmlClefInfo{ClefType::F, "F", 0},
+    MusicXmlClefInfo{ClefType::F15_MB, "F", -2},
+    MusicXmlClefInfo{ClefType::F8_VB, "F", -1},
+    MusicXmlClefInfo{ClefType::F_8VA, "F", 1},
+    MusicXmlClefInfo{ClefType::F_15MA, "F", 2},
+    MusicXmlClefInfo{ClefType::F_B, "F", 0},
+    MusicXmlClefInfo{ClefType::F_C, "F", 0},
+    MusicXmlClefInfo{ClefType::F_F18C, "F", 0},
+    MusicXmlClefInfo{ClefType::F_19C, "F", 0},
 
-    {ClefType::PERC, "percussion", 0},
-    {ClefType::PERC2, "percussion", 0},
+    MusicXmlClefInfo{ClefType::PERC, "percussion", 0},
+    MusicXmlClefInfo{ClefType::PERC2, "percussion", 0},
 
-    {ClefType::TAB, "TAB", 0},
-    {ClefType::TAB4, "TAB", 0},
-    {ClefType::TAB_SERIF, "TAB", 0},
-    {ClefType::TAB4_SERIF, "TAB", 0},
+    MusicXmlClefInfo{ClefType::TAB, "TAB", 0},
+    MusicXmlClefInfo{ClefType::TAB4, "TAB", 0},
+    MusicXmlClefInfo{ClefType::TAB_SERIF, "TAB", 0},
+    MusicXmlClefInfo{ClefType::TAB4_SERIF, "TAB", 0},
 
-    {ClefType::C4_8VB, "C", -1},
-    {ClefType::G8_VB_C, "G", -1},
+    MusicXmlClefInfo{ClefType::C4_8VB, "C", -1},
+    MusicXmlClefInfo{ClefType::G8_VB_C, "G", -1},
 };
 
 static const MusicXmlClefInfo find_clef_info_by_type(const ClefType &v) {
-    auto it = std::find_if(::mu::iex::musicxml::clef_infos.cbegin(), ::mu::iex::musicxml::clef_infos.cend(),
+    auto it = std::find_if(::mu::iex::musicxml::clef_infos.begin(), ::mu::iex::musicxml::clef_infos.end(),
                            [v](const MusicXmlClefInfo &i) { return i.type == v; });
 
-    IF_ASSERT_FAILED(it != ::mu::iex::musicxml::clef_infos.cend()) {
+    IF_ASSERT_FAILED(it != ::mu::iex::musicxml::clef_infos.end()) {
         static MusicXmlClefInfo dummy_value;
         return dummy_value;
     }
@@ -2872,7 +2872,7 @@ static void tremolo_single_start_stop(Chord *chord, Notations &notations, XmlWri
 //   fermatas
 //---------------------------------------------------------
 
-static void fermatas(const std::vector<EngravingItem *> &cra, XmlWriter &xml, Notations &notations) {
+static void fermatas(const loia::Vec<EngravingItem *> &cra, XmlWriter &xml, Notations &notations) {
     for (const EngravingItem *e : cra) {
         if (!e->is_fermata()) {
             continue;
@@ -2886,44 +2886,44 @@ static void fermatas(const std::vector<EngravingItem *> &cra, XmlWriter &xml, No
 //   symIdToArtic
 //---------------------------------------------------------
 
-static std::vector<String> sym_id_to_artic(const SymId sid) {
+static loia::Vec<String> sym_id_to_artic(const SymId sid) {
     switch (sid) {
         case SymId::ARTIC_ACCENT_ABOVE:
-        case SymId::ARTIC_ACCENT_BELOW: return {"accent"};
+        case SymId::ARTIC_ACCENT_BELOW: return loia::Vec<String>::of(String("accent"));
         case SymId::ARTIC_STACCATO_ABOVE:
-        case SymId::ARTIC_STACCATO_BELOW: return {"staccato"};
+        case SymId::ARTIC_STACCATO_BELOW: return loia::Vec<String>::of(String("staccato"));
         case SymId::ARTIC_STACCATISSIMO_ABOVE:
         case SymId::ARTIC_STACCATISSIMO_BELOW:
         case SymId::ARTIC_STACCATISSIMO_WEDGE_ABOVE:
-        case SymId::ARTIC_STACCATISSIMO_WEDGE_BELOW: return {"staccatissimo"};
+        case SymId::ARTIC_STACCATISSIMO_WEDGE_BELOW: return loia::Vec<String>::of(String("staccatissimo"));
         case SymId::ARTIC_TENUTO_ABOVE:
-        case SymId::ARTIC_TENUTO_BELOW: return {"tenuto"};
+        case SymId::ARTIC_TENUTO_BELOW: return loia::Vec<String>::of(String("tenuto"));
         case SymId::ARTIC_MARCATO_ABOVE:
-        case SymId::ARTIC_MARCATO_BELOW: return {"strong-accent"};
+        case SymId::ARTIC_MARCATO_BELOW: return loia::Vec<String>::of(String("strong-accent"));
         case SymId::ARTIC_TENUTO_STACCATO_ABOVE:
-        case SymId::ARTIC_TENUTO_STACCATO_BELOW: return {"detached-legato"};
+        case SymId::ARTIC_TENUTO_STACCATO_BELOW: return loia::Vec<String>::of(String("detached-legato"));
         case SymId::ARTIC_SOFT_ACCENT_ABOVE:
-        case SymId::ARTIC_SOFT_ACCENT_BELOW: return {"soft-accent"};
+        case SymId::ARTIC_SOFT_ACCENT_BELOW: return loia::Vec<String>::of(String("soft-accent"));
         case SymId::ARTIC_SOFT_ACCENT_STACCATO_ABOVE:
-        case SymId::ARTIC_SOFT_ACCENT_STACCATO_BELOW: return {"soft-accent", "staccato"};
+        case SymId::ARTIC_SOFT_ACCENT_STACCATO_BELOW: return loia::Vec<String>::of(String("soft-accent"), String("staccato"));
         case SymId::ARTIC_SOFT_ACCENT_TENUTO_ABOVE:
-        case SymId::ARTIC_SOFT_ACCENT_TENUTO_BELOW: return {"soft-accent", "tenuto"};
+        case SymId::ARTIC_SOFT_ACCENT_TENUTO_BELOW: return loia::Vec<String>::of(String("soft-accent"), String("tenuto"));
         case SymId::ARTIC_SOFT_ACCENT_TENUTO_STACCATO_ABOVE:
-        case SymId::ARTIC_SOFT_ACCENT_TENUTO_STACCATO_BELOW: return {"soft-accent", "detached-legato"};
+        case SymId::ARTIC_SOFT_ACCENT_TENUTO_STACCATO_BELOW: return loia::Vec<String>::of(String("soft-accent"), String("detached-legato"));
         case SymId::ARTIC_STRESS_ABOVE:
-        case SymId::ARTIC_STRESS_BELOW: return {"stress"};
+        case SymId::ARTIC_STRESS_BELOW: return loia::Vec<String>::of(String("stress"));
         case SymId::ARTIC_UNSTRESS_ABOVE:
-        case SymId::ARTIC_UNSTRESS_BELOW: return {"unstress"};
+        case SymId::ARTIC_UNSTRESS_BELOW: return loia::Vec<String>::of(String("unstress"));
         case SymId::ARTIC_ACCENT_STACCATO_ABOVE:
-        case SymId::ARTIC_ACCENT_STACCATO_BELOW: return {"accent", "staccato"};
+        case SymId::ARTIC_ACCENT_STACCATO_BELOW: return loia::Vec<String>::of(String("accent"), String("staccato"));
         case SymId::ARTIC_MARCATO_STACCATO_ABOVE:
-        case SymId::ARTIC_MARCATO_STACCATO_BELOW: return {"strong-accent", "staccato"};
+        case SymId::ARTIC_MARCATO_STACCATO_BELOW: return loia::Vec<String>::of(String("strong-accent"), String("staccato"));
         case SymId::ARTIC_MARCATO_TENUTO_ABOVE:
-        case SymId::ARTIC_MARCATO_TENUTO_BELOW: return {"strong-accent", "tenuto"};
+        case SymId::ARTIC_MARCATO_TENUTO_BELOW: return loia::Vec<String>::of(String("strong-accent"), String("tenuto"));
         case SymId::ARTIC_TENUTO_ACCENT_ABOVE:
-        case SymId::ARTIC_TENUTO_ACCENT_BELOW: return {"tenuto", "accent"};
+        case SymId::ARTIC_TENUTO_ACCENT_BELOW: return loia::Vec<String>::of(String("tenuto"), String("accent"));
         case SymId::ARTIC_STACCATISSIMO_STROKE_ABOVE:
-        case SymId::ARTIC_STACCATISSIMO_STROKE_BELOW: return {"spiccato"};
+        case SymId::ARTIC_STACCATISSIMO_STROKE_BELOW: return loia::Vec<String>::of(String("spiccato"));
         default: return {}; // nothing
     }
 }
@@ -3115,7 +3115,7 @@ static void write_breath_mark(const Breath *const breath, XmlWriter &xml, Notati
 
 void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillHash &trill_start, TrillHash &trill_stop) {
     if (!chord->is_grace()) {
-        std::vector<EngravingItem *> fl;
+        loia::Vec<EngravingItem *> fl;
         for (EngravingItem *e : chord->segment()->annotations()) {
             if (e->track() == chord->track() && e->is_fermata()) {
                 fl.push_back(e);
@@ -3124,11 +3124,11 @@ void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillH
         fermatas(fl, xml_, notations);
     }
 
-    const std::vector<Articulation *> na = chord->articulations();
+    const loia::Vec<Articulation *> na = chord->articulations();
     // first the attributes whose elements are children of <articulations>
     for (const Articulation *a : na) {
         SymId sid = a->sym_id();
-        std::vector<String> mxml_artics = sym_id_to_artic(sid);
+        loia::Vec<String> mxml_artics = sym_id_to_artic(sid);
 
         for (String mxml_artic : mxml_artics) {
             if (mxml_artic == "strong-accent") {
@@ -3318,7 +3318,7 @@ static void arpeggiate(Arpeggio *arp, bool front, bool back, XmlWriter &xml, Not
     int arp_no = 1;
 
     // Number arpeggios spanning multiple voices correctly
-    const std::vector<MusicXmlArpeggioDesc> found_arps = muse::values(arps, arp->tick().ticks());
+    const loia::Vec<MusicXmlArpeggioDesc> found_arps = muse::values(arps, arp->tick().ticks());
     for (const MusicXmlArpeggioDesc arp_desc : found_arps) {
         if (arp_desc.arp == arp) {
             found = true;
@@ -3396,7 +3396,7 @@ static int determine_tuplet_normal_ticks(Tuplet const *const t) {
           LOGD("determineTupletNormalTicks t %p i %d ticks %s", t, i, muPrintable(t->elements().at(i)->ticks().print()));
           */
     for (unsigned int i = 1; i < t->elements().size(); ++i) {
-        if (t->elements().at(0)->ticks() != t->elements().at(i)->ticks()) {
+        if (t->elements()[0]->ticks() != t->elements()[i]->ticks()) {
             return t->base_len().ticks().ticks();
         }
     }
@@ -3931,7 +3931,7 @@ String ExportMusicXml::element_position(const ExportMusicXml *const exp_mxml, co
  For a single-staff part, \a staff equals zero, suppressing the <staff> element.
  */
 
-void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const std::vector<Lyrics *> &ll, bool use_drumset) {
+void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const loia::Vec<Lyrics *> &ll, bool use_drumset) {
     Part *part = chord->score()->staff(chord->track() / ::mu::engraving::voices)->part();
     size_t part_nr = muse::index_of(score_->parts(), part);
     int inst_nr = muse::value(instr_map_, part->instrument(tick_), -1);
@@ -3943,7 +3943,7 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const std::vector<Ly
     for (EngravingItem* e : chord->el())
           LOGD("chord %p el %p", chord, e);
      */
-    std::vector<Note *> nl = chord->notes();
+    loia::Vec<Note *> nl = chord->notes();
     bool grace = chord->is_grace();
 #ifdef DEBUG_TICK
     LOGD() << "oldtick " << fractionToStdString(tick()) << " grace " << grace;
@@ -4156,7 +4156,7 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const std::vector<Ly
  For a single-staff part, \a staff equals zero, suppressing the <staff> element.
  */
 
-void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, const std::vector<Lyrics *> &ll) {
+void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, const loia::Vec<Lyrics *> &ll) {
     static constexpr char table2[] = "CDEFGAB";
 #ifdef DEBUG_TICK
     LOGD() << "oldtick " << fractionToStdString(tick());
@@ -4267,7 +4267,7 @@ void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, const std::vector<Lyric
     }
 
     Notations notations;
-    std::vector<EngravingItem *> fl;
+    loia::Vec<EngravingItem *> fl;
     for (EngravingItem *e : rest->segment()->annotations()) {
         if (e->is_fermata() && e->track() == rest->track()) {
             fl.push_back(e);
@@ -4370,12 +4370,12 @@ static size_t metronome_number_length(loia::StrView text) {
     return length;
 }
 
-static bool find_metronome(const std::vector<TextFragment> &list,
-                           std::vector<TextFragment> &words_left, // words left of metronome
-                           bool &has_paren,                       // parenthesis
-                           String &metro_left,                    // left part of metronome
-                           String &metro_right,                   // right part of metronome
-                           std::vector<TextFragment> &words_right // words right of metronome
+static bool find_metronome(const loia::Vec<TextFragment> &list,
+                           loia::Vec<TextFragment> &words_left, // words left of metronome
+                           bool &has_paren,                     // parenthesis
+                           String &metro_left,                  // left part of metronome
+                           String &metro_right,                 // right part of metronome
+                           loia::Vec<TextFragment> &words_right // words right of metronome
 ) {
     String words = MScoreTextToMusicXml::to_plain_text_plus_symbols(list);
     //LOGD("findMetronome('%s')", muPrintable(words));
@@ -4424,7 +4424,7 @@ static bool find_metronome(const std::vector<TextFragment> &list,
 
     const int column = static_cast<int>(words.codepoint_count(0, metro_pos));
     const int columns = static_cast<int>(words.codepoint_count(metro_pos, metro_len));
-    std::vector<TextFragment> mid; // not used
+    loia::Vec<TextFragment> mid; // not used
     MScoreTextToMusicXml::split(list, column, columns, words_left, mid, words_right);
     return true;
 }
@@ -4447,12 +4447,12 @@ static void beat_unit(XmlWriter &xml, const TDuration dur) {
 //---------------------------------------------------------
 
 static void words_metronome(XmlWriter &xml, const MStyle &s, TextBase const *const text, const int offset) {
-    const std::vector<TextFragment> list = text->fragment_list();
-    std::vector<TextFragment> words_left;  // words left of metronome
-    bool has_paren;                        // parenthesis
-    String metro_left;                     // left part of metronome
-    String metro_right;                    // right part of metronome
-    std::vector<TextFragment> words_right; // words right of metronome
+    const loia::Vec<TextFragment> list = text->fragment_list();
+    loia::Vec<TextFragment> words_left;  // words left of metronome
+    bool has_paren;                      // parenthesis
+    String metro_left;                   // left part of metronome
+    String metro_right;                  // right part of metronome
+    loia::Vec<TextFragment> words_right; // words right of metronome
 
     // set the default words format
     const String mtf = s.style_st(Sid::MUSICAL_TEXT_FONT);
@@ -4880,10 +4880,10 @@ void ExportMusicXml::harp_pedals(HarpPedalDiagram const *const hpd, staff_idx_t 
     add_color_attr(hpd, harp_pedal_attrs);
     if (hpd->is_diagram()) {
         xml_.start_element("harp-pedals", harp_pedal_attrs);
-        const std::vector<String> pedal_steps = {"D", "C", "B", "E", "F", "G", "A"};
+        static constexpr loia::Array<loia::StrView, 7> pedal_steps = {"D", "C", "B", "E", "F", "G", "A"};
         for (size_t idx = 0; idx < pedal_steps.size(); idx++) {
             xml_.start_element("pedal-tuning");
-            xml_.tag("pedal-step", pedal_steps.at(idx));
+            xml_.tag("pedal-step", String::from_ascii(pedal_steps[idx]));
             xml_.tag("pedal-alter", static_cast<int>(hpd->get_pedal_state()[idx]) - 1);
             xml_.end_element();
         }
@@ -5508,7 +5508,7 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
                                            {"dynamicNiente", "n"}};
         return Map::from_span(entries);
     }();
-    std::vector<loia::Pair<String, bool>> parts;
+    loia::Vec<loia::Pair<String, bool>> parts;
     bool has_named_symbol = false;
     size_t cursor = 0;
     while (cursor < text.size()) {
@@ -5770,7 +5770,7 @@ void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
 //   lyrics
 //---------------------------------------------------------
 
-void ExportMusicXml::lyrics(const std::vector<Lyrics *> &ll, const track_idx_t trk) {
+void ExportMusicXml::lyrics(const loia::Vec<Lyrics *> &ll, const track_idx_t trk) {
     for (const Lyrics *l : ll) {
         if (l && !l->xml_text().is_empty()) {
             if ((l)->track() == trk) {
@@ -5903,7 +5903,7 @@ static void direction_jump(XmlWriter &xml, const Jump *const jp) {
 //   getEffectiveMarkerType
 //---------------------------------------------------------
 
-static MarkerType get_effective_marker_type(const Marker *const m, const std::vector<const Jump *> &jumps) {
+static MarkerType get_effective_marker_type(const Marker *const m, const loia::Vec<const Jump *> &jumps) {
     MarkerType mtp = m->marker_type();
 
     if (mtp != MarkerType::USER) {
@@ -5941,7 +5941,7 @@ static MarkerType get_effective_marker_type(const Marker *const m, const std::ve
 //   findCodaLabel
 //---------------------------------------------------------
 
-static String find_coda_label(const std::vector<const Jump *> &jumps, const String &to_coda_label) {
+static String find_coda_label(const loia::Vec<const Jump *> &jumps, const String &to_coda_label) {
     for (const Jump *j : jumps) {
         if (j->play_until() == to_coda_label) {
             return j->continue_at();
@@ -5955,7 +5955,7 @@ static String find_coda_label(const std::vector<const Jump *> &jumps, const Stri
 //   directionMarker -- write marker
 //---------------------------------------------------------
 
-static void direction_marker(XmlWriter &xml, const Marker *const m, const std::vector<const Jump *> &jumps) {
+static void direction_marker(XmlWriter &xml, const Marker *const m, const loia::Vec<const Jump *> &jumps) {
     const MarkerType mtp = get_effective_marker_type(m, jumps);
     String words;
     String smufl;
@@ -6177,7 +6177,7 @@ void ExportMusicXml::work(const MeasureBase * /*measure*/) {
 //---------------------------------------------------------
 
 static void measure_repeat(XmlWriter &xml, Attributes &attr, const Measure *const m, const int part_index) {
-    Part *part = m->score()->parts().at(part_index);
+    Part *part = m->score()->parts()[part_index];
     const staff_idx_t score_rel_staff = m->score()->staff_idx(part);
     for (size_t i = 0; i < part->nstaves(); ++i) {
         staff_idx_t staff_idx = score_rel_staff + i;
@@ -6317,8 +6317,8 @@ static void annotations(ExportMusicXml *exp, track_idx_t strack, track_idx_t etr
  */
 
 static void segment_harmonies(ExportMusicXml *exp, track_idx_t track, Segment *seg, Fraction offset) {
-    const std::vector<EngravingItem *> diagrams = seg->find_annotations(ElementType::FRET_DIAGRAM, track, track);
-    std::vector<EngravingItem *> harmonies = seg->find_annotations(ElementType::HARMONY, track, track);
+    const loia::Vec<EngravingItem *> diagrams = seg->find_annotations(ElementType::FRET_DIAGRAM, track, track);
+    loia::Vec<EngravingItem *> harmonies = seg->find_annotations(ElementType::HARMONY, track, track);
 
     for (const EngravingItem *d : diagrams) {
         const FretDiagram *diagram = to_fret_diagram(d);
@@ -7382,7 +7382,7 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
         part_group_end; // staff where part group ends (bracketSpan is in staves, not parts)
     part_group_end.fill(-1);
     for (size_t idx = 0; idx < parts.size(); ++idx) {
-        const Part *part = parts.at(idx);
+        const Part *part = parts[idx];
         bool bracket_found = false;
         // handle brackets
         for (size_t i = 0; i < part->nstaves(); i++) {
@@ -7412,7 +7412,7 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
                     // add others
                     int number = find_part_group_number(part_group_end);
                     if (number < ::mu::iex::musicxml::max_part_groups) {
-                        const BracketItem *bi = score->brackets(staff_idx).at(j);
+                        const BracketItem *bi = score->brackets(staff_idx)[j];
                         part_group_start(xml, number + 1, bi, st->bar_line_span(), group_time);
                         part_group_end[number] = static_cast<int>(staff_count + score->bracket_span(staff_idx, j));
                     }
@@ -7616,7 +7616,7 @@ static void clamp_music_xml_octave(int &octave) { octave = std::clamp(octave, 0,
  Write the staff details for \a part to \a xml.
  */
 
-static void write_staff_details(XmlWriter &xml, const Part *part, const std::vector<size_t> hidden_staves) {
+static void write_staff_details(XmlWriter &xml, const Part *part, const loia::Vec<size_t> &hidden_staves) {
     const Instrument *instrument = part->instrument();
     const size_t staves = part->nstaves();
 
@@ -7674,12 +7674,12 @@ static void write_staff_details(XmlWriter &xml, const Part *part, const std::vec
             }
 
             if (st->is_tab_staff(Fraction(0, 1)) && instrument->string_data()) {
-                std::vector<InstrString> l = instrument->string_data()->string_list();
+                loia::Vec<InstrString> l = instrument->string_data()->string_list();
                 for (size_t ii = 0; ii < l.size(); ii++) {
                     char step = ' ';
                     int alter = 0;
                     int octave = 0;
-                    midipitch2xml(l.at(ii).pitch, step, alter, octave);
+                    midipitch2xml(l[ii].pitch, step, alter, octave);
                     xml.start_element("staff-tuning", {{"line", ii + 1}});
                     xml.tag("tuning-step", String(Char(step)));
                     if (alter) {
@@ -7864,7 +7864,7 @@ bool MeasureNumberStateHandler::is_first_actual_measure() const {
 
 static System *find_last_system_with_measures(const Page *const page) {
     for (int i = static_cast<int>(page->systems().size()) - 1; i >= 0; --i) {
-        System *const s = page->systems().at(i);
+        System *const s = page->systems()[i];
         const Measure *m = s->first_measure();
         if (m) {
             return s;
@@ -7922,11 +7922,11 @@ static bool system_has_measures(const System *const system) { return system->fir
 //  findTextFramesToWriteAsWordsAbove
 //---------------------------------------------------------
 
-static std::vector<TBox *> find_text_frames_to_write_as_words_above(const Measure *const measure) {
+static loia::Vec<TBox *> find_text_frames_to_write_as_words_above(const Measure *const measure) {
     const System *system = measure->covering_mm_rest_or_this()->system();
     const Page *page = system->page();
     const size_t system_index = muse::index_of(page->systems(), system);
-    std::vector<TBox *> tboxes;
+    loia::Vec<TBox *> tboxes;
     if (is_first_measure_in_system(measure)) {
         for (int idx = static_cast<int>(system_index - 1); idx >= 0 && !system_has_measures(page->system(idx)); --idx) {
             const System *sys = page->system(idx);
@@ -7945,11 +7945,11 @@ static std::vector<TBox *> find_text_frames_to_write_as_words_above(const Measur
 //  findTextFramesToWriteAsWordsBelow
 //---------------------------------------------------------
 
-static std::vector<TBox *> find_text_frames_to_write_as_words_below(const Measure *const measure) {
+static loia::Vec<TBox *> find_text_frames_to_write_as_words_below(const Measure *const measure) {
     const System *system = measure->covering_mm_rest_or_this()->system();
     const Page *page = system->page();
     const size_t system_index = static_cast<int>(muse::index_of(page->systems(), system));
-    std::vector<TBox *> tboxes;
+    loia::Vec<TBox *> tboxes;
     if (is_first_measure_in_last_system(measure)) {
         for (size_t idx = system_index + 1; idx < page->systems().size() /* && !systemHasMeasures(page->system(idx))*/; ++idx) {
             const System *sys = page->system(static_cast<int>(idx));
@@ -8150,7 +8150,7 @@ void ExportMusicXml::write_measure_staves(const Measure *m, const int part_index
 
 void ExportMusicXml::write_measure(const Measure *const m, const int part_index, const int staff_count, MeasureNumberStateHandler &mnsh,
                                    FigBassMap &fb_map, const MeasurePrintContext &mpc, loia::HashSet<const Spanner *> &spanners_stopped) {
-    const Part *part = score_->parts().at(part_index);
+    const Part *part = score_->parts()[part_index];
     const size_t staves = part->nstaves();
     const TrackRange track_range = part->track_range();
     const track_idx_t strack = track_range.start_track;
@@ -8342,7 +8342,7 @@ void ExportMusicXml::write_parts() {
     const auto &parts = score_->parts();
 
     for (size_t part_index = 0; part_index < parts.size(); ++part_index) {
-        const Part *part = parts.at(part_index);
+        const Part *part = parts[part_index];
         gh_.reset(); // reset glissando handler state for each part
         tick_ = {0, 1};
         xml_.start_element_raw(String("part id=\"P%1\"").arg(part_index + 1));
@@ -8362,14 +8362,14 @@ void ExportMusicXml::write_parts() {
         MeasurePrintContext mpc;
 
         for (size_t page_index = 0; page_index < pages.size(); ++page_index) {
-            const Page *page = pages.at(page_index);
+            const Page *page = pages[page_index];
             mpc.page_start = true;
             mpc.page_number = page->page_number() + 1 + score_->page_number_offset();
             mpc.write_page_no = should_write_page_no(page);
             const auto &systems = page->systems();
 
             for (int system_index = 0; system_index < static_cast<int>(systems.size()); ++system_index) {
-                const System *system = systems.at(system_index);
+                const System *system = systems[system_index];
                 mpc.system_start = true;
 
                 for (const MeasureBase *mb : system->measures()) {
@@ -8407,8 +8407,8 @@ void ExportMusicXml::write_parts() {
 //  findJumpElements
 //---------------------------------------------------------
 
-static std::vector<const Jump *> find_jump_elements(const Score *score) {
-    std::vector<const Jump *> jumps;
+static loia::Vec<const Jump *> find_jump_elements(const Score *score) {
+    loia::Vec<const Jump *> jumps;
 
     for (const MeasureBase *m = score->first(); m; m = m->next()) {
         for (const EngravingItem *e : m->el()) {
@@ -8592,8 +8592,8 @@ static void write_music_xml(const FretDiagram *item, XmlWriter &xml) {
     for (int i = 0; i < item->strings(); ++i) {
         const int mxml_string = item->strings() - i;
 
-        std::vector<int> b_starts;
-        std::vector<int> b_ends;
+        loia::Vec<int> b_starts;
+        loia::Vec<int> b_ends;
         for (auto const &j : item->barres()) {
             FretItem::Barre b = j.second;
             const int fret = j.first;
@@ -8628,11 +8628,11 @@ static void write_music_xml(const FretDiagram *item, XmlWriter &xml) {
             // Also write barre if it starts at this dot
             if (std::find(b_starts.begin(), b_starts.end(), d.fret) != b_starts.end()) {
                 xml.tag("barre", {{"type", "start"}});
-                b_starts.erase(std::remove(b_starts.begin(), b_starts.end(), d.fret), b_starts.end());
+                b_starts.erase_if([&](int fret) noexcept { return fret == d.fret; });
             }
             if (std::find(b_ends.begin(), b_ends.end(), d.fret) != b_ends.end()) {
                 xml.tag("barre", {{"type", "stop"}});
-                b_ends.erase(std::remove(b_ends.begin(), b_ends.end(), d.fret), b_ends.end());
+                b_ends.erase_if([&](int fret) noexcept { return fret == d.fret; });
             }
             xml.end_element();
         }

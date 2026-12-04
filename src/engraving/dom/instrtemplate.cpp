@@ -167,8 +167,7 @@ void InstrumentGroup::read(XmlReader &e) {
             if (t == 0) {
                 t = new InstrumentTemplate;
                 // init with global articulation
-                t->midi_articulations.insert(t->midi_articulations.end(), instrument_catalog().articulations.begin(),
-                                             instrument_catalog().articulations.end());
+                t->midi_articulations.append_range(instrument_catalog().articulations.as_span());
                 t->sequence_order = static_cast<int>(instrument_templates.size());
                 instrument_templates.push_back(t);
             }
@@ -861,7 +860,7 @@ const InstrumentTemplate *search_template_for_music_xml_id(const String &mxml_id
     return 0;
 }
 
-const InstrumentTemplate *search_template_for_instr_name_list(const std::vector<String> &name_list, bool use_drumset, bool case_sensitive) {
+const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<String> &name_list, bool use_drumset, bool case_sensitive) {
     const InstrumentTemplate *best_match = nullptr; // default if no matches
     int best_match_strength = 0;                    // higher for better matches
 

@@ -35,11 +35,10 @@ namespace mu::engraving {
 //   mmRestRangeStyle
 //---------------------------------------------------------
 
-static const ElementStyle mm_rest_range_style{{Sid::MM_REST_RANGE_BRACKET_TYPE, Pid::MMREST_RANGE_BRACKET_TYPE},
-                                              {Sid::MM_REST_RANGE_V_PLACEMENT, Pid::PLACEMENT},
-                                              {Sid::MM_REST_RANGE_H_PLACEMENT, Pid::HPLACEMENT},
-                                              {Sid::MM_REST_RANGE_MIN_DISTANCE, Pid::MIN_DISTANCE},
-                                              {Sid::MM_REST_RANGE_TEXT_STYLE, Pid::TEXT_STYLE}};
+static const ElementStyle mm_rest_range_style = ElementStyle::of(
+    StyledProperty{Sid::MM_REST_RANGE_BRACKET_TYPE, Pid::MMREST_RANGE_BRACKET_TYPE},
+    StyledProperty{Sid::MM_REST_RANGE_V_PLACEMENT, Pid::PLACEMENT}, StyledProperty{Sid::MM_REST_RANGE_H_PLACEMENT, Pid::HPLACEMENT},
+    StyledProperty{Sid::MM_REST_RANGE_MIN_DISTANCE, Pid::MIN_DISTANCE}, StyledProperty{Sid::MM_REST_RANGE_TEXT_STYLE, Pid::TEXT_STYLE});
 
 MMRestRange::MMRestRange(DummyParentOr<Measure> parent)
     : MeasureNumberBase(ElementType::MMREST_RANGE, parent, TextStyleType::MMREST_RANGE) {

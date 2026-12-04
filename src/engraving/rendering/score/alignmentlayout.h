@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <vector>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct EngravingItem;
@@ -32,9 +32,9 @@ struct System;
 
 namespace mu::engraving::rendering::score {
 struct AlignmentLayout {
-    static void align_items_with_their_snapping_chain(const std::vector<EngravingItem *> &elements, const System *system);
-    static void align_items_for_system(const std::vector<EngravingItem *> &elements, const System *system);
-    static void align_items_group(const std::vector<EngravingItem *> &elements, const System *system);
+    static void align_items_with_their_snapping_chain(const loia::Vec<EngravingItem *> &elements, const System *system);
+    static void align_items_for_system(const loia::Vec<EngravingItem *> &elements, const System *system);
+    static void align_items_group(const loia::Vec<EngravingItem *> &elements, const System *system);
     static void align_hopo_letters(const HammerOnPullOff *hopo, const System *system);
 
 private:

@@ -213,7 +213,7 @@ double ArpeggioLayout::inset_distance(const Arpeggio *item, const LayoutContext 
         return 0.0;
     }
 
-    std::vector<Accidental *> accidentals_value;
+    loia::Vec<Accidental *> accidentals_value;
 
     // generate list of accidentals if none provided
     for (Note *note : chord->notes()) {
@@ -231,7 +231,7 @@ double ArpeggioLayout::inset_distance(const Arpeggio *item, const LayoutContext 
 }
 
 double ArpeggioLayout::inset_distance(const Arpeggio *item, const LayoutContext &ctx, double input_mag, const Chord *chord,
-                                      const std::vector<Accidental *> &accidentals) {
+                                      const loia::Vec<Accidental *> &accidentals) {
     if (!item || !chord) {
         return 0.0;
     }

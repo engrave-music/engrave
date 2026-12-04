@@ -22,7 +22,7 @@
 #ifndef MU_ENGRAVING_BEAMLAYOUT_DEV_H
 #define MU_ENGRAVING_BEAMLAYOUT_DEV_H
 
-#include <vector>
+#include <loia/vec.h>
 
 #include "../../dom/beam.h"
 #include "../../types/types.h"
@@ -63,9 +63,9 @@ struct BeamLayout {
 private:
     static void beam_grace_notes(LayoutContext &ctx, Chord *main_note, bool after);
 
-    static void layout2(Beam *item, const LayoutContext &ctx, const std::vector<ChordRest *> &chord_rests, SpannerSegmentType, int frag);
+    static void layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<ChordRest *> &chord_rests, SpannerSegmentType, int frag);
 
-    static void create_beam_segments(Beam *item, const LayoutContext &ctx, const std::vector<ChordRest *> &chord_rests);
+    static void create_beam_segments(Beam *item, const LayoutContext &ctx, const loia::Vec<ChordRest *> &chord_rests);
     static bool calc_is_beamlet_before(const Beam *item, Chord *chord, int i, int level, bool is_after32_break, bool is_after64_break);
     static void create_beam_segment(Beam *item, ChordRest *start_chord, ChordRest *end_chord, int level, bool short_stems);
     static void create_beamlet_segment(Beam *item, const LayoutContext &ctx, ChordRest *chord, bool is_before, int level);

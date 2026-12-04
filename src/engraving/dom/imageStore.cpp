@@ -51,7 +51,9 @@ ImageStoreItem::ImageStoreItem(loia::StrView type) : type_(type) {}
 //    decrement usage count of image in score
 //---------------------------------------------------------
 
-void ImageStoreItem::dereference(Image *image) { std::erase(references_, image); }
+void ImageStoreItem::dereference(Image *image) {
+    references_.erase_if([image](const Image *item) noexcept { return item == image; });
+}
 
 //---------------------------------------------------------
 //   reference

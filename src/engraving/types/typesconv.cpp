@@ -102,7 +102,7 @@ static T find_type_by_xml_tag(const C &cont, loia::StrView tag, T def, bool sile
 }
 
 // ==========================================================
-String TConv::to_xml(const std::vector<int> &v) {
+String TConv::to_xml(const loia::Vec<int> &v) {
     loia::Vec<String> sl;
     sl.reserve(v.size());
     for (int i : v) {
@@ -111,8 +111,8 @@ String TConv::to_xml(const std::vector<int> &v) {
     return muse::join_strings(sl, ",");
 }
 
-std::vector<int> TConv::from_xml(const String &tag, const std::vector<int> &def) {
-    std::vector<int> list;
+loia::Vec<int> TConv::from_xml(const String &tag, const loia::Vec<int> &def) {
+    loia::Vec<int> list;
     loia::Vec<String> sl = tag.split(',', muse::SKIP_EMPTY_PARTS);
     for (const String &s : sl) {
         bool ok = false;
@@ -125,8 +125,8 @@ std::vector<int> TConv::from_xml(const String &tag, const std::vector<int> &def)
     return list;
 }
 
-String TConv::to_xml(const std::vector<string_idx_t> &v) {
-    std::vector<int> v_value;
+String TConv::to_xml(const loia::Vec<string_idx_t> &v) {
+    loia::Vec<int> v_value;
     v_value.reserve(v.size());
     for (string_idx_t string : v) {
         v_value.push_back(static_cast<int>(string));
@@ -135,15 +135,15 @@ String TConv::to_xml(const std::vector<string_idx_t> &v) {
     return to_xml(v_value);
 }
 
-std::vector<string_idx_t> TConv::from_xml(const String &tag, const std::vector<string_idx_t> &def) {
-    std::vector<int> def_value;
+loia::Vec<string_idx_t> TConv::from_xml(const String &tag, const loia::Vec<string_idx_t> &def) {
+    loia::Vec<int> def_value;
     def_value.reserve(def.size());
     for (string_idx_t string : def) {
         def_value.push_back(static_cast<int>(string));
     }
 
-    std::vector<string_idx_t> v;
-    std::vector<int> v_value = from_xml(tag, def_value);
+    loia::Vec<string_idx_t> v;
+    loia::Vec<int> v_value = from_xml(tag, def_value);
     v.reserve(v_value.size());
 
     for (int string : v_value) {
@@ -2108,7 +2108,7 @@ struct DrumPitchItem {
 };
 
 // TODO: Can't use TranslatableString, because Drumset uses these strings and doesn't support TranslatableString
-static const std::vector<DrumPitchItem> drumpitchs = {
+static const auto drumpitchs = to_loia_array<DrumPitchItem>({
     {DrumNum(27), MUSE_TRANSLATE_NOOP("engraving/drumset", "High Q")},
     {DrumNum(28), MUSE_TRANSLATE_NOOP("engraving/drumset", "Slap")},
     {DrumNum(29), MUSE_TRANSLATE_NOOP("engraving/drumset", "Scratch Push")},
@@ -2184,7 +2184,7 @@ static const std::vector<DrumPitchItem> drumpitchs = {
     {DrumNum(99), MUSE_TRANSLATE_NOOP("engraving/drumset", "Cowbell Low")},
 
     {DrumNum(102), MUSE_TRANSLATE_NOOP("engraving/drumset", "Cowbell High")},
-};
+});
 
 const String &TConv::user_name(DrumNum v) {
     auto it = std::find_if(::drumpitchs.begin(), ::drumpitchs.end(), [v](const DrumPitchItem &i) { return i.num == v; });

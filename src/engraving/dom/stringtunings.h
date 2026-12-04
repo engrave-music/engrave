@@ -24,6 +24,7 @@
 #define MU_ENGRAVING_STRING_TUNINGS_H
 
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "stafftextbase.h"
 #include "stringdata.h"
@@ -49,8 +50,8 @@ public:
     const String &preset() const;
     void set_preset(const String &preset);
 
-    const std::vector<string_idx_t> &visible_strings() const;
-    void set_visible_strings(const std::vector<string_idx_t> &visible_strings);
+    const loia::Vec<string_idx_t> &visible_strings() const;
+    void set_visible_strings(const loia::Vec<string_idx_t> &visible_strings);
 
     void update_text();
 
@@ -62,7 +63,7 @@ private:
     String generate_text() const;
 
     String preset_;
-    std::vector<string_idx_t> visible_strings_;
+    loia::Vec<string_idx_t> visible_strings_;
     StringData string_data_;
 
     bool no_string_visible_ = false;

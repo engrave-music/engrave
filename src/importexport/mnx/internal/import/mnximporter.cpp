@@ -23,7 +23,6 @@
 
 #include <exception>
 #include <stdexcept>
-#include <vector>
 
 #include <loia/algo.h>
 #include <loia/array.h>
@@ -583,7 +582,7 @@ void MnxImporter::create_volta(engraving::Measure *measure, const model::Ending 
     volta->set_tick2(end_measure->end_tick());
     volta->set_visible(true);
     if (const auto &numbers = ending.numbers) {
-        volta->set_endings(std::vector<int>(numbers->begin(), numbers->end()));
+        volta->set_endings(*numbers);
         // use default MuseScore ending text format, based on observed defaults in 4.6.x
         String text;
         for (int number : *numbers) {

@@ -25,6 +25,7 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/vec.h>
 
 #include "importmidi_chord.h"
 #include "importmidi_inner.h"
@@ -38,7 +39,7 @@ namespace mu::iex::midi { namespace MidiTuplet {
 bool is_tuplet_allowed(const TupletInfo &tuplet_info, const MidiTimeline<MidiChord> &chords) {
     {
         // special check for duplets and triplets
-        const std::vector<int> nums = {2, 3};
+        const auto nums = loia::Vec<int>::of(2, 3);
         // for duplet: if note first and single - only 1/2*tupletLen duration is allowed
         // for triplet: if note first and single - only 1/3*tupletLen duration is allowed
         for (int num : nums) {
@@ -84,10 +85,10 @@ bool is_tuplet_allowed(const TupletInfo &tuplet_info, const MidiTimeline<MidiCho
     return false;
 }
 
-std::vector<int> find_tuplet_numbers(const ReducedFraction &div_len, const ReducedFraction &bar_fraction) {
+loia::Vec<int> find_tuplet_numbers(const ReducedFraction &div_len, const ReducedFraction &bar_fraction) {
     const auto &opers = midi_import_operations.data()->track_opers;
     const int current_track = midi_import_operations.current_track();
-    std::vector<int> tuplet_numbers;
+    loia::Vec<int> tuplet_numbers;
 
     if (Meter::is_compound(bar_fraction) && div_len == Meter::beat_length(bar_fraction)) {
         if (opers.search2plets.value(current_track)) {
@@ -329,12 +330,12 @@ bool is_next_bar_ownership_ok(MidiEventId start_id, MidiEventId end_id, const Mi
     return next_bar_counter == 1;
 }
 
-std::vector<TupletInfo> detect_tuplets(MidiEventId start_bar_chord_id, MidiEventId end_bar_chord_id, const ReducedFraction &start_bar_tick,
-                                       const ReducedFraction &bar_fraction, MidiTimeline<MidiChord> &chords,
-                                       const ReducedFraction &basic_quant, int bar_index) {
+loia::Vec<TupletInfo> detect_tuplets(MidiEventId start_bar_chord_id, MidiEventId end_bar_chord_id, const ReducedFraction &start_bar_tick,
+                                     const ReducedFraction &bar_fraction, MidiTimeline<MidiChord> &chords,
+                                     const ReducedFraction &basic_quant, int bar_index) {
     const auto div_lengths = Meter::divisions_of_bar_for_tuplets(bar_fraction);
 
-    std::vector<TupletInfo> tuplets;
+    loia::Vec<TupletInfo> tuplets;
     int id = 0;
     const auto tol = basic_quant / 2;
 

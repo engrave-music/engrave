@@ -26,7 +26,6 @@
 #include <cmath>
 #include <cstdint>
 #include <utility>
-#include <vector>
 
 #include <loia/array.h>
 #include <loia/btree.h>
@@ -168,7 +167,7 @@ struct MidiTimeMap {
     };
 
     const TempoTimeline &timeline;
-    std::vector<PauseEntry> pauses;
+    loia::Vec<PauseEntry> pauses;
     loia::BTreeMap<int, double> tempo_events;
 
     MidiTimeMap(const MasterScore *master, const TempoTimeline &tl, bool expand_repeats) : timeline(tl) {
@@ -264,7 +263,7 @@ struct LoweredNote {
     muse::mpe::timestamp_t actual_timestamp = 0;
     muse::mpe::duration_t actual_duration = 0;
     loia::Span<const muse::mpe::DynamicPoint> dynamic_curve;
-    std::vector<BendPoint> bend_points;
+    loia::Vec<BendPoint> bend_points;
     loia::Optional<int> bend_reset_tick;
 };
 
@@ -294,7 +293,7 @@ const InstrChannel *resolve_track_channel(const MasterScore *master, const Instr
 
 // Reconcile overlapping same-pitch notes across all tracks sharing (port, channel, pitch)
 // so an earlier note's release never cuts off a later sounding unison prematurely.
-void reconcile_unisons(const std::vector<MidiTrack> &tracks, std::vector<std::vector<PendingEvent>> &pending) {
+void reconcile_unisons(const loia::Vec<MidiTrack> &tracks, loia::Vec<loia::Vec<PendingEvent>> &pending) {
     struct NoteRef {
         int tick = 0;
         EventOrder order = EventOrder::NOTE_OFF;
@@ -302,7 +301,7 @@ void reconcile_unisons(const std::vector<MidiTrack> &tracks, std::vector<std::ve
         std::size_t event_idx = 0;
     };
 
-    std::vector<NoteRef> refs;
+    loia::Vec<NoteRef> refs;
     for (std::size_t ti = 0; ti < pending.size(); ++ti) {
         check_budget();
         const auto &list = pending[ti];
@@ -342,7 +341,7 @@ void reconcile_unisons(const std::vector<MidiTrack> &tracks, std::vector<std::ve
     };
 
     muse::FlatMap<UnisonKey, UnisonState> states;
-    std::vector<loia::Pair<std::size_t, PendingEvent>> additions;
+    loia::Vec<loia::Pair<std::size_t, PendingEvent>> additions;
 
     for (const NoteRef &ref : refs) {
         check_budget();
@@ -408,7 +407,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
 
     midi_file_.set_division(Constants::division);
     midi_file_.set_format(1);
-    std::vector<MidiTrack> &tracks = midi_file_.tracks();
+    loia::Vec<MidiTrack> &tracks = midi_file_.tracks();
     tracks.clear();
     tracks.resize(score_->nstaves());
 
@@ -448,7 +447,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     const RepeatList &repeats = master->repeat_list(midi_expand_repeats);
     const MidiTimeMap time_map(master, timeline, midi_expand_repeats);
 
-    std::vector<std::vector<PendingEvent>> pending(tracks.size());
+    loia::Vec<loia::Vec<PendingEvent>> pending(tracks.size());
     const auto emit = [&](std::size_t track_idx, int tick, EventOrder order, MidiEvent ev) {
         check_budget(sizeof(PendingEvent));
         pending[track_idx].push_back(PendingEvent{std::max(0, tick), order, std::move(ev), false});
@@ -520,7 +519,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         auto it = overflow_port_tracks.find(key);
         std::size_t target_idx = 0;
         if (it == overflow_port_tracks.end()) {
-            check_budget(sizeof(MidiTrack) + sizeof(std::vector<PendingEvent>));
+            check_budget(sizeof(MidiTrack) + sizeof(loia::Vec<PendingEvent>));
             target_idx = tracks.size();
             tracks.emplace_back();
             pending.emplace_back();
@@ -533,7 +532,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 const muse::String part_name = staff->part_name();
                 const auto *raw = reinterpret_cast<const unsigned char *>(part_name.c_str());
                 const size_t len = part_name.size() + 1;
-                std::vector<unsigned char> data(raw, raw + len);
+                loia::Vec<unsigned char> data(raw, raw + len);
                 MidiEvent name_ev;
                 name_ev.set_type(ME_META);
                 name_ev.set_meta_type(META_TRACK_NAME);
@@ -546,7 +545,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 port_ev.set_type(ME_META);
                 port_ev.set_meta_type(META_PORT_CHANGE);
                 port_ev.set_len(1);
-                port_ev.set_e_data({static_cast<unsigned char>(port)});
+                port_ev.set_e_data(loia::Vec<unsigned char>::of(static_cast<unsigned char>(port)));
                 emit(target_idx, 0, EventOrder::META_OR_SETUP, std::move(port_ev));
             }
         } else {
@@ -572,7 +571,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             const muse::String part_name = staff->part_name();
             const auto *raw = reinterpret_cast<const unsigned char *>(part_name.c_str());
             const size_t len = part_name.size() + 1;
-            std::vector<unsigned char> data(raw, raw + len);
+            loia::Vec<unsigned char> data(raw, raw + len);
             MidiEvent name_ev;
             name_ev.set_type(ME_META);
             name_ev.set_meta_type(META_TRACK_NAME);
@@ -603,7 +602,8 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                         ts_ev.set_type(ME_META);
                         ts_ev.set_meta_type(META_TIME_SIGNATURE);
                         ts_ev.set_len(4);
-                        ts_ev.set_e_data({static_cast<unsigned char>(ts.numerator()), static_cast<unsigned char>(denom_pow), 24, 8});
+                        ts_ev.set_e_data(loia::Vec<unsigned char>::of(static_cast<unsigned char>(ts.numerator()),
+                                                                      static_cast<unsigned char>(denom_pow), 24, 8));
                         emit(0, time_map.utick_to_smf(is->first + tick_offset), EventOrder::META_OR_SETUP, std::move(ts_ev));
                     }
                 }
@@ -616,8 +616,9 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                     tempo_ev.set_type(ME_META);
                     tempo_ev.set_meta_type(META_TEMPO);
                     tempo_ev.set_len(3);
-                    tempo_ev.set_e_data({static_cast<unsigned char>(tempo >> 16), static_cast<unsigned char>(tempo >> 8),
-                                         static_cast<unsigned char>(tempo)});
+                    tempo_ev.set_e_data(loia::Vec<unsigned char>::of(static_cast<unsigned char>(tempo >> 16),
+                                                                     static_cast<unsigned char>(tempo >> 8),
+                                                                     static_cast<unsigned char>(tempo)));
                     emit(0, tick, EventOrder::META_OR_SETUP, std::move(tempo_ev));
                 }
             }
@@ -634,7 +635,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                     key_ev.set_type(ME_META);
                     key_ev.set_meta_type(META_KEY_SIGNATURE);
                     key_ev.set_len(2);
-                    key_ev.set_e_data({static_cast<unsigned char>(ik->second.concert_key()), 0});
+                    key_ev.set_e_data(loia::Vec<unsigned char>::of(static_cast<unsigned char>(ik->second.concert_key()), 0));
                     const int tick = ik->first + tick_offset;
                     emit(staff_idx, time_map.utick_to_smf(tick), EventOrder::META_OR_SETUP, std::move(key_ev));
                     if (tick == 0) initial_key_sig_found = true;
@@ -645,7 +646,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 key_ev.set_type(ME_META);
                 key_ev.set_meta_type(META_KEY_SIGNATURE);
                 key_ev.set_len(2);
-                key_ev.set_e_data({0, 0});
+                key_ev.set_e_data(loia::Vec<unsigned char>::of(0, 0));
                 emit(staff_idx, 0, EventOrder::META_OR_SETUP, std::move(key_ev));
             }
 
@@ -669,7 +670,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 port_ev.set_type(ME_META);
                 port_ev.set_meta_type(META_PORT_CHANGE);
                 port_ev.set_len(1);
-                port_ev.set_e_data({static_cast<unsigned char>(tracks[staff_idx].out_port())});
+                port_ev.set_e_data(loia::Vec<unsigned char>::of(static_cast<unsigned char>(tracks[staff_idx].out_port())));
                 emit(staff_idx, 0, EventOrder::META_OR_SETUP, std::move(port_ev));
             }
 
@@ -699,7 +700,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                             }
                             const auto *l_raw = reinterpret_cast<const unsigned char *>(lyric_text.c_str());
                             const size_t l_len = lyric_text.size() + 1;
-                            std::vector<unsigned char> l_data(l_raw, l_raw + l_len);
+                            loia::Vec<unsigned char> l_data(l_raw, l_raw + l_len);
                             MidiEvent l_ev;
                             l_ev.set_type(ME_META);
                             l_ev.set_meta_type(META_LYRIC);
@@ -720,7 +721,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                             const muse::String r_text = r->plain_text();
                             const auto *r_raw = reinterpret_cast<const unsigned char *>(r_text.c_str());
                             const size_t r_len = r_text.size() + 1;
-                            std::vector<unsigned char> r_data(r_raw, r_raw + r_len);
+                            loia::Vec<unsigned char> r_data(r_raw, r_raw + r_len);
                             MidiEvent m_ev;
                             m_ev.set_type(ME_META);
                             m_ev.set_meta_type(META_MARKER);
@@ -736,7 +737,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     }
 
     // Phase A: Lower MPE TrackEvents into notes, pedals, and expression curves (auxiliary Metronome & ChordSymbols muted by default).
-    std::vector<LoweredNote> lowered_notes;
+    loia::Vec<LoweredNote> lowered_notes;
     for (const auto &[track_id, events] : playback.tracks) {
         check_budget();
         if (track_id == playback_metronome_track_id() || is_playback_chord_symbols_track(track_id)) {
@@ -770,7 +771,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 break;
             }
         }
-        std::vector<std::size_t> order;
+        loia::Vec<std::size_t> order;
         if (!ascending) {
             check_budget(total_notes * sizeof(std::size_t));
             order.resize(total_notes);
@@ -802,7 +803,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             muse::mpe::duration_t duration = 0;
         };
 
-        muse::FlatMap<loia::Pair<std::size_t, uint8_t>, std::vector<SostenutoSpan>> sostenuto_spans;
+        muse::FlatMap<loia::Pair<std::size_t, uint8_t>, loia::Vec<SostenutoSpan>> sostenuto_spans;
         muse::FlatMap<muse::mpe::layer_idx_t, loia::FlatSet<loia::Pair<std::size_t, uint8_t>>> dynamic_layer_targets;
 
         for (std::size_t idx = 0; idx < total_notes; ++idx) {
@@ -1012,8 +1013,8 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         int end = 0;
     };
 
-    muse::FlatMap<int, std::vector<std::size_t>> bent_notes_by_port;
-    muse::FlatMap<loia::Pair<int, uint8_t>, std::vector<TickInterval>> unbent_spans;
+    muse::FlatMap<int, loia::Vec<std::size_t>> bent_notes_by_port;
+    muse::FlatMap<loia::Pair<int, uint8_t>, loia::Vec<TickInterval>> unbent_spans;
     for (std::size_t i = 0; i < lowered_notes.size(); ++i) {
         const LoweredNote &n = lowered_notes[i];
         if (!n.has_start) continue;

@@ -49,10 +49,8 @@ using namespace muse::draw;
 //   articulationStyle
 //---------------------------------------------------------
 
-static const ElementStyle articulation_style{
-    {Sid::ARTICULATION_MIN_DISTANCE, Pid::MIN_DISTANCE},
-    {Sid::ARTICULATION_ANCHOR_DEFAULT, Pid::ARTICULATION_ANCHOR},
-};
+static const ElementStyle articulation_style = ElementStyle::of(StyledProperty{Sid::ARTICULATION_MIN_DISTANCE, Pid::MIN_DISTANCE},
+                                                                StyledProperty{Sid::ARTICULATION_ANCHOR_DEFAULT, Pid::ARTICULATION_ANCHOR});
 
 //---------------------------------------------------------
 //   Articulation
@@ -673,7 +671,11 @@ loia::FlatSet<SymId> split_articulations(const loia::FlatSet<SymId> &articulatio
 loia::FlatSet<SymId> join_articulations(const loia::FlatSet<SymId> &articulation_symbol_ids) {
     SymIdList result;
 
-    SymIdList vsymbol_ids(articulation_symbol_ids.begin(), articulation_symbol_ids.end());
+    SymIdList vsymbol_ids;
+    vsymbol_ids.reserve(articulation_symbol_ids.size());
+    for (SymId id : articulation_symbol_ids) {
+        vsymbol_ids.push_back(id);
+    }
 
     std::sort(vsymbol_ids.begin(), vsymbol_ids.end(), [](SymId l, SymId r) { return l > r; });
 

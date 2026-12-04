@@ -22,7 +22,7 @@
 #ifndef IMPORTMIDI_TUPLET_DETECT_H
 #define IMPORTMIDI_TUPLET_DETECT_H
 
-#include <vector>
+#include <loia/vec.h>
 
 #include "importmidi_timeline.h"
 
@@ -33,9 +33,9 @@ struct MidiChord;
 namespace MidiTuplet {
 struct TupletInfo;
 
-std::vector<TupletInfo> detect_tuplets(MidiEventId start_bar_chord_id, MidiEventId end_bar_chord_id, const ReducedFraction &start_bar_tick,
-                                       const ReducedFraction &bar_fraction, MidiTimeline<MidiChord> &chords,
-                                       const ReducedFraction &basic_quant, int bar_index);
+loia::Vec<TupletInfo> detect_tuplets(MidiEventId start_bar_chord_id, MidiEventId end_bar_chord_id, const ReducedFraction &start_bar_tick,
+                                     const ReducedFraction &bar_fraction, MidiTimeline<MidiChord> &chords,
+                                     const ReducedFraction &basic_quant, int bar_index);
 } // namespace MidiTuplet
 } // namespace mu::iex::midi
 

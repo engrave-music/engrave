@@ -24,12 +24,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <vector>
 
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/sig.h"
 #include "global/containers.h"
@@ -141,7 +141,7 @@ const ReducedFraction &min_allowed_duration() {
     return min_duration;
 }
 
-ReducedFraction min_note_off_time(const std::vector<MidiNote> &notes) {
+ReducedFraction min_note_off_time(const loia::Vec<MidiNote> &notes) {
     if (notes.empty()) {
         return {0, 1};
     }
@@ -155,7 +155,7 @@ ReducedFraction min_note_off_time(const std::vector<MidiNote> &notes) {
     return min_off_time;
 }
 
-ReducedFraction max_note_off_time(const std::vector<MidiNote> &notes) {
+ReducedFraction max_note_off_time(const loia::Vec<MidiNote> &notes) {
     ReducedFraction max_off_time(0, 1);
     for (const auto &note : notes) {
         if (note.off_time > max_off_time) {
@@ -175,7 +175,7 @@ ReducedFraction max_note_len(const ReducedFraction &on_time, const MidiChord &ch
     return max_off_time - on_time;
 }
 
-void remove_overlapping_notes(std::vector<MidiNote> &notes) {
+void remove_overlapping_notes(loia::Vec<MidiNote> &notes) {
     for (size_t i = 0; i < notes.size(); ++i) {
         for (size_t j = i + 1; j < notes.size();) {
             if (notes[j].pitch == notes[i].pitch) {
@@ -492,7 +492,7 @@ void sort_notes_by_length(MidiTimeline<MidiChord> &chords) {
 
 void split_unequal_chords(loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (auto &track : tracks) {
-        std::vector<loia::Pair<ReducedFraction, MidiChord>> new_chord_events;
+        loia::Vec<loia::Pair<ReducedFraction, MidiChord>> new_chord_events;
         auto &chords = track.second.chords;
         if (chords.empty()) {
             continue;
@@ -528,8 +528,7 @@ void split_unequal_chords(loia::BTreeMultiMap<int, MTrack> &tracks) {
     }
 }
 
-ReducedFraction find_min_duration(const ReducedFraction &on_time, const std::vector<MidiChord> &midi_chords,
-                                  const ReducedFraction &length) {
+ReducedFraction find_min_duration(const ReducedFraction &on_time, const loia::Vec<MidiChord> &midi_chords, const ReducedFraction &length) {
     ReducedFraction len = length;
     for (const auto &chord : midi_chords) {
         for (const auto &note : chord.notes) {
@@ -559,7 +558,7 @@ void merge_chords_with_equal_on_time_and_voice(loia::BTreeMultiMap<int, MTrack> 
             } else {
                 auto &old_notes = chords.event(fit->second).notes;
                 auto &new_notes = chords.event(it).notes;
-                old_notes.insert(old_notes.end(), new_notes.begin(), new_notes.end());
+                old_notes.append_range(new_notes.as_span());
                 it = chords.erase(it);
                 continue;
             }
@@ -568,7 +567,7 @@ void merge_chords_with_equal_on_time_and_voice(loia::BTreeMultiMap<int, MTrack> 
     }
 }
 
-int chord_average_pitch(const std::vector<MidiNote> &notes, int beg, int end) {
+int chord_average_pitch(const loia::Vec<MidiNote> &notes, int beg, int end) {
     assert(!notes.empty());
     assert(end > 0 && beg >= 0 && end > beg);
 
@@ -579,7 +578,7 @@ int chord_average_pitch(const std::vector<MidiNote> &notes, int beg, int end) {
     return static_cast<int>(std::lround(sum * 1.0 / (end - beg)));
 }
 
-int chord_average_pitch(const std::vector<MidiNote> &notes) {
+int chord_average_pitch(const loia::Vec<MidiNote> &notes) {
     assert(!notes.empty());
 
     return chord_average_pitch(notes, 0, notes.size());
@@ -601,9 +600,9 @@ ReducedFraction find_max_chord_length(const MidiTimeline<MidiChord> &chords) {
     return max_chord_length;
 }
 
-std::vector<MidiEventId> find_chords_for_time_range(int voice, const ReducedFraction &on_time, const ReducedFraction &off_time,
-                                                    const MidiTimeline<MidiChord> &chords, const ReducedFraction &max_chord_length) {
-    std::vector<MidiEventId> result;
+loia::Vec<MidiEventId> find_chords_for_time_range(int voice, const ReducedFraction &on_time, const ReducedFraction &off_time,
+                                                  const MidiTimeline<MidiChord> &chords, const ReducedFraction &max_chord_length) {
+    loia::Vec<MidiEventId> result;
 
     if (chords.empty()) {
         return result;

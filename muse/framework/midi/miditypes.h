@@ -22,9 +22,10 @@
 #pragma once
 
 #include <cstdint>
-#include <vector>
+#include <initializer_list>
 
 #include <loia/btree.h>
+#include <loia/vec.h>
 
 #include "midievent.h"
 
@@ -37,7 +38,7 @@ using tempo_t = uint32_t;
 using velocity_t = uint16_t;
 using note_idx_t = uint8_t;
 using TempoMap = loia::BTreeMap<tick_t, tempo_t>;
-using Events = loia::BTreeMap<tick_t, std::vector<Event>>;
+using Events = loia::BTreeMap<tick_t, loia::Vec<Event>>;
 
 static constexpr int modwheel_controller = 1;
 static constexpr int expression_controller = 11;
@@ -65,7 +66,13 @@ struct Program {
     }
 };
 
-using Programs = std::vector<midi::Program>;
+struct Programs : loia::Vec<midi::Program> {
+    using trivially_relocatable_self = Programs;
+    using loia::Vec<midi::Program>::Vec;
+    Programs() noexcept = default;
+
+    Programs(std::initializer_list<midi::Program> init) : loia::Vec<midi::Program>(init.begin(), init.end()) {}
+};
 
 struct MidiMapping {
     int division = 480;

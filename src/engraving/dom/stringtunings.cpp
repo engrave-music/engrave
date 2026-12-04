@@ -37,10 +37,8 @@
 using namespace mu;
 using namespace mu::engraving;
 
-static const ElementStyle string_tunings_style{
-    {Sid::STAFF_TEXT_PLACEMENT, Pid::PLACEMENT},
-    {Sid::STAFF_TEXT_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle string_tunings_style = ElementStyle::of(StyledProperty{Sid::STAFF_TEXT_PLACEMENT, Pid::PLACEMENT},
+                                                                  StyledProperty{Sid::STAFF_TEXT_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 StringTunings::StringTunings(DummyParentOr<Segment> parent, TextStyleType text_style_type)
     : StaffTextBase(ElementType::STRING_TUNINGS, parent, text_style_type, ElementFlag::ON_STAFF) {
@@ -83,7 +81,7 @@ PropertyValue StringTunings::get_property(Pid id) const {
     } else if (id == Pid::STRINGTUNINGS_PRESET) {
         return preset_;
     } else if (id == Pid::STRINGTUNINGS_VISIBLE_STRINGS) {
-        std::vector<int> visible_strings;
+        loia::Vec<int> visible_strings;
         for (string_idx_t string : visible_strings_) {
             visible_strings.emplace_back(static_cast<int>(string));
         }
@@ -128,7 +126,7 @@ bool StringTunings::set_property(Pid id, const PropertyValue &val) {
         preset_ = val.value<String>();
     } else if (id == Pid::STRINGTUNINGS_VISIBLE_STRINGS) {
         visible_strings_.clear();
-        std::vector<int> ignored_strings = val.value<std::vector<int>>();
+        loia::Vec<int> ignored_strings = val.value<loia::Vec<int>>();
         for (int string : ignored_strings) {
             visible_strings_.emplace_back(static_cast<string_idx_t>(string));
         }
@@ -151,9 +149,9 @@ const String &StringTunings::preset() const { return preset_; }
 
 void StringTunings::set_preset(const String &preset) { preset_ = preset; }
 
-const std::vector<string_idx_t> &StringTunings::visible_strings() const { return visible_strings_; }
+const loia::Vec<string_idx_t> &StringTunings::visible_strings() const { return visible_strings_; }
 
-void StringTunings::set_visible_strings(const std::vector<string_idx_t> &visible_strings) { visible_strings_ = visible_strings; }
+void StringTunings::set_visible_strings(const loia::Vec<string_idx_t> &visible_strings) { visible_strings_ = visible_strings; }
 
 void StringTunings::update_text() {
     String updated_text = generate_text();
@@ -190,8 +188,8 @@ String StringTunings::generate_text() const {
 
     auto guitar_string_symbol = [](int i) { return String("<sym>guitarString") + String::number(i) + "</sym>"; };
 
-    const std::vector<InstrString> &string_list = string_data->string_list();
-    std::vector<String> visible_string_list;
+    const loia::Vec<InstrString> &string_list = string_data->string_list();
+    loia::Vec<String> visible_string_list;
     int num_of_strings = static_cast<int>(string_list.size());
     for (int i = 0; i < num_of_strings; ++i) {
         string_idx_t index = num_of_strings - i - 1;

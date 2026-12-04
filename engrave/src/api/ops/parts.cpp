@@ -122,13 +122,13 @@ Result<Step> prepare(EditContext &context, const RemovePart &op) {
         MasterScore &master = context.master();
         const ID id = part->id();
         const Excerpts excerpts(master, id);
-        mu::engraving::EditPart::remove_parts(&master, {part});
+        mu::engraving::EditPart::remove_parts(&master, loia::Vec<Part *>::of(part));
         for (Excerpt *excerpt : excerpts.initial) master.apply_excerpt(excerpt, false);
         for (Excerpt *excerpt : excerpts.guests) {
             Score *excerpt_score = excerpt->excerpt_score();
             Part *copy = copy_of(*excerpt_score, id);
             if (!copy) continue;
-            mu::engraving::EditPart::remove_parts(excerpt_score, {copy});
+            mu::engraving::EditPart::remove_parts(excerpt_score, loia::Vec<Part *>::of(copy));
             if (excerpt->parts().empty()) master.apply_excerpt(excerpt, false);
         }
         return {};
@@ -171,12 +171,12 @@ Result<Step> prepare(EditContext &context, const RemoveStaff &op) {
         Score *score = staff->score();
         if (staff->part()->nstaves() <= 1) return invalid("an instrument's last staff goes with the instrument");
         const ID id = staff->id();
-        mu::engraving::EditPart::remove_staves(score, {staff});
+        mu::engraving::EditPart::remove_staves(score, loia::Vec<Staff *>::of(staff));
         if (!score->is_master()) return {};
         // The excerpts link to this staff: the copies go with it.
         for (Excerpt *excerpt : context.master().excerpts()) {
             if (Staff *copy = excerpt->excerpt_score()->staff_by_id(id))
-                mu::engraving::EditPart::remove_staves(excerpt->excerpt_score(), {copy});
+                mu::engraving::EditPart::remove_staves(excerpt->excerpt_score(), loia::Vec<Staff *>::of(copy));
         }
         return {};
     };
@@ -202,7 +202,7 @@ Result<Step> prepare(EditContext &context, const GenerateExcerpts &op) {
             parts.push_back(part);
         }
         for (Part *part : parts) {
-            Excerpt *excerpt = Excerpt::create_excerpts_from_parts({part}, &master).front();
+            Excerpt *excerpt = Excerpt::create_excerpts_from_parts(loia::Vec<Part *>::of(part), &master).front();
             master.init_and_add_excerpt(excerpt, false);
             context.created(excerpt->excerpt_score());
         }

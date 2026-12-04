@@ -2,7 +2,8 @@
 #define MU_IMPORTEXPORT_GPMASTERTRACKS_H
 
 #include <stddef.h>
-#include <vector>
+
+#include <loia/vec.h>
 
 #include "types/string.h"
 
@@ -18,7 +19,7 @@ struct GPMasterTracks {
         int tempo_unit{0};
         muse::String text;
 
-        friend bool operator<(const Automation &l, const Automation &r) { return l.bar < r.bar; }
+        friend bool operator<(const Automation &l, const Automation &r) noexcept { return l.bar < r.bar; }
     };
 
     GPMasterTracks() = default;
@@ -28,16 +29,16 @@ struct GPMasterTracks {
     GPMasterTracks &operator=(const GPMasterTracks &m_t) = default;
     GPMasterTracks &operator=(GPMasterTracks &&m_t) = default;
 
-    void set_tempo_map(std::vector<Automation> &&t_m) { tempo_map_value.swap(t_m); }
+    void set_tempo_map(loia::Vec<Automation> &&t_m) { tempo_map_value.swap(t_m); }
 
-    const std::vector<Automation> &tempo_map() const { return tempo_map_value; }
+    const loia::Vec<Automation> &tempo_map() const { return tempo_map_value; }
 
     void set_tracks_count(size_t tc) { tracks_count_value = tc; }
 
     size_t tracks_count() { return tracks_count_value; }
 
 private:
-    std::vector<Automation> tempo_map_value;
+    loia::Vec<Automation> tempo_map_value;
     size_t tracks_count_value;
 };
 } // namespace mu::iex::guitarpro

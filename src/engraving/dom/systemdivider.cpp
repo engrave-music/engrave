@@ -35,8 +35,9 @@ namespace mu::engraving {
 //   SystemDivider
 //---------------------------------------------------------
 
-static const ElementStyle divider_style{{Sid::DIVIDER_LEFT_SIZE, Pid::SYMBOLS_SIZE}, // left or right is decided later
-                                        {Sid::MUSICAL_SYMBOL_FONT, Pid::SCORE_FONT}};
+static const ElementStyle divider_style =
+    ElementStyle::of(StyledProperty{Sid::DIVIDER_LEFT_SIZE, Pid::SYMBOLS_SIZE}, // left or right is decided later
+                     StyledProperty{Sid::MUSICAL_SYMBOL_FONT, Pid::SCORE_FONT});
 
 SystemDivider::SystemDivider(DummyParentOr<System> parent) : Symbol(ElementType::SYSTEM_DIVIDER, parent, ElementFlag::SYSTEM) {
     // default value, but not valid until setDividerType()

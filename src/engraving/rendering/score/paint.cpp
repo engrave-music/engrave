@@ -41,7 +41,7 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
         return;
     }
 
-    const std::vector<Page *> &pages = score->pages();
+    const loia::Vec<Page *> &pages = score->pages();
     if (pages.empty()) {
         return;
     }
@@ -64,7 +64,7 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
 
     bool first_page = true;
     for (int pi = from_page; pi <= to_page; ++pi) {
-        Page *page = pages.at(pi);
+        Page *page = pages[pi];
 
         PointF page_pos = page->pos();
         RectF page_rect = page->ldata()->bbox();
@@ -94,7 +94,7 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
             disable_clipping = true;
         }
 
-        std::vector<EngravingItem *> elements = page->items(page_rect);
+        loia::Vec<EngravingItem *> elements = page->items(page_rect);
         paint_items(*painter, elements);
 
         if (disable_clipping) {
@@ -134,8 +134,8 @@ bool paint_entry_less(const PaintSortEntry &a, const PaintSortEntry &b) noexcept
 }
 } // namespace
 
-void Paint::paint_items(Painter &painter, const std::vector<EngravingItem *> &items) {
-    std::vector<PaintSortEntry> sorted_items;
+void Paint::paint_items(Painter &painter, const loia::Vec<EngravingItem *> &items) {
+    loia::Vec<PaintSortEntry> sorted_items;
     sorted_items.reserve(items.size());
 
     for (const EngravingItem *item : items) {

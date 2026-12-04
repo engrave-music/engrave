@@ -292,12 +292,12 @@ void MidiFile::read(void *p, size_t length) {
     }
 }
 
-std::vector<unsigned char> MidiFile::read_payload(size_t length) {
+loia::Vec<unsigned char> MidiFile::read_payload(size_t length) {
     if (length > read_end - fp->pos()) {
         throw std::runtime_error("bad midifile: event payload exceeds track length");
     }
     // Text consumers require a trailing zero outside the event payload.
-    std::vector<unsigned char> data(length + 1);
+    loia::Vec<unsigned char> data(length + 1);
     read(data.data(), length);
     return data;
 }
@@ -408,7 +408,7 @@ MidiTrack::MidiTrack() {
     drum_track_value = false;
 }
 
-MidiTrack::~MidiTrack() {}
+MidiTrack::~MidiTrack() noexcept = default;
 
 //---------------------------------------------------------
 //   insert
@@ -697,7 +697,7 @@ void MidiTrack::merge_note_on_off() {
 void MidiFile::separate_channel() {
     for (size_t i = 0; i < tracks_value.size(); ++i) {
         // create a list of channels used in current track
-        std::vector<int> channel;
+        loia::Vec<int> channel;
         MidiTrack &midi_track = tracks_value[i]; // current track
         for (const auto &ie : midi_track.events()) {
             const MidiEvent &e = ie.second;
@@ -716,7 +716,7 @@ void MidiFile::separate_channel() {
         for (size_t ii = 1; ii < nn; ++ii) {
             MidiTrack t;
             t.set_out_channel(channel[ii]);
-            tracks_value.insert(tracks_value.begin() + i + ii, t);
+            tracks_value.insert(tracks_value.begin() + i + ii, loia::move(t));
         }
 
         //! NOTE: Midi track memory area may be invalid after inserting new elements into tracks

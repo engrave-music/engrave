@@ -21,12 +21,11 @@
  */
 #pragma once
 
-#include <vector>
-
 #include <loia/btree.h>
 #include <loia/optional.h>
 #include <loia/traits.h>
 #include <loia/variant.h>
+#include <loia/vec.h>
 
 #include "engraving/infrastructure/eid.h"
 #include "engraving/types/types.h"
@@ -197,5 +196,5 @@ struct AutomationPointEdit {
     loia::Variant<SetPoint, MovePoint, ErasePoint> change;
 };
 
-using AutomationPointEdits = std::vector<AutomationPointEdit>;
+using AutomationPointEdits = loia::Vec<AutomationPointEdit>;
 } // namespace mu::engraving

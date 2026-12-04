@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include "../types/types.h"
 #include "line.h"
 #include "textbase.h"
@@ -215,13 +217,13 @@ public:
 
     struct LayoutData : public LineSegment::LayoutData {
     public:
-        const std::vector<LineF> &dashes() const { return dashes_; }
+        const loia::Vec<LineF> &dashes() const { return dashes_; }
 
         void clear_dashes() { dashes_.clear(); }
 
         void add_dash(const LineF &dash) { dashes_.push_back(dash); }
     private:
-        std::vector<LineF> dashes_;
+        loia::Vec<LineF> dashes_;
     };
     DECLARE_LAYOUTDATA_METHODS(LyricsLineSegment)
 

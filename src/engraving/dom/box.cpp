@@ -45,12 +45,10 @@ using namespace mu::engraving;
 using namespace muse::draw;
 
 namespace mu::engraving {
-static const ElementStyle box_style{
-    {Sid::SYSTEM_FRAME_DISTANCE, Pid::TOP_GAP},
-    {Sid::FRAME_SYSTEM_DISTANCE, Pid::BOTTOM_GAP},
-    {Sid::PADDING_TO_NOTATION_ABOVE, Pid::PADDING_TO_NOTATION_ABOVE},
-    {Sid::PADDING_TO_NOTATION_BELOW, Pid::PADDING_TO_NOTATION_BELOW},
-};
+static const ElementStyle box_style =
+    ElementStyle::of(StyledProperty{Sid::SYSTEM_FRAME_DISTANCE, Pid::TOP_GAP}, StyledProperty{Sid::FRAME_SYSTEM_DISTANCE, Pid::BOTTOM_GAP},
+                     StyledProperty{Sid::PADDING_TO_NOTATION_ABOVE, Pid::PADDING_TO_NOTATION_ABOVE},
+                     StyledProperty{Sid::PADDING_TO_NOTATION_BELOW, Pid::PADDING_TO_NOTATION_BELOW});
 
 static const ElementStyle h_box_style{};
 
@@ -360,7 +358,7 @@ FBox::FBox(const FBox &f)
 
 void FBox::init() {
     loia::Vec<String> old_diagrams_names;
-    std::vector<FretDiagram *> old_diagrams;
+    loia::Vec<FretDiagram *> old_diagrams;
     for (EngravingItem *element : el()) {
         FretDiagram *diagram = to_fret_diagram(element);
         old_diagrams.push_back(diagram);
@@ -371,7 +369,7 @@ void FBox::init() {
     }
 
     loia::Vec<String> diagrams_names_in_score;
-    std::vector<EngravingItem *> harmony_or_diagrams_in_score;
+    loia::Vec<EngravingItem *> harmony_or_diagrams_in_score;
     for (mu::engraving::Segment *segment = score()->first_segment(mu::engraving::SegmentType::CHORD_REST); segment;
          segment = segment->next1(mu::engraving::SegmentType::CHORD_REST)) {
         for (EngravingItem *item : segment->annotations()) {

@@ -22,10 +22,9 @@
 
 #include "reset.h"
 
-#include <vector>
-
 #include <loia/btree.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "../dom/engravingitem.h"
 #include "../dom/layoutbreak.h"
@@ -79,7 +78,7 @@ static void reset_child_positions(Score &score) {
     collect(collect, score);
     for (auto *owner : owners) {
         auto &table = *authored_override_table(owner);
-        std::vector<loia::Pair<AuthoredChildKey, Pid>> positions;
+        loia::Vec<loia::Pair<AuthoredChildKey, Pid>> positions;
         for (const auto &entry : table.entries) {
             if (entry.child.role == AuthoredChildRole::BEAM_FRAGMENT) continue;
             const auto pid = entry.pid;

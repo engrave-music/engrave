@@ -22,12 +22,11 @@
 
 #pragma once
 
-#include <vector>
-
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "instrument.h"
@@ -83,7 +82,7 @@ public:
     size_t nstaves() const;
     size_t visible_staves_count() const;
     size_t layout_visible_staves_count() const;
-    const std::vector<Staff *> &staves() const;
+    const loia::Vec<Staff *> &staves() const;
     loia::FlatSet<staff_idx_t> stave_idx_list() const;
     void append_staff(Staff *staff);
     void clear_staves();
@@ -212,7 +211,7 @@ private:
     loia::Optional<loia::Box<Instrument>> primary_instrument_;
     // Timed entries borrow from score annotations and follow their add/remove operations.
     InstrumentList instruments_;
-    std::vector<Staff *> staves_;
+    loia::Vec<Staff *> staves_;
     muse::ID id_ = ::mu::engraving::invalid_id; ///< used for MusicXML import
     bool show_ = false;                         ///< show part in partitur if true
     bool soloist_ = false;                      ///< used in score ordering

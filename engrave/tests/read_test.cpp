@@ -2498,8 +2498,8 @@ TEST(Read, TupletAddDoesNotDuplicateExistingElement) {
     ASSERT_EQ(outer->elements().size(), 3u);
     ASSERT_EQ(inner->elements().size(), 3u);
 
-    const std::vector<DurationElement *> expected_outer = outer->elements();
-    const std::vector<DurationElement *> expected_inner = inner->elements();
+    const loia::Vec<DurationElement *> expected_outer = outer->elements();
+    const loia::Vec<DurationElement *> expected_inner = inner->elements();
 #ifdef NDEBUG
     for (DurationElement *el : expected_outer) {
         outer->add(el);
@@ -3294,8 +3294,8 @@ TEST(Read, GraceNoteQueryResultsAreIndependent) {
     EXPECT_EQ(after_all.front(), last);
     EXPECT_EQ(after_all.back(), after);
     EXPECT_EQ(after_all.at(1), after);
-    const std::vector<mu::engraving::Chord *> owned = after_all;
-    EXPECT_EQ(owned, (std::vector<mu::engraving::Chord *>{last, after}));
+    const loia::Vec<mu::engraving::Chord *> owned = after_all;
+    EXPECT_EQ(owned, loia::Vec<mu::engraving::Chord *>::of(last, after));
     EXPECT_TRUE(chord.grace_notes_after(true).empty());
     EXPECT_EQ(after_all.size(), 2);
     EXPECT_FALSE(chord.has_layout_data());
@@ -3750,7 +3750,7 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
     EXPECT_DOUBLE_EQ(master.tempo_timeline(true).utick2utime(1920), 2.0);
     EXPECT_DOUBLE_EQ(master.tempo_timeline(false).utick2utime(1920), 2.0);
     TempoTimeline override;
-    override.rebuild(TempoValues{{0, 4.0}}, {});
+    override.rebuild(TempoValues::of(loia::Pair{0, 4.0}), {});
     master.set_tempo_timeline_override(override);
     EXPECT_DOUBLE_EQ(master.tempo_timeline(true).utick2utime(1920), 1.0);
     EXPECT_DOUBLE_EQ(master.tempo_timeline(false).utick2utime(1920), 1.0);
@@ -3758,7 +3758,7 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
     EXPECT_DOUBLE_EQ(master.tempo_timeline(true).utick2utime(1920), 2.0);
     AutomationPoint point;
     point.value.out_value = normalize_tempo(BeatsPerSecond(3.0));
-    AutomationPointEdits edits{{480, AutomationPointEdit::SetPoint{point}}};
+    auto edits = AutomationPointEdits::of(AutomationPointEdit{480, AutomationPointEdit::SetPoint{point}});
     master.apply_automation_points(tempo_key, edits);
     const auto authored = master.automation_data()->curve(tempo_key).at(480);
     master.init_automation();
@@ -3785,7 +3785,7 @@ TEST(Read, VoltaAndJumpReplayPublishesRepeatState) {
     };
 
     for (const auto &[type, property, replacement, fixture] :
-         {ReplayCase{"Volta", Pid::VOLTA_ENDING, PropertyValue::from_value(std::vector<int>{2}),
+         {ReplayCase{"Volta", Pid::VOLTA_ENDING, PropertyValue::from_value(loia::Vec<int>::of(2)),
                      "tests/data/inputs/golden/repeat_with_2_voltas.mscx"},
           ReplayCase{"Jump", Pid::JUMP_TO, PropertyValue(muse::String("invalid-target")),
                      "src/engraving/tests/playback/playbackmodel_data/da_capo_al_fine/da_capo_al_fine.mscx"}}) {
@@ -7565,9 +7565,9 @@ TEST(Read, S17GraceBeamEditsRespectSeparateAuthoredOwnership) {
                 auto *beam = notes[1]->authored_beam();
                 ASSERT_NE(beam, nullptr);
                 ASSERT_NE(beam, notes[0]->authored_beam());
-                const std::vector<ChordRest *> expected{notes[1], notes[2]};
+                const auto expected = loia::Vec<ChordRest *>::of(notes[1], notes[2]);
                 EXPECT_EQ(beam->source_elements(), expected);
-                const std::vector<ChordRest *> rendered_expected{notes[0], notes[1], notes[2]};
+                const auto rendered_expected = loia::Vec<ChordRest *>::of(notes[0], notes[1], notes[2]);
                 const auto check_slashes = [&]() {
                     auto *rendered_beam = notes[1]->beam();
                     ASSERT_NE(rendered_beam, nullptr);
@@ -7656,8 +7656,8 @@ TEST(Read, S18AuthoredBeamOwnersPartitionUnanchoredMembers) {
                 ASSERT_NE(first, nullptr);
                 ASSERT_NE(second, nullptr);
                 ASSERT_NE(first, second);
-                const std::vector<ChordRest *> first_members{notes[0], notes[1]};
-                const std::vector<ChordRest *> second_members{notes[2], notes[3]};
+                const auto first_members = loia::Vec<ChordRest *>::of(notes[0], notes[1]);
+                const auto second_members = loia::Vec<ChordRest *>::of(notes[2], notes[3]);
                 const auto check = [&] {
                     EXPECT_EQ(first->source_elements(), first_members);
                     EXPECT_EQ(second->source_elements(), second_members);
@@ -7739,7 +7739,7 @@ TEST(Read, S17SourceBeamGroupsMatchRenderedTransitions) {
                         for (auto *cr : grace_notes) notes.push_back(cr);
                     }
                     ASSERT_EQ(notes.size(), 3u);
-                    std::vector<ChordRest *> expected;
+                    loia::Vec<ChordRest *> expected;
                     for (int i = 0; i < 3; ++i)
                         if (spec.groups[i] == spec.groups[anchor]) expected.push_back(notes[i]);
                     auto *beam = notes[anchor]->authored_beam();
@@ -7784,7 +7784,7 @@ TEST(Read, S17MiddleBeamAnchorIncludesPrecedingCrossStaffChord) {
         auto *third = to_chord(second->segment()->next(SegmentType::CHORD_REST)->element(0));
         auto *beam = second->authored_beam();
         ASSERT_NE(beam, nullptr);
-        const std::vector<ChordRest *> expected{first, second, third};
+        const auto expected = loia::Vec<ChordRest *>::of(first, second, third);
         EXPECT_EQ(beam->source_elements(), expected);
         EXPECT_FALSE(first->has_layout_data());
         if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
@@ -7821,7 +7821,7 @@ TEST(Read, S17EndRestAnchorIncludesFollowingMidChords) {
             auto *second = to_chord(first->segment()->next(SegmentType::CHORD_REST)->element(0));
             auto *beam = rest->authored_beam();
             ASSERT_NE(beam, nullptr);
-            const std::vector<ChordRest *> expected{rest, first, second};
+            const auto expected = loia::Vec<ChordRest *>::of(rest, first, second);
             EXPECT_EQ(beam->source_elements(), expected);
             EXPECT_FALSE(rest->has_layout_data());
             if (warm) ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
@@ -9167,7 +9167,7 @@ TEST(Read, ParenthesisMembershipKeepsColdPartGroupsIndependent) {
     ASSERT_TRUE((*opened)->page_count());
     const AuthoredChildKey key{AuthoredChildRole::PAREN_LEFT, 0, 0, 1};
     source->set_stem_user_length(Spatium(0));
-    std::erase_if(source->authored_overrides.entries, [](const auto &entry) { return entry.child.role == AuthoredChildRole::STEM; });
+    muse::remove_if(source->authored_overrides.entries, [](const auto &entry) { return entry.child.role == AuthoredChildRole::STEM; });
     EXPECT_EQ(legacy_override_write(clone).find("<linkedTo>F_F</linkedTo>"), std::string::npos);
     const_cast<NoteParenthesisInfo *>(clone->note_parentheses().front())->insert_note(clone->find_note(64));
     source->find_note(60)->set_parentheses_mode(ParenthesesMode::NONE);

@@ -228,8 +228,8 @@ TEST(LayoutBounds, RestCollisionAndAlignmentRefreshChangedLedgerGlyphsImmediatel
         EXPECT_EQ(first->ldata()->shape(LdAccess::PASS).bbox(), first->sym_bbox(ledger));
 
         prepare(first, 4);
-        std::vector<Rest *> rests{first};
-        std::vector<Chord *> chords{chord};
+        auto rests = loia::Vec<Rest *>::of(first);
+        auto chords = loia::Vec<Chord *>::of(chord);
         RestLayout::resolve_rest_vs_chord(rests, chords, first->staff(), segment);
         EXPECT_EQ(first->ldata()->sym.value(), ledger);
         EXPECT_EQ(first->ldata()->shape(LdAccess::PASS).bbox(), first->sym_bbox(ledger));
@@ -541,11 +541,11 @@ TEST(LayoutBounds, SegmentRenderedTraversalMatchesOrderAndInvalidation) {
     const auto &rendered = measure->ldata()->rendered;
     ASSERT_GE(rendered.size(), 2u);
 
-    std::vector<Segment *> forward;
+    loia::Vec<Segment *> forward;
     for (auto *s = measure->rendered_first(); s; s = s->rendered_next()) forward.push_back(s);
     EXPECT_EQ(forward, rendered);
 
-    std::vector<Segment *> reverse;
+    loia::Vec<Segment *> reverse;
     for (auto *s = measure->rendered_last(); s; s = s->rendered_prev()) reverse.push_back(s);
     std::reverse(reverse.begin(), reverse.end());
     EXPECT_EQ(reverse, rendered);
@@ -555,10 +555,10 @@ TEST(LayoutBounds, SegmentRenderedTraversalMatchesOrderAndInvalidation) {
     measure->add_output_segment(extra);
     const auto &after_insert = measure->ldata()->rendered;
     ASSERT_EQ(after_insert.size(), forward.size() + 1);
-    std::vector<Segment *> rebuilt_forward;
+    loia::Vec<Segment *> rebuilt_forward;
     for (auto *s = measure->rendered_first(); s; s = s->rendered_next()) rebuilt_forward.push_back(s);
     EXPECT_EQ(rebuilt_forward, after_insert);
-    std::vector<Segment *> rebuilt_reverse;
+    loia::Vec<Segment *> rebuilt_reverse;
     for (auto *s = measure->rendered_last(); s; s = s->rendered_prev()) rebuilt_reverse.push_back(s);
     std::reverse(rebuilt_reverse.begin(), rebuilt_reverse.end());
     EXPECT_EQ(rebuilt_reverse, after_insert);

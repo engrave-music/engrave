@@ -625,7 +625,7 @@ loia::Vec<String> harmony_xml_degrees(const engraving::HarmonyInfo *h) {
 
 const ChordDescription *harmony_from_xml(engraving::HarmonyInfo *info, engraving::Score *score, const muse::String &kind,
                                          const muse::String &kind_text, const muse::String &symbols, const muse::String &parens,
-                                         const std::vector<engraving::HDegree> &dl) {
+                                         const loia::Vec<engraving::HDegree> &dl) {
     if (!info) {
         return nullptr;
     }

@@ -33,9 +33,9 @@ namespace mu::engraving {
 //   measureNumberStyle
 //---------------------------------------------------------
 
-static const ElementStyle measure_number_style{{Sid::MEASURE_NUMBER_V_PLACEMENT, Pid::PLACEMENT},
-                                               {Sid::MEASURE_NUMBER_MIN_DISTANCE, Pid::MIN_DISTANCE},
-                                               {Sid::MEASURE_NUMBER_TEXT_STYLE, Pid::TEXT_STYLE}};
+static const ElementStyle measure_number_style = ElementStyle::of(StyledProperty{Sid::MEASURE_NUMBER_V_PLACEMENT, Pid::PLACEMENT},
+                                                                  StyledProperty{Sid::MEASURE_NUMBER_MIN_DISTANCE, Pid::MIN_DISTANCE},
+                                                                  StyledProperty{Sid::MEASURE_NUMBER_TEXT_STYLE, Pid::TEXT_STYLE});
 
 //---------------------------------------------------------
 //   MeasureNumber

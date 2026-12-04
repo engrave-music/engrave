@@ -56,7 +56,7 @@ void SynthesizerState::write(XmlWriter &xml, bool force /* = false */) const {
 //---------------------------------------------------------
 
 void SynthesizerState::read(XmlReader &e) {
-    std::vector<SynthesizerGroup> temp_groups;
+    loia::Vec<SynthesizerGroup> temp_groups;
     while (e.read_next_start_element()) {
         SynthesizerGroup group;
         group.set_name(String::from_ascii(e.name()));

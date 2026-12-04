@@ -1713,61 +1713,25 @@ const TextStyle *text_style(TextStyleType idx) {
     return nullptr;
 }
 
-static std::vector<TextStyleType> all_text_styles_ids;
+static loia::Vec<TextStyleType> all_text_styles_ids;
 
-static const std::vector<TextStyleType> primary_text_styles_ids = {
-    TextStyleType::TITLE,
-    TextStyleType::SUBTITLE,
-    TextStyleType::COMPOSER,
-    TextStyleType::LYRICIST,
-    TextStyleType::TRANSLATOR,
-    TextStyleType::FRAME,
-    TextStyleType::INSTRUMENT_EXCERPT,
-    TextStyleType::INSTRUMENT_CHANGE,
-    TextStyleType::HEADER,
-    TextStyleType::FOOTER,
-    TextStyleType::COPYRIGHT,
-    TextStyleType::PAGE_NUMBER,
-    TextStyleType::MEASURE_NUMBER,
-    TextStyleType::MEASURE_NUMBER_ALTERNATE,
-    TextStyleType::MMREST_RANGE,
-    TextStyleType::TEMPO,
-    TextStyleType::REPEAT_PLAY_COUNT,
-    TextStyleType::REPEAT_LEFT,
-    TextStyleType::REPEAT_RIGHT,
-    TextStyleType::REHEARSAL_MARK,
-    TextStyleType::SYSTEM,
-    TextStyleType::STAFF,
-    TextStyleType::STAVE_SHARING,
-    TextStyleType::EXPRESSION,
-    TextStyleType::DYNAMICS,
-    TextStyleType::HAIRPIN,
-    TextStyleType::LYRICS_ODD,
-    TextStyleType::LYRICS_EVEN,
-    TextStyleType::HARMONY_A,
-    TextStyleType::HARMONY_B,
-    TextStyleType::HARMONY_ROMAN,
-    TextStyleType::HARMONY_NASHVILLE,
-    TextStyleType::STICKING,
-    TextStyleType::USER1,
-    TextStyleType::USER2,
-    TextStyleType::USER3,
-    TextStyleType::USER4,
-    TextStyleType::USER5,
-    TextStyleType::USER6,
-    TextStyleType::USER7,
-    TextStyleType::USER8,
-    TextStyleType::USER9,
-    TextStyleType::USER10,
-    TextStyleType::USER11,
-    TextStyleType::USER12,
-};
+static const loia::Vec<TextStyleType> primary_text_styles_ids = loia::Vec<TextStyleType>::of(
+    TextStyleType::TITLE, TextStyleType::SUBTITLE, TextStyleType::COMPOSER, TextStyleType::LYRICIST, TextStyleType::TRANSLATOR,
+    TextStyleType::FRAME, TextStyleType::INSTRUMENT_EXCERPT, TextStyleType::INSTRUMENT_CHANGE, TextStyleType::HEADER, TextStyleType::FOOTER,
+    TextStyleType::COPYRIGHT, TextStyleType::PAGE_NUMBER, TextStyleType::MEASURE_NUMBER, TextStyleType::MEASURE_NUMBER_ALTERNATE,
+    TextStyleType::MMREST_RANGE, TextStyleType::TEMPO, TextStyleType::REPEAT_PLAY_COUNT, TextStyleType::REPEAT_LEFT,
+    TextStyleType::REPEAT_RIGHT, TextStyleType::REHEARSAL_MARK, TextStyleType::SYSTEM, TextStyleType::STAFF, TextStyleType::STAVE_SHARING,
+    TextStyleType::EXPRESSION, TextStyleType::DYNAMICS, TextStyleType::HAIRPIN, TextStyleType::LYRICS_ODD, TextStyleType::LYRICS_EVEN,
+    TextStyleType::HARMONY_A, TextStyleType::HARMONY_B, TextStyleType::HARMONY_ROMAN, TextStyleType::HARMONY_NASHVILLE,
+    TextStyleType::STICKING, TextStyleType::USER1, TextStyleType::USER2, TextStyleType::USER3, TextStyleType::USER4, TextStyleType::USER5,
+    TextStyleType::USER6, TextStyleType::USER7, TextStyleType::USER8, TextStyleType::USER9, TextStyleType::USER10, TextStyleType::USER11,
+    TextStyleType::USER12);
 
 //---------------------------------------------------------
 //   allTextStyles
 //---------------------------------------------------------
 
-const std::vector<TextStyleType> &all_text_styles() {
+const loia::Vec<TextStyleType> &all_text_styles() {
     if (all_text_styles_ids.empty()) {
         all_text_styles_ids.reserve(int(TextStyleType::TEXT_TYPES));
         for (int t = int(TextStyleType::DEFAULT) + 1; t < int(TextStyleType::TEXT_TYPES); ++t) {
@@ -1781,11 +1745,11 @@ const std::vector<TextStyleType> &all_text_styles() {
 //   primaryTextStyles
 //---------------------------------------------------------
 
-const std::vector<TextStyleType> &primary_text_styles() { return ::mu::engraving::primary_text_styles_ids; }
+const loia::Vec<TextStyleType> &primary_text_styles() { return ::mu::engraving::primary_text_styles_ids; }
 
-static std::vector<TextStyleType> editable_text_styles_ids;
+static loia::Vec<TextStyleType> editable_text_styles_ids;
 
-const std::vector<TextStyleType> &editable_text_styles() {
+const loia::Vec<TextStyleType> &editable_text_styles() {
     if (editable_text_styles_ids.empty()) {
         editable_text_styles_ids = all_text_styles();
         muse::remove(editable_text_styles_ids, TextStyleType::DYNAMICS);

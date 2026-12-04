@@ -21,6 +21,8 @@
  */
 #include "engravingfont.h"
 
+#include <initializer_list>
+
 #include <loia/hash_map.h>
 #include <loia/json.h>
 #include <loia/types.h>
@@ -186,35 +188,23 @@ void EngravingFont::load_composed_glyphs() {
         const SymId id;
         const SymIdList sub_symbol_ids;
     } composed_glyphs[] = {
-        {SymId::ORNAMENT_PRALL_MORDENT,
-         {SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_MIDDLE_VERTICAL_STROKE,
-          SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END}},
-        {SymId::ORNAMENT_UP_PRALL,
-         {SymId::ORNAMENT_BOTTOM_LEFT_CONCAVE_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
-          SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END}},
-        {SymId::ORNAMENT_UP_MORDENT,
-         {SymId::ORNAMENT_BOTTOM_LEFT_CONCAVE_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
-          SymId::ORNAMENT_MIDDLE_VERTICAL_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END}},
-        {SymId::ORNAMENT_PRALL_DOWN,
-         {
-             SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
-             SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
-             SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
-             SymId::ORNAMENT_BOTTOM_RIGHT_CONCAVE_STROKE,
-         }},
-        {SymId::ORNAMENT_DOWN_MORDENT,
-         {SymId::ORNAMENT_LEFT_VERTICAL_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
-          SymId::ORNAMENT_MIDDLE_VERTICAL_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END}},
-        {SymId::ORNAMENT_PRALL_UP,
-         {
-             SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
-             SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
-             SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
-             SymId::ORNAMENT_TOP_RIGHT_CONVEX_STROKE,
-         }},
+        {SymId::ORNAMENT_PRALL_MORDENT, SymIdList::of(SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
+                                                      SymId::ORNAMENT_MIDDLE_VERTICAL_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END)},
+        {SymId::ORNAMENT_UP_PRALL, SymIdList::of(SymId::ORNAMENT_BOTTOM_LEFT_CONCAVE_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
+                                                 SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END)},
+        {SymId::ORNAMENT_UP_MORDENT, SymIdList::of(SymId::ORNAMENT_BOTTOM_LEFT_CONCAVE_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
+                                                   SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_MIDDLE_VERTICAL_STROKE,
+                                                   SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END)},
+        {SymId::ORNAMENT_PRALL_DOWN, SymIdList::of(SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
+                                                   SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_BOTTOM_RIGHT_CONCAVE_STROKE)},
+        {SymId::ORNAMENT_DOWN_MORDENT, SymIdList::of(SymId::ORNAMENT_LEFT_VERTICAL_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
+                                                     SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_MIDDLE_VERTICAL_STROKE,
+                                                     SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END)},
+        {SymId::ORNAMENT_PRALL_UP, SymIdList::of(SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
+                                                 SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_TOP_RIGHT_CONVEX_STROKE)},
         {SymId::ORNAMENT_LINE_PRALL,
-         {SymId::ORNAMENT_LEFT_VERTICAL_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
-          SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END}}};
+         SymIdList::of(SymId::ORNAMENT_LEFT_VERTICAL_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
+                       SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END)}};
 
     for (const ComposedGlyph &c : composed_glyphs) {
         Sym &sym = this->sym(c.id);
@@ -419,17 +409,18 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
     if (!defaults) return;
 
     struct EngravingDefault {
-        std::vector<Sid> sids;
+        loia::Vec<Sid> sids;
 
         // If a childKey is not specified in `the font metadata`,
         // it will receive the value for the key of `this` EngravingDefault.
         // This is done for compatibility with fonts made for older SMuFL versions:
         // in newer versions, some settings have been split into two.
-        std::vector<loia::StrView> child_keys = {};
+        loia::Vec<loia::StrView> child_keys;
 
-        EngravingDefault(const std::vector<Sid> &sids) : sids(sids), child_keys() {}
+        EngravingDefault(std::initializer_list<Sid> sids) : sids(sids.begin(), sids.end()), child_keys() {}
 
-        EngravingDefault(const std::vector<Sid> &sids, const std::vector<loia::StrView> &child_keys) : sids(sids), child_keys(child_keys) {}
+        EngravingDefault(std::initializer_list<Sid> sids, std::initializer_list<loia::StrView> child_keys)
+            : sids(sids.begin(), sids.end()), child_keys(child_keys.begin(), child_keys.end()) {}
     };
 
     // https://w3c.github.io/smufl/latest/specification/engravingdefaults.html
@@ -437,35 +428,35 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
         using Map = loia::HashMap<loia::StrView, EngravingDefault>;
         const Map::value_type entries[] = {
             // "textFontFamily" not supported
-            {"staffLineThickness", {{Sid::STAFF_LINE_WIDTH}}},
-            {"stemThickness", {{Sid::STEM_WIDTH}}},
-            {"beamThickness", {{Sid::BEAM_WIDTH}}},
+            {"staffLineThickness", EngravingDefault({Sid::STAFF_LINE_WIDTH})},
+            {"stemThickness", EngravingDefault({Sid::STEM_WIDTH})},
+            {"beamThickness", EngravingDefault({Sid::BEAM_WIDTH})},
             // "beamSpacing" handled separately
-            {"legerLineThickness", {{Sid::LEDGER_LINE_WIDTH}}},
-            {"legerLineExtension", {{Sid::LEDGER_LINE_LENGTH}}},
-            {"slurEndpointThickness", {{Sid::SLUR_END_WIDTH}}},
-            {"slurMidpointThickness", {{Sid::SLUR_MID_WIDTH}}},
-            {"tieEndpointThickness", {{Sid::TIE_END_WIDTH}}},
-            {"tieMidpointThickness", {{Sid::TIE_MID_WIDTH}}},
-            {"thinBarlineThickness", {{Sid::BAR_WIDTH, Sid::DOUBLE_BAR_WIDTH}}},
-            {"thickBarlineThickness", {{Sid::END_BAR_WIDTH}}},
-            {"dashedBarlineThickness", {{Sid::DASH_BAR_WIDTH}}},
-            {"dashedBarlineDashLength", {{Sid::DASH_BAR_DASH}}},
-            {"dashedBarlineGapLength", {{Sid::DASH_BAR_GAP}}},
-            {"barlineSeparation", {{Sid::DOUBLE_BAR_DISTANCE}, {"thinThickBarlineSeparation"}}},
-            {"thinThickBarlineSeparation", {{Sid::END_BAR_DISTANCE}}},
-            {"repeatBarlineDotSeparation", {{Sid::REPEAT_BARLINE_DOT_SEPARATION}}},
-            {"bracketThickness", {{Sid::BRACKET_WIDTH}}},
+            {"legerLineThickness", EngravingDefault({Sid::LEDGER_LINE_WIDTH})},
+            {"legerLineExtension", EngravingDefault({Sid::LEDGER_LINE_LENGTH})},
+            {"slurEndpointThickness", EngravingDefault({Sid::SLUR_END_WIDTH})},
+            {"slurMidpointThickness", EngravingDefault({Sid::SLUR_MID_WIDTH})},
+            {"tieEndpointThickness", EngravingDefault({Sid::TIE_END_WIDTH})},
+            {"tieMidpointThickness", EngravingDefault({Sid::TIE_MID_WIDTH})},
+            {"thinBarlineThickness", EngravingDefault({Sid::BAR_WIDTH, Sid::DOUBLE_BAR_WIDTH})},
+            {"thickBarlineThickness", EngravingDefault({Sid::END_BAR_WIDTH})},
+            {"dashedBarlineThickness", EngravingDefault({Sid::DASH_BAR_WIDTH})},
+            {"dashedBarlineDashLength", EngravingDefault({Sid::DASH_BAR_DASH})},
+            {"dashedBarlineGapLength", EngravingDefault({Sid::DASH_BAR_GAP})},
+            {"barlineSeparation", EngravingDefault({Sid::DOUBLE_BAR_DISTANCE}, {"thinThickBarlineSeparation"})},
+            {"thinThickBarlineSeparation", EngravingDefault({Sid::END_BAR_DISTANCE})},
+            {"repeatBarlineDotSeparation", EngravingDefault({Sid::REPEAT_BARLINE_DOT_SEPARATION})},
+            {"bracketThickness", EngravingDefault({Sid::BRACKET_WIDTH})},
             // "subBracketThickness" not supported
-            {"hairpinThickness", {{Sid::HAIRPIN_LINE_WIDTH}}},
-            {"octaveLineThickness", {{Sid::OTTAVA_LINE_WIDTH}}},
-            {"pedalLineThickness", {{Sid::PEDAL_LINE_WIDTH}}},
-            {"repeatEndingLineThickness", {{Sid::VOLTA_LINE_WIDTH}}},
+            {"hairpinThickness", EngravingDefault({Sid::HAIRPIN_LINE_WIDTH})},
+            {"octaveLineThickness", EngravingDefault({Sid::OTTAVA_LINE_WIDTH})},
+            {"pedalLineThickness", EngravingDefault({Sid::PEDAL_LINE_WIDTH})},
+            {"repeatEndingLineThickness", EngravingDefault({Sid::VOLTA_LINE_WIDTH})},
             // "arrowShaftThickness" not supported
-            {"lyricLineThickness", {{Sid::LYRICS_LINE_THICKNESS}}},
+            {"lyricLineThickness", EngravingDefault({Sid::LYRICS_LINE_THICKNESS})},
             // "textEnclosureThickness" handled separately
-            {"tupletBracketThickness", {{Sid::TUPLET_BRACKET_WIDTH}}},
-            {"hBarThickness", {{Sid::MM_REST_H_BAR_THICKNESS}}},
+            {"tupletBracketThickness", EngravingDefault({Sid::TUPLET_BRACKET_WIDTH})},
+            {"hBarThickness", EngravingDefault({Sid::MM_REST_H_BAR_THICKNESS})},
         };
         return Map::from_span(entries);
     }();
@@ -523,7 +514,7 @@ void EngravingFont::compute_metrics(EngravingFont::Sym &sym, const Smufl::Code &
 
 EngravingFont::Sym &EngravingFont::sym(SymId id) { return symbols_[static_cast<size_t>(id)]; }
 
-const EngravingFont::Sym &EngravingFont::sym(SymId id) const { return symbols_.at(static_cast<size_t>(id)); }
+const EngravingFont::Sym &EngravingFont::sym(SymId id) const { return symbols_[static_cast<size_t>(id)]; }
 
 char32_t EngravingFont::sym_code(SymId id) const {
     const Sym &s = sym(id);
@@ -638,7 +629,7 @@ void EngravingFont::construct_shape_with_cutouts(Shape &shape, SymId id) {
     double top_inset = std::max(cut_out_nw.y(), cut_out_ne.y());
     double bottom_inset = std::min(cut_out_sw.y(), cut_out_se.y());
 
-    std::vector<RectF> rects;
+    loia::Vec<RectF> rects;
     rects.reserve(6); //at most
 
     // bottom rect

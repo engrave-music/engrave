@@ -21,8 +21,6 @@
  */
 #pragma once
 
-#include <vector>
-
 #include <loia/vec.h>
 
 #include "dom/harmony.h"

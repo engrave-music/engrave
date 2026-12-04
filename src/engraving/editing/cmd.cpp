@@ -183,8 +183,8 @@ void CmdState::set_update_mode(UpdateMode m) {
 
 void CmdState::delete_later(EngravingObject *e) { postponed_deletions_.push_back(e); }
 
-std::vector<EngravingObject *> CmdState::take_postponed_deletions() {
-    std::vector<EngravingObject *> result;
+loia::Vec<EngravingObject *> CmdState::take_postponed_deletions() {
+    loia::Vec<EngravingObject *> result;
     result.swap(postponed_deletions_);
     return result;
 }
@@ -194,7 +194,7 @@ void CmdState::flush_postponed_deletions() {
         for (EngravingObject *e : batch) {
             if (e->is_system()) {
                 System *s = to_system(e);
-                std::vector<SpannerSegment *> spanners = s->spanner_segments();
+                loia::Vec<SpannerSegment *> spanners = s->spanner_segments();
                 for (SpannerSegment *ss : spanners) {
                     if (ss->system() == s) {
                         ss->move_to_system(nullptr);
@@ -516,7 +516,7 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
     bool target_is_rest = cr && cr->is_rest();
 
     // preserve lyrics before the ChordRest is removed or replaced
-    std::vector<Lyrics *> lyrics_to_preserve;
+    loia::Vec<Lyrics *> lyrics_to_preserve;
     bool should_preserve_lyrics = false;
     if (!is_rest && cr) {
         lyrics_to_preserve = cr->lyrics();
@@ -542,7 +542,7 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
 
         measure = segment->measure();
         Fraction time_stretch = staff(track2staff(track))->time_stretch(tick);
-        std::vector<TDuration> dl;
+        loia::Vec<TDuration> dl;
         if (rhythmic) {
             dl = to_rhythmic_duration_list(dd, is_rest, segment->rtick() * time_stretch, sigmap()->timesig(tick).nominal(), measure, 1,
                                            time_stretch);
@@ -575,7 +575,7 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
                 chord->set_stem_direction(stem_direction);
                 chord->add(note);
                 if (cr && cr->is_chord()) {
-                    std::vector<Chord *> grace_notes = to_chord(cr)->grace_notes();
+                    loia::Vec<Chord *> grace_notes = to_chord(cr)->grace_notes();
                     for (Chord *grace : grace_notes) {
                         undo_change_parent(grace, chord, chord->staff_idx());
                     }
@@ -808,7 +808,7 @@ Fraction Score::make_gap(Segment *segment, track_idx_t track, const Fraction &in
             Fraction rd = td - sd;
             Fraction tick = cr->tick() + actual_ticks(sd, tuplet, time_stretch);
 
-            std::vector<TDuration> d_list;
+            loia::Vec<TDuration> d_list;
             if (tuplet) {
                 d_list = to_duration_list(rd, false);
                 std::reverse(d_list.begin(), d_list.end());
@@ -867,8 +867,8 @@ Fraction Score::make_gap(Segment *segment, track_idx_t track, const Fraction &in
 //    cr  - start of gap
 //    gap - gap len in local (stretched) time
 
-std::vector<Fraction> Score::split_gap_to_measure_boundaries(ChordRest *cr, Fraction gap) {
-    std::vector<Fraction> flist;
+loia::Vec<Fraction> Score::split_gap_to_measure_boundaries(ChordRest *cr, Fraction gap) {
+    loia::Vec<Fraction> flist;
 
     Tuplet *tuplet = cr->tuplet();
     if (tuplet) {
@@ -962,7 +962,7 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
             }
         }
         Fraction time_stretch = cr->staff()->time_stretch(cr->tick());
-        std::vector<TDuration> d_list = to_duration_list(dst_f, true);
+        loia::Vec<TDuration> d_list = to_duration_list(dst_f, true);
         if (d_list.empty()) {
             LOGD("Could not make durations for: %d/%d", dst_f.numerator(), dst_f.denominator());
             return;
@@ -985,7 +985,7 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
     // make longer
     //
     // split required len into Measures
-    std::vector<Fraction> flist = split_gap_to_measure_boundaries(cr, dst_f);
+    loia::Vec<Fraction> flist = split_gap_to_measure_boundaries(cr, dst_f);
     if (flist.empty()) {
         return;
     }
@@ -1009,7 +1009,7 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
         if (cr->is_rest()) {
             Fraction time_stretch = cr1->staff()->time_stretch(cr1->tick());
             if (first) {
-                std::vector<TDuration> d_list = to_duration_list(f2, true);
+                loia::Vec<TDuration> d_list = to_duration_list(f2, true);
                 undo_change_chord_rest_len(cr, d_list[0]);
                 Fraction tick2 = cr->tick();
                 for (unsigned i = 1; i < d_list.size(); ++i) {
@@ -1025,7 +1025,7 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
             }
             tick += actual_ticks(f2, tuplet, time_stretch);
         } else {
-            std::vector<TDuration> d_list = to_duration_list(f2, true);
+            loia::Vec<TDuration> d_list = to_duration_list(f2, true);
             Measure *measure = tick2measure(tick);
             Fraction etick = measure->tick();
 

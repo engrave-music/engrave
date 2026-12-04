@@ -5,6 +5,7 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "../continiouselementsbuilder.h"
 #include "../guitarbendimport/guitarbendimporter.h"
@@ -36,8 +37,8 @@ private:
     using ChordRest = mu::engraving::ChordRest;
     using Note = mu::engraving::Note;
 
-    using ChordRestContainer = std::vector<loia::Pair<mu::engraving::ChordRest *, const GPBeat *>>;
-    using TieMap = loia::BTreeMap<track_idx_t, std::vector<mu::engraving::Tie *>>;
+    using ChordRestContainer = loia::Vec<loia::Pair<mu::engraving::ChordRest *, const GPBeat *>>;
+    using TieMap = loia::BTreeMap<track_idx_t, loia::Vec<mu::engraving::Tie *>>;
 
     struct Context {
         int32_t master_bar_index = 0;
@@ -45,19 +46,19 @@ private:
         Fraction cur_tick;
     };
 
-    void convert(const std::vector<loia::Box<GPMasterBar>> &m_bs);
+    void convert(const loia::Vec<loia::Box<GPMasterBar>> &m_bs);
     void clear_defected_spanner();
 
     void convert_master_bar(const GPMasterBar *m_b, Context ctx);
     void fix_empty_measures();
-    void convert_bars(const std::vector<loia::Box<GPBar>> &bars, Context ctx);
+    void convert_bars(const loia::Vec<loia::Box<GPBar>> &bars, Context ctx);
     void convert_bar(const GPBar *bar, Context ctx);
-    void convert_voices(const std::vector<loia::Box<GPVoice>> &, Context ctx);
+    void convert_voices(const loia::Vec<loia::Box<GPVoice>> &, Context ctx);
     void convert_voice(const GPVoice *, Context ctx);
-    void convert_beats(const std::vector<std::shared_ptr<GPBeat>> &beats, Context ctx);
+    void convert_beats(const loia::Vec<std::shared_ptr<GPBeat>> &beats, Context ctx);
     Fraction convert_beat(const GPBeat *beat, ChordRestContainer &grace_chords, Context ctx);
     void configure_grace_chord(const GPBeat *beat, ChordRest *cr, GPBeat::OttavaType type);
-    void convert_notes(const std::vector<std::shared_ptr<GPNote>> &notes, ChordRest *cr);
+    void convert_notes(const loia::Vec<std::shared_ptr<GPNote>> &notes, ChordRest *cr);
     void convert_note(const GPNote *note, mu::engraving::ChordRest *cr);
 
     void set_up_gp_score(const GPScore *gpscore);
@@ -157,12 +158,12 @@ private:
     loia::Box<GPDomModel> gp_dom_value;
 
     enum class SlideHammerOn { LEGATO_SLIDE, SLIDE, HAMMER_ON };
-    std::vector<loia::Pair<Note *, SlideHammerOn>> slide_hammer_on_map;
+    loia::Vec<loia::Pair<Note *, SlideHammerOn>> slide_hammer_on_map;
 
     GPMasterBar::TimeSig last_time_sig;
     GPMasterBar::TripletFeelType last_triplet_feel = GPMasterBar::TripletFeelType::NONE;
     loia::HashMap<size_t, GPMasterBar::KeySig> last_key_sigs;
-    std::vector<loia::Pair<Measure *, GPMasterBar::Fermata>> fermatas;
+    loia::Vec<loia::Pair<Measure *, GPMasterBar::Fermata>> fermatas;
     loia::BTreeMultiMap<int, GPMasterTracks::Automation> tempo_map;
     loia::HashMap<track_idx_t, GPBar::Clef> clefs;
     loia::HashMap<track_idx_t, GPBeat::DynamicType> dynamics;
@@ -182,8 +183,8 @@ private:
 
     struct NextTupletInfo {
         Fraction ratio;
-        Fraction duration;                 // duration of all current elements
-        std::vector<ChordRest *> elements; // elements that will be added to tuplet
+        Fraction duration;               // duration of all current elements
+        loia::Vec<ChordRest *> elements; // elements that will be added to tuplet
         track_idx_t track;
         mu::engraving::Tuplet *tuplet = nullptr;
         mu::engraving::Measure *measure = nullptr;
@@ -192,9 +193,9 @@ private:
     } next_tuplet_info_;
 
     // Index is the number of sharps. Using flat keysigs for signatures with double sharps
-    std::vector<int> sharps_to_key_converter_{0, 1, 2, 3, 4, 5, 6, 7, -4, -3, -2, -1};
+    loia::Vec<int> sharps_to_key_converter_ = loia::Vec<int>::of(0, 1, 2, 3, 4, 5, 6, 7, -4, -3, -2, -1);
     // Index is the number of sharps. Using sharp keysigs for signatures with double flats
-    std::vector<int> sharps_to_flat_keys_converter_{0, 1, 2, 3, 4, -7, -6, -5, -4, -3, -2, -1};
+    loia::Vec<int> sharps_to_flat_keys_converter_ = loia::Vec<int>::of(0, 1, 2, 3, 4, -7, -6, -5, -4, -3, -2, -1);
 
     static constexpr mu::engraving::voice_idx_t voices = 4;
 

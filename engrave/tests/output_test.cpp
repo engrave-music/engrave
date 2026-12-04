@@ -912,12 +912,12 @@ int main(int argc, char **argv) {
 TEST(Pen, ReadingDashPatternDoesNotChangeValueEquality) {
     muse::draw::Pen pen(muse::draw::PenStyle::DASH_DOT_LINE);
     const auto copy = pen;
-    EXPECT_EQ(pen.dash_pattern(), (std::vector<double>{4, 2, 1, 2}));
+    EXPECT_EQ(pen.dash_pattern(), loia::Vec<double>::of(4, 2, 1, 2));
     EXPECT_EQ(pen, copy);
-    pen.set_dash_pattern({3, 2, 1});
-    EXPECT_EQ(pen.dash_pattern(), (std::vector<double>{3, 2, 1, 1}));
+    pen.set_dash_pattern(loia::Vec<double>::of(3, 2, 1));
+    EXPECT_EQ(pen.dash_pattern(), loia::Vec<double>::of(3, 2, 1, 1));
     pen.set_style(muse::draw::PenStyle::DOT_LINE);
-    EXPECT_EQ(pen.dash_pattern(), (std::vector<double>{1, 2}));
+    EXPECT_EQ(pen.dash_pattern(), loia::Vec<double>::of(1, 2));
 }
 
 namespace {

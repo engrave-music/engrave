@@ -87,7 +87,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
     // Write Excerpts
     {
         if (!ctx || !ctx->should_write_range()) {
-            const std::vector<Excerpt *> &excerpts = score->excerpts();
+            const loia::Vec<Excerpt *> &excerpts = score->excerpts();
 
             struct ExcerptData {
                 String file_name;
@@ -114,7 +114,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
             };
 
             for (size_t excerpt_index = 0; excerpt_index < excerpts.size(); ++excerpt_index) {
-                Excerpt *excerpt = excerpts.at(excerpt_index);
+                Excerpt *excerpt = excerpts[excerpt_index];
 
                 ExcerptData data = serialize_excerpt(excerpt, excerpt_index);
                 msc_writer.add_excerpt_style_file(data.file_name, data.style_data);

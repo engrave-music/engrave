@@ -2,6 +2,7 @@
 #define MU_IMPORTEXPORT_GPBAR_H
 
 #include <loia/box.h>
+#include <loia/vec.h>
 
 #include "gpvoice.h"
 
@@ -15,7 +16,7 @@ struct GPBar {
         ClefType type{ClefType::G2};
         OttaviaType ottavia{OttaviaType::REGULAR};
 
-        bool operator==(const GPBar::Clef &c) const { return type == c.type && ottavia == c.ottavia; }
+        bool operator==(const GPBar::Clef &c) const noexcept { return type == c.type && ottavia == c.ottavia; }
     };
 
     ~GPBar() = default;
@@ -34,12 +35,12 @@ struct GPBar {
 
     void set_id(int id) { id_value = id; }
 
-    const std::vector<loia::Box<GPVoice>> &voices() const { return voices_value; }
+    const loia::Vec<loia::Box<GPVoice>> &voices() const { return voices_value; }
 
 private:
 
     int id_value{-1};
-    std::vector<loia::Box<GPVoice>> voices_value;
+    loia::Vec<loia::Box<GPVoice>> voices_value;
     Clef clef_value;
     SimileMark simile_mark_value;
 };

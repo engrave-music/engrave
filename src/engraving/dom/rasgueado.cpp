@@ -31,38 +31,26 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-static const ElementStyle rasgueado_style{
-    {Sid::LET_RING_FONT_FACE, Pid::BEGIN_FONT_FACE},
-    {Sid::LET_RING_FONT_FACE, Pid::CONTINUE_FONT_FACE},
-    {Sid::LET_RING_FONT_FACE, Pid::END_FONT_FACE},
-    {Sid::LET_RING_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
-    {Sid::LET_RING_FONT_SIZE, Pid::CONTINUE_FONT_SIZE},
-    {Sid::LET_RING_FONT_SIZE, Pid::END_FONT_SIZE},
-    {Sid::LET_RING_FONT_STYLE, Pid::BEGIN_FONT_STYLE},
-    {Sid::LET_RING_FONT_STYLE, Pid::CONTINUE_FONT_STYLE},
-    {Sid::LET_RING_FONT_STYLE, Pid::END_FONT_STYLE},
-    {Sid::LET_RING_TEXT_ALIGN, Pid::BEGIN_TEXT_ALIGN},
-    {Sid::LET_RING_TEXT_ALIGN, Pid::CONTINUE_TEXT_ALIGN},
-    {Sid::LET_RING_TEXT_ALIGN, Pid::END_TEXT_ALIGN},
-    {Sid::LET_RING_POSITION, Pid::BEGIN_TEXT_POSITION},
-    {Sid::LET_RING_POSITION, Pid::CONTINUE_TEXT_POSITION},
-    {Sid::LET_RING_POSITION, Pid::END_TEXT_POSITION},
-    {Sid::LET_RING_HOOK_HEIGHT, Pid::BEGIN_HOOK_HEIGHT},
-    {Sid::LET_RING_HOOK_HEIGHT, Pid::END_HOOK_HEIGHT},
-    {Sid::LET_RING_LINE_STYLE, Pid::LINE_STYLE},
-    {Sid::LET_RING_DASH_LINE_LEN, Pid::DASH_LINE_LEN},
-    {Sid::LET_RING_DASH_GAP_LEN, Pid::DASH_GAP_LEN},
-    {Sid::LET_RING_FONT_SPATIUM_DEPENDENT, Pid::TEXT_SIZE_SPATIUM_DEPENDENT},
-    {Sid::LET_RING_END_HOOK_TYPE, Pid::END_HOOK_TYPE},
-    {Sid::LET_RING_LINE_WIDTH, Pid::LINE_WIDTH},
-    {Sid::OTTAVA8_VA_PLACEMENT, Pid::PLACEMENT},
-    {Sid::LET_RING_MUSICAL_SYMBOL_SIZE, Pid::BEGIN_TEXT_MUSIC_SYMBOLS_SIZE},
-    {Sid::LET_RING_MUSICAL_SYMBOL_SIZE, Pid::CONTINUE_TEXT_MUSIC_SYMBOLS_SIZE},
-    {Sid::LET_RING_MUSICAL_SYMBOL_SIZE, Pid::END_TEXT_MUSIC_SYMBOLS_SIZE},
-    {Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::BEGIN_TEXT_MUSICAL_SYMBOLS_SCALE},
-    {Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
-    {Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE},
-};
+static const ElementStyle rasgueado_style = ElementStyle::of(
+    StyledProperty{Sid::LET_RING_FONT_FACE, Pid::BEGIN_FONT_FACE}, StyledProperty{Sid::LET_RING_FONT_FACE, Pid::CONTINUE_FONT_FACE},
+    StyledProperty{Sid::LET_RING_FONT_FACE, Pid::END_FONT_FACE}, StyledProperty{Sid::LET_RING_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
+    StyledProperty{Sid::LET_RING_FONT_SIZE, Pid::CONTINUE_FONT_SIZE}, StyledProperty{Sid::LET_RING_FONT_SIZE, Pid::END_FONT_SIZE},
+    StyledProperty{Sid::LET_RING_FONT_STYLE, Pid::BEGIN_FONT_STYLE}, StyledProperty{Sid::LET_RING_FONT_STYLE, Pid::CONTINUE_FONT_STYLE},
+    StyledProperty{Sid::LET_RING_FONT_STYLE, Pid::END_FONT_STYLE}, StyledProperty{Sid::LET_RING_TEXT_ALIGN, Pid::BEGIN_TEXT_ALIGN},
+    StyledProperty{Sid::LET_RING_TEXT_ALIGN, Pid::CONTINUE_TEXT_ALIGN}, StyledProperty{Sid::LET_RING_TEXT_ALIGN, Pid::END_TEXT_ALIGN},
+    StyledProperty{Sid::LET_RING_POSITION, Pid::BEGIN_TEXT_POSITION}, StyledProperty{Sid::LET_RING_POSITION, Pid::CONTINUE_TEXT_POSITION},
+    StyledProperty{Sid::LET_RING_POSITION, Pid::END_TEXT_POSITION}, StyledProperty{Sid::LET_RING_HOOK_HEIGHT, Pid::BEGIN_HOOK_HEIGHT},
+    StyledProperty{Sid::LET_RING_HOOK_HEIGHT, Pid::END_HOOK_HEIGHT}, StyledProperty{Sid::LET_RING_LINE_STYLE, Pid::LINE_STYLE},
+    StyledProperty{Sid::LET_RING_DASH_LINE_LEN, Pid::DASH_LINE_LEN}, StyledProperty{Sid::LET_RING_DASH_GAP_LEN, Pid::DASH_GAP_LEN},
+    StyledProperty{Sid::LET_RING_FONT_SPATIUM_DEPENDENT, Pid::TEXT_SIZE_SPATIUM_DEPENDENT},
+    StyledProperty{Sid::LET_RING_END_HOOK_TYPE, Pid::END_HOOK_TYPE}, StyledProperty{Sid::LET_RING_LINE_WIDTH, Pid::LINE_WIDTH},
+    StyledProperty{Sid::OTTAVA8_VA_PLACEMENT, Pid::PLACEMENT},
+    StyledProperty{Sid::LET_RING_MUSICAL_SYMBOL_SIZE, Pid::BEGIN_TEXT_MUSIC_SYMBOLS_SIZE},
+    StyledProperty{Sid::LET_RING_MUSICAL_SYMBOL_SIZE, Pid::CONTINUE_TEXT_MUSIC_SYMBOLS_SIZE},
+    StyledProperty{Sid::LET_RING_MUSICAL_SYMBOL_SIZE, Pid::END_TEXT_MUSIC_SYMBOLS_SIZE},
+    StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::BEGIN_TEXT_MUSICAL_SYMBOLS_SCALE},
+    StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
+    StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
 RasgueadoSegment::RasgueadoSegment(Rasgueado *sp) : TextLineBaseSegment(ElementType::RASGUEADO_SEGMENT, sp, ElementFlag::ON_STAFF) {
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
@@ -85,9 +73,7 @@ Rasgueado::Rasgueado(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(El
     reset_property(Pid::END_TEXT);
 }
 
-static const ElementStyle rasgueado_segment_style{
-    {Sid::LET_RING_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle rasgueado_segment_style = ElementStyle::of(StyledProperty{Sid::LET_RING_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 //---------------------------------------------------------
 //   createLineSegment

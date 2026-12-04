@@ -22,12 +22,12 @@
 #ifndef MU_ENGRAVING_LINKEDOBJECTS_H
 #define MU_ENGRAVING_LINKEDOBJECTS_H
 
-#include <vector>
+#include <loia/vec.h>
 
 #include "engravingobject.h"
 
 namespace mu::engraving {
-struct LinkedObjects : std::vector<EngravingObject *> {
+struct LinkedObjects : loia::Vec<EngravingObject *> {
 
 public:
     bool contains(const EngravingObject *o) const;

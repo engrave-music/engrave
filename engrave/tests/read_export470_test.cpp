@@ -1680,7 +1680,7 @@ TEST(Export470, RefusesInlinePresetCollisionButAllowsArchiveSidecar) {
         return entry.token_class == ChordTokenClass::ACCIDENTAL && muse::contains(entry.names, muse::String("#"));
     });
     ASSERT_NE(token, list.chord_token_list.end());
-    token->render_list = {std::make_shared<RenderActionSet>("diamond")};
+    token->render_list = loia::Vec<RenderActionPtr>::of(std::make_shared<RenderActionSet>("diamond"));
     const auto inline_result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_FALSE(inline_result);
     ASSERT_EQ(inline_result.error().export_warnings.size(), 1u);
@@ -1791,7 +1791,7 @@ TEST(Export470, ExportsGeneratedAutomationButRefusesAuthoredPoints) {
     EXPECT_TRUE((*document)->export_score({.format = engrave::Format::MSCZ, .native_version = "4.70"}));
     AutomationPoint point;
     point.value.out_value = normalize_tempo(BeatsPerSecond(3.0));
-    AutomationPointEdits edits{{480, AutomationPointEdit::SetPoint{point}}};
+    auto edits = AutomationPointEdits::of(AutomationPointEdit{480, AutomationPointEdit::SetPoint{point}});
     master.apply_automation_points(tempo_key, edits);
     ASSERT_FALSE(master.automation_data()->curve(tempo_key).at(480).generated);
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {

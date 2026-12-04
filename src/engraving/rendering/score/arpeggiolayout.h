@@ -24,6 +24,8 @@
 
 #include <climits>
 
+#include <loia/vec.h>
+
 #include "dom/arpeggio.h"
 #include "layoutcontext.h"
 
@@ -37,7 +39,7 @@ public:
 
     static double inset_distance(const Arpeggio *item, const LayoutContext &ctx, double mag, const Chord *chord);
     static double inset_distance(const Arpeggio *item, const LayoutContext &ctx, double mag, const Chord *chord,
-                                 const std::vector<Accidental *> &accidentals);
+                                 const loia::Vec<Accidental *> &accidentals);
     static double inset_top(const Arpeggio *item, const Chord *c);
     static double inset_bottom(const Arpeggio *item, const Chord *c);
     static double inset_width(const Arpeggio *item);

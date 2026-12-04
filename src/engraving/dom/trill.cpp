@@ -44,9 +44,7 @@ using namespace mu::engraving;
 //   trillStyle
 //---------------------------------------------------------
 
-static const ElementStyle trill_style{
-    {Sid::TRILL_PLACEMENT, Pid::PLACEMENT},
-};
+static const ElementStyle trill_style = ElementStyle::of(StyledProperty{Sid::TRILL_PLACEMENT, Pid::PLACEMENT});
 
 TrillSegment::TrillSegment(Trill *sp) : LineSegment(ElementType::TRILL_SEGMENT, sp, ElementFlag::ON_STAFF) {}
 
@@ -316,9 +314,7 @@ void Trill::set_trill_type(TrillType tt) {
 //   createLineSegment
 //---------------------------------------------------------
 
-static const ElementStyle trill_segment_style{
-    {Sid::TRILL_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle trill_segment_style = ElementStyle::of(StyledProperty{Sid::TRILL_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 LineSegment *Trill::create_line_segment() {
     TrillSegment *seg = new TrillSegment(this);

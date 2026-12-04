@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "notes.h"
 
+#include <loia/vec.h>
+
 #include "dom/chord.h"
 #include "dom/measure.h"
 #include "dom/note.h"
@@ -21,12 +23,12 @@ bool mu::engraving::normalize_cross_measure(Chord &value, bool on) {
     if (chord->cross_measure() == CrossMeasure::UNKNOWN) {
         CrossMeasure temp_cross = CrossMeasure::NONE; // assume no cross-measure modification
         // if chord has only one note and note is tied forward
-        if (chord->notes().size() == 1 && chord->notes().at(0)->tie_for()) {
-            Chord *tied_chord = chord->notes().at(0)->tie_for()->end_note()->chord();
+        if (chord->notes().size() == 1 && chord->notes()[0]->tie_for()) {
+            Chord *tied_chord = chord->notes()[0]->tie_for()->end_note()->chord();
             // if tied note belongs to another measure and to a single-note chord
             if (tied_chord->measure() != chord->measure() && tied_chord->notes().size() == 1) {
                 // get total duration
-                std::vector<TDuration> dur_list =
+                loia::Vec<TDuration> dur_list =
                     to_duration_list(chord->actual_duration_type().fraction() + tied_chord->actual_duration_type().fraction(), true);
                 // if duration can be expressed as a single duration
                 // apply cross-measure modification

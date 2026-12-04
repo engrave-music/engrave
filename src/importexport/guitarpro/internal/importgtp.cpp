@@ -156,7 +156,7 @@ static const auto flat_presets = [] {
 bool GuitarPro::create_tuning_string(int strings, int tuning[]) {
     bool use_flats = false;
     const char *tune[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-    std::vector<int> pitch;
+    loia::Vec<int> pitch;
     uint64_t k = 0;
     for (int i = 0; i < strings; ++i) {
         pitch.push_back(tuning[i]);
@@ -244,7 +244,7 @@ String GuitarPro::read_pascal_string(int n) {
     if (static_cast<size_t>(l) > f->size() - f->pos()) {
         throw std::runtime_error("Unexpected end of Guitar Pro string");
     }
-    std::vector<char> s(static_cast<size_t>(l) + 1);
+    loia::Vec<char> s(static_cast<size_t>(l) + 1);
     read(&s[0], l);
     s[l] = 0;
     if (n - l > 0) {
@@ -266,7 +266,7 @@ String GuitarPro::read_word_pascal_string() {
     if (l < 0 || static_cast<size_t>(l) > f->size() - f->pos()) {
         throw std::runtime_error("Invalid Guitar Pro string length");
     }
-    std::vector<char> c(static_cast<size_t>(l) + 1);
+    loia::Vec<char> c(static_cast<size_t>(l) + 1);
     read(&c[0], l);
     c[l] = 0;
     loia::StrView sw(&c[0], l);
@@ -285,7 +285,7 @@ String GuitarPro::read_byte_pascal_string() {
     if (static_cast<size_t>(l) > f->size() - f->pos()) {
         throw std::runtime_error("Unexpected end of Guitar Pro string");
     }
-    std::vector<char> c(static_cast<size_t>(l) + 1);
+    loia::Vec<char> c(static_cast<size_t>(l) + 1);
     read(&c[0], l);
     c[l] = 0;
     loia::StrView sw(&c[0], l);
@@ -311,7 +311,7 @@ String GuitarPro::read_delphi_string() {
     if (l < 0 || static_cast<size_t>(l) > f->size() - f->pos()) {
         throw std::runtime_error("Invalid Guitar Pro string length");
     }
-    std::vector<char> c(static_cast<size_t>(l) + 1);
+    loia::Vec<char> c(static_cast<size_t>(l) + 1);
     read(&c[0], l);
     c[l] = 0;
     return decode_latin1(loia::StrView(&c[0]));
@@ -612,8 +612,8 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
     }
 }
 
-std::vector<PitchValue> GuitarPro::read_bend_data_from_file() {
-    std::vector<PitchValue> bend_data;
+loia::Vec<PitchValue> GuitarPro::read_bend_data_from_file() {
+    loia::Vec<PitchValue> bend_data;
 
     read_u_int8();                 // icon
     /*int amplitude =*/read_int(); // shown amplitude
@@ -629,7 +629,7 @@ std::vector<PitchValue> GuitarPro::read_bend_data_from_file() {
     return bend_data;
 }
 
-void GuitarPro::create_bend(Note *note, std::vector<PitchValue> &bend_data) {
+void GuitarPro::create_bend(Note *note, loia::Vec<PitchValue> &bend_data) {
     if (bend_data.size() < 2) {
         return;
     }
@@ -652,7 +652,7 @@ void GuitarPro::create_bend(Note *note, std::vector<PitchValue> &bend_data) {
 //---------------------------------------------------------
 
 void GuitarPro::read_bend(Note *note) {
-    std::vector<PitchValue> bend_data = read_bend_data_from_file();
+    loia::Vec<PitchValue> bend_data = read_bend_data_from_file();
     create_bend(note, bend_data);
 }
 
@@ -1038,7 +1038,7 @@ bool GuitarPro1::read(IODevice *io) {
         for (int j = 0; j < strings; ++j) {
             tuning[j] = read_int();
         }
-        std::vector<int> tuning2(strings);
+        loia::Vec<int> tuning2(strings);
         for (int k = 0; k < strings; ++k) {
             tuning2[strings - k - 1] = tuning[k];
         }
@@ -1094,7 +1094,7 @@ bool GuitarPro1::read(IODevice *io) {
             s->set_track(0);
             segment->add(s);
         }
-        std::vector<Tuplet *> tuplets(staves);
+        loia::Vec<Tuplet *> tuplets(staves);
         for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
             tuplets[staff_idx] = 0;
         }
@@ -1502,7 +1502,7 @@ bool GuitarPro2::read(IODevice *io) {
         int capo = read_int();
         /*int color        =*/read_int();
 
-        std::vector<int> tuning2(strings);
+        loia::Vec<int> tuning2(strings);
         //int tuning2[strings];
         for (int k = 0; k < strings; ++k) {
             tuning2[strings - k - 1] = tuning[k];
@@ -1595,7 +1595,7 @@ bool GuitarPro2::read(IODevice *io) {
             segment->add(s);
         }
 
-        std::vector<Tuplet *> tuplets(staves);
+        loia::Vec<Tuplet *> tuplets(staves);
         // Tuplet* tuplets[staves];
         for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
             tuplets[staff_idx] = 0;
@@ -1970,7 +1970,7 @@ GuitarPro::ReadNoteResult GuitarPro1::read_note(int string, Note *note) {
         Chord *chord = note->chord();
         Segment *segment = chord->segment()->prev1(SegmentType::CHORD_REST);
         track_idx_t track = note->track();
-        std::vector<Chord *> chords;
+        loia::Vec<Chord *> chords;
         Note *true_note = nullptr;
         while (segment) {
             EngravingItem *e = segment->element(track);
@@ -2241,7 +2241,7 @@ bool GuitarPro3::read(IODevice *io) {
         int capo = read_int();
         /*int color        =*/read_int();
 
-        std::vector<int> tuning2(strings);
+        loia::Vec<int> tuning2(strings);
         //int tuning2[strings];
         for (int k = 0; k < strings; ++k) {
             tuning2[strings - k - 1] = tuning[k];
@@ -2334,7 +2334,7 @@ bool GuitarPro3::read(IODevice *io) {
             segment->add(s);
         }
 
-        std::vector<Tuplet *> tuplets(staves);
+        loia::Vec<Tuplet *> tuplets(staves);
         for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
             tuplets[staff_idx] = 0;
         }
@@ -2686,7 +2686,7 @@ void GuitarPro::read_tremolo_bar(int /*track*/, Segment * /*segment*/) {
     /*int a4 =*/read_char();
     /*int a5 =*/read_char();
     int n = read_int();
-    std::vector<PitchValue> points;
+    loia::Vec<PitchValue> points;
     for (int i = 0; i < n; ++i) {
         int time = read_int();
         int pitch = read_int();
@@ -2717,9 +2717,9 @@ void GuitarPro::add_tunings() {
             }
 
             const StringData sd = *p->instrument()->string_data();
-            std::vector<int> tuning(sd.strings());
+            loia::Vec<int> tuning(sd.strings());
             for (size_t i = 0; i < tuning.size(); ++i) {
-                tuning[i] = sd.string_list().at(i).pitch + p->instrument()->transpose().chromatic;
+                tuning[i] = sd.string_list()[i].pitch + p->instrument()->transpose().chromatic;
             }
 
             if (utils::is_standard_tuning(p->instrument()->channel(0)->program(), tuning)) {
@@ -2743,7 +2743,7 @@ void GuitarPro::add_tunings() {
 //---------------------------------------------------------
 
 static void add_meta_info(MasterScore *score, GuitarPro *gp, bool experimental) {
-    std::vector<String> field_names = {gp->title, gp->subtitle, gp->artist, gp->album, gp->composer};
+    loia::Vec<String> field_names = loia::Vec<String>::of(gp->title, gp->subtitle, gp->artist, gp->album, gp->composer);
 
     bool create_title_field =
         std::any_of(field_names.begin(), field_names.end(), [](const String &field_name) { return !field_name.is_empty(); });

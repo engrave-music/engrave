@@ -24,7 +24,6 @@
 
 #include <algorithm>
 #include <climits>
-#include <vector>
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
@@ -124,9 +123,9 @@ void remove_shared_output(EngravingItem *item) {
         auto *span = to_spanner(item);
         if (auto *parent = span->ownership_parent_item(); parent && parent->is_note()) parent->remove(span);
 
-        std::erase(store.score_output().shared_spanners, span);
+        muse::remove(store.score_output().shared_spanners, span);
     } else if (item->is_tuplet()) {
-        std::erase(store.score_output().shared_tuplets, to_tuplet(item));
+        muse::remove(store.score_output().shared_tuplets, to_tuplet(item));
     } else if (auto *parent = item->ownership_parent_item(); parent->is_segment()) {
         to_segment(parent)->remove_display_item(item);
     } else {
@@ -236,7 +235,7 @@ bool StaveSharingLayout::is_valid(const SharedTrackMap &map, const TrackGroup &o
     if (map.empty() || !std::ranges::all_of(origin_tracks, [&](auto track) { return map.contains(track); })) return false;
     const SharedPart &part = *ctx.cur_shared_part;
     const auto shared_range = part.track_range();
-    std::vector<loia::Pair<track_idx_t, track_idx_t>> by_shared_track;
+    loia::Vec<loia::Pair<track_idx_t, track_idx_t>> by_shared_track;
     for (const auto &[origin, shared] : map) {
         if (shared < shared_range.start_track || shared >= shared_range.end_track) return false;
         if (!std::ranges::any_of(part.origin_parts(), [origin](const Part *p) {
@@ -284,7 +283,10 @@ void StaveSharingLayout::update_track_maps(StaveSharingContext &ctx) {
     const auto &old_states = part.rendered_states();
     const auto old_first = old_states.lower_bound(start);
     const auto old_last = old_states.lower_bound(end);
-    const std::vector<RenderedStaveSharingStates::value_type> old_range(old_first, old_last);
+    loia::Vec<RenderedStaveSharingStates::value_type> old_range;
+    for (auto it = old_first; it != old_last; ++it) {
+        old_range.push_back(*it);
+    }
     const SharedTrackMap old_start_map = part.track_map_at_tick(start);
 
     const auto resolve = [&](const Fraction &tick, const Fraction &until, const AuthoredStaveSharingState *state) {
@@ -297,7 +299,7 @@ void StaveSharingLayout::update_track_maps(StaveSharingContext &ctx) {
         return RenderedStaveSharingState{map ? std::move(*map) : SharedTrackMap{}, false, !map};
     };
 
-    std::vector<loia::Pair<Fraction, RenderedStaveSharingState>> states;
+    loia::Vec<loia::Pair<Fraction, RenderedStaveSharingState>> states;
     if (first == last || first->first > start) {
         const auto active = first == authored.begin() ? nullptr : &*std::prev(first);
         auto initial = resolve(start, first != last ? first->first : end, active ? &active->second : nullptr);
@@ -346,7 +348,7 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
                 processed_tracks.insert(track2);
 
                 if (!muse::contains(unisons_map, track1)) {
-                    unisons_map[track1] = {track1, track2};
+                    unisons_map[track1] = TrackGroup::of(track1, track2);
                 } else {
                     unisons_map.at(track1).push_back(track2);
                 }
@@ -362,7 +364,7 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
         }
         processed_tracks.insert(track1);
 
-        TrackGroup cur_track_group = {track1};
+        TrackGroup cur_track_group = TrackGroup::of(track1);
         loia::HashSet<Note *> local_unison_notes;
 
         track_idx_t last_in_this_voice = track1;
@@ -388,7 +390,7 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
     loia::HashSet<track_idx_t> assigned_tracks;
     const auto range = ctx.cur_shared_part->track_range();
     track_idx_t cur_shared_track = range.start_track;
-    std::vector<bool> used_slots(range.end_track - range.start_track);
+    loia::Vec<bool> used_slots(range.end_track - range.start_track);
     const bool allow_crossing = ctx.style.style_b(Sid::ALLOW_VOICE_CROSSING);
     const auto compatible = [&](track_idx_t slot, const TrackGroup &group) {
         return std::ranges::all_of(track_map, [&](const auto &assignment) {
@@ -460,7 +462,7 @@ bool StaveSharingLayout::same_instrument(track_idx_t prev_track, track_idx_t nex
 // their keys number the digits alike.
 bool StaveSharingLayout::same_jianpu_numbering(track_idx_t prev_track, track_idx_t next_track, const Fraction &tick,
                                                const StaveSharingContext &ctx, const Staff *destination) {
-    const std::vector<Staff *> &shared_staves = ctx.cur_shared_part->staves();
+    const loia::Vec<Staff *> &shared_staves = ctx.cur_shared_part->staves();
     const bool uses_jianpu = destination ?
                                  destination->is_jianpu_staff(tick) :
                                  std::ranges::any_of(shared_staves, [&tick](const Staff *staff) { return staff->is_jianpu_staff(tick); });
@@ -515,8 +517,8 @@ bool StaveSharingLayout::is_unison(track_idx_t prev_track, track_idx_t next_trac
                 return false;
             }
 
-            const std::vector<Note *> &notes1 = c1->notes();
-            const std::vector<Note *> &notes2 = c2->notes();
+            const loia::Vec<Note *> &notes1 = c1->notes();
+            const loia::Vec<Note *> &notes2 = c2->notes();
             if (notes1.size() != notes2.size()) {
                 return false;
             }
@@ -545,8 +547,8 @@ bool StaveSharingLayout::is_unison(track_idx_t prev_track, track_idx_t next_trac
             return false;
         }
 
-        const std::vector<Chord *> &grace1 = c1->grace_notes();
-        const std::vector<Chord *> &grace2 = c2->grace_notes();
+        const loia::Vec<Chord *> &grace1 = c1->grace_notes();
+        const loia::Vec<Chord *> &grace2 = c2->grace_notes();
         if (grace1.size() != grace2.size()) {
             return false;
         }
@@ -573,7 +575,7 @@ bool StaveSharingLayout::is_unison(track_idx_t prev_track, track_idx_t next_trac
 bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_t next_track, StaveSharingContext &ctx,
                                               const TrackGroup &cur_track_group, loia::HashSet<Note *> &local_unison_notes,
                                               const Staff *destination) {
-    std::vector<Note *> potential_unison_notes;
+    loia::Vec<Note *> potential_unison_notes;
 
     for (Segment *segment : ctx.segments_in_range(ctx.cr_segments)) {
         if (!same_instrument(prev_track, next_track, segment->tick(), ctx)) {
@@ -613,8 +615,8 @@ bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_
                 return false;
             }
 
-            const std::vector<Note *> &notes1 = c1->notes();
-            const std::vector<Note *> &notes2 = c2->notes();
+            const loia::Vec<Note *> &notes1 = c1->notes();
+            const loia::Vec<Note *> &notes2 = c2->notes();
             if (notes1.size() != notes2.size()) {
                 return false;
             }
@@ -662,8 +664,8 @@ bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_
             return false;
         }
 
-        const std::vector<Chord *> &grace1 = c1->grace_notes();
-        const std::vector<Chord *> &grace2 = c2->grace_notes();
+        const loia::Vec<Chord *> &grace1 = c1->grace_notes();
+        const loia::Vec<Chord *> &grace2 = c2->grace_notes();
         if (grace1.size() != grace2.size()) {
             return false;
         }
@@ -875,8 +877,8 @@ bool StaveSharingLayout::check_note_spanners_for_unison(const Note *note1, const
         return false;
     }
 
-    const std::vector<Spanner *> &spanner_back1 = note1->spanner_back();
-    const std::vector<Spanner *> &spanner_back2 = note2->spanner_back();
+    const loia::Vec<Spanner *> &spanner_back1 = note1->spanner_back();
+    const loia::Vec<Spanner *> &spanner_back2 = note2->spanner_back();
     if (spanner_back1.size() != spanner_back2.size()) {
         return false;
     }
@@ -893,8 +895,8 @@ bool StaveSharingLayout::check_note_spanners_for_unison(const Note *note1, const
         }
     }
 
-    const std::vector<Spanner *> &spanner_for1 = note1->spanner_for();
-    const std::vector<Spanner *> &spanner_for2 = note2->spanner_for();
+    const loia::Vec<Spanner *> &spanner_for1 = note1->spanner_for();
+    const loia::Vec<Spanner *> &spanner_for2 = note2->spanner_for();
     if (spanner_for1.size() != spanner_for2.size()) {
         return false;
     }
@@ -956,8 +958,8 @@ bool StaveSharingLayout::check_spanners_for_same_voice(track_idx_t prev_track, t
 }
 
 bool StaveSharingLayout::check_articulations_for_same_voice(Chord *chord1, Chord *chord2) {
-    const std::vector<Articulation *> &articulations1 = chord1->articulations();
-    const std::vector<Articulation *> &articulations2 = chord2->articulations();
+    const loia::Vec<Articulation *> &articulations1 = chord1->articulations();
+    const loia::Vec<Articulation *> &articulations2 = chord2->articulations();
 
     if (articulations1.size() != articulations2.size()) {
         return false;
@@ -1370,8 +1372,8 @@ void StaveSharingLayout::make_shared_chord_rests(StaveSharingContext &ctx) {
 
             make_shared_notes(origin_chord, shared_chord);
 
-            const std::vector<Chord *> &origin_graces = origin_chord->grace_notes();
-            const std::vector<Chord *> &shared_graces = shared_chord->grace_notes();
+            const loia::Vec<Chord *> &origin_graces = origin_chord->grace_notes();
+            const loia::Vec<Chord *> &shared_graces = shared_chord->grace_notes();
             for (size_t i = 0; i < origin_graces.size(); ++i) {
                 Chord *origin_grace = origin_graces[i];
                 Chord *shared_grace = i < shared_graces.size() ? shared_graces[i] : nullptr;
@@ -1396,7 +1398,7 @@ void StaveSharingLayout::make_shared_breaths(StaveSharingContext &ctx) {
         if (track_map.empty()) continue;
         const auto start_origin_track = track_map.begin()->first;
         const auto end_origin_track = track_map.rbegin()->first;
-        std::vector<EngravingItem *> shared_breaths;
+        loia::Vec<EngravingItem *> shared_breaths;
         for (const auto &[origin_track, shared_track] : track_map) {
             Breath *origin_breath = to_breath(seg->effective_element(origin_track));
             if (!origin_breath) {
@@ -1477,8 +1479,8 @@ void StaveSharingLayout::make_shared_ties_and_note_spanners(Note *origin_note, N
         connect_output(shared_tie_for, tie_for);
     }
 
-    const std::vector<Spanner *> &origin_spanner_back = origin_note->spanner_back();
-    const std::vector<Spanner *> &shared_spanner_back = shared_note->spanner_back();
+    const loia::Vec<Spanner *> &origin_spanner_back = origin_note->spanner_back();
+    const loia::Vec<Spanner *> &shared_spanner_back = shared_note->spanner_back();
 
     for (Spanner *spanner : origin_spanner_back) {
         Spanner *shared_spanner = nullptr;
@@ -1531,8 +1533,8 @@ void StaveSharingLayout::make_shared_annotations(StaveSharingContext &ctx) {
         if (track_map.empty()) continue;
         const auto start_origin_track = track_map.begin()->first;
         const auto end_origin_track = track_map.rbegin()->first;
-        std::vector<EngravingItem *> shared_annotations;
-        std::vector<EngravingItem *> annotations = seg->rendered_annotations(); // Copy because we are about to add
+        loia::Vec<EngravingItem *> shared_annotations;
+        loia::Vec<EngravingItem *> annotations = seg->rendered_annotations(); // Copy because we are about to add
         for (EngravingItem *origin_item : annotations) {
             track_idx_t origin_track = origin_item->track();
             if (origin_track < start_origin_track || origin_track > end_origin_track) {
@@ -1702,7 +1704,7 @@ void StaveSharingLayout::make_stave_sharing_labels(StaveSharingContext &ctx) {
 }
 
 bool StaveSharingLayout::unison_note_needs_label(Note *unison_note, bool &needs_restate_on_new_system, StaveSharingContext &ctx) {
-    std::vector<track_idx_t> origin_tracks_of_this_note;
+    loia::Vec<track_idx_t> origin_tracks_of_this_note;
     for (EngravingItem *origin_note : unison_note->origin_items()) {
         origin_tracks_of_this_note.push_back(origin_note->track());
     }
@@ -1728,7 +1730,7 @@ bool StaveSharingLayout::unison_note_needs_label(Note *unison_note, bool &needs_
         return true;
     }
 
-    std::vector<track_idx_t> origin_tracks_of_prev_note;
+    loia::Vec<track_idx_t> origin_tracks_of_prev_note;
     for (EngravingItem *origin_note : prev_note->origin_items()) {
         origin_tracks_of_prev_note.push_back(origin_note->track());
     }
@@ -1757,11 +1759,11 @@ String StaveSharingLayout::format_unison_label(Note *unison_note, const SharedTr
     track_idx_t cur_track = unison_note->track();
     staff_idx_t cur_staff = track2staff(cur_track);
 
-    std::vector<track_idx_t> origin_tracks;
+    loia::Vec<track_idx_t> origin_tracks;
     origin_tracks.reserve(origin_unisons_count);
-    std::vector<const Instrument *> origin_instruments;
+    loia::Vec<const Instrument *> origin_instruments;
     origin_instruments.reserve(origin_unisons_count);
-    std::vector<track_idx_t> tracks_mapped_to_this_stave;
+    loia::Vec<track_idx_t> tracks_mapped_to_this_stave;
     tracks_mapped_to_this_stave.reserve(origin_unisons_count);
 
     for (auto [origin_track, shared_track] : track_map) {
@@ -1841,7 +1843,7 @@ String StaveSharingLayout::format_instrument_change_lable(const InstrumentChange
     }
 
     String prefix;
-    std::vector<const Instrument *> origin_instruments;
+    loia::Vec<const Instrument *> origin_instruments;
     for (const EngravingItem *shared_origin_change : shared_change->origin_items()) {
         const Part *origin_part = shared_origin_change->part();
         origin_instruments.push_back(origin_part->instrument());
@@ -1895,7 +1897,7 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
     const TrackRange range = p->track_range();
 
     for (Segment *seg : ctx.segments_to_update) {
-        std::vector<EngravingItem *> annotations = seg->rendered_annotations(); // Copy because we may remove elements
+        loia::Vec<EngravingItem *> annotations = seg->rendered_annotations(); // Copy because we may remove elements
         for (EngravingItem *item : annotations) {
             if (item->is_layout_copy() && !item->system_flag() && !item->is_stave_sharing_label() && item->track() >= range.start_track &&
                 item->track() < range.end_track && item->origin_items().empty()) {
@@ -1946,20 +1948,20 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
 
             if (cr->is_chord()) {
                 auto cleanup_chord = [&](Chord *c) {
-                    std::vector<Articulation *> articulations = c->articulations(); // copy because may be removed
+                    loia::Vec<Articulation *> articulations = c->articulations(); // copy because may be removed
                     for (Articulation *art : articulations) {
                         if (art->origin_items().empty()) {
                             remove_shared_output(art);
                         }
                     }
 
-                    std::vector<Note *> notes = c->notes(); // copy because may be removed
+                    loia::Vec<Note *> notes = c->notes(); // copy because may be removed
                     for (Note *note : notes) {
                         if (Tie *tie_back = note->tie_back(); tie_back && tie_back->origin_items().empty()) {
                             remove_shared_output(tie_back);
                         }
 
-                        for (Spanner *sp : std::vector<Spanner *>(note->spanner_back())) {
+                        for (Spanner *sp : loia::Vec<Spanner *>(note->spanner_back())) {
                             if (sp->origin_items().empty()) {
                                 remove_shared_output(sp);
                             }
@@ -1969,7 +1971,7 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
                             remove_shared_output(tie_for);
                         }
 
-                        for (Spanner *sp : std::vector<Spanner *>(note->spanner_for())) {
+                        for (Spanner *sp : loia::Vec<Spanner *>(note->spanner_for())) {
                             if (!sp->end_element() && sp->origin_items().empty()) {
                                 remove_shared_output(sp);
                             }
@@ -1985,7 +1987,7 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
                 };
 
                 Chord *c = to_chord(cr);
-                std::vector<Chord *> grace_notes = c->grace_notes(); // copy because we may remove elements
+                loia::Vec<Chord *> grace_notes = c->grace_notes(); // copy because we may remove elements
                 for (Chord *grace : grace_notes) {
                     cleanup_chord(grace);
                 }

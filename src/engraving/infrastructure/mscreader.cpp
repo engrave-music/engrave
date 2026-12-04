@@ -133,13 +133,13 @@ loia::Vec<loia::u8> MscReader::read_score_file() const {
     return data;
 }
 
-std::vector<String> MscReader::excerpt_file_names() const {
+loia::Vec<String> MscReader::excerpt_file_names() const {
     if (!reader()->is_container()) {
         MUSE_NOT_SUPPORTED << " not container";
-        return std::vector<String>();
+        return {};
     }
 
-    std::vector<String> names;
+    loia::Vec<String> names;
     loia::Vec<String> files = reader()->file_list();
     for (const String &file_path : files) {
         if (file_path.starts_with("Excerpts/") && file_path.ends_with(".mscx", muse::CASE_INSENSITIVE)) {
@@ -168,13 +168,13 @@ loia::Vec<loia::u8> MscReader::read_chord_list_file() const {
 
 loia::Vec<loia::u8> MscReader::read_image_file(const String &file_name) const { return file_data("Pictures/" + file_name); }
 
-std::vector<String> MscReader::image_file_names() const {
+loia::Vec<String> MscReader::image_file_names() const {
     if (!reader()->is_container()) {
         // NOT_SUPPORTED << " not container";
-        return std::vector<String>();
+        return {};
     }
 
-    std::vector<String> names;
+    loia::Vec<String> names;
     loia::Vec<String> files = reader()->file_list();
     for (const String &file_path : files) {
         if (file_path.starts_with("Pictures/")) {
@@ -238,7 +238,7 @@ loia::Vec<String> MscReader::ZipFileReader::file_list() const {
     IF_ASSERT_FAILED(zip_) { return {}; }
 
     loia::Vec<String> files;
-    std::vector<ZipReader::FileInfo> file_info_list = zip_->file_info_list();
+    loia::Vec<ZipReader::FileInfo> file_info_list = zip_->file_info_list();
     if (zip_->has_error()) {
         LOGE() << "failed read meta";
     }

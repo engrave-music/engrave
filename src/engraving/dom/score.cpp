@@ -28,6 +28,7 @@
 #include "score.h"
 
 #include <cmath>
+#include <stdexcept>
 
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
@@ -140,7 +141,7 @@ bool no_midi = false;
 bool midi_input_trace = false;
 bool midi_output_trace = false;
 
-static void mark_instruments_as_primary(std::vector<Part *> &parts) {
+static void mark_instruments_as_primary(loia::Vec<Part *> &parts) {
 
     loia::HashMap<String /*instrumentId*/, int /*count*/> instrument_count;
 
@@ -178,22 +179,22 @@ Score::Score(const EngravingServices &services) : EngravingObject(ElementType::S
     renderer()->create_layout_data_store(*this);
 }
 
-const std::vector<Page *> &Score::pages() const {
-    static const std::vector<Page *> empty;
+const loia::Vec<Page *> &Score::pages() const {
+    static const loia::Vec<Page *> empty;
     return layout_data_store_ ? layout_data_store_->score_output().pages : empty;
 }
 
-std::vector<Page *> &Score::pages() {
+loia::Vec<Page *> &Score::pages() {
     assert(layout_data_store_);
     return layout_data_store_->score_output().pages;
 }
 
-const std::vector<System *> &Score::systems() const {
-    static const std::vector<System *> empty;
+const loia::Vec<System *> &Score::systems() const {
+    static const loia::Vec<System *> empty;
     return layout_data_store_ ? layout_data_store_->score_output().systems : empty;
 }
 
-std::vector<System *> &Score::systems() {
+loia::Vec<System *> &Score::systems() {
     assert(layout_data_store_);
     return layout_data_store_->score_output().systems;
 }
@@ -338,7 +339,7 @@ Score *Score::clone() {
 //! one whose item is gone has nothing left to represent.
 static void on_bracket_item_destruction(Score *score, const BracketItem *item) {
     for (System *system : score->systems()) {
-        std::vector<Bracket *> &brackets = system->brackets();
+        loia::Vec<Bracket *> &brackets = system->brackets();
         for (auto it = brackets.begin(); it != brackets.end();) {
             Bracket *bracket = *it;
             if (bracket && bracket->bracket_item() == item) {
@@ -505,7 +506,7 @@ void Score::set_is_open(bool open) { is_open_ = open; }
 
 bool Score::check_has_measures() const {
     Page *page = pages().empty() ? 0 : pages().front();
-    const std::vector<System *> *sl = page ? &page->systems() : 0;
+    const loia::Vec<System *> *sl = page ? &page->systems() : 0;
     if (sl == 0 || sl->empty() || sl->front()->measures().empty()) {
         LOGD("first create measure, then repeat operation");
         return false;
@@ -580,7 +581,7 @@ void Score::add_element(EngravingItem *element) {
             Beam *b = to_beam(element);
             size_t n = b->elements().size();
             for (size_t i = 0; i < n; ++i) {
-                b->elements().at(i)->set_beam(b);
+                b->elements()[i]->set_beam(b);
             }
             source_child_added(*this, b);
         } break;
@@ -1054,7 +1055,7 @@ void Score::split_staff(staff_idx_t staff_idx, int split_point) {
 
             if (e->is_chord()) {
                 Chord *c = to_chord(e);
-                std::vector<Note *> remove_notes;
+                loia::Vec<Note *> remove_notes;
                 for (Note *note : c->notes()) {
                     if (note->pitch() >= split_point) {
                         continue;
@@ -1262,7 +1263,7 @@ void Score::insert_staff(Staff *staff, staff_idx_t ridx) {
     staff_idx_t idx = staff_idx(staff->part()) + ridx;
     rebase_stave_sharing_tracks(*this, staves_.size(), [idx](staff_idx_t old) { return old + (old >= idx); });
     staves_.insert(staves_.begin() + idx, staff);
-    brackets_.insert(brackets_.begin() + idx, std::vector<BracketItem *>());
+    brackets_.insert(brackets_.begin() + idx, loia::Vec<BracketItem *>());
     for (staff_idx_t i = idx + 1; i < static_cast<staff_idx_t>(brackets_.size()); ++i) {
         for (BracketItem *bi : brackets_[i]) {
             bi->set_start_staff_idx(i);
@@ -1494,8 +1495,8 @@ void Score::cmd_remove_staff(staff_idx_t staff_idx) {
     undo_remove_staff(s);
 }
 
-void Score::sort_system_objects(std::vector<staff_idx_t> &dst) {
-    std::vector<staff_idx_t> move_to;
+void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
+    loia::Vec<staff_idx_t> move_to;
     for (const Staff *staff : system_object_staves_) {
         staff_idx_t old_staff_idx = staff->idx();
         staff_idx_t new_staff_ifx = old_staff_idx < dst.size() ? dst[old_staff_idx] : muse::nidx;
@@ -1564,16 +1565,16 @@ void Score::sort_system_objects(std::vector<staff_idx_t> &dst) {
     }
 }
 
-void Score::sort_staves(std::vector<staff_idx_t> &dst) {
+void Score::sort_staves(loia::Vec<staff_idx_t> &dst) {
     touch_source_subtree(*this);
     sort_system_objects(dst);
     layout_data_store_->clear();
-    std::vector<staff_idx_t> new_staff_indices(staves_.size(), muse::nidx);
+    loia::Vec<staff_idx_t> new_staff_indices = loia::Vec<staff_idx_t>::filled(staves_.size(), muse::nidx);
     for (staff_idx_t idx = 0; idx < dst.size(); ++idx) new_staff_indices[dst[idx]] = idx;
     rebase_stave_sharing_tracks(*this, staves_.size(), [&](staff_idx_t old) { return new_staff_indices[old]; });
     parts_.clear();
     Part *cur_part = nullptr;
-    std::vector<Staff *> dl;
+    loia::Vec<Staff *> dl;
     for (staff_idx_t idx : dst) {
         Staff *staff = staves_[idx];
         if (staff->part() != cur_part) {
@@ -1680,7 +1681,7 @@ void Score::update_braces_and_barlines(Part *part, size_t new_index) {
     bool no_braces_found = true;
     for (size_t index_in_part = 0; index_in_part < part->nstaves(); ++index_in_part) {
         size_t index_in_score = part->staves()[index_in_part]->idx();
-        const std::vector<BracketItem *> &staff_brackets = brackets(index_in_score);
+        const loia::Vec<BracketItem *> &staff_brackets = brackets(index_in_score);
         for (BracketItem *bi : staff_brackets) {
             no_braces_found = false;
             if (bi->bracket_type() == BracketType::BRACE) {
@@ -1730,7 +1731,7 @@ void Score::remap_brackets_and_barlines() {
 
     // Remove all brackets
     for (Staff *staff : staves()) {
-        std::vector<BracketItem *> &staff_brackets = brackets(staff->idx());
+        loia::Vec<BracketItem *> &staff_brackets = brackets(staff->idx());
         for (BracketItem *bracket : staff_brackets) {
             bracket->set_bracket_type(BracketType::NO_BRACKET);
         }
@@ -1739,10 +1740,10 @@ void Score::remap_brackets_and_barlines() {
     Score *master = master_score();
     for (staff_idx_t master_staff_idx = 0; master_staff_idx < master->nstaves(); ++master_staff_idx) {
         Staff *master_staff = master->staff(master_staff_idx);
-        std::vector<BracketItem *> &staff_brackets = master->brackets(master_staff_idx);
+        loia::Vec<BracketItem *> &staff_brackets = master->brackets(master_staff_idx);
 
         for (size_t bracket_idx = 0; bracket_idx < staff_brackets.size(); ++bracket_idx) {
-            BracketItem *bracket = staff_brackets.at(bracket_idx);
+            BracketItem *bracket = staff_brackets[bracket_idx];
             Staff *first_bracketed = nullptr;
             int span = 0;
 
@@ -1844,8 +1845,8 @@ BeatsPerSecond Score::multiplied_tempo_at_utick(int utick) const {
 //    return a list of scores containing the root score
 //    and all part scores (if there are any)
 
-std::vector<Score *> Score::score_list() {
-    std::vector<Score *> scores;
+loia::Vec<Score *> Score::score_list() {
+    loia::Vec<Score *> scores;
     MasterScore *root = master_score();
     scores.reserve(1 + root->excerpts().size());
     scores.push_back(root);
@@ -1889,8 +1890,8 @@ void Score::add_spanner(Spanner *s, bool compute_start_end) {
     }
 }
 
-std::vector<Spanner *> Score::spanner_list() const {
-    std::vector<Spanner *> result;
+loia::Vec<Spanner *> Score::spanner_list() const {
+    loia::Vec<Spanner *> result;
     const auto &spanner_map = spanner_.map();
     result.reserve(spanner_map.size());
     for (auto it = spanner_map.begin(); it != spanner_map.end(); ++it) {
@@ -1932,7 +1933,7 @@ bool Score::is_spanner_start_end(const Fraction &tick, track_idx_t track) const 
     return false;
 }
 
-void Score::insert_time(const Fraction &tick, const Fraction &len, const std::vector<RepeatSegmentInfo> &old_segments) {
+void Score::insert_time(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments) {
     for (Staff *staff : staves()) {
         staff->insert_time(tick, len);
     }
@@ -1944,7 +1945,7 @@ void Score::insert_time(const Fraction &tick, const Fraction &len, const std::ve
     on_time_inserted(tick, len, old_segments);
 }
 
-void Score::on_time_inserted(const Fraction &, const Fraction &, const std::vector<RepeatSegmentInfo> &) {}
+void Score::on_time_inserted(const Fraction &, const Fraction &, const loia::Vec<RepeatSegmentInfo> &) {}
 
 void Score::add_unmanaged_spanner(Spanner *s) {
     if (!muse::contains(unmanaged_spanner_, s)) {
@@ -1954,8 +1955,8 @@ void Score::add_unmanaged_spanner(Spanner *s) {
 
 void Score::remove_unmanaged_spanner(Spanner *s) { muse::remove(unmanaged_spanner_, s); }
 
-std::vector<staff_idx_t> Score::unique_staves() const {
-    std::vector<staff_idx_t> sl;
+loia::Vec<staff_idx_t> Score::unique_staves() const {
+    loia::Vec<staff_idx_t> sl;
 
     for (size_t staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
         Staff *s = staff(staff_idx);
@@ -2212,8 +2213,8 @@ bool Score::has_harmonies() const {
 
 int Score::lyric_count() const { return int(lyrics().size()); }
 
-std::vector<Lyrics *> Score::lyrics() const {
-    std::vector<Lyrics *> result;
+loia::Vec<Lyrics *> Score::lyrics() const {
+    loia::Vec<Lyrics *> result;
     SegmentType st = SegmentType::CHORD_REST;
     for (size_t track = 0; track < ntracks(); track++) {
         size_t max_lyrics = 1;
@@ -2282,7 +2283,7 @@ std::vector<Lyrics *> Score::lyrics() const {
 
 String Score::extract_lyrics() const {
     String result;
-    std::vector<Lyrics *> list = lyrics();
+    loia::Vec<Lyrics *> list = lyrics();
     for (const Lyrics *l : list) {
         String lyric = l->plain_text().trimmed();
         LyricsSyllabic ls = l->syllabic();
@@ -2468,8 +2469,8 @@ void Score::add_system_object_staff(Staff *staff, size_t position) {
 
 void Score::remove_system_object_staff(Staff *staff) { muse::remove(system_object_staves_, staff); }
 
-const std::vector<Staff *> Score::system_object_staves_with_top_staff() const {
-    std::vector<Staff *> result;
+const loia::Vec<Staff *> Score::system_object_staves_with_top_staff() const {
+    loia::Vec<Staff *> result;
     if (Staff *top_staff = staff(0)) {
         result.push_back(top_staff);
     }
@@ -2479,7 +2480,7 @@ const std::vector<Staff *> Score::system_object_staves_with_top_staff() const {
     return result;
 }
 
-const std::vector<Part *> &Score::parts() const { return parts_; }
+const loia::Vec<Part *> &Score::parts() const { return parts_; }
 
 size_t Score::visible_part_count() const {
     int count = 0;
@@ -2491,8 +2492,8 @@ size_t Score::visible_part_count() const {
     return count;
 }
 
-std::vector<Part *> Score::visible_parts() const {
-    std::vector<Part *> result;
+loia::Vec<Part *> Score::visible_parts() const {
+    loia::Vec<Part *> result;
     result.reserve(parts_.size());
 
     for (Part *p : parts_) {
@@ -2504,8 +2505,8 @@ std::vector<Part *> Score::visible_parts() const {
     return result;
 }
 
-std::vector<SharedPart *> Score::shared_parts() const {
-    std::vector<SharedPart *> shared_parts;
+loia::Vec<SharedPart *> Score::shared_parts() const {
+    loia::Vec<SharedPart *> shared_parts;
     for (Part *part : parts_) {
         if (part->is_shared_part()) {
             shared_parts.push_back(to_shared_part(part));
@@ -2935,7 +2936,7 @@ void Score::add_system_divider(size_t system_idx, std::unique_ptr<SystemDivider>
 }
 
 BracketType Score::bracket_type(staff_idx_t staff_idx, size_t idx) const {
-    const std::vector<BracketItem *> &staff_brackets = brackets(staff_idx);
+    const loia::Vec<BracketItem *> &staff_brackets = brackets(staff_idx);
     if (idx < staff_brackets.size()) {
         return staff_brackets[idx]->bracket_type();
     }
@@ -2943,16 +2944,21 @@ BracketType Score::bracket_type(staff_idx_t staff_idx, size_t idx) const {
 }
 
 size_t Score::bracket_span(staff_idx_t staff_idx, size_t idx) const {
-    const std::vector<BracketItem *> &staff_brackets = brackets(staff_idx);
+    const loia::Vec<BracketItem *> &staff_brackets = brackets(staff_idx);
     if (idx < staff_brackets.size()) {
         return staff_brackets[idx]->bracket_span();
     }
     return 0;
 }
 
-const std::vector<BracketItem *> &Score::brackets(staff_idx_t staff_idx) const { return brackets_.at(staff_idx); }
+const loia::Vec<BracketItem *> &Score::brackets(staff_idx_t staff_idx) const {
+    if (staff_idx >= brackets_.size()) {
+        throw std::out_of_range("Score::brackets");
+    }
+    return brackets_[staff_idx];
+}
 
-std::vector<BracketItem *> &Score::brackets(staff_idx_t staff_idx) {
+loia::Vec<BracketItem *> &Score::brackets(staff_idx_t staff_idx) {
     const size_t new_size = std::max(static_cast<size_t>(staff_idx) + 1, staves_.size());
     if (brackets_.size() < new_size) {
         brackets_.resize(new_size);
@@ -2961,7 +2967,7 @@ std::vector<BracketItem *> &Score::brackets(staff_idx_t staff_idx) {
 }
 
 size_t Score::bracket_levels(staff_idx_t staff_idx) const {
-    const std::vector<BracketItem *> &staff_brackets = brackets(staff_idx);
+    const loia::Vec<BracketItem *> &staff_brackets = brackets(staff_idx);
     size_t columns = 0;
     for (auto bi : staff_brackets) {
         columns = std::max(columns, bi->column());
@@ -2977,7 +2983,7 @@ const RepeatList &Score::repeat_list() const { return master_score_->repeat_list
 
 const RepeatList &Score::repeat_list(bool expand_repeats) const { return master_score_->repeat_list(expand_repeats); }
 
-std::vector<RepeatSegmentInfo> Score::repeat_segment_info_list(bool expand_repeats) const {
+loia::Vec<RepeatSegmentInfo> Score::repeat_segment_info_list(bool expand_repeats) const {
     // Read-only: don't trigger tie/jump-point cleanup, safe to call mid-edit
     return repeat_list(expand_repeats).segment_info_list();
 }

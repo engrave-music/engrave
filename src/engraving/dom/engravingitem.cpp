@@ -504,7 +504,7 @@ staff_idx_t EngravingItem::effective_staff_idx() const {
         return (cutaway || !staff_visible) && measure_no;
     };
 
-    const std::vector<Staff *> &system_object_staves = score_->system_object_staves(); // CAUTION: may not be ordered
+    const loia::Vec<Staff *> &system_object_staves = score_->system_object_staves(); // CAUTION: may not be ordered
     if (original_staff_idx > 0) {
         staff_idx_t prev_sys_obj_staff_idx = 0;
         for (Staff *sys_obj_staff : system_object_staves) {
@@ -767,7 +767,7 @@ bool EngravingItem::intersects(const RectF &rr) const { return shape().intersect
 ///   Remove \a el from the list. Return true on success.
 
 bool ElementList::remove(EngravingItem *el) {
-    auto i = find(begin(), end(), el);
+    auto i = std::find(begin(), end(), el);
     if (i == end()) {
         return false;
     }
@@ -776,7 +776,7 @@ bool ElementList::remove(EngravingItem *el) {
 }
 
 void ElementList::replace(EngravingItem *o, EngravingItem *n) {
-    auto i = find(begin(), end(), o);
+    auto i = std::find(begin(), end(), o);
     if (i == end()) {
         LOGD("ElementList::replace: element not found");
         return;
@@ -951,7 +951,7 @@ EngravingItem::SharingLinks &EngravingItem::mut_sharing_links() { return mutldat
 
 EngravingItem *EngravingItem::shared_item() const { return ldata()->sharing_links.shared_item; }
 
-const std::vector<EngravingItem *> &EngravingItem::origin_items() const { return ldata()->sharing_links.origin_items; }
+const loia::Vec<EngravingItem *> &EngravingItem::origin_items() const { return ldata()->sharing_links.origin_items; }
 
 void EngravingItem::connect_shared_item(EngravingItem *shared_item, EngravingItem *origin_item) {
     if (origin_item->shared_item() == shared_item) return;
@@ -1892,7 +1892,7 @@ void EngravingItem::scan_connected_items_in_snapping_chain(const System *system,
     EngravingItem *item = const_cast<EngravingItem *>(this);
     func(item);
 
-    std::vector<EngravingItem *> visited = {item}; // To break out of circular snap chains
+    loia::Vec<EngravingItem *> visited = loia::Vec<EngravingItem *>::of(item); // To break out of circular snap chains
 
     EngravingItem *snapped_before = ldata()->item_snapped_before();
     while (snapped_before && snapped_before->find_ancestor(ElementType::SYSTEM) == system) {
@@ -1920,7 +1920,7 @@ RectF ItemLayoutData::bbox([[maybe_unused]] LdAccess mode) const {
 
         switch (item_ ? item_->type() : ElementType::INVALID) {
             case ElementType::NOTE:
-            case ElementType::ORNAMENT: return !sh.elements().empty() ? sh.elements().at(0) : dummy_value;
+            case ElementType::ORNAMENT: return !sh.elements().empty() ? sh.elements()[0] : dummy_value;
             default: break;
         }
     }

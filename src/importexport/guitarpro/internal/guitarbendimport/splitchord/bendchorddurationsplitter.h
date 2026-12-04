@@ -22,12 +22,14 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include <engraving/types/fraction.h>
 
 namespace mu::iex::guitarpro {
 struct BendChordDurationSplitter {
-    static std::vector<mu::engraving::Fraction> find_valid_note_split(const mu::engraving::Fraction &total_duration,
-                                                                      const std::vector<mu::engraving::Fraction> &proportions,
-                                                                      int max_denominator);
+    static loia::Vec<mu::engraving::Fraction> find_valid_note_split(const mu::engraving::Fraction &total_duration,
+                                                                    const loia::Vec<mu::engraving::Fraction> &proportions,
+                                                                    int max_denominator);
 };
 } // namespace mu::iex::guitarpro

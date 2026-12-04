@@ -24,6 +24,8 @@
 
 #include <stdexcept>
 
+#include <loia/vec.h>
+
 #include "../dom/measure.h"
 #include "../dom/measurebase.h"
 #include "../dom/page.h"
@@ -65,7 +67,7 @@ void EditPageLocks::remove_layout_breaks_on_add_page_lock(Transaction &, const R
 }
 
 void EditPageLocks::remove_page_locks_on_remove_measures(Transaction &tx, Score *score, const MeasureBase *m1, const MeasureBase *m2) {
-    std::vector<const RangeLock *> all_page_locks = score->page_locks()->all_locks();
+    loia::Vec<const RangeLock *> all_page_locks = score->page_locks()->all_locks();
     for (const RangeLock *lock : all_page_locks) {
         MeasureBase *lock_start = lock->start_mb();
         MeasureBase *lock_end = lock->end_mb();
@@ -89,7 +91,7 @@ void EditPageLocks::remove_page_locks_on_remove_measures(Transaction &tx, Score 
 }
 
 void EditPageLocks::remove_page_locks_containing_mm_rests(Transaction &tx, Score *score) {
-    std::vector<const RangeLock *> all_locks = score->page_locks()->all_locks(); // copy
+    loia::Vec<const RangeLock *> all_locks = score->page_locks()->all_locks(); // copy
     for (const RangeLock *lock : all_locks) {
         if ((lock->start_mb()->is_measure() && to_measure(lock->start_mb())->is_mm_rest()) ||
             (lock->end_mb()->is_measure() && to_measure(lock->end_mb())->is_mm_rest())) {

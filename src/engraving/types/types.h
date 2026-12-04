@@ -26,6 +26,7 @@
 #include <loia/btree.h>
 #include <loia/hash.h>
 #include <loia/hash_map.h>
+#include <loia/vec.h>
 
 #include "draw/types/color.h"
 #include "draw/types/geometry.h"
@@ -1123,7 +1124,7 @@ enum class TremoloChordType : unsigned char { TREMOLO_NONE, TREMOLO_SINGLE, TREM
 
 enum class BracketType : signed char { NORMAL, BRACE, SQUARE, LINE, GROUP, NO_BRACKET = -1 };
 
-using InstrumentTrackIdList = std::vector<InstrumentTrackId>;
+using InstrumentTrackIdList = loia::Vec<InstrumentTrackId>;
 using InstrumentTrackIdSet = loia::HashSet<InstrumentTrackId>;
 
 enum EmbellishmentType : unsigned char {};

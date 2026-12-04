@@ -30,6 +30,7 @@
 
 #include <loia/btree.h>
 #include <loia/fn.h>
+#include <loia/vec.h>
 
 #include "engravingitem.h"
 
@@ -228,7 +229,7 @@ struct MeasureBaseList {
 
     Measure *measure_by_tick(int tick) const;
     MeasureBase *first_measure_base_at_tick(int tick) const;
-    std::vector<MeasureBase *> measure_bases_at_tick(int tick) const;
+    loia::Vec<MeasureBase *> measure_bases_at_tick(int tick) const;
 
 private:
     void push_back(MeasureBase *m);

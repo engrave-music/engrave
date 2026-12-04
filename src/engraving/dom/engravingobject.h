@@ -22,22 +22,20 @@
 
 #pragma once
 
-#include <vector>
-
 #include <loia/fn.h>
 #include <loia/traits.h>
+#include <loia/vec.h>
 
 #include "../infrastructure/eid.h"
 #include "../infrastructure/rtti.h" // IWYU pragma: export
 #include "../infrastructure/sourcehandle.h"
 #include "../style/sid.h"
+#include "../style/styletypes.h"
 #include "../types/propertyvalue.h"
 #include "../types/types.h"
 #include "smalllinklist.h"
 
 namespace mu::engraving {
-struct StyledProperty;
-using ElementStyle = std::vector<StyledProperty>;
 struct Accidental;
 struct Ambitus;
 struct Arpeggio;
@@ -206,8 +204,8 @@ struct LinkedObjects;
 enum class Pid : short;
 enum class PropertyFlags : char;
 
-using EngravingObjectList = std::vector<EngravingObject *>;
-using EngravingItemList = std::vector<EngravingItem *>;
+using EngravingObjectList = loia::Vec<EngravingObject *>;
+using EngravingItemList = loia::Vec<EngravingItem *>;
 
 //! Parameter type for a parent that is either a real parent of one of the given types,
 //! or the dummy, i.e. no parent at all. It holds nothing but the pointer and makes no
@@ -274,7 +272,7 @@ struct EngravingObject {
     const EngravingObjectList &children() const { return children_; }
 
     EngravingItemList children_items(bool all = false) const;
-    std::vector<EngravingItem *> get_children(bool include_invisible = true) const;
+    loia::Vec<EngravingItem *> get_children(bool include_invisible = true) const;
 
     virtual void scan_elements(loia::FnRef<void(EngravingItem *)>) {}
 

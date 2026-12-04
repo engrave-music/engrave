@@ -176,7 +176,7 @@ bool have_intersection(const loia::Pair<ReducedFraction, ReducedFraction> &inter
 }
 
 bool have_intersection(const loia::Pair<ReducedFraction, ReducedFraction> &interval,
-                       const std::vector<loia::Pair<ReducedFraction, ReducedFraction>> &intervals, bool strict_comparison) {
+                       const loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>> &intervals, bool strict_comparison) {
     for (const auto &i : intervals) {
         if (have_intersection(i, interval, strict_comparison)) {
             return true;
@@ -276,7 +276,7 @@ ReducedFraction find_bar_start(const ReducedFraction &time, const engraving::Tim
 } // namespace MidiBar
 
 namespace MidiDuration {
-double duration_count(const std::vector<loia::Pair<ReducedFraction, engraving::TDuration>> &durations) {
+double duration_count(const loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>> &durations) {
     double count = durations.size();
     for (const auto &d : durations) {
         if (d.second.dots()) {

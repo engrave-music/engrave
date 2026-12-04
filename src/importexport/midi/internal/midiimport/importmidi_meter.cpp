@@ -25,6 +25,7 @@
 
 #include <loia/btree.h>
 #include <loia/ring.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/durationtype.h"
 #include "engraving/dom/mscore.h"
@@ -144,9 +145,9 @@ ReducedFraction beat_length(const ReducedFraction &bar_fraction) {
     return beat_len;
 }
 
-std::vector<ReducedFraction> divisions_of_bar_for_tuplets(const ReducedFraction &bar_fraction) {
+loia::Vec<ReducedFraction> divisions_of_bar_for_tuplets(const ReducedFraction &bar_fraction) {
     const DivisionInfo info = metric_divisions_of_bar(bar_fraction);
-    std::vector<ReducedFraction> div_lengths;
+    loia::Vec<ReducedFraction> div_lengths;
     const auto beat_len = beat_length(bar_fraction);
     for (const auto &i : info.div_lengths) {
         // in compound or complex meter
@@ -161,8 +162,8 @@ std::vector<ReducedFraction> divisions_of_bar_for_tuplets(const ReducedFraction 
 
 // result in vector: first elements - all tuplets info, one at the end - bar division info
 
-std::vector<DivisionInfo> division_info(const ReducedFraction &bar_fraction, const std::vector<MidiTuplet::TupletData> &tuplets_in_bar) {
-    std::vector<DivisionInfo> divs_info;
+loia::Vec<DivisionInfo> division_info(const ReducedFraction &bar_fraction, const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar) {
+    loia::Vec<DivisionInfo> divs_info;
 
     const auto bar_division_info = metric_divisions_of_bar(bar_fraction);
     for (const auto &tuplet : tuplets_in_bar) {
@@ -182,7 +183,7 @@ std::vector<DivisionInfo> division_info(const ReducedFraction &bar_fraction, con
 
 // tick is counted from the beginning of bar
 
-int level_of_tick(const ReducedFraction &tick, const std::vector<DivisionInfo> &divs_info) {
+int level_of_tick(const ReducedFraction &tick, const loia::Vec<DivisionInfo> &divs_info) {
     for (const auto &div_info : divs_info) {
         if (tick < div_info.on_time || tick > div_info.on_time + div_info.len) {
             continue;
@@ -197,9 +198,9 @@ int level_of_tick(const ReducedFraction &tick, const std::vector<DivisionInfo> &
     return 0;
 }
 
-std::vector<int> metric_levels_of_bar(const ReducedFraction &bar_fraction, const std::vector<DivisionInfo> &divs_info,
-                                      const ReducedFraction &min_duration) {
-    std::vector<int> levels;
+loia::Vec<int> metric_levels_of_bar(const ReducedFraction &bar_fraction, const loia::Vec<DivisionInfo> &divs_info,
+                                    const ReducedFraction &min_duration) {
+    loia::Vec<int> levels;
     for (ReducedFraction tick(0, 1); tick < bar_fraction; tick += min_duration) {
         levels.push_back(level_of_tick(tick, divs_info));
     }
@@ -246,7 +247,7 @@ Meter::MaxLevel max_level_between(const ReducedFraction &start_tick_in_bar, cons
 // because TUPLET_BOUNDARY_LEVEL is 'max enough'
 
 Meter::MaxLevel find_max_level_between(const ReducedFraction &start_tick_in_bar, const ReducedFraction &end_tick_in_bar,
-                                       const std::vector<DivisionInfo> &divs_info) {
+                                       const loia::Vec<DivisionInfo> &divs_info) {
     MaxLevel level;
 
     for (const auto &div_info : divs_info) {
@@ -277,7 +278,7 @@ Meter::MaxLevel find_max_level_between(const ReducedFraction &start_tick_in_bar,
 }
 
 int tuplet_number_for_duration(const ReducedFraction &start_tick, const ReducedFraction &end_tick,
-                               const std::vector<MidiTuplet::TupletData> &tuplets_in_bar) {
+                               const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar) {
     for (const auto &tuplet_data : tuplets_in_bar) {
         if (start_tick >= tuplet_data.on_time && end_tick <= tuplet_data.on_time + tuplet_data.len) {
             return tuplet_data.tuplet_number;
@@ -351,7 +352,7 @@ struct Node {
 // then assign to the node tuplet-to-regular-duration conversion coefficient
 
 ReducedFraction find_tuplet_ratio(const ReducedFraction &start_pos, const ReducedFraction &end_pos,
-                                  const std::vector<MidiTuplet::TupletData> &tuplets_in_bar) {
+                                  const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar) {
     ReducedFraction tuplet_ratio = {2, 2};
     int tuplet_number = tuplet_number_for_duration(start_pos, end_pos, tuplets_in_bar);
     if (tuplet_number != -1) {
@@ -361,10 +362,10 @@ ReducedFraction find_tuplet_ratio(const ReducedFraction &start_pos, const Reduce
     return tuplet_ratio;
 }
 
-std::vector<loia::Pair<ReducedFraction, engraving::TDuration>> collect_durations(const loia::BTreeMap<ReducedFraction, Node> &nodes,
-                                                                                 const std::vector<MidiTuplet::TupletData> &tuplets_in_bar,
-                                                                                 bool use_dots, bool print_rest_remains) {
-    std::vector<loia::Pair<ReducedFraction, engraving::TDuration>> result_durations;
+loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>> collect_durations(const loia::BTreeMap<ReducedFraction, Node> &nodes,
+                                                                               const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar,
+                                                                               bool use_dots, bool print_rest_remains) {
+    loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>> result_durations;
 
     for (auto it1 = nodes.begin(); it1 != nodes.end(); ++it1) {
         auto it2 = it1;
@@ -431,10 +432,10 @@ void exclude_nodes(loia::BTreeMap<ReducedFraction, Node> &nodes, int tol, bool u
 // because there is no more need in tuplet boundary level after split
 // and such big level may confuse the estimation algorithm
 
-int adjust_edge_level_if_tuplet(const Meter::MaxLevel &split_point, const std::vector<DivisionInfo> &div_info) {
+int adjust_edge_level_if_tuplet(const Meter::MaxLevel &split_point, const loia::Vec<DivisionInfo> &div_info) {
     int tuplet_level = split_point.level;
     if (split_point.level == ::mu::iex::midi::Meter::tuplet_boundary_level) {
-        std::vector<DivisionInfo> non_tuplet_divs({div_info.back()});
+        const auto non_tuplet_divs = loia::Vec<DivisionInfo>::of(div_info.back());
         tuplet_level = level_of_tick(split_point.pos, non_tuplet_divs);
     }
 
@@ -448,12 +449,12 @@ int adjust_edge_level_if_tuplet(const Meter::MaxLevel &split_point, const std::v
 // tol - max allowed difference between start/end level of duration and split point level
 //    1 for notes, 0 for rests
 
-std::vector<loia::Pair<ReducedFraction, engraving::TDuration>>
+loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>>
 to_duration_list(const ReducedFraction &start_tick_in_bar, const ReducedFraction &end_tick_in_bar, const ReducedFraction &bar_fraction,
-                 const std::vector<MidiTuplet::TupletData> &tuplets_in_bar, DurationType duration_type, bool use_dots,
+                 const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar, DurationType duration_type, bool use_dots,
                  bool print_rest_remains) {
     if (start_tick_in_bar < ReducedFraction(0, 1) || end_tick_in_bar <= start_tick_in_bar || end_tick_in_bar > bar_fraction) {
-        return std::vector<loia::Pair<ReducedFraction, engraving::TDuration>>();
+        return {};
     }
 
     const auto div_info = division_info(bar_fraction, tuplets_in_bar); // metric structure of bar

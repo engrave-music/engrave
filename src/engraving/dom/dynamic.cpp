@@ -44,60 +44,58 @@ namespace mu::engraving {
 //    see: http://en.wikipedia.org/wiki/File:Dynamic's_Note_Velocity.svg
 
 // variant with ligatures, works for both emmentaler and bravura:
-const std::vector<Dyn> Dynamic::dyn_list = {
+const loia::Vec<Dyn> Dynamic::dyn_list = loia::Vec<Dyn>::of(
     // dynamic:
-    {DynamicType::OTHER, -1, 0, true, ""},
-    {DynamicType::PPPPPP, 1, 0, false,
-     "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</"
-     "sym><sym>dynamicPiano</sym>"},
-    {DynamicType::PPPPP, 5, 0, false,
-     "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
-    {DynamicType::PPPP, 10, 0, false, "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
-    {DynamicType::PPP, 16, 0, false, "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
-    {DynamicType::PP, 33, 0, false, "<sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
-    {DynamicType::P, 49, 0, false, "<sym>dynamicPiano</sym>"},
+    Dyn{DynamicType::OTHER, -1, 0, true, ""},
+    Dyn{DynamicType::PPPPPP, 1, 0, false,
+        "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</"
+        "sym><sym>dynamicPiano</sym>"},
+    Dyn{DynamicType::PPPPP, 5, 0, false,
+        "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
+    Dyn{DynamicType::PPPP, 10, 0, false, "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
+    Dyn{DynamicType::PPP, 16, 0, false, "<sym>dynamicPiano</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
+    Dyn{DynamicType::PP, 33, 0, false, "<sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
+    Dyn{DynamicType::P, 49, 0, false, "<sym>dynamicPiano</sym>"},
 
-    {DynamicType::MP, 64, 0, false, "<sym>dynamicMezzo</sym><sym>dynamicPiano</sym>"},
-    {DynamicType::MF, 80, 0, false, "<sym>dynamicMezzo</sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::MP, 64, 0, false, "<sym>dynamicMezzo</sym><sym>dynamicPiano</sym>"},
+    Dyn{DynamicType::MF, 80, 0, false, "<sym>dynamicMezzo</sym><sym>dynamicForte</sym>"},
 
-    {DynamicType::F, 96, 0, false, "<sym>dynamicForte</sym>"},
-    {DynamicType::FF, 112, 0, false, "<sym>dynamicForte</sym><sym>dynamicForte</sym>"},
-    {DynamicType::FFF, 126, 0, false, "<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
-    {DynamicType::FFFF, 127, 0, false, "<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
-    {DynamicType::FFFFF, 127, 0, false,
-     "<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
-    {DynamicType::FFFFFF, 127, 0, false,
-     "<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</"
-     "sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::F, 96, 0, false, "<sym>dynamicForte</sym>"},
+    Dyn{DynamicType::FF, 112, 0, false, "<sym>dynamicForte</sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::FFF, 126, 0, false, "<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::FFFF, 127, 0, false, "<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::FFFFF, 127, 0, false,
+        "<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::FFFFFF, 127, 0, false,
+        "<sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</"
+        "sym><sym>dynamicForte</sym>"},
 
-    {DynamicType::FP, 96, -47, true, "<sym>dynamicForte</sym><sym>dynamicPiano</sym>"},
-    {DynamicType::PF, 49, 47, true, "<sym>dynamicPiano</sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::FP, 96, -47, true, "<sym>dynamicForte</sym><sym>dynamicPiano</sym>"},
+    Dyn{DynamicType::PF, 49, 47, true, "<sym>dynamicPiano</sym><sym>dynamicForte</sym>"},
 
-    {DynamicType::SF, 112, -18, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym>"},
-    {DynamicType::SFZ, 112, -18, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>"},
-    {DynamicType::SFF, 126, -18, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
-    {DynamicType::SFFZ, 126, -18, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>"},
-    {DynamicType::SFFF, 127, -18, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
-    {DynamicType::SFFFZ, 127, -18, true,
-     "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>"},
-    {DynamicType::SFP, 112, -47, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicPiano</sym>"},
-    {DynamicType::SFPP, 112, -79, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
+    Dyn{DynamicType::SF, 112, -18, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::SFZ, 112, -18, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>"},
+    Dyn{DynamicType::SFF, 126, -18, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::SFFZ, 126, -18, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>"},
+    Dyn{DynamicType::SFFF, 127, -18, true,
+        "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::SFFFZ, 127, -18, true,
+        "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>"},
+    Dyn{DynamicType::SFP, 112, -47, true, "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicPiano</sym>"},
+    Dyn{DynamicType::SFPP, 112, -79, true,
+        "<sym>dynamicSforzando</sym><sym>dynamicForte</sym><sym>dynamicPiano</sym><sym>dynamicPiano</sym>"},
 
-    {DynamicType::RFZ, 112, -18, true, "<sym>dynamicRinforzando</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>"},
-    {DynamicType::RF, 112, -18, true, "<sym>dynamicRinforzando</sym><sym>dynamicForte</sym>"},
-    {DynamicType::FZ, 112, -18, true, "<sym>dynamicForte</sym><sym>dynamicZ</sym>"},
+    Dyn{DynamicType::RFZ, 112, -18, true, "<sym>dynamicRinforzando</sym><sym>dynamicForte</sym><sym>dynamicZ</sym>"},
+    Dyn{DynamicType::RF, 112, -18, true, "<sym>dynamicRinforzando</sym><sym>dynamicForte</sym>"},
+    Dyn{DynamicType::FZ, 112, -18, true, "<sym>dynamicForte</sym><sym>dynamicZ</sym>"},
 
-    {DynamicType::M, 96, -16, true, "<sym>dynamicMezzo</sym>"},
-    {DynamicType::R, 112, -18, true, "<sym>dynamicRinforzando</sym>"},
-    {DynamicType::S, 112, -18, true, "<sym>dynamicSforzando</sym>"},
-    {DynamicType::Z, 80, 0, true, "<sym>dynamicZ</sym>"},
-    {DynamicType::N, 49, -48, true, "<sym>dynamicNiente</sym>"}};
+    Dyn{DynamicType::M, 96, -16, true, "<sym>dynamicMezzo</sym>"}, Dyn{DynamicType::R, 112, -18, true, "<sym>dynamicRinforzando</sym>"},
+    Dyn{DynamicType::S, 112, -18, true, "<sym>dynamicSforzando</sym>"}, Dyn{DynamicType::Z, 80, 0, true, "<sym>dynamicZ</sym>"},
+    Dyn{DynamicType::N, 49, -48, true, "<sym>dynamicNiente</sym>"});
 
-static const ElementStyle dynamics_style{
-    {Sid::DYNAMICS_MIN_DISTANCE, Pid::MIN_DISTANCE},
-    {Sid::AVOID_BAR_LINES, Pid::AVOID_BARLINES},
-    {Sid::CENTER_ON_NOTEHEAD, Pid::CENTER_ON_NOTEHEAD},
-};
+static const ElementStyle dynamics_style = ElementStyle::of(StyledProperty{Sid::DYNAMICS_MIN_DISTANCE, Pid::MIN_DISTANCE},
+                                                            StyledProperty{Sid::AVOID_BAR_LINES, Pid::AVOID_BARLINES},
+                                                            StyledProperty{Sid::CENTER_ON_NOTEHEAD, Pid::CENTER_ON_NOTEHEAD});
 
 Dynamic::Dynamic(DummyParentOr<Segment> parent) : TextBase(ElementType::DYNAMIC, parent, TextStyleType::DYNAMICS, ElementFlag::ON_STAFF) {
     velocity_ = -1;

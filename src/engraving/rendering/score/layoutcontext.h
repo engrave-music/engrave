@@ -23,12 +23,12 @@
 #pragma once
 
 #include <memory>
-#include <vector>
 
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "../../dom/mscore.h"
 #include "../../style/style.h"
@@ -137,18 +137,18 @@ struct DomAccessor {
     DomAccessor(LayoutContext *s);
 
     // Const access
-    const std::vector<Part *> &parts() const;
+    const loia::Vec<Part *> &parts() const;
     size_t visible_part_count() const;
-    std::vector<Part *> visible_parts() const;
+    loia::Vec<Part *> visible_parts() const;
 
     size_t npages() const;
-    const std::vector<Page *> &pages() const;
+    const loia::Vec<Page *> &pages() const;
 
-    const std::vector<System *> &systems() const;
+    const loia::Vec<System *> &systems() const;
 
     size_t nstaves() const;
     size_t visible_staff_count() const;
-    const std::vector<Staff *> &staves() const;
+    const loia::Vec<Staff *> &staves() const;
     const Staff *staff(staff_idx_t idx) const;
     bool all_staves_invisible() const;
 
@@ -173,11 +173,11 @@ struct DomAccessor {
 
     const PaddingTable &padding_table() const;
 
-    const std::vector<BracketItem *> &brackets(staff_idx_t staff_idx) const;
+    const loia::Vec<BracketItem *> &brackets(staff_idx_t staff_idx) const;
 
     // Mutable access
-    std::vector<Page *> &pages();
-    std::vector<System *> &systems();
+    loia::Vec<Page *> &pages();
+    loia::Vec<System *> &systems();
 
     MeasureBase *first();
     Measure *first_measure();
@@ -202,7 +202,7 @@ struct DomAccessor {
     void undo_change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff, bool change_links_parents = true);
 
     void add_unmanaged_spanner(Spanner *s);
-    const std::vector<Spanner *> &unmanaged_spanners() const;
+    const loia::Vec<Spanner *> &unmanaged_spanners() const;
 
 private:
     LayoutContext *get_score_ = nullptr;
@@ -229,7 +229,7 @@ struct LayoutState {
 
     page_idx_t page_idx() const { return page_idx_; }
 
-    const std::vector<System *> &system_list() const { return system_list_; }
+    const loia::Vec<System *> &system_list() const { return system_list_; }
 
     const System *prev_system() const { return prev_system_; }
 
@@ -276,9 +276,9 @@ struct LayoutState {
 
     void set_page_idx(page_idx_t idx) { page_idx_ = idx; }
 
-    std::vector<System *> &system_list() { return system_list_; }
+    loia::Vec<System *> &system_list() { return system_list_; }
 
-    void set_system_list(const std::vector<System *> &l) { system_list_ = l; }
+    void set_system_list(const loia::Vec<System *> &l) { system_list_ = l; }
 
     System *prev_system() { return prev_system_; }
 
@@ -332,8 +332,8 @@ private:
     Page *page_ = nullptr;
     page_idx_t page_idx_ = 0; // index in Score->page()s
 
-    std::vector<System *> system_list_; // reusable systems
-    System *prev_system_ = nullptr;     // used during page layout
+    loia::Vec<System *> system_list_; // reusable systems
+    System *prev_system_ = nullptr;   // used during page layout
     System *cur_system_ = nullptr;
 
     MeasureBase *prev_measure_ = nullptr;

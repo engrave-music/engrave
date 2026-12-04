@@ -21,10 +21,9 @@
  */
 #include "importmidi_drum.h"
 
-#include <vector>
-
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/vec.h>
 
 #include "../midishared/midifile.h"
 #include "engraving/dom/drumset.h"
@@ -60,7 +59,7 @@ void split_chord(MidiEventId &chord_id, const loia::HashSet<int> &notes_to_move,
         MidiChord new_chord(chord);
         new_chord.notes.clear();
         new_chord.voice = 1;
-        std::vector<MidiNote> updated_old_notes;
+        loia::Vec<MidiNote> updated_old_notes;
 
         for (int i = 0; i != static_cast<int>(notes.size()); ++i) {
             if (notes_to_move.find(i) != notes_to_move.end()) {
@@ -190,7 +189,7 @@ void set_bracket(engraving::Staff *&staff, int &counter) {
     }
 }
 
-void set_staff_bracket_for_drums(std::vector<MTrack> &tracks) {
+void set_staff_bracket_for_drums(loia::Vec<MTrack> &tracks) {
     int counter = 0;
     engraving::Staff *first_drum_staff = nullptr;
     int op_index = -1;

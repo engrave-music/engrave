@@ -22,6 +22,7 @@
 #pragma once
 
 #include <loia/fn.h>
+#include <loia/vec.h>
 
 #include "slur.h"
 #include "textbase.h"
@@ -88,7 +89,7 @@ public:
 
     void add_hopo_text(HammerOnPullOffText *t) { hopo_text_.push_back(t); }
 
-    const std::vector<HammerOnPullOffText *> &hopo_text() const { return hopo_text_; }
+    const loia::Vec<HammerOnPullOffText *> &hopo_text() const { return hopo_text_; }
 
     bool is_user_modified() const override;
     bool is_valid() const;
@@ -103,10 +104,10 @@ private:
         bool is_valid = true;
     };
 
-    std::vector<HopoTextRegion> compute_hopo_text_regions(Chord *start_chord, Chord *end_chord);
+    loia::Vec<HopoTextRegion> compute_hopo_text_regions(Chord *start_chord, Chord *end_chord);
     void resolve_start_end_notes(Note **start_note, Note **end_note, Chord *start_chord, Chord *end_chord, bool is_tab_staff);
 
-    std::vector<HammerOnPullOffText *> hopo_text_;
+    loia::Vec<HammerOnPullOffText *> hopo_text_;
 };
 
 struct HammerOnPullOff final : Slur {

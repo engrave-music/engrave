@@ -110,7 +110,7 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
         // Read images
         {
             if (!MScore::no_images) {
-                std::vector<String> images = msc_reader.image_file_names();
+                loia::Vec<String> images = msc_reader.image_file_names();
                 for (const String &name : images) {
                     image_store().add(name.view(), msc_reader.read_image_file(name));
                 }
@@ -139,7 +139,7 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
 
     // Read excerpts
     if (ret && msc_reader.is_container()) {
-        std::vector<String> excerpt_file_names = msc_reader.excerpt_file_names();
+        loia::Vec<String> excerpt_file_names = msc_reader.excerpt_file_names();
         for (const String &excerpt_file_name : excerpt_file_names) {
             loia::Vec<loia::u8> excerpt_style_data = msc_reader.read_excerpt_style_file(excerpt_file_name);
             loia::Vec<loia::u8> excerpt_data = msc_reader.read_excerpt_file(excerpt_file_name);

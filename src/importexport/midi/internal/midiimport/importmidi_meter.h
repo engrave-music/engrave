@@ -22,9 +22,8 @@
 #ifndef IMPORTMIDI_METER_H
 #define IMPORTMIDI_METER_H
 
-#include <vector>
-
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct TDuration;
@@ -57,24 +56,24 @@ DivisionInfo metric_divisions_of_bar(const ReducedFraction &bar_fraction);
 DivisionInfo metric_divisions_of_tuplet(const MidiTuplet::TupletData &tuplet, int tuplet_start_level);
 
 // result in vector: first elements - all tuplets info, one at the end - bar division info
-std::vector<DivisionInfo> division_info(const ReducedFraction &bar_fraction, const std::vector<MidiTuplet::TupletData> &tuplets_in_bar);
+loia::Vec<DivisionInfo> division_info(const ReducedFraction &bar_fraction, const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar);
 
 // tick is counted from the beginning of bar
-int level_of_tick(const ReducedFraction &tick, const std::vector<DivisionInfo> &divs_info);
+int level_of_tick(const ReducedFraction &tick, const loia::Vec<DivisionInfo> &divs_info);
 
-std::vector<int> metric_levels_of_bar(const ReducedFraction &bar_fraction, const std::vector<DivisionInfo> &divs_info,
-                                      const ReducedFraction &min_duration);
+loia::Vec<int> metric_levels_of_bar(const ReducedFraction &bar_fraction, const loia::Vec<DivisionInfo> &divs_info,
+                                    const ReducedFraction &min_duration);
 
 bool is_simple_note_duration(const ReducedFraction &duration); // quarter, half, eighth, 16th ...
 
 // division lengths of bar, each can be a tuplet length
-std::vector<ReducedFraction> divisions_of_bar_for_tuplets(const ReducedFraction &bar_fraction);
+loia::Vec<ReducedFraction> divisions_of_bar_for_tuplets(const ReducedFraction &bar_fraction);
 
 // duration and all tuplets should belong to the same voice
 // nested tuplets are not allowed
-std::vector<loia::Pair<ReducedFraction, engraving::TDuration>>
+loia::Vec<loia::Pair<ReducedFraction, engraving::TDuration>>
 to_duration_list(const ReducedFraction &start_tick_in_bar, const ReducedFraction &end_tick_in_bar, const ReducedFraction &bar_fraction,
-                 const std::vector<MidiTuplet::TupletData> &tuplets_in_bar, DurationType duration_type, bool use_dots,
+                 const loia::Vec<MidiTuplet::TupletData> &tuplets_in_bar, DurationType duration_type, bool use_dots,
                  bool print_rest_remains = true);
 } // namespace Meter
 } // namespace mu::iex::midi

@@ -156,8 +156,8 @@ static void create_split_duration_bends_for_chord(const BendDataContextSplitChor
         return;
     }
 
-    std::vector<Note *> start_chord_notes = start_chord->notes();
-    std::vector<Note *> end_chord_notes = chord->notes();
+    loia::Vec<Note *> start_chord_notes = start_chord->notes();
+    loia::Vec<Note *> end_chord_notes = chord->notes();
 
     IF_ASSERT_FAILED(start_chord_notes.size() == end_chord_notes.size()) {
         LOGE() << "bend import error: start and end chord sizes don't match for track " << chord->track() << ", tick "

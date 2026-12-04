@@ -25,7 +25,6 @@
 #include <algorithm>
 #include <iterator>
 #include <memory>
-#include <vector>
 
 #include <loia/optional.h>
 
@@ -114,14 +113,14 @@ void RepeatSegment::pop_measure() {
     }
 }
 
-const std::vector<const Measure *> &RepeatSegment::measure_list() const { return measure_list_; }
+const loia::Vec<const Measure *> &RepeatSegment::measure_list() const { return measure_list_; }
 
-bool operator==(const RepeatSegment &lhs, const RepeatSegment &rhs) {
+bool operator==(const RepeatSegment &lhs, const RepeatSegment &rhs) noexcept {
     if (lhs.measure_list_.size() != rhs.measure_list_.size()) {
         return false;
     }
     for (size_t i = 0; i < lhs.measure_list_.size(); i++) {
-        if (lhs.measure_list_.at(i) != rhs.measure_list_.at(i)) {
+        if (lhs.measure_list_[i] != rhs.measure_list_[i]) {
             return false;
         }
     }
@@ -150,7 +149,7 @@ bool RepeatList::update(bool expand) {
         return false;
     }
 
-    std::vector<RepeatSegment> old_segments;
+    loia::Vec<RepeatSegment> old_segments;
     old_segments.reserve(size());
     for (RepeatSegment *rs : *this) {
         old_segments.push_back(*rs);
@@ -165,7 +164,7 @@ bool RepeatList::update(bool expand) {
     bool structure_changed = (old_segments.size() != size());
     if (!structure_changed) {
         for (size_t i = 0; i < size(); ++i) {
-            if (!(old_segments[i] == *at(i))) {
+            if (!(old_segments[i] == *(*this)[i])) {
                 structure_changed = true;
                 break;
             }
@@ -227,19 +226,19 @@ int RepeatList::tick2utick(int tick) const {
 ///
 /// \brief Lookup the RepeatSegment containing the given utick
 ///
-std::vector<RepeatSegment *>::const_iterator RepeatList::find_repeat_segment_from_u_tick(int utick) const {
-    for (auto it = cbegin(); it != cend(); ++it) {
+loia::Vec<RepeatSegment *>::const_iterator RepeatList::find_repeat_segment_from_u_tick(int utick) const {
+    for (auto it = begin(); it != end(); ++it) {
         const RepeatSegment *seg = *it;
         if (utick >= seg->utick && utick < seg->utick + seg->len()) {
             return it;
         }
     }
 
-    return cend();
+    return end();
 }
 
-std::vector<RepeatSegmentInfo> RepeatList::segment_info_list() const {
-    std::vector<RepeatSegmentInfo> result;
+loia::Vec<RepeatSegmentInfo> RepeatList::segment_info_list() const {
+    loia::Vec<RepeatSegmentInfo> result;
     result.reserve(size());
 
     for (const RepeatSegment *seg : *this) {
@@ -333,7 +332,7 @@ void RepeatList::collect_repeat_list_elements() {
     // Also trace down the final actual measure of this section (in case a frame follows)
     MeasureBase *section_end_measure_base = nullptr;
     // Used to track voltas; overlappings and real endings
-    std::vector<std::unique_ptr<Volta>> pre_processed_voltas;
+    loia::Vec<std::unique_ptr<Volta>> pre_processed_voltas;
 
     // Voltas might overlap (duplicate entries on multiple staves or "real" overlaps)
     // so we will pre-process them into cloned versions that handle those overlaps.
@@ -352,7 +351,7 @@ void RepeatList::collect_repeat_list_elements() {
         if (pre_processed_voltas.empty()) { // First entry
             pre_processed_voltas.push_back(std::move(volta));
         } else { // Compare
-            std::vector<std::unique_ptr<Volta>> voltas_to_merge;
+            loia::Vec<std::unique_ptr<Volta>> voltas_to_merge;
             Fraction start_measure_tick = volta->start_measure()->tick();
 
             // List all overlapping voltas
@@ -380,7 +379,7 @@ void RepeatList::collect_repeat_list_elements() {
                     std::swap(volta, remainder);
                 }
                 // Cross-section of the repeatList
-                std::vector<int> endings = remainder->endings();
+                loia::Vec<int> endings = remainder->endings();
                 muse::remove_if(endings, [&volta](const int &ending) { return !(volta->has_ending(ending)); });
 
                 remainder->set_endings(endings);
@@ -391,8 +390,10 @@ void RepeatList::collect_repeat_list_elements() {
                     // volta extends past the end of remainder -> move its startpoint after remainder
                     volta->set_start_element(remainder_end->next_measure());
                 } else { // volta matched remainder endpoint, nothing left to merge from
-                    pre_processed_voltas.insert(pre_processed_voltas.end(), std::make_move_iterator(voltas_to_merge.begin()),
-                                                std::make_move_iterator(voltas_to_merge.end()));
+                    pre_processed_voltas.reserve(pre_processed_voltas.size() + voltas_to_merge.size());
+                    for (auto &v : voltas_to_merge) {
+                        pre_processed_voltas.push_back(std::move(v));
+                    }
                     voltas_to_merge.clear();
                     volta.reset();
                 }
@@ -572,28 +573,28 @@ void RepeatList::collect_repeat_list_elements() {
 ///         "start" will result in start of current section
 ///         "end" will result in end of current section
 ///
-loia::Pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator>
-RepeatList::find_marker(muse::String label, std::vector<RepeatListElementList>::const_iterator reference_section_it,
+loia::Pair<loia::Vec<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator>
+RepeatList::find_marker(muse::String label, loia::Vec<RepeatListElementList>::const_iterator reference_section_it,
                         RepeatListElementList::const_iterator reference_repeat_list_element_it) const {
     bool found = false;
-    std::vector<RepeatListElementList>::const_iterator found_section_it;
+    loia::Vec<RepeatListElementList>::const_iterator found_section_it;
     RepeatListElementList::const_iterator found_repeat_list_element_it;
 
     // Start in the current section
     found_section_it = reference_section_it;
     // Handle special label casing first
     if (label == "start") {
-        found_repeat_list_element_it = reference_section_it->cbegin();
+        found_repeat_list_element_it = reference_section_it->begin();
         found = true;
     } else if (label == "end") {
-        found_repeat_list_element_it = reference_section_it->cend() - 1;
+        found_repeat_list_element_it = reference_section_it->end() - 1;
         found = true;
     } else {
         found_repeat_list_element_it = reference_repeat_list_element_it;
     }
 
     // Search backwards in this section
-    while (!found && (found_repeat_list_element_it != reference_section_it->cbegin())) {
+    while (!found && (found_repeat_list_element_it != reference_section_it->begin())) {
         --found_repeat_list_element_it;
         if (((*found_repeat_list_element_it)->repeat_list_element_type == RepeatListElementType::MARKER) &&
             ((to_marker((*found_repeat_list_element_it)->element))->label() == label)) {
@@ -604,7 +605,7 @@ RepeatList::find_marker(muse::String label, std::vector<RepeatListElementList>::
     // Search forwards in this section
     if (!found) {
         found_repeat_list_element_it = reference_repeat_list_element_it + 1;
-        while (!found && (found_repeat_list_element_it != reference_section_it->cend())) {
+        while (!found && (found_repeat_list_element_it != reference_section_it->end())) {
             if (((*found_repeat_list_element_it)->repeat_list_element_type == RepeatListElementType::MARKER) &&
                 ((to_marker((*found_repeat_list_element_it)->element))->label() == label)) {
                 found = true;
@@ -616,10 +617,10 @@ RepeatList::find_marker(muse::String label, std::vector<RepeatListElementList>::
 
     // Search backwards through all previous sections
     if (!found) {
-        while (!found && (found_section_it != rl_elements_.cbegin())) {
+        while (!found && (found_section_it != rl_elements_.begin())) {
             --found_section_it;
-            found_repeat_list_element_it = found_section_it->cend();
-            while (!found && (found_repeat_list_element_it != found_section_it->cbegin())) {
+            found_repeat_list_element_it = found_section_it->end();
+            while (!found && (found_repeat_list_element_it != found_section_it->begin())) {
                 --found_repeat_list_element_it;
                 if (((*found_repeat_list_element_it)->repeat_list_element_type == RepeatListElementType::MARKER) &&
                     ((to_marker((*found_repeat_list_element_it)->element))->label() == label)) {
@@ -632,9 +633,9 @@ RepeatList::find_marker(muse::String label, std::vector<RepeatListElementList>::
     // Search forwards through all following sections
     if (!found) {
         found_section_it = reference_section_it + 1;
-        while (found_section_it != rl_elements_.cend()) {
-            found_repeat_list_element_it = found_section_it->cbegin();
-            while (!found && (found_repeat_list_element_it != found_section_it->cend())) {
+        while (found_section_it != rl_elements_.end()) {
+            found_repeat_list_element_it = found_section_it->begin();
+            while (!found && (found_repeat_list_element_it != found_section_it->end())) {
                 if (((*found_repeat_list_element_it)->repeat_list_element_type == RepeatListElementType::MARKER) &&
                     ((to_marker((*found_repeat_list_element_it)->element))->label() == label)) {
                     found = true;
@@ -661,7 +662,7 @@ RepeatList::find_marker(muse::String label, std::vector<RepeatListElementList>::
 /// \param activeVolta               [out]  Contains a reference to the active Volta for jump target
 /// \param startRepeatReference      [out]  Reference point to return to and compare against for jump target
 ///
-void RepeatList::perform_jump(std::vector<RepeatListElementList>::const_iterator section_it,
+void RepeatList::perform_jump(loia::Vec<RepeatListElementList>::const_iterator section_it,
                               RepeatListElementList::const_iterator repeat_list_element_target_it, bool with_repeats,
                               int *const playback_count, Volta const **const active_volta,
                               RepeatListElement const **const start_repeat_reference) const {
@@ -669,7 +670,7 @@ void RepeatList::perform_jump(std::vector<RepeatListElementList>::const_iterator
     // Fast forward processing up to our desired marker
     *active_volta = nullptr;
     *start_repeat_reference = section_it->front().get();
-    for (repeat_list_element_it = section_it->cbegin(); repeat_list_element_it != repeat_list_element_target_it; ++repeat_list_element_it) {
+    for (repeat_list_element_it = section_it->begin(); repeat_list_element_it != repeat_list_element_target_it; ++repeat_list_element_it) {
         switch ((*repeat_list_element_it)->repeat_list_element_type) {
             case RepeatListElementType::VOLTA_START: {
                 *active_volta = to_volta((*repeat_list_element_it)->element);
@@ -726,24 +727,24 @@ void RepeatList::unwind() {
     // Therefor they are declared outside of the loop
     int playback_count;
     Volta const *active_volta = nullptr;
-    loia::Pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> play_until{
-        rl_elements_.cend(), rl_elements_[0].cend()};
-    loia::Pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> continue_at{
-        rl_elements_.cend(), rl_elements_[0].cend()};
+    loia::Pair<loia::Vec<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> play_until{rl_elements_.end(),
+                                                                                                                   rl_elements_[0].end()};
+    loia::Pair<loia::Vec<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> continue_at{rl_elements_.end(),
+                                                                                                                    rl_elements_[0].end()};
     Jump const *active_jump = nullptr;
     bool force_final_repeat = false; // Used during jump processing
     RepeatListElementList::const_iterator repeat_list_element_it;
 
-    for (std::vector<RepeatListElementList>::const_iterator section_it = rl_elements_.cbegin(); section_it != rl_elements_.cend();
+    for (loia::Vec<RepeatListElementList>::const_iterator section_it = rl_elements_.begin(); section_it != rl_elements_.end();
          ++section_it) {
         // Unwind this section
         RepeatListElement const *start_repeat_reference;
         playback_count = 1;
-        repeat_list_element_it = section_it->cbegin(); // Should always be a REPEAT_START indicator
+        repeat_list_element_it = section_it->begin(); // Should always be a REPEAT_START indicator
         start_repeat_reference = repeat_list_element_it->get();
         active_volta = nullptr;
-        play_until.first = rl_elements_.cend();
-        continue_at.first = rl_elements_.cend();
+        play_until.first = rl_elements_.end();
+        continue_at.first = rl_elements_.end();
         force_final_repeat = false;
 
         loia::Optional<loia::Box<RepeatSegment>> rs = loia::make_box<RepeatSegment>(playback_count);
@@ -759,7 +760,7 @@ void RepeatList::unwind() {
         (*rs)->add_measure((*repeat_list_element_it)->measure);
         ++repeat_list_element_it;
 
-        while (repeat_list_element_it != section_it->cend()) {
+        while (repeat_list_element_it != section_it->end()) {
             if (rs) {
                 (*rs)->add_measures((*repeat_list_element_it)->measure);
             }
@@ -795,7 +796,7 @@ void RepeatList::unwind() {
 
                         RepeatListElementList::const_iterator after_volta_end_it = repeat_list_element_it + 1;
                         const bool volta_ended_by_section_end =
-                            (after_volta_end_it == section_it->cend()) ||
+                            (after_volta_end_it == section_it->end()) ||
                             ((*after_volta_end_it)->repeat_list_element_type == RepeatListElementType::SECTION_BREAK);
                         if (!volta_ended_by_section_end || (last_skipped_measure == nullptr)) {
                             last_skipped_measure = (*repeat_list_element_it)->measure;
@@ -866,13 +867,13 @@ void RepeatList::unwind() {
                             // Processing it now
                             jumps_taken_.insert(jump_occurrence);
                             // Find the jump targets
-                            loia::Pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> jump_to =
+                            loia::Pair<loia::Vec<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> jump_to =
                                 find_marker(jump_occurrence.first->jump_to(), section_it, repeat_list_element_it);
                             play_until = find_marker(jump_occurrence.first->play_until(), section_it, repeat_list_element_it);
                             continue_at = find_marker(jump_occurrence.first->continue_at(), section_it, repeat_list_element_it);
 
                             // Execute
-                            if (jump_to.first != rl_elements_.cend()) {
+                            if (jump_to.first != rl_elements_.end()) {
                                 finish_segment();
 
                                 active_jump = jump_occurrence.first;
@@ -883,8 +884,8 @@ void RepeatList::unwind() {
                                 force_final_repeat = !(active_jump->play_repeats());
 
                                 // Re-evaluate our repeat count for end repeat measures
-                                if (play_until.first != rl_elements_.cend()) { // Only required if we have an end target
-                                    for (auto rle_it = repeat_list_element_it + 1; rle_it != section_it->cend(); ++rle_it) {
+                                if (play_until.first != rl_elements_.end()) { // Only required if we have an end target
+                                    for (auto rle_it = repeat_list_element_it + 1; rle_it != section_it->end(); ++rle_it) {
                                         if (((*rle_it)->repeat_list_element_type == RepeatListElementType::REPEAT_END) &&
                                             ((*rle_it)->get_repeat_count() !=
                                              0)) { // We've been played before - see test::repeat22 for why only then
@@ -910,7 +911,7 @@ void RepeatList::unwind() {
                                         ++find_repeat_it; // Start volta analysis past this start repeat
                                         Volta const *volta_reference = nullptr;
                                         int processed_repeat_count = 1;
-                                        while ((find_repeat_it != section_it->cend()) &&
+                                        while ((find_repeat_it != section_it->end()) &&
                                                ((*find_repeat_it)->repeat_list_element_type != RepeatListElementType::REPEAT_START) &&
                                                (processed_repeat_count < start_repeat_reference->get_repeat_count())) {
                                             if ((*find_repeat_it)->repeat_list_element_type == RepeatListElementType::VOLTA_START) {
@@ -953,10 +954,10 @@ void RepeatList::unwind() {
                          ((active_volta != nullptr) && (playback_count == active_volta->last_ending())))) {
                         // Found final playThrough of this Marker
                         finish_segment();
-                        play_until.first = rl_elements_.cend(); // Clear this reference - processed
+                        play_until.first = rl_elements_.end(); // Clear this reference - processed
                         force_final_repeat = false;
 
-                        if (continue_at.first != rl_elements_.cend()) {
+                        if (continue_at.first != rl_elements_.end()) {
                             perform_jump(continue_at.first, continue_at.second, true, &playback_count, &active_volta,
                                          &start_repeat_reference);
                             section_it = continue_at.first;
@@ -972,9 +973,9 @@ void RepeatList::unwind() {
                             rs = loia::make_box<RepeatSegment>(playback_count);
                             (*rs)->add_measure((*repeat_list_element_it)->measure);
 
-                            continue_at.first = rl_elements_.cend(); // Clear this reference - processed
+                            continue_at.first = rl_elements_.end(); // Clear this reference - processed
                         } else { // Nowhere to go to, break out of this section loop and onto the next section
-                            repeat_list_element_it = section_it->cend();
+                            repeat_list_element_it = section_it->end();
                             continue;
                         }
                     }
@@ -987,7 +988,7 @@ void RepeatList::unwind() {
         if (!this->empty()) {
             // Inform the last RepeatSegment that the Section Break pause property should be honored now
             auto *last_segment = this->back();
-            repeat_list_element_it = section_it->cend() - 1;
+            repeat_list_element_it = section_it->end() - 1;
             assert((*repeat_list_element_it)->repeat_list_element_type == RepeatListElementType::SECTION_BREAK);
 
             LayoutBreak const *const layout_break = to_measure_base((*repeat_list_element_it)->element)->section_break_element();

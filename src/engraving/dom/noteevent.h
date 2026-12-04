@@ -23,7 +23,7 @@
 #ifndef MU_ENGRAVING_NOTEEVENT_H
 #define MU_ENGRAVING_NOTEEVENT_H
 
-#include <vector>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 //---------------------------------------------------------
@@ -69,7 +69,7 @@ struct NoteEvent {
 
     void set_slide(bool slide) { slide_ = slide; }
 
-    bool operator==(const NoteEvent &) const;
+    bool operator==(const NoteEvent &) const noexcept;
 
 private:
     int pitch_ = 0;                                                                        // relative pitch to note pitch
@@ -85,7 +85,7 @@ private:
 //   NoteEventList
 //---------------------------------------------------------
 
-struct NoteEventList : std::vector<NoteEvent> {
+struct NoteEventList : loia::Vec<NoteEvent> {
 public:
     NoteEventList();
 

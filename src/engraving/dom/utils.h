@@ -93,9 +93,9 @@ extern double y_staff_difference(const System *system1, const System *system2, s
 extern bool allow_remove_when_removing_staves(EngravingItem *item, staff_idx_t start_staff, staff_idx_t end_staff = 0);
 extern bool move_down_when_adding_staves(EngravingItem *item, staff_idx_t start_staff, staff_idx_t end_staff = 0);
 
-extern void collect_chords_and_rest(Segment *segment, staff_idx_t staff_idx, std::vector<Chord *> &chords, std::vector<Rest *> &rests);
-extern void collect_chords_overlapping_rests(Segment *segment, staff_idx_t staff_idx, std::vector<Chord *> &chords);
-extern std::vector<EngravingItem *> collect_system_objects(const Score *score, const std::vector<Staff *> &staves = {});
+extern void collect_chords_and_rest(Segment *segment, staff_idx_t staff_idx, loia::Vec<Chord *> &chords, loia::Vec<Rest *> &rests);
+extern void collect_chords_overlapping_rests(Segment *segment, staff_idx_t staff_idx, loia::Vec<Chord *> &chords);
+extern loia::Vec<EngravingItem *> collect_system_objects(const Score *score, const loia::Vec<Staff *> &staves = {});
 extern loia::HashSet<EngravingItem *> collect_elements_anchored_to_chord_rest(const ChordRest *cr);
 extern loia::HashSet<EngravingItem *> collect_elements_anchored_to_note(const Note *cr, bool include_forward_ties_spanners,
                                                                         bool include_backward_ties_spanners);
@@ -115,8 +115,8 @@ extern String bend_amount_to_string(int fulls, int quarts, bool use_fractions = 
 
 extern InstrumentTrackId make_instrument_track_id(const EngravingItem *item);
 
-extern std::vector<Measure *> find_following_repeat_measures(const Measure *measure, bool use_mm_rests = true);
-extern std::vector<Measure *> find_previous_repeat_measures(const Measure *measure);
+extern loia::Vec<Measure *> find_following_repeat_measures(const Measure *measure, bool use_mm_rests = true);
+extern loia::Vec<Measure *> find_previous_repeat_measures(const Measure *measure);
 extern bool repeat_has_partial_lyric_line(const Measure *end_repeat_measure);
 extern bool segments_are_adjacent(const Segment *first_seg, const Segment *second_seg);
 extern bool segments_are_in_different_repeat_segments(const Segment *first_seg, const Segment *second_seg);

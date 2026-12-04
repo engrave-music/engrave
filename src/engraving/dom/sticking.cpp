@@ -33,10 +33,8 @@ namespace mu::engraving {
 //   stickingStyle
 //---------------------------------------------------------
 
-static const ElementStyle sticking_style{
-    {Sid::STICKING_PLACEMENT, Pid::PLACEMENT},
-    {Sid::STICKING_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle sticking_style = ElementStyle::of(StyledProperty{Sid::STICKING_PLACEMENT, Pid::PLACEMENT},
+                                                            StyledProperty{Sid::STICKING_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 //---------------------------------------------------------
 //   Sticking

@@ -24,11 +24,11 @@
 #include <cassert>
 #include <cstddef>
 #include <initializer_list>
-#include <vector>
 
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct EngravingObject;
@@ -142,7 +142,7 @@ struct SmallLinkList {
 
 private:
     loia::Array<EngravingObject *, inline_capacity> inline_{};
-    std::vector<EngravingObject *> overflow_;
+    loia::Vec<EngravingObject *> overflow_;
     std::size_t size_ = 0;
 };
 } // namespace mu::engraving

@@ -22,11 +22,11 @@
 #pragma once
 
 #include <cstdint>
-#include <vector>
 
 #include <loia/algo.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/vec.h>
 
 #include "global/logstream.h"
 
@@ -62,9 +62,9 @@ private:
     uint64_t id_ = 0;
 };
 
-using IDList = std::vector<ID>;
+using IDList = loia::Vec<ID>;
 
-inline bool contains_id(const IDList &list, const ID &id) { return loia::find(list.cbegin(), list.cend(), id) != list.cend(); }
+inline bool contains_id(const IDList &list, const ID &id) { return loia::find(list.begin(), list.end(), id) != list.end(); }
 } // namespace muse
 
 inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const muse::ID &v) {

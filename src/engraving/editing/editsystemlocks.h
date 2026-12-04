@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include <vector>
-
 namespace mu::engraving {
 struct Measure;
 struct MeasureBase;

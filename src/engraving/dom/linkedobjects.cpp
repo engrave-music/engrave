@@ -31,7 +31,9 @@ using namespace mu::engraving;
 
 bool LinkedObjects::contains(const EngravingObject *o) const { return std::find(this->begin(), this->end(), o) != this->end(); }
 
-void LinkedObjects::remove(const EngravingObject *o) { std::erase(*this, o); }
+void LinkedObjects::remove(const EngravingObject *o) {
+    this->erase_if([o](const EngravingObject *item) noexcept { return item == o; });
+}
 
 //---------------------------------------------------------
 //   mainElement

@@ -22,7 +22,7 @@
 #ifndef IMPORTMIDI_TUPLET_FILTER_H
 #define IMPORTMIDI_TUPLET_FILTER_H
 
-#include <vector>
+#include <loia/vec.h>
 
 #include "importmidi_timeline.h"
 
@@ -33,7 +33,7 @@ struct ReducedFraction;
 namespace MidiTuplet {
 struct TupletInfo;
 
-void filter_tuplets(std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant);
+void filter_tuplets(loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant);
 } // namespace MidiTuplet
 } // namespace mu::iex::midi
 

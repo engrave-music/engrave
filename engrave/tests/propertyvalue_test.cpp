@@ -55,13 +55,13 @@ TEST(PropertyValue, ConversionsAndEquality) {
 }
 
 TEST(PropertyValue, IndependentCopiesAndAssignment) {
-    PropertyValue a(std::vector<int>{1, 2, 3});
+    PropertyValue a(loia::Vec<int>::of(1, 2, 3));
     auto b = a;
-    auto values = b.value<std::vector<int>>();
+    auto values = b.value<loia::Vec<int>>();
     values[0] = 9;
     b = values;
-    EXPECT_EQ(a.value<std::vector<int>>()[0], 1);
-    EXPECT_EQ(b.value<std::vector<int>>()[0], 9);
+    EXPECT_EQ(a.value<loia::Vec<int>>()[0], 1);
+    EXPECT_EQ(b.value<loia::Vec<int>>()[0], 9);
     PainterPath path;
     path.move_to(1, 2);
     path.line_to(3, 4);
@@ -431,7 +431,7 @@ std::string utf16_bytes(std::u16string_view units, bool little_endian, bool bom 
 
 loia::StrView view_of(const std::string &bytes) { return {bytes.data(), bytes.size()}; }
 
-std::vector<std::string> texts_of(const std::vector<TextFragment> &fragments) {
+std::vector<std::string> texts_of(const loia::Vec<TextFragment> &fragments) {
     std::vector<std::string> texts;
     for (const TextFragment &fragment : fragments) texts.push_back(fragment.text.to_std_string());
     return texts;
@@ -669,10 +669,10 @@ TEST(Utf8Text, MusicXmlTextHelpersScanMultibyteNeighbors) {
 }
 
 TEST(Utf8Text, MusicXmlFragmentSplitCountsScalars) {
-    const std::vector<TextFragment> in{TextFragment("\U0001D11E日本 "), TextFragment("("), TextFragment("\uECA5 = 120"), TextFragment(")"),
-                                       TextFragment(" très")};
+    const auto in = loia::Vec<TextFragment>::of(TextFragment("\U0001D11E日本 "), TextFragment("("), TextFragment("\uECA5 = 120"),
+                                                TextFragment(")"), TextFragment(" très"));
     using Texts = std::vector<std::string>;
-    std::vector<TextFragment> left, mid, right;
+    loia::Vec<TextFragment> left, mid, right;
 
     ASSERT_TRUE(mx::MScoreTextToMusicXml::split(in, 4, 9, left, mid, right));
     EXPECT_EQ(texts_of(left), (Texts{"\U0001D11E日本 "}));

@@ -104,9 +104,9 @@ TEST_F(EngravingPartsTests, voicesExcerpt) {
     //
     // create first part
     //
-    std::vector<Part *> parts;
+    loia::Vec<Part *> parts;
 
-    parts.push_back(master_score->parts().at(0));
+    parts.push_back(master_score->parts()[0]);
     Score *nscore = master_score->create_score();
     ASSERT_TRUE(nscore);
 
@@ -125,7 +125,7 @@ TEST_F(EngravingPartsTests, voicesExcerpt) {
     // create second part
     //
     parts.clear();
-    parts.push_back(master_score->parts().at(1));
+    parts.push_back(master_score->parts()[1]);
     nscore = master_score->create_score();
     ASSERT_TRUE(nscore);
 
@@ -144,7 +144,7 @@ TEST_F(EngravingPartsTests, voicesExcerpt) {
     // create second part
     //
     parts.clear();
-    parts.push_back(master_score->parts().at(1));
+    parts.push_back(master_score->parts()[1]);
     nscore = master_score->create_score();
     ASSERT_TRUE(nscore);
 

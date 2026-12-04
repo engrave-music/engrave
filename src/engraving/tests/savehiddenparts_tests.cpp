@@ -158,7 +158,7 @@ TEST_F(EngravingSaveHiddenPartsTests, SavingDoesNotChangeOrRelayoutTheScore) {
     std::unique_ptr<MasterScore> score = create_score_with_hidden_instrument(5);
     ASSERT_EQ(mm_rests(score.get()), (std::vector<std::pair<int, int>>{{2, 8}}));
 
-    const std::vector<System *> systems_before = score->systems();
+    const loia::Vec<System *> systems_before = score->systems();
     const Measure *mm_rest_before = score->cr_measure(1)->mm_rest();
     const auto source_revision_before = score->source_revision();
 

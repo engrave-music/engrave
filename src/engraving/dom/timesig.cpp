@@ -40,9 +40,7 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-static const ElementStyle ts_style{
-    {Sid::TIME_SIG_NORMAL_SCALE, Pid::SCALE},
-};
+static const ElementStyle ts_style = ElementStyle::of(StyledProperty{Sid::TIME_SIG_NORMAL_SCALE, Pid::SCALE});
 
 //    Constructs an invalid time signature element.
 //    After construction first call setTrack() then

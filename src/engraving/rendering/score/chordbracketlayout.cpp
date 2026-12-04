@@ -23,7 +23,6 @@
 #include "chordbracketlayout.h"
 
 #include <algorithm>
-#include <vector>
 
 #include "chordlayout.h"
 #include "dom/chord.h"

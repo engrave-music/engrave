@@ -24,6 +24,7 @@
 
 #include <loia/array.h>
 #include <loia/small_vec.h>
+#include <loia/vec.h>
 
 #include "dom/mmrest.h"
 #include "dom/rest.h"
@@ -34,8 +35,8 @@ struct MMRest;
 } // namespace mu::engraving
 
 namespace mu::engraving::rendering::score {
-using RestGroup = std::vector<Rest *>;
-using RestGroups = std::vector<RestGroup>;
+using RestGroup = loia::Vec<Rest *>;
+using RestGroups = loia::Vec<RestGroup>;
 using InterruptionPoints = loia::Array<loia::SmallVec<Fraction, 8>, ::mu::engraving::voices>;
 
 struct RestLayout {
@@ -43,8 +44,8 @@ struct RestLayout {
     static void fill_shape(const Rest *item, Rest::LayoutData *ldata, const LayoutConfiguration &conf);
 
     static void resolve_vertical_rest_conflicts(LayoutContext &ctx, Segment *segment, staff_idx_t staff_idx);
-    static void resolve_rest_vs_chord(std::vector<Rest *> &rests, std::vector<Chord *> &chords, const Staff *staff, Segment *segment);
-    static void resolve_rest_vs_rest(std::vector<Rest *> &rests, const Staff *staff, Segment *segment, LayoutContext &ctx,
+    static void resolve_rest_vs_chord(loia::Vec<Rest *> &rests, loia::Vec<Chord *> &chords, const Staff *staff, Segment *segment);
+    static void resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *staff, Segment *segment, LayoutContext &ctx,
                                      bool consider_beams = false);
 
     static void align_rests(const System *system, LayoutContext &ctx);

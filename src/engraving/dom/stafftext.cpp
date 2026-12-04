@@ -31,10 +31,8 @@
 
 using namespace mu::engraving;
 
-static const ElementStyle staff_style{
-    {Sid::STAFF_TEXT_PLACEMENT, Pid::PLACEMENT},
-    {Sid::STAFF_TEXT_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle staff_style = ElementStyle::of(StyledProperty{Sid::STAFF_TEXT_PLACEMENT, Pid::PLACEMENT},
+                                                         StyledProperty{Sid::STAFF_TEXT_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 StaffText::StaffText(DummyParentOr<Segment> parent, TextStyleType tid)
     : StaffTextBase(ElementType::STAFF_TEXT, parent, tid, ElementFlag::ON_STAFF) {

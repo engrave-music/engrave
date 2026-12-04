@@ -21,8 +21,6 @@
  */
 #pragma once
 
-#include <vector>
-
 #include <loia/box.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -58,7 +56,7 @@ struct ZipReader {
     void close();
     bool has_error() const;
 
-    std::vector<FileInfo> file_info_list() const;
+    loia::Vec<FileInfo> file_info_list() const;
     bool file_exists(loia::StrView file_name) const;
     loia::Vec<loia::u8> file_data(loia::StrView file_name) const;
 

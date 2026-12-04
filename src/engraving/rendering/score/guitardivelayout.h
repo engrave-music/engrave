@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/vec.h>
+
 #include "layoutcontext.h"
 
 namespace mu::engraving {
@@ -34,7 +36,7 @@ namespace mu::engraving::rendering::score {
 struct GuitarDiveLayout {
     friend struct GuitarBendLayout;
 
-    static void update_dive_sequences(const std::vector<mu::engraving::GuitarBend *> &bends, const LayoutContext &ctx);
+    static void update_dive_sequences(const loia::Vec<mu::engraving::GuitarBend *> &bends, const LayoutContext &ctx);
     static void layout_dive_tab_staff(GuitarBendSegment *item, LayoutContext &);
 
 private:

@@ -21,6 +21,8 @@
  */
 #include "tupletlayout.h"
 
+#include <loia/vec.h>
+
 #include "autoplace.h"
 #include "dom/chord.h"
 #include "dom/chordrest.h"
@@ -96,9 +98,9 @@ void TupletLayout::layout(Tuplet *item, LayoutContext &ctx) {
 }
 
 void TupletLayout::layout_tuplet_and_nested_tuplets(Tuplet *t, LayoutContext &ctx) {
-    const std::vector<DurationElement *> elements = t->elements();
-    for (auto rev_iter = elements.rbegin(); rev_iter != elements.rend(); ++rev_iter) {
-        DurationElement *d = *rev_iter;
+    const loia::Vec<DurationElement *> elements = t->elements();
+    for (loia::usize i = elements.size(); i-- > 0;) {
+        DurationElement *d = elements[i];
         if (d == t) {
             continue;
         }
@@ -399,7 +401,7 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
         if (n >= 3) {
             d = (item->p2().y() - item->p1().y()) / (item->p2().x() - item->p1().x());
             for (size_t i = 1; i < (n - 1); ++i) {
-                const EngravingItem *e = item->elements().at(i);
+                const EngravingItem *e = item->elements()[i];
                 if (e->is_chord()) {
                     const Chord *chord = to_chord(e);
                     const Stem *stem = chord->stem();
@@ -651,7 +653,7 @@ bool TupletLayout::place_number_on_rhythmic_center(Tuplet *item, const ChordRest
 bool TupletLayout::is_symmetric(Tuplet *item, const ChordRest *cr1, const ChordRest *cr2) {
     Fraction end_tick = cr2->end_tick();
 
-    std::vector<Segment *> tuplet_segments;
+    loia::Vec<Segment *> tuplet_segments;
     tuplet_segments.reserve(item->elements().size());
 
     for (Segment *segment = cr1->segment(); segment && segment->tick() < end_tick; segment = segment->rendered_next_active()) {

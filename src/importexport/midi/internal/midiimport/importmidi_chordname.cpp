@@ -21,11 +21,10 @@
  */
 #include "importmidi_chordname.h"
 
-#include <vector>
-
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/str_view.h>
+#include <loia/vec.h>
 
 #include "../midishared/midifile.h"
 #include "engraving/dom/dummyparent.h"
@@ -151,7 +150,7 @@ muse::String read_chord_name(const MidiEvent &e) {
     return chord_name;
 }
 
-muse::String find_chord_name(const std::vector<MidiNote> &notes, const loia::BTreeMultiMap<ReducedFraction, muse::String> &chord_names) {
+muse::String find_chord_name(const loia::Vec<MidiNote> &notes, const loia::BTreeMultiMap<ReducedFraction, muse::String> &chord_names) {
     for (const MidiNote &note : notes) {
         const auto range = chord_names.equal_range(note.orig_on_time);
         if (range.second == range.first) {
@@ -188,7 +187,7 @@ void find_chord_names(const loia::BTreeMultiMap<int, MTrack> &tracks) {
 
 // all notes should be already placed to the score
 
-void set_chord_names(std::vector<MTrack> &tracks) {
+void set_chord_names(loia::Vec<MTrack> &tracks) {
     const auto &data = *midi_import_operations.data();
     if (data.chord_names.empty() || !data.track_opers.show_chord_names.value()) {
         return;

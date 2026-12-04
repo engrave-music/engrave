@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/array.h>
+#include <loia/vec.h>
 
 #include "../style/sid.h"
 #include "../types/types.h"
@@ -143,6 +144,10 @@ public:
               TablatureMinimStyle minim_style, bool on_lines, bool show_rests, bool stems_down, bool stem_through, bool upside_down,
               bool show_tab_fingering, bool use_numbers, bool show_back_tied);
 
+    StaffType(const StaffType &) = default;
+    StaffType &operator=(const StaffType &) = default;
+    StaffType(StaffType &&) noexcept = default;
+    StaffType &operator=(StaffType &&) noexcept = default;
     ~StaffType() = default;
 
     bool operator==(const StaffType &) const;
@@ -391,12 +396,12 @@ public:
     void style_changed();
 
     // static functions for font config files
-    static std::vector<String> tab_font_names(bool b_duration);
+    static loia::Vec<String> tab_font_names(bool b_duration);
     static bool tab_font_data(bool b_duration, size_t n_idx, double &p_size, double &p_y_off);
 
     static void init_staff_types(const Color &default_color);
 
-    static const std::vector<StaffType> &presets() { return presets_; }
+    static const loia::Vec<StaffType> &presets() { return presets_; }
 
 private:
 
@@ -495,8 +500,8 @@ private:
     // and the metrics of the fret font
 
     // the array of configured fonts
-    static std::vector<TablatureFretFont> fret_fonts_;
-    static std::vector<TablatureDurationFont> duration_fonts_;
-    static std::vector<StaffType> presets_;
+    static loia::Vec<TablatureFretFont> fret_fonts_;
+    static loia::Vec<TablatureDurationFont> duration_fonts_;
+    static loia::Vec<StaffType> presets_;
 };
 } // namespace mu::engraving

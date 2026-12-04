@@ -56,7 +56,7 @@ StringData::StringData(int num_frets, int num_strings, int strings[], bool use_f
     use_flats_ = use_flats;
 }
 
-StringData::StringData(int num_frets, std::vector<InstrString> &strings) {
+StringData::StringData(int num_frets, loia::Vec<InstrString> &strings) {
     frets_ = num_frets;
 
     string_table_.clear();
@@ -182,7 +182,7 @@ void StringData::fret_chords(Chord *chord) const {
         track_idx_t trk_from = (chord->track() / ::mu::engraving::voices) * ::mu::engraving::voices;
         track_idx_t trk_to = trk_from + ::mu::engraving::voices;
         for (trk = trk_from; trk < trk_to; ++trk) {
-            EngravingItem *ch = seg->elist().at(trk);
+            EngravingItem *ch = seg->elist()[trk];
             if (ch && ch->is_chord()) {
                 sort_chord_notes(sorted_notes, to_chord(ch), &count);
             }
@@ -202,7 +202,7 @@ void StringData::fret_chords(Chord *chord) const {
     }
 
     // we need to keep track of string allocation
-    std::vector<int> b_used(strings);
+    loia::Vec<int> b_used(strings);
 
     // determine used range of frets
     int min_fret = INT32_MAX;
@@ -396,7 +396,7 @@ bool StringData::convert_pitch(int pitch, int pitch_offset, int *string, int *fr
     pitch += pitch_offset;
 
     // if above max fret on highest string, fret on first string, but return failure
-    if (pitch > string_table_.at(strings - 1).pitch + frets_) {
+    if (pitch > string_table_[strings - 1].pitch + frets_) {
         *string = 0;
         *fret = 0;
         return false;
@@ -404,14 +404,14 @@ bool StringData::convert_pitch(int pitch, int pitch_offset, int *string, int *fr
 
     if (is_five_string_banjo()) {
         // special case: open banjo 5th string
-        if (pitch == string_table_.at(0).pitch) {
+        if (pitch == string_table_[0].pitch) {
             *string = 4;
             *fret = 0;
             return true;
         }
         // test remaining 4 strings from highest to lowest
         for (int i = 4; i > 0; i--) {
-            InstrString strg = string_table_.at(i);
+            InstrString strg = string_table_[i];
             if (pitch >= strg.pitch) {
                 *string = strings - i - 1;
                 *fret = pitch - strg.pitch;
@@ -423,7 +423,7 @@ bool StringData::convert_pitch(int pitch, int pitch_offset, int *string, int *fr
         // NOTE: this assumes there are always enough frets to fill
         // the interval between any fretted string and the next
         for (int i = strings - 1; i >= 0; i--) {
-            InstrString strg = string_table_.at(i);
+            InstrString strg = string_table_[i];
             if (pitch >= strg.pitch) {
                 *string = strings - i - 1;
                 int fret_correction =
@@ -453,7 +453,7 @@ int StringData::get_pitch(int string, int fret, int pitch_offset) const {
     if (string < 0 || string >= static_cast<int>(strings)) {
         return ::mu::engraving::invalid_pitch;
     }
-    InstrString strg = string_table_.at(strings - string - 1);
+    InstrString strg = string_table_[strings - string - 1];
     int pitch = strg.pitch - pitch_offset + (strg.open ? 0 : fret);
     if (strg.start_fret > 0 && fret >= strg.start_fret) {
         pitch -= strg.start_fret; // banjo 5th string adjustment
@@ -499,7 +499,7 @@ int StringData::fret(int pitch, int string, int pitch_offset) const {
 //    ties break toward lower string index.
 //---------------------------------------------------------
 
-bool StringData::try_resolve_string_conflict_with_out_of_range_fret(const Note *note, int num_strings, std::vector<int> &b_used,
+bool StringData::try_resolve_string_conflict_with_out_of_range_fret(const Note *note, int num_strings, loia::Vec<int> &b_used,
                                                                     int &n_new_string, int &n_new_fret) const {
     int best_string = -1;
     int best_distance = INT32_MAX;
@@ -509,7 +509,7 @@ bool StringData::try_resolve_string_conflict_with_out_of_range_fret(const Note *
         if (b_used[static_cast<size_t>(s)] >= 1) {
             continue;
         }
-        const int open_pitch = string_table_.at(string_table_.size() - s - 1).pitch;
+        const int open_pitch = string_table_[string_table_.size() - s - 1].pitch;
         const int raw_fret = note->pitch() + pitch_offset_at(note->staff(), note->tick(), s) - open_pitch; // not clamped to 0..frets_
         int distance;
         if (raw_fret < 0) {
@@ -619,7 +619,7 @@ void StringData::prefer_bass_string_for_negative_fret(const Chord *chord) const 
     if (bass_str <= 0) {
         return;
     }
-    const int open_low = string_table_.at(0).pitch;
+    const int open_low = string_table_[0].pitch;
 
     auto bass_taken = [&](const Note *except) {
         for (Note *o : chord->notes()) {

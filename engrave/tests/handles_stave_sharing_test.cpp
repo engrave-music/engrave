@@ -990,17 +990,13 @@ static void expect_stave_sharing_after_meter_rewrite(mu::engraving::Fraction met
     auto document = open_text(xml);
     ASSERT_TRUE(document);
 
-    const AuthoredStaveSharingStates master_states{
-        {Fraction(0, 1), {SharedTrackMap{{{8, 0}, {12, 1}}}, false}},
-        {Fraction(1, 1), {{}, true}},
-        {Fraction(5, 4), {SharedTrackMap{{{8, 1}, {12, 0}}}, false}},
-    };
-    const AuthoredStaveSharingStates excerpt_states{
-        {Fraction(0, 1), {SharedTrackMap{{{8, 4}, {12, 5}}}, false}},
-        {Fraction(3, 4), {{}, true}},
-        {Fraction(1, 1), {SharedTrackMap{{{8, 5}, {12, 4}}}, false}},
-        {Fraction(5, 4), {{}, true}},
-    };
+    using AuthoredEntry = loia::Pair<Fraction, AuthoredStaveSharingState>;
+    const auto master_states = AuthoredStaveSharingStates::of(AuthoredEntry{Fraction(0, 1), {SharedTrackMap{{{8, 0}, {12, 1}}}, false}},
+                                                              AuthoredEntry{Fraction(1, 1), {{}, true}},
+                                                              AuthoredEntry{Fraction(5, 4), {SharedTrackMap{{{8, 1}, {12, 0}}}, false}});
+    const auto excerpt_states = AuthoredStaveSharingStates::of(
+        AuthoredEntry{Fraction(0, 1), {SharedTrackMap{{{8, 4}, {12, 5}}}, false}}, AuthoredEntry{Fraction(3, 4), {{}, true}},
+        AuthoredEntry{Fraction(1, 1), {SharedTrackMap{{{8, 5}, {12, 4}}}, false}}, AuthoredEntry{Fraction(5, 4), {{}, true}});
     auto &master = master_of(**document);
     ASSERT_EQ(master.excerpts().size(), 1u);
     auto *excerpt_score = master.excerpts().front()->excerpt_score();
@@ -1057,25 +1053,27 @@ static void expect_stave_sharing_after_meter_rewrite(mu::engraving::Fraction met
 }
 
 TEST(StaveSharingOutput, UnpaddedMeterRewritePreservesAuthoredStateTicks) {
-    using mu::engraving::SharedTrackMap;
+    using namespace mu::engraving;
+    using AuthoredEntry = loia::Pair<Fraction, AuthoredStaveSharingState>;
     expect_stave_sharing_after_meter_rewrite(
         {2, 4}, false, {{1, 2}, {1, 2}, {1, 2}, {1, 2}}, {2, 1},
-        {{{0, 1}, {SharedTrackMap{{{8, 0}, {12, 1}}}, false}}, {{1, 1}, {{}, true}}, {{5, 4}, {SharedTrackMap{{{8, 1}, {12, 0}}}, false}}},
-        {{{0, 1}, {SharedTrackMap{{{8, 4}, {12, 5}}}, false}},
-         {{3, 4}, {{}, true}},
-         {{1, 1}, {SharedTrackMap{{{8, 5}, {12, 4}}}, false}},
-         {{5, 4}, {{}, true}}});
+        AuthoredStaveSharingStates::of(AuthoredEntry{{0, 1}, {SharedTrackMap{{{8, 0}, {12, 1}}}, false}}, AuthoredEntry{{1, 1}, {{}, true}},
+                                       AuthoredEntry{{5, 4}, {SharedTrackMap{{{8, 1}, {12, 0}}}, false}}),
+        AuthoredStaveSharingStates::of(AuthoredEntry{{0, 1}, {SharedTrackMap{{{8, 4}, {12, 5}}}, false}}, AuthoredEntry{{3, 4}, {{}, true}},
+                                       AuthoredEntry{{1, 1}, {SharedTrackMap{{{8, 5}, {12, 4}}}, false}},
+                                       AuthoredEntry{{5, 4}, {{}, true}}));
 }
 
 TEST(StaveSharingOutput, PaddedMeterRewriteShiftsAuthoredStateTicks) {
-    using mu::engraving::SharedTrackMap;
+    using namespace mu::engraving;
+    using AuthoredEntry = loia::Pair<Fraction, AuthoredStaveSharingState>;
     expect_stave_sharing_after_meter_rewrite(
         {3, 4}, true, {{3, 4}, {3, 4}, {1, 1}}, {5, 2},
-        {{{0, 1}, {SharedTrackMap{{{8, 0}, {12, 1}}}, false}}, {{3, 2}, {{}, true}}, {{7, 4}, {SharedTrackMap{{{8, 1}, {12, 0}}}, false}}},
-        {{{0, 1}, {SharedTrackMap{{{8, 4}, {12, 5}}}, false}},
-         {{3, 4}, {{}, true}},
-         {{3, 2}, {SharedTrackMap{{{8, 5}, {12, 4}}}, false}},
-         {{7, 4}, {{}, true}}});
+        AuthoredStaveSharingStates::of(AuthoredEntry{{0, 1}, {SharedTrackMap{{{8, 0}, {12, 1}}}, false}}, AuthoredEntry{{3, 2}, {{}, true}},
+                                       AuthoredEntry{{7, 4}, {SharedTrackMap{{{8, 1}, {12, 0}}}, false}}),
+        AuthoredStaveSharingStates::of(AuthoredEntry{{0, 1}, {SharedTrackMap{{{8, 4}, {12, 5}}}, false}}, AuthoredEntry{{3, 4}, {{}, true}},
+                                       AuthoredEntry{{3, 2}, {SharedTrackMap{{{8, 5}, {12, 4}}}, false}},
+                                       AuthoredEntry{{7, 4}, {{}, true}}));
 }
 
 TEST(StaveSharingOutput, StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAndSave) {
@@ -1126,7 +1124,7 @@ TEST(StaveSharingOutput, StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAn
     edit([](MasterScore &master) { master.cmd_remove_staff(0); }, inserted, original);
     edit(
         [](MasterScore &master) {
-            std::vector<staff_idx_t> order{1, 2, 0, 4, 3};
+            auto order = loia::Vec<staff_idx_t>::of(1, 2, 0, 4, 3);
             master.sort_staves(order);
         },
         original, SharedTrackMap{{{12, 4}, {16, 0}}});

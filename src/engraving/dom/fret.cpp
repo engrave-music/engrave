@@ -58,17 +58,12 @@ namespace mu::engraving {
 //    parent() is Segment or Box
 //
 
-static const ElementStyle fret_style{
-    {Sid::FRET_NUM_POS, Pid::FRET_NUM_POS},
-    {Sid::FRET_MAG, Pid::MAG},
-    {Sid::FRET_PLACEMENT, Pid::PLACEMENT},
-    {Sid::FRET_STRINGS, Pid::FRET_STRINGS},
-    {Sid::FRET_FRETS, Pid::FRET_FRETS},
-    {Sid::FRET_NUT, Pid::FRET_NUT},
-    {Sid::FRET_MIN_DISTANCE, Pid::MIN_DISTANCE},
-    {Sid::FRET_ORIENTATION, Pid::ORIENTATION},
-    {Sid::FRET_SHOW_FINGERINGS, Pid::FRET_SHOW_FINGERINGS},
-};
+static const ElementStyle fret_style =
+    ElementStyle::of(StyledProperty{Sid::FRET_NUM_POS, Pid::FRET_NUM_POS}, StyledProperty{Sid::FRET_MAG, Pid::MAG},
+                     StyledProperty{Sid::FRET_PLACEMENT, Pid::PLACEMENT}, StyledProperty{Sid::FRET_STRINGS, Pid::FRET_STRINGS},
+                     StyledProperty{Sid::FRET_FRETS, Pid::FRET_FRETS}, StyledProperty{Sid::FRET_NUT, Pid::FRET_NUT},
+                     StyledProperty{Sid::FRET_MIN_DISTANCE, Pid::MIN_DISTANCE}, StyledProperty{Sid::FRET_ORIENTATION, Pid::ORIENTATION},
+                     StyledProperty{Sid::FRET_SHOW_FINGERINGS, Pid::FRET_SHOW_FINGERINGS});
 
 struct HarmonyMapKey {
     HarmonyMapKey() {}
@@ -90,8 +85,8 @@ struct HarmonyMapKey {
     }
 };
 
-static loia::BTreeMap<HarmonyMapKey /*key*/, std::vector<DiagramInfo>> s_harmony_to_diagram_map;
-static loia::HashMap<String /*pattern*/, std::vector<String /*harmonyName*/>> s_diagram_pattern_to_harmonies_map;
+static loia::BTreeMap<HarmonyMapKey /*key*/, loia::Vec<DiagramInfo>> s_harmony_to_diagram_map;
+static loia::HashMap<String /*pattern*/, loia::Vec<String /*harmonyName*/>> s_diagram_pattern_to_harmonies_map;
 
 void FretDiagram::clear_harmony_caches() {
     s_harmony_to_diagram_map.clear();
@@ -147,7 +142,7 @@ static bool is_simpler_harmony_name(const String &a, const String &b) {
     return a < b;
 }
 
-static DiagramInfo resolve_diagram(const std::vector<DiagramInfo> &diagrams) {
+static DiagramInfo resolve_diagram(const loia::Vec<DiagramInfo> &diagrams) {
     DiagramInfo result = diagrams.front();
     for (size_t i = 1; i < diagrams.size(); ++i) {
         if (is_simpler_harmony_name(diagrams[i].harmony_name, result.harmony_name)) {
@@ -195,7 +190,7 @@ void FretDiagram::init_default_values() {
     user_mag_ = 1.0;
 
     show_fingering_ = false;
-    fingering_ = std::vector<int>(strings_, 0);
+    fingering_ = loia::Vec<int>::filled(strings_, 0);
 }
 
 FretDiagram::~FretDiagram() {
@@ -225,7 +220,7 @@ Segment *FretDiagram::segment() const {
 }
 
 void FretDiagram::update_diagram(const String &harmony_name) {
-    std::vector<DiagramInfo> available_diagrams = patterns_from_harmony(harmony_name);
+    loia::Vec<DiagramInfo> available_diagrams = patterns_from_harmony(harmony_name);
     if (available_diagrams.empty()) {
         return;
     }
@@ -444,7 +439,7 @@ void FretDiagram::remove_marker(int s) { markers_.erase(s); }
 
 void FretDiagram::remove_dot(int s, int f /*= 0*/) {
     if (f > 0) {
-        std::vector<FretItem::Dot> temp_dots;
+        loia::Vec<FretItem::Dot> temp_dots;
         for (auto const &d : dot(s)) {
             if (d.exists() && d.fret != f) {
                 temp_dots.push_back(FretItem::Dot(d));
@@ -499,9 +494,9 @@ String FretDiagram::pattern_from_diagram() const {
         }
 
         const auto it = dots_map.find(i);
-        std::vector<FretItem::Dot> dot_list;
+        loia::Vec<FretItem::Dot> dot_list;
         if (it != dots_map.end()) {
-            const std::vector<FretItem::Dot> &dots = it->second;
+            const loia::Vec<FretItem::Dot> &dots = it->second;
             for (const FretItem::Dot &dot : dots) {
                 if (!dot.is_part_of_slur_barre) { // Don't write dot if part of slur barré
                     dot_list.push_back(dot);
@@ -560,14 +555,14 @@ String FretDiagram::pattern_from_diagram() const {
     return pattern;
 }
 
-std::vector<String> FretDiagram::harmonies_from_pattern(const String &pattern) const {
+loia::Vec<String> FretDiagram::harmonies_from_pattern(const String &pattern) const {
     if (s_diagram_pattern_to_harmonies_map.empty()) {
         read_harmony_to_diagram_file(::mu::engraving::harmony_to_diagram_file_path);
     }
     return muse::value(s_diagram_pattern_to_harmonies_map, pattern);
 }
 
-std::vector<DiagramInfo> FretDiagram::patterns_from_harmony(const String &harmony_name) {
+loia::Vec<DiagramInfo> FretDiagram::patterns_from_harmony(const String &harmony_name) {
     if (s_harmony_to_diagram_map.empty()) {
         read_harmony_to_diagram_file(::mu::engraving::harmony_to_diagram_file_path);
     }
@@ -598,19 +593,19 @@ int FretDiagram::num_pos() const { return style().style_i(Sid::FRET_NUM_POS); }
 
 //    take fret value of zero to mean all dots
 
-std::vector<FretItem::Dot> FretDiagram::dot(int s, int f /*= 0*/) const {
+loia::Vec<FretItem::Dot> FretDiagram::dot(int s, int f /*= 0*/) const {
     if (dots_.find(s) != dots_.end()) {
         if (f != 0) {
             for (auto const &d : dots_.at(s)) {
                 if (d.fret == f) {
-                    return std::vector<FretItem::Dot>{FretItem::Dot(d)};
+                    return loia::Vec<FretItem::Dot>::of(FretItem::Dot(d));
                 }
             }
         } else {
             return dots_.at(s);
         }
     }
-    return std::vector<FretItem::Dot>{FretItem::Dot(0)};
+    return loia::Vec<FretItem::Dot>::of(FretItem::Dot(0));
 }
 
 FretItem::Marker FretDiagram::marker(int s) const {
@@ -682,7 +677,7 @@ void FretDiagram::add(EngravingItem *e) {
 
             String pattern = pattern_from_diagram();
             if (!pattern.empty()) {
-                std::vector<String> matched_harmonies = muse::value(s_diagram_pattern_to_harmonies_map, pattern);
+                loia::Vec<String> matched_harmonies = muse::value(s_diagram_pattern_to_harmonies_map, pattern);
                 if (!matched_harmonies.empty()) {
                     harmony_->set_harmony(matched_harmonies.front());
                 }
@@ -768,7 +763,7 @@ bool FretDiagram::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::FRET_OFFSET: set_fret_offset(v.to_int()); break;
         case Pid::ORIENTATION: orientation_ = v.value<Orientation>(); break;
         case Pid::FRET_SHOW_FINGERINGS: set_show_fingering(v.to_bool()); break;
-        case Pid::FRET_FINGERING: set_fingering(v.value<std::vector<int>>()); break;
+        case Pid::FRET_FINGERING: set_fingering(v.value<loia::Vec<int>>()); break;
         case Pid::EXCLUDE_VERTICAL_ALIGN: {
             set_exclude_vertical_align(v.to_bool());
             break;
@@ -784,7 +779,7 @@ PropertyValue FretDiagram::property_default(Pid pid) const {
     if (pid == Pid::FRET_OFFSET) {
         return PropertyValue(0);
     } else if (pid == Pid::FRET_FINGERING) {
-        return std::vector<int>(strings_, 0);
+        return loia::Vec<int>::filled(strings_, 0);
     }
 
     for (const StyledProperty &p : *styled_properties()) {
@@ -806,7 +801,7 @@ void FretDiagram::set_track(track_idx_t val) {
     }
 }
 
-void FretDiagram::set_fingering(std::vector<int> v) { fingering_ = std::move(v); }
+void FretDiagram::set_fingering(loia::Vec<int> v) { fingering_ = std::move(v); }
 
 FretDiagram *FretDiagram::make_from_harmony_or_fret_diagram(const EngravingItem *harmony_or_fret_diagram) {
     IF_ASSERT_FAILED(!harmony_or_fret_diagram || !harmony_or_fret_diagram->is_harmony() || !harmony_or_fret_diagram->is_fret_diagram()) {
@@ -877,7 +872,7 @@ bool FretDiagram::is_custom(const String &harmony_name_for_compare) const {
         key.bass_tpc = canonical_enharmonic_tpc(key.bass_tpc);
     }
 
-    std::vector<DiagramInfo> available_diagrams = muse::value(s_harmony_to_diagram_map, key);
+    loia::Vec<DiagramInfo> available_diagrams = muse::value(s_harmony_to_diagram_map, key);
     if (available_diagrams.empty()) {
         return true;
     }
@@ -936,8 +931,9 @@ Char FretItem::marker_to_char(FretMarkerType t) {
     }
 }
 
-const std::vector<FretItem::MarkerTypeNameItem> FretItem::marker_type_name_map = {
-    {FretMarkerType::CIRCLE, "circle"}, {FretMarkerType::CROSS, "cross"}, {FretMarkerType::NONE, "none"}};
+const loia::Vec<FretItem::MarkerTypeNameItem> FretItem::marker_type_name_map = loia::Vec<FretItem::MarkerTypeNameItem>::of(
+    FretItem::MarkerTypeNameItem{FretMarkerType::CIRCLE, "circle"}, FretItem::MarkerTypeNameItem{FretMarkerType::CROSS, "cross"},
+    FretItem::MarkerTypeNameItem{FretMarkerType::NONE, "none"});
 
 String FretItem::marker_type_to_name(FretMarkerType t) {
     for (auto i : FretItem::marker_type_name_map) {
@@ -960,12 +956,9 @@ FretMarkerType FretItem::name_to_marker_type(String n) {
     return FretMarkerType::NONE; // default
 }
 
-const std::vector<FretItem::DotTypeNameItem> FretItem::dot_type_name_map = {
-    {FretDotType::NORMAL, "normal"},
-    {FretDotType::CROSS, "cross"},
-    {FretDotType::SQUARE, "square"},
-    {FretDotType::TRIANGLE, "triangle"},
-};
+const loia::Vec<FretItem::DotTypeNameItem> FretItem::dot_type_name_map = loia::Vec<FretItem::DotTypeNameItem>::of(
+    FretItem::DotTypeNameItem{FretDotType::NORMAL, "normal"}, FretItem::DotTypeNameItem{FretDotType::CROSS, "cross"},
+    FretItem::DotTypeNameItem{FretDotType::SQUARE, "square"}, FretItem::DotTypeNameItem{FretDotType::TRIANGLE, "triangle"});
 
 String FretItem::dot_type_to_name(FretDotType t) {
     for (auto i : FretItem::dot_type_name_map) {

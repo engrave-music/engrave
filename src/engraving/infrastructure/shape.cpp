@@ -35,7 +35,7 @@ using namespace muse;
 using namespace muse::draw;
 using namespace mu::engraving;
 
-Shape::Shape(const std::vector<RectF> &rects, const EngravingItem *p) {
+Shape::Shape(const loia::Vec<RectF> &rects, const EngravingItem *p) {
     type_ = Type::COMPOSITE;
     elements_.reserve(rects.size());
     for (const RectF &rect : rects) {
@@ -193,7 +193,7 @@ loia::Optional<ShapeElement> Shape::get_first() const {
     if (elements_.empty()) {
         return loia::nullopt;
     }
-    return elements_.at(0);
+    return elements_[0];
 }
 
 //-------------------------------------------------------------------
@@ -481,7 +481,7 @@ void Shape::add(const Shape &s) {
     for (const ShapeElement &el : s.elements_) {
         if (el.item()) el.item()->mark_borrowed_in_layout();
     }
-    elements_.insert(elements_.end(), s.elements_.begin(), s.elements_.end());
+    elements_.append_range(s.elements_.as_span());
 }
 
 void Shape::add_translated(const Shape &other, const PointF &offset) {
@@ -524,8 +524,8 @@ void Shape::remove(const Shape &s) {
     }
 }
 
-std::vector<RectF> Shape::to_rects() const {
-    std::vector<RectF> rects;
+loia::Vec<RectF> Shape::to_rects() const {
+    loia::Vec<RectF> rects;
     rects.reserve(elements_.size());
 
     for (const RectF &shape_el : elements_) {

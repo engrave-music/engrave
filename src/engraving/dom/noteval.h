@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include "../types/types.h"
 #include "mscore.h"
 #include "pitchspelling.h"
@@ -45,7 +47,7 @@ struct NoteVal {
 
     NoteVal(int p) : pitch(p) {}
 
-    bool operator==(const NoteVal &v) const {
+    bool operator==(const NoteVal &v) const noexcept {
         return pitch == v.pitch && velocity_override == v.velocity_override && tpc1 == v.tpc1 && tpc2 == v.tpc2 && fret == v.fret &&
                string == v.string && head_group == v.head_group;
     }
@@ -55,5 +57,5 @@ struct NoteVal {
     bool is_rest() const { return pitch == -1; }
 };
 
-using NoteValList = std::vector<NoteVal>;
+using NoteValList = loia::Vec<NoteVal>;
 } // namespace mu::engraving

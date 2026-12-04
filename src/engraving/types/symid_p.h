@@ -3112,4 +3112,4 @@ enum class SymId {
 
     LAST_SYM
 };
-using SymIdList = std::vector<SymId>;
+using SymIdList = loia::Vec<SymId>;

@@ -35,29 +35,28 @@ constexpr Fraction two_dots_duration_multiplier(7, 4);
 
 static Fraction find_closest_displayable_duration(const Fraction &total_duration, const Fraction &target_duration,
                                                   int input_max_denominator, bool skip_first_best);
-static std::vector<Fraction> fill_durations_by_proportions(const Fraction &total_duration, const std::vector<Fraction> &proportions,
-                                                           int input_max_denominator, bool skip_first_best);
+static loia::Vec<Fraction> fill_durations_by_proportions(const Fraction &total_duration, const loia::Vec<Fraction> &proportions,
+                                                         int input_max_denominator, bool skip_first_best);
 static bool can_be_represented_as_dotted_note(const Fraction &duration, int input_max_denominator);
-static std::vector<Fraction> brute_force_split(const Fraction &total_duration, const std::vector<Fraction> &proportions,
-                                               int input_max_denominator);
-static std::vector<Fraction> brute_force_split_in_two(const Fraction &target, const std::vector<Fraction> &proportions,
-                                                      const std::vector<Fraction> &durations);
-static std::vector<Fraction> brute_force_split_in_three(const Fraction &target, const std::vector<Fraction> &durations);
+static loia::Vec<Fraction> brute_force_split(const Fraction &total_duration, const loia::Vec<Fraction> &proportions,
+                                             int input_max_denominator);
+static loia::Vec<Fraction> brute_force_split_in_two(const Fraction &target, const loia::Vec<Fraction> &proportions,
+                                                    const loia::Vec<Fraction> &durations);
+static loia::Vec<Fraction> brute_force_split_in_three(const Fraction &target, const loia::Vec<Fraction> &durations);
 
-static std::vector<Fraction> generate_durations(int input_max_denominator);
+static loia::Vec<Fraction> generate_durations(int input_max_denominator);
 
-std::vector<Fraction> BendChordDurationSplitter::find_valid_note_split(const Fraction &total_duration,
-                                                                       const std::vector<Fraction> &proportions,
-                                                                       int input_max_denominator) {
+loia::Vec<Fraction> BendChordDurationSplitter::find_valid_note_split(const Fraction &total_duration, const loia::Vec<Fraction> &proportions,
+                                                                     int input_max_denominator) {
     if (proportions.size() == 1) {
-        std::vector<Fraction> unchanged_durations;
+        loia::Vec<Fraction> unchanged_durations;
         unchanged_durations.push_back(total_duration);
         return unchanged_durations;
     }
 
     bool split_reached = false;
     bool skip_first_best = false;
-    std::vector<Fraction> durations;
+    loia::Vec<Fraction> durations;
 
     do {
         durations = fill_durations_by_proportions(total_duration, proportions, input_max_denominator, skip_first_best);
@@ -80,9 +79,9 @@ std::vector<Fraction> BendChordDurationSplitter::find_valid_note_split(const Fra
     return durations;
 }
 
-static std::vector<Fraction> fill_durations_by_proportions(const Fraction &total_duration, const std::vector<Fraction> &proportions,
-                                                           int input_max_denominator, bool skip_first_best) {
-    std::vector<Fraction> durations;
+static loia::Vec<Fraction> fill_durations_by_proportions(const Fraction &total_duration, const loia::Vec<Fraction> &proportions,
+                                                         int input_max_denominator, bool skip_first_best) {
+    loia::Vec<Fraction> durations;
 
     for (size_t i = 0; i < proportions.size() - 1; i++) {
         Fraction target_duration = total_duration * proportions[i];
@@ -94,8 +93,8 @@ static std::vector<Fraction> fill_durations_by_proportions(const Fraction &total
     return durations;
 }
 
-static std::vector<Fraction> brute_force_split(const Fraction &total_duration, const std::vector<Fraction> &proportions,
-                                               int input_max_denominator) {
+static loia::Vec<Fraction> brute_force_split(const Fraction &total_duration, const loia::Vec<Fraction> &proportions,
+                                             int input_max_denominator) {
     auto durations = generate_durations(input_max_denominator);
     loia::sort(durations.begin(), durations.end());
 
@@ -106,21 +105,21 @@ static std::vector<Fraction> brute_force_split(const Fraction &total_duration, c
     return brute_force_split_in_three(total_duration, durations);
 }
 
-static std::vector<Fraction> brute_force_split_in_two(const Fraction &target, const std::vector<Fraction> &proportions,
-                                                      const std::vector<Fraction> &durations) {
+static loia::Vec<Fraction> brute_force_split_in_two(const Fraction &target, const loia::Vec<Fraction> &proportions,
+                                                    const loia::Vec<Fraction> &durations) {
     if (proportions.front() < proportions.back()) {
         for (auto it1 = durations.begin(); it1 != durations.end(); ++it1) {
             for (auto it2 = it1; it2 != durations.end(); ++it2) {
                 if (*it1 + *it2 == target) {
-                    return {*it1, *it2};
+                    return loia::Vec<Fraction>::of(*it1, *it2);
                 }
             }
         }
     } else {
-        for (auto it1 = durations.rbegin(); it1 != durations.rend(); ++it1) {
-            for (auto it2 = it1; it2 != durations.rend(); ++it2) {
-                if (*it1 + *it2 == target) {
-                    return {*it1, *it2};
+        for (loia::usize i = durations.size(); i-- > 0;) {
+            for (loia::usize j = i + 1; j-- > 0;) {
+                if (durations[i] + durations[j] == target) {
+                    return loia::Vec<Fraction>::of(durations[i], durations[j]);
                 }
             }
         }
@@ -129,12 +128,12 @@ static std::vector<Fraction> brute_force_split_in_two(const Fraction &target, co
     return {};
 }
 
-static std::vector<Fraction> brute_force_split_in_three(const Fraction &target, const std::vector<Fraction> &durations) {
+static loia::Vec<Fraction> brute_force_split_in_three(const Fraction &target, const loia::Vec<Fraction> &durations) {
     for (auto it1 = durations.begin(); it1 != durations.end(); ++it1) {
         for (auto it2 = it1; it2 != durations.end(); ++it2) {
             for (auto it3 = it2; it3 != durations.end(); ++it3) {
                 if (*it1 + *it2 + *it3 == target) {
-                    return {*it1, *it2, *it3};
+                    return loia::Vec<Fraction>::of(*it1, *it2, *it3);
                 }
             }
         }
@@ -143,8 +142,8 @@ static std::vector<Fraction> brute_force_split_in_three(const Fraction &target, 
     return {};
 }
 
-static std::vector<Fraction> generate_durations(int input_max_denominator) {
-    std::vector<Fraction> durations;
+static loia::Vec<Fraction> generate_durations(int input_max_denominator) {
+    loia::Vec<Fraction> durations;
     for (int denom = 1; denom <= std::min(input_max_denominator, ::mu::iex::guitarpro::max_denominator_constant); denom *= 2) {
         durations.emplace_back(1, denom);
         durations.emplace_back(::mu::iex::guitarpro::one_dot_duration_multiplier * denom);

@@ -87,7 +87,7 @@ std::uint64_t score_working_bytes(const PlaybackScore &score) {
 muse::mpe::TrackEvents &PlaybackScore::track(const InstrumentTrackId &id) {
     auto it = std::lower_bound(tracks.begin(), tracks.end(), id, track_less);
     if (it == tracks.end() || it->first != id) {
-        it = tracks.emplace(it, loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents>{id, muse::mpe::TrackEvents{}});
+        it = tracks.insert(it, loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents>{id, muse::mpe::TrackEvents{}});
     }
     return it->second;
 }

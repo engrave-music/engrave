@@ -22,10 +22,9 @@
 
 #pragma once
 
-#include <vector>
-
 #include <loia/box.h>
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "../types/midicoreevent.h"
 #include "clef.h"
@@ -52,9 +51,9 @@ struct Synthesizer;
 struct NamedEventList {
     String name;
     String descr;
-    std::vector<MidiCoreEvent> events;
+    loia::Vec<MidiCoreEvent> events;
 
-    bool operator==(const NamedEventList &i) const { return i.name == name && i.events == events; }
+    bool operator==(const NamedEventList &i) const noexcept { return i.name == name && i.events == events; }
 };
 
 //---------------------------------------------------------
@@ -71,7 +70,7 @@ struct MidiArticulation {
 
     MidiArticulation(const String &n, const String &d, int v, int g) : name(n), descr(d), velocity(v), gate_time(g) {}
 
-    bool operator==(const MidiArticulation &i) const;
+    bool operator==(const MidiArticulation &i) const noexcept;
 };
 
 //---------------------------------------------------------
@@ -89,7 +88,7 @@ struct InstrChannel {
 
     enum class Prop : char { VOLUME, PAN, CHORUS, REVERB, NAME, PROGRAM, BANK, COLOR, SYNTI, CHANNEL, USER_BANK_CONTROL };
 
-    std::vector<MidiCoreEvent> &init_list() const;
+    loia::Vec<MidiCoreEvent> &init_list() const;
 
     String name() const { return name_; }
 
@@ -142,16 +141,16 @@ struct InstrChannel {
 
     bool is_harmony_channel() const { return name_ == String::from_utf8(InstrChannel::harmony_name); }
 
-    std::vector<NamedEventList> midi_actions;
-    std::vector<MidiArticulation> articulation;
+    loia::Vec<NamedEventList> midi_actions;
+    loia::Vec<MidiArticulation> articulation;
 
     InstrChannel();
 
     void update_init_list() const;
 
-    bool operator==(const InstrChannel &c) const { return (name_ == c.name_) && (channel_ == c.channel_); }
+    bool operator==(const InstrChannel &c) const noexcept { return (name_ == c.name_) && (channel_ == c.channel_); }
 
-    bool operator!=(const InstrChannel &c) const { return !(*this == c); }
+    bool operator!=(const InstrChannel &c) const noexcept { return !(*this == c); }
 
     void add_listener(ChannelListener *l);
     void remove_listener(ChannelListener *l);
@@ -193,7 +192,7 @@ private:
     bool user_bank_controller_ = false; // if the user has changed the bank controller as opposed to switchExpressive
     //bool _switchedToExpressive = false;   // if the patch has been automatically switched to an expr variant
 
-    mutable std::vector<MidiCoreEvent> init_;
+    mutable loia::Vec<MidiCoreEvent> init_;
     mutable bool must_update_init_ = true;
 };
 
@@ -224,13 +223,13 @@ struct PartChannelSettingsLink final : private ChannelListener {
     PartChannelSettingsLink() = default;
     PartChannelSettingsLink(InstrChannel *main, InstrChannel *bound, bool excerpt);
     PartChannelSettingsLink(const PartChannelSettingsLink &) = delete;
-    PartChannelSettingsLink(PartChannelSettingsLink &&);
+    PartChannelSettingsLink(PartChannelSettingsLink &&) noexcept;
     PartChannelSettingsLink &operator=(const PartChannelSettingsLink &) = delete;
-    PartChannelSettingsLink &operator=(PartChannelSettingsLink &&);
+    PartChannelSettingsLink &operator=(PartChannelSettingsLink &&) noexcept;
 
     InstrChannel *bound_channel() const { return bound_lifetime_.notifier() ? bound_ : nullptr; }
 
-    friend void swap(PartChannelSettingsLink &, PartChannelSettingsLink &);
+    friend void swap(PartChannelSettingsLink &, PartChannelSettingsLink &) noexcept;
 
 private:
 
@@ -344,15 +343,15 @@ struct Instrument {
     ClefTypeList clef_type(size_t staff_idx) const;
     void set_clef_type(size_t staff_idx, const ClefTypeList &c);
 
-    const std::vector<NamedEventList> &midi_actions() const { return midi_actions_; }
+    const loia::Vec<NamedEventList> &midi_actions() const { return midi_actions_; }
 
     void add_midi_action(const NamedEventList &l) { midi_actions_.push_back(l); }
 
-    const std::vector<MidiArticulation> &articulation() const { return articulation_; }
+    const loia::Vec<MidiArticulation> &articulation() const { return articulation_; }
 
     void add_midi_articulation(const MidiArticulation &a) { articulation_.push_back(a); }
 
-    const std::vector<InstrChannel *> &channel() const { return channel_; }
+    const loia::Vec<InstrChannel *> &channel() const { return channel_; }
 
     void append_channel(loia::Box<InstrChannel>);
 
@@ -360,9 +359,9 @@ struct Instrument {
 
     void clear_channels();
 
-    void set_midi_actions(const std::vector<NamedEventList> &l) { midi_actions_ = l; }
+    void set_midi_actions(const loia::Vec<NamedEventList> &l) { midi_actions_ = l; }
 
-    void set_articulation(const std::vector<MidiArticulation> &l) { articulation_ = l; }
+    void set_articulation(const loia::Vec<MidiArticulation> &l) { articulation_ = l; }
 
     const StringData *string_data() const { return &string_data_; }
 
@@ -447,10 +446,10 @@ private:
     loia::Optional<loia::Box<Drumset>> drumset_;
     StringData string_data_;
 
-    std::vector<NamedEventList> midi_actions_;
-    std::vector<MidiArticulation> articulation_;
-    std::vector<InstrChannel *> channel_; // at least one entry
-    std::vector<ClefTypeList> clef_type_;
+    loia::Vec<NamedEventList> midi_actions_;
+    loia::Vec<MidiArticulation> articulation_;
+    loia::Vec<InstrChannel *> channel_; // at least one entry
+    loia::Vec<ClefTypeList> clef_type_;
 
     bool single_note_dynamics_ = false;
 

@@ -121,12 +121,12 @@ static void record_written_chord(TrackList::WrittenChordMap *written_chords, con
     if (!span.first) {
         span.first = dst;
     } else {
-        const std::vector<Chord *> duplicate_graces = dst->grace_notes();
+        const loia::Vec<Chord *> duplicate_graces = dst->grace_notes();
         dst->remove_all_grace_notes();
         muse::delete_all(duplicate_graces);
         // Move the after-graces along as new fragments are written. Ties are
         // reconnected after the last fragment has been placed.
-        const std::vector<Chord *> graces = span.last->grace_notes();
+        const loia::Vec<Chord *> graces = span.last->grace_notes();
         for (Chord *grace : graces) {
             if (!grace->is_grace_after()) continue;
             span.last->remove(grace);
@@ -300,13 +300,13 @@ void TrackList::append(EngravingItem *e) {
                 }
             }
             if (element) {
-                std::vector<EngravingItem *>::push_back(element);
+                loia::Vec<EngravingItem *>::push_back(element);
             }
         }
     } else {
         EngravingItem *c = e->clone();
         c->move_to_dummy(); // the clone is unattached until it is written back into a segment
-        std::vector<EngravingItem *>::push_back(c);
+        loia::Vec<EngravingItem *>::push_back(c);
     }
 }
 
@@ -328,7 +328,7 @@ void TrackList::append_gap(const Fraction &du, Score *score) {
     } else {
         Rest *rest = Factory::create_rest(score->dummy());
         rest->set_ticks(du);
-        std::vector<EngravingItem *>::push_back(rest);
+        loia::Vec<EngravingItem *>::push_back(rest);
         duration_ += du;
     }
 }
@@ -427,7 +427,7 @@ void TrackList::read(const Segment *fs, const Segment *es) {
     //
     size_t n = size();
     for (size_t i = 0; i < n; ++i) {
-        EngravingItem *e = at(i);
+        EngravingItem *e = (*this)[i];
         if (!e->is_chord()) {
             continue;
         }
@@ -438,7 +438,7 @@ void TrackList::read(const Segment *fs, const Segment *es) {
                 continue;
             }
             for (size_t k = i + 1; k < n; ++k) {
-                EngravingItem *ee = at(k);
+                EngravingItem *ee = (*this)[k];
                 if (!ee->is_chord()) {
                     continue;
                 }
@@ -536,7 +536,7 @@ Tuplet *TrackList::write_tuplet(Tuplet *parent, Tuplet *tuplet, Measure *&measur
             }
             if (e->is_chord_rest()) {
                 Fraction dd = std::min(rest, duration) * ratio;
-                std::vector<TDuration> dl = to_duration_list(dd, false);
+                loia::Vec<TDuration> dl = to_duration_list(dd, false);
                 for (const TDuration &k : dl) {
                     Segment *segment = measure->undo_get_segment_r(SegmentType::CHORD_REST, measure->ticks() - rest);
                     Fraction gd = k.fraction() / ratio;
@@ -584,7 +584,7 @@ Tuplet *TrackList::write_tuplet(Tuplet *parent, Tuplet *tuplet, Measure *&measur
 //---------------------------------------------------------
 
 bool TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *written_chords) const {
-    if ((track_ % ::mu::engraving::voices) && size() == 1 && at(0)->is_rest()) { // don’t write rests in voice > 0
+    if ((track_ % ::mu::engraving::voices) && size() == 1 && (*this)[0]->is_rest()) { // don’t write rests in voice > 0
         return true;
     }
     Measure *measure = score->tick2measure(tick);
@@ -629,7 +629,7 @@ bool TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *writt
                     remains.set(0, 1);
                 } else if (e->is_chord_rest()) {
                     Fraction du = std::min(remains, duration);
-                    std::vector<TDuration> dl = to_duration_list(du, e->is_chord());
+                    loia::Vec<TDuration> dl = to_duration_list(du, e->is_chord());
                     if (dl.empty()) {
                         if (auto *master = score->master_score()) master->cmd_state().set_error(MsError::CORRUPTED_MEASURE);
                         return false;
@@ -868,7 +868,7 @@ bool ScoreRange::make_note_endpoint_ref(Note *note, NoteEndpointRef &out) {
 
 void ScoreRange::backup_note_spanners(const Fraction &stick, const Fraction &etick) {
     Score *score = first_->score();
-    const std::vector<staff_idx_t> unique_staves = score->unique_staves();
+    const loia::Vec<staff_idx_t> unique_staves = score->unique_staves();
     loia::HashSet<const EngravingObject *> seen;
     auto collect_from_chord = [&](const Chord *chord) {
         for (Note *note : chord->notes()) {
@@ -954,7 +954,7 @@ void ScoreRange::backup_note_spanners(const Fraction &stick, const Fraction &eti
     }
 
     loia::HashSet<Tie *> seen_ties;
-    std::vector<Tie *> ties_to_remove;
+    loia::Vec<Tie *> ties_to_remove;
     // Resolving the other endpoint can discover another excerpt-only grace.
     for (size_t i = 0; i < local_graces_.size(); ++i) {
         for (auto *note : local_graces_[i].source->notes()) {
@@ -994,8 +994,8 @@ void ScoreRange::restore_note_spanners(Score *score, const TrackList::WrittenCho
         return staff_score && valid_scores.contains(staff_score) && muse::contains(staff_score->staves(), staff) ? staff : nullptr;
     };
 
-    std::vector<Chord *> restored_graces(local_graces_.size());
-    std::vector<size_t> grace_order;
+    loia::Vec<Chord *> restored_graces(local_graces_.size());
+    loia::Vec<size_t> grace_order;
     for (size_t i = 0; i < local_graces_.size(); ++i) grace_order.push_back(i);
     std::ranges::stable_sort(grace_order, {}, [&](size_t i) { return local_graces_[i].grace->grace_index(); });
     for (size_t i : grace_order) {
@@ -1113,7 +1113,7 @@ void ScoreRange::read(Segment *first, Segment *last, bool read_spanner) {
     first_ = first;
     last_ = last;
     Score *score = first->score();
-    std::vector<track_idx_t> sl = score->unique_staves();
+    loia::Vec<track_idx_t> sl = score->unique_staves();
 
     track_idx_t start_track = 0;
     track_idx_t end_track = score->nstaves() * ::mu::engraving::voices;

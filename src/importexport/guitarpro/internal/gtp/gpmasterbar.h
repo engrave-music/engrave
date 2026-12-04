@@ -3,6 +3,7 @@
 
 #include <loia/box.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "gpbar.h"
 
@@ -77,9 +78,9 @@ struct GPMasterBar {
 
     KeySig key_sig() const { return key_sig_value; }
 
-    void set_fermatas(std::vector<Fermata> &&f) { fermatas_value.swap(f); }
+    void set_fermatas(loia::Vec<Fermata> &&f) { fermatas_value.swap(f); }
 
-    const std::vector<Fermata> &fermatas() const { return fermatas_value; }
+    const loia::Vec<Fermata> &fermatas() const { return fermatas_value; }
 
     void set_repeat(Repeat r) { repeat_value = r; }
 
@@ -97,35 +98,35 @@ struct GPMasterBar {
 
     bool free_time() const { return free_time_value; }
 
-    void set_alternative_ending(std::vector<int> &&r) { alternate_endings.swap(r); }
+    void set_alternative_ending(loia::Vec<int> &&r) { alternate_endings.swap(r); }
 
-    const std::vector<int> &alternate_ending() const { return alternate_endings; }
+    const loia::Vec<int> &alternate_ending() const { return alternate_endings; }
 
     void set_section(loia::Pair<muse::String, muse::String> &&s) { section_value.swap(s); }
 
     const loia::Pair<muse::String, muse::String> &section() const { return section_value; }
 
-    void set_directions(std::vector<Direction> &&d) { directions_value.swap(d); }
+    void set_directions(loia::Vec<Direction> &&d) { directions_value.swap(d); }
 
-    const std::vector<Direction> &directions() const { return directions_value; }
+    const loia::Vec<Direction> &directions() const { return directions_value; }
 
     void set_id(int id) { id_value = id; }
 
     int id() const { return id_value; } //debug helper
 
-    const std::vector<loia::Box<GPBar>> &bars() const { return bars_value; }
+    const loia::Vec<loia::Box<GPBar>> &bars() const { return bars_value; }
 
 private:
 
     int id_value{-1};
-    std::vector<loia::Box<GPBar>> bars_value;
-    std::vector<Fermata> fermatas_value;
-    std::vector<Direction> directions_value;
+    loia::Vec<loia::Box<GPBar>> bars_value;
+    loia::Vec<Fermata> fermatas_value;
+    loia::Vec<Direction> directions_value;
     TimeSig time_sig_value;
     KeySig key_sig_value;
     bool use_flats_value = false;
     Repeat repeat_value;
-    std::vector<int> alternate_endings;
+    loia::Vec<int> alternate_endings;
     TripletFeelType triplet_feel_value = TripletFeelType::NONE;
     BarlineType barline_type_value = BarlineType::NORMAL;
     bool free_time_value = false;

@@ -22,11 +22,11 @@
 #pragma once
 
 #include <stdexcept>
-#include <vector>
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "shape.h"
 
@@ -42,19 +42,19 @@ struct ShapeElement;
 namespace mu::engraving::rendering::score {
 struct LayoutContext;
 
-using AccidentalGroups = std::vector<std::vector<Accidental *>>;
+using AccidentalGroups = loia::Vec<loia::Vec<Accidental *>>;
 
 struct AccidentalsLayout {
-    static void layout_accidentals(const std::vector<Chord *> &chords, LayoutContext &ctx);
+    static void layout_accidentals(const loia::Vec<Chord *> &chords, LayoutContext &ctx);
 
 private:
     struct AccidentalsLayoutContext {
-        AccidentalsLayoutContext(std::vector<Accidental *> acc, std::vector<Chord *> ch);
+        AccidentalsLayoutContext(loia::Vec<Accidental *> acc, loia::Vec<Chord *> ch);
 
-        std::vector<Accidental *> all_accidentals;
-        std::vector<Chord *> chords;
+        loia::Vec<Accidental *> all_accidentals;
+        loia::Vec<Chord *> chords;
         AccidentalGroups accidental_sub_chords;
-        std::vector<Accidental *> stacked_accidentals;
+        loia::Vec<Accidental *> stacked_accidentals;
         Shape stacked_accidentals_shape;
         Shape chords_shape;
         size_t sub_chords_count_before_octave_merge = 1;
@@ -124,18 +124,13 @@ private:
     };
 
     struct AccidentalsVectorView {
-        explicit AccidentalsVectorView(std::vector<Accidental *> &vec) : begin_(vec.begin()), end_(vec.end()) {}
+        explicit AccidentalsVectorView(loia::Vec<Accidental *> &vec) : begin_(vec.begin()), end_(vec.end()) {}
 
-        using iterator = std::vector<Accidental *>::iterator;
-        using reverse_iterator = std::vector<Accidental *>::reverse_iterator;
+        using iterator = loia::Vec<Accidental *>::iterator;
 
         iterator begin() { return begin_; }
 
         iterator end() { return end_; }
-
-        reverse_iterator rbegin() { return reverse_iterator{end_}; }
-
-        reverse_iterator rend() { return reverse_iterator{begin_}; }
 
         bool empty() const { return begin_ == end_; }
 
@@ -173,14 +168,15 @@ private:
         template <typename Predicate>
         bool reverse_remove_if(Predicate &&pred) {
             auto original_begin = begin_;
-            auto dst = rbegin();
-            for (auto it = rbegin(); it != rend(); ++it) {
+            auto dst = end_;
+            for (auto it = end_; it != begin_;) {
+                --it;
                 if (!pred(*it)) {
+                    --dst;
                     if (dst != it) *dst = loia::move(*it);
-                    ++dst;
                 }
             }
-            begin_ = dst.base();
+            begin_ = dst;
             return begin_ != original_begin;
         }
 
@@ -189,9 +185,9 @@ private:
         iterator end_;
     };
 
-    static void collect_accidentals(const std::vector<Chord *> chords, std::vector<Accidental *> &all_accidentals,
-                                    std::vector<Accidental *> &redundant_accidentals, std::vector<Accidental *> &invisible_accidentals);
-    static bool accidental_is_redundant(const Accidental *acc, const std::vector<Accidental *> &all_accidentals);
+    static void collect_accidentals(const loia::Vec<Chord *> chords, loia::Vec<Accidental *> &all_accidentals,
+                                    loia::Vec<Accidental *> &redundant_accidentals, loia::Vec<Accidental *> &invisible_accidentals);
+    static bool accidental_is_redundant(const Accidental *acc, const loia::Vec<Accidental *> &all_accidentals);
 
     static void do_accidental_placement(AccidentalsLayoutContext &ctx);
 
@@ -203,33 +199,32 @@ private:
 
     static void create_chords_shape(AccidentalsLayoutContext &ctx);
 
-    static void layout_sub_chord(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
+    static void layout_sub_chord(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
     static void stack_accidental(Accidental *acc, AccidentalsLayoutContext &ctx);
 
-    static void compute_ordering(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
-    static AccidentalGroups split_into_priority_groups(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
+    static void compute_ordering(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
+    static AccidentalGroups split_into_priority_groups(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
 
-    static AccidentalGroups split_according_to_accid_displacement(std::vector<Accidental *> &accidentals,
+    static AccidentalGroups split_according_to_accid_displacement(loia::Vec<Accidental *> &accidentals,
                                                                   const AccidentalsLayoutContext &ctx);
-    static AccidentalGroups group_accidentals_by_x_pos(std::vector<Accidental *> &accidentals, const AccidentalsLayoutContext &ctx);
+    static AccidentalGroups group_accidentals_by_x_pos(loia::Vec<Accidental *> &accidentals, const AccidentalsLayoutContext &ctx);
     static void move_octaves_to_second_group(AccidentalGroups &sub_groups);
 
-    static AccidentalGroups split_according_to_note_displacement(std::vector<Accidental *> &accidentals,
-                                                                 const AccidentalsLayoutContext &ctx);
-    static AccidentalGroups group_accidentals_by_note_x_pos(const std::vector<Accidental *> &accidentals);
+    static AccidentalGroups split_according_to_note_displacement(loia::Vec<Accidental *> &accidentals, const AccidentalsLayoutContext &ctx);
+    static AccidentalGroups group_accidentals_by_note_x_pos(const loia::Vec<Accidental *> &accidentals);
     static void move_seconds_in_same_group(AccidentalGroups &sub_groups);
 
-    static void determine_stacking_order(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
-    static void compute_standard_ordering(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
-    static void compute_compact_ordering(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
-    static void compute_ordering_with_least_columns(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
-    static void find_and_insert_second(Accidental *acc, std::vector<Accidental *> &accidentals_placed,
+    static void determine_stacking_order(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
+    static void compute_standard_ordering(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
+    static void compute_compact_ordering(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
+    static void compute_ordering_with_least_columns(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx);
+    static void find_and_insert_second(Accidental *acc, loia::Vec<Accidental *> &accidentals_placed,
                                        AccidentalsVectorView &accidentals_to_place, AccidentalsLayoutContext &ctx);
-    static bool find_and_insert_octave(Accidental *acc, std::vector<Accidental *> &accidentals_placed,
+    static bool find_and_insert_octave(Accidental *acc, loia::Vec<Accidental *> &accidentals_placed,
                                        AccidentalsVectorView &accidentals_to_place, AccidentalsLayoutContext &ctx, bool accept_above = true,
                                        bool accept_below = true);
 
-    static void apply_ordering_offsets(std::vector<Accidental *> &accidentals);
+    static void apply_ordering_offsets(loia::Vec<Accidental *> &accidentals);
 
     static double min_accidental_to_chord_distance(Accidental *acc, const Shape &acc_shape, const AccidentalsLayoutContext &ctx);
     static double kerning_limitations_into_chord(Accidental *acc, const Shape &acc_shape, const ShapeElement &chord_element,
@@ -246,11 +241,10 @@ private:
 
     static void vertically_align_accidentals(AccidentalsLayoutContext &ctx);
     static void collect_vertical_sets_of_offset_octaves(loia::HashSet<Accidental *> &accidentals_already_grouped,
-                                                        loia::BTreeMap<Accidental *, std::vector<Accidental *>> &vertical_sets,
+                                                        loia::BTreeMap<Accidental *, loia::Vec<Accidental *>> &vertical_sets,
                                                         AccidentalsLayoutContext &ctx);
     static void collect_vertical_sets(loia::HashSet<Accidental *> &accidentals_already_grouped,
-                                      loia::BTreeMap<Accidental *, std::vector<Accidental *>> &vertical_sets,
-                                      AccidentalsLayoutContext &ctx);
+                                      loia::BTreeMap<Accidental *, loia::Vec<Accidental *>> &vertical_sets, AccidentalsLayoutContext &ctx);
     static void align_vertical_sets(AccidentalGroups &vert_sets, AccidentalsLayoutContext &ctx);
 
     static double vertical_padding(const Accidental *acc1, const Accidental *acc2, const AccidentalsLayoutContext &ctx);
@@ -265,7 +259,7 @@ private:
     static void set_xpos_relative_to_segment(Accidental *accidental, double x);
     static double x_pos_relative_to_segment(const Accidental *accidental);
 
-    static void sort_top_down(std::vector<Accidental *> &accidentals);
+    static void sort_top_down(loia::Vec<Accidental *> &accidentals);
 
     static bool keep_accidentals_close_to_chord(const Chord *chord);
 };

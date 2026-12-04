@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include "layoutcontext.h"
 
 namespace mu::engraving {
@@ -39,10 +41,10 @@ struct MaskLayout {
     static void compute_masks(LayoutContext &ctx, Page *page);
 
 private:
-    static void compute_barline_masks(const Segment *barline_sement, const System *system, const std::vector<TextBase *> &all_system_text,
+    static void compute_barline_masks(const Segment *barline_sement, const System *system, const loia::Vec<TextBase *> &all_system_text,
                                       LayoutContext &ctx);
-    static void mask_barline_for_text(BarLine *barline, const std::vector<TextBase *> &all_system_text);
-    static std::vector<TextBase *> collect_all_system_text(const System *system);
+    static void mask_barline_for_text(BarLine *barline, const loia::Vec<TextBase *> &all_system_text);
+    static loia::Vec<TextBase *> collect_all_system_text(const System *system);
 
     static void compute_slur_tie_masks(SlurTieSegment *slur_tie_segment);
 

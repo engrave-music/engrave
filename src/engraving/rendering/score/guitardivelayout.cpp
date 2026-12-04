@@ -39,8 +39,8 @@ using namespace mu::engraving;
 using namespace muse::draw;
 using namespace mu::engraving::rendering::score;
 
-void GuitarDiveLayout::update_dive_sequences(const std::vector<GuitarBend *> &bends, const LayoutContext &ctx) {
-    std::vector<GuitarBend *> dives;
+void GuitarDiveLayout::update_dive_sequences(const loia::Vec<GuitarBend *> &bends, const LayoutContext &ctx) {
+    loia::Vec<GuitarBend *> dives;
     for (GuitarBend *bend : bends) {
         if ((bend->bend_type() == GuitarBendType::DIVE || bend->bend_type() == GuitarBendType::PRE_DIVE) &&
             bend->staff_type()->is_tab_staff()) {
@@ -53,8 +53,8 @@ void GuitarDiveLayout::update_dive_sequences(const std::vector<GuitarBend *> &be
         dive->mutldata()->reset_dive_levels();
     }
 
-    for (auto riter = dives.rbegin(); riter != dives.rend(); ++riter) {
-        GuitarBend *dive = *riter;
+    for (loia::usize i = dives.size(); i-- > 0;) {
+        GuitarBend *dive = dives[i];
         if (!dive->ldata()->dive_levels().empty()) {
             continue;
         }
@@ -72,8 +72,8 @@ void GuitarDiveLayout::update_dive_sequences(const std::vector<GuitarBend *> &be
         // or if they are spanned by the same whammy bar line
 
         if (WhammyBar *whammy_bar = dive->find_overlapping_whammy_bar(dive->tick(), dive->tick2())) {
-            for (auto riter2 = riter + 1; riter2 != dives.rend(); ++riter2) {
-                GuitarBend *earlier_dive = *riter2;
+            for (loia::usize j = i; j-- > 0;) {
+                GuitarBend *earlier_dive = dives[j];
                 if (earlier_dive->tick() >= whammy_bar->tick()) {
                     dive_levels.insert(earlier_dive->tot_bend_amount_including_preceding_bends());
                     dive_sequence.insert(earlier_dive);

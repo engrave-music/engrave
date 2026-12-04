@@ -266,8 +266,8 @@ void RestLayout::resolve_vertical_rest_conflicts(LayoutContext &ctx, Segment *se
         return;
     }
 
-    std::vector<Rest *> rests;
-    std::vector<Chord *> chords;
+    loia::Vec<Rest *> rests;
+    loia::Vec<Chord *> chords;
 
     collect_chords_and_rest(segment, staff_idx, chords, rests);
 
@@ -293,7 +293,7 @@ void RestLayout::resolve_vertical_rest_conflicts(LayoutContext &ctx, Segment *se
     resolve_rest_vs_rest(rests, staff, segment, ctx);
 }
 
-void RestLayout::resolve_rest_vs_chord(std::vector<Rest *> &rests, std::vector<Chord *> &chords, const Staff *staff, Segment *segment) {
+void RestLayout::resolve_rest_vs_chord(loia::Vec<Rest *> &rests, loia::Vec<Chord *> &chords, const Staff *staff, Segment *segment) {
     Fraction tick = segment->tick();
     int lines = staff->lines(tick);
     double spatium = staff->spatium(tick);
@@ -380,7 +380,7 @@ void RestLayout::resolve_rest_vs_chord(std::vector<Rest *> &rests, std::vector<C
     }
 }
 
-void RestLayout::resolve_rest_vs_rest(std::vector<Rest *> &rests, const Staff *staff, Segment *segment, LayoutContext &ctx,
+void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *staff, Segment *segment, LayoutContext &ctx,
                                       bool consider_beams) {
     if (rests.empty()) {
         return;

@@ -83,8 +83,8 @@ void ZipReader::close() { impl_->zip->close(); }
 
 bool ZipReader::has_error() const { return impl_->zip->status() != ZipContainer::NO_ERROR; }
 
-std::vector<ZipReader::FileInfo> ZipReader::file_info_list() const {
-    std::vector<FileInfo> ret;
+loia::Vec<ZipReader::FileInfo> ZipReader::file_info_list() const {
+    loia::Vec<FileInfo> ret;
     const loia::Vec<ZipContainer::FileInfo> fis = impl_->zip->file_info_list();
     ret.reserve(fis.size());
     for (const ZipContainer::FileInfo &qfi : fis) {

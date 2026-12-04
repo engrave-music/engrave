@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include "../dom/instrument.h"
 #include "../dom/part.h"
 #include "../dom/score.h"
@@ -36,8 +38,8 @@ enum class StaffTypes : signed char;
 
 struct EditPart {
 
-    static void remove_parts(Score *score, const std::vector<Part *> &parts);
-    static void remove_staves(Score *score, const std::vector<Staff *> &staves);
+    static void remove_parts(Score *score, const loia::Vec<Part *> &parts);
+    static void remove_staves(Score *score, const loia::Vec<Staff *> &staves);
 
     static Staff *append_staff(Score *score, Part *destination_part);
 

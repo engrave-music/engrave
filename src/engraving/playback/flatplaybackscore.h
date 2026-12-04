@@ -2,13 +2,13 @@
 #pragma once
 
 #include <cstdint>
-#include <vector>
 
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/string.h>
 #include <loia/unique_fn.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "mpe/articulationprofilebundle.h"
@@ -23,7 +23,7 @@ struct Score;
 //! A track is created exactly when the legacy model creates its map entry during the shared walk
 struct PlaybackScore {
     PlaybackContextPtr context;
-    std::vector<loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents>> tracks;
+    loia::Vec<loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents>> tracks;
 
     //! Finds or creates the track; the reference is valid until the next track is created
     muse::mpe::TrackEvents &track(const InstrumentTrackId &id);

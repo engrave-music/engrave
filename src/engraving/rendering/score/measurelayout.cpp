@@ -24,6 +24,7 @@
 #include <cfloat>
 
 #include <loia/btree.h>
+#include <loia/vec.h>
 
 #include "arpeggiolayout.h"
 #include "beamlayout.h"
@@ -488,7 +489,7 @@ void MeasureLayout::layout_play_count_text(Measure *m, LayoutContext &ctx) {
     }
 
     Score *score = m->score();
-    const std::vector<MStaff *> &measure_staves = m->mstaves();
+    const loia::Vec<MStaff *> &measure_staves = m->mstaves();
 
     for (staff_idx_t staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
         if (staff_idx >= measure_staves.size()) {
@@ -530,7 +531,7 @@ void MeasureLayout::layout_measure_number(Measure *m, LayoutContext &ctx) {
 
     Score *score = m->score();
 
-    const std::vector<MStaff *> &measure_staves = m->mstaves();
+    const loia::Vec<MStaff *> &measure_staves = m->mstaves();
 
     for (staff_idx_t staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
         if (staff_idx >= measure_staves.size()) {
@@ -1643,7 +1644,7 @@ void MeasureLayout::set_repeat_courtesies_and_parens(Measure *m, LayoutContext &
 }
 
 void MeasureLayout::add_repeat_courtesies(Measure *m, LayoutContext &ctx) {
-    const std::vector<Measure *> measures = find_following_repeat_measures(m);
+    const loia::Vec<Measure *> measures = find_following_repeat_measures(m);
     if (measures.empty()) {
         remove_repeat_courtesies(m);
         return;
@@ -2295,7 +2296,7 @@ void MeasureLayout::layout_partial_width(StaffLines *lines, LayoutContext &ctx, 
         ldata->set_bbox(ldata->bbox().adjusted(0, -extra_size, 0, extra_size));
     }
 
-    std::vector<LineF> ll;
+    loia::Vec<LineF> ll;
     for (int i = 0; i < lines_value; ++i) {
         if (align_right) {
             ll.push_back(LineF(x2 - w_partial, y, x2, y));

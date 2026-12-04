@@ -22,12 +22,12 @@
 #include "importmidi_lrhand.h"
 
 #include <cstdlib>
-#include <vector>
 
 #include <loia/btree.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "importmidi_chord.h"
 #include "importmidi_fraction.h"
@@ -64,7 +64,7 @@ bool need_to_split(const MidiTimeline<MidiChord> &chords, GM1Program midi_progra
 
 #ifndef NDEBUG
 
-bool are_notes_sorted_by_pitch_in_asc_order(const std::vector<MidiNote> &notes) {
+bool are_notes_sorted_by_pitch_in_asc_order(const loia::Vec<MidiNote> &notes) {
     for (int i = 0; i != notes.size() - 1; ++i) {
         if (notes[i].pitch > notes[i + 1].pitch) {
             return false;
@@ -85,10 +85,10 @@ struct SplitTry {
 
 struct ChordSplitData {
     MidiEventId chord;
-    std::vector<SplitTry> possible_splits; // each index corresponds to the same note index
+    loia::Vec<SplitTry> possible_splits; // each index corresponds to the same note index
 };
 
-int find_last_split_point(const std::vector<ChordSplitData> &splits) {
+int find_last_split_point(const loia::Vec<ChordSplitData> &splits) {
     int split_point = -1;
     int min_penalty = loia::max_value<int>();
     const auto &possible_splits = splits[splits.size() - 1].possible_splits;
@@ -107,7 +107,7 @@ int find_last_split_point(const std::vector<ChordSplitData> &splits) {
 
 // backward dynamic programming step - collect optimal voice separations
 
-void split_chords(const std::vector<ChordSplitData> &splits, MidiTimeline<MidiChord> &left_hand_chords, MidiTimeline<MidiChord> &chords) {
+void split_chords(const loia::Vec<ChordSplitData> &splits, MidiTimeline<MidiChord> &left_hand_chords, MidiTimeline<MidiChord> &chords) {
     assert(splits.size() == chords.size());
 
     int split_point = find_last_split_point(splits);
@@ -144,7 +144,7 @@ void split_chords(const std::vector<ChordSplitData> &splits, MidiTimeline<MidiCh
     }
 }
 
-int find_pitch_width_penalty(const std::vector<MidiNote> &notes, int split_point) {
+int find_pitch_width_penalty(const loia::Vec<MidiNote> &notes, int split_point) {
     const int octave = 12;
     const int max_pitch_width = octave + 2;
     int penalty = 0;
@@ -174,14 +174,14 @@ int find_pitch_width_penalty(const std::vector<MidiNote> &notes, int split_point
     return penalty;
 }
 
-bool is_octave(const std::vector<MidiNote> &notes, int beg, int end) {
+bool is_octave(const loia::Vec<MidiNote> &notes, int beg, int end) {
     assert(end > 0 && beg >= 0 && end > beg);
 
     const int octave = 12;
     return end - beg == 2 && notes[end - 1].pitch - notes[beg].pitch == octave;
 }
 
-int find_similarity_penalty(const std::vector<MidiNote> &notes, const std::vector<MidiNote> &prev_notes, int split_point,
+int find_similarity_penalty(const loia::Vec<MidiNote> &notes, const loia::Vec<MidiNote> &prev_notes, int split_point,
                             int prev_split_point) {
     int penalty = 0;
     // check for octaves and accompaniment
@@ -216,7 +216,7 @@ int find_similarity_penalty(const std::vector<MidiNote> &notes, const std::vecto
     return penalty;
 }
 
-bool are_off_times_equal(const std::vector<MidiNote> &notes, int beg, int end) {
+bool are_off_times_equal(const loia::Vec<MidiNote> &notes, int beg, int end) {
     assert(end > 0 && beg >= 0 && end > beg);
 
     bool are_equal = true;
@@ -230,7 +230,7 @@ bool are_off_times_equal(const std::vector<MidiNote> &notes, int beg, int end) {
     return are_equal;
 }
 
-int find_duration_penalty(const std::vector<MidiNote> &notes, int split_point) {
+int find_duration_penalty(const loia::Vec<MidiNote> &notes, int split_point) {
     int penalty = 0;
     if (split_point > 0 && are_off_times_equal(notes, 0, split_point)) {
         penalty -= 10;
@@ -241,7 +241,7 @@ int find_duration_penalty(const std::vector<MidiNote> &notes, int split_point) {
     return penalty;
 }
 
-int find_note_count_penalty(const std::vector<MidiNote> &notes, int split_point) {
+int find_note_count_penalty(const loia::Vec<MidiNote> &notes, int split_point) {
     const int left_hand_count = split_point;
     const int right_hand_count = notes.size() - split_point;
     if (right_hand_count > 0 && left_hand_count > 0 && left_hand_count < right_hand_count) {
@@ -254,7 +254,7 @@ int find_note_count_penalty(const std::vector<MidiNote> &notes, int split_point)
 }
 
 int find_intersection_penalty(const ReducedFraction &current_on_time, int prev_pos, int prev_split_point,
-                              const ReducedFraction &max_chord_len, const std::vector<ChordSplitData> &splits,
+                              const ReducedFraction &max_chord_len, const loia::Vec<ChordSplitData> &splits,
                               const MidiTimeline<MidiChord> &chords, bool has_low_notes, bool has_high_notes) {
     int penalty = 0;
     int pos = prev_pos;
@@ -297,12 +297,12 @@ int find_intersection_penalty(const ReducedFraction &current_on_time, int prev_p
     return penalty;
 }
 
-std::vector<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
-    std::vector<ChordSplitData> splits;
+loia::Vec<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
+    loia::Vec<ChordSplitData> splits;
     int pos = 0;
     ReducedFraction max_chord_len;
 
-    const std::vector<MidiNote> *prev_notes_ptr = nullptr;
+    const loia::Vec<MidiNote> *prev_notes_ptr = nullptr;
     for (const auto entry : chords.entries()) {
         const auto &on_time = entry.tick;
         const auto &notes = entry.event.notes;
@@ -363,7 +363,7 @@ std::vector<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
 loia::Optional<MTrack> split_staff(MTrack &track) {
     auto &chords = track.chords;
     MChord::sort_notes_by_pitch(chords);
-    std::vector<ChordSplitData> splits = find_splits(chords);
+    loia::Vec<ChordSplitData> splits = find_splits(chords);
 
     assert(!splits.empty());
 
@@ -380,7 +380,7 @@ loia::Optional<MTrack> split_staff(MTrack &track) {
     return left_hand_track;
 }
 
-void add_new_left_hand_chord(MidiTimeline<MidiChord> &left_hand_chords, const std::vector<MidiNote> &left_hand_notes, MidiEventId chord_id,
+void add_new_left_hand_chord(MidiTimeline<MidiChord> &left_hand_chords, const loia::Vec<MidiNote> &left_hand_notes, MidiEventId chord_id,
                              const MidiTimeline<MidiChord> &chords) {
     MidiChord left_hand_chord = chords.event(chord_id);
     left_hand_chord.notes = left_hand_notes;
@@ -388,7 +388,7 @@ void add_new_left_hand_chord(MidiTimeline<MidiChord> &left_hand_chords, const st
 }
 
 void split_into_left_right_hands(loia::BTreeMultiMap<int, MTrack> &tracks) {
-    std::vector<loia::Pair<int, MTrack>> additions;
+    loia::Vec<loia::Pair<int, MTrack>> additions;
     const auto &opers = midi_import_operations.data()->track_opers;
     for (auto &[key, track] : tracks) {
         if ((!additions.empty() && additions.back().first == key) || track.mtrack->drum_track() || track.chords.empty() ||

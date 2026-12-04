@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_BREATH_H
 #define MU_ENGRAVING_BREATH_H
 
+#include <loia/vec.h>
+
 #include "engravingitem.h"
 
 namespace mu::engraving {
@@ -62,7 +64,7 @@ public:
 
     bool is_caesura() const;
 
-    static const std::vector<BreathType> breath_list;
+    static const loia::Vec<BreathType> breath_list;
 
 private:
 

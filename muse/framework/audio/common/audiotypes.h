@@ -23,7 +23,6 @@
 #pragma once
 
 #include <cmath>
-#include <vector>
 
 #include <loia/btree.h>
 #include <loia/flat_set.h>
@@ -377,12 +376,12 @@ struct AuxSendParams {
     gain_t signal_amount = 0.f; // [0; 1]
     bool active = false;
 
-    bool operator==(const AuxSendParams &other) const {
+    bool operator==(const AuxSendParams &other) const noexcept {
         return real_is_equal(signal_amount, other.signal_amount) && active == other.active;
     }
 };
 
-using AuxSendsParams = std::vector<AuxSendParams>;
+using AuxSendsParams = loia::Vec<AuxSendParams>;
 
 static constexpr volume_db_t volume_db_min = volume_db_t::make(-60.f);
 static constexpr volume_db_t volume_db_max = volume_db_t::make(12.f);

@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/vec.h>
+
 #include "types/types.h"
 
 namespace mu::engraving {
@@ -101,20 +103,20 @@ private:
         bool ensure_min_stem_distance = false;
     };
 
-    static void space_measure_group(const std::vector<Measure *> &measure_group, HorizontalSpacingContext &ctx);
+    static void space_measure_group(const loia::Vec<Measure *> &measure_group, HorizontalSpacingContext &ctx);
     static double get_first_segment_x_pos(Segment *segment, HorizontalSpacingContext &ctx);
-    static std::vector<SegmentPosition> space_segments(const std::vector<Segment *> &seg_list, int start_seg_idx,
-                                                       HorizontalSpacingContext &ctx);
+    static loia::Vec<SegmentPosition> space_segments(const loia::Vec<Segment *> &seg_list, int start_seg_idx,
+                                                     HorizontalSpacingContext &ctx);
     static bool ignore_segment_for_spacing(const Segment *segment);
-    static bool ignore_all_segments_for_spacing(const std::vector<SegmentPosition> &segment_positions);
-    static void space_against_previous_segments(Segment *segment, std::vector<SegmentPosition> &prev_seg_positions,
+    static bool ignore_all_segments_for_spacing(const loia::Vec<SegmentPosition> &segment_positions);
+    static void space_against_previous_segments(Segment *segment, loia::Vec<SegmentPosition> &prev_seg_positions,
                                                 HorizontalSpacingContext &ctx);
     static bool stop_checking_previous_segments(const SegmentPosition &prev, const SegmentPosition &cur_seg_pos);
     static void check_lyrics_against_left_margin(Segment *segment, double &x, HorizontalSpacingContext &ctx);
-    static void check_lyrics_against_right_margin(std::vector<SegmentPosition> &seg_positions, const HorizontalSpacingContext &ctx);
+    static void check_lyrics_against_right_margin(loia::Vec<SegmentPosition> &seg_positions, const HorizontalSpacingContext &ctx);
     static double space_lyrics_against_barlines(Segment *first_seg, Segment *second_seg, const HorizontalSpacingContext &ctx);
-    static void check_large_time_sig_against_right_margin(std::vector<SegmentPosition> &seg_positions);
-    static void move_right_aligned_segments(std::vector<SegmentPosition> &placed_segments, const HorizontalSpacingContext &ctx);
+    static void check_large_time_sig_against_right_margin(loia::Vec<SegmentPosition> &seg_positions);
+    static void move_right_aligned_segments(loia::Vec<SegmentPosition> &placed_segments, const HorizontalSpacingContext &ctx);
     static void check_collisions_with_cross_staff_stems(const Segment *this_seg, const Segment *next_seg, staff_idx_t staff_idx,
                                                         double &cur_min_dist);
 
@@ -129,13 +131,13 @@ private:
     static CrossBeamSpacing compute_cross_beam_spacing(Segment *this_seg, Segment *next_seg);
     static double min_stem_dist_on_non_adjacent_cross(const Segment *this_seg, const Segment *next_seg);
 
-    static void enforce_minimum_measure_widths(const std::vector<Measure *> measure_group);
+    static void enforce_minimum_measure_widths(const loia::Vec<Measure *> measure_group);
     static double compute_min_measure_width(Measure *m);
     static void stretch_measure_to_target_width(Measure *m, double target_width);
 
-    static void stretch_segments_to_width(std::vector<Spring> &springs, double width);
+    static void stretch_segments_to_width(loia::Vec<Spring> &springs, double width);
 
-    static void set_positions_and_widths(const std::vector<SegmentPosition> &segment_positions);
+    static void set_positions_and_widths(const loia::Vec<SegmentPosition> &segment_positions);
 
     static bool is_special_note_padding_type(ElementType type);
     static void compute_note_padding(const Note *note, const EngravingItem *item2, double &padding, double scaling);

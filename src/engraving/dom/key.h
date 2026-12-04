@@ -22,9 +22,8 @@
 
 #pragma once
 
-#include <vector>
-
 #include <loia/array.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 
@@ -107,9 +106,9 @@ struct KeySigEvent {
     int deg_in_key(int degree) const; // return "absolute degree"
     SymId sym_in_key(SymId sym, int degree) const;
 
-    std::vector<CustDef> &custom_key_defs() { return custom_key_defs_; }
+    loia::Vec<CustDef> &custom_key_defs() { return custom_key_defs_; }
 
-    const std::vector<CustDef> &custom_key_defs() const { return custom_key_defs_; }
+    const loia::Vec<CustDef> &custom_key_defs() const { return custom_key_defs_; }
 
 private:
 
@@ -120,7 +119,7 @@ private:
     KeyMode mode_ = KeyMode::UNKNOWN;
     bool custom_ = false;
     bool for_instrument_change_ = false;
-    std::vector<CustDef> custom_key_defs_;
+    loia::Vec<CustDef> custom_key_defs_;
 
     JianpuNumbering jianpu_numbering_ = JianpuNumbering::FOLLOW_SCORE_KEY;
     Key jianpu_tonic_key_ = Key::C;

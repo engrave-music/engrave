@@ -7,7 +7,6 @@
 #include <cstdlib>
 #include <exception>
 #include <stdexcept>
-#include <vector>
 
 #include <loia/atomic.h>
 #include <loia/expected.h>
@@ -17,6 +16,7 @@
 #include <loia/string.h>
 #include <loia/thread.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "audio/common/audioutils.h"
 #include "audio/common/soundfonttypes.h"
@@ -335,7 +335,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     // A live render session borrows the repository, its cached fonts and the configuration.
     if (state.render_active.load(loia::MemoryOrder::Acquire)) return fail("cannot change the audio setup while an audio render is active");
     if (setup.audio_threads < 0) return fail(loia::format("audio thread count must not be negative: {}", setup.audio_threads));
-    const std::vector<loia::String> soundfont_paths_vec(soundfont_paths.begin(), soundfont_paths.end());
+    const loia::Vec<loia::String> soundfont_paths_vec(soundfont_paths.begin(), soundfont_paths.end());
     if (state.services_initialized) {
         if (!state.resources.soundfont_id.empty() && state.resources.soundfont_paths_value == soundfont_paths_vec &&
             state.sample_rate_value == setup.sample_rate) {
@@ -360,7 +360,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
         configuration.set_config(config);
     }
     auto *repository = &state.resources.repository;
-    const auto uris = [](const std::vector<loia::String> &paths) {
+    const auto uris = [](const loia::Vec<loia::String> &paths) {
         loia::Vec<synth::SoundFontUri> result;
         result.reserve(paths.size());
         for (const auto &path : paths) result.push_back(synth::soundfont_uri_from_local_file(path));
@@ -380,7 +380,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     // audioengineconfiguration.cpp:35-41, 103-109), which is absent from this
     // process, and the track would be silent.
     const AudioResourceMetaList resources = engine::audio_resource_list(state.resources);
-    std::vector<AudioInputParams> inputs;
+    loia::Vec<AudioInputParams> inputs;
     loia::String default_id, default_uri;
     for (loia::usize index = 0; index < soundfont_paths_vec.size(); ++index) {
         const loia::String &path = soundfont_paths_vec[index];
@@ -718,7 +718,7 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
         // that send was discarded there; keeping it zero reproduces the
         // 4.7.6 mix bit-exactly.
         const double send = request.reverb ? request.reverb_send : 0.0;
-        params.aux_sends = {AuxSendParams{static_cast<gain_t>(send), true}, AuxSendParams{0.0f, true}};
+        params.aux_sends = loia::Vec<AuxSendParams>::of(AuxSendParams{static_cast<gain_t>(send), true}, AuxSendParams{0.0f, true});
 
         const loia::String name = track_name(master_score, track_id);
         loia::Expected<void, loia::String> added;

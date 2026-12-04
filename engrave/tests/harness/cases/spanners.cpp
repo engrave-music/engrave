@@ -131,7 +131,7 @@ struct Span {
 };
 
 std::size_t count_spanners(Score &score, std::string_view type) {
-    const std::vector<Spanner *> spanners = score.spanner_list();
+    const loia::Vec<Spanner *> spanners = score.spanner_list();
     return static_cast<std::size_t>(
         std::ranges::count_if(spanners, [type](const Spanner *spanner) { return spanner->type_name() == type; }));
 }
@@ -150,7 +150,7 @@ OpCase spanner_case(std::string name, std::string fixture, std::string type, boo
                 span->from = ends.first->tick();
                 span->to = ends.second->tick();
                 span->existing.clear();
-                const std::vector<Spanner *> spanners = master_of(document).spanner_list();
+                const loia::Vec<Spanner *> spanners = master_of(document).spanner_list();
                 span->existing.assign(spanners.begin(), spanners.end());
                 return Batch{loia::Vec<Op>::of(Op{AddSpanner{loia::String(type.data(), type.size()), span->start, span->end, props}})};
             },

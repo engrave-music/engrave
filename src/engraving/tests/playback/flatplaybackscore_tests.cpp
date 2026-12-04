@@ -733,8 +733,8 @@ TEST_F(PlaybackScoreBuilderTests, FallsBackToStandardArticulationWhenUnsupported
     ASSERT_TRUE(score);
     ASSERT_EQ(score->parts().size(), 2u);
 
-    const Part *winds_part = score->parts().at(0);
-    const Part *voice_part = score->parts().at(1);
+    const Part *winds_part = score->parts()[0];
+    const Part *voice_part = score->parts()[1];
     ASSERT_EQ(winds_part->instrument_id(), "winds");
     ASSERT_EQ(voice_part->instrument_id(), "voice");
 

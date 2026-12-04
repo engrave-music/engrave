@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <vector>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct EngravingItem;
@@ -32,6 +32,6 @@ struct Transaction;
 
 struct EditParentheses {
 
-    static void add_parentheses_to_notes(Transaction &tx, const std::vector<Note *> &notes);
+    static void add_parentheses_to_notes(Transaction &tx, const loia::Vec<Note *> &notes);
 };
 } // namespace mu::engraving

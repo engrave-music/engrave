@@ -263,7 +263,7 @@ void XmlWriter::tag_property(loia::StrView name, PType type, const PropertyValue
             element(name, TConv::to_xml(data.value<AutoCustomHide>()));
         } break;
         case PType::INT_VEC: {
-            element(name, TConv::to_xml(data.value<std::vector<int>>()));
+            element(name, TConv::to_xml(data.value<loia::Vec<int>>()));
         } break;
         case PType::PARTIAL_SPANNER_DIRECTION: {
             element(name, TConv::to_xml(data.value<PartialSpannerDirection>()));

@@ -23,9 +23,9 @@
 #pragma once
 
 #include <cstddef>
-#include <vector>
 
 #include <loia/box.h>
+#include <loia/span.h>
 #include <loia/str_view.h>
 
 #include "global/types/string.h"
@@ -103,7 +103,7 @@ struct Painter {
     inline void draw_line(const LineF &line);
     inline void draw_line(const PointF &p1, const PointF &p2);
     inline void draw_line(double x1, double y1, double x2, double y2);
-    inline void draw_lines(const std::vector<LineF> &lines);
+    inline void draw_lines(loia::Span<const LineF> lines);
 
     inline void draw_rect(const RectF &rect);
     inline void draw_rect(double x1, double y1, double w, double h);
@@ -140,7 +140,7 @@ struct Painter {
     bool has_clipping() const;
 
     void set_clip_rect(const RectF &rect);
-    void set_mask(const RectF &background, const std::vector<RectF> &mask_rects);
+    void set_mask(const RectF &background, loia::Span<const RectF> mask_rects);
     void set_clipping(bool enable);
 
 private:
@@ -163,7 +163,7 @@ inline void Painter::draw_line(double x1, double y1, double x2, double y2) {
     draw_lines(&l, 1);
 }
 
-inline void Painter::draw_lines(const std::vector<LineF> &lines) { draw_lines(lines.data(), lines.size()); }
+inline void Painter::draw_lines(loia::Span<const LineF> lines) { draw_lines(lines.data(), lines.size()); }
 
 inline void Painter::draw_rect(const RectF &rect) { draw_rects(&rect, 1); }
 

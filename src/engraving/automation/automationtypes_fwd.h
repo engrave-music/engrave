@@ -22,13 +22,14 @@
 #pragma once
 
 #include <memory>
-#include <vector>
+
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct AutomationCurveKey;
 
 struct AutomationPointEdit;
-using AutomationPointEdits = std::vector<AutomationPointEdit>;
+using AutomationPointEdits = loia::Vec<AutomationPointEdit>;
 
 struct AutomationData;
 using AutomationDataPtr = std::shared_ptr<AutomationData>;

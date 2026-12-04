@@ -21,11 +21,10 @@
  */
 #pragma once
 
-#include <vector>
-
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/vec.h>
 
 #include <engraving/types/fraction.h>
 #include <engraving/types/types.h>
@@ -53,7 +52,7 @@ struct LastGraceNoteData {
 };
 
 struct GraceNotesImportInfo {
-    std::vector<SegmentData> data;
+    loia::Vec<SegmentData> data;
     LastGraceNoteData last_note_data;
 };
 
@@ -92,7 +91,7 @@ enum class ConnectionToNextNoteType {
 
 struct ImportedBendInfo {
     const mu::engraving::Note *note = nullptr;
-    std::vector<BendSegment> segments;
+    loia::Vec<BendSegment> segments;
     BendType type = BendType::NORMAL_BEND;
     int time_offset_from_start = 0;
     int pitch_offset_from_start = 0;
@@ -121,7 +120,7 @@ struct ImportedDiveInfo {
     int quarter_tones = 0;
     double start_factor = 0.0;
     double end_factor = 1.0;
-    std::vector<SegmentData> grace_dive_segments;
+    loia::Vec<SegmentData> grace_dive_segments;
 };
 
 // ---- data contexts ----

@@ -24,6 +24,7 @@
 
 #include <cmath>
 
+#include <loia/array.h>
 #include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -235,7 +236,7 @@ double TextFragment::calculated_font_size(const TextBase *t) const {
 }
 
 void TextFragment::resolve_fallback(muse::draw::Font::Type font_type, const muse::draw::FontMetrics &fm, String &family) const {
-    std::vector<char32_t> missing_chars;
+    loia::Vec<char32_t> missing_chars;
     for (const muse::CodePointStep step : text.codepoints()) {
         if (!fm.in_font(step.cp)) {
             missing_chars.push_back(step.cp);
@@ -978,8 +979,8 @@ void TextBase::check_custom_formatting(const String &s) {
  Used by the MusicXML formatted export to avoid parsing the xml text format
  */
 
-std::vector<TextFragment> TextBase::fragment_list() const {
-    std::vector<TextFragment> res;
+loia::Vec<TextFragment> TextBase::fragment_list() const {
+    loia::Vec<TextFragment> res;
 
     const TextBase *text = this;
     std::unique_ptr<TextBase> tmp_text;
@@ -1343,10 +1344,13 @@ void TextBase::init_text_style_type(TextStyleType tid, bool preserve_different) 
 
 void TextBase::init_text_style_type(TextStyleType tid) {
     auto get_text_pid = [&](Pid p) -> Pid {
-        static const std::vector<loia::Pair<Pid, Pid>> text_line_pid_map = {
-            {Pid::FONT_FACE, Pid::BEGIN_FONT_FACE}, {Pid::FONT_SIZE, Pid::BEGIN_FONT_SIZE},    {Pid::FONT_STYLE, Pid::BEGIN_FONT_STYLE},
-            {Pid::ALIGN, Pid::BEGIN_TEXT_ALIGN},    {Pid::POSITION, Pid::BEGIN_TEXT_POSITION},
-        };
+        static constexpr loia::Array<loia::Pair<Pid, Pid>, 5> text_line_pid_map = {{
+            {Pid::FONT_FACE, Pid::BEGIN_FONT_FACE},
+            {Pid::FONT_SIZE, Pid::BEGIN_FONT_SIZE},
+            {Pid::FONT_STYLE, Pid::BEGIN_FONT_STYLE},
+            {Pid::ALIGN, Pid::BEGIN_TEXT_ALIGN},
+            {Pid::POSITION, Pid::BEGIN_TEXT_POSITION},
+        }};
 
         const bool is_text_line = parent()->is_text_line_base_segment();
         for (const auto &pid_pair : text_line_pid_map) {

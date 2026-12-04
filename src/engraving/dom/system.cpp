@@ -454,8 +454,12 @@ Measure *System::first_measure() const {
 }
 
 Measure *System::last_measure() const {
-    auto i = std::find_if(ml_.rbegin(), ml_.rend(), [](MeasureBase *mb) { return mb->is_measure(); });
-    return i != ml_.rend() ? to_measure(*i) : 0;
+    for (loia::usize i = ml_.size(); i-- > 0;) {
+        if (ml_[i]->is_measure()) {
+            return to_measure(ml_[i]);
+        }
+    }
+    return nullptr;
 }
 
 MeasureBase *System::next_measure(const MeasureBase *m) const {
@@ -714,9 +718,10 @@ double System::ending_x_for_open_ended_lines() const {
 //    returns the last chordrest of a system for a particular track
 
 ChordRest *System::last_chord_rest(track_idx_t track) const {
-    for (auto measure_base_iter = measures().rbegin(); measure_base_iter != measures().rend(); measure_base_iter++) {
-        if ((*measure_base_iter)->is_measure()) {
-            const Measure *measure = to_measure(*measure_base_iter);
+    const auto &ms = measures();
+    for (loia::usize i = ms.size(); i-- > 0;) {
+        if (ms[i]->is_measure()) {
+            const Measure *measure = to_measure(ms[i]);
             return measure->last_chord_rest(track);
         }
     }
@@ -803,8 +808,8 @@ staff_idx_t System::last_visible_sys_staff_of_part(const Part *part) const {
     return muse::nidx; // No visible staves on this part.
 }
 
-std::vector<staff_idx_t> System::visible_staves_of_part(const Part *part) const {
-    std::vector<staff_idx_t> result;
+loia::Vec<staff_idx_t> System::visible_staves_of_part(const Part *part) const {
+    loia::Vec<staff_idx_t> result;
     result.reserve(part->nstaves());
 
     staff_idx_t start_idx = first_sys_staff_of_part(part);
@@ -818,8 +823,8 @@ std::vector<staff_idx_t> System::visible_staves_of_part(const Part *part) const 
     return result;
 }
 
-std::vector<Part *> System::visible_parts_of_group(staff_idx_t start, staff_idx_t end) const {
-    std::vector<Part *> result;
+loia::Vec<Part *> System::visible_parts_of_group(staff_idx_t start, staff_idx_t end) const {
+    loia::Vec<Part *> result;
 
     for (staff_idx_t idx = start; idx < end;) {
         Part *part = score()->staff(idx)->part();

@@ -74,7 +74,7 @@ String MScoreTextToMusicXml::to_plain_text(const String &text) {
 //    convert to plain text plus <sym>[name]</sym> encoded symbols
 //---------------------------------------------------------
 
-String MScoreTextToMusicXml::to_plain_text_plus_symbols(const std::vector<TextFragment> &list) {
+String MScoreTextToMusicXml::to_plain_text_plus_symbols(const loia::Vec<TextFragment> &list) {
     String res;
     for (const TextFragment &f : list) {
         res += f.text;
@@ -92,7 +92,7 @@ static int plain_text_plus_symbols_fragment_size(const TextFragment &f) { return
 //   plainTextPlusSymbolsSize
 //---------------------------------------------------------
 
-static int plain_text_plus_symbols_list_size(const std::vector<TextFragment> &list) {
+static int plain_text_plus_symbols_list_size(const loia::Vec<TextFragment> &list) {
     int res = 0;
     for (const TextFragment &f : list) {
         res += plain_text_plus_symbols_fragment_size(f);
@@ -110,8 +110,8 @@ static int plain_text_plus_symbols_list_size(const std::vector<TextFragment> &li
  Return true if OK, false on error.
  */
 
-bool MScoreTextToMusicXml::split(const std::vector<TextFragment> &in, const int pos, const int len, std::vector<TextFragment> &left,
-                                 std::vector<TextFragment> &mid, std::vector<TextFragment> &right) {
+bool MScoreTextToMusicXml::split(const loia::Vec<TextFragment> &in, const int pos, const int len, loia::Vec<TextFragment> &left,
+                                 loia::Vec<TextFragment> &mid, loia::Vec<TextFragment> &right) {
     //LOGD("MScoreTextToMXML::split in size %d pos %d len %d", plainTextPlusSymbolsListSize(in), pos, len);
     //LOGD("-> in");
     //dumpText(in);
@@ -126,12 +126,12 @@ bool MScoreTextToMusicXml::split(const std::vector<TextFragment> &in, const int 
     right.clear();
 
     // set pos to begin of first fragment
-    std::vector<TextFragment>::const_iterator fragment_nr = in.begin();
+    loia::Vec<TextFragment>::const_iterator fragment_nr = in.begin();
     TextFragment fragment;
     if (fragment_nr != in.end()) {
         fragment = *fragment_nr;
     }
-    std::vector<TextFragment> *current_dest = &left;
+    loia::Vec<TextFragment> *current_dest = &left;
     int current_max_size = pos;
 
     // while text left
@@ -180,7 +180,7 @@ bool MScoreTextToMusicXml::split(const std::vector<TextFragment> &in, const int 
 //   writeTextFragments
 //---------------------------------------------------------
 
-void MScoreTextToMusicXml::write_text_fragments(const std::vector<TextFragment> &fr, XmlWriter &xml) {
+void MScoreTextToMusicXml::write_text_fragments(const loia::Vec<TextFragment> &fr, XmlWriter &xml) {
     //dumpText(fr);
     bool first_time = true; // write additional attributes only the first time characters are written
     for (const TextFragment &f : fr) {

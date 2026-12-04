@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <vector>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct Instrument;
@@ -32,8 +32,8 @@ struct SharedPart;
 struct StaffType;
 struct Transaction;
 
-using StaveSharingGroup = std::vector<Part *>;
-using StaveSharingGroups = std::vector<StaveSharingGroup>;
+using StaveSharingGroup = loia::Vec<Part *>;
+using StaveSharingGroups = loia::Vec<StaveSharingGroup>;
 
 struct EditStaveSharing {
 

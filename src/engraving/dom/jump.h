@@ -24,6 +24,7 @@
 #define MU_ENGRAVING_JUMP_H
 
 #include <loia/str_view.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "textbase.h"
@@ -89,7 +90,7 @@ struct JumpTypeTableItem {
     loia::StrView continue_at;
 };
 
-extern const std::vector<JumpTypeTableItem> jump_type_table;
+extern const loia::Vec<JumpTypeTableItem> jump_type_table;
 } // namespace mu::engraving
 
 #endif

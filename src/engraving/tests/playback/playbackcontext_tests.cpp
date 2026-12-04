@@ -68,7 +68,7 @@ TEST_F(EngravingPlaybackContextTests, Hairpins_Repeats) {
     // [GIVEN] Score with hairpins and repeats
     MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/hairpins_and_repeats.mscx");
 
-    const std::vector<Part *> &parts = score->parts();
+    const loia::Vec<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     const RepeatList &repeats = score->repeat_list();
@@ -126,7 +126,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_MeasureRepeats) {
     // (so the previous 2 measures will be repeated)
     MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_and_measure_repeats.mscx");
 
-    const std::vector<Part *> &parts = score->parts();
+    const loia::Vec<Part *> &parts = score->parts();
     ASSERT_EQ(parts.size(), 2);
 
     // [WHEN] Init automation
@@ -136,7 +136,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_MeasureRepeats) {
     PlaybackContext ctx(score);
 
     // [WHEN] Parse dynamics for the 1st instrument (with measure repeats)
-    const TrackRange track0_range = parts.at(0)->track_range();
+    const TrackRange track0_range = parts[0]->track_range();
     const int last_tick = score->end_tick().ticks();
     ctx.update(track0_range.start_track, track0_range.end_track, 0, last_tick);
 
@@ -168,7 +168,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_MeasureRepeats) {
     expect_levels_match(layers, expected_dynamics);
 
     // [WHEN] Parse dynamics for the 2nd instrument (without measure repeats)
-    const TrackRange track1_range = parts.at(1)->track_range();
+    const TrackRange track1_range = parts[1]->track_range();
     ctx.clear(track1_range.start_track, track1_range.end_track, 0, last_tick);
     ctx.update(track1_range.start_track, track1_range.end_track, 0, last_tick);
 
@@ -194,7 +194,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_OnDifferentVoices) {
     // [GIVEN]
     MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_on_voices.mscx");
 
-    const std::vector<Part *> &parts = score->parts();
+    const loia::Vec<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     // [WHEN] Init automation
@@ -273,7 +273,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_Overlap) {
     // [GIVEN]
     MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_overlap.mscx");
 
-    const std::vector<Part *> &parts = score->parts();
+    const loia::Vec<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     // [WHEN] Init automation
@@ -315,7 +315,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_Niente) {
     // [GIVEN]
     MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_niente.mscx");
 
-    const std::vector<Part *> &parts = score->parts();
+    const loia::Vec<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     // [WHEN] Init automation
@@ -364,7 +364,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_HairpinWithCompound) {
     // [GIVEN]
     MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_compound.mscx");
 
-    const std::vector<Part *> &parts = score->parts();
+    const loia::Vec<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     // [WHEN] Init automation
@@ -426,7 +426,7 @@ TEST_F(EngravingPlaybackContextTests, PlayTechniques) {
     // [GIVEN] Score with playing technique annotations
     Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "play_techniques/play_tech_annotations.mscx");
 
-    const std::vector<Part *> &parts = score->parts();
+    const loia::Vec<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     const TrackRange track_range = parts.front()->track_range();
@@ -516,7 +516,7 @@ TEST_F(EngravingPlaybackContextTests, PlayTechniques_MeasureRepeats) {
     // (so the previous 2 measures will be repeated)
     Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "play_techniques/play_techniques_measure_repeats.mscx");
 
-    const std::vector<Part *> &parts = score->parts();
+    const loia::Vec<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     const TrackRange track_range = parts.front()->track_range();
@@ -563,7 +563,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_TextArticulations) {
     // [GIVEN] Score (piano with 2 staves) with sound flags
     Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "sound_flags/sound_flags.mscx");
 
-    const std::vector<Part *> &parts = score->parts();
+    const loia::Vec<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     // [GIVEN] Context for parsing sound flags
@@ -601,9 +601,9 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_TextArticulations) {
     espressivo.layer_idx = second_staff_layer;
 
     muse::FlatMap<timestamp_t, TextArticulationEventList> expected_articulations{
-        {timestamp_from_ticks(score, 1920), {sul_tasto1_staff, sul_tasto2_staff}},
-        {timestamp_from_ticks(score, 3840), {bartok, pizz}},
-        {timestamp_from_ticks(score, 7680), {espressivo}},
+        {timestamp_from_ticks(score, 1920), TextArticulationEventList::of(sul_tasto1_staff, sul_tasto2_staff)},
+        {timestamp_from_ticks(score, 3840), TextArticulationEventList::of(bartok, pizz)},
+        {timestamp_from_ticks(score, 7680), TextArticulationEventList::of(espressivo)},
     };
 
     EXPECT_EQ(actual_articulations, expected_articulations);
@@ -659,7 +659,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_MeasureRepeats) {
     // (so the previous 2 measures will be repeated)
     Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "sound_flags/sound_flags_measure_repeats.mscx");
 
-    const std::vector<Part *> &parts = score->parts();
+    const loia::Vec<Part *> &parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     // [GIVEN] Context for parsing sound flags
@@ -676,10 +676,10 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_MeasureRepeats) {
     bartok.text = "bartok";
 
     muse::FlatMap<timestamp_t, TextArticulationEventList> expected_articulations{
-        {timestamp_from_ticks(score, 1920), {espressivo}}, // 2nd measure
-        {timestamp_from_ticks(score, 3840), {bartok}},     // 3rd measure
-        {timestamp_from_ticks(score, 5760), {espressivo}}, // measure repeat
-        {timestamp_from_ticks(score, 7680), {bartok}},     // measure repeat
+        {timestamp_from_ticks(score, 1920), TextArticulationEventList::of(espressivo)}, // 2nd measure
+        {timestamp_from_ticks(score, 3840), TextArticulationEventList::of(bartok)},     // 3rd measure
+        {timestamp_from_ticks(score, 5760), TextArticulationEventList::of(espressivo)}, // measure repeat
+        {timestamp_from_ticks(score, 7680), TextArticulationEventList::of(bartok)},     // measure repeat
     };
 
     muse::FlatMap<timestamp_t, TextArticulationEventList> actual_articulations =
@@ -698,14 +698,14 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
     // [GIVEN] Score (violin + brass) with sound flags & playing techniques
     Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "sound_flags/cancel_playing_technique.mscx");
 
-    const std::vector<Part *> &parts = score->parts();
+    const loia::Vec<Part *> &parts = score->parts();
     ASSERT_EQ(parts.size(), 2);
 
     // [GIVEN] Context for parsing sound flags & playing techniques
     PlaybackContext ctx(score);
 
     // [WHEN] Parse the violin part
-    const Part *violin_part = parts.at(0);
+    const Part *violin_part = parts[0];
     const TrackRange violin_track_range = violin_part->track_range();
     const track_idx_t violin_track_idx = violin_track_range.start_track;
     const int score_end_tick = score->end_tick().ticks();
@@ -737,9 +737,9 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
     bartok.layer_idx = 0;
 
     muse::FlatMap<timestamp_t, TextArticulationEventList> expected_articulations{
-        {timestamp_from_ticks(score, 1920), {ordinary}}, // 2nd measure (cancels Pizz.)
-        {timestamp_from_ticks(score, 3840), {bartok}},   // 3rd measure
-        {timestamp_from_ticks(score, 5760), {ordinary}}, // 4th (canceled by Arco)
+        {timestamp_from_ticks(score, 1920), TextArticulationEventList::of(ordinary)}, // 2nd measure (cancels Pizz.)
+        {timestamp_from_ticks(score, 3840), TextArticulationEventList::of(bartok)},   // 3rd measure
+        {timestamp_from_ticks(score, 5760), TextArticulationEventList::of(ordinary)}, // 4th (canceled by Arco)
     };
 
     muse::FlatMap<timestamp_t, TextArticulationEventList> actual_articulations =
@@ -747,7 +747,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
     EXPECT_EQ(expected_articulations, actual_articulations);
 
     // [WHEN] Parse the brass part
-    const Part *brass_part = parts.at(1);
+    const Part *brass_part = parts[1];
     const TrackRange brass_track_range = brass_part->track_range();
     const track_idx_t brass_track_idx = brass_track_range.start_track;
     ctx.clear(brass_track_range.start_track, brass_track_range.end_track, 0, score_end_tick);
@@ -777,8 +777,8 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
     mute.layer_idx = second_staff_layer;
 
     expected_articulations = {
-        {timestamp_from_ticks(score, 0), {mute}},        // 1st measure
-        {timestamp_from_ticks(score, 1920), {ordinary}}, // 2nd measure (canceled by Open)
+        {timestamp_from_ticks(score, 0), TextArticulationEventList::of(mute)},        // 1st measure
+        {timestamp_from_ticks(score, 1920), TextArticulationEventList::of(ordinary)}, // 2nd measure (canceled by Open)
     };
 
     actual_articulations = ctx.text_articulations(brass_track_range.start_track, brass_track_range.end_track);
@@ -812,27 +812,27 @@ TEST_F(EngravingPlaybackContextTests, Lyrics_Multiverses) {
 
     const muse::FlatMap<timestamp_t, SyllableEventList> expected_events{
         // 1st verse
-        {0, {make_syllable("Wal", true)}},
-        {250000, {make_syllable("king")}},
-        {500000, {make_syllable("a", true)}},
-        {750000, {make_syllable("round")}},
-        {1000000, {make_syllable("in")}},
-        {1250000, {make_syllable("the")}},
-        {1500000, {make_syllable("park")}},
+        {0, SyllableEventList::of(make_syllable("Wal", true))},
+        {250000, SyllableEventList::of(make_syllable("king"))},
+        {500000, SyllableEventList::of(make_syllable("a", true))},
+        {750000, SyllableEventList::of(make_syllable("round"))},
+        {1000000, SyllableEventList::of(make_syllable("in"))},
+        {1250000, SyllableEventList::of(make_syllable("the"))},
+        {1500000, SyllableEventList::of(make_syllable("park"))},
 
         // 2nd verse
-        {2000000, {make_syllable("Should")}},
-        {2500000, {make_syllable("feel")}},
-        {3000000, {make_syllable("like")}},
-        {3500000, {make_syllable("work")}},
+        {2000000, SyllableEventList::of(make_syllable("Should"))},
+        {2500000, SyllableEventList::of(make_syllable("feel"))},
+        {3000000, SyllableEventList::of(make_syllable("like"))},
+        {3500000, SyllableEventList::of(make_syllable("work"))},
 
         // 1st verse
-        {4000000, {make_syllable("Hello")}},
-        {4500000, {make_syllable("world")}},
+        {4000000, SyllableEventList::of(make_syllable("Hello"))},
+        {4500000, SyllableEventList::of(make_syllable("world"))},
 
         // 1st verse (repeated)
-        {6000000, {make_syllable("Hello")}},
-        {6500000, {make_syllable("world")}},
+        {6000000, SyllableEventList::of(make_syllable("Hello"))},
+        {6500000, SyllableEventList::of(make_syllable("world"))},
     };
 
     const muse::FlatMap<timestamp_t, SyllableEventList> actual_events = ctx.syllables(track_range.start_track, track_range.end_track);
@@ -844,8 +844,8 @@ TEST_F(EngravingPlaybackContextTests, Lyrics_Multiverses) {
         ASSERT_EQ(expected_it->second.size(), pair.second.size());
 
         for (size_t i = 0; i < expected_it->second.size(); ++i) {
-            const SyllableEvent &expected_event = expected_it->second.at(i);
-            const SyllableEvent &actual_event = pair.second.at(i);
+            const SyllableEvent &expected_event = expected_it->second[i];
+            const SyllableEvent &actual_event = pair.second[i];
 
             EXPECT_EQ(actual_event.text, expected_event.text);
             EXPECT_EQ(actual_event.layer_idx, expected_event.layer_idx);

@@ -23,6 +23,7 @@
 #define MU_ENGRAVING_BEAMBASE_H
 
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "engravingitem.h"
 
@@ -99,9 +100,9 @@ public:
 
     inline int direction_idx() const { return (direction_ == DirectionV::AUTO || direction_ == DirectionV::DOWN) ? 0 : 1; }
 
-    const std::vector<BeamSegment *> &beam_segments() const { return ldata()->beam_segments; }
+    const loia::Vec<BeamSegment *> &beam_segments() const { return ldata()->beam_segments; }
 
-    std::vector<BeamSegment *> &beam_segments() { return mutldata()->beam_segments; }
+    loia::Vec<BeamSegment *> &beam_segments() { return mutldata()->beam_segments; }
 
     virtual void clear_beam_segments();
 
@@ -146,7 +147,7 @@ public:
 
     struct LayoutData : public EngravingItem::LayoutData {
         ~LayoutData();
-        std::vector<BeamSegment *> beam_segments;
+        loia::Vec<BeamSegment *> beam_segments;
         BeamType beam_type = BeamType::INVALID;
         const Beam *beam = nullptr;
         const TremoloTwoChord *trem = nullptr;
@@ -162,8 +163,8 @@ public:
         int beam_spacing = 0;
         double beam_dist = 0.0;
         double beam_width = 0.0;
-        std::vector<ChordRest *> elements;
-        std::vector<NotePosition> note_positions;
+        loia::Vec<ChordRest *> elements;
+        loia::Vec<NotePosition> note_positions;
         const StaffType *tab = nullptr;
         bool is_beside_tab_staff = false;
         CrossStaffBeamPosition cross_staff_beam_pos = CrossStaffBeamPosition::INVALID;

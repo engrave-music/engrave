@@ -110,7 +110,7 @@ void Drumset::save(XmlWriter &xml) const {
         if (!shortcut(i).empty()) {
             xml.tag("shortcut", shortcut(i));
         }
-        const std::vector<DrumInstrumentVariant> &vs = variants(i);
+        const loia::Vec<DrumInstrumentVariant> &vs = variants(i);
         if (!vs.empty()) {
             xml.start_element("variants");
             for (const auto &v : vs) {
@@ -263,9 +263,9 @@ int Drumset::prev_pitch(int ii) const {
 /// find a variant for the given pitch with matching chord articulation and tremolo
 //---------------------------------------------------------
 
-DrumInstrumentVariant Drumset::find_variant(int p, const std::vector<Articulation *> &articulations, TremoloType trem_type) const {
+DrumInstrumentVariant Drumset::find_variant(int p, const loia::Vec<Articulation *> &articulations, TremoloType trem_type) const {
     DrumInstrumentVariant div;
-    const std::vector<DrumInstrumentVariant> &vs = variants(p);
+    const loia::Vec<DrumInstrumentVariant> &vs = variants(p);
     for (const DrumInstrumentVariant &v : vs) {
         bool match_tremolo =
             ((trem_type == TremoloType::INVALID_TREMOLO) && (v.tremolo == TremoloType::INVALID_TREMOLO)) || (v.tremolo == trem_type);

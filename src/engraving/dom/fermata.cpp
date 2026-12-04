@@ -45,9 +45,7 @@ namespace mu::engraving {
 //   fermataStyle
 //---------------------------------------------------------
 
-static const ElementStyle fermata_style{
-    {Sid::FERMATA_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle fermata_style = ElementStyle::of(StyledProperty{Sid::FERMATA_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 //---------------------------------------------------------
 //   Fermata

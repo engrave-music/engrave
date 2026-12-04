@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_NOTIFIER_H
 #define MU_ENGRAVING_NOTIFIER_H
 
+#include <loia/vec.h>
+
 namespace mu::engraving {
 template <typename Data>
 struct Notifier;
@@ -76,14 +78,18 @@ private:
 
 template <typename Data>
 struct Notifier {
-    Notifier() = default;
+    Notifier() noexcept = default;
 
     // do not copy listeners list
-    Notifier(const Notifier<Data> &) {}
+    Notifier(const Notifier<Data> &) noexcept {}
 
-    Notifier &operator=(const Notifier<Data> &) { return *this; }
+    Notifier &operator=(const Notifier<Data> &) noexcept { return *this; }
 
-    ~Notifier() {
+    Notifier(Notifier<Data> &&) noexcept {}
+
+    Notifier &operator=(Notifier<Data> &&) noexcept { return *this; }
+
+    ~Notifier() noexcept {
         at_change_ = true; // we don't need to update listeners list anymore
         for (Listener<Data> *l : listeners_) {
             l->detach_notifier(this);
@@ -105,7 +111,7 @@ struct Notifier {
             return;
         }
         at_change_ = true;
-        listeners_.erase(std::remove(listeners_.begin(), listeners_.end(), l), listeners_.end());
+        listeners_.erase_if([l](Listener<Data> *item) noexcept { return item == l; });
         l->detach_notifier(this);
         at_change_ = false;
     }
@@ -118,7 +124,7 @@ struct Notifier {
 
 private:
 
-    std::vector<Listener<Data> *> listeners_;
+    loia::Vec<Listener<Data> *> listeners_;
     bool at_change_ = false;
 };
 

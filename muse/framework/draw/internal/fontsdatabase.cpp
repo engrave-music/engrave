@@ -50,10 +50,11 @@ void FontsDatabase::remove_substitutions(const String &family_name, const loia::
         return;
     }
 
-    std::vector<FontDataKey> &substitutes = it->second;
+    loia::Vec<FontDataKey> &substitutes = it->second;
     size_t removed = 0;
     for (const String &substitute_name : substitute_names) {
-        removed += std::erase(substitutes, FontDataKey(substitute_name));
+        const FontDataKey target(substitute_name);
+        removed += substitutes.erase_if([&target](const FontDataKey &k) noexcept { return k == target; });
     }
 
     if (removed == 0) {
@@ -151,14 +152,13 @@ FontDataKey FontsDatabase::actual_font(const FontDataKey &require_key, Font::Typ
     return def;
 }
 
-std::vector<FontDataKey> FontsDatabase::substitution_fonts(const FontDataKey &require_key) const {
+loia::Vec<FontDataKey> FontsDatabase::substitution_fonts(const FontDataKey &require_key) const {
     auto family_it = family_substitutions_.find(FontDataKey(require_key.family()));
     if (family_it != family_substitutions_.end()) {
         return family_it->second;
     }
 
-    static std::vector<FontDataKey> null;
-    return null;
+    return {};
 }
 
 FontData FontsDatabase::font_data(const FontDataKey &require_key, Font::Type type) const {

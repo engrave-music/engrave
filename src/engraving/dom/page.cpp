@@ -77,8 +77,8 @@ MeasureBase *Page::last_measure_base() const {
 //   items
 //---------------------------------------------------------
 
-std::vector<EngravingItem *> Page::items(const RectF &rect) {
-    std::vector<EngravingItem *> result;
+loia::Vec<EngravingItem *> Page::items(const RectF &rect) {
+    loia::Vec<EngravingItem *> result;
     loia::HashSet<EngravingItem *> seen;
     scan_elements([&](EngravingItem *item) {
         if (item->collect_for_drawing() && item->page_bounding_rect().intersects(rect) && seen.insert(item).second) {
@@ -139,7 +139,7 @@ bool Page::is_odd() const { return get_display_page_number() & 1; }
 //   elements
 //---------------------------------------------------------
 
-std::vector<EngravingItem *> Page::elements() const { return get_children(false); }
+loia::Vec<EngravingItem *> Page::elements() const { return get_children(false); }
 
 //---------------------------------------------------------
 //   tm
@@ -189,7 +189,7 @@ RectF Page::tbbox() const {
     double x2 = 0.0;
     double y1 = height();
     double y2 = 0.0;
-    const std::vector<EngravingItem *> el = elements();
+    const loia::Vec<EngravingItem *> el = elements();
     for (EngravingItem *e : el) {
         if (e == this || !e->is_printable()) {
             continue;

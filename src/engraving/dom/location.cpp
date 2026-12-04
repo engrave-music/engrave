@@ -204,13 +204,13 @@ int Location::grace_index(const EngravingItem *e) {
 int Location::note(const EngravingItem *e) {
     if (e->is_note()) {
         const Note *n = to_note(e);
-        const std::vector<Note *> &notes = n->chord()->notes();
+        const loia::Vec<Note *> &notes = n->chord()->notes();
         if (notes.size() == 1) {
             return 0;
         }
         size_t note_idx;
         for (note_idx = 0; note_idx < notes.size(); ++note_idx) {
-            if (n == notes.at(note_idx)) {
+            if (n == notes[note_idx]) {
                 break;
             }
         }

@@ -22,10 +22,9 @@
 
 #pragma once
 
-#include <vector>
-
 #include <loia/hash_map.h>
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "../infrastructure/sourcehandle.h"
 #include "../types/fraction.h"
@@ -52,7 +51,7 @@ struct Volta;
 //   TrackList
 //---------------------------------------------------------
 
-struct TrackList : std::vector<EngravingItem *> {
+struct TrackList : loia::Vec<EngravingItem *> {
 
 public:
     struct WrittenChordSpan {
@@ -123,8 +122,8 @@ struct ScoreRange {
     bool truncate(const Fraction &);
 
 protected:
-    std::vector<Spanner *> spanner_;
-    std::vector<Annotation> annotations_;
+    loia::Vec<Spanner *> spanner_;
+    loia::Vec<Annotation> annotations_;
 
 private:
     struct BarLinesBackup {
@@ -133,7 +132,7 @@ private:
         BarLine *bl = nullptr;
     };
 
-    std::vector<BarLinesBackup> bar_lines_;
+    loia::Vec<BarLinesBackup> bar_lines_;
 
     void backup_bar_lines(Segment *first, Segment *last);
     bool insert_bar_line(Measure *m, const BarLinesBackup &bar_line) const;
@@ -145,7 +144,7 @@ private:
         LayoutBreakType l_break_type;
     };
 
-    std::vector<BreaksBackup> breaks_;
+    loia::Vec<BreaksBackup> breaks_;
 
     void backup_breaks(Segment *first, Segment *last);
     void restore_breaks(Score *score, const Fraction &tick) const;
@@ -155,7 +154,7 @@ private:
         bool is_start_repeat;
     };
 
-    std::vector<StartEndRepeatBackup> start_end_repeats_;
+    loia::Vec<StartEndRepeatBackup> start_end_repeats_;
 
     void backup_repeats(Segment *first, Segment *last);
     void restore_repeats(Score *score, const Fraction &tick) const;
@@ -207,7 +206,7 @@ private:
     };
 
     struct NoteSpannerBackup {
-        std::vector<NoteSpannerCopy> copies;
+        loia::Vec<NoteSpannerCopy> copies;
     };
 
     struct LocalGraceBackup {
@@ -234,15 +233,15 @@ private:
 
     friend struct TrackList;
 
-    std::vector<TrackList *> tracks_;
-    std::vector<Tie *> start_ties_;
-    std::vector<SpacerBackup> spacers_;
-    std::vector<JumpsMarkersBackup> jumps_markers_;
+    loia::Vec<TrackList *> tracks_;
+    loia::Vec<Tie *> start_ties_;
+    loia::Vec<SpacerBackup> spacers_;
+    loia::Vec<JumpsMarkersBackup> jumps_markers_;
     loia::HashMap<const Chord *, const Chord *> read_chords_;
     loia::HashSet<const Chord *> continuation_boundaries_;
-    std::vector<NoteSpannerBackup> note_spanners_;
-    std::vector<LocalGraceBackup> local_graces_;
-    std::vector<LocalGraceTieBackup> local_grace_ties_;
+    loia::Vec<NoteSpannerBackup> note_spanners_;
+    loia::Vec<LocalGraceBackup> local_graces_;
+    loia::Vec<LocalGraceTieBackup> local_grace_ties_;
     Segment *first_ = nullptr;
     Segment *last_ = nullptr;
 };

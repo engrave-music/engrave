@@ -21,12 +21,12 @@
  */
 #pragma once
 
-#include <vector>
+#include <loia/vec.h>
 
 #include "sid.h"
 
 namespace mu::engraving {
-const std::vector<Sid> &page_styles();
+const loia::Vec<Sid> &page_styles();
 
 struct MStyle;
 

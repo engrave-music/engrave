@@ -24,6 +24,7 @@
 
 #include <loia/fs.h>
 #include <loia/path.h>
+#include <loia/vec.h>
 
 #include "dom/factory.h"
 #include "dom/masterscore.h"
@@ -180,16 +181,16 @@ bool HeaderFooterLayout::update_header_footer_text(LayoutContext &ctx, Page *pag
 
     // second formatting pass - replace macros and apply their unique formatting (if any)
     int empty_blocks = 0;
-    std::vector<TextBlock> new_blocks;
+    loia::Vec<TextBlock> new_blocks;
     for (const TextBlock &old_block : text->ldata()->blocks) {
         Text *dummy_text = Factory::create_text(ctx.dom().dummy_parent(), text->text_style_type());
-        dummy_text->mutldata()->blocks = {replace_text_macros(ctx, page, old_block)};
+        dummy_text->mutldata()->blocks = loia::Vec<TextBlock>::of(replace_text_macros(ctx, page, old_block));
         dummy_text->gen_text();
         dummy_text->create_blocks();
         if (dummy_text->xml_text().is_empty()) {
             empty_blocks++; // count empty blocks to remove them later if there is only 1 empty block
         }
-        new_blocks.insert(new_blocks.end(), dummy_text->ldata()->blocks.cbegin(), dummy_text->ldata()->blocks.cend());
+        new_blocks.append_range(dummy_text->ldata()->blocks.as_span());
         LayoutDataStore::delete_unborrowed_scratch(dummy_text);
     }
 

@@ -25,6 +25,7 @@
 #include <loia/array.h>
 #include <loia/str_view.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "defaultstyle.h"
 #include "dom/mscore.h"
@@ -288,9 +289,9 @@ void MStyle::apply_compat_style_vals(int msc_version) {
 
         // Make sure new position styles are initially the same as align values
         // Exclude text styles which had align & position separated in 4.6
-        compat::CompatUtils::set_position_styles_from_align(this,
-                                                            {Sid::CHORD_SYMBOL_A_ALIGN, Sid::CHORD_SYMBOL_B_ALIGN, Sid::ROMAN_NUMERAL_ALIGN,
-                                                             Sid::NASHVILLE_NUMBER_ALIGN, Sid::REPEAT_LEFT_ALIGN, Sid::REPEAT_RIGHT_ALIGN});
+        compat::CompatUtils::set_position_styles_from_align(this, loia::Vec<Sid>::of(Sid::CHORD_SYMBOL_A_ALIGN, Sid::CHORD_SYMBOL_B_ALIGN,
+                                                                                     Sid::ROMAN_NUMERAL_ALIGN, Sid::NASHVILLE_NUMBER_ALIGN,
+                                                                                     Sid::REPEAT_LEFT_ALIGN, Sid::REPEAT_RIGHT_ALIGN));
 
         if (value(Sid::CHORD_STYLE).value<ChordStylePreset>() == ChordStylePreset::JAZZ) {
             set(Sid::HARMONY_PAREN_USE_SMUFL_SYM, true);

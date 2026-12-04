@@ -44,49 +44,34 @@ namespace mu::engraving {
 //   hairpinStyle
 //---------------------------------------------------------
 
-static const ElementStyle hairpin_style{
-    {Sid::HAIRPIN_FONT_FACE, Pid::BEGIN_FONT_FACE},
-    {Sid::HAIRPIN_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
-    {Sid::HAIRPIN_FONT_STYLE, Pid::BEGIN_FONT_STYLE},
-    {Sid::HAIRPIN_TEXT, Pid::BEGIN_TEXT},
-    {Sid::HAIRPIN_TEXT_ALIGN, Pid::BEGIN_TEXT_ALIGN},
-    {Sid::HAIRPIN_POSITION, Pid::BEGIN_TEXT_POSITION},
-    {Sid::HAIRPIN_FONT_FACE, Pid::CONTINUE_FONT_FACE},
-    {Sid::HAIRPIN_FONT_SIZE, Pid::CONTINUE_FONT_SIZE},
-    {Sid::HAIRPIN_FONT_STYLE, Pid::CONTINUE_FONT_STYLE},
-    {Sid::HAIRPIN_TEXT, Pid::CONTINUE_TEXT},
-    {Sid::HAIRPIN_TEXT_ALIGN, Pid::CONTINUE_TEXT_ALIGN},
-    {Sid::HAIRPIN_POSITION, Pid::CONTINUE_TEXT_POSITION},
-    {Sid::HAIRPIN_FONT_FACE, Pid::END_FONT_FACE},
-    {Sid::HAIRPIN_FONT_SIZE, Pid::END_FONT_SIZE},
-    {Sid::HAIRPIN_FONT_STYLE, Pid::END_FONT_STYLE},
-    {Sid::HAIRPIN_TEXT_ALIGN, Pid::END_TEXT_ALIGN},
-    {Sid::HAIRPIN_POSITION, Pid::END_TEXT_POSITION},
-    {Sid::HAIRPIN_LINE_WIDTH, Pid::LINE_WIDTH},
-    {Sid::HAIRPIN_HEIGHT, Pid::HAIRPIN_HEIGHT},
-    {Sid::HAIRPIN_CONT_HEIGHT, Pid::HAIRPIN_CONT_HEIGHT},
-    {Sid::HAIRPIN_LINE_STYLE, Pid::LINE_STYLE},
-    {Sid::HAIRPIN_LINE_DASH_LINE_LEN, Pid::DASH_LINE_LEN},
-    {Sid::HAIRPIN_LINE_DASH_GAP_LEN, Pid::DASH_GAP_LEN},
-    {
-        Sid::HAIRPIN_FONT_SPATIUM_DEPENDENT,
-        Pid::TEXT_SIZE_SPATIUM_DEPENDENT,
-    },
-    {Sid::HAIRPIN_END_LINE_ARROW_HEIGHT, Pid::END_LINE_ARROW_HEIGHT},
-    {Sid::HAIRPIN_END_LINE_ARROW_WIDTH, Pid::END_LINE_ARROW_WIDTH},
-    {Sid::HAIRPIN_BEGIN_LINE_ARROW_HEIGHT, Pid::BEGIN_LINE_ARROW_HEIGHT},
-    {Sid::HAIRPIN_BEGIN_LINE_ARROW_WIDTH, Pid::BEGIN_LINE_ARROW_WIDTH},
-    {Sid::HAIRPIN_END_FILLED_ARROW_HEIGHT, Pid::END_FILLED_ARROW_HEIGHT},
-    {Sid::HAIRPIN_END_FILLED_ARROW_WIDTH, Pid::END_FILLED_ARROW_WIDTH},
-    {Sid::HAIRPIN_BEGIN_FILLED_ARROW_HEIGHT, Pid::BEGIN_FILLED_ARROW_HEIGHT},
-    {Sid::HAIRPIN_BEGIN_FILLED_ARROW_WIDTH, Pid::BEGIN_FILLED_ARROW_WIDTH},
-    {Sid::HAIRPIN_MUSICAL_SYMBOL_SIZE, Pid::BEGIN_TEXT_MUSIC_SYMBOLS_SIZE},
-    {Sid::HAIRPIN_MUSICAL_SYMBOL_SIZE, Pid::CONTINUE_TEXT_MUSIC_SYMBOLS_SIZE},
-    {Sid::HAIRPIN_MUSICAL_SYMBOL_SIZE, Pid::END_TEXT_MUSIC_SYMBOLS_SIZE},
-    {Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::BEGIN_TEXT_MUSICAL_SYMBOLS_SCALE},
-    {Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
-    {Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE},
-};
+static const ElementStyle hairpin_style = ElementStyle::of(
+    StyledProperty{Sid::HAIRPIN_FONT_FACE, Pid::BEGIN_FONT_FACE}, StyledProperty{Sid::HAIRPIN_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
+    StyledProperty{Sid::HAIRPIN_FONT_STYLE, Pid::BEGIN_FONT_STYLE}, StyledProperty{Sid::HAIRPIN_TEXT, Pid::BEGIN_TEXT},
+    StyledProperty{Sid::HAIRPIN_TEXT_ALIGN, Pid::BEGIN_TEXT_ALIGN}, StyledProperty{Sid::HAIRPIN_POSITION, Pid::BEGIN_TEXT_POSITION},
+    StyledProperty{Sid::HAIRPIN_FONT_FACE, Pid::CONTINUE_FONT_FACE}, StyledProperty{Sid::HAIRPIN_FONT_SIZE, Pid::CONTINUE_FONT_SIZE},
+    StyledProperty{Sid::HAIRPIN_FONT_STYLE, Pid::CONTINUE_FONT_STYLE}, StyledProperty{Sid::HAIRPIN_TEXT, Pid::CONTINUE_TEXT},
+    StyledProperty{Sid::HAIRPIN_TEXT_ALIGN, Pid::CONTINUE_TEXT_ALIGN}, StyledProperty{Sid::HAIRPIN_POSITION, Pid::CONTINUE_TEXT_POSITION},
+    StyledProperty{Sid::HAIRPIN_FONT_FACE, Pid::END_FONT_FACE}, StyledProperty{Sid::HAIRPIN_FONT_SIZE, Pid::END_FONT_SIZE},
+    StyledProperty{Sid::HAIRPIN_FONT_STYLE, Pid::END_FONT_STYLE}, StyledProperty{Sid::HAIRPIN_TEXT_ALIGN, Pid::END_TEXT_ALIGN},
+    StyledProperty{Sid::HAIRPIN_POSITION, Pid::END_TEXT_POSITION}, StyledProperty{Sid::HAIRPIN_LINE_WIDTH, Pid::LINE_WIDTH},
+    StyledProperty{Sid::HAIRPIN_HEIGHT, Pid::HAIRPIN_HEIGHT}, StyledProperty{Sid::HAIRPIN_CONT_HEIGHT, Pid::HAIRPIN_CONT_HEIGHT},
+    StyledProperty{Sid::HAIRPIN_LINE_STYLE, Pid::LINE_STYLE}, StyledProperty{Sid::HAIRPIN_LINE_DASH_LINE_LEN, Pid::DASH_LINE_LEN},
+    StyledProperty{Sid::HAIRPIN_LINE_DASH_GAP_LEN, Pid::DASH_GAP_LEN},
+    StyledProperty{Sid::HAIRPIN_FONT_SPATIUM_DEPENDENT, Pid::TEXT_SIZE_SPATIUM_DEPENDENT},
+    StyledProperty{Sid::HAIRPIN_END_LINE_ARROW_HEIGHT, Pid::END_LINE_ARROW_HEIGHT},
+    StyledProperty{Sid::HAIRPIN_END_LINE_ARROW_WIDTH, Pid::END_LINE_ARROW_WIDTH},
+    StyledProperty{Sid::HAIRPIN_BEGIN_LINE_ARROW_HEIGHT, Pid::BEGIN_LINE_ARROW_HEIGHT},
+    StyledProperty{Sid::HAIRPIN_BEGIN_LINE_ARROW_WIDTH, Pid::BEGIN_LINE_ARROW_WIDTH},
+    StyledProperty{Sid::HAIRPIN_END_FILLED_ARROW_HEIGHT, Pid::END_FILLED_ARROW_HEIGHT},
+    StyledProperty{Sid::HAIRPIN_END_FILLED_ARROW_WIDTH, Pid::END_FILLED_ARROW_WIDTH},
+    StyledProperty{Sid::HAIRPIN_BEGIN_FILLED_ARROW_HEIGHT, Pid::BEGIN_FILLED_ARROW_HEIGHT},
+    StyledProperty{Sid::HAIRPIN_BEGIN_FILLED_ARROW_WIDTH, Pid::BEGIN_FILLED_ARROW_WIDTH},
+    StyledProperty{Sid::HAIRPIN_MUSICAL_SYMBOL_SIZE, Pid::BEGIN_TEXT_MUSIC_SYMBOLS_SIZE},
+    StyledProperty{Sid::HAIRPIN_MUSICAL_SYMBOL_SIZE, Pid::CONTINUE_TEXT_MUSIC_SYMBOLS_SIZE},
+    StyledProperty{Sid::HAIRPIN_MUSICAL_SYMBOL_SIZE, Pid::END_TEXT_MUSIC_SYMBOLS_SIZE},
+    StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::BEGIN_TEXT_MUSICAL_SYMBOLS_SCALE},
+    StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
+    StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
 //---------------------------------------------------------
 //   HairpinSegment
@@ -158,7 +143,7 @@ EngravingItem *HairpinSegment::find_element_to_snap_before(bool ignore_invisible
     Hairpin *this_hairpin = hairpin();
     Fraction start_tick = hairpin()->tick();
 
-    std::vector<Spanner *> candidates;
+    loia::Vec<Spanner *> candidates;
     if (auto *store = score()->layout_data_store())
         candidates = store->rendered_spanners(start_tick.ticks(), start_tick.ticks());
     else
@@ -195,7 +180,7 @@ TextBase *HairpinSegment::find_start_dynamic_or_expression(bool ignore_invisible
         return nullptr;
     }
 
-    std::vector<TextBase *> dynamics_and_expr;
+    loia::Vec<TextBase *> dynamics_and_expr;
     dynamics_and_expr.reserve(2);
 
     for (Segment *segment = measure->rendered_last(); segment; segment = segment->rendered_prev1()) {
@@ -251,7 +236,7 @@ TextBase *Hairpin::find_end_dynamic_or_expression(PlacementV placement_value, bo
         return nullptr;
     }
 
-    std::vector<TextBase *> dynamics_and_expr;
+    loia::Vec<TextBase *> dynamics_and_expr;
     dynamics_and_expr.reserve(2);
 
     for (Segment *segment = is_layout_copy() ? measure->rendered_first() : measure->first(); segment;
@@ -406,9 +391,7 @@ void Hairpin::set_hairpin_type(HairpinType val) {
 //   createLineSegment
 //---------------------------------------------------------
 
-static const ElementStyle hairpin_segment_style{
-    {Sid::HAIRPIN_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle hairpin_segment_style = ElementStyle::of(StyledProperty{Sid::HAIRPIN_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
 LineSegment *Hairpin::create_line_segment() {
     HairpinSegment *h = new HairpinSegment(this);

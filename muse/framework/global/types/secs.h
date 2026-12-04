@@ -22,6 +22,7 @@
 #pragma once
 
 #include <cmath>
+#include <cstdint>
 
 #include "number.h"
 

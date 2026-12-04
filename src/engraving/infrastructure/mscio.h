@@ -22,8 +22,6 @@
 #ifndef MU_ENGRAVING_MSCIO_H
 #define MU_ENGRAVING_MSCIO_H
 
-#include <vector>
-
 #include <loia/fs.h>
 #include <loia/path.h>
 #include <loia/str_view.h>
@@ -67,7 +65,7 @@ struct MscMemoryArchive {
         loia::Vec<loia::u8> data;
     };
 
-    std::vector<Entry> entries;
+    loia::Vec<Entry> entries;
 
     std::size_t total_bytes() const noexcept {
         std::size_t total = 0;

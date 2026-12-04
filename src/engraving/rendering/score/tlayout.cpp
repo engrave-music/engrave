@@ -24,6 +24,7 @@
 #include <cfloat>
 
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "accidentalslayout.h"
 #include "arpeggiolayout.h"
@@ -1139,7 +1140,7 @@ void TLayout::layout_bend(const Bend *item, Bend::LayoutData *ldata) {
         if (pt == (n - 1)) {
             break;
         }
-        int pitch = item->points().at(pt).pitch;
+        int pitch = item->points()[pt].pitch;
         if (pt == 0 && pitch) {
             y2 = -ldata->note_pos.y() - spatium * 2;
             x2 = x;
@@ -1150,14 +1151,14 @@ void TLayout::layout_bend(const Bend *item, Bend::LayoutData *ldata) {
             bb.unite(fm.bounding_rect(Bend::pitch_label(pitch)));
             y = y2;
         }
-        if (pitch == item->points().at(pt + 1).pitch) {
+        if (pitch == item->points()[pt + 1].pitch) {
             if (pt == (n - 2)) {
                 break;
             }
             x2 = x + spatium;
             y2 = y;
             bb.unite(RectF(x, y, x2 - x, y2 - y));
-        } else if (pitch < item->points().at(pt + 1).pitch) {
+        } else if (pitch < item->points()[pt + 1].pitch) {
             // up
             x2 = x + spatium * .5;
             y2 = -ldata->note_pos.y() - spatium * 2;
@@ -1170,7 +1171,7 @@ void TLayout::layout_bend(const Bend *item, Bend::LayoutData *ldata) {
             bb.unite(path.bounding_rect());
             bb.unite(arrow_up.translated(x2, y2 + spatium * .2).bounding_rect());
 
-            bb.unite(fm.bounding_rect(Bend::pitch_label(item->points().at(pt + 1).pitch)));
+            bb.unite(fm.bounding_rect(Bend::pitch_label(item->points()[pt + 1].pitch)));
         } else {
             // down
             x2 = x + spatium * .5;
@@ -1717,7 +1718,7 @@ void TLayout::layout_expression(const Expression *item, Expression::LayoutData *
         }
 
         if (chord_to_align && !chord_to_align->notes().empty()) {
-            const Note *note = chord_to_align->notes().at(0);
+            const Note *note = chord_to_align->notes()[0];
             double head_width = note->head_width();
             bool center = item->align().horizontal == AlignH::HCENTER;
             ldata->move_x(head_width * (center ? 0.5 : 1));
@@ -1836,7 +1837,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
     LAYOUT_CALL_ITEM(item);
     // construct font metrics
     int font_idx = 0;
-    Font f(FiguredBass::fb_fonts().at(font_idx).family, Font::Type::TABLATURE);
+    Font f(FiguredBass::fb_fonts()[font_idx].family, Font::Type::TABLATURE);
 
     // font size in pixels, scaled according to spatium()
     // (use the same font selection as used in draw() below)
@@ -1854,7 +1855,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
     int style = ctx.conf().style_i(Sid::FIGURED_BASS_STYLE);
 
     if (item->parenth1() != FiguredBassItem::Parenthesis::NONE) {
-        str.append(FiguredBass::fb_fonts().at(font).display_parenthesis[int(item->parenth1())]);
+        str.append(FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth1())]);
     }
 
     // prefix
@@ -1863,7 +1864,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
         if (item->digit() == ::mu::engraving::fbi_digit_none) {
             x1 = fm.width(str);
         }
-        str.append(FiguredBass::fb_fonts().at(font).display_accidental[int(item->prefix())]);
+        str.append(FiguredBass::fb_fonts()[font].display_accidental[int(item->prefix())]);
         // if no digit, the string from here onward 'hangs' to the right of the note
         if (item->digit() == ::mu::engraving::fbi_digit_none) {
             x2 = fm.width(str);
@@ -1871,7 +1872,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
     }
 
     if (item->parenth2() != FiguredBassItem::Parenthesis::NONE) {
-        str.append(FiguredBass::fb_fonts().at(font).display_parenthesis[int(item->parenth2())]);
+        str.append(FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth2())]);
     }
 
     // digit
@@ -1884,15 +1885,15 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
             (item->suffix() == FiguredBassItem::Modifier::CROSS || item->suffix() == FiguredBassItem::Modifier::BACKSLASH ||
              item->suffix() == FiguredBassItem::Modifier::SLASH) &&
             item->parenth3() == FiguredBassItem::Parenthesis::NONE) {
-            str.append(FiguredBass::fb_fonts().at(font).display_digit[style][item->digit()]
-                                                                     [int(item->suffix()) - (int(FiguredBassItem::Modifier::CROSS) - 1)]);
+            str.append(FiguredBass::fb_fonts()[font]
+                           .display_digit[style][item->digit()][int(item->suffix()) - (int(FiguredBassItem::Modifier::CROSS) - 1)]);
         }
         // if several digits or no shape combination, convert _digit to font styled chars
         else {
             String digits;
             int digit = item->digit();
             while (true) {
-                digits.prepend(FiguredBass::fb_fonts().at(font).display_digit[style][(digit % 10)][0]);
+                digits.prepend(FiguredBass::fb_fonts()[font].display_digit[style][(digit % 10)][0]);
                 digit /= 10;
                 if (digit == 0) {
                     break;
@@ -1905,7 +1906,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
     }
 
     if (item->parenth3() != FiguredBassItem::Parenthesis::NONE) {
-        str.append(FiguredBass::fb_fonts().at(font).display_parenthesis[int(item->parenth3())]);
+        str.append(FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth3())]);
     }
 
     // suffix
@@ -1914,11 +1915,11 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
         ((item->suffix() != FiguredBassItem::Modifier::CROSS && item->suffix() != FiguredBassItem::Modifier::BACKSLASH &&
           item->suffix() != FiguredBassItem::Modifier::SLASH) ||
          item->digit() == ::mu::engraving::fbi_digit_none || item->parenth3() != FiguredBassItem::Parenthesis::NONE)) {
-        str.append(FiguredBass::fb_fonts().at(font).display_accidental[int(item->suffix())]);
+        str.append(FiguredBass::fb_fonts()[font].display_accidental[int(item->suffix())]);
     }
 
     if (item->parenth4() != FiguredBassItem::Parenthesis::NONE) {
-        str.append(FiguredBass::fb_fonts().at(font).display_parenthesis[int(item->parenth4())]);
+        str.append(FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth4())]);
     }
 
     //! NOTE Look like, this text not layout data (not depends by position)
@@ -1955,7 +1956,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
 //    and the length of printed lines (used by continuation lines)
 
 static void layout_lines(const FiguredBass *item, FiguredBass::LayoutData *ldata, const LayoutContext &ctx) {
-    std::vector<double> line_lengths = ldata->line_lengths;
+    loia::Vec<double> line_lengths = ldata->line_lengths;
     if (item->ticks() <= Fraction(0, 1) || !item->segment()) {
         line_lengths.resize(1); // be sure to always have
         line_lengths[0] = 0;    // at least 1 item in array
@@ -2013,7 +2014,7 @@ static void layout_lines(const FiguredBass *item, FiguredBass::LayoutData *ldata
     ldata->printed_line_length = printed_line_length;
 
     // get duration indicator line(s) from page position of nextSegm
-    const std::vector<System *> &systems = ctx.dom().systems();
+    const loia::Vec<System *> &systems = ctx.dom().systems();
     System *s1 = item->segment()->measure()->system();
     System *s2 = next_segm->measure()->system();
     system_idx_t sys_idx1 = muse::index_of(systems, s1);
@@ -2459,7 +2460,7 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
     LAYOUT_CALL_ITEM(item);
     Shape shape_value;
     for (size_t i = item->size() - 1; i != muse::nidx; --i) {
-        Chord *grace = item->at(i);
+        Chord *grace = (*item)[i];
         Shape grace_shape = grace->shape();
         Shape group_shape = shape_value;
         group_shape.remove_if([grace](ShapeElement &s) {
@@ -2472,7 +2473,7 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
         offset = -std::max(HorizontalSpacing::min_horizontal_distance(grace_shape, group_shape, grace->spatium()), 0.0);
         // Adjust spacing for cross-beam situations
         if (i < item->size() - 1 && grace->stem()) {
-            Chord *prev_grace = item->at(i + 1);
+            Chord *prev_grace = (*item)[i + 1];
             if (prev_grace->up() != grace->up()) {
                 double cross_correction = grace->notes().front()->head_width() - grace->stem()->width();
                 if (prev_grace->up() && !grace->up()) {
@@ -3965,7 +3966,7 @@ void TLayout::layout_ornament_cue_note(Ornament *item, LayoutContext &ctx) {
         return;
     }
 
-    const std::vector<Note *> &notes = cue_note_chord->notes();
+    const loia::Vec<Note *> &notes = cue_note_chord->notes();
     Note *cue_note = notes.empty() ? nullptr : notes.front();
 
     if (!cue_note) {
@@ -3973,9 +3974,9 @@ void TLayout::layout_ornament_cue_note(Ornament *item, LayoutContext &ctx) {
     }
 
     ChordLayout::layout_note_lines(cue_note_chord);
-    ChordLayout::layout_chords3({cue_note_chord}, {cue_note}, item->staff(), ctx);
-    ChordLayout::layout_ledger_lines({cue_note_chord}, ctx);
-    AccidentalsLayout::layout_accidentals({cue_note_chord}, ctx);
+    ChordLayout::layout_chords3(loia::Vec<Chord *>::of(cue_note_chord), loia::Vec<Note *>::of(cue_note), item->staff(), ctx);
+    ChordLayout::layout_ledger_lines(loia::Vec<Chord *>::of(cue_note_chord), ctx);
+    AccidentalsLayout::layout_accidentals(loia::Vec<Chord *>::of(cue_note_chord), ctx);
     layout_chord(cue_note_chord, ctx);
 
     Shape note_shape = cue_note_chord->shape();
@@ -4250,7 +4251,7 @@ void TLayout::layout_line(SLine *item, LayoutContext &ctx) {
     PointF p1(item->line_pos(Grip::START, &s1));
     PointF p2(item->line_pos(Grip::END, &s2));
 
-    const std::vector<System *> &systems = ctx.dom().systems();
+    const loia::Vec<System *> &systems = ctx.dom().systems();
     system_idx_t sys_idx1 = muse::index_of(systems, s1);
     system_idx_t sys_idx2 = muse::index_of(systems, s2);
     int segments_needed = 0;
@@ -4260,7 +4261,7 @@ void TLayout::layout_line(SLine *item, LayoutContext &ctx) {
     }
 
     for (system_idx_t i = sys_idx1; i <= sys_idx2; ++i) {
-        if (systems.at(i)->vbox()) {
+        if (systems[i]->vbox()) {
             continue;
         }
         ++segments_needed;
@@ -4285,7 +4286,7 @@ void TLayout::layout_line(SLine *item, LayoutContext &ctx) {
 
     int seg_idx = 0;
     for (system_idx_t i = sys_idx1; i <= sys_idx2; ++i) {
-        System *system = systems.at(i);
+        System *system = systems[i];
         if (system->vbox()) {
             continue;
         }
@@ -4592,7 +4593,7 @@ void TLayout::layout_for_width(StaffLines *item, double w, LayoutContext &ctx) {
     double y = item->pos().y();
     ldata->set_bbox(x1, -item->lw() * .5 + y, w, (lines_value - 1) * dist + item->lw());
 
-    std::vector<LineF> ll;
+    loia::Vec<LineF> ll;
     for (int i = 0; i < lines_value; ++i) {
         ll.push_back(LineF(x1, y, x2, y));
         y += dist;

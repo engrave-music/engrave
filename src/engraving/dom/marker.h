@@ -24,6 +24,7 @@
 
 #include <loia/array.h>
 #include <loia/str_view.h>
+#include <loia/vec.h>
 
 #include "textbase.h"
 
@@ -95,5 +96,5 @@ struct MarkerTypeTableItem {
     bool right_aligned;
 };
 
-extern const std::vector<MarkerTypeTableItem> marker_type_table;
+extern const loia::Vec<MarkerTypeTableItem> marker_type_table;
 } // namespace mu::engraving

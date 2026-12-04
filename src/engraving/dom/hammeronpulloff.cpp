@@ -86,7 +86,7 @@ void HammerOnPullOffSegment::update_hopo_text() {
         return;
     }
 
-    std::vector<HopoTextRegion> hopo_text_regions = compute_hopo_text_regions(start_chord, end_chord);
+    loia::Vec<HopoTextRegion> hopo_text_regions = compute_hopo_text_regions(start_chord, end_chord);
     size_t region_count = hopo_text_regions.size();
 
     size_t cur_region_idx = 0;
@@ -122,9 +122,8 @@ void HammerOnPullOffSegment::update_hopo_text() {
     }
 }
 
-std::vector<HammerOnPullOffSegment::HopoTextRegion> HammerOnPullOffSegment::compute_hopo_text_regions(Chord *start_chord,
-                                                                                                      Chord *end_chord) {
-    std::vector<HopoTextRegion> result;
+loia::Vec<HammerOnPullOffSegment::HopoTextRegion> HammerOnPullOffSegment::compute_hopo_text_regions(Chord *start_chord, Chord *end_chord) {
+    loia::Vec<HopoTextRegion> result;
     bool is_tab_staff = staff_type()->is_tab_staff();
     if ((is_tab_staff && !style().style_b(Sid::HOPO_SHOW_ON_TAB_STAVES)) ||
         (!is_tab_staff && !style().style_b(Sid::HOPO_SHOW_ON_STANDARD_STAVES))) {
@@ -172,8 +171,8 @@ void HammerOnPullOffSegment::resolve_start_end_notes(Note **start_note, Note **e
     // In future we need the ability to draw slurs between individual notes. For now, slurs are
     // attached to chords so we just try to guess which notes to consider for this HOPO
 
-    const std::vector<Note *> &start_notes = start_chord->notes();
-    const std::vector<Note *> &end_notes = end_chord->notes();
+    const loia::Vec<Note *> &start_notes = start_chord->notes();
+    const loia::Vec<Note *> &end_notes = end_chord->notes();
     int start_notes_size = static_cast<int>(start_notes.size());
     int end_notes_size = static_cast<int>(end_notes.size());
     int larger_note_count = start_notes_size > end_notes_size ? start_notes_size : end_notes_size;

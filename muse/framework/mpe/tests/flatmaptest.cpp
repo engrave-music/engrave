@@ -21,6 +21,7 @@
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/unique_fn.h>
+#include <loia/vec.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/soundmapping.h"
 #include "global/containers.h"
@@ -64,7 +65,7 @@ TEST(MpeFlatMapTest, AssociativeHelpersAcrossStorageTypes) {
 
     constexpr loia::Pair<int, int> multi_entries[] = {{2, 20}, {2, 21}, {4, 40}};
     const auto entries = loia::BTreeMultiMap<int, int>::from_span(multi_entries);
-    EXPECT_EQ(muse::values(entries, 2), (std::vector<int>{20, 21}));
+    EXPECT_EQ(muse::values(entries, 2), loia::Vec<int>::of(20, 21));
     constexpr int expected_keys[] = {2, 4};
     EXPECT_EQ(muse::unique_keys(entries), loia::FlatSet<int>::from_span(expected_keys));
 

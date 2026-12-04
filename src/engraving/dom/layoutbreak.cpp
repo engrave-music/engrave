@@ -35,7 +35,7 @@ namespace mu::engraving {
 //   sectionBreakStyle
 //---------------------------------------------------------
 
-static const ElementStyle section_break_style{{Sid::SECTION_PAUSE, Pid::PAUSE}};
+static const ElementStyle section_break_style = ElementStyle::of(StyledProperty{Sid::SECTION_PAUSE, Pid::PAUSE});
 
 //---------------------------------------------------------
 //   LayoutBreak
@@ -76,7 +76,7 @@ void LayoutBreak::set_layout_break_type(LayoutBreakType val) {
     auto *parent = measure();
     const bool attached = parent && muse::contains(parent->el(), static_cast<EngravingItem *>(this));
     if (attached) {
-        std::vector<EngravingItem *> displaced;
+        loia::Vec<EngravingItem *> displaced;
         for (auto *item : parent->el()) {
             if (item == this || !item->is_layout_break()) continue;
             if (!breaks_coexist(to_layout_break(item)->layout_break_type(), val)) displaced.push_back(item);

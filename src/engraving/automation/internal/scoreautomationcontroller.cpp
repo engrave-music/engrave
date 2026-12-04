@@ -74,7 +74,7 @@ static AutomationPoint make_tempo_point(real_t normalized_bps, loia::Optional<EI
 static AutomationPoint::Ease change_method_to_ease(ChangeMethod) { return AutomationPoint::Ease::none(); }
 
 //! NOTE: segments are ordered by utick; returns the index of the last one starting at or before utick
-static loia::Optional<size_t> find_segment_index(const std::vector<RepeatSegmentInfo> &segments, utick_t utick) {
+static loia::Optional<size_t> find_segment_index(const loia::Vec<RepeatSegmentInfo> &segments, utick_t utick) {
     const auto it =
         std::upper_bound(segments.begin(), segments.end(), utick, [](utick_t u, const RepeatSegmentInfo &seg) { return u < seg.utick; });
     if (it == segments.begin()) {
@@ -294,7 +294,7 @@ void ScoreAutomationController::ensure_initialized(Score *score) {
     init(score);
 }
 
-void ScoreAutomationController::insert_time(const Fraction &tick, const Fraction &len, const std::vector<RepeatSegmentInfo> &old_segments) {
+void ScoreAutomationController::insert_time(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments) {
 
     const int diff = len.ticks();
     if (!score_ || !automation_data_ || automation_data_->is_empty() || diff == 0) {
@@ -302,7 +302,7 @@ void ScoreAutomationController::insert_time(const Fraction &tick, const Fraction
     }
 
     const int raw_insert_tick = tick.ticks();
-    const std::vector<RepeatSegmentInfo> new_segments = score_->expanded_repeat_list().segment_info_list();
+    const loia::Vec<RepeatSegmentInfo> new_segments = score_->expanded_repeat_list().segment_info_list();
 
     AutomationCurveMap curves;
     for (const auto &[key, curve] : automation_data_->curves()) {
@@ -469,7 +469,7 @@ void ScoreAutomationController::update(const UpdateRequest &request, const Autom
         // measures from before tickFrom, and all their points were cleared, so rebuild them in full
         const int measure_from = (it == repeat_from_it) ? std::max(seg->tick, request.tick_from) : seg->tick;
 
-        const std::vector<const Measure *> &seg_measures = seg->measure_list();
+        const loia::Vec<const Measure *> &seg_measures = seg->measure_list();
         for (size_t mi = 0; mi < seg_measures.size(); ++mi) {
             const Measure *measure = seg_measures[mi];
             if (measure->end_tick().ticks() <= measure_from) {
@@ -669,7 +669,7 @@ void ScoreAutomationController::add_dynamic_points(const Dynamic *dynamic, int t
         return;
     }
 
-    const std::vector<AutomationCurveKey> keys = resolve_keys(dynamic, AutomationType::DYNAMICS, range);
+    const loia::Vec<AutomationCurveKey> keys = resolve_keys(dynamic, AutomationType::DYNAMICS, range);
     if (keys.empty()) {
         return;
     }
@@ -767,7 +767,7 @@ void ScoreAutomationController::add_spanner_points(const Score *score, int repea
                 continue;
             }
             const Hairpin *hairpin = to_hairpin(spanner);
-            const std::vector<AutomationCurveKey> keys = resolve_keys(hairpin, AutomationType::DYNAMICS, range);
+            const loia::Vec<AutomationCurveKey> keys = resolve_keys(hairpin, AutomationType::DYNAMICS, range);
             if (!keys.empty()) {
                 add_hairpin_points(hairpin, tick_offset, keys, ctx);
             }
@@ -779,7 +779,7 @@ void ScoreAutomationController::add_spanner_points(const Score *score, int repea
     }
 }
 
-void ScoreAutomationController::add_hairpin_points(const Hairpin *hairpin, int tick_offset, const std::vector<AutomationCurveKey> &keys,
+void ScoreAutomationController::add_hairpin_points(const Hairpin *hairpin, int tick_offset, const loia::Vec<AutomationCurveKey> &keys,
                                                    UpdateContext &ctx) {
     HairpinInfo info;
     info.from = hairpin->tick().ticks() + tick_offset;
@@ -912,7 +912,7 @@ void ScoreAutomationController::add_measure_repeat_points(UpdateContext &ctx) {
         return;
     }
 
-    loia::HashMap<uint64_t, std::vector<AutomationCurve *>> curves_by_staff;
+    loia::HashMap<uint64_t, loia::Vec<AutomationCurve *>> curves_by_staff;
     for (auto &[key, curve] : ctx.curves) {
         const loia::Optional<muse::ID> staff_id = key.staff_id();
         if (staff_id) {
@@ -941,7 +941,7 @@ void ScoreAutomationController::add_measure_repeat_points(UpdateContext &ctx) {
             continue;
         }
 
-        std::vector<MeasureRange> ranges;
+        loia::Vec<MeasureRange> ranges;
         ranges.reserve(mr->num_measures());
 
         const Measure *curr_measure = mr->first_measure_of_group();
@@ -960,7 +960,7 @@ void ScoreAutomationController::add_measure_repeat_points(UpdateContext &ctx) {
 
         for (AutomationCurve *curve : staff_curves_it->second) {
             for (const MeasureRange &range : ranges) {
-                std::vector<loia::Pair<utick_t, AutomationPoint>> mirrored;
+                loia::Vec<loia::Pair<utick_t, AutomationPoint>> mirrored;
                 for (auto it = curve->lower_bound(range.src_from); it != curve->end() && it->first < range.src_to; ++it) {
                     mirrored.push_back({it->first + range.tick_shift, it->second});
                     mirrored.back().second.generated = true;
@@ -1281,12 +1281,12 @@ void ScoreAutomationController::set_tempo_point(AutomationCurve::iterator hint, 
     set_no_repeat_tempo_point(tick - tick_offset, point, ctx);
 }
 
-std::vector<AutomationCurveKey> ScoreAutomationController::resolve_keys(const EngravingItem *item, AutomationType type,
-                                                                        const StaffRange &range) {
+loia::Vec<AutomationCurveKey> ScoreAutomationController::resolve_keys(const EngravingItem *item, AutomationType type,
+                                                                      const StaffRange &range) {
     const Score *score = item->score();
     IF_ASSERT_FAILED(score) { return {}; }
 
-    std::vector<AutomationCurveKey> result;
+    loia::Vec<AutomationCurveKey> result;
 
     auto try_add_staff_key = [type, score, &range, &result](staff_idx_t staff_idx, loia::Optional<size_t> voice_idx = loia::nullopt) {
         if (!range.contains(staff_idx)) {

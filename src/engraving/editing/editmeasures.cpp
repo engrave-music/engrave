@@ -53,9 +53,9 @@ using namespace mu::engraving;
 
 //    remember clefs at the end of previous measure
 
-static std::vector<Clef *> get_courtesy_clefs(Measure *m) {
+static loia::Vec<Clef *> get_courtesy_clefs(Measure *m) {
     Score *score = m->score();
-    std::vector<Clef *> start_clefs;
+    loia::Vec<Clef *> start_clefs;
     if (m->prev() && m->prev()->is_measure()) {
         Measure *prev_measure = to_measure(m->prev());
         const Segment *clef_seg = prev_measure->find_segment_r(SegmentType::CLEF | SegmentType::HEADER_CLEF, prev_measure->ticks());
@@ -74,12 +74,12 @@ static std::vector<Clef *> get_courtesy_clefs(Measure *m) {
 void mu::engraving::insert_measure_chain(MeasureBase *fm, MeasureBase *lm, bool move_stc_value) {
     Score *score = fm->score();
 
-    std::vector<Clef *> clefs;
-    std::vector<Clef *> prev_measure_clefs;
-    std::vector<KeySig *> keys;
+    loia::Vec<Clef *> clefs;
+    loia::Vec<Clef *> prev_measure_clefs;
+    loia::Vec<KeySig *> keys;
     Segment *fs = nullptr;
     Segment *ls = nullptr;
-    std::vector<RepeatSegmentInfo> old_segments;
+    loia::Vec<RepeatSegmentInfo> old_segments;
     if (fm->is_measure()) {
         // Snapshot before the structural edit below invalidates it
         score->master_score()->update_repeat_list(false);
@@ -209,7 +209,7 @@ void mu::engraving::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool 
     Fraction tick2 = lm->end_tick();
 
     // Snapshot before the structural edit below invalidates it
-    std::vector<RepeatSegmentInfo> old_segments;
+    loia::Vec<RepeatSegmentInfo> old_segments;
     if (fm->is_measure()) {
         score->master_score()->update_repeat_list(false);
         old_segments = score->repeat_segment_info_list(/*expandRepeats*/ true);

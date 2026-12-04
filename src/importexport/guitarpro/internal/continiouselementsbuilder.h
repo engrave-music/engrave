@@ -25,6 +25,7 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/line.h"
 
@@ -113,16 +114,16 @@ private:
     ContiniousElementState calculate_state(bool is_rest, bool elem_exists, bool split_by_rests, bool import_type_changed) const;
 
     struct ContiniousElement {
-        std::vector<mu::engraving::Spanner *> elements;
+        loia::Vec<mu::engraving::Spanner *> elements;
         bool ended_on_rest = false;
     };
 
-    loia::HashMap<ImportType, std::vector<mu::engraving::Spanner *>> elements_by_type_;
+    loia::HashMap<ImportType, loia::Vec<mu::engraving::Spanner *>> elements_by_type_;
 
     loia::HashMap<mu::engraving::ElementType, loia::HashMap<track_idx_t, loia::HashMap<sub_type_t, ImportType>>> last_import_types_;
     loia::BTreeMap<track_idx_t, loia::BTreeMap<ImportType, loia::BTreeSet<mu::engraving::Spanner *>>> spanners_without_end_element_;
     loia::BTreeMap<track_idx_t, loia::BTreeMap<ImportType, ContiniousElement>> elements_to_add_to_score_;
-    std::vector<mu::engraving::Spanner *> ordered_added_elements_;
+    loia::Vec<mu::engraving::Spanner *> ordered_added_elements_;
 
     mu::engraving::Score *score_ = nullptr;
 };

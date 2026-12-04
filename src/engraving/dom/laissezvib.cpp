@@ -30,7 +30,7 @@
 #include "staff.h"
 
 namespace mu::engraving {
-static const ElementStyle laissez_vib_style{{Sid::MIN_LAISSEZ_VIB_LENGTH, Pid::MIN_LENGTH}};
+static const ElementStyle laissez_vib_style = ElementStyle::of(StyledProperty{Sid::MIN_LAISSEZ_VIB_LENGTH, Pid::MIN_LENGTH});
 
 LaissezVib::LaissezVib(DummyParentOr<Note> parent) : Tie(ElementType::LAISSEZ_VIB, parent) {
     init_element_style(&::mu::engraving::laissez_vib_style);

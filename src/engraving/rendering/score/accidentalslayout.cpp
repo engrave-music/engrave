@@ -41,7 +41,7 @@
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
 
-AccidentalsLayout::AccidentalsLayoutContext::AccidentalsLayoutContext(std::vector<Accidental *> acc, std::vector<Chord *> ch)
+AccidentalsLayout::AccidentalsLayoutContext::AccidentalsLayoutContext(loia::Vec<Accidental *> acc, loia::Vec<Chord *> ch)
     : all_accidentals(std::move(acc)), chords(std::move(ch)) {
     sort_top_down(all_accidentals);
     stacked_accidentals.reserve(all_accidentals.size());
@@ -73,10 +73,10 @@ void AccidentalsLayout::AccidentalsLayoutContext::init_constants() {
     align_offset_octaves_ = style.style_b(Sid::ALIGN_OFFSET_OCTAVE_ACCIDENTALS);
 }
 
-void AccidentalsLayout::layout_accidentals(const std::vector<Chord *> &chords, LayoutContext &ctx) {
-    std::vector<Accidental *> all_accidentals;
-    std::vector<Accidental *> redundant_accidentals;
-    std::vector<Accidental *> invisible_accidentals;
+void AccidentalsLayout::layout_accidentals(const loia::Vec<Chord *> &chords, LayoutContext &ctx) {
+    loia::Vec<Accidental *> all_accidentals;
+    loia::Vec<Accidental *> redundant_accidentals;
+    loia::Vec<Accidental *> invisible_accidentals;
 
     collect_accidentals(chords, all_accidentals, redundant_accidentals, invisible_accidentals);
 
@@ -107,9 +107,9 @@ void AccidentalsLayout::layout_accidentals(const std::vector<Chord *> &chords, L
     do_accidental_placement(accidentals_layout_context);
 }
 
-void AccidentalsLayout::collect_accidentals(const std::vector<Chord *> chords, std::vector<Accidental *> &all_accidentals,
-                                            std::vector<Accidental *> &redundant_accidentals,
-                                            std::vector<Accidental *> &invisible_accidentals) {
+void AccidentalsLayout::collect_accidentals(const loia::Vec<Chord *> chords, loia::Vec<Accidental *> &all_accidentals,
+                                            loia::Vec<Accidental *> &redundant_accidentals,
+                                            loia::Vec<Accidental *> &invisible_accidentals) {
     for (const Chord *chord : chords) {
         for (const Note *note : chord->notes()) {
             Accidental *acc = note->accidental();
@@ -127,7 +127,7 @@ void AccidentalsLayout::collect_accidentals(const std::vector<Chord *> chords, s
     }
 }
 
-bool AccidentalsLayout::accidental_is_redundant(const Accidental *acc, const std::vector<Accidental *> &all_accidentals) {
+bool AccidentalsLayout::accidental_is_redundant(const Accidental *acc, const loia::Vec<Accidental *> &all_accidentals) {
     for (const Accidental *other_acc : all_accidentals) {
         if (other_acc->accidental_type() == acc->accidental_type() && other_acc->line() == acc->line()) {
             return true;
@@ -143,7 +143,7 @@ void AccidentalsLayout::do_accidental_placement(AccidentalsLayoutContext &ctx) {
     find_octaves_and_seconds(ctx);
     split_into_sub_chords(ctx);
 
-    for (std::vector<Accidental *> &accidental_sub_chord : ctx.accidental_sub_chords) {
+    for (loia::Vec<Accidental *> &accidental_sub_chord : ctx.accidental_sub_chords) {
         layout_sub_chord(accidental_sub_chord, ctx);
     }
 
@@ -152,9 +152,9 @@ void AccidentalsLayout::do_accidental_placement(AccidentalsLayoutContext &ctx) {
 
 void AccidentalsLayout::find_octaves_and_seconds(const AccidentalsLayoutContext &ctx) {
     for (Accidental *acc1 : ctx.all_accidentals) {
-        std::vector<Accidental *> &octaves = acc1->mutldata()->octaves.mut_value();
+        loia::Vec<Accidental *> &octaves = acc1->mutldata()->octaves.mut_value();
         octaves.clear();
-        std::vector<Accidental *> &seconds = acc1->mutldata()->seconds.mut_value();
+        loia::Vec<Accidental *> &seconds = acc1->mutldata()->seconds.mut_value();
         seconds.clear();
         for (Accidental *acc2 : ctx.all_accidentals) {
             if (acc2 == acc1) {
@@ -172,7 +172,7 @@ void AccidentalsLayout::find_octaves_and_seconds(const AccidentalsLayoutContext 
 void AccidentalsLayout::split_into_sub_chords(AccidentalsLayoutContext &ctx) {
     ctx.accidental_sub_chords.reserve(2);
 
-    std::vector<Accidental *> first_group;
+    loia::Vec<Accidental *> first_group;
     first_group.reserve(ctx.all_accidentals.size());
     first_group.push_back(ctx.all_accidentals.front());
     ctx.accidental_sub_chords.push_back(first_group);
@@ -184,7 +184,7 @@ void AccidentalsLayout::split_into_sub_chords(AccidentalsLayoutContext &ctx) {
         Accidental *cur_acc = ctx.all_accidentals[i];
         bool start_new_group = cur_acc->line() - prev_acc->line() >= line_diff_of_seventh;
         if (start_new_group) {
-            ctx.accidental_sub_chords.push_back(std::vector<Accidental *>{cur_acc});
+            ctx.accidental_sub_chords.push_back(loia::Vec<Accidental *>::of(cur_acc));
         } else {
             ctx.accidental_sub_chords.back().push_back(cur_acc);
         }
@@ -204,13 +204,13 @@ void AccidentalsLayout::merge_adjacent_sub_groups_if_too_small(AccidentalsLayout
     do {
         grouping_changed = false;
         for (size_t i = 0; i < ctx.accidental_sub_chords.size() - 1; ++i) {
-            std::vector<Accidental *> &this_group = ctx.accidental_sub_chords[i];
-            std::vector<Accidental *> &next_group = ctx.accidental_sub_chords[i + 1];
+            loia::Vec<Accidental *> &this_group = ctx.accidental_sub_chords[i];
+            loia::Vec<Accidental *> &next_group = ctx.accidental_sub_chords[i + 1];
             bool group_is_small = this_group.size() + next_group.size() <= ctx.small_group_limit();
             bool next_starts_with_offset_note = next_group.front()->note()->x() > approx_offset_note_threshold;
             if (group_is_small && !next_starts_with_offset_note) {
                 grouping_changed = true;
-                this_group.insert(this_group.end(), next_group.begin(), next_group.end());
+                this_group.append_range(next_group.as_span());
                 ctx.accidental_sub_chords.erase(ctx.accidental_sub_chords.begin() + i + 1);
             }
         }
@@ -218,7 +218,7 @@ void AccidentalsLayout::merge_adjacent_sub_groups_if_too_small(AccidentalsLayout
 }
 
 void AccidentalsLayout::merge_sub_groups_with_octaves_across(AccidentalsLayoutContext &ctx) {
-    auto is_octave_across_groups = [](const std::vector<Accidental *> &group1, const std::vector<Accidental *> &group2) {
+    auto is_octave_across_groups = [](const loia::Vec<Accidental *> &group1, const loia::Vec<Accidental *> &group2) {
         for (const Accidental *acc1 : group1) {
             for (Accidental *octave_acc : acc1->ldata()->octaves.value()) {
                 if (muse::contains(group2, octave_acc)) {
@@ -233,12 +233,12 @@ void AccidentalsLayout::merge_sub_groups_with_octaves_across(AccidentalsLayoutCo
     do {
         found_octave = false;
         for (size_t i = 0; i < ctx.accidental_sub_chords.size() - 1; ++i) {
-            std::vector<Accidental *> &this_group = ctx.accidental_sub_chords[i];
+            loia::Vec<Accidental *> &this_group = ctx.accidental_sub_chords[i];
             for (size_t j = i + 1; j < ctx.accidental_sub_chords.size(); ++j) {
-                std::vector<Accidental *> &next_group = ctx.accidental_sub_chords[j];
+                loia::Vec<Accidental *> &next_group = ctx.accidental_sub_chords[j];
                 found_octave = is_octave_across_groups(this_group, next_group);
                 if (found_octave) {
-                    this_group.insert(this_group.end(), next_group.begin(), next_group.end());
+                    this_group.append_range(next_group.as_span());
                     ctx.accidental_sub_chords.erase(ctx.accidental_sub_chords.begin() + j);
                     break;
                 }
@@ -272,7 +272,7 @@ void AccidentalsLayout::create_chords_shape(AccidentalsLayoutContext &ctx) {
     }
 }
 
-void AccidentalsLayout::layout_sub_chord(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
+void AccidentalsLayout::layout_sub_chord(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
     compute_ordering(accidentals, ctx);
 
     for (Accidental *acc : accidentals) {
@@ -314,26 +314,26 @@ void AccidentalsLayout::check_zero_column(Accidental *acc, const AccidentalsLayo
     acc->mutldata()->column = column;
 }
 
-void AccidentalsLayout::compute_ordering(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
+void AccidentalsLayout::compute_ordering(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
     AccidentalGroups priority_groups = split_into_priority_groups(accidentals, ctx);
 
     accidentals.clear();
-    for (std::vector<Accidental *> &group : priority_groups) {
+    for (loia::Vec<Accidental *> &group : priority_groups) {
         determine_stacking_order(group, ctx);
-        accidentals.insert(accidentals.end(), group.begin(), group.end());
+        accidentals.append_range(group.as_span());
     }
 
     apply_ordering_offsets(accidentals);
 }
 
-AccidentalGroups AccidentalsLayout::split_into_priority_groups(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
+AccidentalGroups AccidentalsLayout::split_into_priority_groups(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
     AccidentalGroups groups;
 
     if (ctx.order_follow_note_displacement()) {
         AccidentalGroups note_split_groups = split_according_to_note_displacement(accidentals, ctx);
         for (auto note_split_group : note_split_groups) {
             AccidentalGroups accid_split_groups = split_according_to_accid_displacement(note_split_group, ctx);
-            groups.insert(groups.end(), accid_split_groups.begin(), accid_split_groups.end());
+            groups.append_range(accid_split_groups.as_span());
         }
     } else {
         groups = split_according_to_accid_displacement(accidentals, ctx);
@@ -352,7 +352,7 @@ AccidentalGroups AccidentalsLayout::split_into_priority_groups(std::vector<Accid
     return groups;
 }
 
-AccidentalGroups AccidentalsLayout::split_according_to_accid_displacement(std::vector<Accidental *> &accidentals,
+AccidentalGroups AccidentalsLayout::split_according_to_accid_displacement(loia::Vec<Accidental *> &accidentals,
                                                                           const AccidentalsLayoutContext &ctx) {
     AccidentalGroups sub_groups = group_accidentals_by_x_pos(accidentals, ctx);
 
@@ -362,16 +362,15 @@ AccidentalGroups AccidentalsLayout::split_according_to_accid_displacement(std::v
         move_octaves_to_second_group(sub_groups);
     }
 
-    for (std::vector<Accidental *> &sub_group : sub_groups) {
+    for (loia::Vec<Accidental *> &sub_group : sub_groups) {
         sort_top_down(sub_group);
     }
 
     return sub_groups;
 }
 
-AccidentalGroups AccidentalsLayout::group_accidentals_by_x_pos(std::vector<Accidental *> &accidentals,
-                                                               const AccidentalsLayoutContext &ctx) {
-    loia::BTreeMap<double, std::vector<Accidental *>> groups_of_equal_x;
+AccidentalGroups AccidentalsLayout::group_accidentals_by_x_pos(loia::Vec<Accidental *> &accidentals, const AccidentalsLayoutContext &ctx) {
+    loia::BTreeMap<double, loia::Vec<Accidental *>> groups_of_equal_x;
 
     for (Accidental *acc : accidentals) {
         Shape acc_rough_shape = Shape(acc->sym_bbox(acc->sym_id()), acc);
@@ -412,8 +411,8 @@ AccidentalGroups AccidentalsLayout::group_accidentals_by_x_pos(std::vector<Accid
 void AccidentalsLayout::move_octaves_to_second_group(AccidentalGroups &sub_groups) {
     IF_ASSERT_FAILED(sub_groups.size() == 2) { return; }
 
-    std::vector<Accidental *> &first_group = sub_groups[0];
-    std::vector<Accidental *> &second_group = sub_groups[1];
+    loia::Vec<Accidental *> &first_group = sub_groups[0];
+    loia::Vec<Accidental *> &second_group = sub_groups[1];
     auto iter = first_group.begin();
     while (iter != first_group.end()) {
         Accidental *acc = *iter;
@@ -434,7 +433,7 @@ void AccidentalsLayout::move_octaves_to_second_group(AccidentalGroups &sub_group
     }
 }
 
-AccidentalGroups AccidentalsLayout::split_according_to_note_displacement(std::vector<Accidental *> &accidentals,
+AccidentalGroups AccidentalsLayout::split_according_to_note_displacement(loia::Vec<Accidental *> &accidentals,
                                                                          const AccidentalsLayoutContext &ctx) {
     AccidentalGroups sub_groups = group_accidentals_by_note_x_pos(accidentals);
 
@@ -451,10 +450,10 @@ AccidentalGroups AccidentalsLayout::split_according_to_note_displacement(std::ve
     return sub_groups;
 }
 
-AccidentalGroups AccidentalsLayout::group_accidentals_by_note_x_pos(const std::vector<Accidental *> &accidentals) {
+AccidentalGroups AccidentalsLayout::group_accidentals_by_note_x_pos(const loia::Vec<Accidental *> &accidentals) {
     AccidentalGroups sub_groups;
 
-    loia::BTreeMap<double, std::vector<Accidental *>> groups_of_equal_note_x;
+    loia::BTreeMap<double, loia::Vec<Accidental *>> groups_of_equal_note_x;
     for (Accidental *accidental : accidentals) {
         Note *note = accidental->note();
         double x = std::round(note->pos().x() + note->chord()->pos().x());
@@ -473,8 +472,8 @@ void AccidentalsLayout::move_seconds_in_same_group(AccidentalGroups &sub_groups)
     do {
         second_moved = false;
         for (size_t i = 0; i < sub_groups.size() - 1; ++i) {
-            std::vector<Accidental *> &this_group = sub_groups[i];
-            std::vector<Accidental *> &next_group = sub_groups[i + 1];
+            loia::Vec<Accidental *> &this_group = sub_groups[i];
+            loia::Vec<Accidental *> &next_group = sub_groups[i + 1];
             for (size_t j = 0; j < this_group.size(); ++j) {
                 Accidental *acc1 = this_group[j];
                 for (Accidental *second_acc : acc1->ldata()->seconds.value()) {
@@ -503,7 +502,7 @@ void AccidentalsLayout::move_seconds_in_same_group(AccidentalGroups &sub_groups)
     } while (second_moved);
 }
 
-void AccidentalsLayout::determine_stacking_order(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
+void AccidentalsLayout::determine_stacking_order(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
     size_t group_size = accidentals.size();
 
     if (group_size <= ctx.small_group_limit()) {
@@ -516,14 +515,14 @@ void AccidentalsLayout::determine_stacking_order(std::vector<Accidental *> &acci
     }
 }
 
-void AccidentalsLayout::compute_ordering_with_least_columns(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
-    std::vector<Accidental *> standard_ordered = accidentals;
+void AccidentalsLayout::compute_ordering_with_least_columns(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
+    loia::Vec<Accidental *> standard_ordered = accidentals;
     compute_standard_ordering(standard_ordered, ctx);
 
-    std::vector<Accidental *> compact_ordered = accidentals;
+    loia::Vec<Accidental *> compact_ordered = accidentals;
     compute_compact_ordering(compact_ordered, ctx);
 
-    auto total_columns = [&](std::vector<Accidental *> &acc_group) {
+    auto total_columns = [&](loia::Vec<Accidental *> &acc_group) {
         loia::HashMap<Accidental *, int> accidental_column;
         accidental_column[acc_group.front()] = 0;
         int max_column = 0;
@@ -547,8 +546,8 @@ void AccidentalsLayout::compute_ordering_with_least_columns(std::vector<Accident
     accidentals = total_columns(compact_ordered) < total_columns(standard_ordered) ? compact_ordered : standard_ordered;
 }
 
-void AccidentalsLayout::compute_standard_ordering(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
-    std::vector<Accidental *> accidentals_placed;
+void AccidentalsLayout::compute_standard_ordering(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
+    loia::Vec<Accidental *> accidentals_placed;
     accidentals_placed.reserve(accidentals.size());
 
     AccidentalsVectorView accidentals_to_place{accidentals};
@@ -573,11 +572,11 @@ void AccidentalsLayout::compute_standard_ordering(std::vector<Accidental *> &acc
     accidentals = accidentals_placed;
 }
 
-void AccidentalsLayout::compute_compact_ordering(std::vector<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
+void AccidentalsLayout::compute_compact_ordering(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
     const size_t tot_accid_number = accidentals.size();
     Accidental *const bottom_acc = accidentals.back();
 
-    std::vector<Accidental *> accidentals_placed;
+    loia::Vec<Accidental *> accidentals_placed;
     accidentals_placed.reserve(tot_accid_number);
 
     AccidentalsVectorView accidentals_to_place{accidentals};
@@ -640,9 +639,9 @@ void AccidentalsLayout::compute_compact_ordering(std::vector<Accidental *> &acci
     accidentals = accidentals_placed;
 }
 
-void AccidentalsLayout::find_and_insert_second(Accidental *acc, std::vector<Accidental *> &accidentals_placed,
+void AccidentalsLayout::find_and_insert_second(Accidental *acc, loia::Vec<Accidental *> &accidentals_placed,
                                                AccidentalsVectorView &accidentals_to_place, AccidentalsLayoutContext &ctx) {
-    const std::vector<Accidental *> &seconds = acc->ldata()->seconds.value();
+    const loia::Vec<Accidental *> &seconds = acc->ldata()->seconds.value();
     for (Accidental *second_acc : seconds) {
         const bool removed = accidentals_to_place.remove(second_acc);
         if (removed) {
@@ -656,12 +655,12 @@ void AccidentalsLayout::find_and_insert_second(Accidental *acc, std::vector<Acci
     }
 }
 
-bool AccidentalsLayout::find_and_insert_octave(Accidental *acc, std::vector<Accidental *> &accidentals_placed,
+bool AccidentalsLayout::find_and_insert_octave(Accidental *acc, loia::Vec<Accidental *> &accidentals_placed,
                                                AccidentalsVectorView &accidentals_to_place, AccidentalsLayoutContext &ctx,
                                                bool accept_above, bool accept_below) {
     bool found_octave = false;
     int this_line = acc->line();
-    const std::vector<Accidental *> &octaves = acc->ldata()->octaves.value();
+    const loia::Vec<Accidental *> &octaves = acc->ldata()->octaves.value();
     for (Accidental *octave_acc : octaves) {
         const bool removed = accidentals_to_place.remove_if([&](Accidental *a) {
             if (a == octave_acc) {
@@ -687,7 +686,7 @@ bool AccidentalsLayout::find_and_insert_octave(Accidental *acc, std::vector<Acci
     return found_octave;
 }
 
-void AccidentalsLayout::apply_ordering_offsets(std::vector<Accidental *> &accidentals) {
+void AccidentalsLayout::apply_ordering_offsets(loia::Vec<Accidental *> &accidentals) {
     int stacking_number = 0;
     for (Accidental *acc : accidentals) {
         acc->mutldata()->stacking_number = stacking_number;
@@ -911,7 +910,7 @@ double AccidentalsLayout::additional_padding_for_verticals(const Accidental *acc
 
 void AccidentalsLayout::vertically_align_accidentals(AccidentalsLayoutContext &ctx) {
     loia::HashSet<Accidental *> accidentals_already_grouped;
-    loia::BTreeMap<Accidental *, std::vector<Accidental *>> vertical_sets;
+    loia::BTreeMap<Accidental *, loia::Vec<Accidental *>> vertical_sets;
 
     if (ctx.align_offset_octaves()) {
         collect_vertical_sets_of_offset_octaves(accidentals_already_grouped, vertical_sets, ctx);
@@ -938,9 +937,9 @@ void AccidentalsLayout::vertically_align_accidentals(AccidentalsLayoutContext &c
 }
 
 void AccidentalsLayout::collect_vertical_sets_of_offset_octaves(loia::HashSet<Accidental *> &accidentals_already_grouped,
-                                                                loia::BTreeMap<Accidental *, std::vector<Accidental *>> &vertical_sets,
+                                                                loia::BTreeMap<Accidental *, loia::Vec<Accidental *>> &vertical_sets,
                                                                 AccidentalsLayoutContext &ctx) {
-    for (std::vector<Accidental *> &accidental_group : ctx.accidental_sub_chords) {
+    for (loia::Vec<Accidental *> &accidental_group : ctx.accidental_sub_chords) {
         for (size_t i = 0; i < accidental_group.size(); ++i) {
             Accidental *acc1 = accidental_group[i];
             acc1->ldata()->column.value();
@@ -957,7 +956,7 @@ void AccidentalsLayout::collect_vertical_sets_of_offset_octaves(loia::HashSet<Ac
                 bool align_octave = abs(x1 - x2) < 2.0 * ctx.spatium();
                 acc2->ldata()->column.value();
                 if (align_octave) {
-                    std::vector<Accidental *> &vertical_set = vertical_sets[acc1];
+                    loia::Vec<Accidental *> &vertical_set = vertical_sets[acc1];
                     if (vertical_set.empty()) {
                         vertical_set.push_back(acc1);
                     }
@@ -978,7 +977,7 @@ void AccidentalsLayout::collect_vertical_sets_of_offset_octaves(loia::HashSet<Ac
 }
 
 void AccidentalsLayout::collect_vertical_sets(loia::HashSet<Accidental *> &accidentals_already_grouped,
-                                              loia::BTreeMap<Accidental *, std::vector<Accidental *>> &vertical_sets,
+                                              loia::BTreeMap<Accidental *, loia::Vec<Accidental *>> &vertical_sets,
                                               AccidentalsLayoutContext &ctx) {
     for (size_t i = 0; i < ctx.all_accidentals.size(); ++i) {
         Accidental *acc1 = ctx.all_accidentals[i];
@@ -1000,7 +999,7 @@ void AccidentalsLayout::collect_vertical_sets(loia::HashSet<Accidental *> &accid
             bool align_accidentals =
                 column1 == column2 && vertical_sub1 == vertical_sub2 && abs(x1 - x2) < ctx.x_vertical_alignment_threshold();
             if (align_accidentals) {
-                std::vector<Accidental *> &vertical_set = vertical_sets[acc1];
+                loia::Vec<Accidental *> &vertical_set = vertical_sets[acc1];
                 if (vertical_set.empty()) {
                     vertical_set.push_back(acc1);
                 }
@@ -1014,17 +1013,17 @@ void AccidentalsLayout::collect_vertical_sets(loia::HashSet<Accidental *> &accid
 
 void AccidentalsLayout::align_vertical_sets(AccidentalGroups &vert_sets, AccidentalsLayoutContext &ctx) {
     AccidentalGroups accidental_columns;
-    for (std::vector<Accidental *> &group : ctx.accidental_sub_chords) {
+    for (loia::Vec<Accidental *> &group : ctx.accidental_sub_chords) {
         for (Accidental *acc : group) {
             size_t column = acc->ldata()->column;
             while (accidental_columns.size() <= column) {
-                accidental_columns.push_back(std::vector<Accidental *>());
+                accidental_columns.push_back(loia::Vec<Accidental *>());
             }
             accidental_columns[column].push_back(acc);
         }
     }
 
-    for (std::vector<Accidental *> &vert_set : vert_sets) {
+    for (loia::Vec<Accidental *> &vert_set : vert_sets) {
         // Align the set
         double x = DBL_MAX;
         for (Accidental *acc : vert_set) {
@@ -1083,7 +1082,7 @@ double AccidentalsLayout::x_pos_relative_to_segment(const Accidental *accidental
     return x;
 }
 
-void AccidentalsLayout::sort_top_down(std::vector<Accidental *> &accidentals) {
+void AccidentalsLayout::sort_top_down(loia::Vec<Accidental *> &accidentals) {
     std::sort(accidentals.begin(), accidentals.end(), [](const Accidental *acc1, const Accidental *acc2) {
         int line1 = acc1->line();
         int line2 = acc2->line();

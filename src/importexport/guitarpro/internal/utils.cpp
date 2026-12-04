@@ -68,40 +68,40 @@ int harmonic_overtone(Note *note, float harmonic_value, int harmonic_type) {
     return harmonic_type == 1 ? result : (result + note->fret());
 }
 
-std::vector<int> standard_tuning_for(int midi_program, int strings_count) {
-    static const muse::FlatMap<loia::Pair<int, /* program */ int /* strings count */>, std::vector<int>> tunings{
+loia::Vec<int> standard_tuning_for(int midi_program, int strings_count) {
+    static const muse::FlatMap<loia::Pair<int, /* program */ int /* strings count */>, loia::Vec<int>> tunings{
         // Guitars 6 strings
-        {{25, 6}, {40, 45, 50, 55, 59, 64}},
-        {{26, 6}, {40, 45, 50, 55, 59, 64}},
-        {{27, 6}, {40, 45, 50, 55, 59, 64}},
-        {{28, 6}, {40, 45, 50, 55, 59, 64}},
-        {{29, 6}, {40, 45, 50, 55, 59, 64}},
-        {{30, 6}, {40, 45, 50, 55, 59, 64}},
-        {{31, 6}, {40, 45, 50, 55, 59, 64}},
-        {{32, 6}, {40, 45, 50, 55, 59, 64}},
+        {{25, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+        {{26, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+        {{27, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+        {{28, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+        {{29, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+        {{30, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+        {{31, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+        {{32, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
         // Guitars 7 strings
-        {{25, 7}, {35, 40, 45, 50, 55, 59, 64}},
-        {{26, 7}, {35, 40, 45, 50, 55, 59, 64}},
-        {{27, 7}, {35, 40, 45, 50, 55, 59, 64}},
-        {{28, 7}, {35, 40, 45, 50, 55, 59, 64}},
-        {{29, 7}, {35, 40, 45, 50, 55, 59, 64}},
-        {{30, 7}, {35, 40, 45, 50, 55, 59, 64}},
-        {{31, 7}, {35, 40, 45, 50, 55, 59, 64}},
-        {{32, 7}, {35, 40, 45, 50, 55, 59, 64}},
+        {{25, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+        {{26, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+        {{27, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+        {{28, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+        {{29, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+        {{30, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+        {{31, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+        {{32, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
         // Basses 4 strings
-        {{33, 4}, {28, 33, 38, 43}},
-        {{34, 4}, {28, 33, 38, 43}},
-        {{35, 4}, {28, 33, 38, 43}},
-        {{36, 4}, {28, 33, 38, 43}},
-        {{37, 4}, {28, 33, 38, 43}},
-        {{38, 4}, {28, 33, 38, 43}},
+        {{33, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
+        {{34, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
+        {{35, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
+        {{36, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
+        {{37, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
+        {{38, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
         // Basses 5 strings
-        {{33, 5}, {23, 28, 33, 38, 43}},
-        {{34, 5}, {23, 28, 33, 38, 43}},
-        {{35, 5}, {23, 28, 33, 38, 43}},
-        {{36, 5}, {23, 28, 33, 38, 43}},
-        {{37, 5}, {23, 28, 33, 38, 43}},
-        {{38, 5}, {23, 28, 33, 38, 43}},
+        {{33, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
+        {{34, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
+        {{35, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
+        {{36, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
+        {{37, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
+        {{38, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
     };
     loia::Pair<int, int> key{midi_program, strings_count};
 
@@ -111,7 +111,7 @@ std::vector<int> standard_tuning_for(int midi_program, int strings_count) {
     return tunings.at(key);
 }
 
-bool is_standard_tuning(int midi_program, const std::vector<int> &tuning) {
+bool is_standard_tuning(int midi_program, const loia::Vec<int> &tuning) {
     const auto &standard_tuning = standard_tuning_for(midi_program, (int) tuning.size());
 
     for (size_t i = 0; i < standard_tuning.size(); ++i) {
@@ -139,7 +139,7 @@ Chord *get_located_chord(mu::engraving::Score *score, Fraction tick_fr, track_id
     return chord;
 }
 
-static void add_parentheses_to_notes(Chord *ch, const std::vector<Note *> &notes) {
+static void add_parentheses_to_notes(Chord *ch, const loia::Vec<Note *> &notes) {
     NoteParenthesisInfo *paren_info = new NoteParenthesisInfo(notes);
     ch->add_note_parenthesis_info(paren_info);
 
@@ -154,9 +154,9 @@ void create_ghost_note_paren_groups(Chord *ch) {
         return;
     }
 
-    const std::vector<Note *> &notes = ch->notes();
+    const loia::Vec<Note *> &notes = ch->notes();
     const size_t count = notes.size();
-    std::vector<Note *> current_group;
+    loia::Vec<Note *> current_group;
 
     for (size_t i = 0; i <= count; ++i) {
         if (i < count && notes[i]->ghost()) {

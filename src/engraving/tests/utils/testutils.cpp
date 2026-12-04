@@ -31,8 +31,8 @@
 using namespace mu::engraving;
 
 Score *TestUtils::create_part(MasterScore *master_score, size_t part_number) {
-    std::vector<Part *> parts;
-    parts.push_back(master_score->parts().at(part_number));
+    loia::Vec<Part *> parts;
+    parts.push_back(master_score->parts()[part_number]);
     Score *nscore = master_score->create_score();
     if (!nscore) {
         ADD_FAILURE() << "nscore is null";

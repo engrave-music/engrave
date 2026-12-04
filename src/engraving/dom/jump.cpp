@@ -31,26 +31,23 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-static const ElementStyle jump_style{
-    {Sid::REPEAT_RIGHT_PLACEMENT, Pid::PLACEMENT},
-    {Sid::REPEAT_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle jump_style = ElementStyle::of(StyledProperty{Sid::REPEAT_RIGHT_PLACEMENT, Pid::PLACEMENT},
+                                                        StyledProperty{Sid::REPEAT_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
-const std::vector<JumpTypeTableItem> jump_type_table{
-    {JumpType::DC, "D.C.", "start", "end", ""},
-    {JumpType::DC_AL_FINE, "D.C. al Fine", "start", "fine", ""},
-    {JumpType::DC_AL_CODA, "D.C. al Coda", "start", "coda", "codab"},
-    {JumpType::DS_AL_CODA, "D.S. al Coda", "segno", "coda", "codab"},
-    {JumpType::DS_AL_FINE, "D.S. al Fine", "segno", "fine", ""},
-    {JumpType::DS, "D.S.", "segno", "end", ""},
+const loia::Vec<JumpTypeTableItem> jump_type_table =
+    loia::Vec<JumpTypeTableItem>::of(JumpTypeTableItem{JumpType::DC, "D.C.", "start", "end", ""},
+                                     JumpTypeTableItem{JumpType::DC_AL_FINE, "D.C. al Fine", "start", "fine", ""},
+                                     JumpTypeTableItem{JumpType::DC_AL_CODA, "D.C. al Coda", "start", "coda", "codab"},
+                                     JumpTypeTableItem{JumpType::DS_AL_CODA, "D.S. al Coda", "segno", "coda", "codab"},
+                                     JumpTypeTableItem{JumpType::DS_AL_FINE, "D.S. al Fine", "segno", "fine", ""},
+                                     JumpTypeTableItem{JumpType::DS, "D.S.", "segno", "end", ""},
 
-    {JumpType::DC_AL_DBLCODA, "D.C. al Doppia Coda", "start", "varcoda", "codab"},
-    {JumpType::DS_AL_DBLCODA, "D.S. al Doppia Coda", "segno", "varcoda", "codab"},
-    {JumpType::DSS, "Dal Doppio Segno", "varsegno", "end", ""},
-    {JumpType::DSS_AL_CODA, "D.D.S. al Coda", "varsegno", "coda", "codab"},
-    {JumpType::DSS_AL_DBLCODA, "D.D.S. al Doppia Coda", "varsegno", "varcoda", "codab"},
-    {JumpType::DSS_AL_FINE, "D.D.S. al Fine", "varsegno", "fine", ""},
-};
+                                     JumpTypeTableItem{JumpType::DC_AL_DBLCODA, "D.C. al Doppia Coda", "start", "varcoda", "codab"},
+                                     JumpTypeTableItem{JumpType::DS_AL_DBLCODA, "D.S. al Doppia Coda", "segno", "varcoda", "codab"},
+                                     JumpTypeTableItem{JumpType::DSS, "Dal Doppio Segno", "varsegno", "end", ""},
+                                     JumpTypeTableItem{JumpType::DSS_AL_CODA, "D.D.S. al Coda", "varsegno", "coda", "codab"},
+                                     JumpTypeTableItem{JumpType::DSS_AL_DBLCODA, "D.D.S. al Doppia Coda", "varsegno", "varcoda", "codab"},
+                                     JumpTypeTableItem{JumpType::DSS_AL_FINE, "D.D.S. al Fine", "varsegno", "fine", ""});
 
 Jump::Jump(DummyParentOr<Measure> parent)
     : TextBase(ElementType::JUMP, parent, TextStyleType::REPEAT_RIGHT, ElementFlag::SYSTEM | ElementFlag::ON_STAFF) {

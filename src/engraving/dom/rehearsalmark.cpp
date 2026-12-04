@@ -34,22 +34,16 @@ namespace mu::engraving {
 //   rehearsalMarkStyle
 //---------------------------------------------------------
 
-static const ElementStyle rehearsal_mark_style{
-    {Sid::REHEARSAL_MARK_PLACEMENT, Pid::PLACEMENT},
-    {Sid::REHEARSAL_MARK_MIN_DISTANCE, Pid::MIN_DISTANCE},
-};
+static const ElementStyle rehearsal_mark_style = ElementStyle::of(StyledProperty{Sid::REHEARSAL_MARK_PLACEMENT, Pid::PLACEMENT},
+                                                                  StyledProperty{Sid::REHEARSAL_MARK_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
-static const ElementStyle main_rehearsal_mark_style{
-    {Sid::REHEARSAL_MARK_FRAME_TYPE, Pid::FRAME_TYPE},
-    {Sid::REHEARSAL_MARK_FONT_SIZE, Pid::FONT_SIZE},
-    {Sid::REHEARSAL_MARK_ALIGN, Pid::ALIGN},
-};
+static const ElementStyle main_rehearsal_mark_style =
+    ElementStyle::of(StyledProperty{Sid::REHEARSAL_MARK_FRAME_TYPE, Pid::FRAME_TYPE},
+                     StyledProperty{Sid::REHEARSAL_MARK_FONT_SIZE, Pid::FONT_SIZE}, StyledProperty{Sid::REHEARSAL_MARK_ALIGN, Pid::ALIGN});
 
-static const ElementStyle additional_rehearsal_mark_style{
-    {Sid::TEMPO_FRAME_TYPE, Pid::FRAME_TYPE},
-    {Sid::TEMPO_FONT_SIZE, Pid::FONT_SIZE},
-    {Sid::TEMPO_ALIGN, Pid::ALIGN},
-};
+static const ElementStyle additional_rehearsal_mark_style =
+    ElementStyle::of(StyledProperty{Sid::TEMPO_FRAME_TYPE, Pid::FRAME_TYPE}, StyledProperty{Sid::TEMPO_FONT_SIZE, Pid::FONT_SIZE},
+                     StyledProperty{Sid::TEMPO_ALIGN, Pid::ALIGN});
 
 //---------------------------------------------------------
 //   RehearsalMark

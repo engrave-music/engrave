@@ -3,6 +3,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "engrave/src/runtime/engine_context.h"
 #include "engrave/src/runtime/score_io.h"

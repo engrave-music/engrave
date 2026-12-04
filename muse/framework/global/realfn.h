@@ -22,9 +22,9 @@
 #pragma once
 
 #include <cmath>
-#include <vector>
 
 #include <loia/algo.h>
+#include <loia/vec.h>
 
 namespace muse {
 // default
@@ -86,13 +86,13 @@ inline bool real_is_equal(float p1, float p2) noexcept {
     return std::fabs(p1 - p2) * compare_float_epsilon_value <= loia::min(std::fabs(p1), std::fabs(p2));
 }
 
-inline bool real_is_equal(const std::vector<double> &v1, const std::vector<double> &v2) {
+inline bool real_is_equal(const loia::Vec<double> &v1, const loia::Vec<double> &v2) noexcept {
     if (v1.size() != v2.size()) {
         return false;
     }
 
     for (size_t i = 0; i < v1.size(); ++i) {
-        if (!real_is_equal(v1.at(i), v2.at(i))) {
+        if (!real_is_equal(v1[i], v2[i])) {
             return false;
         }
     }
@@ -100,13 +100,13 @@ inline bool real_is_equal(const std::vector<double> &v1, const std::vector<doubl
     return true;
 }
 
-inline bool real_is_equal(const std::vector<float> &v1, const std::vector<float> &v2) {
+inline bool real_is_equal(const loia::Vec<float> &v1, const loia::Vec<float> &v2) noexcept {
     if (v1.size() != v2.size()) {
         return false;
     }
 
     for (size_t i = 0; i < v1.size(); ++i) {
-        if (!real_is_equal(v1.at(i), v2.at(i))) {
+        if (!real_is_equal(v1[i], v2[i])) {
             return false;
         }
     }

@@ -115,7 +115,7 @@ GuitarPro::GPProperties GuitarPro7::read_properties(loia::Vec<loia::u8> *data) {
         return properties;
     }
 
-    std::vector<TabImportOption> parts_import_opts = properties.parts_import_options;
+    loia::Vec<TabImportOption> parts_import_opts = properties.parts_import_options;
 
     for (size_t i = num_instr_offset + 1; i <= num_instr_offset + number_of_instruments; i++) {
         parts_import_opts.push_back(static_cast<TabImportOption>((*data)[i]));

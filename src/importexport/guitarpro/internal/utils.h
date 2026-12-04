@@ -21,7 +21,7 @@
  */
 
 #pragma once
-#include <vector>
+#include <loia/vec.h>
 
 #include <engraving/types/types.h>
 
@@ -33,8 +33,8 @@ struct Score;
 
 namespace mu::iex::guitarpro::utils {
 int harmonic_overtone(mu::engraving::Note *note, float harmonic_value, int harmonic_type);
-std::vector<int> standard_tuning_for(int midi_program, int strings_count);
-bool is_standard_tuning(int midi_program, const std::vector<int> &tuning);
+loia::Vec<int> standard_tuning_for(int midi_program, int strings_count);
+bool is_standard_tuning(int midi_program, const loia::Vec<int> &tuning);
 mu::engraving::Chord *get_located_chord(mu::engraving::Score *score, mu::engraving::Fraction tick_fr, mu::engraving::track_idx_t track);
 void create_ghost_note_paren_groups(mu::engraving::Chord *ch);
 void add_play_count_texts(mu::engraving::Score *score);

@@ -26,7 +26,6 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
-#include <vector>
 
 #include <loia/array.h>
 #include <loia/box.h>
@@ -141,7 +140,7 @@ constexpr int max_lyrics = 16;
 //---------------------------------------------------------
 
 static void add_tie(const Notation &notation, Note *note, const track_idx_t track, MusicXmlTieMap &tie,
-                    std::vector<Note *> &unstarted_tie_notes, std::vector<Note *> &unended_tie_notes, MusicXmlLogger *logger,
+                    loia::Vec<Note *> &unstarted_tie_notes, loia::Vec<Note *> &unended_tie_notes, MusicXmlLogger *logger,
                     const XmlStreamReader *const xmlreader, bool import_layout);
 
 //---------------------------------------------------------
@@ -198,7 +197,7 @@ static Fraction last_chord_ticks(const Segment *s, const Fraction &tick, const t
     return Fraction(0, 1);
 }
 
-static bool spanner_exists(const std::vector<MusicXmlSpannerDesc> &spanners, int number, engraving::ElementType element_type) {
+static bool spanner_exists(const loia::Vec<MusicXmlSpannerDesc> &spanners, int number, engraving::ElementType element_type) {
     for (const MusicXmlSpannerDesc &desc : spanners) {
         if (desc.nr == number && desc.tp == element_type) {
             return true;
@@ -218,7 +217,7 @@ static bool spanner_exists(const std::vector<MusicXmlSpannerDesc> &spanners, int
 
 void MusicXmlLyricsExtend::set_extend(const int verse, const track_idx_t track, const Fraction &tick,
                                       const Lyrics *prev_added_lyrics = nullptr) {
-    std::vector<Lyrics *> list;
+    loia::Vec<Lyrics *> list;
     for (Lyrics *l : lyrics_) {
         const ChordRest *par = l->chord_rest();
         if (par) {
@@ -1006,8 +1005,8 @@ static String dynamic_letters_to_xml(const String &text) {
 // Protect literal tag-like spans and the contents of matched pairs from the
 // dynamic classifier, while allowing ordinary text between spans to classify.
 static void append_dynamic_literal(MusicXmlDynamic &result, const String &value) {
-    std::vector<loia::Pair<size_t, size_t>> spans;
-    std::vector<loia::Pair<String, size_t>> open_tags;
+    loia::Vec<loia::Pair<size_t, size_t>> spans;
+    loia::Vec<loia::Pair<String, size_t>> open_tags;
     size_t scan = 0;
     while (scan < value.size()) {
         const size_t begin = value.index_of('<', scan);
@@ -1042,7 +1041,7 @@ static void append_dynamic_literal(MusicXmlDynamic &result, const String &value)
         scan = end + 1;
     }
     std::sort(spans.begin(), spans.end());
-    std::vector<loia::Pair<size_t, size_t>> merged;
+    loia::Vec<loia::Pair<size_t, size_t>> merged;
     for (const auto &span : spans) {
         if (!merged.empty() && span.first <= merged.back().second) {
             merged.back().second = std::max(merged.back().second, span.second);
@@ -1128,7 +1127,7 @@ static Dynamic *create_imported_dynamic(Score *score, const MusicXmlDynamic &ent
     // literals from it temporarily, while still classifying genuine symbols and
     // ordinary prose in the rest of the container.
     String classification_text;
-    std::vector<loia::Pair<String, String>> protected_literals;
+    loia::Vec<loia::Pair<String, String>> protected_literals;
     const String marker_prefix = entry.protected_literal_ranges.empty() ? String() : dynamic_literal_marker_prefix(entry.text);
     size_t cursor = 0;
     for (size_t i = 0; i < entry.protected_literal_ranges.size(); ++i) {
@@ -1219,7 +1218,7 @@ static void add_lyrics(MusicXmlLogger *logger, const XmlStreamReader *const xmlr
 }
 
 static void add_grace_note_lyrics(const loia::BTreeMap<int, Lyrics *> &numbered_lyrics, loia::BTreeSet<Lyrics *> extended_lyrics,
-                                  std::vector<GraceNoteLyrics> &gn_lyrics) {
+                                  loia::Vec<GraceNoteLyrics> &gn_lyrics) {
     for (const auto &[lyric_no, lyric] : numbered_lyrics) {
         if (lyric) {
             bool extend = muse::contains(extended_lyrics, lyric);
@@ -1229,7 +1228,7 @@ static void add_grace_note_lyrics(const loia::BTreeMap<int, Lyrics *> &numbered_
     }
 }
 
-static void add_inferred_stickings(ChordRest *cr, const std::vector<Sticking *> &numbered_stickings) {
+static void add_inferred_stickings(ChordRest *cr, const loia::Vec<Sticking *> &numbered_stickings) {
     for (Sticking *sticking : numbered_stickings) {
         sticking->set_ownership_parent(cr->segment());
         sticking->set_track(cr->track());
@@ -2000,7 +1999,7 @@ static void reset_tuplets(Tuplets &tuplets) {
                  muPrintable(actual_duration.to_string()), muPrintable(missing_duration.to_string()));
             if (actual_duration > Fraction(0, 1) && missing_duration > Fraction(0, 1)) {
                 LOGD("add missing %s to previous tuplet", muPrintable(missing_duration.to_string()));
-                const DurationElement *first_element = tuplet->elements().at(0);
+                const DurationElement *first_element = tuplet->elements()[0];
                 // appended the rest to the current end of the tuplet (firstElement->tick() + actualDuration)
                 Rest *const extra_rest =
                     add_rest(first_element->score(), first_element->measure(), first_element->tick() + actual_duration,
@@ -2056,8 +2055,8 @@ void MusicXmlParserPass2::init_part_state(const String &part_id) {
     inferred_perc_.clear();
 
     nstaves_ = pass1_.get_part(part_id)->nstaves();
-    measure_repeat_num_measures_.assign(nstaves_, 0);
-    measure_repeat_count_.assign(nstaves_, 0);
+    measure_repeat_num_measures_ = loia::Vec<int>::filled(nstaves_, 0);
+    measure_repeat_count_ = loia::Vec<int>::filled(nstaves_, 0);
 }
 
 //---------------------------------------------------------
@@ -2342,7 +2341,7 @@ void MusicXmlParserPass2::score_partwise() {
             continue;
         }
         const String sys_el_text = sys_el->is_text_base() ? to_text_base(sys_el)->plain_text() : to_text_line_base(sys_el)->begin_text();
-        std::vector<EngravingItem *> annotations = seg->annotations();
+        loia::Vec<EngravingItem *> annotations = seg->annotations();
         for (EngravingItem *existing_el : annotations) {
             const bool both_text = (existing_el->is_text_base() || existing_el->is_text_line_base()) && el_is_text;
             if (existing_el && existing_el != sys_el && both_text) {
@@ -2671,7 +2670,7 @@ static Measure *find_measure(const Score *score, const Fraction &tick) {
 
 static void remove_beam(Beam *&beam) {
     for (size_t i = 0; i < beam->elements().size(); ++i) {
-        beam->elements().at(i)->set_beam_mode(BeamMode::NONE);
+        beam->elements()[i]->set_beam_mode(BeamMode::NONE);
     }
     delete beam;
     beam = nullptr;
@@ -2839,7 +2838,7 @@ static void add_grace_chords_after(Chord *c, GraceChordList &gcl, size_t &gac) {
     while (gac > 0) {
         if (gcl.size() > 0) {
             Chord *grace_chord = muse::take_first(gcl);
-            std::vector<EngravingItem *> el = grace_chord->el(); // copy, because modified during loop
+            loia::Vec<EngravingItem *> el = grace_chord->el(); // copy, because modified during loop
             for (EngravingItem *e : el) {
                 if (e->is_fermata()) {
                     e->set_ownership_parent(c->segment());
@@ -2867,8 +2866,8 @@ static void add_grace_chords_after(Chord *c, GraceChordList &gcl, size_t &gac) {
 
 static void add_grace_chords_before(Chord *c, GraceChordList &gcl) {
     for (int i = static_cast<int>(gcl.size()) - 1; i >= 0; i--) {
-        Chord *gc = gcl.at(i);
-        std::vector<EngravingItem *> el = gc->el(); // copy, because modified during loop
+        Chord *gc = gcl[i];
+        loia::Vec<EngravingItem *> el = gc->el(); // copy, because modified during loop
         for (EngravingItem *e : el) {
             if (e->is_fermata()) {
                 e->set_ownership_parent(c->segment());
@@ -3381,7 +3380,7 @@ void MusicXmlParserPass2::staff_details(const String &part_id, Measure *measure)
             staff_lines = e_.read_int();
             // for a TAB staff also resize the string table and init with zeroes
             if (0 < staff_lines) {
-                string_data.string_list() = std::vector<InstrString>(staff_lines);
+                string_data.string_list() = loia::Vec<InstrString>(staff_lines);
             } else {
                 logger_->log_error(String("illegal staff-lines %1").arg(staff_lines), &e_);
             }
@@ -3589,8 +3588,8 @@ static GradualTempoChangeType get_tempo_change_type_from_string(String txt) {
     }
 }
 
-static void terminate_inferred_line(const std::vector<TextLineBase *> lines, const Fraction &tick, const track_idx_t track,
-                                    bool infer_text_type) {
+template <typename LineT>
+static void terminate_inferred_line(const loia::Vec<LineT *> &lines, const Fraction &tick, const track_idx_t track, bool infer_text_type) {
     // Check staff and end any lines which are waiting
     if (infer_text_type) {
         // To avoid extending lines which aren't intended to be terminated by their end markings,
@@ -3627,8 +3626,8 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
     bool delay_ottava = pass1_.exporter_software() == MusicXmlExporterSoftware::SIBELIUS;
     system_direction_ = e_.attribute("system") == "only-top";
     //LOGD("direction track %d", track);
-    std::vector<MusicXmlSpannerDesc> starts;
-    std::vector<MusicXmlSpannerDesc> stops;
+    loia::Vec<MusicXmlSpannerDesc> starts;
+    loia::Vec<MusicXmlSpannerDesc> stops;
     bool is_dynamic_range = false;
     bool tempo_text_added = false;
 
@@ -3683,7 +3682,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
         Text *inferred_text = add_text_to_header(TextStyleType::COMPOSER);
         if (inferred_text) {
             pass1_.set_has_inferred_header_text(true);
-            hide_redundant_header_text(inferred_text, {"lyricist", "composer", "poet"});
+            hide_redundant_header_text(inferred_text, loia::Vec<String>::of(String("lyricist"), String("composer"), String("poet")));
         }
     } else if (is_likely_subtitle(tick)) {
         Text *inferred_text = add_text_to_header(TextStyleType::SUBTITLE);
@@ -3692,7 +3691,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
             if (score_->meta_tag("source").is_empty()) {
                 score_->set_meta_tag("source", inferred_text->plain_text());
             }
-            hide_redundant_header_text(inferred_text, {"source"});
+            hide_redundant_header_text(inferred_text, loia::Vec<String>::of(String("source")));
         }
     } else if (is_likely_legally_downloaded(tick)) {
         // Ignore (TBD: print to footer?)
@@ -3871,8 +3870,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
 
     if (tempo_text_added) {
         const InferredTempoLineStack &lines = pass2_.get_inferred_tempo_line();
-        terminate_inferred_line(std::vector<TextLineBase *>(lines.begin(), lines.end()), tick + offset_, track_,
-                                configuration()->infer_text_type());
+        terminate_inferred_line(lines, tick + offset_, track_, configuration()->infer_text_type());
     }
     add_inferred_tempo_line(tick + offset_);
 
@@ -3906,8 +3904,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
         }
 
         const InferredHairpinsStack &hairpins = pass2_.get_inferred_hairpins();
-        terminate_inferred_line(std::vector<TextLineBase *>(hairpins.begin(), hairpins.end()), tick + offset_, track_,
-                                configuration()->infer_text_type());
+        terminate_inferred_line(hairpins, tick + offset_, track_, configuration()->infer_text_type());
 
         // Add element to score later, after collecting all the others and sorting by default-y
         // This allows default-y to be at least respected by the order of elements
@@ -4133,7 +4130,7 @@ Text *MusicXmlParserDirection::add_text_to_header(const TextStyleType text_style
 //    the contents of the eligible metaTags
 //---------------------------------------------------------
 
-void MusicXmlParserDirection::hide_redundant_header_text(const Text *inferred_text, const std::vector<String> meta_tags) {
+void MusicXmlParserDirection::hide_redundant_header_text(const Text *inferred_text, const loia::Vec<String> &meta_tags) {
     if (!inferred_text->parent()->is_v_box()) {
         return;
     }
@@ -4161,7 +4158,7 @@ void MusicXmlParserDirection::hide_redundant_header_text(const Text *inferred_te
  Parse the /score-partwise/part/measure/direction/direction-type node.
  */
 
-void MusicXmlParserDirection::direction_type(std::vector<MusicXmlSpannerDesc> &starts, std::vector<MusicXmlSpannerDesc> &stops) {
+void MusicXmlParserDirection::direction_type(loia::Vec<MusicXmlSpannerDesc> &starts, loia::Vec<MusicXmlSpannerDesc> &stops) {
     while (e_.read_next_start_element()) {
         const auto parsed_default_y = muse::text_ops::parse_double(e_.ascii_attribute("default-y"));
         has_default_y_ = parsed_default_y.has_value();
@@ -4375,7 +4372,8 @@ void MusicXmlParserDirection::dynamics() {
  */
 
 void MusicXmlParserDirection::harp_pedal() {
-    const std::vector<String> pedal_steps = {"D", "C", "B", "E", "F", "G", "A"};
+    const auto pedal_steps =
+        loia::Vec<String>::of(String("D"), String("C"), String("B"), String("E"), String("F"), String("G"), String("A"));
     const Color color = Color::from_string(e_.attribute("color"));
 
     HarpPedalDiagram *hpd = Factory::create_harp_pedal_diagram(score_->dummy());
@@ -4698,7 +4696,7 @@ void MusicXmlInferredFingering::round_tick(Measure *measure) {
  */
 bool MusicXmlInferredFingering::find_and_add_to_notes(Measure *measure) {
     round_tick(measure);
-    std::vector<Note *> collected_notes;
+    loia::Vec<Note *> collected_notes;
     for (track_idx_t track = track_; track < track_ + 4; ++track) {
         Chord *candidate_chord = measure->find_chord(tick(), track);
         if (candidate_chord) {
@@ -4706,7 +4704,11 @@ bool MusicXmlInferredFingering::find_and_add_to_notes(Measure *measure) {
                 add_to_notes(candidate_chord->notes());
                 return true;
             } else {
-                collected_notes.insert(collected_notes.begin(), candidate_chord->notes().begin(), candidate_chord->notes().end());
+                loia::Vec<Note *> next;
+                next.reserve(candidate_chord->notes().size() + collected_notes.size());
+                next.append_range(candidate_chord->notes().as_span());
+                next.append_range(collected_notes.as_span());
+                collected_notes = loia::move(next);
                 if (collected_notes.size() >= fingerings().size()) {
                     add_to_notes(collected_notes);
                     return true;
@@ -4724,7 +4726,7 @@ bool MusicXmlInferredFingering::find_and_add_to_notes(Measure *measure) {
 /**
  Add the n fingerings to the first n collected notes
  */
-void MusicXmlInferredFingering::add_to_notes(std::vector<Note *> &notes) const {
+void MusicXmlInferredFingering::add_to_notes(loia::Vec<Note *> &notes) const {
     assert(notes.size() >= fingerings_.size());
     for (size_t i = 0; i < fingerings_.size(); ++i) {
         // Fingerings in reverse order
@@ -5355,7 +5357,7 @@ void MusicXmlParserDirection::handle_drum_instrument(bool is_perc, Fraction tick
     }
     const String plain_words = MScoreTextToMusicXml::to_plain_text(without_parentheses);
 
-    const InstrumentTemplate *it = search_template_for_instr_name_list({plain_words}, true, false);
+    const InstrumentTemplate *it = search_template_for_instr_name_list(loia::Vec<String>::of(plain_words), true, false);
 
     // Ignore marching percussion, as these won't map correctly to the standard drumkit
     if (it && it->family_id() != "batterie") {
@@ -5377,8 +5379,8 @@ void MusicXmlParserDirection::handle_drum_instrument(bool is_perc, Fraction tick
  Parse the /score-partwise/part/measure/direction/direction-type/bracket node.
  */
 
-void MusicXmlParserDirection::bracket(const String &type, const int number, std::vector<MusicXmlSpannerDesc> &starts,
-                                      std::vector<MusicXmlSpannerDesc> &stops) {
+void MusicXmlParserDirection::bracket(const String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts,
+                                      loia::Vec<MusicXmlSpannerDesc> &stops) {
     const loia::StrView line_end = e_.ascii_attribute("line-end");
     const loia::StrView line_type = e_.ascii_attribute("line-type");
     const loia::StrView end_length = e_.ascii_attribute("end-length");
@@ -5505,8 +5507,8 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, std:
  Parse the /score-partwise/part/measure/direction/direction-type/dashes node.
  */
 
-void MusicXmlParserDirection::dashes(const String &type, const int number, std::vector<MusicXmlSpannerDesc> &starts,
-                                     std::vector<MusicXmlSpannerDesc> &stops) {
+void MusicXmlParserDirection::dashes(const String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts,
+                                     loia::Vec<MusicXmlSpannerDesc> &stops) {
     const MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({ElementType::HAIRPIN, number});
     if (type == "start") {
         if (spanner_exists(starts, number, ElementType::HAIRPIN)) {
@@ -5557,8 +5559,8 @@ void MusicXmlParserDirection::dashes(const String &type, const int number, std::
  Parse the /score-partwise/part/measure/direction/direction-type/octave-shift node.
  */
 
-void MusicXmlParserDirection::octave_shift(const String &type, const int number, std::vector<MusicXmlSpannerDesc> &starts,
-                                           std::vector<MusicXmlSpannerDesc> &stops) {
+void MusicXmlParserDirection::octave_shift(const String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts,
+                                           loia::Vec<MusicXmlSpannerDesc> &stops) {
     const MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({ElementType::OTTAVA, number});
     if (type == "up" || type == "down") {
         if (spanner_exists(starts, number, ElementType::OTTAVA)) {
@@ -5616,8 +5618,8 @@ void MusicXmlParserDirection::octave_shift(const String &type, const int number,
  Parse the /score-partwise/part/measure/direction/direction-type/pedal node.
  */
 
-void MusicXmlParserDirection::pedal(const String &type, const int /* number */, std::vector<MusicXmlSpannerDesc> &starts,
-                                    std::vector<MusicXmlSpannerDesc> &stops) {
+void MusicXmlParserDirection::pedal(const String &type, const int /* number */, loia::Vec<MusicXmlSpannerDesc> &starts,
+                                    loia::Vec<MusicXmlSpannerDesc> &stops) {
     const int number{0};
     loia::StrView line = e_.ascii_attribute("line");
     String sign = e_.attribute("sign");
@@ -5744,8 +5746,8 @@ void MusicXmlParserDirection::pedal(const String &type, const int /* number */, 
  Parse the /score-partwise/part/measure/direction/direction-type/wedge node.
  */
 
-void MusicXmlParserDirection::wedge(const String &type, const int number, std::vector<MusicXmlSpannerDesc> &starts,
-                                    std::vector<MusicXmlSpannerDesc> &stops) {
+void MusicXmlParserDirection::wedge(const String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts,
+                                    loia::Vec<MusicXmlSpannerDesc> &stops) {
     loia::StrView niente = e_.ascii_attribute("niente");
     const MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({ElementType::HAIRPIN, number});
     if (type == "crescendo" || type == "diminuendo") {
@@ -6117,8 +6119,7 @@ void MusicXmlParserPass2::barline(const String &part_id, Measure *measure, const
 
             // Terminate tempo lines
             const InferredTempoLineStack &lines = get_inferred_tempo_line();
-            terminate_inferred_line(std::vector<TextLineBase *>(lines.begin(), lines.end()), loc_tick, track,
-                                    configuration()->infer_text_type());
+            terminate_inferred_line(lines, loc_tick, track, configuration()->infer_text_type());
         } else if (e_.name() == "ending") {
             ending_number = e_.attribute("number");
             ending_type = e_.attribute("type");
@@ -6197,7 +6198,7 @@ void MusicXmlParserPass2::do_ending(const String &part_id, Measure *measure, con
             logger_->log_error("empty ending type", &e_);
         } else {
             loia::Vec<String> sl = number.split(',', SKIP_EMPTY_PARTS);
-            std::vector<int> i_ending_numbers;
+            loia::Vec<int> i_ending_numbers;
             bool unsupported = false;
             for (const String &s : sl) {
                 int i_ending_number = s.to_int();
@@ -7307,8 +7308,8 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
                 const bool is_german = notehead_text == "H" || (notehead_text == "B" && mnp.alter());
                 head_scheme = is_german ? NoteHeadScheme::HEAD_PITCHNAME_GERMAN : NoteHeadScheme::HEAD_PITCHNAME;
             } else {
-                const std::vector<String> names = {"Do", "Re", "Mi", "Fa", "Sol", "La", "Si"};
-                const bool is_fixed = names.at(mnp.step()) == notehead_text;
+                static constexpr loia::Array<loia::StrView, 7> names = {"Do", "Re", "Mi", "Fa", "Sol", "La", "Si"};
+                const bool is_fixed = String::from_ascii(names[mnp.step()]) == notehead_text;
                 head_scheme = is_fixed ? NoteHeadScheme::HEAD_SOLFEGE_FIXED : NoteHeadScheme::HEAD_SOLFEGE;
             }
         } else if (e_.name() == "rest") {
@@ -8055,7 +8056,7 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
     const bool print_object = e_.ascii_attribute("print-object") != "no";
 
     String kind, kind_text, function_text, inversion_text, symbols, parens;
-    std::vector<HDegree> degree_list;
+    loia::Vec<HDegree> degree_list;
 
     FretDiagram *fd = nullptr;
     Harmony *ha = Factory::create_harmony(score_->dummy());
@@ -8700,7 +8701,7 @@ void MusicXmlParserNotations::articulations() {
             }
             e_.skip_current_element(); // skip but don't log
         } else if (e_.name() == "breath-mark") {
-            std::vector<XmlStreamReader::Attribute> attributes = e_.attributes();
+            loia::Vec<XmlStreamReader::Attribute> attributes = e_.attributes();
             String value = e_.read_text();
             engraving::SymId breath = SymId::NO_SYM;
             if (value == "tick") {
@@ -8717,7 +8718,7 @@ void MusicXmlParserNotations::articulations() {
             notation.set_visible(visible_);
             notations_.push_back(notation);
         } else if (e_.name() == "caesura") {
-            std::vector<XmlStreamReader::Attribute> attributes = e_.attributes();
+            loia::Vec<XmlStreamReader::Attribute> attributes = e_.attributes();
             String value = e_.read_text();
             engraving::SymId caesura = SymId::NO_SYM;
             if (value == "curved") {
@@ -8854,7 +8855,7 @@ void MusicXmlParserNotations::technical() {
         } else if (e_.name() == "harmonic") {
             harmonic();
         } else if (e_.name() == "handbell") {
-            const std::vector<XmlStreamReader::Attribute> attributes = e_.attributes();
+            const loia::Vec<XmlStreamReader::Attribute> attributes = e_.attributes();
             convert_articulation_to_sym_id(e_.read_text(), id);
             Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), attributes, "technical", id);
             notation.set_visible(visible_);
@@ -8930,7 +8931,7 @@ void MusicXmlParserNotations::harmonic() {
 
 void MusicXmlParserNotations::harmon_mute() {
     engraving::SymId mute = SymId::BRASS_HARMON_MUTE_CLOSED;
-    const std::vector<XmlStreamReader::Attribute> attributes = e_.attributes();
+    const loia::Vec<XmlStreamReader::Attribute> attributes = e_.attributes();
     while (e_.read_next_start_element()) {
         String name = String::from_ascii(e_.name());
         if (name == "harmon-closed") {
@@ -8969,7 +8970,7 @@ void MusicXmlParserNotations::harmon_mute() {
 
 void MusicXmlParserNotations::hole() {
     engraving::SymId hole = SymId::NO_SYM;
-    const std::vector<XmlStreamReader::Attribute> attributes = e_.attributes();
+    const loia::Vec<XmlStreamReader::Attribute> attributes = e_.attributes();
     while (e_.read_next_start_element()) {
         if (e_.name() == "hole-closed") {
             const String location = e_.attribute("location");
@@ -9199,7 +9200,7 @@ static void add_arpeggio(ChordRest *cr, String &arpeggio_type, int arpeggio_no, 
     // If no current arpeggio with same number add new
     // If not, expand span
     // no support for arpeggio on rest
-    const std::vector<MusicXmlArpeggioDesc> arps = muse::values(arp_map, cr->tick().ticks());
+    const loia::Vec<MusicXmlArpeggioDesc> arps = muse::values(arp_map, cr->tick().ticks());
     Arpeggio *cur_arp = nullptr;
     for (const MusicXmlArpeggioDesc arp : arps) {
         if (arp.no == arpeggio_no) {
@@ -9242,7 +9243,7 @@ static void add_arpeggio(ChordRest *cr, String &arpeggio_type, int arpeggio_no, 
 //---------------------------------------------------------
 
 static void add_tie(const Notation &notation, Note *note, const track_idx_t track, MusicXmlTieMap &ties,
-                    std::vector<Note *> &unstarted_tie_notes, std::vector<Note *> &unended_tie_notes, MusicXmlLogger *logger,
+                    loia::Vec<Note *> &unstarted_tie_notes, loia::Vec<Note *> &unended_tie_notes, MusicXmlLogger *logger,
                     const XmlStreamReader *const xmlreader, bool import_layout) {
     IF_ASSERT_FAILED(note) { return; }
 
@@ -9448,7 +9449,7 @@ static void add_chord_line(const Notation &notation, Note *note, MusicXmlLogger 
  Helper function to create Notation with initial attributes.
  */
 
-Notation Notation::notation_with_attributes(const String &name, const std::vector<XmlStreamReader::Attribute> &attributes,
+Notation Notation::notation_with_attributes(const String &name, const loia::Vec<XmlStreamReader::Attribute> &attributes,
                                             const String &parent, const SymId &sym_id) {
     Notation notation = Notation(name, parent, sym_id);
     for (const XmlStreamReader::Attribute &attr : attributes) {
@@ -9598,8 +9599,7 @@ void MusicXmlParserNotations::add_notation(const Notation &notation, ChordRest *
 
             // Terminate tempo line
             const InferredTempoLineStack &lines = pass2_.get_inferred_tempo_line();
-            terminate_inferred_line(std::vector<TextLineBase *>(lines.begin(), lines.end()), cr->tick(), cr->track(),
-                                    pass2_.configuration()->infer_text_type());
+            terminate_inferred_line(lines, cr->tick(), cr->track(), pass2_.configuration()->infer_text_type());
         } else if (notation.parent() == "ornaments") {
             add_turn_to_chord(notation, cr);
         } else {
@@ -9633,8 +9633,8 @@ void MusicXmlParserNotations::add_notation(const Notation &notation, ChordRest *
 
 void MusicXmlParserNotations::add_to_score(ChordRest *const cr, Note *const note, const Fraction &tick, SlurStack &slurs,
                                            Glissando *glissandi[::mu::iex::musicxml::max_number_level][2], MusicXmlSpannerMap &spanners,
-                                           TrillStack &trills, MusicXmlTieMap &ties, std::vector<Note *> &unstarted_tie_notes,
-                                           std::vector<Note *> &unended_tie_notes, ArpeggioMap &arp_map, DelayedArpMap &delayed_arps) {
+                                           TrillStack &trills, MusicXmlTieMap &ties, loia::Vec<Note *> &unstarted_tie_notes,
+                                           loia::Vec<Note *> &unended_tie_notes, ArpeggioMap &arp_map, DelayedArpMap &delayed_arps) {
     add_arpeggio(cr, arpeggio_type_, arpeggio_no_, arpeggio_color_, arp_map, delayed_arps);
     add_wavy_line(cr, tick, wavy_line_no_, wavy_line_type_, spanners, trills, logger_, &e_);
 

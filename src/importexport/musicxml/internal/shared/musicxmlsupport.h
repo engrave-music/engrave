@@ -75,7 +75,7 @@ extern muse::String harmony_xml_parens(const engraving::HarmonyInfo *h);
 extern loia::Vec<muse::String> harmony_xml_degrees(const engraving::HarmonyInfo *h);
 extern const engraving::ChordDescription *harmony_from_xml(engraving::HarmonyInfo *info, engraving::Score *score, const muse::String &kind,
                                                            const muse::String &kind_text, const muse::String &symbols,
-                                                           const muse::String &parens, const std::vector<engraving::HDegree> &dl);
+                                                           const muse::String &parens, const loia::Vec<engraving::HDegree> &dl);
 extern void set_harmony_root_tpc_from_function(engraving::HarmonyInfo *info, const engraving::Harmony *h, const muse::String &s,
                                                engraving::Key key);
 } // namespace mu::iex::musicxml

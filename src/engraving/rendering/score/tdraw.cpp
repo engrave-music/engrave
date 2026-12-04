@@ -22,6 +22,7 @@
 #include "tdraw.h"
 
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "dom/accidental.h"
 #include "dom/ambitus.h"
@@ -948,7 +949,7 @@ void TDraw::draw(const FiguredBassItem *item, Painter *painter) {
     int font = 0;
     double spatium_value = item->spatium();
     // set font from general style
-    Font f(FiguredBass::fb_fonts().at(font).family, Font::Type::TABLATURE);
+    Font f(FiguredBass::fb_fonts()[font].family, Font::Type::TABLATURE);
 
     // (use the same font selection as used in layout() above)
     double m = item->style().style_d(Sid::FIGURED_BASS_FONT_SIZE) * item->spatium() / item->default_spatium();
@@ -1004,7 +1005,7 @@ void TDraw::draw(const FiguredBassItem *item, Painter *painter) {
         int x = line_end_x > 0.0 ? line_end_x : ldata->text_width;
         painter->draw_text(RectF(x, 0, ldata->bbox().width(), ldata->bbox().height()), muse::draw::ALIGN_LEFT | muse::draw::ALIGN_TOP,
                            muse::draw::TEXT_DONT_CLIP,
-                           Char(FiguredBass::fb_fonts().at(font).display_parenthesis[int(item->parenth5())].unicode()));
+                           Char(FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth5())].unicode()));
     }
 }
 
@@ -1215,11 +1216,11 @@ static void set_dash_and_gap_len(const SLine *line, double &dash, double &gap, P
     }
 }
 
-static std::vector<double> distributed_dash_pattern(double dash, double gap, double line_length) {
+static loia::Vec<double> distributed_dash_pattern(double dash, double gap, double line_length) {
     int num_pairs = std::max(1.0, line_length / (dash + gap));
     double new_gap = (line_length - dash * (num_pairs + 1)) / num_pairs;
 
-    return {dash, new_gap};
+    return loia::Vec<double>::of(dash, new_gap);
 }
 
 void TDraw::draw(const GlissandoSegment *item, Painter *painter) {
@@ -2015,9 +2016,9 @@ void TDraw::draw(const SlurSegment *item, Painter *painter) {
     double mag = item->staff() ? item->staff()->staff_mag(item->slur()->tick()) : 1.0;
 
     // Keep the dot spacing and cap compensation in sync with tie.cpp.
-    std::vector<double> dotted = {0.01, 1.99}; // Short marks render as round dots.
-    std::vector<double> dashed = {3.00, 3.00}; // Equal nominal lengths account for the cap extension.
-    std::vector<double> wide_dashed = {5.00, 6.00};
+    loia::Vec<double> dotted = loia::Vec<double>::of(0.01, 1.99); // Short marks render as round dots.
+    loia::Vec<double> dashed = loia::Vec<double>::of(3.00, 3.00); // Equal nominal lengths account for the cap extension.
+    loia::Vec<double> wide_dashed = loia::Vec<double>::of(5.00, 6.00);
 
     switch (item->slur_tie()->style_type()) {
         case SlurStyleType::SOLID:
@@ -2296,9 +2297,9 @@ void TDraw::draw(const TieSegment *item, Painter *painter) {
     Pen pen(pen_color);
     double mag = item->staff() ? item->staff()->staff_mag(item->tie()->tick()) : 1.0;
     // Keep the dot spacing and cap compensation in sync with slur.cpp.
-    std::vector<double> dotted = {0.01, 1.99}; // Short marks render as round dots.
-    std::vector<double> dashed = {3.00, 3.00}; // Equal nominal lengths account for the cap extension.
-    std::vector<double> wide_dashed = {5.00, 6.00};
+    loia::Vec<double> dotted = loia::Vec<double>::of(0.01, 1.99); // Short marks render as round dots.
+    loia::Vec<double> dashed = loia::Vec<double>::of(3.00, 3.00); // Equal nominal lengths account for the cap extension.
+    loia::Vec<double> wide_dashed = loia::Vec<double>::of(5.00, 6.00);
 
     switch (item->slur_tie()->style_type()) {
         case SlurStyleType::SOLID:

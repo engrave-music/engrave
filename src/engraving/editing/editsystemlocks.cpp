@@ -24,6 +24,8 @@
 
 #include <algorithm>
 
+#include <loia/vec.h>
+
 #include "../dom/measure.h"
 #include "../dom/measurebase.h"
 #include "../dom/rangelock.h"
@@ -112,7 +114,7 @@ void EditSystemLocks::update_layout_breaks_on_add_system_lock(Transaction &tx, c
 }
 
 void EditSystemLocks::remove_system_locks_on_remove_measures(Transaction &tx, Score *score, const MeasureBase *m1, const MeasureBase *m2) {
-    std::vector<const RangeLock *> all_sys_locks = score->system_locks()->all_locks();
+    loia::Vec<const RangeLock *> all_sys_locks = score->system_locks()->all_locks();
     for (const RangeLock *lock : all_sys_locks) {
         MeasureBase *lock_start = lock->start_mb();
         MeasureBase *lock_end = lock->end_mb();
@@ -136,7 +138,7 @@ void EditSystemLocks::remove_system_locks_on_remove_measures(Transaction &tx, Sc
 }
 
 void EditSystemLocks::remove_system_locks_containing_mm_rests(Transaction &tx, Score *score) {
-    std::vector<const RangeLock *> all_locks = score->system_locks()->all_locks(); // copy
+    loia::Vec<const RangeLock *> all_locks = score->system_locks()->all_locks(); // copy
     for (const RangeLock *lock : all_locks) {
         for (MeasureBase *mb = lock->start_mb(); mb; mb = mb->next()) {
             if (mb->is_measure() && to_measure(mb)->mm_rest()) {

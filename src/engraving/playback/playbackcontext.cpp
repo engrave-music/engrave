@@ -75,7 +75,7 @@ static void collect_by_track_range(const ByTrackMap &by_track_map, const track_i
         Iterator at, end;
     };
 
-    std::vector<Cursor> cursors;
+    loia::Vec<Cursor> cursors;
     for (auto it = by_track_map.lower_bound(track_from); it != by_track_map.end() && it->first < track_to; ++it) {
         if (checkpoint) (*checkpoint)();
         if (used_tracks.contains(it->first) && !it->second.empty()) cursors.push_back({it->second.begin(), it->second.end()});
@@ -309,7 +309,7 @@ void PlaybackContext::update(const track_idx_t track_from, const track_idx_t tra
             continue;
         }
 
-        std::vector<const MeasureRepeat *> measure_repeats;
+        loia::Vec<const MeasureRepeat *> measure_repeats;
         int tick_position_offset = repeat_segment->utick - repeat_segment->tick;
 
         for (const Measure *measure : repeat_segment->measure_list()) {
@@ -447,7 +447,10 @@ void PlaybackContext::update_sound_preset_and_text_articulation_map(const Part *
 
             if (!presets.empty()) {
                 SoundPresetChangeEventList &target = sound_presets_by_track_[track_idx][segment_position_tick];
-                target.insert(target.end(), std::make_move_iterator(presets.begin()), std::make_move_iterator(presets.end()));
+                target.reserve(target.size() + presets.size());
+                for (SoundPresetChangeEvent &preset : presets) {
+                    target.push_back(loia::move(preset));
+                }
             }
 
             if (!flag->playing_technique().empty()) {
@@ -499,7 +502,7 @@ void PlaybackContext::update_syllable_map(const TextBase *text, const int segmen
 void PlaybackContext::handle_segment_annotations(const Segment *segment, const int segment_position_tick, const track_idx_t track_from,
                                                  const track_idx_t track_to) {
     const auto &parts = score_->parts();
-    std::vector<SoundFlagMap> sound_flags_by_part(parts.size());
+    loia::Vec<SoundFlagMap> sound_flags_by_part(parts.size());
 
     for (const EngravingItem *annotation : segment->annotations()) {
         if (!annotation || !annotation->part()) {
@@ -547,7 +550,7 @@ void PlaybackContext::handle_segment_annotations(const Segment *segment, const i
 
 void PlaybackContext::handle_segment_elements(const RepeatSegment *repeat, const Segment *segment, const int segment_position_tick,
                                               const track_idx_t track_from, const track_idx_t track_to,
-                                              std::vector<const MeasureRepeat *> &found_measure_repeats) {
+                                              loia::Vec<const MeasureRepeat *> &found_measure_repeats) {
     for (track_idx_t track = track_from; track < track_to; ++track) {
         const EngravingItem *item = segment->element(track);
         if (!item) {
@@ -619,7 +622,7 @@ static void copy_items_in_range(muse::FlatMap<track_idx_t, ItemsMap> &source, co
     }
 }
 
-void PlaybackContext::handle_measure_repeats(const std::vector<const MeasureRepeat *> &measure_repeats, const int tick_position_offset) {
+void PlaybackContext::handle_measure_repeats(const loia::Vec<const MeasureRepeat *> &measure_repeats, const int tick_position_offset) {
     for (const MeasureRepeat *mr : measure_repeats) {
         const Part *part = mr->part();
         if (!part) {

@@ -22,10 +22,9 @@
 
 #pragma once
 
-#include <vector>
-
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/vec.h>
 
 #include "benddatacontextsplitchord.h"
 #include <engraving/types/pitchvalue.h>
@@ -44,7 +43,7 @@ struct BendDataCollectorSplitChord {
 
 private:
     struct ChordBends {
-        std::vector<ImportedBendInfo> bends;
+        loia::Vec<ImportedBendInfo> bends;
         loia::HashMap<const mu::engraving::Note *, size_t> index_by_note;
     };
 

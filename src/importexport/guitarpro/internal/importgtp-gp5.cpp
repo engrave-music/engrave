@@ -327,7 +327,7 @@ Fraction GuitarPro5::read_beat(const Fraction &tick, int voice, Measure *measure
         size_t num_strings = staff->part()->instrument()->string_data()->strings();
 
         Note *note_value = nullptr;
-        std::vector<Note *> delnote;
+        loia::Vec<Note *> delnote;
         for (int i = 6; i >= 0; --i) {
             if (strings & (1 << i) && ((6 - i) < static_cast<int>(num_strings))) {
                 Note *note = Factory::create_note(to_chord(cr));
@@ -584,7 +584,7 @@ bool GuitarPro5::read_tracks() {
             read_delphi_string();
             read_delphi_string();
         }
-        std::vector<int> tuning2(strings);
+        loia::Vec<int> tuning2(strings);
         //int tuning2[strings];
         for (int k = 0; k < strings; ++k) {
             tuning2[strings - k - 1] = tuning[k];
@@ -693,7 +693,7 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
             segment->add(s);
         }
 
-        std::vector<Tuplet *> tuplets(staves * 2);
+        loia::Vec<Tuplet *> tuplets(staves * 2);
         //Tuplet* tuplets[staves * 2];     // two voices
         for (size_t track = 0; track < staves * 2; ++track) {
             tuplets[track] = 0;
@@ -868,7 +868,7 @@ bool GuitarPro5::read(IODevice *io) {
 
     read_channels();
 
-    std::vector<unsigned int> articulations;
+    loia::Vec<unsigned int> articulations;
     articulations.resize(19);
     {
         unsigned int r;
@@ -1000,9 +1000,9 @@ bool GuitarPro5::read(IODevice *io) {
             }
             StringData sd = string_datas.at(p->id().to_uint64());
 
-            std::vector<int> tuning_pitches(sd.strings());
+            loia::Vec<int> tuning_pitches(sd.strings());
             for (size_t i = 0; i < tuning_pitches.size(); ++i) {
-                tuning_pitches[i] = sd.string_list().at(i).pitch + p->instrument()->transpose().chromatic;
+                tuning_pitches[i] = sd.string_list()[i].pitch + p->instrument()->transpose().chromatic;
             }
 
             if (utils::is_standard_tuning(p->instrument()->channel(0)->program(), tuning_pitches)) {
@@ -1086,7 +1086,7 @@ GuitarPro::ReadNoteResult GuitarPro5::read_note_effects(Note *note) {
     ReadNoteResult result;
     uint8_t mod_mask1 = read_u_int8();
     uint8_t mod_mask2 = read_u_int8();
-    std::vector<PitchValue> bend_data;
+    loia::Vec<PitchValue> bend_data;
     Note *bend_parent = nullptr;
 
     if (mod_mask1 & ::mu::iex::guitarpro::GuitarPro::effect_bend) {
@@ -1474,7 +1474,7 @@ GuitarPro::ReadNoteResult GuitarPro5::read_note(int string, Note *note) {
         Chord *chord = note->chord();
         Segment *segment = chord->segment()->prev1(SegmentType::CHORD_REST);
         track_idx_t track = note->track();
-        std::vector<ChordRest *> chords;
+        loia::Vec<ChordRest *> chords;
         Note *true_note = nullptr;
         while (segment) {
             EngravingItem *e = segment->element(track);
@@ -1536,7 +1536,7 @@ GuitarPro::ReadNoteResult GuitarPro5::read_note(int string, Note *note) {
             Note *end_note = note;
             for (unsigned int i = 0; i < chords.size(); ++i) {
                 Chord *chord1 = nullptr;
-                ChordRest *cr = chords.at(i);
+                ChordRest *cr = chords[i];
                 if (cr->is_chord()) {
                     chord1 = to_chord(cr);
                 } else {
@@ -1647,7 +1647,7 @@ void GuitarPro5::add_glissandos() {
         gliss->set_track2(end_note_value->track());
         score->add_element(gliss);
 
-        std::vector<loia::Pair<Slur *, Note *>> moved_slurs;
+        loia::Vec<loia::Pair<Slur *, Note *>> moved_slurs;
         for (Spanner *spanner : start_note->chord()->starting_spanners()) {
             if (spanner && spanner->is_slur()) {
                 Slur *slur = to_slur(spanner);

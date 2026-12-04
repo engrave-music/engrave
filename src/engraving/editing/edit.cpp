@@ -23,6 +23,7 @@
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/vec.h>
 
 #include "../dom/accidental.h"
 #include "../dom/arpeggio.h"
@@ -356,19 +357,19 @@ ChordRest *Score::add_clone(ChordRest *cr, const Fraction &tick, const TDuration
 
 Rest *Score::set_rest(const Fraction &input_tick, track_idx_t track, const Fraction &input_l, bool use_dots, Tuplet *tuplet,
                       bool use_full_measure_rest) {
-    std::vector<Rest *> rests = set_rests(input_tick, track, input_l, use_dots, tuplet, use_full_measure_rest);
+    loia::Vec<Rest *> rests = set_rests(input_tick, track, input_l, use_dots, tuplet, use_full_measure_rest);
     return rests.empty() ? nullptr : rests.front();
 }
 
 //    create one or more rests to fill "l"
 //    "l" is in local (stretched) time
 
-std::vector<Rest *> Score::set_rests(const Fraction &input_tick, track_idx_t track, const Fraction &input_l, bool use_dots, Tuplet *tuplet,
-                                     bool use_full_measure_rest) {
+loia::Vec<Rest *> Score::set_rests(const Fraction &input_tick, track_idx_t track, const Fraction &input_l, bool use_dots, Tuplet *tuplet,
+                                   bool use_full_measure_rest) {
     Fraction l = input_l;
     Fraction tick = input_tick;
     Measure *measure = tick2measure(tick);
-    std::vector<Rest *> rests;
+    loia::Vec<Rest *> rests;
     Staff *staff = Score::staff(track / ::mu::engraving::voices);
 
     while (!l.is_zero()) {
@@ -425,7 +426,7 @@ std::vector<Rest *> Score::set_rests(const Fraction &input_tick, track_idx_t tra
             //
             // compute list of durations which will fit l
             //
-            std::vector<TDuration> d_list;
+            loia::Vec<TDuration> d_list;
             if (tuplet || f == Fraction(0, 1)) {
                 d_list = to_duration_list(l, use_dots);
                 std::reverse(d_list.begin(), d_list.end());
@@ -1002,7 +1003,7 @@ void Score::delete_item(EngravingItem *el) {
                         // check if the other rest could be combined
                         Segment *s = to_rest(el)->segment();
 
-                        std::vector<Rest *> rests;
+                        loia::Vec<Rest *> rests;
                         // find previous segment with cr in this track
                         EngravingItem *pe = 0;
                         for (Segment *ps = s->prev(SegmentType::CHORD_REST); ps; ps = ps->prev(SegmentType::CHORD_REST)) {
@@ -1046,7 +1047,7 @@ void Score::delete_item(EngravingItem *el) {
 
                             Fraction f = ticks * el->staff()->time_stretch(el->tick());
 
-                            std::vector<TDuration> d_list = to_duration_list(f, true);
+                            loia::Vec<TDuration> d_list = to_duration_list(f, true);
                             if (d_list.empty()) {
                                 break;
                             }
@@ -1326,7 +1327,7 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
         }
     }
 
-    std::vector<KeySigEvent> last_deleted_key_sig_events;
+    loia::Vec<KeySigEvent> last_deleted_key_sig_events;
 
     for (Staff *staff : score()->staves()) {
         KeySigEvent kse = staff->key_sig_event(mb_end->tick());
@@ -1412,7 +1413,7 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
                     nkse.set_custom(true);
                     nkse.set_mode(KeyMode::NONE);
                 } else {
-                    nkse = last_deleted_key_sig_events.at(staff_idx);
+                    nkse = last_deleted_key_sig_events[staff_idx];
                     if (!concert_pitch && !nkse.is_atonal()) {
                         Interval v = instrument->transpose();
                         v.flip();
@@ -1679,7 +1680,7 @@ void Score::remove_chord_rest(ChordRest *cr, bool clear_segment) {
 //    remove tuplet and replace with rest
 
 void Score::cmd_delete_tuplet(Tuplet *tuplet, bool replace_with_rest) {
-    std::vector<DurationElement *> elements = tuplet->elements();
+    loia::Vec<DurationElement *> elements = tuplet->elements();
     for (DurationElement *de : elements) {
         if (de->is_chord_rest()) {
             remove_chord_rest(to_chord_rest(de), true);
@@ -1824,8 +1825,8 @@ void Score::restore_initial_key_sig_and_time_sig() {
 //    start and end anchor.
 
 void Score::check_spanner(const Fraction &start_tick, const Fraction &end_tick, bool remove_orphans) {
-    std::vector<Spanner *> spanners_to_remove;
-    std::vector<Spanner *> spanners_to_shorten;
+    loia::Vec<Spanner *> spanners_to_remove;
+    loia::Vec<Spanner *> spanners_to_shorten;
     auto spanners = spanner_.find_overlapping(start_tick.ticks(), end_tick.ticks());
 
     // DEBUG: check all spanner
@@ -2094,7 +2095,7 @@ void Score::undo_change_bar_line_type(BarLine *bl, BarLineType bar_type, bool al
                         segment = m2->undo_get_segment(segment->segment_type(), segment->tick());
                     }
                 }
-                const std::vector<EngravingItem *> &elist = all_staves ? segment->elist() : std::vector<EngravingItem *>{bl};
+                const loia::Vec<EngravingItem *> &elist = all_staves ? segment->elist() : loia::Vec<EngravingItem *>::of(bl);
                 for (EngravingItem *e : elist) {
                     if (!e || !e->staff() || !e->is_bar_line()) {
                         continue;
@@ -2300,7 +2301,7 @@ static Chord *find_linked_chord(Chord *c, Staff *nstaff) {
     track_idx_t dtrack = nstaff->idx() * ::mu::engraving::voices + strack % ::mu::engraving::voices;
 
     if (de) {
-        std::vector<track_idx_t> l = muse::values(de->tracks_mapping(), strack);
+        loia::Vec<track_idx_t> l = muse::values(de->tracks_mapping(), strack);
         if (l.empty()) {
             // simply return the first linked chord whose staff is equal to nstaff
             for (EngravingObject *ee : c->link_list()) {
@@ -2337,7 +2338,7 @@ static Chord *find_linked_chord(Chord *c, Staff *nstaff) {
             index++;
         }
         if (index < nc->grace_notes().size()) {
-            nc = nc->grace_notes().at(index);
+            nc = nc->grace_notes()[index];
         }
     }
     return nc;
@@ -2358,7 +2359,7 @@ void Score::undo_remove_staff(Staff *staff) {
     const staff_idx_t staff_index = staff->idx();
     assert(staff_index != muse::nidx);
 
-    std::vector<Spanner *> spanners_to_remove;
+    loia::Vec<Spanner *> spanners_to_remove;
 
     for (auto it = spanner_.cbegin(); it != spanner_.cend(); ++it) {
         Spanner *spanner = it->second;
@@ -2416,7 +2417,7 @@ void Score::undo_insert_staff(Staff *staff, staff_idx_t ridx, bool create_rests)
 static void propagate_section_break(LayoutBreak *lb, MeasureBase *target_mb) {
     if (!target_mb || target_mb->section_break()) return;
     auto *score = target_mb->score();
-    std::vector<EngravingItem *> conflicts;
+    loia::Vec<EngravingItem *> conflicts;
     for (auto *item : target_mb->el()) {
         if (item->is_layout_break() && !breaks_coexist(to_layout_break(item)->layout_break_type(), LayoutBreakType::SECTION)) {
             conflicts.push_back(item);
@@ -2447,7 +2448,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
     if ((et == ElementType::REHEARSAL_MARK) || (et == ElementType::SYSTEM_TEXT) || (et == ElementType::TRIPLET_FEEL) ||
         (et == ElementType::JUMP) || (et == ElementType::MARKER) || (et == ElementType::TEMPO_TEXT) ||
         (et == ElementType::PLAY_COUNT_TEXT) || is_system_line) {
-        std::vector<Staff *> staff_list;
+        loia::Vec<Staff *> staff_list;
 
         if (!add_to_linked_staves) {
             staff_list.push_back(element->staff());
@@ -2641,7 +2642,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
         return;
     }
 
-    std::vector<Staff *> staves;
+    loia::Vec<Staff *> staves;
     if (add_to_linked_staves) {
         staves = ostaff->staff_list();
     } else {
@@ -2839,7 +2840,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
                 if (string_tunings->string_data()->is_null()) {
                     const StringData *string_data = string_tunings->origin_part()->string_data(tick, staff->idx());
                     int frets = string_data->frets();
-                    std::vector<mu::engraving::InstrString> string_list = string_data->string_list();
+                    loia::Vec<mu::engraving::InstrString> string_list = string_data->string_list();
 
                     string_tunings->set_string_data(StringData(frets, string_list));
                 }
@@ -3074,7 +3075,7 @@ void Score::undo_add_cr(ChordRest *cr, Measure *measure, const Fraction &tick) {
     if (!cr->lyrics().empty()) {
         // Add chordrest and lyrics separately for correct
         // handling of adding lyrics to linked staves.
-        std::vector<Lyrics *> lyrics;
+        loia::Vec<Lyrics *> lyrics;
         std::swap(lyrics, cr->lyrics());
         undo_add_cr(cr, measure, tick);
         for (Lyrics *l : lyrics) {
@@ -3159,7 +3160,7 @@ void Score::undo_remove_element(EngravingItem *element, bool remove_linked) {
     if (!element) {
         return;
     }
-    std::vector<Segment *> segments;
+    loia::Vec<Segment *> segments;
     for (EngravingObject *ee : element->link_list()) {
         EngravingItem *e = static_cast<EngravingItem *>(ee);
         if (e == element || remove_linked) {
@@ -3312,7 +3313,7 @@ void Score::undo_insert_time(const Fraction &tick, const Fraction &len) {
         return;
     }
 
-    std::vector<Spanner *> spanners_to_adjust;
+    loia::Vec<Spanner *> spanners_to_adjust;
     for (const auto &i : spanner_.map()) {
         Spanner *s = i.second;
         if (s->tick2() < tick) {
@@ -3452,7 +3453,7 @@ void Score::undo_remove_measures(Measure *m1, Measure *m2, bool preserve_ties, b
 
     const Fraction start_tick = m1->tick();
     const Fraction end_tick = m2->end_tick();
-    std::vector<Spanner *> spanners_to_remove;
+    loia::Vec<Spanner *> spanners_to_remove;
     loia::HashSet<Spanner *> scheduled_spanners;
     auto schedule_removal = [&](Spanner *sp) {
         if (scheduled_spanners.insert(sp).second) {
@@ -3543,7 +3544,7 @@ void Score::undo_remove_measures(Measure *m1, Measure *m2, bool preserve_ties, b
     if (move_staff_type_changes) {
         for (Measure *m = m1; m && m != m2->next_measure(); m = m->next_measure()) {
             for (size_t i = m->el().size(); i > 0; --i) {
-                EngravingItem *el = m->el().at(i - 1);
+                EngravingItem *el = m->el()[i - 1];
                 if (el && el->is_staff_type_change()) {
                     delete_item(el);
                 }
@@ -3585,7 +3586,7 @@ void Score::do_undo_remove_stale_tie_jump_points(Tie *tie, bool undo) {
         }
     };
 
-    std::vector<Tie *> old_ties;
+    loia::Vec<Tie *> old_ties;
     if (!tie->tie_jump_points()) {
         return;
     }

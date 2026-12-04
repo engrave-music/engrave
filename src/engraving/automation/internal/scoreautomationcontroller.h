@@ -21,12 +21,11 @@
  */
 #pragma once
 
-#include <vector>
-
 #include <loia/btree.h>
 #include <loia/optional.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
+#include <loia/vec.h>
 
 #include "engraving/automation/automationdata.h"
 #include "engraving/automation/automationtypes.h"
@@ -55,7 +54,7 @@ struct ScoreAutomationController {
     void init(Score *score);
     void ensure_initialized(Score *score);
 
-    void insert_time(const Fraction &tick, const Fraction &len, const std::vector<RepeatSegmentInfo> &old_segments);
+    void insert_time(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments);
     void update(const ScoreChanges &changes);
 
     void edit_points(const AutomationCurveKey &key, AutomationPointEdits &edits);
@@ -112,7 +111,7 @@ private:
     };
 
     using DynamicPriorities = loia::BTreeMap<AutomationCurveKey, loia::BTreeMap<utick_t, int>>;
-    using MeasureRepeats = std::vector<loia::Pair<const MeasureRepeat *, int>>;
+    using MeasureRepeats = loia::Vec<loia::Pair<const MeasureRepeat *, int>>;
 
     struct UpdateContext {
         UpdateRequest request;
@@ -123,7 +122,7 @@ private:
         loia::Optional<BeatsPerSecond> tempo_primo;
         PausesMap pauses;
         PausesMap no_repeat_pauses; // repeat-agnostic twin of pauses
-        std::vector<AnacrusisMeasureInfo> anacrusis_measures;
+        loia::Vec<AnacrusisMeasureInfo> anacrusis_measures;
 
         AutomationCurve &tempo_curve() { return curves[tempo_key]; }
 
@@ -132,7 +131,7 @@ private:
         const AutomationCurve &tempo_for_dynamics() const { return existing_tempo ? *existing_tempo : curves.at(tempo_key); }
 
         AutomationCurve no_repeat_tempo_curve; // repeat-agnostic Tempo curve
-        std::vector<loia::Pair<utick_t, int>> pending_tempo_resets;
+        loia::Vec<loia::Pair<utick_t, int>> pending_tempo_resets;
         BeatsPerSecond tempo_multiplier = 1.0;
     };
 
@@ -186,8 +185,7 @@ private:
 
     static void add_spanner_points(const Score *score, int repeat_start_tick, int repeat_end_tick, int tick_offset, const StaffRange &range,
                                    UpdateContext &ctx);
-    static void add_hairpin_points(const Hairpin *hairpin, int tick_offset, const std::vector<AutomationCurveKey> &keys,
-                                   UpdateContext &ctx);
+    static void add_hairpin_points(const Hairpin *hairpin, int tick_offset, const loia::Vec<AutomationCurveKey> &keys, UpdateContext &ctx);
     static void add_hairpin_points(const HairpinInfo &info, const AutomationCurveKey &key, UpdateContext &ctx);
 
     static void fill_voice_curves_from_base(UpdateContext &ctx);
@@ -217,7 +215,7 @@ private:
                                 loia::Optional<EID> item_id = loia::nullopt);
     static void set_no_repeat_tempo_point(utick_t raw_tick, const AutomationPoint &point, UpdateContext &ctx);
 
-    static std::vector<AutomationCurveKey> resolve_keys(const EngravingItem *item, AutomationType type, const StaffRange &range);
+    static loia::Vec<AutomationCurveKey> resolve_keys(const EngravingItem *item, AutomationType type, const StaffRange &range);
 
     void mirror_edits_to_repeats(const AutomationCurveKey &key, AutomationPointEdits &edits);
 

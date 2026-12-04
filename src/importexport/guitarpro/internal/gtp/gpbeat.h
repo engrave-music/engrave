@@ -6,6 +6,7 @@
 #include <loia/hash_map.h>
 #include <loia/string.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "gpnote.h"
 #include "gprhythm.h"
@@ -240,7 +241,7 @@ struct GPBeat {
 
     BeamMode beam_mode() const { return beam_mode_; }
 
-    const std::vector<std::shared_ptr<GPNote>> &notes() const { return notes_value; }
+    const loia::Vec<std::shared_ptr<GPNote>> &notes() const { return notes_value; }
 
     //! NOTE In GP version 6.2.0+ already arranged lyrics are written into bits, so the lyrics field of the beat is enough.
     //! In earlier versions of GP, there was no arrangement of lyrics by bits,
@@ -286,7 +287,7 @@ struct GPBeat {
 
 private:
     int id_value = -1;
-    std::vector<std::shared_ptr<GPNote>> notes_value;
+    loia::Vec<std::shared_ptr<GPNote>> notes_value;
     loia::HashMap<Key, loia::String> lyrics_value;
     loia::HashMap<Key, int> diagram_idx_value;
     std::shared_ptr<GPRhythm> rhythm;

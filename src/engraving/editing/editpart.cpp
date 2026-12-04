@@ -43,7 +43,7 @@
 
 using namespace mu::engraving;
 
-void EditPart::remove_parts(Score *score, const std::vector<Part *> &parts) {
+void EditPart::remove_parts(Score *score, const loia::Vec<Part *> &parts) {
     if (!score || parts.empty()) {
         return;
     }
@@ -55,7 +55,7 @@ void EditPart::remove_parts(Score *score, const std::vector<Part *> &parts) {
     score->set_brackets_and_barlines();
 }
 
-void EditPart::remove_staves(Score *score, const std::vector<Staff *> &staves) {
+void EditPart::remove_staves(Score *score, const loia::Vec<Staff *> &staves) {
     if (!score || staves.empty()) {
         return;
     }

@@ -670,7 +670,7 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
     if (!m->is_mm_rest() || !ctx.conf().style_b(Sid::MM_REST_SHOW_MEASURE_NUMBER_RANGE)) {
         // Remove existing
         for (unsigned staff_idx = 0; staff_idx < m->mstaves().size(); ++staff_idx) {
-            const MStaff *ms = m->mstaves().at(staff_idx);
+            const MStaff *ms = m->mstaves()[staff_idx];
             MMRestRange *rr = ms->mm_range_text();
             if (rr && (m->is_mm_rest() || rr->generated())) {
                 ctx.mut_dom().do_undo_remove_element(rr);
@@ -691,7 +691,7 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
     }
 
     for (unsigned staff_idx = 0; staff_idx < m->mstaves().size(); ++staff_idx) {
-        const MStaff *ms = m->mstaves().at(staff_idx);
+        const MStaff *ms = m->mstaves()[staff_idx];
         MMRestRange *rr = ms->mm_range_text();
         if (!rr) {
             rr = new MMRestRange(m);

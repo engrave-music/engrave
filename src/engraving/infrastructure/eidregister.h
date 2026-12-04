@@ -23,7 +23,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <vector>
 
 #include <loia/hash_map.h>
 #include <loia/span.h>
@@ -110,7 +109,7 @@ struct EIDRegister {
     void begin_membership() { membership_ready_ = true; }
 
     // Every pair in the register, for the id bijection checks of the tests.
-    std::vector<loia::Pair<EID, const EngravingObject *>> entries() const;
+    loia::Vec<loia::Pair<EID, const EngravingObject *>> entries() const;
     size_t size() const;
 
 private:
@@ -137,7 +136,7 @@ private:
     loia::HashMap<EID, SourceHandle> eid_to_handle_;
     bool membership_ready_ = false;
     bool tracking_ = false;
-    std::vector<TouchedSlot> touched_;
+    loia::Vec<TouchedSlot> touched_;
 
     EIDRepairCount repairs_;
 

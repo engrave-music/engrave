@@ -2,7 +2,6 @@
 #pragma once
 
 #include <cstddef>
-#include <vector>
 
 #include <loia/box.h>
 #include <loia/fn.h>
@@ -10,6 +9,7 @@
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/unique_fn.h>
+#include <loia/vec.h>
 
 #include "engraving/types/stavesharing.h"
 #include "global/flatmap.h"
@@ -40,14 +40,14 @@ struct LayoutDataStore {
 
     struct ScoreOutput {
         // LayoutState temporarily borrows a raw tail during range reuse.
-        std::vector<Beam *> beams;
-        std::vector<Page *> pages;
-        std::vector<System *> systems;
-        std::vector<Spanner *> shared_spanners;
-        std::vector<const Spanner *> suppressed_shared_spanners;
-        std::vector<Tuplet *> shared_tuplets;
+        loia::Vec<Beam *> beams;
+        loia::Vec<Page *> pages;
+        loia::Vec<System *> systems;
+        loia::Vec<Spanner *> shared_spanners;
+        loia::Vec<const Spanner *> suppressed_shared_spanners;
+        loia::Vec<Tuplet *> shared_tuplets;
         muse::FlatMap<const SharedPart *, RenderedStaveSharingStates> stave_sharing_states;
-        std::vector<const SharedPart *> suspended_shared_parts;
+        loia::Vec<const SharedPart *> suspended_shared_parts;
     };
 
     Score *score() const { return score_; }
@@ -62,7 +62,7 @@ struct LayoutDataStore {
     void retire_layout_copy(const EngravingItem &item);
     void discard_score_output();
     void retire_shared_auxiliary_output();
-    std::vector<Spanner *> rendered_spanners(int first_tick, int last_tick) const;
+    loia::Vec<Spanner *> rendered_spanners(int first_tick, int last_tick) const;
     void retire_measure_borrowers(Measure &measure);
     Beam *create_beam();
     void retire_beam_borrowers(const BeamBase &beam);
@@ -77,7 +77,7 @@ struct LayoutDataStore {
 
     struct RetireScope {
         RetireScope() = default;
-        RetireScope(LayoutDataStore &store, std::vector<const EngravingItem *> retired);
+        RetireScope(LayoutDataStore &store, loia::Vec<const EngravingItem *> retired);
         RetireScope(RetireScope &&other) noexcept;
         RetireScope &operator=(RetireScope &&other) noexcept;
         RetireScope(const RetireScope &) = delete;
@@ -90,7 +90,7 @@ struct LayoutDataStore {
         loia::Optional<loia::Box<RetireEntry>> entry_;
     };
 
-    [[nodiscard]] static std::vector<RetireScope> retire_batch_for_disposal(loia::Span<EngravingItem *const> roots);
+    [[nodiscard]] static loia::Vec<RetireScope> retire_batch_for_disposal(loia::Span<EngravingItem *const> roots);
     [[nodiscard]] RetireScope retire_for_disposal(const EngravingItem &item);
 
     size_t size() const;
@@ -114,7 +114,7 @@ private:
     bool is_retired_in_flight(const EngravingItem &item) const;
     bool has_borrower_containers() const;
     RetireScope retire_payload_children(const EngravingItem &item, const ItemLayoutData &data);
-    RetireScope begin_retire_scope(std::vector<const EngravingItem *> targets);
+    RetireScope begin_retire_scope(loia::Vec<const EngravingItem *> targets);
     void prune_shape_borrowers(loia::Span<const EngravingItem *const> retired, const BeamBase *beam);
 
     struct Records;
@@ -123,9 +123,9 @@ private:
     Score *score_;
     ScoreOutput output_;
     loia::HashMap<const EngravingItem *, EngravingItem *> layout_copies_;
-    loia::HashMap<const EngravingItem *, std::vector<const EngravingItem *>> layout_copy_sources_;
+    loia::HashMap<const EngravingItem *, loia::Vec<const EngravingItem *>> layout_copy_sources_;
     loia::HashSet<EngravingItem *> shape_borrowers_;
-    std::vector<RetireEntry *> in_flight_retired_;
+    loia::Vec<RetireEntry *> in_flight_retired_;
     bool clearing_ = false;
     bool suppress_shape_prune_ = false;
 };

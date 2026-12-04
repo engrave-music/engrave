@@ -27,6 +27,7 @@
 #include <loia/span.h>
 #include <loia/types.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engraving/engravingerrors.h"
 #include "global/serialization/xmlstreamreader.h"
@@ -60,7 +61,7 @@ struct PageFormat {
 };
 
 typedef loia::Pair<int, int> StartStop;
-typedef std::vector<StartStop> StartStopList;
+typedef loia::Vec<StartStop> StartStopList;
 
 //---------------------------------------------------------
 //   MusicXmlOctaveShiftDesc
@@ -91,7 +92,7 @@ struct MusicXmlPartGroup {
     size_t column = 0;
 };
 
-using MusicXmlPartGroupList = std::vector<MusicXmlPartGroup>;
+using MusicXmlPartGroupList = loia::Vec<MusicXmlPartGroup>;
 typedef loia::HashMap<muse::String, engraving::Part *> PartMap;
 using MusicXmlPartGroupMap = loia::BTreeMap<int, MusicXmlPartGroup>;
 
@@ -124,7 +125,7 @@ struct CreditWords {
     }
 };
 
-typedef std::vector<CreditWords *> CreditWordsList;
+typedef loia::Vec<CreditWords *> CreditWordsList;
 
 //---------------------------------------------------------
 //   declarations
@@ -176,8 +177,8 @@ struct MusicXmlParserPass1 {
     void transpose(const muse::String &part_id, const engraving::Fraction &tick);
     void divisions();
     void direction(const muse::String &part_id, const engraving::Fraction &c_time);
-    void direction_type(const engraving::Fraction c_time, std::vector<MusicXmlOctaveShiftDesc> &starts,
-                        std::vector<MusicXmlOctaveShiftDesc> &stops);
+    void direction_type(const engraving::Fraction c_time, loia::Vec<MusicXmlOctaveShiftDesc> &starts,
+                        loia::Vec<MusicXmlOctaveShiftDesc> &stops);
     void handle_octave_shift(const engraving::Fraction &c_time, const muse::String &type, short size, MusicXmlOctaveShiftDesc &desc);
     void notations(MusicXmlStartStop &tuplet_start_stop);
     void note(const muse::String &part_id, const engraving::Fraction &c_time, engraving::Fraction &missing_prev, engraving::Fraction &dura,
@@ -197,7 +198,7 @@ struct MusicXmlParserPass1 {
     void pitch(int &step, float &alter, int &oct);
     void rest();
     void skip_log_curr_elem();
-    bool determine_measure_length(std::vector<engraving::Fraction> &ml) const;
+    bool determine_measure_length(loia::Vec<engraving::Fraction> &ml) const;
     VoiceList get_voice_list(const muse::String &id) const;
     bool determine_staff_move_voice(const muse::String &id, const int mx_staff, const int &mx_voice, int &ms_move, int &ms_track,
                                     int &ms_voice) const;
@@ -234,8 +235,8 @@ struct MusicXmlParserPass1 {
 
     static engraving::VBox *create_and_add_v_box_for_credit_words(engraving::Score *score, engraving::Fraction tick);
     void create_default_header(engraving::Score *const score);
-    void create_measures_and_vboxes(engraving::Score *const score, const std::vector<engraving::Fraction> &ml,
-                                    const std::vector<engraving::Fraction> &ms, const loia::HashSet<int> &system_start_measure_nrs,
+    void create_measures_and_vboxes(engraving::Score *const score, const loia::Vec<engraving::Fraction> &ml,
+                                    const loia::Vec<engraving::Fraction> &ms, const loia::HashSet<int> &system_start_measure_nrs,
                                     const loia::HashSet<int> &page_start_measure_nrs, const CreditWordsList &cr_words,
                                     const muse::Size &page_size);
 
@@ -269,8 +270,8 @@ private:
     loia::SegmentedHashMap<muse::String, MusicXmlPart> parts_;                     // Parts data, mapped on part id
     loia::HashSet<int> system_start_measure_nrs_;                                  // Measure numbers of measures starting a page
     loia::HashSet<int> page_start_measure_nrs_;                                    // Measure numbers of measures starting a page
-    std::vector<engraving::Fraction> measure_length_;                              // Length of each measure
-    std::vector<engraving::Fraction> measure_start_;                               // Start time of each measure
+    loia::Vec<engraving::Fraction> measure_length_;                                // Length of each measure
+    loia::Vec<engraving::Fraction> measure_start_;                                 // Start time of each measure
     CreditWordsList credits_;                                                      // All credits collected
     PartMap part_map_;                                                             // TODO merge into MusicXmlPart ??
     loia::SegmentedHashMap<muse::String, MusicXmlInstruments> instruments_;        // instruments for each part, mapped on part id

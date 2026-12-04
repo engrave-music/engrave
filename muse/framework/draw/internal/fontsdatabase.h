@@ -23,7 +23,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <vector>
 
 #include <loia/hash_map.h>
 #include <loia/span.h>
@@ -47,7 +46,7 @@ struct FontsDatabase {
     void remove_font(const FontDataKey &key);
 
     FontDataKey actual_font(const FontDataKey &require_key, Font::Type type) const;
-    std::vector<FontDataKey> substitution_fonts(const FontDataKey &require_key) const;
+    loia::Vec<FontDataKey> substitution_fonts(const FontDataKey &require_key) const;
     FontData font_data(const FontDataKey &require_key, Font::Type type) const;
     std::shared_ptr<const loia::Vec<loia::u8>> font_bytes(const FontDataKey &key) const;
 
@@ -69,7 +68,7 @@ private:
     void release(const FontInfo &fi);
 
     loia::SegmentedHashMap<Font::Type, FontDataKey> defaults_;
-    loia::HashMap<FontDataKey, std::vector<FontDataKey>, FontDataKeyHash> family_substitutions_;
+    loia::HashMap<FontDataKey, loia::Vec<FontDataKey>, FontDataKeyHash> family_substitutions_;
     loia::HashMap<FontDataKey, FontInfo, FontDataKeyHash> fonts_;
     // Stable resource storage, including retired versions borrowed by old faces.
     // Every FontsEngine/FontFaceFT using this database must be destroyed first.

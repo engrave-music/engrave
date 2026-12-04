@@ -29,11 +29,11 @@ namespace mu::engraving {
 //   NoteEventList
 //---------------------------------------------------------
 
-NoteEventList::NoteEventList() : std::vector<NoteEvent>() {}
+NoteEventList::NoteEventList() : loia::Vec<NoteEvent>() {}
 
 //---------------------------------------------------------
 //   operator==
 //---------------------------------------------------------
 
-bool NoteEvent::operator==(const NoteEvent &e) const { return (e.pitch_ == pitch_) && (e.ontime_ == ontime_) && (e.len_ == len_); }
+bool NoteEvent::operator==(const NoteEvent &e) const noexcept { return (e.pitch_ == pitch_) && (e.ontime_ == ontime_) && (e.len_ == len_); }
 } // namespace mu::engraving

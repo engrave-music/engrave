@@ -24,6 +24,7 @@
 
 #include <loia/btree.h>
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "layoutcontext.h"
 
@@ -41,16 +42,16 @@ struct LyricsLayout {
 private:
     struct LyricsVerse {
     private:
-        std::vector<Lyrics *> lyrics_;
-        std::vector<LyricsLineSegment *> lines_;
+        loia::Vec<Lyrics *> lyrics_;
+        loia::Vec<LyricsLineSegment *> lines_;
     public:
         void add_lyrics(Lyrics *l) { lyrics_.push_back(l); }
 
         void add_line(LyricsLineSegment *lls) { lines_.push_back(lls); }
 
-        const std::vector<Lyrics *> &lyrics() const { return lyrics_; }
+        const loia::Vec<Lyrics *> &lyrics() const { return lyrics_; }
 
-        const std::vector<LyricsLineSegment *> &lines() const { return lines_; }
+        const loia::Vec<LyricsLineSegment *> &lines() const { return lines_; }
     };
 
     using LyricsVersesMap = loia::BTreeMap<int, LyricsVerse>;

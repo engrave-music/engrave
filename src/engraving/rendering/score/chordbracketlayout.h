@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include <vector>
-
 #include "layoutcontext.h"
 
 namespace mu::engraving {

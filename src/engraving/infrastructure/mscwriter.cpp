@@ -23,7 +23,6 @@
 
 #include <algorithm>
 #include <exception>
-#include <vector>
 
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "io/buffer.h"
@@ -155,7 +154,7 @@ void MscWriter::write_meta() {
     meta_.is_written = true;
 }
 
-void MscWriter::write_container(const std::vector<String> &paths) {
+void MscWriter::write_container(const loia::Vec<String> &paths) {
     loia::Vec<loia::u8> data;
     auto buf = Buffer::opened(IODevice::WRITE_ONLY, &data);
     XmlStreamWriter xml(&buf);

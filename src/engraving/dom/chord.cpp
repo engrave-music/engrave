@@ -23,8 +23,8 @@
 #include "chord.h"
 
 #include <cmath>
+#include <new>
 #include <stdexcept>
-#include <vector>
 
 #include <loia/flat_set.h>
 
@@ -80,7 +80,7 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-NoteParenthesisInfo::NoteParenthesisInfo(std::vector<Note *> n_list, bool generated) : generated_(generated), notes_(std::move(n_list)) {
+NoteParenthesisInfo::NoteParenthesisInfo(loia::Vec<Note *> n_list, bool generated) : generated_(generated), notes_(std::move(n_list)) {
     std::sort(notes_.begin(), notes_.end(), note_is_before);
 }
 
@@ -193,7 +193,7 @@ int Chord::up_string() const {
     // visual order of notes might not correspond to pitch order
     size_t n = notes_.size();
     for (size_t i = 0; i < n; ++i) {
-        note_line = tab->phys_string_to_visual(notes_.at(i)->string());
+        note_line = tab->phys_string_to_visual(notes_[i]->string());
         if (note_line < line) {
             line = note_line;
         }
@@ -216,7 +216,7 @@ int Chord::down_string() const {
     int note_line;
     size_t n = notes_.size();
     for (size_t i = 0; i < n; ++i) {
-        note_line = tab->phys_string_to_visual(notes_.at(i)->string());
+        note_line = tab->phys_string_to_visual(notes_[i]->string());
         if (note_line > line) {
             line = note_line;
         }
@@ -224,13 +224,13 @@ int Chord::down_string() const {
     return line;
 }
 
-std::vector<int> Chord::note_distances() const {
+loia::Vec<int> Chord::note_distances() const {
     const StaffType *staff_type = this->staff_type();
     assert(staff_type);
     bool is_tab_staff = staff_type->is_tab_staff();
     int staff_middle_line = staff_type->middle_line();
 
-    std::vector<int> distances;
+    loia::Vec<int> distances;
     distances.reserve(notes_.size());
     for (Note *note : notes_) {
         int note_line = is_tab_staff ? note->string() : note->line();
@@ -342,7 +342,7 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
 
     if (!c.note_parentheses().empty()) {
         for (const NoteParenthesisInfo *info : c.note_parentheses()) {
-            std::vector<Note *> new_notes;
+            loia::Vec<Note *> new_notes;
             new_notes.reserve(info->notes().size());
             for (Note *note : info->notes()) {
                 new_notes.push_back(find_note(note->pitch()));
@@ -620,7 +620,7 @@ void Chord::remove(EngravingItem *e) {
                 for (Spanner *s : note->spanner_for()) {
                     note->remove_spanner_for(s);
                 }
-                EditChord::remove_chord_parentheses(this, {note});
+                EditChord::remove_chord_parentheses(this, loia::Vec<Note *>::of(note));
             } else {
                 LOGD("Chord::remove() note %p not found!", e);
             }
@@ -815,7 +815,12 @@ void Chord::resize_ledger_lines_to(size_t new_size) {
     auto &lines = mutldata()->ledger_lines;
     // Reserve ownership slots before parenting shells. A failed growth must not
     // leave an attached ledger line outside the payload's owning vector.
-    lines.reserve(new_size);
+    if (new_size > lines.max_size()) {
+        throw std::length_error("Chord::resize_ledger_lines_to exceeds max_size");
+    }
+    if (!lines.try_reserve(new_size)) {
+        throw std::bad_alloc();
+    }
     while (lines.size() < new_size) {
         auto *line = new LedgerLine(this);
         line->set_generated(true);
@@ -897,19 +902,19 @@ void Chord::cmd_update_notes(AccidentalState *as, staff_idx_t staff_idx) {
     // PITCHED_ and PERCUSSION_STAFF can go note by note
 
     if (staff_group == StaffGroup::STANDARD) {
-        const std::vector<Chord *> gnb(grace_notes_before());
+        const loia::Vec<Chord *> gnb(grace_notes_before());
         for (Chord *ch : gnb) {
             if (ch->v_staff_idx() != staff_idx) {
                 continue;
             }
-            std::vector<Note *> notes(ch->notes()); // we need a copy!
+            loia::Vec<Note *> notes(ch->notes()); // we need a copy!
             for (Note *note : notes) {
                 note->update_accidental(as);
             }
             ch->sort_notes();
         }
         if (v_staff_idx() == staff_idx) {
-            std::vector<Note *> lnotes(notes()); // we need a copy!
+            loia::Vec<Note *> lnotes(notes()); // we need a copy!
             for (Note *note : lnotes) {
                 if (note->tie_back_non_partial() && note->tpc() == note->tie_back()->start_note()->tpc()) {
                     // same pitch
@@ -940,12 +945,12 @@ void Chord::cmd_update_notes(AccidentalState *as, staff_idx_t staff_idx) {
             }
             sort_notes();
         }
-        const std::vector<Chord *> gna(grace_notes_after());
+        const loia::Vec<Chord *> gna(grace_notes_after());
         for (Chord *ch : gna) {
             if (ch->v_staff_idx() != staff_idx) {
                 continue;
             }
-            std::vector<Note *> notes(ch->notes()); // we need a copy!
+            loia::Vec<Note *> notes(ch->notes()); // we need a copy!
             for (Note *note : notes) {
                 note->update_accidental(as);
             }
@@ -1022,8 +1027,8 @@ void Chord::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     ChordRest::scan_elements(func);
 }
 
-const std::vector<Chord::ParenthesisGroup> &Chord::layout_parentheses() const {
-    static const std::vector<ParenthesisGroup> empty;
+const loia::Vec<Chord::ParenthesisGroup> &Chord::layout_parentheses() const {
+    static const loia::Vec<ParenthesisGroup> empty;
     return has_layout_data() ? ldata()->parentheses : empty;
 }
 
@@ -1040,13 +1045,14 @@ const Chord::ParenthesisGroup *Chord::layout_parenthesis_group(const Parenthesis
 }
 
 const NoteParenthesisInfo *Chord::matching_parenthesis_group(const NoteParenthesisInfo &group) const {
-    for (auto it = note_parens_.rbegin(); it != note_parens_.rend(); ++it) {
-        const auto &notes = (*it)->notes();
+    for (loia::usize i = note_parens_.size(); i-- > 0;) {
+        const NoteParenthesisInfo *info = note_parens_[i];
+        const auto &notes = info->notes();
         if (!notes.empty() && notes.size() == group.notes().size() && std::ranges::all_of(group.notes(), [&](const Note *note) {
                 return std::ranges::any_of(
                     notes, [&](const Note *candidate) { return candidate == note || note->is_linked(const_cast<Note *>(candidate)); });
             }))
-            return *it;
+            return info;
     }
     return nullptr;
 }
@@ -1095,8 +1101,8 @@ void Chord::remove_note_parenthesis_info(const NoteParenthesisInfo *note_paren_i
             return entry.child.subordinal == 1 &&
                    (entry.child.role == AuthoredChildRole::PAREN_LEFT || entry.child.role == AuthoredChildRole::PAREN_RIGHT);
         };
-        std::erase_if(authored_overrides.entries, [&](const auto &entry) { return grouped(entry) && entry.child.ordinal == index; });
-        std::erase_if(authored_overrides.carriers, [&](const auto &entry) { return grouped(entry) && entry.child.ordinal == index; });
+        authored_overrides.entries.erase_if([&](const auto &entry) { return grouped(entry) && entry.child.ordinal == index; });
+        authored_overrides.carriers.erase_if([&](const auto &entry) { return grouped(entry) && entry.child.ordinal == index; });
         for (auto &entry : authored_overrides.entries)
             if (grouped(entry) && entry.child.ordinal > index) --entry.child.ordinal;
         for (auto &entry : authored_overrides.carriers)
@@ -1169,7 +1175,7 @@ void Chord::set_is_chord_playable(const bool is_playable) {
 Note *Chord::find_note(int pitch, int skip) const {
     size_t ns = notes_.size();
     for (size_t i = 0; i < ns; ++i) {
-        Note *n = notes_.at(i);
+        Note *n = notes_[i];
         if (n->pitch() == pitch) {
             if (skip == 0) {
                 return n;
@@ -1287,7 +1293,7 @@ Articulation *Chord::has_articulation(const Articulation *aa) {
 }
 
 Tapping *Chord::tapping() const {
-    std::vector<Tapping *> tappings;
+    loia::Vec<Tapping *> tappings;
     tappings.reserve(1);
     for (Articulation *a : articulations_) {
         if (a->is_tapping()) {
@@ -1307,7 +1313,7 @@ void Chord::update_articulations(const loia::FlatSet<SymId> &new_articulation_id
     ArticulationAnchor overall_anchor = ArticulationAnchor::AUTO;
     bool mixed_directions = false;
     if (!articulations_.empty()) {
-        std::vector<Articulation *> artics_to_remove;
+        loia::Vec<Articulation *> artics_to_remove;
         // split all articulations
         for (Articulation *artic : articulations_) {
             if (!artic->is_double()) {
@@ -1542,7 +1548,7 @@ void Chord::remove_markings(bool keep_tremolo) {
     }
 
     // Detach before deleting: the source registry reads each grace chord it is told about.
-    const std::vector<Chord *> graces = grace_notes_;
+    const loia::Vec<Chord *> graces = grace_notes_;
     remove_all_grace_notes();
     muse::delete_all(graces);
     muse::delete_all(articulations());
@@ -1640,21 +1646,24 @@ void Chord::remove_all_grace_notes() {
 }
 
 Chord *Chord::grace_note_at(size_t idx) const {
-    if (idx > grace_notes_.size()) {
+    if (idx >= grace_notes_.size()) {
         return nullptr;
     }
 
-    return grace_notes_.at(idx);
+    return grace_notes_[idx];
 }
 
 //   returns a list containing all grace notes (chords) attached to the main chord and the main chord itself, in order
-std::vector<Chord *> Chord::all_grace_chords_of_main_chord() {
+loia::Vec<Chord *> Chord::all_grace_chords_of_main_chord() {
     Chord *main_chord = is_grace() ? to_chord(ownership_parent()) : this;
-    std::vector<Chord *> chords = {main_chord};
-    const auto gn_before = main_chord->grace_notes_before();
-    const auto gn_after = main_chord->grace_notes_after();
-    chords.insert(chords.begin(), gn_before.begin(), gn_before.end());
-    chords.insert(chords.end(), gn_after.begin(), gn_after.end());
+    loia::Vec<Chord *> chords;
+    for (Chord *c : main_chord->grace_notes_before()) {
+        chords.push_back(c);
+    }
+    chords.push_back(main_chord);
+    for (Chord *c : main_chord->grace_notes_after()) {
+        chords.push_back(c);
+    }
     return chords;
 }
 
@@ -1822,8 +1831,8 @@ loia::FlatSet<SymId> Chord::articulation_symbol_ids() const {
 //    Get contents of all NoteEventLists for all notes in
 //    the chord.
 
-std::vector<NoteEventList> Chord::get_note_event_lists() {
-    std::vector<NoteEventList> ell;
+loia::Vec<NoteEventList> Chord::get_note_event_lists() {
+    loia::Vec<NoteEventList> ell;
     if (notes().empty()) {
         return ell;
     }
@@ -1837,7 +1846,7 @@ std::vector<NoteEventList> Chord::get_note_event_lists() {
 //    Set contents of all NoteEventLists for all notes in
 //    the chord.
 
-void Chord::set_note_event_lists(std::vector<NoteEventList> &ell) {
+void Chord::set_note_event_lists(loia::Vec<NoteEventList> &ell) {
     if (notes().empty()) {
         return;
     }
@@ -1928,8 +1937,7 @@ EngravingItem *GraceNotesGroup::layout_parent() const { return parent_value; }
 
 void GraceNotesGroup::set_pos(double x, double y) {
     EngravingItem::set_pos(x, y);
-    for (unsigned i = 0; i < this->size(); ++i) {
-        Chord *chord = this->at(i);
+    for (Chord *chord : *this) {
         chord->mutldata()->move(PointF(x, y));
     }
 }

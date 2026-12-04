@@ -30,6 +30,7 @@
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/vec.h>
 
 #include "../engravingerrors.h"
 #include "../infrastructure/eidregister.h"
@@ -151,9 +152,9 @@ public:
     const TempoTimeline *tempo_timeline_override() const;
     void restore_runtime_tempo_state(RuntimeTempoState state);
 
-    std::vector<Excerpt *> &excerpts() { return excerpts_; }
+    loia::Vec<Excerpt *> &excerpts() { return excerpts_; }
 
-    const std::vector<Excerpt *> &excerpts() const { return excerpts_; }
+    const loia::Vec<Excerpt *> &excerpts() const { return excerpts_; }
 
     void set_update_all() override;
 
@@ -181,7 +182,7 @@ public:
 
     void set_midi_port_count(int val) { midi_port_count_ = val; }
 
-    std::vector<MidiMapping> &midi_mapping() { return midi_mapping_; }
+    loia::Vec<MidiMapping> &midi_mapping() { return midi_mapping_; }
 
     MidiMapping *midi_mapping(int channel) { return &midi_mapping_[channel]; }
 
@@ -242,7 +243,7 @@ private:
 
     void update_automation(const ScoreChanges &changes);
 
-    void on_time_inserted(const Fraction &tick, const Fraction &len, const std::vector<RepeatSegmentInfo> &old_segments) override;
+    void on_time_inserted(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments) override;
 
     void reorder_midi_mapping();
     void rebuild_excerpts_midi_mapping();
@@ -268,8 +269,8 @@ private:
     ScoreAutomationController *automation_controller_ = nullptr;
     bool expand_repeats_ = true;
 
-    std::vector<Excerpt *> excerpts_;
-    std::vector<PartChannelSettingsLink> playback_settings_links_;
+    loia::Vec<Excerpt *> excerpts_;
+    loia::Vec<PartChannelSettingsLink> playback_settings_links_;
     Score *playback_score_ = nullptr;
 
     bool read_only_ = false;
@@ -280,7 +281,7 @@ private:
     loia::Array<Fraction, 2> loop_boundaries_; ///< 0 - LoopIn, 1 - LoopOut
 
     int midi_port_count_ = 0; // A count of ALSA midi out ports
-    std::vector<MidiMapping> midi_mapping_;
+    loia::Vec<MidiMapping> midi_mapping_;
     bool is_simple_midi_mapping_ = false; // midi mapping is simple if all ports and channels
     // don't decrease and don't have gaps
 

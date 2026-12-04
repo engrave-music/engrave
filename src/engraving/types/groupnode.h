@@ -22,7 +22,7 @@
 #ifndef MU_ENGRAVING_GROUPNODE_H
 #define MU_ENGRAVING_GROUPNODE_H
 
-#include <vector>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct GroupNode {
@@ -34,10 +34,10 @@ struct GroupNode {
     // 2 - start new 1/32 subbeam
     // 3 - start new 1/64 subbeam
 
-    bool operator==(const GroupNode &g) const { return g.pos == pos && g.action == action; }
+    bool operator==(const GroupNode &g) const noexcept { return g.pos == pos && g.action == action; }
 };
 
-using GroupNodes = std::vector<GroupNode>;
+using GroupNodes = loia::Vec<GroupNode>;
 } // namespace mu::engraving
 
 #endif // MU_ENGRAVING_GROUPNODE_H

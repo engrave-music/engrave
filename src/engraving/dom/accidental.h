@@ -22,9 +22,8 @@
 
 #pragma once
 
-#include <vector>
-
 #include <loia/str_view.h>
+#include <loia/vec.h>
 
 #include "engravingitem.h"
 
@@ -294,14 +293,14 @@ public:
             Sym(SymId input_sym, double input_x, double input_y) : sym(input_sym), x(input_x), y(input_y) {}
         };
 
-        std::vector<Sym> syms;
+        loia::Vec<Sym> syms;
         int stacking_order_offset = 0;
 
         ld_field<int> stacking_number = {"[Accidental] stackingNumber", 0};
         ld_field<int> vertical_subgroup = {"[Accidental] verticalSubgroup", 0};
         ld_field<int> column = {"[Accidental] column", 0};
-        ld_field<std::vector<Accidental *>> octaves = {"[Accidental] octaves", std::vector<Accidental *>{}};
-        ld_field<std::vector<Accidental *>> seconds = {"[Accidental] seconds", std::vector<Accidental *>{}};
+        ld_field<loia::Vec<Accidental *>> octaves = {"[Accidental] octaves", loia::Vec<Accidental *>{}};
+        ld_field<loia::Vec<Accidental *>> seconds = {"[Accidental] seconds", loia::Vec<Accidental *>{}};
 
         bool is_valid() const { return EngravingItem::LayoutData::is_valid() && !syms.empty(); }
     };

@@ -22,6 +22,7 @@
 #pragma once
 
 #include <loia/btree.h>
+#include <loia/vec.h>
 
 #include "../shared/musicxmltypes.h"
 #include "global/flatmap.h"
@@ -97,9 +98,9 @@ private:
     bool print_name_ = true;
     muse::String abbr_;
     bool print_abbr_ = true;
-    std::vector<muse::String> measure_numbers_;          // MusicXML measure number attribute
-    std::vector<engraving::Fraction> measure_durations_; // duration in fraction for every measure
-    std::vector<MusicXmlOctaveShiftList> octave_shifts_; // octave shift list for every staff
+    loia::Vec<muse::String> measure_numbers_;          // MusicXML measure number attribute
+    loia::Vec<engraving::Fraction> measure_durations_; // duration in fraction for every measure
+    loia::Vec<MusicXmlOctaveShiftList> octave_shifts_; // octave shift list for every staff
     LyricNumberHandler lyric_number_handler_;
     int max_staff_ = -1; // maximum staff value found (0 based), -1 = none
     bool has_lyrics_ = false;

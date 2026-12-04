@@ -25,6 +25,8 @@
 
 #include <cstdint>
 
+#include <loia/vec.h>
+
 #include "../types/fraction.h"
 #include "../types/types.h"
 #include "types/string.h"
@@ -71,11 +73,11 @@ struct Excerpt {
     void set_file_name(const String &file_name);
     void update_file_name(size_t index = muse::nidx);
 
-    std::vector<Part *> &parts() { return parts_; }
+    loia::Vec<Part *> &parts() { return parts_; }
 
-    const std::vector<Part *> &parts() const { return parts_; }
+    const loia::Vec<Part *> &parts() const { return parts_; }
 
-    void set_parts(const std::vector<Part *> &parts) { parts_ = parts; }
+    void set_parts(const loia::Vec<Part *> &parts) { parts_ = parts; }
 
     bool contains_part(const Part *part) const;
 
@@ -90,10 +92,10 @@ struct Excerpt {
 
     void set_voice_visible(Staff *staff, voice_idx_t voice_index, bool visible);
 
-    static std::vector<Excerpt *> create_excerpts_from_parts(const std::vector<Part *> &parts, MasterScore *score);
+    static loia::Vec<Excerpt *> create_excerpts_from_parts(const loia::Vec<Part *> &parts, MasterScore *score);
 
     static void create_excerpt(Excerpt *);
-    static void clone_staves(Score *source_score, Score *dst_score, const std::vector<staff_idx_t> &source_staves_indexes,
+    static void clone_staves(Score *source_score, Score *dst_score, const loia::Vec<staff_idx_t> &source_staves_indexes,
                              const TracksMap &all_tracks);
     static void clone_measures(Score *oscore, Score *score);
     static void link_measures(Score *excerpt_score, Score *master_score);
@@ -118,7 +120,7 @@ private:
     Score *excerpt_score_ = nullptr;
     String name_;
     String file_name_;
-    std::vector<Part *> parts_;
+    loia::Vec<Part *> parts_;
     TracksMap tracks_mapping_;
     bool inited_ = false;
     ID initial_part_id_;
