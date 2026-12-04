@@ -26,6 +26,7 @@
 #include <memory>
 
 #include <loia/fn.h>
+#include <loia/string.h>
 
 #include "../infrastructure/ld_access.h"
 #include "../infrastructure/shape.h"
@@ -57,7 +58,7 @@ struct EngravingConfiguration;
 struct Transaction;
 
 template <typename T>
-inline void dump(const ld_field<T> &f, std::string &out) {
+inline void dump(const ld_field<T> &f, loia::String &out) {
     if (f.has_value()) {
         dump(f.value(), out);
     } else {
@@ -246,11 +247,11 @@ struct ItemLayoutData {
 
     EngravingItem *item_snapped_after() const { return item_snapped_after_; }
 
-    void dump(std::string &out) const;
+    void dump(loia::String &out) const;
 
 protected:
 
-    void sup_dump([[maybe_unused]] std::string &out) const {}
+    void sup_dump([[maybe_unused]] loia::String &out) const {}
 
 #ifndef NDEBUG
     void do_set_pos_debug_hook(double x, double y);

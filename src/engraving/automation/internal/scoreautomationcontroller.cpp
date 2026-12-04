@@ -902,7 +902,7 @@ void ScoreAutomationController::collect_measure_repeats(const Segment *segment, 
             continue;
         }
 
-        result.emplace_back(to_measure_repeat(item), tick_offset);
+        result.push_back({to_measure_repeat(item), tick_offset});
     }
 }
 
@@ -960,10 +960,10 @@ void ScoreAutomationController::add_measure_repeat_points(UpdateContext &ctx) {
 
         for (AutomationCurve *curve : staff_curves_it->second) {
             for (const MeasureRange &range : ranges) {
-                std::vector<std::pair<utick_t, AutomationPoint>> mirrored;
+                std::vector<loia::Pair<utick_t, AutomationPoint>> mirrored;
                 for (auto it = curve->lower_bound(range.src_from); it != curve->end() && it->first < range.src_to; ++it) {
-                    auto &copy = mirrored.emplace_back(it->first + range.tick_shift, it->second);
-                    copy.second.generated = true;
+                    mirrored.push_back({it->first + range.tick_shift, it->second});
+                    mirrored.back().second.generated = true;
                 }
                 curve->insert(mirrored.begin(), mirrored.end());
             }

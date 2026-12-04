@@ -25,6 +25,9 @@
 #include <iterator>
 #include <stdexcept>
 
+#include <loia/fmt.h>
+#include <loia/utf8.h>
+
 #include "assert.h"
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/bend.h"
@@ -87,10 +90,10 @@ int PowerTab::read_int() {
     return val;
 }
 
-std::string PowerTab::read_string(int length) {
+loia::String PowerTab::read_string(int length) {
     if (length == 0) {
         LOGE() << "reading string of length zero";
-        return std::string();
+        return loia::String();
     }
 
     if (length == -1) {
@@ -103,7 +106,7 @@ std::string PowerTab::read_string(int length) {
         throw std::runtime_error("Invalid PowerTab string length");
     }
 
-    std::string s(static_cast<size_t>(length), '\0');
+    loia::String s = loia::String::repeated('\0', static_cast<loia::usize>(length));
     if (length > 0 && file->read((uint8_t *) s.data(), static_cast<size_t>(length)) != static_cast<size_t>(length)) {
         throw std::runtime_error("Unexpected end of PowerTab file");
     }
@@ -111,8 +114,8 @@ std::string PowerTab::read_string(int length) {
 }
 
 bool PowerTab::read_version() {
-    std::string version = read_string(4);
-    version += std::string("-") + std::to_string(read_short());
+    loia::String version = read_string(4);
+    version += loia::format("-{}", read_short());
     return version == "ptab-4";
 }
 
@@ -782,14 +785,13 @@ void PowerTab::add_to_score(PtSection &sec) {
             Part *part = new Part(score);
             Staff *s = Factory::create_staff(part);
             auto info = &cur_track->infos[i];
-            std::string ss = info->name;
+            loia::String ss = info->name;
             String staff_name;
-            if (muse::UtfCodec::is_valid_utf8(ss)) {
-                staff_name = muse::String::from_std_string(ss);
+            if (loia::utf8::is_valid(ss)) {
+                staff_name = muse::String::from_utf8(ss);
             } else {
                 // invalid utf most likely windows-125x used
-                std::string n = "part " + std::to_string(i + 1);
-                staff_name = muse::String::from_std_string(n);
+                staff_name = muse::String(loia::format("part {}", i + 1));
             }
             part->set_plain_long_name(staff_name);
 
@@ -850,9 +852,7 @@ void PowerTab::add_to_score(PtSection &sec) {
 
         t = new RehearsalMark(seg);
         t->set_frame_type(FrameType::NO_FRAME);
-        std::string valid;
-        muse::UtfCodec::replace_invalid(sec.part_name, valid);
-        t->set_plain_text(String::from_std_string(valid));
+        t->set_plain_text(String::from_utf8(sec.part_name));
         t->set_offset(PointF(10.0, 0.0));
         t->set_track(0);
         seg->add(t);
@@ -1147,13 +1147,13 @@ void PowerTab::read_data_instruments(PtTrack &info) {
     }
 }
 
-std::string cr_ts(int strings, int tuning[]) {
+loia::String cr_ts(int strings, int tuning[]) {
     const static char *tune[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
     std::vector<int> pitch;
     for (int i = 0; i < strings; ++i) {
         pitch.push_back(tuning[i]);
     }
-    std::string t;
+    loia::String t;
     for (auto i : pitch) {
         t += tune[i % 12];
         t += " ";
@@ -1272,12 +1272,10 @@ Err PowerTab::read() {
             }
         }
         // create title
-        std::string name = song.info.name;
+        loia::String name = song.info.name;
         if (!name.empty()) {
             Text *s = Factory::create_text(m, TextStyleType::TITLE);
-            std::string valid;
-            muse::UtfCodec::replace_invalid(name, valid);
-            s->set_plain_text(String::from_std_string(valid));
+            s->set_plain_text(String::from_utf8(name));
             m->add(s);
         }
         for (Part *part : score->parts()) {

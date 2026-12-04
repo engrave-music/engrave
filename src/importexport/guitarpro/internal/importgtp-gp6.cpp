@@ -97,8 +97,8 @@ struct GpxEndOfData : std::runtime_error {
 };
 } // namespace
 
-const loia::HashMap<std::string, std::string> GuitarPro6::instrument_mapping = [] {
-    using Map = loia::HashMap<std::string, std::string>;
+const loia::HashMap<loia::String, loia::String> GuitarPro6::instrument_mapping = [] {
+    using Map = loia::HashMap<loia::String, loia::String>;
     const Map::value_type entries[] = {
         {"2Mrcs", "maracas"},
         {"a-bass4", "acoustic-bass"},
@@ -252,8 +252,8 @@ const loia::HashMap<std::string, std::string> GuitarPro6::instrument_mapping = [
     return Map::from_span(entries);
 }();
 
-std::unique_ptr<GP67DomBuilder> GuitarPro6::create_gp_dom_builder() const {
-    return std::make_unique<GP67DomBuilder>(GP67DomBuilder::Version::GP6);
+loia::Optional<loia::Box<GP67DomBuilder>> GuitarPro6::create_gp_dom_builder() const {
+    return loia::make_box<GP67DomBuilder>(GP67DomBuilder::Version::GP6);
 }
 
 //---------------------------------------------------------
@@ -399,9 +399,9 @@ void GuitarPro6::read_gpif(loia::Vec<loia::u8> *data) {
     if (!builder) {
         throw std::runtime_error("Unsupported Guitar Pro score.gpif");
     }
-    builder->build_gp_dom_model(dom_elem);
+    (*builder)->build_gp_dom_model(dom_elem);
 
-    GPConverter score_builder(score, builder->get_gp_dom_model());
+    GPConverter score_builder(score, (*builder)->get_gp_dom_model());
     score_builder.convert_gp();
     gpif_read_ = true;
 }

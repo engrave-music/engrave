@@ -22,11 +22,12 @@
 #pragma once
 
 #include <cassert>
-#include <string>
-#include <utility>
 #include <vector>
 
 #include <loia/btree.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/utility.h>
 
 #include "engraving/types/types.h"
 #include "global/types/string.h"
@@ -118,10 +119,10 @@ struct MTrack {
     void process_meta(int tick, const MidiEvent &mm);
     void fill_gap_with_rests(engraving::Score *score, int voice, const ReducedFraction &start_chord_tick_frac,
                              const ReducedFraction &rest_length, engraving::track_idx_t track);
-    std::vector<std::pair<ReducedFraction, engraving::TDuration>> to_duration_list(const engraving::Measure *measure, int voice,
-                                                                                   const ReducedFraction &start_tick,
-                                                                                   const ReducedFraction &len,
-                                                                                   Meter::DurationType duration_type);
+    std::vector<loia::Pair<ReducedFraction, engraving::TDuration>> to_duration_list(const engraving::Measure *measure, int voice,
+                                                                                    const ReducedFraction &start_tick,
+                                                                                    const ReducedFraction &len,
+                                                                                    Meter::DurationType duration_type);
     void create_keys(engraving::Key default_key, const engraving::KeyList &all_key_list);
     void update_tuplets_from_chords(const MidiTimeline<MidiTuplet::TupletData> &source_tuplets);
     void update_tuplet(MidiEventId &tuplet_id, const MidiTimeline<MidiTuplet::TupletData> &source_tuplets);
@@ -142,19 +143,19 @@ struct TupletInfo {
     loia::BTreeMap<ReducedFraction, int> staccato_chords; // <onTime, note index>
 };
 
-bool have_intersection(const std::pair<ReducedFraction, ReducedFraction> &interval1,
-                       const std::pair<ReducedFraction, ReducedFraction> &interval2, bool strict_comparison = true);
-bool have_intersection(const std::pair<ReducedFraction, ReducedFraction> &interval,
-                       const std::vector<std::pair<ReducedFraction, ReducedFraction>> &intervals, bool strict_comparison = true);
+bool have_intersection(const loia::Pair<ReducedFraction, ReducedFraction> &interval1,
+                       const loia::Pair<ReducedFraction, ReducedFraction> &interval2, bool strict_comparison = true);
+bool have_intersection(const loia::Pair<ReducedFraction, ReducedFraction> &interval,
+                       const std::vector<loia::Pair<ReducedFraction, ReducedFraction>> &intervals, bool strict_comparison = true);
 } // namespace MidiTuplet
 
 namespace MidiCharset {
 // Decodes a NUL-terminated MIDI meta-event payload.  The requested charset comes
 // from the optional MIDI-import operations XML; without one it is UTF-8.
 // See importmidi_inner.cpp for the fallback policy.
-muse::String convert_to_charset(const std::string &text);
-std::string default_charset();
-std::string from_uchar(const unsigned char *text);
+muse::String convert_to_charset(loia::StrView text);
+loia::String default_charset();
+loia::String from_uchar(const unsigned char *text);
 } // namespace MidiCharset
 
 namespace MidiBar {
@@ -162,6 +163,6 @@ ReducedFraction find_bar_start(const ReducedFraction &time, const engraving::Tim
 } // namespace MidiBar
 
 namespace MidiDuration {
-double duration_count(const std::vector<std::pair<ReducedFraction, engraving::TDuration>> &durations);
+double duration_count(const std::vector<loia::Pair<ReducedFraction, engraving::TDuration>> &durations);
 } // namespace MidiDuration
 } // namespace mu::iex::midi

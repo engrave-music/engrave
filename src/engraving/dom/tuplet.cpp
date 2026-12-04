@@ -22,7 +22,7 @@
 
 #include "tuplet.h"
 
-#include <array>
+#include <loia/array.h>
 
 #include "beam.h"
 #include "chord.h"
@@ -110,10 +110,10 @@ void Tuplet::apply_number_style() const {
 }
 
 void Tuplet::read_number_style(const Text &number) {
-    constexpr std::array properties{Pid::FONT_FACE, Pid::FONT_STYLE, Pid::FONT_SIZE,
-                                    Pid::ALIGN,     Pid::POSITION,   Pid::SIZE_SPATIUM_DEPENDENT};
-    std::array<PropertyValue, properties.size()> values;
-    std::array<PropertyFlags, properties.size()> flags;
+    constexpr loia::Array properties{Pid::FONT_FACE, Pid::FONT_STYLE, Pid::FONT_SIZE,
+                                     Pid::ALIGN,     Pid::POSITION,   Pid::SIZE_SPATIUM_DEPENDENT};
+    loia::Array<PropertyValue, properties.size()> values;
+    loia::Array<PropertyFlags, properties.size()> flags;
     for (size_t i = 0; i < properties.size(); ++i) {
         values[i] = number.get_property(properties[i]);
         flags[i] = number.property_flags(properties[i]);

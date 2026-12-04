@@ -49,5 +49,5 @@ PlaybackSetupData VoicesSetupDataResolver::do_resolve(const Instrument *instrume
         {"men", {SoundId::CHOIR, SoundCategory::VOICES, {SoundSubCategory::MALE}}},
     });
 
-    return resolve_setup_data(setup_data, instrument->id().to_std_string());
+    return resolve_setup_data(setup_data, instrument->id().view());
 }

@@ -122,7 +122,7 @@ loia::Vec<ExcerptInfo> list_score_excerpts(MasterScore *score) {
         info.part_ids.reserve(excerpt->parts().size());
         for (const Part *part : excerpt->parts()) {
             if (part) {
-                info.part_ids.push_back(loia::String(part->id().to_std_string()));
+                info.part_ids.push_back(part->id().to_string());
             }
         }
         const Score *excerpt_score = excerpt->excerpt_score();

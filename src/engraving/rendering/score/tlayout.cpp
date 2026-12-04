@@ -23,6 +23,8 @@
 
 #include <cfloat>
 
+#include <loia/utility.h>
+
 #include "accidentalslayout.h"
 #include "arpeggiolayout.h"
 #include "autoplace.h"
@@ -413,7 +415,7 @@ void TLayout::layout_accidental(const Accidental *item, Accidental::LayoutData *
         return SymId::NO_SYM;
     };
 
-    auto accidental_bracket_syms = [](AccidentalBracket type) -> std::pair<SymId, SymId> {
+    auto accidental_bracket_syms = [](AccidentalBracket type) -> loia::Pair<SymId, SymId> {
         switch (type) {
             case AccidentalBracket::PARENTHESIS: return {SymId::ACCIDENTAL_PARENS_LEFT, SymId::ACCIDENTAL_PARENS_RIGHT};
             case AccidentalBracket::BRACKET: return {SymId::ACCIDENTAL_BRACKET_LEFT, SymId::ACCIDENTAL_BRACKET_RIGHT};
@@ -439,7 +441,7 @@ void TLayout::layout_accidental(const Accidental *item, Accidental::LayoutData *
         double margin = conf.style_absolute(Sid::BRACKETED_ACCIDENTAL_PADDING);
         double x = 0.0;
 
-        std::pair<SymId, SymId> bracket_syms;
+        loia::Pair<SymId, SymId> bracket_syms{SymId::NO_SYM, SymId::NO_SYM};
         bool is_need_bracket = item->bracket() != AccidentalBracket::NONE && !item->parent_note_has_parentheses();
         if (is_need_bracket) {
             bracket_syms = accidental_bracket_syms(item->bracket());
@@ -4053,7 +4055,7 @@ void TLayout::layout_pedal_segment(PedalSegment *item, LayoutContext &ctx) {
         end_text->mutldata()->set_pos_x(x_end_text);
 
         double line_text_gap = item->absolute_from_spatium(item->get_property(Pid::GAP_BETWEEN_TEXT_AND_LINE).value<Spatium>());
-        PointF &end_of_line = ldata->points.at(ldata->npoints - 1);
+        PointF &end_of_line = ldata->points[ldata->npoints - 1];
         end_of_line.set_x(x_end_text - line_text_gap);
 
         // Recalculate shape after moving end text

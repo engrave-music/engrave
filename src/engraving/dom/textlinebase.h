@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_TEXTLINEBASE_H
 #define MU_ENGRAVING_TEXTLINEBASE_H
 
+#include <loia/array.h>
+
 #include "../types/types.h"
 #include "line.h"
 #include "property.h"
@@ -60,7 +62,7 @@ public:
     Text *end_text() const { return end_text_; }
 
     struct LayoutData : public EngravingItem::LayoutData {
-        std::array<PointF, 6> points;
+        loia::Array<PointF, 6> points;
         PolygonF joined_hairpin = PolygonF();
         PolygonF begin_arrow = PolygonF();
         PolygonF end_arrow = PolygonF();
@@ -146,7 +148,7 @@ public:
     PropertyFlags property_flags(Pid) const override;
     void set_property_flags(Pid, PropertyFlags) override;
 
-    static const std::array<Pid, 45> &text_line_base_property_ids();
+    static const loia::Array<Pid, 45> &text_line_base_property_ids();
 
     void reset() override;
 

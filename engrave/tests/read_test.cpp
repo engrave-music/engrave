@@ -4397,10 +4397,10 @@ TEST(Read, MatchesTheSemanticOracle) {
         std::size_t next = 0;
         for (const music::Json &listed : music::json_at(dump, "excerpts").elements()) {
             if (!listed.contains("score")) continue;
-            const std::string name = music::json_as<std::string>(music::json_at(listed, "name"));
+            const loia::String name = music::json_as<loia::String>(music::json_at(listed, "name"));
             while (next < outline->excerpts.size() && outline->excerpts[next].name != name) ++next;
             if (next == outline->excerpts.size()) {
-                ADD_FAILURE() << "the outline has no excerpt named '" << name << "'";
+                ADD_FAILURE() << "the outline has no excerpt named '" << name.c_str() << "'";
                 continue;
             }
             const engrave::ExcerptInfo &excerpt = outline->excerpts[next++];
@@ -4478,7 +4478,7 @@ TEST(Read, OutlineDescribesTheScore) {
         const auto dump = music::semantic_dump(&master);
         loia::BTreeMultiSet<std::string> expected;
         for (const music::Json &signature : music::json_at(dump, "signatures").elements()) {
-            const std::string type = music::json_as<std::string>(music::json_at(signature, "type"));
+            const loia::String type = music::json_as<loia::String>(music::json_at(signature, "type"));
             if (type == "Clef") continue;
             expected.insert(to_std_string(loia::format("{} tick={} staff={}", type, music::json_as<int>(music::json_at(signature, "tick")),
                                                        music::json_as<std::size_t>(music::json_at(signature, "staff")))));
@@ -5765,7 +5765,7 @@ TEST(Read, ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite) {
         const muse::RectF laid_out_bbox = file_image.ldata()->bbox();
         EXPECT_NEAR(laid_out_bbox.width(), 53.0, 1e-9);
         EXPECT_NEAR(laid_out_bbox.height(), 29.0, 1e-9);
-        const std::string previous_store_path = file_image.store_path();
+        const loia::String previous_store_path = file_image.store_path();
 
         EXPECT_FALSE(file_image.load_from_file(missing_file));
         EXPECT_EQ(file_image.store_item(), file_second);
@@ -5975,7 +5975,7 @@ TEST(Read, TupletNumberTextSurvivesDisplayDisposalAndLayout) {
                 ASSERT_TRUE(reopened) << reopened.error().message.c_str();
                 auto *restored = to_chord(master_of(**reopened).first_measure()->first(SegmentType::CHORD_REST)->element(0))->tuplet();
                 ASSERT_NE(restored->authored_overrides.carrier(key), nullptr);
-                EXPECT_EQ(restored->authored_overrides.carrier(key)->legacy_eid.to_std_string(), "G_G");
+                EXPECT_EQ(restored->authored_overrides.carrier(key)->legacy_eid.to_string(), "G_G");
                 EXPECT_EQ(restored->authored_overrides.find(key, Pid::TEXT)->value, PropertyValue(String("chosen")));
                 ASSERT_NE(restored->authored_overrides.find(key, Pid::OFFSET), nullptr);
                 EXPECT_EQ(restored->authored_overrides.find(key, Pid::OFFSET)->unit, unit);
@@ -6350,7 +6350,7 @@ TEST(Read, PartSpannerRelinkClearsLocalPiecesWithoutCopyingMasterOverrides) {
                                 EXPECT_NEAR(offset->value.value<PointF>().y(), -1.0 / 7.0, 1e-6);
                             }
                         }
-                        EXPECT_EQ(piece_owner->authored_overrides.carrier(key)->legacy_eid.to_std_string(), "K_K");
+                        EXPECT_EQ(piece_owner->authored_overrides.carrier(key)->legacy_eid.to_string(), "K_K");
                         EXPECT_TRUE(part->pages().empty());
                         EXPECT_TRUE(restored.pages().empty());
                     }
@@ -7512,7 +7512,7 @@ TEST(Read, S19DuplicateImportAndCleanupKeepTheIncomingBreak) {
             auto &master = master_of(**opened);
             auto *measure = master.first_measure();
             ASSERT_EQ(measure->el().size(), 1u);
-            EXPECT_EQ(measure->el().front()->eid().to_std_string(), "B_B");
+            EXPECT_EQ(measure->el().front()->eid().to_string(), "B_B");
             EXPECT_FALSE((*opened)->get(*engrave::element_id_from_string("A_A")));
             EXPECT_TRUE((*opened)->get(*engrave::element_id_from_string("B_B")));
             expect_s18_breaks(measure, {subtype});
@@ -7861,7 +7861,7 @@ TEST(Read, S16SemanticArticulationsDistinguishTextTappingAndSymbols) {
         EXPECT_EQ(layout_count(master), before);
         const auto &articulations = music::json_at(music::json_at(dump, "events")[0][0][0], "articulations");
         ASSERT_EQ(articulations.size(), 1u);
-        EXPECT_EQ(music::json_as<std::string>(articulations[0]), expected);
+        EXPECT_EQ(music::json_as<loia::String>(articulations[0]), loia::StrView(expected.data(), expected.size()));
         ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
         EXPECT_TRUE(music::json_equal(dump, music::semantic_dump(&master)));
     }

@@ -129,7 +129,7 @@ void SpannerMap::collect_intervals(IntervalList &regular_intervals, IntervalList
 //---------------------------------------------------------
 
 void SpannerMap::add_spanner(Spanner *s) {
-    insert(std::pair<int, Spanner *>(s->tick().ticks(), s));
+    emplace(s->tick().ticks(), s);
     dirty_ = true;
 }
 

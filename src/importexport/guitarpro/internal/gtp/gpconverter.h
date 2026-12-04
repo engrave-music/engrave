@@ -1,9 +1,10 @@
 #pragma once
 
-#include <utility>
-
+#include <loia/array.h>
+#include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 
 #include "../continiouselementsbuilder.h"
 #include "../guitarbendimport/guitarbendimporter.h"
@@ -12,21 +13,19 @@
 #include "engraving/types/fraction.h"
 #include "gpbar.h"
 #include "gpbeat.h"
+#include "gpdommodel.h"
 #include "gpdrumsetresolver.h"
 #include "gpmasterbar.h"
 #include "gpmastertracks.h"
 
 namespace mu::iex::guitarpro {
-struct GPScore;
-struct GPTrack;
-struct GPDomModel;
 
 struct GPConverter {
-    GPConverter(mu::engraving::Score *score, std::unique_ptr<GPDomModel> &&input_gp_dom);
+    GPConverter(mu::engraving::Score *score, loia::Box<GPDomModel> &&input_gp_dom);
 
     void convert_gp();
 
-    const std::unique_ptr<GPDomModel> &gp_dom() const;
+    const loia::Box<GPDomModel> &gp_dom() const;
 
 private:
 
@@ -37,7 +36,7 @@ private:
     using ChordRest = mu::engraving::ChordRest;
     using Note = mu::engraving::Note;
 
-    using ChordRestContainer = std::vector<std::pair<mu::engraving::ChordRest *, const GPBeat *>>;
+    using ChordRestContainer = std::vector<loia::Pair<mu::engraving::ChordRest *, const GPBeat *>>;
     using TieMap = loia::BTreeMap<track_idx_t, std::vector<mu::engraving::Tie *>>;
 
     struct Context {
@@ -46,14 +45,14 @@ private:
         Fraction cur_tick;
     };
 
-    void convert(const std::vector<std::unique_ptr<GPMasterBar>> &m_bs);
+    void convert(const std::vector<loia::Box<GPMasterBar>> &m_bs);
     void clear_defected_spanner();
 
     void convert_master_bar(const GPMasterBar *m_b, Context ctx);
     void fix_empty_measures();
-    void convert_bars(const std::vector<std::unique_ptr<GPBar>> &bars, Context ctx);
+    void convert_bars(const std::vector<loia::Box<GPBar>> &bars, Context ctx);
     void convert_bar(const GPBar *bar, Context ctx);
-    void convert_voices(const std::vector<std::unique_ptr<GPVoice>> &, Context ctx);
+    void convert_voices(const std::vector<loia::Box<GPVoice>> &, Context ctx);
     void convert_voice(const GPVoice *, Context ctx);
     void convert_beats(const std::vector<std::shared_ptr<GPBeat>> &beats, Context ctx);
     Fraction convert_beat(const GPBeat *beat, ChordRestContainer &grace_chords, Context ctx);
@@ -62,8 +61,8 @@ private:
     void convert_note(const GPNote *note, mu::engraving::ChordRest *cr);
 
     void set_up_gp_score(const GPScore *gpscore);
-    void set_up_tracks(const loia::BTreeMap<int, std::unique_ptr<GPTrack>> &tracks);
-    void set_up_track(const std::unique_ptr<GPTrack> &tracks);
+    void set_up_tracks(const loia::BTreeMap<int, loia::Box<GPTrack>> &tracks);
+    void set_up_track(const loia::Box<GPTrack> &tracks);
     void collect_tempo_map(const GPMasterTracks *m_tr);
     void collect_fermatas(const GPMasterBar *m_b, mu::engraving::Measure *measure);
     void fix_percussion();
@@ -155,15 +154,15 @@ private:
     mu::engraving::EngravingConfiguration *engraving_configuration() const;
 
     mu::engraving::Score *score_value;
-    std::unique_ptr<GPDomModel> gp_dom_value;
+    loia::Box<GPDomModel> gp_dom_value;
 
     enum class SlideHammerOn { LEGATO_SLIDE, SLIDE, HAMMER_ON };
-    std::vector<std::pair<Note *, SlideHammerOn>> slide_hammer_on_map;
+    std::vector<loia::Pair<Note *, SlideHammerOn>> slide_hammer_on_map;
 
     GPMasterBar::TimeSig last_time_sig;
     GPMasterBar::TripletFeelType last_triplet_feel = GPMasterBar::TripletFeelType::NONE;
     loia::HashMap<size_t, GPMasterBar::KeySig> last_key_sigs;
-    std::vector<std::pair<Measure *, GPMasterBar::Fermata>> fermatas;
+    std::vector<loia::Pair<Measure *, GPMasterBar::Fermata>> fermatas;
     loia::BTreeMultiMap<int, GPMasterTracks::Automation> tempo_map;
     loia::HashMap<track_idx_t, GPBar::Clef> clefs;
     loia::HashMap<track_idx_t, GPBeat::DynamicType> dynamics;
@@ -202,13 +201,13 @@ private:
     bool show_capo_ = true; // TODO-gp : settings
 
     bool chord_exists_in_bar_ = false;
-    std::array<bool, ::mu::iex::guitarpro::GPConverter::voices> chord_exists_for_voice_;
+    loia::Array<bool, ::mu::iex::guitarpro::GPConverter::voices> chord_exists_for_voice_;
 
     mu::engraving::BeamMode previous_beam_mode_ = mu::engraving::BeamMode::AUTO;
 
-    std::unique_ptr<GPDrumSetResolver> drum_resolver;
-    std::unique_ptr<ContiniousElementsBuilder> continious_elements_builder_;
-    std::unique_ptr<GuitarBendImporter> guitar_bend_importer_;
+    loia::Box<GPDrumSetResolver> drum_resolver;
+    loia::Box<ContiniousElementsBuilder> continious_elements_builder_;
+    loia::Box<GuitarBendImporter> guitar_bend_importer_;
 
     loia::HashMap<mu::engraving::track_idx_t, const GPBeat *> last_whammy_beat_;
 };

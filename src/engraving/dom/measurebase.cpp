@@ -824,7 +824,7 @@ void MeasureBaseList::append(MeasureBase *m) {
     assert(!m->prev() || m->prev() == last_);
 
     push_back(m);
-    tick_index_.emplace(std::make_pair(m->tick().ticks(), m));
+    tick_index_.emplace(m->tick().ticks(), m);
 }
 
 Measure *MeasureBaseList::measure_by_tick(int tick) const {
@@ -895,6 +895,6 @@ void MeasureBaseList::update_tick_index() {
     tick_index_.clear();
 
     for (MeasureBase *mb = first_; mb; mb = mb->next()) {
-        tick_index_.emplace(std::make_pair(mb->tick().ticks(), mb));
+        tick_index_.emplace(mb->tick().ticks(), mb);
     }
 }

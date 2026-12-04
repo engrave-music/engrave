@@ -59,8 +59,8 @@ struct ZipReader {
     bool has_error() const;
 
     std::vector<FileInfo> file_info_list() const;
-    bool file_exists(const std::string &file_name) const;
-    loia::Vec<loia::u8> file_data(const std::string &file_name) const;
+    bool file_exists(loia::StrView file_name) const;
+    loia::Vec<loia::u8> file_data(loia::StrView file_name) const;
 
 private:
     struct Impl;

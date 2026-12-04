@@ -22,15 +22,16 @@
 #include "chordlayout.h"
 
 #include <algorithm>
-#include <array>
 #include <cfloat>
 #include <cmath>
 #include <cstdlib>
 
+#include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
+#include <loia/utility.h>
 
 #include "accidentalslayout.h"
 #include "arpeggiolayout.h"
@@ -324,9 +325,8 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
 
         // If a note is covered in the voice span but located outside the visual span of the arpeggio calculate accidental offset later
         bool above_start =
-            std::make_pair(item->v_staff_idx(), item->down_line()) < std::make_pair(span_arp->v_staff_idx(), span_arp->chord()->up_line());
-        bool below_end =
-            std::make_pair(item->v_staff_idx(), item->up_line()) > std::make_pair(end_chord->v_staff_idx(), end_chord->down_line());
+            loia::Pair{item->v_staff_idx(), item->down_line()} < loia::Pair{span_arp->v_staff_idx(), span_arp->chord()->up_line()};
+        bool below_end = loia::Pair{item->v_staff_idx(), item->up_line()} > loia::Pair{end_chord->v_staff_idx(), end_chord->down_line()};
 
         if (!(above_start || below_end)) {
             ElementType el_type = span_arp->type();
@@ -2072,9 +2072,9 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     // Per voice, its chord rests grouped by segment, and how far its content reaches
     // above and below its baseline.
     constexpr size_t voice_count = ::mu::engraving::voices;
-    std::array<std::vector<std::vector<EngravingItem *>>, voice_count> groups_by_voice;
-    std::array<double, voice_count> max_above{};
-    std::array<double, voice_count> max_below{};
+    loia::Array<std::vector<std::vector<EngravingItem *>>, voice_count> groups_by_voice;
+    loia::Array<double, voice_count> max_above{};
+    loia::Array<double, voice_count> max_below{};
 
     for (Measure *measure : jianpu_measures) {
         for (Segment *segment = measure->rendered_first(); segment; segment = segment->rendered_next()) {
@@ -2082,7 +2082,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
                 continue;
             }
 
-            std::array<std::vector<EngravingItem *>, voice_count> items_by_voice_here;
+            loia::Array<std::vector<EngravingItem *>, voice_count> items_by_voice_here;
             for (EngravingItem *e : segment->effective_elements()) {
                 if (e && e->is_chord_rest() && e->v_staff_idx() == staff_idx) {
                     items_by_voice_here[e->voice()].push_back(e);
@@ -2116,7 +2116,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     // A lone voice keeps the place layout gave it. Each further baseline clears the previous
     // voice's reach below and its own reach above, starting at the top voice's unshifted
     // baseline.
-    std::array<loia::Optional<double>, voice_count> band_target_top{};
+    loia::Array<loia::Optional<double>, voice_count> band_target_top{};
     if (std::ranges::count_if(groups_by_voice, [](const auto &groups) { return !groups.empty(); }) >= 2) {
         double next_baseline = DBL_MAX;
         for (EngravingItem *e : groups_by_voice[top_voice].front()) {
@@ -3140,7 +3140,7 @@ void ChordLayout::set_dot_relative_line(Note *note, int dot_move, LayoutContext 
     }
 }
 
-void ChordLayout::set_dot_x(const std::vector<Chord *> &chords, const std::array<double, 3 * ::mu::engraving::voices> &dot_pos,
+void ChordLayout::set_dot_x(const std::vector<Chord *> &chords, const loia::Array<double, 3 * ::mu::engraving::voices> &dot_pos,
                             const Staff *staff, const double up_dot_pos_x, const double down_dot_pos_x) {
     // Look for conflicts in up-stem and down-stemmed chords. If conflicts, all dots are aligned
     // to the same vertical line. If no conflicts, each chords aligns the dots individually.
@@ -3180,14 +3180,14 @@ void ChordLayout::set_dot_x(const std::vector<Chord *> &chords, const std::array
             } else {
                 // Elsewhere
                 // If combining voices, set to max pos, if separating set to own dot pos
-                chord->mutldata()->dot_pos_x = combine_voices ? max_pos_x : dot_pos.at(idx);
+                chord->mutldata()->dot_pos_x = combine_voices ? max_pos_x : dot_pos[idx];
             }
         } else {
             // There are no conflicts
             if (combine_voices) {
                 if (muse::contains(separate_chord_conflicts, chord->track())) {
                     // Set to own dot pos if this is conflicting with a chord set to lay out independently
-                    chord->mutldata()->dot_pos_x = dot_pos.at(idx);
+                    chord->mutldata()->dot_pos_x = dot_pos[idx];
                 } else {
                     // Combine with other voices
                     if (chord->up()) {
@@ -3198,7 +3198,7 @@ void ChordLayout::set_dot_x(const std::vector<Chord *> &chords, const std::array
                 }
             } else {
                 // Separate
-                chord->mutldata()->dot_pos_x = dot_pos.at(idx);
+                chord->mutldata()->dot_pos_x = dot_pos[idx];
             }
         }
     }
@@ -3220,7 +3220,7 @@ void ChordLayout::layout_chords3(const std::vector<Chord *> &chords, const std::
     double up_dot_pos_x = 0.0;
     double down_dot_pos_x = 0.0;
     // Track dot position of voices on this stave and possible cross voices from above & below
-    std::array<double, 3 * ::mu::engraving::voices> dot_pos{};
+    loia::Array<double, 3 * ::mu::engraving::voices> dot_pos{};
 
     const bool is_jianpu = staff->is_jianpu_staff(tick);
 
@@ -3335,7 +3335,7 @@ void ChordLayout::layout_chords3(const std::vector<Chord *> &chords, const std::
             const double dot_x = note_x + note->head_body_width() + chord->pos().x();
             if (chord->dots()) {
                 const size_t idx = (::mu::engraving::voices * (chord->staff_idx() - staff->idx() + 1)) + chord->voice();
-                dot_pos.at(idx) = std::max(dot_pos.at(idx), dot_x);
+                dot_pos[idx] = std::max(dot_pos[idx], dot_x);
             }
 
             note->mutldata()->set_pos_x(note_x);

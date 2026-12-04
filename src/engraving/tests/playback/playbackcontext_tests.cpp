@@ -439,7 +439,7 @@ TEST_F(EngravingPlaybackContextTests, PlayTechniques) {
     int max_tick = score->end_tick().ticks();
 
     for (int tick = 0; tick <= max_tick; tick += ::ticks_step) {
-        std::pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(track_idx, tick);
+        loia::Pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(track_idx, tick);
         EXPECT_EQ(actual_type.first, 0);
         EXPECT_EQ(actual_type.second, PlayingTechniqueType::NATURAL);
     }
@@ -476,18 +476,18 @@ TEST_F(EngravingPlaybackContextTests, PlayTechniques) {
         {ticks_per_measure * 21, PlayingTechniqueType::HANDBELLS_DAMP},
     };
 
-    auto find_expected_type = [&expected_types, score](int tick) -> std::pair<timestamp_t, PlayingTechniqueType> {
+    auto find_expected_type = [&expected_types, score](int tick) -> loia::Pair<timestamp_t, PlayingTechniqueType> {
         auto it = muse::find_less_or_equal(expected_types, tick);
         if (it == expected_types.end()) {
-            return std::make_pair(0, PlayingTechniqueType::NATURAL);
+            return loia::Pair<timestamp_t, PlayingTechniqueType>{0, PlayingTechniqueType::NATURAL};
         }
 
-        return std::make_pair(timestamp_from_ticks(score, it->first), it->second);
+        return loia::Pair<timestamp_t, PlayingTechniqueType>{timestamp_from_ticks(score, it->first), it->second};
     };
 
     for (int tick = 0; tick <= max_tick; tick += ::ticks_step) {
-        std::pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(track_idx, tick);
-        std::pair<timestamp_t, PlayingTechniqueType> expected_type = find_expected_type(tick);
+        loia::Pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(track_idx, tick);
+        loia::Pair<timestamp_t, PlayingTechniqueType> expected_type = find_expected_type(tick);
         EXPECT_EQ(actual_type, expected_type);
     }
 
@@ -503,7 +503,7 @@ TEST_F(EngravingPlaybackContextTests, PlayTechniques) {
 
     // [THEN] No technique parsed, returns the "Natural" type
     for (int tick = 0; tick <= max_tick; tick += ::ticks_step) {
-        std::pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(track_idx, tick);
+        loia::Pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(track_idx, tick);
         EXPECT_EQ(actual_type.first, 0);
         EXPECT_EQ(actual_type.second, PlayingTechniqueType::NATURAL);
     }
@@ -551,7 +551,7 @@ TEST_F(EngravingPlaybackContextTests, PlayTechniques_MeasureRepeats) {
     };
 
     for (const auto &pair : expected_types) {
-        std::pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(track_idx, pair.first);
+        loia::Pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(track_idx, pair.first);
         EXPECT_EQ(actual_type.first, timestamp_from_ticks(score, pair.first));
         EXPECT_EQ(actual_type.second, pair.second);
     }
@@ -713,7 +713,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
 
     // [THEN] 1st measure: Pizz.
     for (int tick = 0; tick < 1920; tick += ::ticks_step) {
-        std::pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(violin_track_idx, tick);
+        loia::Pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(violin_track_idx, tick);
         EXPECT_EQ(actual_type.first, 0);
         EXPECT_EQ(actual_type.second, PlayingTechniqueType::PIZZICATO);
     }
@@ -722,7 +722,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
     const timestamp_t expected_natural_timestamp = timestamp_from_ticks(score, 1920);
     int last_tick = score->last_measure()->tick().ticks();
     for (int tick = 1920; tick < last_tick; tick += ::ticks_step) {
-        std::pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(violin_track_idx, tick);
+        loia::Pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(violin_track_idx, tick);
         EXPECT_EQ(actual_type.first, expected_natural_timestamp);
         EXPECT_EQ(actual_type.second, PlayingTechniqueType::NATURAL);
     }
@@ -755,7 +755,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
 
     // [THEN] 1st measure: Standard
     for (int tick = 0; tick < 1920; tick += ::ticks_step) {
-        std::pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(brass_track_idx, tick);
+        loia::Pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(brass_track_idx, tick);
         EXPECT_EQ(actual_type.first, 0);
         EXPECT_EQ(actual_type.second, PlayingTechniqueType::NATURAL);
     }
@@ -763,7 +763,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
     // [THEN] "Open" starting from the 2nd measure
     const timestamp_t expected_open_timestamp = timestamp_from_ticks(score, 1920);
     for (int tick = 1920; tick < last_tick; tick += ::ticks_step) {
-        std::pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(brass_track_idx, tick);
+        loia::Pair<timestamp_t, PlayingTechniqueType> actual_type = ctx.playing_technique(brass_track_idx, tick);
         EXPECT_EQ(actual_type.first, expected_open_timestamp);
         EXPECT_EQ(actual_type.second, PlayingTechniqueType::OPEN);
     }

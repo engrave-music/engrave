@@ -89,7 +89,7 @@ std::vector<ZipReader::FileInfo> ZipReader::file_info_list() const {
     ret.reserve(fis.size());
     for (const ZipContainer::FileInfo &qfi : fis) {
         FileInfo fi;
-        fi.file_path = loia::String(qfi.file_path.data(), qfi.file_path.size());
+        fi.file_path = qfi.file_path;
         fi.is_dir = qfi.is_dir;
         fi.is_file = qfi.is_file;
         fi.is_sym_link = qfi.is_sym_link;
@@ -101,6 +101,6 @@ std::vector<ZipReader::FileInfo> ZipReader::file_info_list() const {
     return ret;
 }
 
-bool ZipReader::file_exists(const std::string &file_name) const { return impl_->zip->file_exists(file_name); }
+bool ZipReader::file_exists(loia::StrView file_name) const { return impl_->zip->file_exists(file_name); }
 
-loia::Vec<loia::u8> ZipReader::file_data(const std::string &file_name) const { return impl_->zip->file_data(file_name); }
+loia::Vec<loia::u8> ZipReader::file_data(loia::StrView file_name) const { return impl_->zip->file_data(file_name); }

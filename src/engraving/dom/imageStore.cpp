@@ -44,7 +44,7 @@ ImageStore &image_store() { return *s_image_store; }
 //   ImageStoreItem
 //---------------------------------------------------------
 
-ImageStoreItem::ImageStoreItem(const std::string &type) : type_(type) {}
+ImageStoreItem::ImageStoreItem(loia::StrView type) : type_(type) {}
 
 //---------------------------------------------------------
 //   dereference
@@ -78,7 +78,7 @@ bool ImageStoreItem::is_used(Score *score) const {
 //   hashName
 //---------------------------------------------------------
 
-std::string ImageStoreItem::hash_name() const {
+loia::String ImageStoreItem::hash_name() const {
     const char hex[17] = "0123456789abcdef";
     char p[33];
     for (int i = 0; i < 16; ++i) {
@@ -86,7 +86,7 @@ std::string ImageStoreItem::hash_name() const {
         p[i * 2 + 1] = hex[hash_[i] & 0xf];
     }
     p[32] = 0;
-    return std::string(p) + "." + type_;
+    return loia::String(p) + "." + type_;
 }
 
 //---------------------------------------------------------
@@ -113,7 +113,7 @@ ImageStore::~ImageStore() {
 //   getImage
 //---------------------------------------------------------
 
-ImageStoreItem *ImageStore::get_image(std::string name) const {
+ImageStoreItem *ImageStore::get_image(loia::StrView name) const {
     const loia::StrView stem = loia::path::stem(name);
     if (stem.size() != 32) {
         return nullptr;
@@ -153,7 +153,7 @@ static loia::Vec<loia::u8> content_key(loia::Span<const loia::u8> ba) {
     return loia::Vec<loia::u8>::from_span(loia::Span<const loia::u8>(key, sizeof(key)));
 }
 
-ImageStoreItem *ImageStore::add(const std::string &name, loia::Span<const loia::u8> ba) {
+ImageStoreItem *ImageStore::add(loia::StrView name, loia::Span<const loia::u8> ba) {
     loia::Vec<loia::u8> hash = content_key(ba);
     for (ImageStoreItem *item : items_) {
         if (item->hash() == hash) {
@@ -164,7 +164,7 @@ ImageStoreItem *ImageStore::add(const std::string &name, loia::Span<const loia::
     if (!ext.empty() && ext[0] == '.') {
         ext = ext.substr(1);
     }
-    std::string ext_lower(ext.data(), ext.size());
+    loia::String ext_lower(ext);
     for (char &c : ext_lower) {
         if (c >= 'A' && c <= 'Z') {
             c = static_cast<char>(c - 'A' + 'a');

@@ -21,10 +21,11 @@
  */
 #include "importmidi_chordname.h"
 
-#include <string>
 #include <vector>
 
+#include <loia/array.h>
 #include <loia/btree.h>
+#include <loia/str_view.h>
 
 #include "../midishared/midifile.h"
 #include "engraving/dom/dummyparent.h"
@@ -49,8 +50,8 @@ int read_first_half(uchar byte) { return (byte >> 4) & 0xf; }
 int read_second_half(uchar byte) { return byte & 0xf; }
 
 muse::String read_chord_root(uchar byte) {
-    static const std::vector<std::string> inversions = {"bbb", "bb", "b", "", "#", "##", "###"};
-    static const std::vector<std::string> notes = {"", "C", "D", "E", "F", "G", "A", "B"};
+    static constexpr loia::Array<loia::StrView, 7> inversions = {"bbb", "bb", "b", "", "#", "##", "###"};
+    static constexpr loia::Array<loia::StrView, 8> notes = {"", "C", "D", "E", "F", "G", "A", "B"};
 
     muse::String chord_root;
 
@@ -68,7 +69,7 @@ muse::String read_chord_root(uchar byte) {
 }
 
 muse::String read_chord_type(uchar chord_type_index) {
-    static const std::vector<std::string> chord_types = {
+    static constexpr loia::Array<loia::StrView, 35> chord_types = {
         "",  // Maj
         "6", // Maj6
         "Maj7",

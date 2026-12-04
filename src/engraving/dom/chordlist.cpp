@@ -85,7 +85,7 @@ void own_actions(std::vector<RenderActionPtr> &actions) {
 
 ChordDescriptions::ChordDescriptions(const ChordDescriptions &other) {
     for (const auto &[id, description] : other) {
-        emplace(id, std::make_unique<ChordDescription>(*description));
+        emplace(id, loia::make_box<ChordDescription>(*description));
     }
 }
 
@@ -676,7 +676,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     // quality and first modifier ran together with no separation - eg, mima7, augadd
     // keep quality portion, reset index to read modifier portion later
     // Prevent greedy capture of first character as chord quality in the following cases
-    static const std::array<String, 3> modifiers_starting_with_quality_characters{"tristan", "omit", "type"};
+    static const loia::Array<String, 3> modifiers_starting_with_quality_characters{"tristan", "omit", "type"};
     if (!initial.empty() && initial != tok1 && !muse::contains(modifiers_starting_with_quality_characters, tok1_l)) {
         i = initial_end;
         tok1 = initial;
@@ -2193,7 +2193,13 @@ void ChordList::read(XmlReader &e, int msc_version) {
             // if no id attribute (id == 0), then assign it a private id
             // user chords that match these ChordDescriptions will be treated as normal recognized chords
             // except that the id will not be written to the score file
-            ChordDescription cd = (id && muse::contains(*this, id)) ? std::move(*muse::take(*this, id)) : ChordDescription(id);
+            ChordDescription cd(id);
+            if (id) {
+                if (auto it = find(id); it != end()) {
+                    cd = loia::move(*it->second);
+                    erase(it);
+                }
+            }
 
             // record updated id
             id = cd.id;
@@ -2206,7 +2212,7 @@ void ChordList::read(XmlReader &e, int msc_version) {
             // generate any missing info (including new parsed chords)
             cd.complete(0, this);
             // add to list
-            emplace(id, std::make_unique<ChordDescription>(std::move(cd)));
+            emplace(id, loia::make_box<ChordDescription>(loia::move(cd)));
         } else if (tag == "renderRoot") {
             read_render_list(e.read_text(), render_list_root, msc_version);
         } else if (tag == "renderFunction") {

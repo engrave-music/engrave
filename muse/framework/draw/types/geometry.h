@@ -24,12 +24,12 @@
 #include <cassert>
 #include <cmath>
 #include <initializer_list>
-#include <string>
-#include <utility>
 
 #include <loia/algo.h>
 #include <loia/charconv.h>
+#include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "global/logstream.h"
@@ -142,7 +142,7 @@ private:
 
 namespace detail {
 template <typename T>
-inline void append_dump_number(std::string &out, T val) {
+inline void append_dump_number(loia::String &out, T val) {
     if constexpr (loia::is_integral_v<T>) {
         char buf[loia::kMaxIntChars]{};
         if (const auto written = loia::to_chars(loia::Span<char>(buf), val)) {
@@ -158,7 +158,7 @@ inline void append_dump_number(std::string &out, T val) {
 } // namespace detail
 
 template <typename T>
-inline void dump(const PointX<T> &p, std::string &out) {
+inline void dump(const PointX<T> &p, loia::String &out) {
     out += "{x: ";
     detail::append_dump_number(out, p.x());
     out += ", y: ";
@@ -167,8 +167,8 @@ inline void dump(const PointX<T> &p, std::string &out) {
 }
 
 template <typename T>
-inline std::string dump(const PointX<T> &p) {
-    std::string out;
+inline loia::String dump(const PointX<T> &p) {
+    loia::String out;
     dump(p, out);
     return out;
 }
@@ -194,7 +194,7 @@ using Point = PointX<int>;
 // ====================================
 // PairF
 // ====================================
-using PairF = std::pair<double, double>;
+using PairF = loia::Pair<double, double>;
 
 // ====================================
 // Line
@@ -525,7 +525,7 @@ private:
 };
 
 template <typename T>
-inline void dump(const RectX<T> &r, std::string &out) {
+inline void dump(const RectX<T> &r, loia::String &out) {
     out += "{x: ";
     detail::append_dump_number(out, r.x());
     out += ", y: ";
@@ -538,8 +538,8 @@ inline void dump(const RectX<T> &r, std::string &out) {
 }
 
 template <typename T>
-inline std::string dump(const RectX<T> &r) {
-    std::string out;
+inline loia::String dump(const RectX<T> &r) {
+    loia::String out;
     dump(r, out);
     return out;
 }

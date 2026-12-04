@@ -61,7 +61,7 @@ void mu::engraving::apply_style_replacement(Score &owner, const MStyle &style, b
         score->cmd_concert_pitch_changed(style.value(Sid::CONCERT_PITCH).to_bool());
     }
     if (score->style().style_v(Sid::MUSICAL_SYMBOL_FONT) != style.value(Sid::MUSICAL_SYMBOL_FONT)) {
-        score->set_engraving_font(score->engraving_fonts()->font_by_name(style.style_st(Sid::MUSICAL_SYMBOL_FONT).to_std_string()));
+        score->set_engraving_font(score->engraving_fonts()->font_by_name(style.style_st(Sid::MUSICAL_SYMBOL_FONT).view()));
     }
 
     score->set_style(style, overlap);

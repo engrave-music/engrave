@@ -25,11 +25,12 @@
 #include <algorithm>
 #include <cstdint>
 #include <exception>
-#include <string>
 #include <vector>
 
 #include <loia/btree.h>
 #include <loia/span.h>
+#include <loia/string.h>
+#include <loia/utility.h>
 
 #include "../midishared/midifile.h"
 #include "engraving/dom/articulation.h"
@@ -291,7 +292,7 @@ void MTrack::process_meta(int tick, const MidiEvent &mm) {
         case META_TEXT:
         case META_LYRIC: break; // lyric and text are added in importmidi_lyrics.cpp
         case META_TRACK_NAME: {
-            const std::string text = MidiCharset::from_uchar(data);
+            const loia::String text = MidiCharset::from_uchar(data);
 
             auto &opers = midi_import_operations;
             if (opers.data()->processings_of_opened_file == 0) {
@@ -365,9 +366,9 @@ void MTrack::process_meta(int tick, const MidiEvent &mm) {
     }
 }
 
-std::vector<std::pair<ReducedFraction, TDuration>> MTrack::to_duration_list(const Measure *measure, int voice,
-                                                                            const ReducedFraction &start_tick, const ReducedFraction &len,
-                                                                            Meter::DurationType duration_type) {
+std::vector<loia::Pair<ReducedFraction, TDuration>> MTrack::to_duration_list(const Measure *measure, int voice,
+                                                                             const ReducedFraction &start_tick, const ReducedFraction &len,
+                                                                             Meter::DurationType duration_type) {
     // find tuplets over which duration goes
     auto bar_tick = ReducedFraction(measure->tick());
     auto tuplets_data = MidiTuplet::find_tuplets_in_bar_for_duration(voice, bar_tick, start_tick, len, tuplets);
@@ -1139,7 +1140,7 @@ namespace {
 // document imported by the same host.
 struct MidiImportFileGuard {
     MidiOperations::Data &opers;
-    const std::string key;
+    const loia::String key;
 
     ~MidiImportFileGuard() { opers.exclude_midi_file(key); }
 };
@@ -1170,7 +1171,7 @@ Err import_midi_from_buffer(MasterScore *score, loia::StrView bytes) {
     load_midi_data(mf);
 
     auto &opers = midi_import_operations;
-    static const std::string key = "native-memory.mid";
+    static const loia::String key = "native-memory.mid";
     // A previous failed call must not be reused as an options/cache carrier.
     opers.exclude_midi_file(key);
 

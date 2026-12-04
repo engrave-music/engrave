@@ -22,8 +22,10 @@
 
 #pragma once
 
-#include <memory>
 #include <vector>
+
+#include <loia/box.h>
+#include <loia/optional.h>
 
 #include "../types/midicoreevent.h"
 #include "clef.h"
@@ -314,9 +316,9 @@ struct Instrument {
 
     void set_drumset(const Drumset *ds);
 
-    const Drumset *drumset() const { return drumset_; }
+    const Drumset *drumset() const { return drumset_ ? drumset_->get() : nullptr; }
 
-    Drumset *drumset() { return drumset_; }
+    Drumset *drumset() { return drumset_ ? drumset_->get() : nullptr; }
 
     bool use_drumset() const { return use_drumset_; }
 
@@ -352,7 +354,7 @@ struct Instrument {
 
     const std::vector<InstrChannel *> &channel() const { return channel_; }
 
-    void append_channel(std::unique_ptr<InstrChannel>);
+    void append_channel(loia::Box<InstrChannel>);
 
     void remove_channel(InstrChannel *);
 
@@ -442,7 +444,7 @@ private:
     String music_xml_id_;
 
     bool use_drumset_ = false;
-    Drumset *drumset_ = nullptr;
+    loia::Optional<loia::Box<Drumset>> drumset_;
     StringData string_data_;
 
     std::vector<NamedEventList> midi_actions_;

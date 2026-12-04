@@ -60,8 +60,8 @@ void BendBuilder::add_elements_to_score(Score *score, const BendDataContext &ben
     create_grace_after_notes(dive_ctx.grace_after_dive_data, GuitarBendType::DIVE, score);
 
     if (bend_ctx.split_chord_ctx) {
-        bend_data_processor_split_chord_ = std::make_unique<BendDataProcessorSplitChord>(score);
-        bend_data_processor_split_chord_->process_bends(*bend_ctx.split_chord_ctx);
+        bend_data_processor_split_chord_ = loia::make_box<BendDataProcessorSplitChord>(score);
+        (*bend_data_processor_split_chord_)->process_bends(**bend_ctx.split_chord_ctx);
     }
 }
 

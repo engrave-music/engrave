@@ -76,7 +76,7 @@ PropertyValue Symbol::get_property(Pid property_id) const {
         case Pid::SYMBOL: return PropertyValue::from_value(sym_);
         case Pid::SCORE_FONT:
             if (score_font_) {
-                return PropertyValue::from_value(String::from_std_string(score_font_->name()));
+                return PropertyValue::from_value(String::from_utf8(score_font_->name()));
             } else {
                 return PropertyValue::from_value(String());
             }
@@ -94,7 +94,7 @@ PropertyValue Symbol::get_property(Pid property_id) const {
 bool Symbol::set_property(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::SYMBOL: sym_ = v.value<SymId>(); break;
-        case Pid::SCORE_FONT: score_font_ = score()->engraving_fonts()->font_by_name(v.value<String>().to_std_string()); break;
+        case Pid::SCORE_FONT: score_font_ = score()->engraving_fonts()->font_by_name(v.value<String>().to_loia_string()); break;
         case Pid::SYMBOLS_SIZE: symbols_size_ = v.to_double(); break;
         case Pid::SYMBOL_ANGLE: sym_angle_ = v.to_double(); break;
         default: break;

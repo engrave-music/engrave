@@ -286,7 +286,7 @@ int main(int argc, char **argv) {
             selected->ensure_layout(); // The following assertions/export include geometry.
             expect(selected->parts().size() == 1 && selected->nstaves() == 1 && selected->npages() > 0,
                    "Excerpt staff/part/layout filter failed");
-            expect(records[i].part_ids[0] == master->parts()[i]->id().to_std_string(), "Excerpt part ID mismatch");
+            expect(records[i].part_ids[0] == master->parts()[i]->id().to_string(), "Excerpt part ID mismatch");
             save(engrave::fs::join(out, loia::format("part{}.musicxml", i)), export_selection(context, selected, false));
             save(engrave::fs::join(out, loia::format("part{}.mid", i)), export_selection(context, selected, true));
             save(engrave::fs::join(out, loia::format("part{}.svg", i)), music::render_score(context, selected, "svg", 0).value());
@@ -323,7 +323,7 @@ int main(int argc, char **argv) {
                                                            "_A_B_C",
                "Unicode filename-safe title mismatch");
         music::MetadataTrack binding;
-        binding.part_id = master->parts()[0]->id().to_std_string();
+        binding.part_id = master->parts()[0]->id().to_string();
         binding.instrument_id = master->parts()[0]->instrument_id().to_std_string();
         binding.type = "fluid_soundfont";
         binding.name = "Test preset";
@@ -358,11 +358,11 @@ int main(int argc, char **argv) {
         const music::MetadataTrack two_tracks[] = {upper, lower};
         const auto sorted_metadata = music::score_metadata(tracks_score, two_tracks);
         const auto &sorted = music::json_at(sorted_metadata, "tracks");
-        expect(music::json_as<std::string>(music::json_at(sorted[0], "partId")) == "2" &&
-                   music::json_as<std::string>(music::json_at(sorted[1], "partId")) == "10",
+        expect(music::json_as<loia::String>(music::json_at(sorted[0], "partId")) == "2" &&
+                   music::json_as<loia::String>(music::json_at(sorted[1], "partId")) == "10",
                "Metadata track order is not numeric");
-        expect(music::json_as<std::string>(music::json_at(sorted[0], "vendor")) == "Actual test vendor" && !sorted[0].contains("soundId") &&
-                   !sorted[0].contains("category"),
+        expect(music::json_as<loia::String>(music::json_at(sorted[0], "vendor")) == "Actual test vendor" &&
+                   !sorted[0].contains("soundId") && !sorted[0].contains("category"),
                "Metadata optional resource fields mismatch");
         for (const auto &bad_part : {"99999", "18446744073709551616", "not-an-id"}) {
             auto bad = lower;

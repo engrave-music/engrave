@@ -8,7 +8,6 @@
 #include "score_audio.h"
 
 #include <stdexcept>
-#include <string>
 
 #include <loia/algo.h>
 #include <loia/json.h>
@@ -90,7 +89,7 @@ loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
             const Instrument *instrument = part->instrument_by_id(id.instrument_id);
             ScoreAudioTrackInfo info;
             info.id = id;
-            info.part_id = loia::String(part->id().to_std_string());
+            info.part_id = part->id().to_string();
             info.instrument_id = id.instrument_id.to_loia_string();
             info.part_name = part->part_name().to_loia_string();
             info.instrument_name = instrument->track_name().to_loia_string();
@@ -102,7 +101,7 @@ loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
         if (part->has_chord_symbol()) {
             ScoreAudioTrackInfo info;
             info.id = mu::engraving::playback_chord_symbols_track_id(part->id());
-            info.part_id = loia::String(part->id().to_std_string());
+            info.part_id = part->id().to_string();
             info.instrument_id = info.id.instrument_id.to_loia_string();
             info.part_name = part->part_name().to_loia_string();
             // Mirror PlaybackController's mixer title for the pseudo track.
@@ -134,7 +133,7 @@ loia::Optional<loia::Json> read_audio_settings(muse::ZipReader &zip, loia::Span<
     const auto *entry = find_zip_entry(entries, file_path);
     if (!entry || entry->size > max_audio_settings_bytes) return loia::nullopt;
 
-    const loia::Vec<loia::u8> bytes = zip.file_data(std::string(file_path.data(), file_path.size()));
+    const loia::Vec<loia::u8> bytes = zip.file_data(file_path);
     if (zip.has_error() || bytes.empty() || bytes.size() > max_audio_settings_bytes) return loia::nullopt;
     const loia::StrView text(reinterpret_cast<const char *>(bytes.data()), bytes.size());
     auto settings = loia::parse_json(text, {.max_depth = 64});

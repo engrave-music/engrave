@@ -22,10 +22,10 @@
 
 #pragma once
 
-#include <string>
-
 #include <loia/box.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/utility.h>
 #include <loia/variant.h>
 
 #include "global/io/iodevice.h"
@@ -49,7 +49,7 @@ struct XmlStreamWriter {
 
     using Value = loia::Variant<loia::Monostate, int, unsigned int, signed long int, unsigned long int, signed long long,
                                 unsigned long long, double, const char *, loia::StrView, String>;
-    using Attribute = std::pair<loia::StrView, Value>;
+    using Attribute = loia::Pair<loia::StrView, Value>;
     using Attributes = std::vector<Attribute>;
 
     void set_device(io::IODevice *dev);
@@ -71,8 +71,8 @@ struct XmlStreamWriter {
 
     void comment(const String &text);
 
-    static std::string escape_code_point(char32_t);
-    static std::string escape_string(loia::StrView, bool compact = false);
+    static loia::String escape_code_point(char32_t);
+    static loia::String escape_string(loia::StrView, bool compact = false);
 
 protected:
     void start_element_raw(const String &name);

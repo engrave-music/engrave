@@ -107,7 +107,7 @@ void EditChord::remove_chord_parentheses(Chord *chord, std::vector<Note *> notes
 
         if (group_it == notes_by_group.end()) {
             std::vector<Note *> note_vec{n};
-            notes_by_group.insert(std::make_pair(note_paren_info, note_vec));
+            notes_by_group.emplace(note_paren_info, std::move(note_vec));
             continue;
         }
 

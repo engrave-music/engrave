@@ -22,11 +22,12 @@
 
 #pragma once
 
-#include <memory>
 #include <vector>
 
+#include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
+#include <loia/optional.h>
 
 #include "../types/types.h"
 #include "instrument.h"
@@ -139,7 +140,7 @@ public:
     Instrument *instrument(Fraction = {-1, 1});
     const Instrument *instrument(Fraction = {-1, 1}) const;
     const Instrument *instrument_by_id(const String &id) const;
-    void set_instrument(std::unique_ptr<Instrument>);
+    void set_instrument(loia::Box<Instrument>);
     void set_instrument(const Instrument &);
     void set_instrument_at(Instrument &, const Fraction &);
     void remove_instrument(Instrument *, const Fraction &);
@@ -208,7 +209,7 @@ private:
 
     static String plain_part_name(const Instrument *instrument);
 
-    std::unique_ptr<Instrument> primary_instrument_;
+    loia::Optional<loia::Box<Instrument>> primary_instrument_;
     // Timed entries borrow from score annotations and follow their add/remove operations.
     InstrumentList instruments_;
     std::vector<Staff *> staves_;

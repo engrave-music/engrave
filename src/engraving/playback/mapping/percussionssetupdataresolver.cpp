@@ -217,7 +217,7 @@ PlaybackSetupData PercussionsSetupDataResolver::do_resolve(const Instrument *ins
          {SoundId::SYNTHESIZER, SoundCategory::PERCUSSIONS, {SoundSubCategory::ELECTRIC, SoundSubCategory::PERCUSSIVE}}},
     });
 
-    auto result = resolve_setup_data(setup_data, instrument->id().to_std_string());
+    auto result = resolve_setup_data(setup_data, instrument->id().view());
     if (result.category == SoundCategory::UNDEFINED && instrument->use_drumset()) {
         LOGW() << "Unable to resolve setup data for instrument, id: " << instrument->id() << ", family: " << instrument->family()
                << "; fallback to drumset";

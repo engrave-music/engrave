@@ -204,8 +204,8 @@ void sort_tuplets_by_average_pitch(std::vector<TupletInfo> &tuplets, const MidiT
     });
 }
 
-std::pair<ReducedFraction, ReducedFraction> tuplet_interval(const TupletInfo &tuplet, const MidiTimeline<MidiChord> &chords,
-                                                            const ReducedFraction &basic_quant) {
+loia::Pair<ReducedFraction, ReducedFraction> tuplet_interval(const TupletInfo &tuplet, const MidiTimeline<MidiChord> &chords,
+                                                             const ReducedFraction &basic_quant) {
     ReducedFraction tuplet_end = tuplet.on_time + tuplet.len;
 
     for (const auto &chord : tuplet.chords) {
@@ -217,12 +217,12 @@ std::pair<ReducedFraction, ReducedFraction> tuplet_interval(const TupletInfo &tu
 
     assert(tuplet_end > tuplet.on_time);
 
-    return std::make_pair(tuplet.on_time, tuplet_end);
+    return loia::Pair{tuplet.on_time, tuplet_end};
 }
 
-std::vector<std::pair<ReducedFraction, ReducedFraction>>
+std::vector<loia::Pair<ReducedFraction, ReducedFraction>>
 find_tuplet_intervals(const std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant) {
-    std::vector<std::pair<ReducedFraction, ReducedFraction>> tuplet_intervals;
+    std::vector<loia::Pair<ReducedFraction, ReducedFraction>> tuplet_intervals;
     for (const auto &tuplet : tuplets) {
         tuplet_intervals.push_back(tuplet_interval(tuplet, chords, basic_quant));
     }
@@ -273,8 +273,8 @@ std::vector<MidiEventId> find_tuplets_for_time_range(int voice, const ReducedFra
     while (it) {
         const auto &tuplet_data = tuplet_events.event(it);
         if (tuplet_data.voice == voice) {
-            const auto interval = std::make_pair(on_time, on_time + len);
-            const auto tuplet_interval = std::make_pair(tuplet_data.on_time, tuplet_data.on_time + tuplet_data.len);
+            const auto interval = loia::Pair{on_time, on_time + len};
+            const auto tuplet_interval = loia::Pair{tuplet_data.on_time, tuplet_data.on_time + tuplet_data.len};
             if (have_intersection(interval, tuplet_interval, strict_comparison)) {
                 result.push_back(it);
             }
@@ -442,7 +442,7 @@ void add_chords_between_tuplet_notes(std::vector<TupletInfo> &tuplets, std::vect
             const MidiEventId chord_id = *it;
             const auto &on_time = chords.tick(chord_id);
             const auto &chord = chords.event(chord_id);
-            const auto tuplet_interv = std::make_pair(tuplet.on_time, tuplet.on_time + tuplet.len);
+            const auto tuplet_interv = loia::Pair{tuplet.on_time, tuplet.on_time + tuplet.len};
             const auto chord_interv = chord_interval(chord_id, chords, basic_quant, start_bar_tick);
             if (on_time > tuplet.on_time && have_intersection(tuplet_interv, chord_interv)) {
                 const auto tuplet_ratio = tuplet_limits(tuplet.tuplet_number).ratio;

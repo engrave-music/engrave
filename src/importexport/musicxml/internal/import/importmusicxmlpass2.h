@@ -22,13 +22,12 @@
 
 #pragma once
 
-#include <utility>
-
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/span.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "../shared/musicxmlsupport.h"
@@ -83,7 +82,7 @@ struct MusicXmlDynamic {
     muse::String text;
     // Escaped literal text with markup-looking content must not be parsed as
     // dynamic symbols. Ranges exist only while importing, not in the score.
-    std::vector<std::pair<size_t, size_t>> protected_literal_ranges;
+    std::vector<loia::Pair<size_t, size_t>> protected_literal_ranges;
     engraving::Color color;
     muse::String placement;
     muse::String enclosure;
@@ -152,7 +151,7 @@ private:
     State state_;
 };
 
-typedef loia::BTreeMap<engraving::SLine *, std::pair<int, int>> MusicXmlSpannerMap;
+typedef loia::BTreeMap<engraving::SLine *, loia::Pair<int, int>> MusicXmlSpannerMap;
 
 //---------------------------------------------------------
 //   MusicXmlSpannerDesc
@@ -707,7 +706,7 @@ private:
     double tpo_sound_ = 0.0; // tempo according to sound
     bool visible_ = true;
     bool system_direction_ = false;
-    std::pair<int, int> swing_ = {0, 0};
+    loia::Pair<int, int> swing_ = {0, 0};
     std::vector<engraving::EngravingItem *> elems_;
     engraving::Fraction offset_;
     engraving::track_idx_t track_ = muse::nidx;

@@ -22,10 +22,11 @@
 #pragma once
 
 #include <cstdint>
-#include <string>
+#include <functional>
 
 #include <loia/hash.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "global/logstream.h"
 
@@ -48,13 +49,14 @@ struct EID {
     uint64_t second() const { return second_; }
 
     char *to_chars(char *first, char *last) const;
-    std::string to_std_string() const;
+    loia::String to_string() const;
     // Strict: a value that is not two non-empty halves of at most
     // MAX_UINT64_BASE64_SIZE base64 characters gives EID::invalid(), where upstream
     // ignored a wrong part count, accepted any character (OR-ing 0xFFFFFFFFFFFFFFFF
     // into the half) and shifted the excess bits of a longer half out.
-    static EID from_std_string(const std::string &v);
-    static EID from_std_string(loia::StrView v);
+    static EID from_string(loia::StrView v);
+
+    static EID from_std_string(loia::StrView v) { return from_string(v); }
 
     static EID from_parts(uint64_t first, uint64_t second) { return EID(first, second); }
 
@@ -100,6 +102,6 @@ struct Hash<mu::engraving::EID> {
 } // namespace loia
 
 inline muse::logger::Stream &operator<<(muse::logger::Stream &s, const mu::engraving::EID &v) {
-    s << v.to_std_string();
+    s << v.to_string();
     return s;
 }

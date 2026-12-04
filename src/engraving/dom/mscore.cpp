@@ -32,7 +32,7 @@
 namespace mu::engraving {
 bool MScore::test_mode = false;
 
-std::string MScore::error_to_string(MsError err) {
+loia::StrView MScore::error_to_string(MsError err) {
     switch (err) {
         case MsError::MS_NO_ERROR: return "MS_NO_ERROR";
         case MsError::CANNOT_INSERT_TUPLET: return "CANNOT_INSERT_TUPLET";

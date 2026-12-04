@@ -181,9 +181,8 @@ void Dynamic::set_dynamic_type(const String &tag) {
     set_xml_text(dynamic_info.second);
 }
 
-std::pair<DynamicType, String> Dynamic::parse_dynamic_text(const String &tag) const {
-    std::string utf8_tag = tag.to_std_string();
-    const loia::StrView text(utf8_tag);
+loia::Pair<DynamicType, String> Dynamic::parse_dynamic_text(const String &tag) const {
+    const loia::StrView text = tag.view();
     constexpr loia::StrView symbols = "fmnprsz";
     constexpr loia::StrView open = "<sym>";
     constexpr loia::StrView close = "</sym>";
@@ -222,8 +221,13 @@ std::pair<DynamicType, String> Dynamic::parse_dynamic_text(const String &tag) co
         const loia::StrView candidate = text.substr(start, end - start);
         for (size_t i = 0; i < dyn_list.size(); ++i) {
             if (TConv::to_xml(DynamicType(i)) == candidate || dyn_list[i].text == candidate) {
-                utf8_tag.replace(start, end - start, dyn_list[i].text);
-                return {DynamicType(i), String::from_std_string(utf8_tag)};
+                const loia::StrView replacement(dyn_list[i].text);
+                loia::String replaced;
+                replaced.reserve(text.size() - (end - start) + replacement.size());
+                replaced.append(text.substr(0, start));
+                replaced.append(replacement);
+                replaced.append(text.substr(end));
+                return {DynamicType(i), String(loia::move(replaced))};
             }
         }
         start = end;

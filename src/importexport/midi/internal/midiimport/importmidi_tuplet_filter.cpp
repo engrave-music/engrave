@@ -25,6 +25,7 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 
 #include "engraving/dom/mscore.h"
 #include "importmidi_chord.h"
@@ -300,8 +301,8 @@ bool are_commons_uncommon(const std::vector<int> &selected_commons, const std::v
 
 #endif
 
-int find_available_voice(size_t tuplet_index, const std::vector<std::pair<ReducedFraction, ReducedFraction>> &tuplet_intervals,
-                         const loia::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &voice_intervals) {
+int find_available_voice(size_t tuplet_index, const std::vector<loia::Pair<ReducedFraction, ReducedFraction>> &tuplet_intervals,
+                         const loia::BTreeMap<int, std::vector<loia::Pair<ReducedFraction, ReducedFraction>>> &voice_intervals) {
     int voice = 0;
     while (true) {
         const auto it = voice_intervals.find(voice);
@@ -348,8 +349,8 @@ std::vector<int> find_unused_indexes(const std::vector<int> &selected_tuplets) {
 }
 
 bool can_use_index(int index_to_check, const std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords,
-                   const std::vector<std::pair<ReducedFraction, ReducedFraction>> &tuplet_intervals,
-                   const loia::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &voice_intervals,
+                   const std::vector<loia::Pair<ReducedFraction, ReducedFraction>> &tuplet_intervals,
+                   const loia::BTreeMap<int, std::vector<loia::Pair<ReducedFraction, ReducedFraction>>> &voice_intervals,
                    const loia::HashMap<MidiEventId, int> &used_first_chords) {
     const auto &tuplet = tuplets[index_to_check];
     // check tuplets for common 1st chord
@@ -411,7 +412,7 @@ bool validate_selected_tuplets(Iter begin_it, Iter end_it, const std::vector<Tup
 void try_update_best_indexes(std::vector<int> &best_tuplet_indexes, TupletErrorResult &min_current_error,
                              const std::vector<int> &selected_tuplets, const std::vector<TupletInfo> &tuplets,
                              const MidiTimeline<MidiChord> &chords,
-                             const loia::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &voice_intervals,
+                             const loia::BTreeMap<int, std::vector<loia::Pair<ReducedFraction, ReducedFraction>>> &voice_intervals,
                              const ReducedFraction &basic_quant) {
     const size_t voice_count = voice_intervals.size();
     const auto error = find_tuplet_error(selected_tuplets, tuplets, chords, voice_count, basic_quant);
@@ -421,11 +422,11 @@ void try_update_best_indexes(std::vector<int> &best_tuplet_indexes, TupletErrorR
     }
 }
 
-loia::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>>
+loia::BTreeMap<int, std::vector<loia::Pair<ReducedFraction, ReducedFraction>>>
 prepare_voice_intervals(const std::vector<int> &selected_tuplets,
-                        const std::vector<std::pair<ReducedFraction, ReducedFraction>> &tuplet_intervals) {
+                        const std::vector<loia::Pair<ReducedFraction, ReducedFraction>> &tuplet_intervals) {
     // <voice, intervals>
-    loia::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> voice_intervals;
+    loia::BTreeMap<int, std::vector<loia::Pair<ReducedFraction, ReducedFraction>>> voice_intervals;
     for (int i : selected_tuplets) {
         int voice = find_available_voice(i, tuplet_intervals, voice_intervals);
         voice_intervals[voice].push_back(tuplet_intervals[i]);
@@ -468,15 +469,15 @@ struct ValidTuplets {
         return next;
     }
 
-    std::vector<std::pair<int, int>> save() {
-        std::vector<std::pair<int, int>> indexes(indexes_.size() - first_);
+    std::vector<loia::Pair<int, int>> save() {
+        std::vector<loia::Pair<int, int>> indexes(indexes_.size() - first_);
         for (size_t i = first_; i != indexes_.size(); ++i) {
             indexes[i - first_] = indexes_[i];
         }
         return indexes;
     }
 
-    void restore(const std::vector<std::pair<int, int>> &indexes) {
+    void restore(const std::vector<loia::Pair<int, int>> &indexes) {
         first_ = int(indexes_.size() - indexes.size());
         for (size_t i = 0; i < indexes.size(); ++i) {
             indexes_[i + first_] = indexes[i];
@@ -484,14 +485,14 @@ struct ValidTuplets {
     }
 
 private:
-    std::vector<std::pair<int, int>> indexes_; // pair<prev, next>
+    std::vector<loia::Pair<int, int>> indexes_; // pair<prev, next>
     int first_;
 };
 
 void find_next_tuplet(std::vector<int> &selected_tuplets, ValidTuplets &valid_tuplets, std::vector<int> &best_tuplet_indexes,
                       TupletErrorResult &min_current_error, const std::vector<TupletCommon> &tuplet_commons,
                       const std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords,
-                      const std::vector<std::pair<ReducedFraction, ReducedFraction>> &tuplet_intervals, size_t commons_size,
+                      const std::vector<loia::Pair<ReducedFraction, ReducedFraction>> &tuplet_intervals, size_t commons_size,
                       const ReducedFraction &basic_quant) {
     while (!valid_tuplets.empty()) {
         size_t index = valid_tuplets.first();

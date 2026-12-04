@@ -24,6 +24,7 @@
 #define MU_ENGRAVING_ARTICULATION_H
 
 #include <loia/flat_set.h>
+#include <loia/utility.h>
 
 #include "chordrest.h"
 #include "engravingitem.h"
@@ -229,7 +230,7 @@ private:
     OrnamentStyle ornament_style_ = OrnamentStyle::DEFAULT; // for use in ornaments such as trill
     bool play_articulation_ = true;
 
-    std::pair<Sid, Sid> show_on_tab_styles_ = {Sid::NOSTYLE, Sid::NOSTYLE};
+    loia::Pair<Sid, Sid> show_on_tab_styles_ = {Sid::NOSTYLE, Sid::NOSTYLE};
 };
 } // namespace mu::engraving
 

@@ -23,7 +23,8 @@
 #ifndef MU_ENGRAVING_STAFFTYPELIST_H
 #define MU_ENGRAVING_STAFFTYPELIST_H
 
-#include <memory>
+#include <loia/box.h>
+#include <loia/utility.h>
 
 #include "global/flatmap.h"
 #include "stafftype.h"
@@ -45,13 +46,13 @@ struct StaffTypeList {
 
     bool unique_staff_type() const { return staff_type_changes_.empty(); }
 
-    std::pair<int, int> staff_type_range(const Fraction &) const;
+    loia::Pair<int, int> staff_type_range(const Fraction &) const;
 
-    const muse::FlatMap<int, std::unique_ptr<StaffType>> &staff_type_changes() const { return staff_type_changes_; }
+    const muse::FlatMap<int, loia::Box<StaffType>> &staff_type_changes() const { return staff_type_changes_; }
 
 private:
     StaffType first_staff_type_; // staff type at tick 0
-    muse::FlatMap<int, std::unique_ptr<StaffType>> staff_type_changes_;
+    muse::FlatMap<int, loia::Box<StaffType>> staff_type_changes_;
 };
 } // namespace mu::engraving
 

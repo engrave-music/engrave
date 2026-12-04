@@ -234,7 +234,7 @@ bool Staff::playback_voice(int voice) const { return playback_voice_[voice]; }
 
 void Staff::set_playback_voice(int voice, bool val) { playback_voice_[voice] = val; }
 
-const std::array<bool, voices> &Staff::visibility_voices() const { return visibility_voices_; }
+const loia::Array<bool, voices> &Staff::visibility_voices() const { return visibility_voices_; }
 
 bool Staff::is_voice_visible(voice_idx_t voice) const {
     if (voice >= ::mu::engraving::voices) {
@@ -270,7 +270,7 @@ void Staff::update_visibility_voices(const Staff *master_staff, const TracksMap 
         return;
     }
 
-    std::array<bool, ::mu::engraving::voices> voices{false, false, false, false};
+    loia::Array<bool, ::mu::engraving::voices> voices{false, false, false, false};
 
     staff_idx_t master_staff_idx = master_staff->idx();
     staff_idx_t staff_idx = idx();
@@ -799,13 +799,13 @@ void Staff::move_staff_type(const Fraction &from, const Fraction &to) {
     staff_type_list_changed(from);
 }
 
-std::pair<int, int> Staff::staff_type_range(const Fraction &tick) const { return staff_type_list_.staff_type_range(tick); }
+loia::Pair<int, int> Staff::staff_type_range(const Fraction &tick) const { return staff_type_list_.staff_type_range(tick); }
 
 //    Signal that the staffTypeList has changed at
 //    position tick. Update layout range.
 
 void Staff::staff_type_list_changed(const Fraction &tick) {
-    std::pair<int, int> range = staff_type_list_.staff_type_range(tick);
+    loia::Pair<int, int> range = staff_type_list_.staff_type_range(tick);
 
     if (range.first < 0) {
         trigger_layout(Fraction(0, 1));

@@ -68,7 +68,7 @@ void OfflineRenderSession::initialize(Track &track, const TrackParams &params) {
     track.sends = params.aux_sends;
 }
 
-loia::Expected<void, loia::String> OfflineRenderSession::add_track(const std::string &, const mpe::TrackEvents &events,
+loia::Expected<void, loia::String> OfflineRenderSession::add_track(loia::StrView, const mpe::TrackEvents &events,
                                                                    const TrackParams &params) {
     Track track;
     const MidiEventSink sink = sink_ ? MidiEventSink(sink_) : loia::nullopt;
@@ -86,7 +86,7 @@ loia::Expected<void, loia::String> OfflineRenderSession::add_track(const std::st
     return {};
 }
 
-void OfflineRenderSession::add_aux_track(const std::string &, const TrackParams &params) {
+void OfflineRenderSession::add_aux_track(loia::StrView, const TrackParams &params) {
     if (!has_reverb_) {
         initialize(reverb_, params);
         has_reverb_ = true;

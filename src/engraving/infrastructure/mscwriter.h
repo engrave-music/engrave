@@ -20,10 +20,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
-#include <utility>
-
 #include <loia/span.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 #include <loia/variant.h>
 
 #include "engraving/engravingerrors.h"
@@ -132,7 +131,7 @@ private:
 
     struct Writer {
         template <typename T, typename... Args>
-        explicit Writer(loia::InPlaceTypeT<T> type, Args &&...args) : implementation(type, std::forward<Args>(args)...) {}
+        explicit Writer(loia::InPlaceTypeT<T> type, Args &&...args) : implementation(type, loia::forward<Args>(args)...) {}
 
         EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path) {
             return loia::visit([&](auto &backend) -> EngravingResult<void> { return backend.open(device, file_path); }, implementation);

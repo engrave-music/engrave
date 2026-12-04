@@ -23,6 +23,8 @@
 
 #include <algorithm>
 
+#include <loia/fmt.h>
+
 #include "dom/engravingitem.h"
 #include "dom/page.h"
 #include "dom/score.h"
@@ -73,7 +75,7 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
         }
         first_page = false;
 
-        painter->begin_object("page_" + std::to_string(pi));
+        painter->begin_object(loia::format("page_{}", pi));
 
         if (painter->has_clipping()) {
             // Prevent elements from being drawn off the edge of the page (e.g. too many staves).

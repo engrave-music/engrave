@@ -687,8 +687,8 @@ TEST(ExportMidi, MultiPortArticulationChannelRoutesToMatchingPortTrack) {
 namespace mu::iex::midi::MidiTuplet {
 void set_voices_from_prev_bars(std::vector<TiedTuplet> &back_tied_tuplets, std::vector<TupletInfo> &tuplets,
                                loia::BTreeSet<int> &pending_tuplets, const loia::HashSet<MidiEventId> &pending_non_tuplets,
-                               loia::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &tuplet_intervals,
-                               loia::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> &back_tuplet_intervals,
+                               loia::BTreeMap<int, std::vector<loia::Pair<ReducedFraction, ReducedFraction>>> &tuplet_intervals,
+                               loia::BTreeMap<int, std::vector<loia::Pair<ReducedFraction, ReducedFraction>>> &back_tuplet_intervals,
                                MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant, const ReducedFraction &bar_start);
 } // namespace mu::iex::midi::MidiTuplet
 
@@ -736,8 +736,8 @@ TEST(MidiTupletVoice, SetVoicesFromPrevBarsPropagatesToPrecedingEntryAndTerminat
     const int pending_ids[] = {1, 2};
     auto pending_tuplets = loia::BTreeSet<int>::from_span(pending_ids);
     loia::HashSet<mu::iex::midi::MidiEventId> pending_non_tuplets;
-    loia::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> tuplet_intervals;
-    loia::BTreeMap<int, std::vector<std::pair<ReducedFraction, ReducedFraction>>> back_tuplet_intervals;
+    loia::BTreeMap<int, std::vector<loia::Pair<ReducedFraction, ReducedFraction>>> tuplet_intervals;
+    loia::BTreeMap<int, std::vector<loia::Pair<ReducedFraction, ReducedFraction>>> back_tuplet_intervals;
 
     // Place the unresolved connected entry (tuplet 2, tied to tuplet 1's chord) BEFORE
     // tuplet 1 (voice 1 from previous bar) so a second pass is required to propagate voice 1.

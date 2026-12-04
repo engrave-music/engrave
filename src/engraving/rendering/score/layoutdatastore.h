@@ -2,11 +2,12 @@
 #pragma once
 
 #include <cstddef>
-#include <memory>
 #include <vector>
 
+#include <loia/box.h>
 #include <loia/fn.h>
 #include <loia/hash_map.h>
+#include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/unique_fn.h>
 
@@ -86,7 +87,7 @@ struct LayoutDataStore {
     private:
         void reset();
 
-        std::unique_ptr<RetireEntry> entry_;
+        loia::Optional<loia::Box<RetireEntry>> entry_;
     };
 
     [[nodiscard]] static std::vector<RetireScope> retire_batch_for_disposal(loia::Span<EngravingItem *const> roots);
@@ -117,7 +118,7 @@ private:
     void prune_shape_borrowers(loia::Span<const EngravingItem *const> retired, const BeamBase *beam);
 
     struct Records;
-    std::unique_ptr<Records> records_;
+    loia::Box<Records> records_;
     size_t total_size_ = 0;
     Score *score_;
     ScoreOutput output_;

@@ -81,16 +81,16 @@ void DefaultStyle::init(loia::StrView default_style_file_path, loia::StrView par
     }
 
     if (!part_style_file_path.empty()) {
-        default_style_for_parts_ = std::make_unique<MStyle>();
+        default_style_for_parts_ = loia::make_box<MStyle>();
 
-        apply_page_size_to_style(default_style_for_parts_.get(), default_page_size);
+        apply_page_size_to_style(default_style_for_parts_->get(), default_page_size);
 
-        bool ok = do_load_style(default_style_for_parts_.get(), part_style_file_path);
+        bool ok = do_load_style(default_style_for_parts_->get(), part_style_file_path);
         if (!ok) {
             LOGW() << "Failed to load default part style file from " << part_style_file_path;
             default_style_for_parts_.reset();
         } else {
-            default_style_for_parts_->precompute_values();
+            (*default_style_for_parts_)->precompute_values();
         }
     }
 }
@@ -112,18 +112,21 @@ const MStyle &DefaultStyle::base_style() { return instance()->base_style_; }
 
 const MStyle &DefaultStyle::default_style() { return instance()->default_style_; }
 
-const MStyle *DefaultStyle::default_style_for_parts() { return instance()->default_style_for_parts_.get(); }
+const MStyle *DefaultStyle::default_style_for_parts() {
+    const auto &parts_style = instance()->default_style_for_parts_;
+    return parts_style ? parts_style->get() : nullptr;
+}
 
 const MStyle &DefaultStyle::resolve_style_defaults(const int defaults_version) {
     auto load = [](LegacyStyleCache &entry, loia::StrView path) -> const MStyle & {
         if (!entry.attempted) {
             entry.attempted = true;
-            auto style = std::make_unique<MStyle>();
+            auto style = loia::make_box<MStyle>();
             if (do_load_style(style.get(), path)) {
-                entry.style = std::move(style);
+                entry.style = loia::move(style);
             }
         }
-        return entry.style ? *entry.style : base_style();
+        return entry.style ? **entry.style : base_style();
     };
 
     DefaultStyle *self = instance();

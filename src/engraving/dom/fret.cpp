@@ -24,6 +24,7 @@
 
 #include <algorithm>
 
+#include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/vec.h>
@@ -850,7 +851,7 @@ bool FretDiagram::is_custom(const String &harmony_name_for_compare) const {
         return false;
     }
 
-    static constexpr std::array props{Pid::FRET_STRINGS, Pid::FRET_FRETS, Pid::FRET_NUT, Pid::FRET_FINGERING};
+    static constexpr loia::Array props{Pid::FRET_STRINGS, Pid::FRET_FRETS, Pid::FRET_NUT, Pid::FRET_FINGERING};
 
     for (const Pid &pid : props) {
         if (pid == Pid::FRET_FINGERING) {

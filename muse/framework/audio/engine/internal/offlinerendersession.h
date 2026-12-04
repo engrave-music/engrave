@@ -3,6 +3,7 @@
 #include <loia/box.h>
 #include <loia/expected.h>
 #include <loia/optional.h>
+#include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/time.h>
 #include <loia/unique_fn.h>
@@ -34,8 +35,8 @@ struct OfflineRenderSession {
     ~OfflineRenderSession();
     OfflineRenderSession(const OfflineRenderSession &) = delete;
     OfflineRenderSession &operator=(const OfflineRenderSession &) = delete;
-    loia::Expected<void, loia::String> add_track(const std::string &, const mpe::TrackEvents &, const TrackParams &);
-    void add_aux_track(const std::string &, const TrackParams &);
+    loia::Expected<void, loia::String> add_track(loia::StrView, const mpe::TrackEvents &, const TrackParams &);
+    void add_aux_track(loia::StrView, const TrackParams &);
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     // Throw with N published tracks plus a fully constructed unpublished track.
     static thread_local int fail_after_tracks;

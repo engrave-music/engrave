@@ -73,7 +73,7 @@ struct FluidTrack {
     bool add_sound_fonts(loia::Span<const loia::String> sfonts);
     void set_preset(const loia::Optional<midi::Program> &preset);
 
-    std::string name() const;
+    loia::String name() const;
     AudioSourceType type() const;
 
     void setup_sound(const mpe::PlaybackSetupData &setup_data);

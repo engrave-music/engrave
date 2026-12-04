@@ -2,7 +2,8 @@
 #define MU_IMPORTEXPORT_GPNOTE_H
 
 #include <bitset>
-#include <memory>
+
+#include <loia/box.h>
 
 #include <global/types/string.h>
 
@@ -99,9 +100,9 @@ struct GPNote {
 
     TieType tie_type() const { return tie; }
 
-    void set_bend(std::unique_ptr<Bend> &&b) { bend_value.swap(b); }
+    void set_bend(loia::Box<Bend> &&b) { bend_value = loia::move(b); }
 
-    const Bend *bend() const { return bend_value.get(); }
+    const Bend *bend() const { return bend_value ? bend_value->get() : nullptr; }
 
     void set_ghost_note(bool b) { ghost_note_value = b; }
 
@@ -175,7 +176,7 @@ private:
 
     int accidental_value = ::mu::iex::guitarpro::GPNote::invalid_accidental;
     Harmonic harmonic_value;
-    std::unique_ptr<Bend> bend_value;
+    loia::Optional<loia::Box<Bend>> bend_value;
     bool let_ring_value{false};
     bool palm_muted{false};
     bool ghost_note_value{false};

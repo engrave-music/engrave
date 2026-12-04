@@ -49,14 +49,14 @@ using EngravingFontPtr = std::shared_ptr<EngravingFont>;
 
 struct EngravingFont {
 
-    EngravingFont(muse::draw::FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, const std::string &name,
-                  const std::string &family, loia::StrView file_path, loia::StrView metadata_path);
-    EngravingFont(muse::draw::FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, const std::string &name,
-                  const std::string &family, std::shared_ptr<muse::io::IODevice> font, std::shared_ptr<muse::io::IODevice> metadata);
+    EngravingFont(muse::draw::FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, loia::StrView name,
+                  loia::StrView family, loia::StrView file_path, loia::StrView metadata_path);
+    EngravingFont(muse::draw::FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, loia::StrView name,
+                  loia::StrView family, std::shared_ptr<muse::io::IODevice> font, std::shared_ptr<muse::io::IODevice> metadata);
     EngravingFont(const EngravingFont &other);
 
-    const std::string &name() const;
-    const std::string &family() const;
+    const loia::String &name() const;
+    const loia::String &family() const;
 
     loia::HashMap<Sid, PropertyValue> engraving_defaults() const;
     double text_enclosure_thickness();
@@ -134,8 +134,8 @@ private:
     std::vector<Sym> symbols_;
     mutable muse::draw::Font font_;
 
-    std::string name_;
-    std::string family_;
+    loia::String name_;
+    loia::String family_;
     loia::String font_path_;
     loia::String metadata_path_;
     std::shared_ptr<muse::io::IODevice> font_device_;

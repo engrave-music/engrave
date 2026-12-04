@@ -125,7 +125,7 @@ Row note_row(int tick, std::size_t staff, std::size_t voice, int pitch) {
 }
 
 std::string value_text(const music::Json &value) {
-    return value.is_string() ? music::json_as<std::string>(value) : to_std_string(music::dump_json(value));
+    return to_std_string(value.is_string() ? music::json_as<loia::String>(value) : music::dump_json(value));
 }
 
 // The rows the semantic dump reports for one score body.
@@ -145,7 +145,7 @@ void oracle_rows(const music::Json &body, loia::BTreeMultiSet<Row> &rows) {
         }
     }
     for (const music::Json &signature : music::json_at(body, "signatures").elements()) {
-        const std::string type = music::json_as<std::string>(music::json_at(signature, "type"));
+        const loia::String type = music::json_as<loia::String>(music::json_at(signature, "type"));
         const int tick = music::json_as<int>(music::json_at(signature, "tick"));
         const std::size_t staff = music::json_as<std::size_t>(music::json_at(signature, "staff"));
         if (type == "Clef") {

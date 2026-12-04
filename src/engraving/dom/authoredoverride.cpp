@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "authoredoverride.h"
 
+#include <loia/utility.h>
+
 #include "beam.h"
 #include "chord.h"
 #include "engraving/style/styletypes.h"
@@ -29,7 +31,7 @@
 namespace mu::engraving {
 namespace {
 auto entry_position(auto &entries, AuthoredChildKey key, Pid pid) {
-    return std::lower_bound(entries.begin(), entries.end(), std::pair(key, pid), [](const auto &entry, const auto &value) {
+    return std::lower_bound(entries.begin(), entries.end(), loia::Pair(key, pid), [](const auto &entry, const auto &value) {
         return entry.child < value.first || (entry.child == value.first && entry.pid < value.second);
     });
 }
@@ -534,7 +536,7 @@ void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue
             if (symbol) symbol->set_sym_angle(value.to_double());
             break;
         case Pid::SCORE_FONT:
-            if (symbol) symbol->set_score_font(item.score()->engraving_fonts()->font_by_name(value.value<String>().to_std_string()));
+            if (symbol) symbol->set_score_font(item.score()->engraving_fonts()->font_by_name(value.value<String>().to_loia_string()));
             break;
         case Pid::TEXT_STYLE:
             if (text) text->set_text_style_type(value.value<TextStyleType>());

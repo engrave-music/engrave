@@ -183,7 +183,7 @@ std::string composition_input() {
     const auto score = music::parse_json(loia::StrView(raw.data(), raw.size()));
     if (!score) throw std::runtime_error("invalid created.json");
     const auto escaped = [](const music::Json &value) {
-        return muse::String::from_std_string(music::json_as<std::string>(value)).to_xml_escaped().to_std_string();
+        return muse::String::from_utf8(music::json_as<loia::String>(value)).to_xml_escaped().to_std_string();
     };
     const auto parts = music::json_at(*score, "parts").elements();
     std::string xml =
@@ -368,7 +368,7 @@ void expect_inv(engrave::Document &document) {
     // persisted element names an element of the document.
     loia::HashSet<std::string> registered;
     for (const auto &[eid, object] : master.eid_register()->entries()) {
-        const std::string text = eid.to_std_string();
+        const std::string text = to_std(eid.to_string());
         ASSERT_TRUE(eid.is_valid()) << "an invalid id is registered";
         EXPECT_EQ(object->eid(), eid) << text << ": the reverse entry disagrees";
         EXPECT_TRUE(registered.insert(text).second) << text << " is registered twice";
@@ -558,8 +558,8 @@ void expect_first_ids(engrave::Document &document) {
         const mu::engraving::EID eid = object->eid();
         ASSERT_TRUE(eid.is_valid()) << object_name(*object) << " has no id";
         // The public text form is the engine's, byte for byte.
-        EXPECT_EQ(to_std(engrave::to_string(engrave::from_engine(eid))), eid.to_std_string());
-        const auto [entry, inserted] = by_text.emplace(eid.to_std_string(), object_name(*object));
+        EXPECT_EQ(engrave::to_string(engrave::from_engine(eid)), eid.to_string());
+        const auto [entry, inserted] = by_text.emplace(to_std(eid.to_string()), object_name(*object));
         EXPECT_TRUE(inserted) << "id " << entry->first << " names both " << entry->second << " and " << object_name(*object);
         ++exposed;
     }

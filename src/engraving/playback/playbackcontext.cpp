@@ -123,21 +123,21 @@ dynamic_level_t PlaybackContext::appliable_dynamic_level(const track_idx_t track
     return to_dynamic_level(muse::mpe::evaluate_at(next->second.value, it->second.value.out_value, t));
 }
 
-std::pair<mpe::timestamp_t, PlayingTechniqueType> PlaybackContext::playing_technique(const track_idx_t track_idx,
-                                                                                     const int nominal_position_tick) const {
+loia::Pair<mpe::timestamp_t, PlayingTechniqueType> PlaybackContext::playing_technique(const track_idx_t track_idx,
+                                                                                      const int nominal_position_tick) const {
     auto map_it = play_techniques_by_track_.find(track_idx);
     if (map_it == play_techniques_by_track_.cend()) {
-        return std::make_pair(0, PlayingTechniqueType::NATURAL);
+        return {0, PlayingTechniqueType::NATURAL};
     }
 
     const PlayTechniquesMap &play_techniques_map = map_it->second;
 
     auto it = find_less_or_equal(play_techniques_map, nominal_position_tick);
     if (it == play_techniques_map.cend()) {
-        return std::make_pair(0, PlayingTechniqueType::NATURAL);
+        return {0, PlayingTechniqueType::NATURAL};
     }
 
-    return std::make_pair(timestamp_from_ticks(score_, it->first), it->second);
+    return {timestamp_from_ticks(score_, it->first), it->second};
 }
 
 muse::mpe::timestamp_t PlaybackContext::find_playing_technique_timestamp(const track_idx_t track_idx, PlayingTechniqueType type,

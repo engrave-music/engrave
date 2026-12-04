@@ -25,8 +25,6 @@
 #include <cmath>
 #include <cstdint>
 #include <stdexcept>
-#include <string>
-#include <utility>
 
 #include <loia/charconv.h>
 #include <loia/json.h>
@@ -81,7 +79,7 @@ AutomationCurveKey read_key(loia::JsonRef curve) {
 
     if (const loia::JsonRef part = curve["partId"]) {
         const loia::StrView inst = curve["instrumentId"].str_or();
-        return AutomationCurveKey::instrument(type, {read_id(part), muse::String::from_std_string(std::string(inst.data(), inst.size()))});
+        return AutomationCurveKey::instrument(type, {read_id(part), muse::String::from_utf8(inst)});
     }
     if (const loia::JsonRef staff = curve["staffId"]) {
         loia::Optional<size_t> voice_idx;
@@ -118,7 +116,7 @@ AutomationPoint read_point(loia::JsonRef source) {
 
     if (const loia::JsonRef item = source["itemId"]) {
         const loia::StrView s = item.str_or();
-        point.item_id = EID::from_std_string(std::string(s.data(), s.size()));
+        point.item_id = EID::from_string(s);
     }
     if (const loia::JsonRef generated = source["generated"]) {
         if (const auto b = generated.try_bool(); b.has_value())
@@ -180,7 +178,7 @@ void write_point(loia::JsonWriter &writer, utick_t tick, const AutomationPoint &
     }
     if (point.item_id) {
         writer.key("itemId");
-        writer.write_string(point.item_id->to_std_string());
+        writer.write_string(point.item_id->to_string());
     }
     writer.key("outValue");
     writer.write_raw(automation_number(point.value.out_value.raw()));
@@ -222,7 +220,7 @@ void AutomationRW::read(AutomationData &data, loia::Span<const loia::u8> bytes) 
         }
     }
 
-    data.set_curves(std::move(curves));
+    data.set_curves(loia::move(curves));
 }
 
 loia::Vec<loia::u8> AutomationRW::write(const AutomationData &data, bool write_generated) {
@@ -255,9 +253,9 @@ loia::Vec<loia::u8> AutomationRW::write(const AutomationData &data, bool write_g
         const auto staff = !track ? key.staff_id() : loia::nullopt;
         if (track) {
             writer.key("instrumentId");
-            writer.write_string(track->instrument_id.to_std_string());
+            writer.write_string(track->instrument_id.view());
             writer.key("partId");
-            writer.write_string(track->part_id.to_std_string());
+            writer.write_string(track->part_id.to_string());
         }
         writer.key("points");
         writer.begin_array();
@@ -272,7 +270,7 @@ loia::Vec<loia::u8> AutomationRW::write(const AutomationData &data, bool write_g
         writer.end_array();
         if (staff) {
             writer.key("staffId");
-            writer.write_string(staff->to_std_string());
+            writer.write_string(staff->to_string());
         }
         writer.key("type");
         writer.write_string(automation_type_name(key.type));

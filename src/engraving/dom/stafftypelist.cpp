@@ -80,7 +80,7 @@ StaffType *StaffTypeList::set_staff_type(const Fraction &tick, const StaffType &
     auto i = staff_type_changes_.find(tick.ticks());
     StaffType *nst;
     if (i == staff_type_changes_.end()) {
-        auto k = staff_type_changes_.emplace(tick.ticks(), std::make_unique<StaffType>(st));
+        auto k = staff_type_changes_.emplace(tick.ticks(), loia::make_box<StaffType>(st));
         nst = k.first->second.get();
     } else {
         *i->second = st;
@@ -124,7 +124,7 @@ void StaffTypeList::move_staff_type(const Fraction &from, const Fraction &to) {
 //   staffTypeRange
 //---------------------------------------------------------
 
-std::pair<int, int> StaffTypeList::staff_type_range(const Fraction &tick) const {
+loia::Pair<int, int> StaffTypeList::staff_type_range(const Fraction &tick) const {
     if (tick.negative()) {
         return {-1, -1};
     }

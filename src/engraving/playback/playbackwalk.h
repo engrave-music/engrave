@@ -3,8 +3,10 @@
 
 #include <iterator>
 
+#include <loia/array.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 
 //! The score walk sends rendered events and playback context to a Store:
 //!
@@ -135,7 +137,9 @@ struct PlaybackWalk {
             score_eid = score->assign_new_eid();
         }
 
-        std::string score_id = score_eid.to_std_string();
+        loia::Array<char, EID::max_str_size> score_id_buf{};
+        const char *score_id_end = score_eid.to_chars(score_id_buf.data(), score_id_buf.data() + score_id_buf.size());
+        loia::String score_id(score_id_buf.data(), static_cast<loia::usize>(score_id_end - score_id_buf.data()));
 
         for (const Part *part : score->parts()) {
             checkpoint();

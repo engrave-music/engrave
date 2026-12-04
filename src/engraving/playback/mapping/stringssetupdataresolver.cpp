@@ -239,7 +239,7 @@ PlaybackSetupData StringsSetupDataResolver::do_resolve(const Instrument *instrum
           {SoundSubCategory::ACOUSTIC, SoundSubCategory::NYLON, SoundSubCategory::SPANISH, SoundSubCategory::PLUCKED}}},
     });
 
-    auto result = resolve_setup_data(setup_data, instrument->id().to_std_string());
+    auto result = resolve_setup_data(setup_data, instrument->id().view());
     if (result.sound_id() == SoundId::VIOLIN) {
         result.add(instrument->is_primary() ? SoundSubCategory::PRIMARY : SoundSubCategory::SECONDARY);
     }

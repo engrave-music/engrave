@@ -39,6 +39,7 @@
 #include <cassert>
 #include <math.h>
 
+#include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
@@ -47,6 +48,7 @@
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "../shared/musicxmlfonthandler.h"
@@ -459,13 +461,13 @@ private:
 //---------------------------------------------------------
 
 #ifdef DEBUG_TICK
-static std::string fractionToStdString(const Fraction &f) {
+static loia::String fractionToStdString(const Fraction &f) {
     if (!f.is_valid()) {
         return "<invalid>";
     }
     String res{f.to_string()};
     res += String(" (%1)").arg(String::number(f.ticks()));
-    return res.to_std_string();
+    return res.to_loia_string();
 }
 
 #endif
@@ -475,7 +477,7 @@ static std::string fractionToStdString(const Fraction &f) {
 //---------------------------------------------------------
 
 #ifdef DEBUG_TICK
-static std::string durElemTicksToStdString(const DurationElement &d) {
+static loia::String durElemTicksToStdString(const DurationElement &d) {
     String res;
     res += String(" ticks %1").arg(d.ticks().to_string());
     res += String(" (%1)").arg(String::number(d.ticks().ticks()));
@@ -483,7 +485,7 @@ static std::string durElemTicksToStdString(const DurationElement &d) {
     res += String(" (%1)").arg(String::number(d.global_ticks().ticks()));
     res += String(" actualTicks %1").arg(d.actual_ticks().to_string());
     res += String(" (%1)").arg(String::number(d.actual_ticks().ticks()));
-    return res.to_std_string();
+    return res.to_loia_string();
 }
 
 #endif
@@ -643,9 +645,9 @@ void Notations::close_container(XmlWriter &xml) {
 
 static String color2xml(const EngravingItem *el) {
     if (el->color() != el->configuration()->default_color()) {
-        return String(" color=\"%1\"").arg(String::from_std_string(el->color().to_string()));
+        return String(" color=\"%1\"").arg(String(el->color().to_string()));
     } else if (el->is_s_line() && ((SLine *) el)->line_color() != el->configuration()->default_color()) {
-        return String(" color=\"%1\"").arg(String::from_std_string(((SLine *) el)->line_color().to_string()));
+        return String(" color=\"%1\"").arg(String(((SLine *) el)->line_color().to_string()));
     } else {
         return String();
     }
@@ -653,7 +655,7 @@ static String color2xml(const EngravingItem *el) {
 
 static void add_color_attr(const EngravingItem *el, XmlWriter::Attributes &attrs) {
     if (el->color() != el->configuration()->default_color()) {
-        attrs.emplace_back(std::make_pair("color", String::from_std_string(el->color().to_string())));
+        attrs.push_back({"color", String(el->color().to_string())});
     }
 }
 
@@ -2121,7 +2123,7 @@ void ExportMusicXml::timesig(const TimeSig *tsig, staff_idx_t staff) {
     }
 
     if (!tsig->visible() || !tsig->show_on_this_staff() || (tsig->staff() && !tsig->staff()->staff_type(tsig->tick())->gen_timesig())) {
-        attrs.emplace_back(std::make_pair("print-object", "no"));
+        attrs.push_back({"print-object", "no"});
     }
 
     add_color_attr(tsig, attrs);
@@ -2271,10 +2273,10 @@ void ExportMusicXml::keysig(const KeySig *ks, ClefType ct, staff_idx_t staff) {
 
     XmlWriter::Attributes attrs;
     if (staff) {
-        attrs.emplace_back(std::make_pair("number", staff));
+        attrs.push_back({"number", staff});
     }
     if (!ks->visible() || (ks->staff() && ks->staff()->is_tab_staff(Fraction(0, 1)))) {
-        attrs.emplace_back(std::make_pair("print-object", "no"));
+        attrs.push_back({"print-object", "no"});
     }
     add_color_attr(ks, attrs);
 
@@ -2605,7 +2607,7 @@ static void tuplet_stop(const Tuplet *const t, const int number, Notations &nota
     notations.tag(xml, t);
     XmlWriter::Attributes tuplet_attrs = {{"type", "stop"}};
     if (!is_simple_tuplet(t)) {
-        tuplet_attrs.emplace_back(std::make_pair("number", number));
+        tuplet_attrs.push_back({"number", number});
     }
     xml.tag("tuplet", tuplet_attrs);
 }
@@ -2661,29 +2663,29 @@ static void write_accidental(XmlWriter &xml, const String &tag_name, const Accid
             String tag = tag_name;
             if (acc->bracket() == AccidentalBracket::BRACKET) {
                 if (acc->role() == AccidentalRole::USER) {
-                    attrs.emplace_back(std::make_pair("editorial", "yes"));
+                    attrs.push_back({"editorial", "yes"});
                 }
-                attrs.emplace_back(std::make_pair("bracket", "yes"));
+                attrs.push_back({"bracket", "yes"});
             } else if (acc->bracket() == AccidentalBracket::PARENTHESIS) {
                 if (acc->role() == AccidentalRole::USER) {
-                    attrs.emplace_back(std::make_pair("cautionary", "yes"));
+                    attrs.push_back({"cautionary", "yes"});
                 }
-                attrs.emplace_back(std::make_pair("parentheses", "yes"));
-            } else if (acc->role() == AccidentalRole::USER) {            // no way to tell "cautionary" from "editorial"
-                attrs.emplace_back(std::make_pair("cautionary", "yes")); // so pick one
-                attrs.emplace_back(std::make_pair("parentheses", "no")); // but use neither parenthesis nor bracket ;-)
+                attrs.push_back({"parentheses", "yes"});
+            } else if (acc->role() == AccidentalRole::USER) { // no way to tell "cautionary" from "editorial"
+                attrs.push_back({"cautionary", "yes"});       // so pick one
+                attrs.push_back({"parentheses", "no"});       // but use neither parenthesis nor bracket ;-)
             }
             if (tag_name == "accidental-mark") {
                 if (acc->place_above()) {
-                    attrs.emplace_back(std::make_pair("placement", "above"));
+                    attrs.push_back({"placement", "above"});
                 } else if (acc->place_below()) {
-                    attrs.emplace_back(std::make_pair("placement", "below"));
+                    attrs.push_back({"placement", "below"});
                 }
             }
             if (acc->is_small()) {
                 // only set if the accidental is smaller than the notehead
                 const bool tiny = acc->note()->is_small() || acc->note()->chord()->is_small();
-                attrs.emplace_back(std::make_pair("size", tiny ? "grace-cue" : "cue"));
+                attrs.push_back({"size", tiny ? "grace-cue" : "cue"});
             }
             add_color_attr(acc, attrs);
             xml.tag(tag.view(), attrs, s);
@@ -4030,7 +4032,7 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const std::vector<Ly
             }
             if (const auto *color = note->authored_overrides.find(key, Pid::COLOR)) {
                 if (color->value.value<Color>() != note->configuration()->default_color())
-                    dot_tag += String(" color=\"%1\"").arg(String::from_std_string(color->value.value<Color>().to_string()));
+                    dot_tag += String(" color=\"%1\"").arg(String(color->value.value<Color>().to_string()));
             }
             if (const auto *dot = ordinal < note->dots().size() ? note->dots()[ordinal] : nullptr) dot_tag += element_position(this, dot);
             xml_.tag_raw(dot_tag);
@@ -4048,7 +4050,7 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const std::vector<Ly
             String stem_tag = "stem";
             if (const auto *color = chord->authored_overrides.find({AuthoredChildRole::STEM}, Pid::COLOR))
                 if (color->value.value<Color>() != chord->configuration()->default_color())
-                    stem_tag += String(" color=\"%1\"").arg(String::from_std_string(color->value.value<Color>().to_string()));
+                    stem_tag += String(" color=\"%1\"").arg(String(color->value.value<Color>().to_string()));
             xml_.tag_raw(stem_tag, note->chord()->up() ? "up" : "down");
         }
 
@@ -4247,7 +4249,7 @@ void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, const std::vector<Lyric
                 dot_tag += " print-object=\"no\"";
             if (const auto *color = rest->authored_overrides.find(key, Pid::COLOR)) {
                 if (color->value.value<Color>() != rest->configuration()->default_color())
-                    dot_tag += String(" color=\"%1\"").arg(String::from_std_string(color->value.value<Color>().to_string()));
+                    dot_tag += String(" color=\"%1\"").arg(String(color->value.value<Color>().to_string()));
             }
             if (const auto *dot = rest->dot(ordinal)) dot_tag += element_position(this, dot);
             xml_.tag_raw(dot_tag);
@@ -4531,7 +4533,7 @@ void ExportMusicXml::tempo_text(TempoText const *const text, staff_idx_t staff) 
     XmlWriter::Attributes tempo_attrs;
     tempo_attrs = {{"placement", TConv::to_xml(text->placement())}};
     if (text->system_flag() && !configuration()->export_mu3_compat()) {
-        tempo_attrs.emplace_back(std::make_pair("system", text->is_linked() ? "also-top" : "only-top"));
+        tempo_attrs.push_back({"system", text->is_linked() ? "also-top" : "only-top"});
     }
 
     xml_.start_element("direction", tempo_attrs);
@@ -4650,8 +4652,8 @@ void ExportMusicXml::words(TextBase const *const text, staff_idx_t staff) {
 //---------------------------------------------------------
 
 static void get_image_info(const ImageStoreItem *isi, String &source, String &type) {
-    source = String::from_std_string(isi->hash_name());
-    String suffix = String::from_std_string(isi->type()).to_lower();
+    source = String(isi->hash_name());
+    String suffix = String(isi->type().view()).to_lower();
 
     if (suffix == "svg" || suffix == "svgz") {
         type = "image/svg+xml";
@@ -4882,7 +4884,7 @@ void ExportMusicXml::harp_pedals(HarpPedalDiagram const *const hpd, staff_idx_t 
         for (size_t idx = 0; idx < pedal_steps.size(); idx++) {
             xml_.start_element("pedal-tuning");
             xml_.tag("pedal-step", pedal_steps.at(idx));
-            xml_.tag("pedal-alter", static_cast<int>(hpd->get_pedal_state().at(idx)) - 1);
+            xml_.tag("pedal-alter", static_cast<int>(hpd->get_pedal_state()[idx]) - 1);
             xml_.end_element();
         }
         xml_.end_element();
@@ -5506,7 +5508,7 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
                                            {"dynamicNiente", "n"}};
         return Map::from_span(entries);
     }();
-    std::vector<std::pair<String, bool>> parts;
+    std::vector<loia::Pair<String, bool>> parts;
     bool has_named_symbol = false;
     size_t cursor = 0;
     while (cursor < text.size()) {
@@ -6181,7 +6183,7 @@ static void measure_repeat(XmlWriter &xml, Attributes &attr, const Measure *cons
         staff_idx_t staff_idx = score_rel_staff + i;
         XmlWriter::Attributes style_attrs;
         if (part->nstaves() > 1) {
-            style_attrs.emplace_back(std::make_pair("number", i + 1));
+            style_attrs.push_back({"number", i + 1});
         }
         if (m->is_measure_repeat_group(staff_idx) &&
             (!m->prev_measure() || !m->prev_measure()->is_measure_repeat_group(staff_idx) ||
@@ -6474,11 +6476,11 @@ static void write_music_xml(const FiguredBass *item, XmlWriter &xml, bool is_ori
         attrs = {{"parentheses", "yes"}};
     }
     if (item->place_above()) {
-        attrs.emplace_back(std::make_pair("placement", "above"));
+        attrs.push_back({"placement", "above"});
     }
     add_color_attr(item, attrs);
     if (!item->visible()) {
-        attrs.emplace_back(std::make_pair("print-object", "no"));
+        attrs.push_back({"print-object", "no"});
     }
     xml.start_element("figured-bass", attrs);
     for (FiguredBassItem *fb_item : item->items()) {
@@ -6897,7 +6899,7 @@ void ExportMusicXml::identification(XmlWriter &xml, Score const *const score) {
 //  findPartGroupNumber
 //---------------------------------------------------------
 
-static int find_part_group_number(std::array<int, ::mu::iex::musicxml::max_part_groups> part_group_end) {
+static int find_part_group_number(loia::Array<int, ::mu::iex::musicxml::max_part_groups> part_group_end) {
     // find part group number
     for (int number = 0; number < ::mu::iex::musicxml::max_part_groups; ++number) {
         if (part_group_end[number] == -1) {
@@ -7376,7 +7378,7 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
     xml.start_element("part-list");
     size_t staff_count = 0; // count sum of # staves in parts
     const bool group_time = score->style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>() == TimeSigPlacement::ACROSS_STAVES;
-    std::array<int, ::mu::iex::musicxml::max_part_groups>
+    loia::Array<int, ::mu::iex::musicxml::max_part_groups>
         part_group_end; // staff where part group ends (bracketSpan is in staves, not parts)
     part_group_end.fill(-1);
     for (size_t idx = 0; idx < parts.size(); ++idx) {
@@ -7446,7 +7448,7 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
             short_instrument_attributes.push_back({"print-object", "no"});
         }
         if (long_instrument_color != score->configuration()->default_color()) {
-            long_instrument_attributes.push_back({"color", String::from_std_string(long_instrument_color.to_string())});
+            long_instrument_attributes.push_back({"color", String(long_instrument_color.to_string())});
         }
         xml.tag("part-name", long_instrument_attributes,
                 MScoreTextToMusicXml::to_plain_text(part_name).replace("♭", "b").replace("♯", "#"));
@@ -7457,7 +7459,7 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
         }
         if (!part->short_name().is_empty()) {
             if (short_instrument_color != score->configuration()->default_color()) {
-                short_instrument_attributes.push_back({"color", String::from_std_string(short_instrument_color.to_string())});
+                short_instrument_attributes.push_back({"color", String(short_instrument_color.to_string())});
             }
             xml.tag("part-abbreviation", short_instrument_attributes,
                     MScoreTextToMusicXml::to_plain_text(part->short_name()).replace("♭", "b").replace("♯", "#"));
@@ -7639,15 +7641,15 @@ static void write_staff_details(XmlWriter &xml, const Part *part, const std::vec
             needs_line_details) {
             XmlWriter::Attributes attributes;
             if (staves > 1) {
-                attributes.emplace_back(std::make_pair("number", i + 1));
+                attributes.push_back({"number", i + 1});
             }
             if (st->is_tab_staff(Fraction(0, 1)) && !st->staff_type(Fraction(0, 1))->use_numbers()) {
-                attributes.emplace_back(std::make_pair("show-frets", "letters"));
+                attributes.push_back({"show-frets", "letters"});
             }
             if (hidden) {
-                attributes.emplace_back(std::make_pair("print-object", "no"));
+                attributes.push_back({"print-object", "no"});
                 if (st->cutaway()) {
-                    attributes.emplace_back(std::make_pair("print-spacing", "yes"));
+                    attributes.push_back({"print-spacing", "yes"});
                 }
             }
 
@@ -7662,7 +7664,7 @@ static void write_staff_details(XmlWriter &xml, const Part *part, const std::vec
                 for (int line_idx = 0; line_idx < st->lines(Fraction(0, 1)); ++line_idx) {
                     String ld = String("line-detail line=\"%1\"").arg(line_idx + 1);
                     if (line_color != part->score()->configuration()->default_color()) {
-                        ld += String(" color=\"%1\"").arg(String::from_std_string(line_color.to_string()));
+                        ld += String(" color=\"%1\"").arg(String(line_color.to_string()));
                     }
                     if (invis) {
                         ld += " print-object=\"no\"";
@@ -7695,7 +7697,7 @@ static void write_staff_details(XmlWriter &xml, const Part *part, const std::vec
             if (need_write_line_distance || need_write_mag) {
                 XmlWriter::Attributes scale_attributes;
                 if (need_write_mag) {
-                    scale_attributes.emplace_back(std::make_pair("scaling", mag * 100));
+                    scale_attributes.push_back({"scaling", mag * 100});
                 }
                 xml.element("staff-size", scale_attributes, mag * line_distance * 100);
             }
@@ -8217,11 +8219,11 @@ void ExportMusicXml::write_measure(const Measure *const m, const int part_index,
             attr_.do_attr(xml_, true);
             XmlWriter::Attributes attributes;
             if (staves > 1) {
-                attributes.emplace_back(std::make_pair("number", staff_idx + 1));
+                attributes.push_back({"number", staff_idx + 1});
             }
-            attributes.emplace_back(std::make_pair("print-object", "no"));
+            attributes.push_back({"print-object", "no"});
             if (part->staff(staff_idx)->cutaway()) {
-                attributes.emplace_back(std::make_pair("print-spacing", "yes"));
+                attributes.push_back({"print-spacing", "yes"});
             }
             xml_.tag("staff-details", attributes);
             attr_.do_attr(xml_, false);
@@ -8536,14 +8538,14 @@ static void write_mxl_archive(Score *score, muse::ZipWriter &zip, const String &
     em.set_mxl(true);
     em.write(&dbuf);
     dbuf.seek(0);
-    zip.add_file(filename.to_std_string(), dbuf.data());
+    zip.add_file(filename.view(), dbuf.data());
 
     for (const ImageStoreItem *isi : image_store()) {
         if (isi->is_used(score)) {
             String source;
             String type;
             get_image_info(isi, source, type);
-            zip.add_file(source.to_std_string(), isi->buffer());
+            zip.add_file(source.view(), isi->buffer());
         }
     }
 }
@@ -8666,20 +8668,20 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
     }
     XmlWriter::Attributes harmony_attrs;
     if (h->is_polychord()) {
-        harmony_attrs.emplace_back(std::make_pair("arrangement", "vertical"));
+        harmony_attrs.push_back({"arrangement", "vertical"});
     }
     if (!h->is_styled(Pid::PLACEMENT)) {
-        harmony_attrs.emplace_back(std::make_pair("placement", TConv::to_xml(h->placement())));
+        harmony_attrs.push_back({"placement", TConv::to_xml(h->placement())});
     }
     if (!h->is_styled(Pid::FONT_FACE)) {
-        harmony_attrs.emplace_back(std::make_pair("font-family", h->get_property(Pid::FONT_FACE).value<String>()));
+        harmony_attrs.push_back({"font-family", h->get_property(Pid::FONT_FACE).value<String>()});
     }
     if (!h->is_styled(Pid::FONT_SIZE)) {
-        harmony_attrs.emplace_back(std::make_pair("font-size", h->get_property(Pid::FONT_SIZE).to_real()));
+        harmony_attrs.push_back({"font-size", h->get_property(Pid::FONT_SIZE).to_real()});
     }
-    harmony_attrs.emplace_back(std::make_pair("print-frame", h->has_frame() ? "yes" : "no")); // .append(relative));
+    harmony_attrs.push_back({"print-frame", h->has_frame() ? "yes" : "no"}); // .append(relative));
     if (!h->visible()) {
-        harmony_attrs.emplace_back(std::make_pair("print-object", "no"));
+        harmony_attrs.push_back({"print-object", "no"});
     }
     add_color_attr(h, harmony_attrs);
     xml_.start_element("harmony", harmony_attrs);

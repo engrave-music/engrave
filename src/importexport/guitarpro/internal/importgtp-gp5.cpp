@@ -459,7 +459,7 @@ void GuitarPro5::read_measure(Measure *measure, int staff_idx, Tuplet **tuplets,
         }
         if (measure_len < measure->ticks()) {
             score->set_rest(tick, staff_idx * ::mu::engraving::voices + voice, measure->ticks() - measure_len, false, nullptr, false);
-            continious_elements_builder_->notify_uncompleted_measure();
+            (*continious_elements_builder_)->notify_uncompleted_measure();
         }
     }
 }
@@ -605,7 +605,7 @@ bool GuitarPro5::read_tracks() {
         if (midi_channel == ::mu::iex::guitarpro::gp_default_percussion_channel) {
             clef_id = ClefType::PERC;
             StaffTypes type = StaffTypes::PERC_DEFAULT;
-            if (auto it = drumset::perc_staff_lines_from_instrument.find(name.to_std_string());
+            if (auto it = drumset::perc_staff_lines_from_instrument.find(name.view());
                 it != drumset::perc_staff_lines_from_instrument.end()) {
                 drumset::init_guitar_pro_percussion_set(it->second);
                 drumset::set_instrument_drumset(instr, it->second);
@@ -715,37 +715,36 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
     if (!gp_lyrics.segments.empty()) {
         size_t size = std::min(gp_lyrics.segments.size(), gp_lyrics.lyrics.size());
         for (size_t i = 0; i < size; ++i) {
-            std::string str = gp_lyrics.lyrics[i].to_std_string();
+            loia::String str = gp_lyrics.lyrics[i].to_loia_string();
             auto seg = gp_lyrics.segments[i];
             auto mes = seg->measure();
-            while (str.size() && seg && seg->segment_type() == SegmentType::CHORD_REST) {
+            while (!str.empty() && seg && seg->segment_type() == SegmentType::CHORD_REST) {
                 auto cr = seg->cr(gp_lyrics.lyric_track);
                 if (cr) {
                     if (str[0] != '-') {
                         Lyrics *lyr = Factory::create_lyrics(cr);
 
-                        std::string text;
-                        auto pos = str.find('-');
-                        auto pos2 = str.find('\n');
-                        if (pos2 < pos) {
+                        loia::String text;
+                        loia::Optional<loia::usize> pos = str.find('-');
+                        if (auto pos2 = str.find('\n'); pos2 && (!pos || *pos2 < *pos)) {
                             pos = pos2;
                         }
-                        if (pos != std::string::npos) {
-                            const char *c = &str.c_str()[pos + 1];
+                        if (pos) {
+                            const char *c = &str.c_str()[*pos + 1];
                             if (*c == 0) {
-                                pos = std::string::npos;
+                                pos = loia::nullopt;
                                 text = str;
                             } else {
-                                text = str.substr(0, pos);
-                                str = str.substr(pos + 1);
+                                text = str.substr(0, *pos);
+                                str = str.substr(*pos + 1);
                             }
                         } else {
                             text = str;
                         }
-                        if (pos == std::string::npos) {
-                            str.resize(0);
+                        if (!pos) {
+                            str.clear();
                         }
-                        lyr->set_plain_text(String::from_std_string(text));
+                        lyr->set_plain_text(String::from_utf8(text));
                         cr->add(lyr);
                     } else {
                         str = str.substr(1);
@@ -812,9 +811,9 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
                             pos = pos2;
                         }
 
-                        if (pos != std::string::npos && (pos + 1 < lyrics_in_index.size())) {
+                        if (pos != muse::nidx && (pos + 1 < lyrics_in_index.size())) {
                             if (lyrics_in_index.at(pos + 1) == muse::Char::NUL) {
-                                pos = std::string::npos;
+                                pos = muse::nidx;
                                 text = lyrics_in_index;
                             } else {
                                 text = lyrics_in_index.mid(gp_lyrics.lyric_pos[index], pos + 1 - gp_lyrics.lyric_pos[index]);
@@ -824,7 +823,7 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
                             text = lyrics_in_index.mid(gp_lyrics.lyric_pos[index]);
                         }
 
-                        if (pos == std::string::npos) {
+                        if (pos == muse::nidx) {
                             ++index;
                         }
 
@@ -848,8 +847,8 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
 //---------------------------------------------------------
 
 bool GuitarPro5::read(IODevice *io) {
-    continious_elements_builder_ = std::make_unique<ContiniousElementsBuilder>(score);
-    guitar_bend_importer_ = std::make_unique<GuitarBendImporter>(score);
+    continious_elements_builder_ = loia::make_box<ContiniousElementsBuilder>(score);
+    guitar_bend_importer_ = loia::make_box<GuitarBendImporter>(score);
 
     f = io;
 
@@ -1071,8 +1070,8 @@ bool GuitarPro5::read(IODevice *io) {
         }
     }
 
-    continious_elements_builder_->add_elements_to_score();
-    guitar_bend_importer_->add_elements_to_score();
+    (*continious_elements_builder_)->add_elements_to_score();
+    (*guitar_bend_importer_)->add_elements_to_score();
     add_glissandos();
     utils::add_play_count_texts(score);
 
@@ -1648,7 +1647,7 @@ void GuitarPro5::add_glissandos() {
         gliss->set_track2(end_note_value->track());
         score->add_element(gliss);
 
-        std::vector<std::pair<Slur *, Note *>> moved_slurs;
+        std::vector<loia::Pair<Slur *, Note *>> moved_slurs;
         for (Spanner *spanner : start_note->chord()->starting_spanners()) {
             if (spanner && spanner->is_slur()) {
                 Slur *slur = to_slur(spanner);

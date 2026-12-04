@@ -65,7 +65,7 @@ using namespace mu::engraving;
 
 MasterScore::MasterScore(const EngravingServices &services, std::weak_ptr<engraving::EngravingProject> project) : Score(services) {
     project_ = project;
-    transaction_manager_ = std::make_unique<TransactionManager>(this);
+    transaction_manager_ = loia::make_box<TransactionManager>(this);
     sigmap_ = new TimeSigMap();
     automation_controller_ = new ScoreAutomationController();
     expanded_repeat_list_ = new RepeatList(this);
@@ -105,7 +105,7 @@ MasterScore::~MasterScore() {
     }
 
     cmd_state_.flush_postponed_deletions();
-    transaction_manager_->cleanup_detached();
+    (*transaction_manager_)->cleanup_detached();
     delete expanded_repeat_list_;
     delete non_expanded_repeat_list_;
     delete sigmap_;
@@ -124,7 +124,8 @@ AutomationDataConstPtr MasterScore::automation_data() const { return automation_
 void MasterScore::set_automation_data(AutomationDataPtr data) { automation_controller_->set_automation_data(std::move(data)); }
 
 void MasterScore::apply_automation_points(const AutomationCurveKey &key, AutomationPointEdits &edits) {
-    if (transaction_manager_->current_transaction() != nullptr) throw std::logic_error("automation source setup requires no active batch");
+    if ((*transaction_manager_)->current_transaction() != nullptr)
+        throw std::logic_error("automation source setup requires no active batch");
     IF_ASSERT_FAILED(key.is_valid() && !edits.empty()) { return; }
     automation_controller_->edit_points(key, edits);
 }

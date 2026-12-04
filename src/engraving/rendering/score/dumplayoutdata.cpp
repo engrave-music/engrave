@@ -26,7 +26,7 @@
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
 
-static void dump_layout_data(const EngravingObject *obj, std::string &out) {
+static void dump_layout_data(const EngravingObject *obj, loia::String &out) {
     for (EngravingObject *ch : obj->children()) {
         if (ch->is_engraving_item()) {
             to_engraving_item(ch)->ldata()->dump(out);
@@ -36,8 +36,8 @@ static void dump_layout_data(const EngravingObject *obj, std::string &out) {
     }
 }
 
-std::string DumpLayoutData::dump(const Score *s) {
-    std::string out;
+loia::String DumpLayoutData::dump(const Score *s) {
+    loia::String out;
     // Start from the score, which owns the pages, the systems and the measures; the
     // root item only leads to the dummy.
     dump_layout_data(s, out);

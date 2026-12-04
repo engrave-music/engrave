@@ -25,7 +25,6 @@
 #include <cstddef>
 #include <cstring>
 #include <string>
-#include <string_view>
 
 #include <loia/hash.h>
 #include <loia/span.h>
@@ -209,8 +208,7 @@ struct UtfCodec {
 
     static loia::String utf16le_to_utf8(loia::StrView data) noexcept;
     static loia::String utf16be_to_utf8(loia::StrView data) noexcept;
-    static void replace_invalid(std::string_view src, std::string &dst);
-    static bool is_valid_utf8(const std::string_view &src);
+    static bool is_valid_utf8(loia::StrView src);
 };
 
 struct String {

@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include <memory>
-
 #include <loia/fn.h>
 
 #include "../types/types.h"

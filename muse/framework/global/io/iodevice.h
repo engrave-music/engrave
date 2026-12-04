@@ -22,9 +22,10 @@
 #pragma once
 
 #include <cstdint>
-#include <string>
 
 #include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
@@ -60,7 +61,7 @@ struct IODevice {
 
     bool has_error() const;
     int error() const;
-    const std::string &error_string() const;
+    const loia::String &error_string() const;
 
 protected:
 
@@ -77,7 +78,7 @@ protected:
     bool is_open_mode_readable() const;
     bool is_open_mode_writeable() const;
 
-    void set_error(int error, const std::string &error_string);
+    void set_error(int error, loia::StrView error_string);
 
 private:
 
@@ -87,6 +88,6 @@ private:
     size_t pos_ = 0;
 
     int error_ = 0;
-    std::string error_string_;
+    loia::String error_string_;
 };
 } // namespace muse::io

@@ -330,7 +330,7 @@ bool FluidTrack::add_sound_fonts(const loia::Span<const loia::String> sfonts) {
 
 void FluidTrack::set_preset(const loia::Optional<midi::Program> &preset) { preset_ = preset; }
 
-std::string FluidTrack::name() const { return "Fluid"; }
+loia::String FluidTrack::name() const { return "Fluid"; }
 
 AudioSourceType FluidTrack::type() const { return AudioSourceType::FLUID; }
 

@@ -22,11 +22,11 @@
 #ifndef MU_IMPORTEXPORT_IMPORTPTB_H
 #define MU_IMPORTEXPORT_IMPORTPTB_H
 
-#include <string>
 #include <vector>
 
 #include <loia/btree.h>
 #include <loia/ring.h>
+#include <loia/string.h>
 
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/clef.h"
@@ -58,7 +58,7 @@ private:
     unsigned short read_short();
     int read_int();
     void skip(int len = 1);
-    std::string read_string(int length = -1);
+    loia::String read_string(int length = -1);
 
     struct PtSongInfo {
         int classification{0};
@@ -70,19 +70,19 @@ private:
         int style{0};
         int level{0};
         bool liverecording{0};
-        std::string name;
-        std::string interpret;
-        std::string album;
-        std::string author;
-        std::string lyricist;
-        std::string arranger;
-        std::string guitar_transcriber;
-        std::string bass_transcriber;
-        std::string lyrics;
-        std::string guitar_instructions;
-        std::string bass_instructions;
-        std::string instructions;
-        std::string copyright;
+        loia::String name;
+        loia::String interpret;
+        loia::String album;
+        loia::String author;
+        loia::String lyricist;
+        loia::String arranger;
+        loia::String guitar_transcriber;
+        loia::String bass_transcriber;
+        loia::String lyrics;
+        loia::String guitar_instructions;
+        loia::String bass_instructions;
+        loia::String instructions;
+        loia::String copyright;
     };
 
     struct PtComponent {
@@ -233,7 +233,7 @@ private:
 
     struct TrackInfo {
         int number{0};
-        std::string name;
+        loia::String name;
         int instrument{0};
         int volume{0};
         int balance{0};
@@ -242,7 +242,7 @@ private:
         int tremolo{0};
         int phaser{0};
         int capo{0};
-        std::string tuning_name;
+        loia::String tuning_name;
         int offset{0};
         std::vector<int> strings;
         int notes_count{0};
@@ -255,7 +255,7 @@ private:
     struct PtSection {
         int number{0};
         int staves{0};
-        std::string part_name;
+        loia::String part_name;
         char part_marker{0};
 
         std::vector<PtPosition> positions;

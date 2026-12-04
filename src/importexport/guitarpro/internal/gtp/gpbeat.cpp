@@ -3,7 +3,7 @@
 #include <loia/algo.h>
 
 namespace mu::iex::guitarpro {
-std::pair<int, GPRhythm::RhytmType> GPBeat::lenth() const { return rhythm->length(); }
+loia::Pair<int, GPRhythm::RhytmType> GPBeat::lenth() const { return rhythm->length(); }
 
 GPRhythm::Tuplet GPBeat::tuplet() const { return rhythm->tuplet(); }
 

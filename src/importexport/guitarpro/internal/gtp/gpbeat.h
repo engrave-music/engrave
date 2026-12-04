@@ -2,10 +2,10 @@
 #define MU_IMPORTEXPORT_GPBEAT_H
 
 #include <memory>
-#include <string>
-#include <utility>
 
 #include <loia/hash_map.h>
+#include <loia/string.h>
+#include <loia/utility.h>
 
 #include "gpnote.h"
 #include "gprhythm.h"
@@ -105,7 +105,7 @@ struct GPBeat {
 
     LegatoType legato_type() const { return legato; }
 
-    std::pair<int, GPRhythm::RhytmType> lenth() const;
+    loia::Pair<int, GPRhythm::RhytmType> lenth() const;
     GPRhythm::Tuplet tuplet() const;
 
     void set_let_ring(bool input_let_ring) { let_ring_value = input_let_ring; }
@@ -251,11 +251,11 @@ struct GPBeat {
 
     using Key = loia::Pair<int32_t, int32_t>;
 
-    void set_lyrics(const std::string &ly) { set_lyrics(-1, -1, ly); }
+    void set_lyrics(const loia::String &ly) { set_lyrics(-1, -1, ly); }
 
-    void set_lyrics(int32_t ti, int32_t mi, const std::string &ly) { lyrics_value.insert_or_assign(Key(ti, mi), ly); }
+    void set_lyrics(int32_t ti, int32_t mi, const loia::String &ly) { lyrics_value.insert_or_assign(Key(ti, mi), ly); }
 
-    std::string lyrics(int32_t ti = -1, int32_t mi = -1) const {
+    loia::String lyrics(int32_t ti = -1, int32_t mi = -1) const {
         Key key(ti, mi);
         auto it = lyrics_value.find(key);
         if (it == lyrics_value.end()) {
@@ -287,7 +287,7 @@ struct GPBeat {
 private:
     int id_value = -1;
     std::vector<std::shared_ptr<GPNote>> notes_value;
-    loia::HashMap<Key, std::string> lyrics_value;
+    loia::HashMap<Key, loia::String> lyrics_value;
     loia::HashMap<Key, int> diagram_idx_value;
     std::shared_ptr<GPRhythm> rhythm;
     DynamicType dynamic_value = DynamicType::MF;

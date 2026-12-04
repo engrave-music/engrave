@@ -24,8 +24,9 @@
 #define MUSE_AUDIO_REVERBPROCESSOR_H
 
 #include <cstdint>
-#include <string>
 
+#include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -43,7 +44,7 @@ struct ReverbProcessor {
 #endif
 
     AudioFxType type() const;
-    std::string name() const;
+    loia::String name() const;
     const AudioFxParams &params() const;
     void set_output_spec(const OutputSpec &spec);
 
@@ -92,7 +93,7 @@ private:
     };
 
     struct ParameterInfo {
-        std::string name;
+        loia::String name;
         loia::Pair<float, float> range;
     };
 
@@ -111,7 +112,7 @@ private:
     // Base Processor data
     struct Processor {
         struct Parameter {
-            std::string name;
+            loia::String name;
             loia::Pair<float, float> value_range;
             float current_value;
 
@@ -121,7 +122,7 @@ private:
         loia::Vec<Parameter> param;
 
         void allocate_parameters(int num);
-        void setup_parameter(int index, const std::string &name, loia::Pair<float, float> value_range, float initial_value);
+        void setup_parameter(int index, loia::StrView name, loia::Pair<float, float> value_range, float initial_value);
         bool set_format(audioch_t input_audio_channels_count, double input_sample_rate, int32_t maximum_block_size);
 
         audioch_t audio_channels_count_value = 0;

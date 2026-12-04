@@ -31,8 +31,8 @@ static String translate([[maybe_unused]] const char *context, const char *key, [
     return String::from_utf8(key);
 }
 
-std::string muse::trc(const char *context, const char *key, const char *disambiguation, int n) {
-    return translate(context, key, disambiguation, n).to_std_string();
+loia::String muse::trc(const char *context, const char *key, const char *disambiguation, int n) {
+    return translate(context, key, disambiguation, n).to_loia_string();
 }
 
 String muse::mtrc(const char *context, const char *key, const char *disambiguation, int n) {

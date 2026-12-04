@@ -82,5 +82,5 @@ PlaybackSetupData KeyboardsSetupDataResolver::do_resolve(const Instrument *instr
         {"sci-fi-synth", {SoundId::SYNTHESIZER, SoundCategory::KEYBOARDS, {SoundSubCategory::ELECTRIC, SoundSubCategory::FX_SCI_FI}}},
     });
 
-    return resolve_setup_data(setup_data, instrument->id().to_std_string());
+    return resolve_setup_data(setup_data, instrument->id().view());
 }

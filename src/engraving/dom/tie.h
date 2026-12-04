@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/array.h>
+
 #include "slurtie.h"
 
 namespace mu::engraving {
@@ -75,7 +77,7 @@ protected:
 
 private:
     int staff_move_ = 0;
-    std::array<PointF, static_cast<size_t>(Grip::GRIPS)> adjustment_offsets_;
+    loia::Array<PointF, static_cast<size_t>(Grip::GRIPS)> adjustment_offsets_;
 };
 
 //---------------------------------------------------------

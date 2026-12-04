@@ -184,8 +184,8 @@ void ReadContext::add_connector_info(std::shared_ptr<ConnectorInfoReader> c) {
     }
 }
 
-static bool distance_sort(const std::pair<int, std::pair<ConnectorInfoReader *, ConnectorInfoReader *>> &p1,
-                          const std::pair<int, std::pair<ConnectorInfoReader *, ConnectorInfoReader *>> &p2) {
+static bool distance_sort(const loia::Pair<int, loia::Pair<ConnectorInfoReader *, ConnectorInfoReader *>> &p1,
+                          const loia::Pair<int, loia::Pair<ConnectorInfoReader *, ConnectorInfoReader *>> &p2) {
     return p1.first < p2.first;
 }
 
@@ -194,16 +194,16 @@ void ReadContext::reconnect_broken_connectors() {
         return;
     }
     LOGD("Reconnecting broken connectors (%d nodes)", int(connectors.size()));
-    std::vector<std::pair<int, std::pair<ConnectorInfoReader *, ConnectorInfoReader *>>> broken_pairs;
+    std::vector<loia::Pair<int, loia::Pair<ConnectorInfoReader *, ConnectorInfoReader *>>> broken_pairs;
     for (size_t i = 1; i < connectors.size(); ++i) {
         for (size_t j = 0; j < i; ++j) {
             ConnectorInfoReader *c1 = connectors[i].get();
             ConnectorInfoReader *c2 = connectors[j].get();
             int d = c1->connection_distance(*c2);
             if (d >= 0) {
-                broken_pairs.push_back(std::make_pair(d, std::make_pair(c1, c2)));
+                broken_pairs.push_back({d, {c1, c2}});
             } else {
-                broken_pairs.push_back(std::make_pair(-d, std::make_pair(c2, c1)));
+                broken_pairs.push_back({-d, {c2, c1}});
             }
         }
     }
@@ -330,7 +330,7 @@ void ReadContext::add_note_anchored_spanner_start_el(Spanner *spanner, EID start
     if (it != incomplete_note_anchored_spanners_.end()) {
         it->second.first = start_element_eid;
     } else {
-        incomplete_note_anchored_spanners_.emplace(spanner, std::make_pair(start_element_eid, EID::invalid()));
+        incomplete_note_anchored_spanners_.emplace(spanner, loia::Pair{start_element_eid, EID::invalid()});
     }
 }
 
@@ -339,7 +339,7 @@ void ReadContext::add_note_anchored_spanner_end_el(Spanner *spanner, EID end_ele
     if (it != incomplete_note_anchored_spanners_.end()) {
         it->second.second = end_element_eid;
     } else {
-        incomplete_note_anchored_spanners_.emplace(spanner, std::make_pair(EID::invalid(), end_element_eid));
+        incomplete_note_anchored_spanners_.emplace(spanner, loia::Pair{EID::invalid(), end_element_eid});
     }
 }
 

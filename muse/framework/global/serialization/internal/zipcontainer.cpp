@@ -404,7 +404,7 @@ struct ZipContainer::Impl {
 
     enum EntryType { DIRECTORY, FILE, SYMLINK };
 
-    void add_entry(EntryType type, const std::string &input_file_name, loia::Span<const loia::u8> contents);
+    void add_entry(EntryType type, loia::StrView input_file_name, loia::Span<const loia::u8> contents);
     bool write_to_device(const uint8_t *data, size_t len);
     bool write_to_device(loia::Span<const loia::u8> data);
 
@@ -413,7 +413,7 @@ struct ZipContainer::Impl {
     void scan_files() const;
     ZipContainer::FileInfo fill_file_info(size_t index) const;
 
-    std::string fix_file_path(loia::Span<const loia::u8> path) const;
+    loia::String fix_file_path(loia::Span<const loia::u8> path) const;
 };
 
 void ZipContainer::Impl::scan_files() const {
@@ -645,7 +645,7 @@ ZipContainer::FileInfo ZipContainer::Impl::fill_file_info(size_t index) const {
     return file_info;
 }
 
-void ZipContainer::Impl::add_entry(EntryType type, const std::string &input_file_name, loia::Span<const loia::u8> contents) {
+void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name, loia::Span<const loia::u8> contents) {
     if (!(device->is_open() || device->open(IODevice::WRITE_ONLY))) {
         status = ZipContainer::FILE_OPEN_ERROR;
         return;
@@ -799,7 +799,7 @@ bool ZipContainer::Impl::write_to_device(const uint8_t *data, size_t len) { retu
 
 bool ZipContainer::Impl::write_to_device(loia::Span<const loia::u8> data) { return device->write(data) == data.size(); }
 
-std::string ZipContainer::Impl::fix_file_path(loia::Span<const loia::u8> path) const {
+loia::String ZipContainer::Impl::fix_file_path(loia::Span<const loia::u8> path) const {
     // fix the file path, if broken (convert separators, eat leading and trailing ones)
     const loia::String generic = from_native_separators(loia::StrView(reinterpret_cast<const char *>(path.data()), path.size()));
     loia::StrView fixed = generic.view();
@@ -818,7 +818,7 @@ std::string ZipContainer::Impl::fix_file_path(loia::Span<const loia::u8> path) c
         fixed.remove_suffix(1);
     }
 
-    return std::string(fixed.data(), fixed.size());
+    return loia::String(fixed);
 }
 
 ZipContainer::ZipContainer(IODevice *device) : p(loia::make_box<Impl>(device)) { assert(device); }
@@ -841,11 +841,11 @@ int ZipContainer::count() const {
     return (int) p->file_headers.size();
 }
 
-bool ZipContainer::file_exists(const std::string &input_file_name) const {
+bool ZipContainer::file_exists(loia::StrView input_file_name) const {
     p->scan_files();
 
     for (size_t i = 0; i < p->file_headers.size(); ++i) {
-        std::string current_file_name = p->fix_file_path(p->file_headers[i].file_name);
+        const loia::String current_file_name = p->fix_file_path(p->file_headers[i].file_name);
         if (current_file_name == input_file_name) {
             return true;
         }
@@ -854,7 +854,7 @@ bool ZipContainer::file_exists(const std::string &input_file_name) const {
     return false;
 }
 
-loia::Vec<loia::u8> ZipContainer::file_data(const std::string &input_file_name) const {
+loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const {
     if (p->status != ZipContainer::NO_ERROR) {
         return {};
     }
@@ -867,7 +867,7 @@ loia::Vec<loia::u8> ZipContainer::file_data(const std::string &input_file_name) 
 
     size_t i = 0;
     for (i = 0; i < p->file_headers.size(); ++i) {
-        std::string current_file_name = p->fix_file_path(p->file_headers[i].file_name);
+        const loia::String current_file_name = p->fix_file_path(p->file_headers[i].file_name);
         if (current_file_name == input_file_name) {
             break;
         }
@@ -1043,14 +1043,13 @@ void ZipContainer::set_compression_policy(CompressionPolicy policy) { p->compres
 
 ZipContainer::CompressionPolicy ZipContainer::compression_policy() const { return p->compression_policy; }
 
-void ZipContainer::add_file(const std::string &input_file_name, loia::Span<const loia::u8> data) {
+void ZipContainer::add_file(loia::StrView input_file_name, loia::Span<const loia::u8> data) {
     const loia::String normalized = from_native_separators(input_file_name);
-    p->add_entry(Impl::FILE, std::string(normalized.data(), normalized.size()), data);
+    p->add_entry(Impl::FILE, normalized, data);
 }
 
-void ZipContainer::add_directory(const std::string &dir_name) {
-    const loia::String normalized = from_native_separators(dir_name);
-    std::string name(normalized.data(), normalized.size());
+void ZipContainer::add_directory(loia::StrView dir_name) {
+    loia::String name = from_native_separators(dir_name);
     // separator is mandatory
     if (name.empty() || name.back() != '/') {
         name.push_back('/');

@@ -55,7 +55,7 @@ double Expression::compute_dynamic_expression_distance(const Dynamic *snapped_dy
     // We are essentially faking the kerning behaviour of dynamic VS expression text
     // There's no other way to do this because the dynamic is a different font.
     String dynamic_text_string = snapped_dyn->xml_text();
-    String f = String::from_std_string("<sym>dynamicForte</sym>");
+    String f = "<sym>dynamicForte</sym>";
     double distance = (dynamic_text_string.ends_with(f) ? 0.2 : 0.5) * spatium();
     distance *= 0.5 * (snapped_dyn->symbol_scale() + (size() / 10));
     return distance;

@@ -22,10 +22,11 @@
 
 #pragma once
 
-#include <string>
 #include <vector>
 
 #include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
@@ -40,7 +41,7 @@ struct Score;
 //---------------------------------------------------------
 
 struct ImageStoreItem {
-    ImageStoreItem(const std::string &p);
+    ImageStoreItem(loia::StrView p);
     void dereference(Image *);
     void reference(Image *);
 
@@ -54,11 +55,11 @@ struct ImageStoreItem {
 
     bool is_used() const { return !references_.empty(); }
 
-    std::string hash_name() const;
+    loia::String hash_name() const;
 
     const loia::Vec<loia::u8> &hash() const { return hash_; }
 
-    const std::string &type() const { return type_; }
+    const loia::String &type() const { return type_; }
 
     void set(loia::Span<const loia::u8> b, loia::Span<const loia::u8> h) {
         buffer_.assign(b);
@@ -68,7 +69,7 @@ struct ImageStoreItem {
 private:
 
     std::vector<Image *> references_;
-    std::string type_; // image type (file extension)
+    loia::String type_; // image type (file extension)
     loia::Vec<loia::u8> buffer_;
     loia::Vec<loia::u8> hash_; // 16 byte content key of buffer_
 };
@@ -83,8 +84,8 @@ struct ImageStore {
     ImageStore &operator=(const ImageStore &) = delete;
     ~ImageStore();
 
-    ImageStoreItem *get_image(std::string name) const;
-    ImageStoreItem *add(const std::string &name, loia::Span<const loia::u8>);
+    ImageStoreItem *get_image(loia::StrView name) const;
+    ImageStoreItem *add(loia::StrView name, loia::Span<const loia::u8>);
     void clear_unused();
 
     typedef std::vector<ImageStoreItem *> ItemList;

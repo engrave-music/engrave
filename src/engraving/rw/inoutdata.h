@@ -27,6 +27,7 @@
 
 #include <loia/btree.h>
 #include <loia/optional.h>
+#include <loia/utility.h>
 
 #include "linksindexer.h"
 #include "write/writecontext.h"
@@ -37,7 +38,7 @@ struct LinkedObjects;
 
 namespace mu::engraving::rw {
 struct ReadLinks {
-    loia::BTreeMap<int /*staffIndex*/, std::vector<std::pair<LinkedObjects *, Location>>> staff_linked_elements; // one list per staff
+    loia::BTreeMap<int /*staffIndex*/, std::vector<loia::Pair<LinkedObjects *, Location>>> staff_linked_elements; // one list per staff
     LinksIndexer links_indexer;
 };
 

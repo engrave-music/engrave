@@ -23,7 +23,7 @@ struct GPDrum {
 struct GPDrumSetResolver {
 
     GPDrumSetResolver() = default;
-    virtual ~GPDrumSetResolver() = default;
+    ~GPDrumSetResolver() = default;
 
     void init_gp_drum();
 

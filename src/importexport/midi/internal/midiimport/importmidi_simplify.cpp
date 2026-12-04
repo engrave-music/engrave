@@ -25,6 +25,7 @@
 #include <vector>
 
 #include <loia/btree.h>
+#include <loia/utility.h>
 
 #include "../midishared/midifile.h"
 #include "engraving/dom/durationtype.h"
@@ -42,7 +43,7 @@
 using namespace mu::engraving;
 
 namespace mu::iex::midi { namespace Simplify {
-bool has_complex_beamed_durations(const std::vector<std::pair<ReducedFraction, TDuration>> &list) {
+bool has_complex_beamed_durations(const std::vector<loia::Pair<ReducedFraction, TDuration>> &list) {
     for (const auto &d : list) {
         if (d.second == DurationType::V_16TH || d.second == DurationType::V_32ND || d.second == DurationType::V_64TH ||
             d.second == DurationType::V_128TH || d.second == DurationType::V_256TH || d.second == DurationType::V_512TH ||

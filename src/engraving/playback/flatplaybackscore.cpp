@@ -11,7 +11,9 @@
 
 namespace mu::engraving {
 namespace {
-bool track_less(const std::pair<InstrumentTrackId, muse::mpe::TrackEvents> &entry, const InstrumentTrackId &id) { return entry.first < id; }
+bool track_less(const loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents> &entry, const InstrumentTrackId &id) {
+    return entry.first < id;
+}
 
 struct FlatStore {
     PlaybackScore &score;
@@ -74,7 +76,7 @@ std::uint64_t track_working_bytes(const muse::mpe::TrackEvents &track) {
 
 std::uint64_t score_working_bytes(const PlaybackScore &score) {
     std::uint64_t total =
-        static_cast<std::uint64_t>(score.tracks.capacity()) * sizeof(std::pair<InstrumentTrackId, muse::mpe::TrackEvents>);
+        static_cast<std::uint64_t>(score.tracks.capacity()) * sizeof(loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents>);
     for (const auto &[id, events] : score.tracks) {
         total += track_working_bytes(events);
     }
@@ -85,7 +87,7 @@ std::uint64_t score_working_bytes(const PlaybackScore &score) {
 muse::mpe::TrackEvents &PlaybackScore::track(const InstrumentTrackId &id) {
     auto it = std::lower_bound(tracks.begin(), tracks.end(), id, track_less);
     if (it == tracks.end() || it->first != id) {
-        it = tracks.emplace(it, id, muse::mpe::TrackEvents{});
+        it = tracks.emplace(it, loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents>{id, muse::mpe::TrackEvents{}});
     }
     return it->second;
 }

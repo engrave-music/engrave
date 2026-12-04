@@ -6,9 +6,9 @@ namespace muse {
 static constexpr int from_hex(char c);
 static int hex2int(const char *s, int n);
 static bool get_hex_rgb(const char *name, size_t len, Rgba *rgba);
-static std::string rgb2hex(int r, int g, int b, int a = Color::default_alpha);
-static std::string rgb2hex(Rgba rgba);
-static void append_hex_component(int num, std::string &out);
+static loia::String rgb2hex(int r, int g, int b, int a = Color::default_alpha);
+static loia::String rgb2hex(Rgba rgba);
+static void append_hex_component(int num, loia::String &out);
 
 Color::Color() noexcept { is_valid_ = false; }
 
@@ -28,9 +28,9 @@ bool Color::operator!=(const Color &other) const noexcept { return !operator==(o
 
 bool Color::operator<(const Color &other) const noexcept { return rgba_ < other.rgba_; }
 
-std::string Color::to_string() const { return rgb2hex(rgba_); }
+loia::String Color::to_string() const { return rgb2hex(rgba_); }
 
-Color Color::from_string(const std::string &str) {
+Color Color::from_string(loia::StrView str) {
     Color c;
     c.set_named_color(str);
     return c;
@@ -42,7 +42,7 @@ Color Color::from_string(const char *str) {
     return c;
 }
 
-Color Color::from_string(const String &str) { return from_string(str.to_std_string()); }
+Color Color::from_string(const String &str) { return from_string(str.view()); }
 
 bool Color::is_valid() const noexcept { return is_valid_; }
 
@@ -54,7 +54,7 @@ int Color::blue() const noexcept { return get_blue(rgba_); }
 
 int Color::alpha() const noexcept { return get_alpha(rgba_); }
 
-void Color::set_named_color(const std::string &color) {
+void Color::set_named_color(loia::StrView color) {
     if (color.empty()) {
         is_valid_ = false;
         return;
@@ -76,7 +76,7 @@ void Color::set_named_color(const char *color) {
     if (!color) {
         return;
     }
-    set_named_color(std::string(color));
+    set_named_color(loia::StrView(color));
 }
 
 void Color::set_red(int value) noexcept { set_rgba(value, green(), blue(), alpha()); }
@@ -175,14 +175,14 @@ static bool get_hex_rgb(const char *name, size_t len, Rgba *rgba) {
     return true;
 }
 
-static void append_hex_component(int num, std::string &out) {
+static void append_hex_component(int num, loia::String &out) {
     static constexpr char hex[] = "0123456789ABCDEF";
     out.push_back(hex[(num >> 4) & 0xF]);
     out.push_back(hex[num & 0xF]);
 }
 
-static std::string rgb2hex(int r, int g, int b, int a) {
-    std::string out;
+static loia::String rgb2hex(int r, int g, int b, int a) {
+    loia::String out;
     out.reserve(9);
     out.push_back('#');
     append_hex_component(r, out);
@@ -194,5 +194,5 @@ static std::string rgb2hex(int r, int g, int b, int a) {
     return out;
 }
 
-static std::string rgb2hex(Rgba rgba) { return rgb2hex(get_red(rgba), get_green(rgba), get_blue(rgba), get_alpha(rgba)); }
+static loia::String rgb2hex(Rgba rgba) { return rgb2hex(get_red(rgba), get_green(rgba), get_blue(rgba), get_alpha(rgba)); }
 } // namespace muse

@@ -62,7 +62,7 @@ const Fraction Part::main_instrument_tick = Fraction(-1, 1);
 Part::Part(Score *s, ElementType type) : EngravingObject(type, s) {
     show_ = true;
     soloist_ = false;
-    set_instrument(std::make_unique<Instrument>());
+    set_instrument(loia::make_box<Instrument>());
     prefer_sharp_flat_ = PreferSharpFlat::AUTO;
 }
 
@@ -309,12 +309,12 @@ void Part::set_midi_channel(int ch, int port, const Fraction &tick) {
 //   setInstrument
 //---------------------------------------------------------
 
-void Part::set_instrument(std::unique_ptr<Instrument> instrument) {
+void Part::set_instrument(loia::Box<Instrument> instrument) {
     instruments_.set_instrument(instrument.get(), main_instrument_tick.ticks());
-    primary_instrument_ = std::move(instrument);
+    primary_instrument_ = loia::move(instrument);
 }
 
-void Part::set_instrument(const Instrument &instrument) { set_instrument(std::make_unique<Instrument>(instrument)); }
+void Part::set_instrument(const Instrument &instrument) { set_instrument(loia::make_box<Instrument>(instrument)); }
 
 void Part::set_instrument_at(Instrument &instrument, const Fraction &tick) { instruments_.set_instrument(&instrument, tick.ticks()); }
 
@@ -860,14 +860,14 @@ void Part::update_harmony_channels(bool is_do_on_instrument_changed, bool check_
 
     if (!harmony_channel() && harmony_count() > 0) {
         Instrument *instr = instrument();
-        auto c = std::make_unique<InstrChannel>(*instr->channel(0));
+        auto c = loia::make_box<InstrChannel>(*instr->channel(0));
         // default to program 0, which is piano in General MIDI
         c->set_program(0);
         if (c->bank() == 128) { // drumset?
             c->set_bank(0);
         }
         c->set_name(String::from_utf8(InstrChannel::harmony_name));
-        instr->append_channel(std::move(c));
+        instr->append_channel(loia::move(c));
         on_instrument_changed();
     }
 }

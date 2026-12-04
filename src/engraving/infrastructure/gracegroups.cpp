@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-#include <array>
-
+#include <loia/array.h>
+#include <loia/box.h>
 #include <loia/hash_map.h>
+#include <loia/optional.h>
 
 #include "dom/chord.h"
 #include "dom/score.h"
@@ -13,7 +14,7 @@ using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
 
 struct LayoutContext::GraceGroups {
-    using Groups = std::array<std::unique_ptr<GraceNotesGroup>, 2>;
+    using Groups = loia::Array<loia::Optional<loia::Box<GraceNotesGroup>>, 2>;
     loia::HashMap<const Chord *, Groups> chords;
 };
 
@@ -31,23 +32,27 @@ LayoutContext::~LayoutContext() {
 
 GraceNotesGroup &LayoutContext::update_grace_group(Chord *chord, bool after) {
     if (!grace_groups_) {
-        grace_groups_ = std::make_unique<GraceGroups>();
+        grace_groups_ = loia::make_box<GraceGroups>();
     }
-    auto &group = grace_groups_->chords[chord][after ? 1 : 0];
+    auto &group = (*grace_groups_)->chords[chord][after ? 1 : 0];
     if (!group) {
-        group = std::make_unique<GraceNotesGroup>(chord);
+        group = loia::make_box<GraceNotesGroup>(chord);
     }
     const auto notes = after ? chord->grace_notes_after() : chord->grace_notes_before();
-    group->assign(notes.begin(), notes.end());
-    return *group;
+    (*group)->assign(notes.begin(), notes.end());
+    return **group;
 }
 
 const GraceNotesGroup *LayoutContext::grace_group(const Chord *chord, bool after) const {
     if (!grace_groups_) {
         return nullptr;
     }
-    const auto it = grace_groups_->chords.find(chord);
-    return it == grace_groups_->chords.end() ? nullptr : it->second[after ? 1 : 0].get();
+    const auto it = (*grace_groups_)->chords.find(chord);
+    if (it == (*grace_groups_)->chords.end()) {
+        return nullptr;
+    }
+    const auto &group = it->second[after ? 1 : 0];
+    return group ? group->get() : nullptr;
 }
 
 void LayoutContext::clear_grace_attachments(EngravingObject *object) const {

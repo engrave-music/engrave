@@ -22,10 +22,11 @@
 #pragma once
 
 #include <ctime>
-#include <string>
 
 #include <loia/box.h>
 #include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
@@ -44,7 +45,7 @@ struct ZipContainer {
     enum Status { NO_ERROR, FILE_OPEN_ERROR, FILE_READ_ERROR, FILE_WRITE_ERROR, FILE_ERROR };
 
     struct FileInfo {
-        std::string file_path;
+        loia::String file_path;
         bool is_dir = false;
         bool is_file = false;
         bool is_sym_link = false;
@@ -63,8 +64,8 @@ struct ZipContainer {
     loia::Vec<FileInfo> file_info_list() const;
     int count() const;
 
-    bool file_exists(const std::string &file_name) const;
-    loia::Vec<loia::u8> file_data(const std::string &file_name) const;
+    bool file_exists(loia::StrView file_name) const;
+    loia::Vec<loia::u8> file_data(loia::StrView file_name) const;
 
     // Write
     enum CompressionPolicy { ALWAYS_COMPRESS, NEVER_COMPRESS, AUTO_COMPRESS };
@@ -72,8 +73,8 @@ struct ZipContainer {
     void set_compression_policy(CompressionPolicy policy);
     CompressionPolicy compression_policy() const;
 
-    void add_file(const std::string &file_name, loia::Span<const loia::u8> data);
-    void add_directory(const std::string &dir_name);
+    void add_file(loia::StrView file_name, loia::Span<const loia::u8> data);
+    void add_directory(loia::StrView dir_name);
 
 private:
 

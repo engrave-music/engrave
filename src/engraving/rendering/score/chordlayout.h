@@ -24,6 +24,7 @@
 
 #include <vector>
 
+#include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/span.h>
 
@@ -154,7 +155,7 @@ private:
     static void place_dots(const std::vector<Chord *> &chords, const std::vector<Note *> &notes, LayoutContext &ctx);
 
     static void set_dot_relative_line(Note *note, int dot_move, LayoutContext &ctx);
-    static void set_dot_x(const std::vector<Chord *> &chords, const std::array<double, 3 * ::mu::engraving::voices> &dot_pos,
+    static void set_dot_x(const std::vector<Chord *> &chords, const loia::Array<double, 3 * ::mu::engraving::voices> &dot_pos,
                           const Staff *staff, const double up_dot_pos_x, const double down_dot_pos_x);
 
     static void skip_accidentals(Segment *segment, track_idx_t start_track, track_idx_t end_track);

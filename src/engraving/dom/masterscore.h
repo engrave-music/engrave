@@ -25,6 +25,7 @@
 #include <memory>
 
 #include <loia/array.h>
+#include <loia/box.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
@@ -60,9 +61,9 @@ struct MidiMapping {
 
     const Part *part() const { return part_; }
 
-    InstrChannel *articulation() { return articulation_.get(); }
+    InstrChannel *articulation() { return articulation_ ? articulation_->get() : nullptr; }
 
-    const InstrChannel *articulation() const { return articulation_.get(); }
+    const InstrChannel *articulation() const { return articulation_ ? articulation_->get() : nullptr; }
 
     signed char port() const { return port_; }
 
@@ -74,7 +75,7 @@ private:
     friend struct MasterScore;
 
     Part *part_ = nullptr;
-    std::unique_ptr<InstrChannel> articulation_;
+    loia::Optional<loia::Box<InstrChannel>> articulation_;
     signed char port_ = 0;
     signed char channel_ = 0;
     PartChannelSettingsLink link_;
@@ -105,7 +106,7 @@ public:
 
     void set_read_only(bool ro) { read_only_ = ro; }
 
-    TransactionManager *transaction_manager() const { return transaction_manager_.get(); }
+    TransactionManager *transaction_manager() const { return transaction_manager_ ? transaction_manager_->get() : nullptr; }
 
     uint64_t source_revision() const { return source_revision_; }
 
@@ -257,7 +258,7 @@ private:
     void init_parts(Excerpt *);
 
     EIDRegister eid_register_;
-    std::unique_ptr<TransactionManager> transaction_manager_;
+    mutable loia::Optional<loia::Box<TransactionManager>> transaction_manager_;
     uint64_t source_revision_ = 0;
     uint64_t saved_revision_ = 0;
     TimeSigMap *sigmap_ = nullptr;

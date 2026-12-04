@@ -21,7 +21,7 @@
  */
 #include "eid.h"
 
-#include <string>
+#include <algorithm>
 
 #include <loia/rng.h>
 #include <loia/types.h>
@@ -146,17 +146,13 @@ char *EID::to_chars(char *const first, char *const last) const {
     return it;
 }
 
-std::string EID::to_std_string() const {
-    std::string base64_repr(::mu::engraving::EID::max_str_size, char{});
-    const char *last = to_chars(base64_repr.data(), base64_repr.data() + base64_repr.size());
-    base64_repr.resize(last - base64_repr.data());
-
-    return base64_repr;
+loia::String EID::to_string() const {
+    char buf[::mu::engraving::EID::max_str_size];
+    const char *last = to_chars(buf, buf + sizeof(buf));
+    return loia::String(buf, static_cast<loia::usize>(last - buf));
 }
 
-EID EID::from_std_string(const std::string &s) { return from_std_string(loia::StrView(s)); }
-
-EID EID::from_std_string(const loia::StrView s) {
+EID EID::from_string(const loia::StrView s) {
     const auto separator = s.find(::separator_constant);
     if (!separator || s.find(::separator_constant, *separator + 1).has_value()) {
         return EID::invalid();

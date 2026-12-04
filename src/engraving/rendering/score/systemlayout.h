@@ -24,6 +24,7 @@
 #include <vector>
 
 #include <loia/btree.h>
+#include <loia/utility.h>
 
 #include "../../dom/measure.h"
 #include "../../dom/segment.h"
@@ -96,7 +97,7 @@ private:
         double measure_pos = 0.0;
         loia::BTreeMap<EngravingItem *, PointF> element_positions;
         loia::BTreeMap<EngravingItem *, double> element_widths;
-        std::vector<std::pair<SharedPart *, RenderedStaveSharingStates>> stave_sharing_states;
+        std::vector<loia::Pair<SharedPart *, RenderedStaveSharingStates>> stave_sharing_states;
         bool cur_header = false;
         bool cur_trailer = false;
 

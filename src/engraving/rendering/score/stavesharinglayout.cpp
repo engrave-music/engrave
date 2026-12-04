@@ -28,6 +28,7 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 
 #include "dom/breath.h"
 #include "dom/chord.h"
@@ -235,7 +236,7 @@ bool StaveSharingLayout::is_valid(const SharedTrackMap &map, const TrackGroup &o
     if (map.empty() || !std::ranges::all_of(origin_tracks, [&](auto track) { return map.contains(track); })) return false;
     const SharedPart &part = *ctx.cur_shared_part;
     const auto shared_range = part.track_range();
-    std::vector<std::pair<track_idx_t, track_idx_t>> by_shared_track;
+    std::vector<loia::Pair<track_idx_t, track_idx_t>> by_shared_track;
     for (const auto &[origin, shared] : map) {
         if (shared < shared_range.start_track || shared >= shared_range.end_track) return false;
         if (!std::ranges::any_of(part.origin_parts(), [origin](const Part *p) {
@@ -244,7 +245,7 @@ bool StaveSharingLayout::is_valid(const SharedTrackMap &map, const TrackGroup &o
                 return origin >= range.start_track && origin < range.end_track;
             }))
             return false;
-        by_shared_track.emplace_back(shared, origin);
+        by_shared_track.push_back({shared, origin});
     }
     std::ranges::sort(by_shared_track);
 
@@ -296,15 +297,15 @@ void StaveSharingLayout::update_track_maps(StaveSharingContext &ctx) {
         return RenderedStaveSharingState{map ? std::move(*map) : SharedTrackMap{}, false, !map};
     };
 
-    std::vector<std::pair<Fraction, RenderedStaveSharingState>> states;
+    std::vector<loia::Pair<Fraction, RenderedStaveSharingState>> states;
     if (first == last || first->first > start) {
         const auto active = first == authored.begin() ? nullptr : &*std::prev(first);
         auto initial = resolve(start, first != last ? first->first : end, active ? &active->second : nullptr);
-        states.emplace_back(start, std::move(initial));
+        states.push_back({start, std::move(initial)});
     }
     for (auto it = first; it != last; ++it) {
         const auto next = std::next(it);
-        states.emplace_back(it->first, resolve(it->first, next != last ? next->first : end, &it->second));
+        states.push_back({it->first, resolve(it->first, next != last ? next->first : end, &it->second)});
     }
     ctx.s_tick = start;
     ctx.e_tick = end;

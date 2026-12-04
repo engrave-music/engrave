@@ -114,7 +114,7 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
                                                        const muse::mpe::ArticulationMap &articulations) {
                 loia::StrBuf text;
                 music::test::LegacyDump{text}.note(track, note, articulations);
-                return std::string(text.view().data(), text.view().size());
+                return text.take();
             };
             test::PlaybackCapture::track = [&](auto id, const auto &instrument, const auto &events) {
                 loia::StrBuf text;

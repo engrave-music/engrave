@@ -23,11 +23,11 @@
 #define IMPORTMIDI_OPERATIONS_H
 
 #include <cstdint>
-#include <string>
 #include <vector>
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/string.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
@@ -44,7 +44,7 @@ namespace mu::iex::midi {
 struct ReducedFraction;
 
 namespace MidiCharset {
-std::string default_charset();
+loia::String default_charset();
 } // namespace MidiCharset
 
 namespace Quantize {
@@ -154,7 +154,7 @@ private:
 struct Opers {
     // data that cannot be changed by the user
     TrackOp<int> channel = TrackOp<int>(int());
-    TrackOp<std::string> staff_name = TrackOp<std::string>(std::string()); // will be converted to unicode later
+    TrackOp<loia::String> staff_name = TrackOp<loia::String>(loia::String()); // will be converted to unicode later
     TrackOp<muse::String> midi_instr_name = TrackOp<muse::String>(muse::String());
     TrackOp<std::vector<const engraving::InstrumentTemplate *>> ms_instr_list =
         TrackOp<std::vector<const engraving::InstrumentTemplate *>>(std::vector<const engraving::InstrumentTemplate *>());
@@ -213,13 +213,13 @@ struct FileData {
     loia::Vec<loia::u8> v_header_data;
     int track_count = 0;
     Opers track_opers;
-    std::string charset = MidiCharset::default_charset();
+    loia::String charset = MidiCharset::default_charset();
     // after the user applies MIDI import operations this value should be set
     // to false.
     // tracks of <tick, lyric fragment> from karaoke files: there can be
     // multiple lyric tracks, and lyric track count != MIDI track count in
     // general.
-    std::vector<loia::BTreeMultiMap<ReducedFraction, std::string>> lyric_tracks;
+    std::vector<loia::BTreeMultiMap<ReducedFraction, loia::String>> lyric_tracks;
     loia::BTreeMultiMap<ReducedFraction, muse::String> chord_names;
     HumanBeatData human_beat_data;
 };
@@ -228,25 +228,25 @@ struct Data {
     FileData *data();
     const FileData *data() const;
 
-    void add_new_midi_file(const std::string &file_name);
+    void add_new_midi_file(const loia::String &file_name);
     int current_track() const;
-    void set_midi_file_data(const std::string &file_name, const MidiFile &midi_file);
-    void exclude_midi_file(const std::string &file_name);
-    bool has_midi_file(const std::string &file_name);
-    const MidiFile *midi_file(const std::string &file_name);
-    std::vector<std::string> all_midi_files() const;
-    void set_operations_file(const std::string &file_name);
+    void set_midi_file_data(const loia::String &file_name, const MidiFile &midi_file);
+    void exclude_midi_file(const loia::String &file_name);
+    bool has_midi_file(const loia::String &file_name);
+    const MidiFile *midi_file(const loia::String &file_name);
+    std::vector<loia::String> all_midi_files() const;
+    void set_operations_file(const loia::String &file_name);
 
 
 private:
     friend struct CurrentTrackSetter;
     friend struct CurrentMidiFileSetter;
 
-    std::string current_midi_file;
-    std::string midi_operations_file;
+    loia::String current_midi_file;
+    loia::String midi_operations_file;
     int current_track_value = -1;
 
-    loia::BTreeMap<std::string, FileData> data_value; // <file name, tracks data>
+    loia::BTreeMap<loia::String, FileData> data_value; // <file name, tracks data>
 };
 
 // scoped setter of current track
@@ -270,7 +270,7 @@ private:
 
 // scoped setter of current MIDI file
 struct CurrentMidiFileSetter {
-    CurrentMidiFileSetter(Data &opers, const std::string &file_name) : opers_value(opers) {
+    CurrentMidiFileSetter(Data &opers, const loia::String &file_name) : opers_value(opers) {
         old_value = opers_value.current_midi_file;
         opers_value.current_midi_file = file_name;
     }
@@ -279,7 +279,7 @@ struct CurrentMidiFileSetter {
 
 private:
     Data &opers_value;
-    std::string old_value;
+    loia::String old_value;
     // disallow heap allocation - for stack-only usage
     void *operator new(size_t);           // standard new
     void *operator new(size_t, void *);   // placement new

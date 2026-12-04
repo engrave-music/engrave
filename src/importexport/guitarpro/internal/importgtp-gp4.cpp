@@ -619,8 +619,8 @@ int GuitarPro4::convert_g_p4_slide_num(int sl) {
 //---------------------------------------------------------
 
 bool GuitarPro4::read(IODevice *io) {
-    continious_elements_builder_ = std::make_unique<ContiniousElementsBuilder>(score);
-    guitar_bend_importer_ = std::make_unique<GuitarBendImporter>(score);
+    continious_elements_builder_ = loia::make_box<ContiniousElementsBuilder>(score);
+    guitar_bend_importer_ = loia::make_box<GuitarBendImporter>(score);
 
     f = io;
     cur_pos = 30;
@@ -765,7 +765,7 @@ bool GuitarPro4::read(IODevice *io) {
         if (midi_channel == ::mu::iex::guitarpro::gp_default_percussion_channel) {
             clef_id = ClefType::PERC;
             StaffTypes type = StaffTypes::PERC_DEFAULT;
-            if (auto it = drumset::perc_staff_lines_from_instrument.find(name.to_std_string());
+            if (auto it = drumset::perc_staff_lines_from_instrument.find(name.view());
                 it != drumset::perc_staff_lines_from_instrument.end()) {
                 drumset::init_guitar_pro_percussion_set(it->second);
                 drumset::set_instrument_drumset(instr, it->second);
@@ -1127,7 +1127,7 @@ bool GuitarPro4::read(IODevice *io) {
             }
             if (measure_len < measure->ticks()) {
                 score->set_rest(tick, track, measure->ticks() - measure_len, false, nullptr, false);
-                continious_elements_builder_->notify_uncompleted_measure();
+                (*continious_elements_builder_)->notify_uncompleted_measure();
             }
         }
 
@@ -1153,8 +1153,8 @@ bool GuitarPro4::read(IODevice *io) {
         score->add_element(s);
     }
 
-    continious_elements_builder_->add_elements_to_score();
-    guitar_bend_importer_->add_elements_to_score();
+    (*continious_elements_builder_)->add_elements_to_score();
+    (*guitar_bend_importer_)->add_elements_to_score();
     add_tunings();
     utils::add_play_count_texts(score);
 

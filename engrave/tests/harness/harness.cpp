@@ -112,9 +112,9 @@ std::string inv(Document &document) {
     loia::HashSet<const EngravingObject *> objects;
     for (EngravingObject *object : document_objects(master)) objects.insert(object);
     for (const auto &[eid, object] : master.eid_register()->entries()) {
-        if (object->eid() != eid) return eid.to_std_string() + ": the reverse entry disagrees";
+        if (object->eid() != eid) return to_std(eid.to_string()) + ": the reverse entry disagrees";
         if (id_class(*object) == IdClass::PERSISTED && !objects.contains(object) && !in_score(master, object))
-            return eid.to_std_string() + " names an element that left the document";
+            return to_std(eid.to_string()) + " names an element that left the document";
     }
     for (const LiveId &entry : live_ids(master)) {
         if (master.eid_register()->item_from_eid(to_engine(entry.id)) != entry.object)

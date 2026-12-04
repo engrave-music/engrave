@@ -22,12 +22,11 @@
 
 #pragma once
 
-#include <utility>
-
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/span.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 
 #include "engraving/engravingerrors.h"
 #include "global/serialization/xmlstreamreader.h"
@@ -60,7 +59,7 @@ struct PageFormat {
     bool twosided = false;
 };
 
-typedef std::pair<int, int> StartStop;
+typedef loia::Pair<int, int> StartStop;
 typedef std::vector<StartStop> StartStopList;
 
 //---------------------------------------------------------

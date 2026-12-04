@@ -1,8 +1,10 @@
 #include "gpconverter.h"
 
 #include <loia/algo.h>
+#include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/string.h>
 
 #include "../guitarprodrumset.h"
 #include "../utils.h"
@@ -139,7 +141,7 @@ static mu::engraving::TripletFeelType triplet_feel_type(GPMasterBar::TripletFeel
     return TripletFeelType::NONE;
 }
 
-static std::pair<bool, mu::engraving::OttavaType> ottava_type(GPBeat::OttavaType t) {
+static loia::Pair<bool, mu::engraving::OttavaType> ottava_type(GPBeat::OttavaType t) {
     static const auto types = [] {
         using Map = loia::HashMap<GPBeat::OttavaType, mu::engraving::OttavaType>;
         const Map::value_type entries[] = {{GPBeat::OttavaType::VA8, OttavaType::OTTAVA_8VA},
@@ -218,7 +220,10 @@ static loia::HashMap<uint64_t, mu::engraving::StringData> string_datas;
 
 EngravingConfiguration *GPConverter::engraving_configuration() const { return score_value->configuration(); }
 
-GPConverter::GPConverter(Score *score, std::unique_ptr<GPDomModel> &&gp_dom) : score_value(score), gp_dom_value(std::move(gp_dom)) {
+GPConverter::GPConverter(Score *score, loia::Box<GPDomModel> &&gp_dom)
+    : score_value(score), gp_dom_value(loia::move(gp_dom)), drum_resolver(loia::make_box<GPDrumSetResolver>()),
+      continious_elements_builder_(loia::make_box<ContiniousElementsBuilder>(score_value)),
+      guitar_bend_importer_(loia::make_box<GuitarBendImporter>(score_value)) {
     static constexpr decltype(drum_extension)::value_type extensions[] = {
         {91, 40},  //Snare(rim shot)
         {92, 42},  //Hi Hat (half)
@@ -259,13 +264,10 @@ GPConverter::GPConverter(Score *score, std::unique_ptr<GPDomModel> &&gp_dom) : s
     };
     drum_extension = decltype(drum_extension)::from_span(extensions);
 
-    drum_resolver = std::make_unique<GPDrumSetResolver>();
     drum_resolver->init_gp_drum();
-    continious_elements_builder_ = std::make_unique<ContiniousElementsBuilder>(score_value);
-    guitar_bend_importer_ = std::make_unique<GuitarBendImporter>(score_value);
 }
 
-const std::unique_ptr<GPDomModel> &GPConverter::gp_dom() const { return gp_dom_value; }
+const loia::Box<GPDomModel> &GPConverter::gp_dom() const { return gp_dom_value; }
 
 void GPConverter::convert_gp() {
     set_up_gp_score(gp_dom_value->score());
@@ -336,7 +338,7 @@ void GPConverter::fill_tuplet() {
     next_tuplet_info_.lowest_base = NextTupletInfo::initial_lowest_base;
 }
 
-void GPConverter::convert(const std::vector<std::unique_ptr<GPMasterBar>> &master_bars) {
+void GPConverter::convert(const std::vector<loia::Box<GPMasterBar>> &master_bars) {
     for (uint32_t mi = 0; mi < master_bars.size(); ++mi) {
         Context ctx;
         ctx.master_bar_index = mi;
@@ -374,7 +376,7 @@ void GPConverter::convert_master_bar(const GPMasterBar *m_b, Context ctx) {
 void GPConverter::fix_empty_measures() {
     // Get all ChordRest elems and sort them by staves
     // Also store root Segment ptr will need it later to delete some rest elems
-    loia::BTreeMap<track_idx_t, std::vector<std::pair<Segment *, EngravingItem *>>> elems;
+    loia::BTreeMap<track_idx_t, std::vector<loia::Pair<Segment *, EngravingItem *>>> elems;
 
     size_t ntracks = score_value->ntracks();
     SegmentType type = SegmentType::CHORD_REST;
@@ -432,7 +434,7 @@ void GPConverter::fix_empty_measures() {
     }
 }
 
-void GPConverter::convert_bars(const std::vector<std::unique_ptr<GPBar>> &bars, Context ctx) {
+void GPConverter::convert_bars(const std::vector<loia::Box<GPBar>> &bars, Context ctx) {
     ctx.cur_track = 0;
     for (const auto &bar : bars) {
         chord_exists_in_bar_ = false;
@@ -508,7 +510,7 @@ void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, int32_t 
     last_time_sig.denominator = sig.denominator;
 }
 
-void GPConverter::convert_voices(const std::vector<std::unique_ptr<GPVoice>> &voices, Context ctx) {
+void GPConverter::convert_voices(const std::vector<loia::Box<GPVoice>> &voices, Context ctx) {
     if (voices.empty()) {
         ctx.cur_tick = score_value->last_measure()->tick();
         fill_uncompleted_measure(ctx);
@@ -521,7 +523,7 @@ void GPConverter::convert_voices(const std::vector<std::unique_ptr<GPVoice>> &vo
     }
 
     bool has_first_voice =
-        loia::any_of(voices.begin(), voices.end(), [](const std::unique_ptr<GPVoice> &voice) { return voice->position() == 0; });
+        loia::any_of(voices.begin(), voices.end(), [](const loia::Box<GPVoice> &voice) { return voice->position() == 0; });
 
     if (!has_first_voice && score_value->last_measure()) {
         score_value->set_rest(score_value->last_measure()->tick(), current_track_first_voice, score_value->last_measure()->ticks(), true,
@@ -1045,14 +1047,14 @@ void GPConverter::set_up_gp_score(const GPScore *gpscore) {
     }
 }
 
-void GPConverter::set_up_tracks(const loia::BTreeMap<int, std::unique_ptr<GPTrack>> &tracks) {
+void GPConverter::set_up_tracks(const loia::BTreeMap<int, loia::Box<GPTrack>> &tracks) {
     string_datas.clear();
     for (const auto &track : tracks) {
         set_up_track(track.second);
     }
 }
 
-void GPConverter::set_up_track(const std::unique_ptr<GPTrack> &t_r) {
+void GPConverter::set_up_track(const loia::Box<GPTrack> &t_r) {
     int programm = t_r->programm();
     int midi_channel = t_r->midi_channel();
 
@@ -1096,7 +1098,7 @@ void GPConverter::set_up_track(const std::unique_ptr<GPTrack> &t_r) {
 
         Staff *staff = part->staff(0);
         StaffTypes type = StaffTypes::PERC_DEFAULT;
-        if (auto it = drumset::perc_staff_lines_from_instrument.find(t_r->name().to_std_string());
+        if (auto it = drumset::perc_staff_lines_from_instrument.find(t_r->name().view());
             it != drumset::perc_staff_lines_from_instrument.end()) {
             drumset::init_guitar_pro_percussion_set(it->second);
             drumset::set_instrument_drumset(part->instrument(), it->second);
@@ -1120,7 +1122,7 @@ void GPConverter::set_up_track(const std::unique_ptr<GPTrack> &t_r) {
         auto tuning = staff_properties.tuning;
         bool use_preset_table = staff_properties.ignore_flats;
 
-        std::array<uint64_t, 3> flat_presets{0x3f3a36312c27, 0x3c37332e2924, 0x3f3a36312c25};
+        loia::Array<uint64_t, 3> flat_presets{0x3f3a36312c27, 0x3c37332e2924, 0x3f3a36312c25};
 
         uint64_t k = 0;
         for (size_t i = 0; i < tuning.size(); ++i) {
@@ -1160,7 +1162,7 @@ void GPConverter::collect_tempo_map(const GPMasterTracks *m_tr) {
 
 void GPConverter::collect_fermatas(const GPMasterBar *m_b, Measure *measure) {
     for (const auto &ferm : m_b->fermatas()) {
-        this->fermatas.push_back(std::make_pair(measure, ferm));
+        this->fermatas.push_back(loia::Pair{measure, ferm});
     }
 }
 
@@ -1903,10 +1905,10 @@ void GPConverter::add_single_slide(const GPNote *gpnote, Note *note) {
 
 void GPConverter::collect_continuous_slide(const GPNote *gpnote, Note *note) {
     if (gpnote->slides()[0]) {
-        slide_hammer_on_map.push_back(std::pair(note, SlideHammerOn::SLIDE));
+        slide_hammer_on_map.push_back(loia::Pair{note, SlideHammerOn::SLIDE});
     }
     if (gpnote->slides()[1]) {
-        slide_hammer_on_map.push_back(std::pair(note, SlideHammerOn::LEGATO_SLIDE));
+        slide_hammer_on_map.push_back(loia::Pair{note, SlideHammerOn::LEGATO_SLIDE});
     }
 }
 
@@ -1926,7 +1928,7 @@ void GPConverter::add_pick_scrape(const GPNote *gpnote, Note *note) {
 
 void GPConverter::collect_hammer_on(const GPNote *gpnote, Note *note) {
     if (gpnote->hammer_on() == GPNote::HammerOn::START) {
-        slide_hammer_on_map.push_back(std::pair(note, SlideHammerOn::HAMMER_ON));
+        slide_hammer_on_map.push_back(loia::Pair{note, SlideHammerOn::HAMMER_ON});
     }
 }
 
@@ -2699,13 +2701,13 @@ void GPConverter::add_barre(const GPBeat *beat, ChordRest *cr) {
 
     auto barre_type = [](const GPBeat::Barre &barre) {
         if (barre.string == 1) {
-            return std::string("1/2B ");
+            return loia::String("1/2B ");
         } else {
-            return std::string("B ");
+            return loia::String("B ");
         }
     };
 
-    std::string barre_fret;
+    loia::String barre_fret;
     int fret = beat->barre().fret;
 
     for (int i = 0; i < (fret / 10); i++) {
@@ -2726,13 +2728,13 @@ void GPConverter::add_barre(const GPBeat *beat, ChordRest *cr) {
         }
     }
 
-    add_text_to_note(String::from_std_string(barre_type(beat->barre()) + barre_fret), to_chord(cr)->up_note());
+    add_text_to_note(String::from_utf8(barre_type(beat->barre()) + barre_fret), to_chord(cr)->up_note());
 }
 
 void GPConverter::add_lyrics(const GPBeat *beat, ChordRest *cr, const Context &ctx) {
     ID gp_track_idx = cr->part()->id();
 
-    const std::string &lyr_str = beat->lyrics(gp_track_idx.to_uint64(), ctx.master_bar_index);
+    const loia::String lyr_str = beat->lyrics(gp_track_idx.to_uint64(), ctx.master_bar_index);
     if (lyr_str.empty()) {
         return;
     }
@@ -2741,9 +2743,9 @@ void GPConverter::add_lyrics(const GPBeat *beat, ChordRest *cr, const Context &c
 
     if (lyr_str.back() == '-') {
         lyr->set_syllabic(LyricsSyllabic::MIDDLE);
-        lyr->set_plain_text(String::from_utf8(lyr_str.substr(0, lyr_str.size() - 1).c_str()));
+        lyr->set_plain_text(String::from_utf8(lyr_str.view().substr(0, lyr_str.size() - 1)));
     } else {
-        lyr->set_plain_text(String::from_utf8(lyr_str.c_str()));
+        lyr->set_plain_text(String::from_utf8(lyr_str));
     }
     cr->add(lyr);
 }

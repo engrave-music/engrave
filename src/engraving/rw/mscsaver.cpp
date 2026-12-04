@@ -140,7 +140,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
             if (!ip->is_used(score)) {
                 continue;
             }
-            msc_writer.add_image_file(String::from_std_string(ip->hash_name()), ip->buffer());
+            msc_writer.add_image_file(String(ip->hash_name()), ip->buffer());
         }
     }
 

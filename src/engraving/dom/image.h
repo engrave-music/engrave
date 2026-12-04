@@ -24,6 +24,7 @@
 
 #include <loia/span.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/types.h>
 
 #include "bsymbol.h"
@@ -54,9 +55,9 @@ public:
 
     Image *clone() const override { return new Image(*this); }
 
-    bool load_from_store(const std::string &store_path);
+    bool load_from_store(loia::StrView store_path);
     bool load_from_file(loia::StrView path);
-    bool load_from_data(const std::string &suffix, loia::Span<const loia::u8>);
+    bool load_from_data(loia::StrView suffix, loia::Span<const loia::u8>);
 
     void init();
 
@@ -88,9 +89,9 @@ public:
 
     void set_size_is_spatium(bool val) { size_is_spatium_ = val; }
 
-    const std::string &store_path() const { return store_path_; }
+    const loia::String &store_path() const { return store_path_; }
 
-    void set_store_path(const std::string &p) { store_path_ = p; }
+    void set_store_path(loia::StrView p) { store_path_ = p; }
 
     PropertyValue get_property(Pid) const override;
     bool set_property(Pid property_id, const PropertyValue &) override;
@@ -121,7 +122,7 @@ private:
     void set_store_item(ImageStoreItem *item);
 
     ImageStoreItem *store_item_ = nullptr;
-    std::string store_path_;            // the path of the img in the ImageStore
+    loia::String store_path_;           // the path of the img in the ImageStore
     mutable muse::draw::Pixmap buffer_; // cached rendering
     SizeF size_;                        // in absolute or spatium units
     bool lock_aspect_ratio_ = false;

@@ -22,8 +22,6 @@
 
 #include "articulationprofilesrepository.h"
 
-#include <string>
-
 #include <loia/algo.h>
 #include <loia/io_error.h>
 #include <loia/json.h>
@@ -163,11 +161,10 @@ ArticulationsProfilePtr ArticulationProfilesRepository::load_profile(loia::StrVi
 
     auto result = std::make_shared<ArticulationsProfile>();
     for (const auto &family : (*parsed)["supportedFamilies"].elements()) {
-        const loia::StrView sv = family.str_or();
-        result->supported_families.push_back(articulation_family_from_string(std::string(sv.data(), sv.size())));
+        result->supported_families.push_back(articulation_family_from_string(family.str_or()));
     }
     for (const auto &[name, pattern] : (*parsed)["patterns"].members()) {
-        result->set_pattern(articulation_type_from_string(std::string(name.data(), name.size())), read_pattern(pattern));
+        result->set_pattern(articulation_type_from_string(name), read_pattern(pattern));
     }
     return result;
 }

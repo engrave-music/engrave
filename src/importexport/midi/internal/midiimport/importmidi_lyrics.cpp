@@ -21,13 +21,13 @@
  */
 #include "importmidi_lyrics.h"
 
-#include <algorithm>
-#include <cstring>
-#include <string>
 #include <vector>
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/utility.h>
 
 #include "../midishared/midifile.h"
 #include "engraving/dom/box.h"
@@ -48,29 +48,26 @@
 using namespace mu::engraving;
 
 namespace mu::iex::midi { namespace MidiLyrics {
-const std::string meta_prefix = "@";
-const std::string text_prefix = "@T";
+constexpr loia::StrView meta_prefix = "@";
+constexpr loia::StrView text_prefix = "@T";
 
-bool is_meta_text(const std::string &text) {
-    return text.substr(0, ::mu::iex::midi::MidiLyrics::meta_prefix.size()) == ::mu::iex::midi::MidiLyrics::meta_prefix;
-}
+bool is_meta_text(loia::StrView text) { return text.starts_with(::mu::iex::midi::MidiLyrics::meta_prefix); }
 
-bool is_lyric_text(const std::string &text) {
-    return !is_meta_text(text) ||
-           text.substr(0, ::mu::iex::midi::MidiLyrics::text_prefix.size()) == ::mu::iex::midi::MidiLyrics::text_prefix;
-}
+bool is_lyric_text(loia::StrView text) { return !is_meta_text(text) || text.starts_with(::mu::iex::midi::MidiLyrics::text_prefix); }
 
 bool is_lyric_event(const MidiEvent &e) { return e.type() == ME_META && (e.meta_type() == META_TEXT || e.meta_type() == META_LYRIC); }
 
-loia::BTreeMultiMap<ReducedFraction, std::string> extract_lyrics_from_track(const MidiTrack &track, int division, bool is_division_in_tps) {
-    loia::BTreeMultiMap<ReducedFraction, std::string> lyrics;
+loia::BTreeMultiMap<ReducedFraction, loia::String> extract_lyrics_from_track(const MidiTrack &track, int division,
+                                                                             bool is_division_in_tps) {
+    loia::BTreeMultiMap<ReducedFraction, loia::String> lyrics;
 
     for (const auto &i : track.events()) {
         const auto &e = i.second;
         if (is_lyric_event(e)) {
             const uchar *data = (uchar *) e.edata();
-            std::string text = MidiCharset::from_uchar(data);
-            text.erase(text.find_last_not_of(' ') + 1);
+            loia::String text = MidiCharset::from_uchar(data);
+            const auto last = text.find_last_not_of(' ');
+            text.resize(last ? (*last + 1) : 0);
             if (is_lyric_text(text)) {
                 const auto tick = to_muse_score_ticks(i.first, division, is_division_in_tps);
                 // no charset handling here
@@ -109,13 +106,13 @@ bool are_equal_indexes_successive(const std::vector<MTrack> &tracks) {
 struct BestTrack {
     int index = -1;
     // <orig time, current time - after quantization>
-    std::vector<std::pair<ReducedFraction, ReducedFraction>> matched_lyric_times;
+    std::vector<loia::Pair<ReducedFraction, ReducedFraction>> matched_lyric_times;
 };
 
 // find track to insert lyrics
 // it will be the track with max onTime match cases, except drum tracks
 
-BestTrack find_best_track(const std::vector<MTrack> &tracks, const loia::BTreeMultiMap<ReducedFraction, std::string> &lyric_track,
+BestTrack find_best_track(const std::vector<MTrack> &tracks, const loia::BTreeMultiMap<ReducedFraction, loia::String> &lyric_track,
                           const loia::HashSet<int> &used_tracks) {
     BestTrack best_track;
     int max_matches = 0;
@@ -184,16 +181,18 @@ muse::String remove_slashes(const muse::String &text) {
     return new_text;
 }
 
-std::string remove_slashes(const std::string &text) {
-    std::string str = text;
-    char chars[] = "/\\";
-    for (unsigned int i = 0; i != strlen(chars); ++i) {
-        str.erase(std::remove(str.begin(), str.end(), chars[i]), str.end());
+loia::String remove_slashes(loia::StrView text) {
+    loia::String str;
+    str.reserve(text.size());
+    for (const char ch : text) {
+        if (ch != '/' && ch != '\\') {
+            str.push_back(ch);
+        }
     }
     return str;
 }
 
-void add_title_if_any(const loia::BTreeMultiMap<ReducedFraction, std::string> &lyric_track, Score *score) {
+void add_title_if_any(const loia::BTreeMultiMap<ReducedFraction, loia::String> &lyric_track, Score *score) {
     int text_counter = 0;
     for (const auto &lyric : lyric_track) {
         if (lyric.first == ReducedFraction(0, 1)) {
@@ -208,8 +207,8 @@ void add_title_if_any(const loia::BTreeMultiMap<ReducedFraction, std::string> &l
     }
 }
 
-void add_lyrics_to_score(const loia::BTreeMultiMap<ReducedFraction, std::string> &lyric_track,
-                         const std::vector<std::pair<ReducedFraction, ReducedFraction>> &matched_lyric_times, const Staff *staff_add_to) {
+void add_lyrics_to_score(const loia::BTreeMultiMap<ReducedFraction, loia::String> &lyric_track,
+                         const std::vector<loia::Pair<ReducedFraction, ReducedFraction>> &matched_lyric_times, const Staff *staff_add_to) {
     Score *score = staff_add_to->score();
 
     add_title_if_any(lyric_track, score);
@@ -255,10 +254,10 @@ void set_initial_lyrics_from_midi_data(const std::vector<MTrack> &tracks) {
     }
 }
 
-std::vector<std::pair<ReducedFraction, ReducedFraction>>
-find_matched_lyric_times(const MidiTimeline<MidiChord> &chords, const loia::BTreeMultiMap<ReducedFraction, std::string> &lyric_track) {
+std::vector<loia::Pair<ReducedFraction, ReducedFraction>>
+find_matched_lyric_times(const MidiTimeline<MidiChord> &chords, const loia::BTreeMultiMap<ReducedFraction, loia::String> &lyric_track) {
     // <chord quantized on time, chord original on time>
-    std::vector<std::pair<ReducedFraction, ReducedFraction>> matched_lyric_times;
+    std::vector<loia::Pair<ReducedFraction, ReducedFraction>> matched_lyric_times;
 
     for (const auto entry : chords.entries()) {
         for (const auto &note : entry.event.notes) {
@@ -297,8 +296,8 @@ void set_lyrics_to_score(std::vector<MTrack> &tracks) {
     }
 }
 
-std::vector<std::string> make_lyrics_list_for_ui() {
-    std::vector<std::string> list;
+std::vector<loia::String> make_lyrics_list_for_ui() {
+    std::vector<loia::String> list;
     const auto &lyrics = midi_import_operations.data()->lyric_tracks;
     if (lyrics.empty()) {
         return list;
@@ -307,10 +306,10 @@ std::vector<std::string> make_lyrics_list_for_ui() {
     const unsigned int symbol_limit = 16;
 
     for (const auto &track_lyric : lyrics) {
-        std::string lyric_text;
+        loia::String lyric_text;
 
         for (const auto &lyric : track_lyric) {
-            const auto &text = remove_slashes(lyric.second);
+            const loia::String text = remove_slashes(lyric.second);
             if (is_meta_text(text)) {
                 continue;
             }
@@ -318,7 +317,7 @@ std::vector<std::string> make_lyrics_list_for_ui() {
                 lyric_text += " "; // visual text delimiter
             }
             if (lyric_text.size() + text.size() > symbol_limit) {
-                lyric_text += text.substr(0, symbol_limit - lyric_text.size());
+                lyric_text += text.view().substr(0, symbol_limit - lyric_text.size());
             } else {
                 lyric_text += text;
             }

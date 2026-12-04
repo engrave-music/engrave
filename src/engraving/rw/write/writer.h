@@ -21,7 +21,6 @@
  */
 #pragma once
 
-#include <memory>
 #include <vector>
 
 #include <loia/traits.h>

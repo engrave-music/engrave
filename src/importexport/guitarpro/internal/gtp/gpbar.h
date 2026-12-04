@@ -1,6 +1,8 @@
 #ifndef MU_IMPORTEXPORT_GPBAR_H
 #define MU_IMPORTEXPORT_GPBAR_H
 
+#include <loia/box.h>
+
 #include "gpvoice.h"
 
 namespace mu::iex::guitarpro {
@@ -18,7 +20,7 @@ struct GPBar {
 
     ~GPBar() = default;
 
-    void add_gp_voice(std::unique_ptr<GPVoice> &&v) { voices_value.push_back(std::move(v)); }
+    void add_gp_voice(loia::Box<GPVoice> &&v) { voices_value.push_back(loia::move(v)); }
 
     void set_clef_type(GPBar::ClefType clef) { clef_value.type = clef; }
 
@@ -32,12 +34,12 @@ struct GPBar {
 
     void set_id(int id) { id_value = id; }
 
-    const std::vector<std::unique_ptr<GPVoice>> &voices() const { return voices_value; }
+    const std::vector<loia::Box<GPVoice>> &voices() const { return voices_value; }
 
 private:
 
     int id_value{-1};
-    std::vector<std::unique_ptr<GPVoice>> voices_value;
+    std::vector<loia::Box<GPVoice>> voices_value;
     Clef clef_value;
     SimileMark simile_mark_value;
 };

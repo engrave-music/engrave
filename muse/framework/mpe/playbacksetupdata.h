@@ -27,6 +27,7 @@
 
 #include <loia/algo.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -37,8 +38,8 @@ struct PlaybackSetupData {
     String id;
     loia::Vec<String> sub_categories;
 
-    loia::Optional<std::string> score_id;
-    loia::Optional<std::string> music_xml_sound_id;
+    loia::Optional<loia::String> score_id;
+    loia::Optional<loia::String> music_xml_sound_id;
 
     SoundCategory category = SoundCategory::UNDEFINED;
 

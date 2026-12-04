@@ -132,8 +132,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
             // but we also support reading it from the mscx file.
             compat::ReadChordListHook clhook(score);
             score->style().read(e, &clhook, score->msc_version());
-            score->engraving_font_ =
-                score->engraving_fonts()->font_by_name(score->style().style_st(Sid::MUSICAL_SYMBOL_FONT).to_std_string());
+            score->engraving_font_ = score->engraving_fonts()->font_by_name(score->style().style_st(Sid::MUSICAL_SYMBOL_FONT).view());
         } else if (tag == "copyright" || tag == "rights") {
             score->set_meta_tag("copyright", Text::read_xml_text(e, score));
         } else if (tag == "movement-number") {

@@ -21,6 +21,7 @@
  */
 #pragma once
 
+#include <loia/array.h>
 #include <loia/fn.h>
 
 #include "articulation.h"
@@ -96,9 +97,9 @@ private:
     M_PROPERTY(OrnamentShowAccidental, show_accidental, set_show_accidental)
     M_PROPERTY(bool, start_on_upper_note, set_start_on_upper_note)
 
-    std::array<Note *, 2> notes_above_and_below_{nullptr, nullptr}; // [0] = above, [1] = below
+    loia::Array<Note *, 2> notes_above_and_below_{nullptr, nullptr}; // [0] = above, [1] = below
 
-    std::array<Accidental *, 2> accidentals_above_and_below_{nullptr, nullptr}; // [0] = above, [1] = below
+    loia::Array<Accidental *, 2> accidentals_above_and_below_{nullptr, nullptr}; // [0] = above, [1] = below
 
     Chord *cue_note_chord_ = nullptr;
     AutoOnOff show_cue_note_ = AutoOnOff::AUTO;

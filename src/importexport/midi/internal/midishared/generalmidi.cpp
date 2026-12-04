@@ -21,7 +21,7 @@
  */
 #include "generalmidi.h"
 
-#include <array>
+#include <loia/array.h>
 
 namespace mu::iex::midi { namespace {
 struct Gm1ProgramData {
@@ -29,7 +29,7 @@ struct Gm1ProgramData {
     loia::StrView midi_name;
 };
 
-static constexpr std::array g_m1_program_data = {
+static constexpr loia::Array g_m1_program_data = {
     Gm1ProgramData{GM1Program::ACOUSTIC_GRAND_PIANO, "Grand Piano"},
     Gm1ProgramData{GM1Program::BRIGHT_ACOUSTIC_PIANO, "Bright Piano"},
     Gm1ProgramData{GM1Program::ELECTRIC_GRAND_PIANO, "E.Grand"},
@@ -163,7 +163,7 @@ static_assert(::mu::iex::midi::g_m1_program_data.size() == 128);
 }} // namespace mu::iex::midi
 
 loia::StrView mu::iex::midi::get_midi_name(const GM1Program program) {
-    const auto &data = ::mu::iex::midi::g_m1_program_data[static_cast<std::size_t>(program)];
+    const auto &data = ::mu::iex::midi::g_m1_program_data[static_cast<loia::usize>(program)];
 
     return data.midi_name;
 }

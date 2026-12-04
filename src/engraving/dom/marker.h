@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <loia/array.h>
 #include <loia/str_view.h>
 
 #include "textbase.h"
@@ -74,7 +75,7 @@ public:
 
     void set_center_on_symbol(bool val) { center_on_symbol_ = val; }
 
-    static constexpr std::array<MarkerType, 5> right_markers{
+    static constexpr loia::Array<MarkerType, 5> right_markers{
         MarkerType::FINE, MarkerType::TOCODA, MarkerType::TOCODASYM, MarkerType::DA_CODA, MarkerType::DA_DBLCODA,
     };
 

@@ -28,8 +28,10 @@
 #include <memory>
 #include <stdexcept>
 
+#include <loia/array.h>
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/utf8.h>
 
 #include "engraving/dom/arpeggio.h"
@@ -139,7 +141,7 @@ void GuitarPro::skip(int64_t len) {
 //   createTuningString
 //---------------------------------------------------------
 static const auto flat_presets = [] {
-    using Map = loia::HashMap<uint64_t, std::string>;
+    using Map = loia::HashMap<uint64_t, loia::String>;
     const Map::value_type entries[] = {
         // 63 58 54 49 44 39
         {0x3f3a36312c27, {"Eb Ab Db Gb Bb Eb"}},
@@ -165,7 +167,7 @@ bool GuitarPro::create_tuning_string(int strings, int tuning[]) {
         use_flats = true;
         return use_flats;
     }
-    std::string t;
+    loia::String t;
     for (auto i : pitch) {
         t += tune[i % 12];
         t += " ";
@@ -337,8 +339,8 @@ int GuitarPro::read_int() {
 //---------------------------------------------------------
 
 void GuitarPro::add_palm_mute(ChordRest *cr, bool has_palm_mute) {
-    continious_elements_builder_->build_continious_element(cr, ElementType::PALM_MUTE, ContiniousElementsBuilder::ImportType::PALM_MUTE,
-                                                           has_palm_mute);
+    (*continious_elements_builder_)
+        ->build_continious_element(cr, ElementType::PALM_MUTE, ContiniousElementsBuilder::ImportType::PALM_MUTE, has_palm_mute);
 }
 
 //---------------------------------------------------------
@@ -346,8 +348,8 @@ void GuitarPro::add_palm_mute(ChordRest *cr, bool has_palm_mute) {
 //---------------------------------------------------------
 
 void GuitarPro::add_let_ring(ChordRest *cr, bool has_let_ring) {
-    continious_elements_builder_->build_continious_element(cr, ElementType::LET_RING, ContiniousElementsBuilder::ImportType::LET_RING,
-                                                           has_let_ring);
+    (*continious_elements_builder_)
+        ->build_continious_element(cr, ElementType::LET_RING, ContiniousElementsBuilder::ImportType::LET_RING, has_let_ring);
 }
 
 //---------------------------------------------------------
@@ -355,7 +357,8 @@ void GuitarPro::add_let_ring(ChordRest *cr, bool has_let_ring) {
 //---------------------------------------------------------
 
 void GuitarPro::add_trill(ChordRest *cr, bool has_trill) {
-    continious_elements_builder_->build_continious_element(cr, ElementType::TRILL, ContiniousElementsBuilder::ImportType::TRILL, has_trill);
+    (*continious_elements_builder_)
+        ->build_continious_element(cr, ElementType::TRILL, ContiniousElementsBuilder::ImportType::TRILL, has_trill);
 }
 
 //---------------------------------------------------------
@@ -363,8 +366,9 @@ void GuitarPro::add_trill(ChordRest *cr, bool has_trill) {
 //---------------------------------------------------------
 
 void GuitarPro::add_hammer_on_pull_off(ChordRest *cr, bool has_hammer_on_pull_off) {
-    continious_elements_builder_->build_continious_element(
-        cr, ElementType::HAMMER_ON_PULL_OFF, ContiniousElementsBuilder::ImportType::HAMMER_ON_PULL_OFF, has_hammer_on_pull_off);
+    (*continious_elements_builder_)
+        ->build_continious_element(cr, ElementType::HAMMER_ON_PULL_OFF, ContiniousElementsBuilder::ImportType::HAMMER_ON_PULL_OFF,
+                                   has_hammer_on_pull_off);
 }
 
 //---------------------------------------------------------
@@ -372,8 +376,8 @@ void GuitarPro::add_hammer_on_pull_off(ChordRest *cr, bool has_hammer_on_pull_of
 //---------------------------------------------------------
 
 void GuitarPro::add_rasgueado(ChordRest *cr, bool has_rasgueado) {
-    continious_elements_builder_->build_continious_element(cr, ElementType::RASGUEADO, ContiniousElementsBuilder::ImportType::RASGUEADO,
-                                                           has_rasgueado);
+    (*continious_elements_builder_)
+        ->build_continious_element(cr, ElementType::RASGUEADO, ContiniousElementsBuilder::ImportType::RASGUEADO, has_rasgueado);
 }
 
 //---------------------------------------------------------
@@ -381,9 +385,9 @@ void GuitarPro::add_rasgueado(ChordRest *cr, bool has_rasgueado) {
 //---------------------------------------------------------
 
 void GuitarPro::add_vibrato_left_hand(ChordRest *cr, bool has_vibrato_left_hand) {
-    continious_elements_builder_->build_continious_element(
-        cr, ElementType::VIBRATO, ContiniousElementsBuilder::ImportType::VIBRATO_LEFT_HAND_SLIGHT, has_vibrato_left_hand,
-        ContiniousElementsBuilder::VibratoSubType::LEFT_HAND_SLIGHT);
+    (*continious_elements_builder_)
+        ->build_continious_element(cr, ElementType::VIBRATO, ContiniousElementsBuilder::ImportType::VIBRATO_LEFT_HAND_SLIGHT,
+                                   has_vibrato_left_hand, ContiniousElementsBuilder::VibratoSubType::LEFT_HAND_SLIGHT);
 }
 
 //---------------------------------------------------------
@@ -391,9 +395,9 @@ void GuitarPro::add_vibrato_left_hand(ChordRest *cr, bool has_vibrato_left_hand)
 //---------------------------------------------------------
 
 void GuitarPro::add_vibrato_w_trem_bar(ChordRest *cr, bool has_vibrato_w_trem_bar) {
-    continious_elements_builder_->build_continious_element(
-        cr, ElementType::VIBRATO, ContiniousElementsBuilder::ImportType::VIBRATO_W_TREM_BAR_SLIGHT, has_vibrato_w_trem_bar,
-        ContiniousElementsBuilder::VibratoSubType::W_TREM_BAR_SLIGHT);
+    (*continious_elements_builder_)
+        ->build_continious_element(cr, ElementType::VIBRATO, ContiniousElementsBuilder::ImportType::VIBRATO_W_TREM_BAR_SLIGHT,
+                                   has_vibrato_w_trem_bar, ContiniousElementsBuilder::VibratoSubType::W_TREM_BAR_SLIGHT);
 }
 
 //---------------------------------------------------------
@@ -402,21 +406,21 @@ void GuitarPro::add_vibrato_w_trem_bar(ChordRest *cr, bool has_vibrato_w_trem_ba
 
 void GuitarPro::add_harmonic_marks(ChordRest *cr, bool has_harmonic_artificial, bool has_harmonic_pinch, bool has_harmonic_tap,
                                    bool has_harmonic_semi) {
-    continious_elements_builder_->build_continious_element(
-        cr, ElementType::HARMONIC_MARK, ContiniousElementsBuilder::ImportType::HARMONIC_ARTIFICIAL, has_harmonic_artificial,
-        ContiniousElementsBuilder::HarmonicMarkSubType::ARTIFICIAL);
+    (*continious_elements_builder_)
+        ->build_continious_element(cr, ElementType::HARMONIC_MARK, ContiniousElementsBuilder::ImportType::HARMONIC_ARTIFICIAL,
+                                   has_harmonic_artificial, ContiniousElementsBuilder::HarmonicMarkSubType::ARTIFICIAL);
 
-    continious_elements_builder_->build_continious_element(cr, ElementType::HARMONIC_MARK,
-                                                           ContiniousElementsBuilder::ImportType::HARMONIC_PINCH, has_harmonic_pinch,
-                                                           ContiniousElementsBuilder::HarmonicMarkSubType::PINCH);
+    (*continious_elements_builder_)
+        ->build_continious_element(cr, ElementType::HARMONIC_MARK, ContiniousElementsBuilder::ImportType::HARMONIC_PINCH,
+                                   has_harmonic_pinch, ContiniousElementsBuilder::HarmonicMarkSubType::PINCH);
 
-    continious_elements_builder_->build_continious_element(cr, ElementType::HARMONIC_MARK,
-                                                           ContiniousElementsBuilder::ImportType::HARMONIC_TAP, has_harmonic_tap,
-                                                           ContiniousElementsBuilder::HarmonicMarkSubType::TAP);
+    (*continious_elements_builder_)
+        ->build_continious_element(cr, ElementType::HARMONIC_MARK, ContiniousElementsBuilder::ImportType::HARMONIC_TAP, has_harmonic_tap,
+                                   ContiniousElementsBuilder::HarmonicMarkSubType::TAP);
 
-    continious_elements_builder_->build_continious_element(cr, ElementType::HARMONIC_MARK,
-                                                           ContiniousElementsBuilder::ImportType::HARMONIC_SEMI, has_harmonic_semi,
-                                                           ContiniousElementsBuilder::HarmonicMarkSubType::SEMI);
+    (*continious_elements_builder_)
+        ->build_continious_element(cr, ElementType::HARMONIC_MARK, ContiniousElementsBuilder::ImportType::HARMONIC_SEMI, has_harmonic_semi,
+                                   ContiniousElementsBuilder::HarmonicMarkSubType::SEMI);
 }
 
 //---------------------------------------------------------
@@ -520,7 +524,7 @@ void GuitarPro::set_tuplet(Tuplet *tuplet, int tuple) {
 
 void GuitarPro::add_dynamic(Note *note, int d) {
     // guitar pro only allows their users to go from ppp to fff
-    static const std::array<String, 9> map_dyn{"f", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"};
+    static const loia::Array<String, 9> map_dyn{"f", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"};
     if (d < 0 || static_cast<size_t>(d) >= map_dyn.size()) {
         return;
     }
@@ -639,7 +643,7 @@ void GuitarPro::create_bend(Note *note, std::vector<PitchValue> &bend_data) {
         return;
     }
 
-    guitar_bend_importer_->collect_bend(note, bend_data);
+    (*guitar_bend_importer_)->collect_bend(note, bend_data);
 }
 
 //---------------------------------------------------------
@@ -991,8 +995,8 @@ void GuitarPro::apply_beat_effects(Chord *chord, int beat_effect, bool &has_vibr
 //---------------------------------------------------------
 
 bool GuitarPro1::read(IODevice *io) {
-    continious_elements_builder_ = std::make_unique<ContiniousElementsBuilder>(score);
-    guitar_bend_importer_ = std::make_unique<GuitarBendImporter>(score);
+    continious_elements_builder_ = loia::make_box<ContiniousElementsBuilder>(score);
+    guitar_bend_importer_ = loia::make_box<GuitarBendImporter>(score);
 
     f = io;
     cur_pos = 30;
@@ -1205,7 +1209,7 @@ bool GuitarPro1::read(IODevice *io) {
             }
             if (measure_len < measure->ticks()) {
                 score->set_rest(fraction, track, measure->ticks() - measure_len, false, nullptr, false);
-                continious_elements_builder_->notify_uncompleted_measure();
+                (*continious_elements_builder_)->notify_uncompleted_measure();
             }
         }
         if (bar == 1 && !mix_change) {
@@ -1213,7 +1217,7 @@ bool GuitarPro1::read(IODevice *io) {
         }
     }
 
-    continious_elements_builder_->add_elements_to_score();
+    (*continious_elements_builder_)->add_elements_to_score();
     add_tunings();
     return true;
 }
@@ -1343,8 +1347,8 @@ void GuitarPro::create_slur(bool has_slur, staff_idx_t staff_idx, ChordRest *cr)
 //---------------------------------------------------------
 
 bool GuitarPro2::read(IODevice *io) {
-    continious_elements_builder_ = std::make_unique<ContiniousElementsBuilder>(score);
-    guitar_bend_importer_ = std::make_unique<GuitarBendImporter>(score);
+    continious_elements_builder_ = loia::make_box<ContiniousElementsBuilder>(score);
+    guitar_bend_importer_ = loia::make_box<GuitarBendImporter>(score);
 
     f = io;
     cur_pos = 30;
@@ -1520,7 +1524,7 @@ bool GuitarPro2::read(IODevice *io) {
         if (midi_channel == ::mu::iex::guitarpro::gp_default_percussion_channel) {
             clef_id = ClefType::PERC;
             StaffTypes type = StaffTypes::PERC_DEFAULT;
-            if (auto it = drumset::perc_staff_lines_from_instrument.find(name.to_std_string());
+            if (auto it = drumset::perc_staff_lines_from_instrument.find(name.view());
                 it != drumset::perc_staff_lines_from_instrument.end()) {
                 drumset::init_guitar_pro_percussion_set(it->second);
                 drumset::set_instrument_drumset(instr, it->second);
@@ -1708,7 +1712,7 @@ bool GuitarPro2::read(IODevice *io) {
             }
             if (measure_len < measure->ticks()) {
                 score->set_rest(fraction, track, measure->ticks() - measure_len, false, nullptr, false);
-                continious_elements_builder_->notify_uncompleted_measure();
+                (*continious_elements_builder_)->notify_uncompleted_measure();
             }
         }
         if (bar == 1 && !mix_change) {
@@ -1716,7 +1720,7 @@ bool GuitarPro2::read(IODevice *io) {
         }
     }
 
-    continious_elements_builder_->add_elements_to_score();
+    (*continious_elements_builder_)->add_elements_to_score();
     add_tunings();
     return true;
 }
@@ -2048,8 +2052,8 @@ int GuitarPro1::read_beat_effects(int, Segment *) {
 //---------------------------------------------------------
 
 bool GuitarPro3::read(IODevice *io) {
-    continious_elements_builder_ = std::make_unique<ContiniousElementsBuilder>(score);
-    guitar_bend_importer_ = std::make_unique<GuitarBendImporter>(score);
+    continious_elements_builder_ = loia::make_box<ContiniousElementsBuilder>(score);
+    guitar_bend_importer_ = loia::make_box<GuitarBendImporter>(score);
 
     f = io;
     cur_pos = 30;
@@ -2258,7 +2262,7 @@ bool GuitarPro3::read(IODevice *io) {
         if (midi_channel == ::mu::iex::guitarpro::gp_default_percussion_channel) {
             clef_id = ClefType::PERC;
             StaffTypes type = StaffTypes::PERC_DEFAULT;
-            if (auto it = drumset::perc_staff_lines_from_instrument.find(name.to_std_string());
+            if (auto it = drumset::perc_staff_lines_from_instrument.find(name.view());
                 it != drumset::perc_staff_lines_from_instrument.end()) {
                 drumset::init_guitar_pro_percussion_set(it->second);
                 drumset::set_instrument_drumset(instr, it->second);
@@ -2529,7 +2533,7 @@ bool GuitarPro3::read(IODevice *io) {
             }
             if (measure_len < measure->ticks()) {
                 score->set_rest(fraction, track, measure->ticks() - measure_len, false, nullptr, false);
-                continious_elements_builder_->notify_uncompleted_measure();
+                (*continious_elements_builder_)->notify_uncompleted_measure();
             }
             bool remove_rests = true;
             int counter = 0;
@@ -2617,8 +2621,8 @@ bool GuitarPro3::read(IODevice *io) {
         }
     }
 
-    continious_elements_builder_->add_elements_to_score();
-    guitar_bend_importer_->add_elements_to_score();
+    (*continious_elements_builder_)->add_elements_to_score();
+    (*guitar_bend_importer_)->add_elements_to_score();
     add_tunings();
 
     return true;

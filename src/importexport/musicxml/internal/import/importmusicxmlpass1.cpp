@@ -23,11 +23,11 @@
 #include "importmusicxmlpass1.h"
 
 #include <algorithm>
-#include <utility>
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "../shared/musicxmlsupport.h"
@@ -424,7 +424,7 @@ bool MusicXmlParserPass1::determine_measure_length(std::vector<Fraction> &ml) co
     ml.clear();
 
     // Sort by part id so equal-duration fractions keep the representation from the first part.
-    std::vector<std::pair<const String *, const MusicXmlPart *>> ordered_parts;
+    std::vector<loia::Pair<const String *, const MusicXmlPart *>> ordered_parts;
     ordered_parts.reserve(parts_.size());
     size_t n_measures = 0;
     for (const auto &[id, part] : parts_) {
@@ -2269,7 +2269,7 @@ static void part_group_start(MusicXmlPartGroupMap &pgs, int n, int p, const Stri
     if (color.is_valid()) {
         group.color = color;
     }
-    pgs.emplace(n, std::move(group));
+    pgs.emplace(n, loia::move(group));
 }
 
 //---------------------------------------------------------
@@ -2291,7 +2291,7 @@ static void part_group_stop(MusicXmlPartGroupMap &pgs, int n, int p, MusicXmlPar
     }
 
     group->second.span = p - group->second.start;
-    pgl.push_back(std::move(group->second));
+    pgl.push_back(loia::move(group->second));
     pgs.erase(group);
 }
 

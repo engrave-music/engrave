@@ -201,7 +201,7 @@ static bool is_svg_path(loia::StrView path) noexcept {
     return eq_icase(ext, "svg") || eq_icase(ext, "svgz");
 }
 
-bool Image::load_from_store(const std::string &store_path) {
+bool Image::load_from_store(loia::StrView store_path) {
     if (store_path.empty()) {
         return false;
     }
@@ -247,7 +247,7 @@ bool Image::load_from_file(loia::StrView path) {
         return false;
     }
 
-    set_store_item(image_store().add(std::string(resolved.data(), resolved.size()), *data));
+    set_store_item(image_store().add(resolved, *data));
     if (is_svg_path(resolved)) {
         set_image_type(ImageType::SVG);
     } else {
@@ -256,7 +256,7 @@ bool Image::load_from_file(loia::StrView path) {
     return true;
 }
 
-bool Image::load_from_data(const std::string &name, loia::Span<const loia::u8> ba) {
+bool Image::load_from_data(loia::StrView name, loia::Span<const loia::u8> ba) {
     set_store_item(image_store().add(name, ba));
 
     if (is_svg_path(name)) {

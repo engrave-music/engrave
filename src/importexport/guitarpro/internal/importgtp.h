@@ -22,13 +22,15 @@
 
 #pragma once
 
-#include <string>
-#include <utility>
 #include <vector>
 
+#include <loia/array.h>
+#include <loia/box.h>
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "continiouselementsbuilder.h"
@@ -315,23 +317,23 @@ protected:
     void add_pop(Note *);
     bool create_tuning_string(int strings, int tuning[]); // returns useFlats
 
-    virtual std::unique_ptr<GP67DomBuilder> create_gp_dom_builder() const { return nullptr; }
+    virtual loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const { return loia::nullopt; }
 
     void init_dynamics(size_t staves_num);
     void add_tunings();
 
 public:
-    std::vector<std::string> tunings;
+    std::vector<loia::String> tunings;
 
     void set_tempo(int n, Measure *measure);
     muse::String title, subtitle, artist, album, composer, poet;
     loia::Vec<muse::String> comments;
-    std::array<GpTrack, ::mu::iex::guitarpro::gp_max_track_number * 2> channel_defaults;
+    loia::Array<GpTrack, ::mu::iex::guitarpro::gp_max_track_number * 2> channel_defaults;
     size_t staves = 0;
     size_t measures = 0;
     std::vector<GpBar> bars;
-    std::unique_ptr<ContiniousElementsBuilder> continious_elements_builder_;
-    std::unique_ptr<GuitarBendImporter> guitar_bend_importer_;
+    loia::Optional<loia::Box<ContiniousElementsBuilder>> continious_elements_builder_;
+    loia::Optional<loia::Box<GuitarBendImporter>> guitar_bend_importer_;
 
     enum class GuitarProError : char { GP_NO_ERROR, GP_UNKNOWN_FORMAT, GP_EOF, GP_BAD_NUMBER_OF_STRINGS };
 
@@ -415,7 +417,7 @@ private:
     loia::HashMap<Note *, Note *> harmonic_notes_;                                         // for adding ties for harmonic notes
     bool current_beat_has_rasgueado_ = false;
     loia::HashSet<ChordRest *> let_ring_for_chords_; // fixing gp5 bug with no storing let ring for tied notes
-    std::vector<std::pair<Note *, Note *>> glissando_note_pairs_;
+    std::vector<loia::Pair<Note *, Note *>> glissando_note_pairs_;
 
     void read_info();
     void read_page_setup();
@@ -469,10 +471,10 @@ private:
 
 protected:
     bool gpif_read_ = false;
-    const static loia::HashMap<std::string, std::string> instrument_mapping;
+    const static loia::HashMap<loia::String, loia::String> instrument_mapping;
     void read_gpif(loia::Vec<loia::u8> *data);
 
-    virtual std::unique_ptr<GP67DomBuilder> create_gp_dom_builder() const override;
+    virtual loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const override;
 
 public:
     GuitarPro6(mu::engraving::MasterScore *s) : GuitarPro(s, 6) {}
@@ -484,7 +486,7 @@ public:
 
 struct GuitarPro7 : GuitarPro6 {
 private:
-    virtual std::unique_ptr<GP67DomBuilder> create_gp_dom_builder() const override;
+    virtual loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const override;
 
 public:
     GuitarPro7(mu::engraving::MasterScore *s) : GuitarPro6(s, 7) {}

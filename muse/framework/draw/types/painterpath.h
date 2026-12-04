@@ -25,6 +25,7 @@
 
 #include <cmath>
 
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "bezier.h"
@@ -151,18 +152,18 @@ private:
     friend struct Transform;
 };
 
-inline void dump(const PainterPath &p, std::string &out) {
+inline void dump(const PainterPath &p, loia::String &out) {
     out += "bbox: ";
     muse::dump(p.bounding_rect(), out);
     out += "\nfillRule: ";
-    out += std::to_string(int(p.fill_rule()));
+    muse::detail::append_dump_number(out, int(p.fill_rule()));
     out += "\nelements: ";
-    out += std::to_string(p.element_count());
+    muse::detail::append_dump_number(out, p.element_count());
     out += "\n";
     for (size_t i = 0; i < p.element_count(); ++i) {
         PainterPath::Element e = p.element_at(i);
         out += " type: ";
-        out += std::to_string(int(e.type));
+        muse::detail::append_dump_number(out, int(e.type));
         out += ", x: ";
         muse::detail::append_dump_number(out, e.x);
         out += ", y: ";
@@ -171,8 +172,8 @@ inline void dump(const PainterPath &p, std::string &out) {
     }
 }
 
-inline std::string dump(const PainterPath &p) {
-    std::string out;
+inline loia::String dump(const PainterPath &p) {
+    loia::String out;
     muse::draw::dump(p, out);
     return out;
 }

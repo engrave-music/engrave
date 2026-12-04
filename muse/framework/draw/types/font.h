@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/str_view.h>
+
 #include "global/types/flags.h"
 #include "global/types/string.h"
 
@@ -33,7 +35,7 @@ struct Font {
 
         FontFamily(const char *id) : FontFamily(String(id)) {}
 
-        FontFamily(const std::string &id) : FontFamily(String::from_std_string(id)) {}
+        FontFamily(loia::StrView id) : FontFamily(String(id)) {}
 
         inline bool valid() const { return !id_.empty(); }
 

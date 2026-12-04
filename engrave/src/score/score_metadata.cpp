@@ -33,7 +33,6 @@
 
 #include <cfloat>
 #include <stdexcept>
-#include <string>
 
 #include <loia/algo.h>
 #include <loia/array.h>
@@ -41,6 +40,7 @@
 #include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -66,9 +66,7 @@ namespace music {
 namespace {
 using namespace mu::engraving;
 
-std::string bool_to_string(bool b) { return b ? "true" : "false"; }
-
-std::string to_std_string(loia::StrView text) { return std::string(text.data(), text.size()); }
+loia::StrView bool_to_string(bool b) { return b ? "true" : "false"; }
 
 bool should_try_recognize_text(const Text *text) {
     const TextStyleType type = text->text_style_type();
@@ -147,7 +145,7 @@ muse::String title_string(const Score *score) {
     return title;
 }
 
-std::string title(const Score *score) { return title_string(score).to_std_string(); }
+loia::String title(const Score *score) { return title_string(score).to_loia_string(); }
 
 // Exactly the character set of the JS regex
 // /[\s<>:{}"/\\|?*~.\0\cA-\cZ]+/g. The JS class includes NUL, the control range
@@ -185,17 +183,17 @@ bool is_filename_unsafe(char32_t c) {
            c == 0x3000 || c == 0xFEFF;
 }
 
-std::string subtitle(const Score *score) {
+loia::String subtitle(const Score *score) {
     muse::String subtitle;
     const Text *text = score->get_text(TextStyleType::SUBTITLE);
     if (text) {
         subtitle = text->plain_text();
     }
 
-    return subtitle.to_std_string();
+    return subtitle.to_loia_string();
 }
 
-std::string composer(const Score *score) {
+loia::String composer(const Score *score) {
     muse::String composer;
     const Text *text = score->get_text(TextStyleType::COMPOSER);
     if (text) {
@@ -210,10 +208,10 @@ std::string composer(const Score *score) {
         composer = recognize_composer(score);
     }
 
-    return composer.to_std_string();
+    return composer.to_loia_string();
 }
 
-std::string poet(const Score *score) {
+loia::String poet(const Score *score) {
     muse::String poet;
     const Text *text = score->get_text(TextStyleType::LYRICIST);
     if (text) {
@@ -224,18 +222,18 @@ std::string poet(const Score *score) {
         poet = score->meta_tag("lyricist");
     }
 
-    return poet.to_std_string();
+    return poet.to_loia_string();
 }
 
-std::string timesig(const Score *score) {
+loia::String timesig(const Score *score) {
     size_t staves = score->nstaves();
     size_t tracks = staves * ::mu::engraving::voices;
     const Segment *time_sig_segment = score->first_segment(SegmentType::TIME_SIG);
     if (!time_sig_segment) {
-        return std::string();
+        return {};
     }
 
-    std::string time_sig;
+    loia::String time_sig;
     const EngravingItem *element = nullptr;
     for (size_t track = 0; track < tracks; ++track) {
         element = time_sig_segment->element(track);
@@ -246,13 +244,13 @@ std::string timesig(const Score *score) {
 
     if (element && element->is_time_sig()) {
         const TimeSig *ts = to_time_sig(element);
-        time_sig = to_std_string(loia::format("{}/{}", ts->numerator(), ts->denominator()));
+        time_sig = loia::format("{}/{}", ts->numerator(), ts->denominator());
     }
 
     return time_sig;
 }
 
-loia::Pair<int, std::string> tempo(const Score *score) {
+loia::Pair<int, loia::String> tempo(const Score *score) {
     int tempo = 0;
     muse::String tempo_text;
     for (const Segment *segment = score->first_segment(SegmentType::ALL); segment; segment = segment->next1()) {
@@ -266,7 +264,7 @@ loia::Pair<int, std::string> tempo(const Score *score) {
         }
     }
 
-    return {tempo, tempo_text.to_std_string()};
+    return {tempo, tempo_text.to_loia_string()};
 }
 
 bool parse_part_id(loia::StrView text, loia::u64 &value) {
@@ -293,8 +291,8 @@ bool parse_part_id(loia::StrView text, loia::u64 &value) {
 
 Json track_json(const InstrumentTrackId &id, const MetadataTrack &track) {
     loia::JsonObject json_track = loia::JsonObject::sorted();
-    json_track.set("instrumentId", id.instrument_id.to_std_string());
-    json_track.set("partId", id.part_id.to_std_string());
+    json_track.set("instrumentId", id.instrument_id.view());
+    json_track.set("partId", id.part_id.to_string());
     json_track.set("type", track.type);
 
     // Upstream inserts vendor only for non-Fluid sources. The descriptor
@@ -371,13 +369,13 @@ Json parts_json_array(const Score *score) {
     loia::JsonArray json_parts_array;
     for (const Part *part : score->parts()) {
         loia::JsonObject json_part = loia::JsonObject::sorted();
-        json_part.set("id", part->id().to_std_string());
+        json_part.set("id", part->id().to_string());
         muse::String name = part->long_name();
-        json_part.set("name", name.replace("\n", "").to_std_string());
+        json_part.set("name", name.replace("\n", "").view());
         int midi_program = part->midi_program();
         json_part.set("program", midi_program);
-        json_part.set("instrumentId", part->instrument_id().to_std_string());
-        json_part.set("instrumentName", part->instrument_name().to_std_string());
+        json_part.set("instrumentId", part->instrument_id().view());
+        json_part.set("instrumentName", part->instrument_name().view());
         json_part.set("lyricCount", part->lyric_count());
         json_part.set("harmonyCount", part->harmony_count());
         json_part.set("hasPitchedStaff", bool_to_string(part->has_pitched_staff()));
@@ -425,7 +423,7 @@ Json type_data_json(Score *score) {
         loia::Vec<muse::String> type_text_strings;
         score->scan_elements([&](EngravingItem *item) { find_text_by_type(name_type.second, type_text_strings, item); });
         for (const auto &type_str : type_text_strings) {
-            type_data.push_back(type_str.to_std_string());
+            type_data.push_back(type_str.view());
         }
         types_data.set(name_type.first, loia::move(type_data));
     }
@@ -458,7 +456,7 @@ Json excerpts_json_array(const Score *score) {
 
         loia::JsonObject json_excerpt = loia::JsonObject::sorted();
         json_excerpt.set("id", static_cast<int>(i));
-        json_excerpt.set("title", e->name().to_std_string());
+        json_excerpt.set("title", e->name().view());
         json_excerpt.set("parts", parts_json_array(part));
 
         json_excerpts_array.push_back(loia::move(json_excerpt));
@@ -495,17 +493,17 @@ Json make_score_metadata_json(Score *score, Json json_tracks) {
     json.set("subtitle", subtitle(score));
     json.set("composer", composer(score));
     json.set("poet", poet(score));
-    json.set("mscoreVersion", score->mscore_version().to_std_string());
+    json.set("mscoreVersion", score->mscore_version().view());
     json.set("fileVersion", score->msc_version());
     json.set("pages", static_cast<int>(score->npages()));
     json.set("measures", static_cast<int>(score->nmeasures()));
     json.set("hasLyrics", bool_to_string(score->has_lyrics()));
     json.set("hasHarmonies", bool_to_string(score->has_harmonies()));
     json.set("keysig", score->keysig());
-    json.set("previousSource", score->meta_tag("source").to_std_string());
+    json.set("previousSource", score->meta_tag("source").view());
     json.set("timesig", timesig(score));
     json.set("duration", score->duration());
-    json.set("lyrics", score->extract_lyrics().to_std_string());
+    json.set("lyrics", score->extract_lyrics().view());
 
     auto tempo_value = tempo(score);
     json.set("tempo", tempo_value.first);

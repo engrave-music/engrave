@@ -23,8 +23,8 @@
 
 #include <cctype>
 #include <cstring>
-#include <string>
-#include <string_view>
+
+#include <loia/utf8.h>
 
 #include "engraving/dom/durationtype.h"
 #include "engraving/dom/sig.h"
@@ -45,7 +45,7 @@ MTrack::MTrack(const MTrack &other)
 MTrack &MTrack::operator=(const MTrack &other) {
     if (this != &other) {
         MTrack tmp(other);
-        *this = std::move(tmp);
+        *this = loia::move(tmp);
     }
     return *this;
 }
@@ -167,16 +167,16 @@ MidiOperations::TimeSigDenominator fraction_denominator_to_user_value(int z) {
 } // namespace Meter
 
 namespace MidiTuplet {
-bool have_intersection(const std::pair<ReducedFraction, ReducedFraction> &interval1,
-                       const std::pair<ReducedFraction, ReducedFraction> &interval2, bool strict_comparison) {
+bool have_intersection(const loia::Pair<ReducedFraction, ReducedFraction> &interval1,
+                       const loia::Pair<ReducedFraction, ReducedFraction> &interval2, bool strict_comparison) {
     if (strict_comparison) {
         return interval1.second > interval2.first && interval1.first < interval2.second;
     }
     return interval1.second >= interval2.first && interval1.first <= interval2.second;
 }
 
-bool have_intersection(const std::pair<ReducedFraction, ReducedFraction> &interval,
-                       const std::vector<std::pair<ReducedFraction, ReducedFraction>> &intervals, bool strict_comparison) {
+bool have_intersection(const loia::Pair<ReducedFraction, ReducedFraction> &interval,
+                       const std::vector<loia::Pair<ReducedFraction, ReducedFraction>> &intervals, bool strict_comparison) {
     for (const auto &i : intervals) {
         if (have_intersection(i, interval, strict_comparison)) {
             return true;
@@ -203,7 +203,7 @@ char32_t decode_windows1252_byte(unsigned char byte) {
     return static_cast<char32_t>(byte);
 }
 
-muse::String from_single_byte(const std::string &text, bool windows1252) {
+muse::String from_single_byte(loia::StrView text, bool windows1252) {
     muse::String result;
     result.reserve(text.size());
     for (const char ch : text) {
@@ -214,8 +214,8 @@ muse::String from_single_byte(const std::string &text, bool windows1252) {
     return result;
 }
 
-std::string normalized_charset_name(const std::string &charset) {
-    std::string normalized;
+loia::String normalized_charset_name(loia::StrView charset) {
+    loia::String normalized;
     normalized.reserve(charset.size());
     for (const char ch : charset) {
         if (ch == ' ' || ch == '_') {
@@ -226,11 +226,11 @@ std::string normalized_charset_name(const std::string &charset) {
     return normalized;
 }
 
-muse::String decode_with_fallback(const std::string &text, const std::string &charset) {
-    const std::string normalized = normalized_charset_name(charset);
+muse::String decode_with_fallback(loia::StrView text, loia::StrView charset) {
+    const loia::String normalized = normalized_charset_name(charset);
 
     if (normalized.empty() || normalized == "utf-8" || normalized == "utf8") {
-        if (muse::UtfCodec::is_valid_utf8(text)) {
+        if (loia::utf8::is_valid(text)) {
             return muse::String::from_utf8(text);
         }
         // MIDI meta events have no encoding marker.  UTF-8 is the declared
@@ -250,21 +250,21 @@ muse::String decode_with_fallback(const std::string &text, const std::string &ch
     // For unsupported character sets, try strict UTF-8 and otherwise retain
     // a byte-wise Windows-1252 decoding.
     LOGW() << "MIDI import: unsupported charset" << charset << "in the build; using UTF-8/Windows-1252 fallback";
-    if (muse::UtfCodec::is_valid_utf8(text)) {
+    if (loia::utf8::is_valid(text)) {
         return muse::String::from_utf8(text);
     }
     return from_single_byte(text, true);
 }
 } // namespace
 
-muse::String convert_to_charset(const std::string &text) {
+muse::String convert_to_charset(loia::StrView text) {
     const auto *data = midi_import_operations.data();
     return decode_with_fallback(text, data ? data->charset : default_charset());
 }
 
-std::string default_charset() { return "UTF-8"; }
+loia::String default_charset() { return "UTF-8"; }
 
-std::string from_uchar(const unsigned char *text) { return text ? std::string(reinterpret_cast<const char *>(text)) : std::string(); }
+loia::String from_uchar(const unsigned char *text) { return text ? loia::String(reinterpret_cast<const char *>(text)) : loia::String(); }
 } // namespace MidiCharset
 
 namespace MidiBar {
@@ -276,7 +276,7 @@ ReducedFraction find_bar_start(const ReducedFraction &time, const engraving::Tim
 } // namespace MidiBar
 
 namespace MidiDuration {
-double duration_count(const std::vector<std::pair<ReducedFraction, engraving::TDuration>> &durations) {
+double duration_count(const std::vector<loia::Pair<ReducedFraction, engraving::TDuration>> &durations) {
     double count = durations.size();
     for (const auto &d : durations) {
         if (d.second.dots()) {

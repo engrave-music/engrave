@@ -26,6 +26,7 @@
 #include <loia/fn.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
+#include <loia/utility.h>
 
 #include "../types/types.h"
 #include "engraving/automation/automationtypes.h"
@@ -50,8 +51,8 @@ struct PlaybackContext {
 
     muse::mpe::dynamic_level_t appliable_dynamic_level(const track_idx_t track_idx, const int nominal_position_tick) const;
 
-    std::pair<muse::mpe::timestamp_t, PlayingTechniqueType> playing_technique(const track_idx_t track_idx,
-                                                                              const int nominal_position_tick) const;
+    loia::Pair<muse::mpe::timestamp_t, PlayingTechniqueType> playing_technique(const track_idx_t track_idx,
+                                                                               const int nominal_position_tick) const;
     muse::mpe::timestamp_t find_playing_technique_timestamp(const track_idx_t track_idx, PlayingTechniqueType type,
                                                             const int start_from_tick) const;
 

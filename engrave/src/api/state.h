@@ -1,8 +1,5 @@
 #pragma once
 
-#include <memory>
-#include <string>
-
 #include <loia/arc.h>
 #include <loia/atomic.h>
 #include <loia/box.h>
@@ -121,7 +118,7 @@ struct Document::Impl {
     ~Impl();
     loia::Arc<EngineState> engine;
     // Declared before project: payloads remain available throughout DOM teardown.
-    using LayoutOutputs = loia::Vec<std::unique_ptr<mu::engraving::rendering::score::LayoutDataStore>>;
+    using LayoutOutputs = loia::Vec<loia::Box<mu::engraving::rendering::score::LayoutDataStore>>;
     LayoutOutputs layout_outputs;
     music::ScoreProject project;
     // The source MSCZ's audiosettings.json, read before the DOM exists; a

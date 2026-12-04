@@ -21,9 +21,9 @@
  */
 #pragma once
 #include <memory>
-#include <utility>
 
 #include <loia/types.h>
+#include <loia/utility.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 
@@ -134,7 +134,7 @@ private:
 
     struct Reader {
         template <typename T, typename... Args>
-        explicit Reader(loia::InPlaceTypeT<T> type, Args &&...args) : implementation(type, std::forward<Args>(args)...) {}
+        explicit Reader(loia::InPlaceTypeT<T> type, Args &&...args) : implementation(type, loia::forward<Args>(args)...) {}
 
         EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path) {
             return loia::visit([&](auto &backend) -> EngravingResult<void> { return backend.open(device, file_path); }, implementation);

@@ -56,15 +56,15 @@ struct EngravingFont::Metadata {
 // ScoreFont
 // =============================================
 
-EngravingFont::EngravingFont(FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, const std::string &name,
-                             const std::string &family, loia::StrView file_path, loia::StrView metadata_path)
+EngravingFont::EngravingFont(FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, loia::StrView name,
+                             loia::StrView family, loia::StrView file_path, loia::StrView metadata_path)
     : EngravingFont(font_provider, engraving_fonts, name, family, std::shared_ptr<IODevice>{}, std::shared_ptr<IODevice>{}) {
     font_path_ = file_path;
     metadata_path_ = metadata_path;
 }
 
-EngravingFont::EngravingFont(FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, const std::string &name,
-                             const std::string &family, std::shared_ptr<IODevice> font, std::shared_ptr<IODevice> metadata)
+EngravingFont::EngravingFont(FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, loia::StrView name,
+                             loia::StrView family, std::shared_ptr<IODevice> font, std::shared_ptr<IODevice> metadata)
     : font_provider_(&font_provider), engraving_fonts_(&engraving_fonts), symbols_(static_cast<size_t>(SymId::LAST_SYM) + 1), name_(name),
       family_(family), font_device_(std::move(font)), metadata_device_(std::move(metadata)) {}
 
@@ -83,9 +83,9 @@ EngravingFont::EngravingFont(const EngravingFont &other) : font_provider_(other.
 // Properties
 // =============================================
 
-const std::string &EngravingFont::name() const { return name_; }
+const loia::String &EngravingFont::name() const { return name_; }
 
-const std::string &EngravingFont::family() const { return family_; }
+const loia::String &EngravingFont::family() const { return family_; }
 
 loia::HashMap<Sid, PropertyValue> EngravingFont::engraving_defaults() const { return engraving_defaults_; }
 
@@ -108,7 +108,7 @@ void EngravingFont::ensure_load() {
     }
 
     if (!font_device_) font_device_ = read_font_device(font_path_);
-    const String family = String::from_std_string(family_);
+    const String family = String::from_utf8(family_.view());
     if (!font_device_ || -1 == font_provider()->add_symbol_font(family, font_device_)) {
         LOGE() << "fatal error: cannot load font: " << name_;
         return;
@@ -116,7 +116,7 @@ void EngravingFont::ensure_load() {
 
     font_.set_weight(Font::NORMAL);
     font_.set_italic(false);
-    font_.set_family(String::from_std_string(family_), Font::Type::MUSIC_SYMBOL);
+    font_.set_family(family, Font::Type::MUSIC_SYMBOL);
     font_.set_hinting(Font::Hinting::PREFER_VERTICAL_HINTING);
 
     font_.set_point_size_f(StyleDef::default_smufl_point_size());
@@ -225,123 +225,121 @@ void EngravingFont::load_composed_glyphs() {
     }
 }
 
-static const struct GlyphWithAlternates {
-    const std::string key;
-    const std::string alternate_key;
-    const SymId alternate_sym_id;
+static constexpr struct GlyphWithAlternates {
+    loia::StrView key;
+    loia::StrView alternate_key;
+    SymId alternate_sym_id;
 } glyphs_with_alternates[] = {
-    {std::string("4stringTabClef"), std::string("4stringTabClefSerif"), SymId::FOUR_STRING_TAB_CLEF_SERIF},
-    {std::string("6stringTabClef"), std::string("6stringTabClefSerif"), SymId::SIX_STRING_TAB_CLEF_SERIF},
-    {std::string("cClef"), std::string("cClefFrench"), SymId::C_CLEF_FRENCH},
-    {std::string("cClef"), std::string("cClefFrench20C"), SymId::C_CLEF_FRENCH20_C},
-    {std::string("fClef"), std::string("fClefFrench"), SymId::F_CLEF_FRENCH},
-    {std::string("fClef"), std::string("fClef19thCentury"), SymId::F_CLEF19TH_CENTURY},
-    {std::string("noteheadBlack"), std::string("noteheadBlackOversized"), SymId::NOTEHEAD_BLACK},
-    {std::string("noteheadHalf"), std::string("noteheadHalfOversized"), SymId::NOTEHEAD_HALF},
-    {std::string("noteheadWhole"), std::string("noteheadWholeOversized"), SymId::NOTEHEAD_WHOLE},
-    {std::string("noteheadDoubleWhole"), std::string("noteheadDoubleWholeOversized"), SymId::NOTEHEAD_DOUBLE_WHOLE},
-    {std::string("noteheadDoubleWholeSquare"), std::string("noteheadDoubleWholeSquareOversized"), SymId::NOTEHEAD_DOUBLE_WHOLE_SQUARE},
-    {std::string("noteheadDoubleWhole"), std::string("noteheadDoubleWholeAlt"), SymId::NOTEHEAD_DOUBLE_WHOLE_ALT},
-    {std::string("brace"), std::string("braceSmall"), SymId::BRACE_SMALL},
-    {std::string("brace"), std::string("braceLarge"), SymId::BRACE_LARGE},
-    {std::string("brace"), std::string("braceLarger"), SymId::BRACE_LARGER},
-    {std::string("flag1024thDown"), std::string("flag1024thDownStraight"), SymId::FLAG1024TH_DOWN_STRAIGHT},
-    {std::string("flag1024thUp"), std::string("flag1024thUpStraight"), SymId::FLAG1024TH_UP_STRAIGHT},
-    {std::string("flag128thDown"), std::string("flag128thDownStraight"), SymId::FLAG128TH_DOWN_STRAIGHT},
-    {std::string("flag128thUp"), std::string("flag128thUpStraight"), SymId::FLAG128TH_UP_STRAIGHT},
-    {std::string("flag16thDown"), std::string("flag16thDownStraight"), SymId::FLAG16TH_DOWN_STRAIGHT},
-    {std::string("flag16thUp"), std::string("flag16thUpStraight"), SymId::FLAG16TH_UP_STRAIGHT},
-    {std::string("flag256thDown"), std::string("flag256thDownStraight"), SymId::FLAG256TH_DOWN_STRAIGHT},
-    {std::string("flag256thUp"), std::string("flag256thUpStraight"), SymId::FLAG256TH_UP_STRAIGHT},
-    {std::string("flag32ndDown"), std::string("flag32ndDownStraight"), SymId::FLAG32ND_DOWN_STRAIGHT},
-    {std::string("flag32ndUp"), std::string("flag32ndUpStraight"), SymId::FLAG32ND_UP_STRAIGHT},
-    {std::string("flag512thDown"), std::string("flag512thDownStraight"), SymId::FLAG512TH_DOWN_STRAIGHT},
-    {std::string("flag512thUp"), std::string("flag512thUpStraight"), SymId::FLAG512TH_UP_STRAIGHT},
-    {std::string("flag64thDown"), std::string("flag64thDownStraight"), SymId::FLAG64TH_DOWN_STRAIGHT},
-    {std::string("flag64thUp"), std::string("flag64thUpStraight"), SymId::FLAG64TH_UP_STRAIGHT},
-    {std::string("flag8thDown"), std::string("flag8thDownStraight"), SymId::FLAG8TH_DOWN_STRAIGHT},
-    {std::string("flag8thUp"), std::string("flag8thUpStraight"), SymId::FLAG8TH_UP_STRAIGHT},
+    {"4stringTabClef", "4stringTabClefSerif", SymId::FOUR_STRING_TAB_CLEF_SERIF},
+    {"6stringTabClef", "6stringTabClefSerif", SymId::SIX_STRING_TAB_CLEF_SERIF},
+    {"cClef", "cClefFrench", SymId::C_CLEF_FRENCH},
+    {"cClef", "cClefFrench20C", SymId::C_CLEF_FRENCH20_C},
+    {"fClef", "fClefFrench", SymId::F_CLEF_FRENCH},
+    {"fClef", "fClef19thCentury", SymId::F_CLEF19TH_CENTURY},
+    {"noteheadBlack", "noteheadBlackOversized", SymId::NOTEHEAD_BLACK},
+    {"noteheadHalf", "noteheadHalfOversized", SymId::NOTEHEAD_HALF},
+    {"noteheadWhole", "noteheadWholeOversized", SymId::NOTEHEAD_WHOLE},
+    {"noteheadDoubleWhole", "noteheadDoubleWholeOversized", SymId::NOTEHEAD_DOUBLE_WHOLE},
+    {"noteheadDoubleWholeSquare", "noteheadDoubleWholeSquareOversized", SymId::NOTEHEAD_DOUBLE_WHOLE_SQUARE},
+    {"noteheadDoubleWhole", "noteheadDoubleWholeAlt", SymId::NOTEHEAD_DOUBLE_WHOLE_ALT},
+    {"brace", "braceSmall", SymId::BRACE_SMALL},
+    {"brace", "braceLarge", SymId::BRACE_LARGE},
+    {"brace", "braceLarger", SymId::BRACE_LARGER},
+    {"flag1024thDown", "flag1024thDownStraight", SymId::FLAG1024TH_DOWN_STRAIGHT},
+    {"flag1024thUp", "flag1024thUpStraight", SymId::FLAG1024TH_UP_STRAIGHT},
+    {"flag128thDown", "flag128thDownStraight", SymId::FLAG128TH_DOWN_STRAIGHT},
+    {"flag128thUp", "flag128thUpStraight", SymId::FLAG128TH_UP_STRAIGHT},
+    {"flag16thDown", "flag16thDownStraight", SymId::FLAG16TH_DOWN_STRAIGHT},
+    {"flag16thUp", "flag16thUpStraight", SymId::FLAG16TH_UP_STRAIGHT},
+    {"flag256thDown", "flag256thDownStraight", SymId::FLAG256TH_DOWN_STRAIGHT},
+    {"flag256thUp", "flag256thUpStraight", SymId::FLAG256TH_UP_STRAIGHT},
+    {"flag32ndDown", "flag32ndDownStraight", SymId::FLAG32ND_DOWN_STRAIGHT},
+    {"flag32ndUp", "flag32ndUpStraight", SymId::FLAG32ND_UP_STRAIGHT},
+    {"flag512thDown", "flag512thDownStraight", SymId::FLAG512TH_DOWN_STRAIGHT},
+    {"flag512thUp", "flag512thUpStraight", SymId::FLAG512TH_UP_STRAIGHT},
+    {"flag64thDown", "flag64thDownStraight", SymId::FLAG64TH_DOWN_STRAIGHT},
+    {"flag64thUp", "flag64thUpStraight", SymId::FLAG64TH_UP_STRAIGHT},
+    {"flag8thDown", "flag8thDownStraight", SymId::FLAG8TH_DOWN_STRAIGHT},
+    {"flag8thUp", "flag8thUpStraight", SymId::FLAG8TH_UP_STRAIGHT},
     // Time sig variants
-    {std::string("timeSig0"), std::string("timeSig0Large"), SymId::TIME_SIG0_LARGE},
-    {std::string("timeSig0"), std::string("timeSig0Small"), SymId::TIME_SIG0_SMALL},
-    {std::string("timeSig0"), std::string("timeSig0Narrow"), SymId::TIME_SIG0_NARROW},
-    {std::string("timeSig1"), std::string("timeSig1Large"), SymId::TIME_SIG1_LARGE},
-    {std::string("timeSig1"), std::string("timeSig1Small"), SymId::TIME_SIG1_SMALL},
-    {std::string("timeSig1"), std::string("timeSig1Narrow"), SymId::TIME_SIG1_NARROW},
-    {std::string("timeSig2"), std::string("timeSig2Large"), SymId::TIME_SIG2_LARGE},
-    {std::string("timeSig2"), std::string("timeSig2Small"), SymId::TIME_SIG2_SMALL},
-    {std::string("timeSig2"), std::string("timeSig2Narrow"), SymId::TIME_SIG2_NARROW},
-    {std::string("timeSig3"), std::string("timeSig3Large"), SymId::TIME_SIG3_LARGE},
-    {std::string("timeSig3"), std::string("timeSig3Small"), SymId::TIME_SIG3_SMALL},
-    {std::string("timeSig3"), std::string("timeSig3Narrow"), SymId::TIME_SIG3_NARROW},
-    {std::string("timeSig4"), std::string("timeSig4Large"), SymId::TIME_SIG4_LARGE},
-    {std::string("timeSig4"), std::string("timeSig4Small"), SymId::TIME_SIG4_SMALL},
-    {std::string("timeSig4"), std::string("timeSig4Narrow"), SymId::TIME_SIG4_NARROW},
-    {std::string("timeSig5"), std::string("timeSig5Large"), SymId::TIME_SIG5_LARGE},
-    {std::string("timeSig5"), std::string("timeSig5Small"), SymId::TIME_SIG5_SMALL},
-    {std::string("timeSig5"), std::string("timeSig5Narrow"), SymId::TIME_SIG5_NARROW},
-    {std::string("timeSig6"), std::string("timeSig6Large"), SymId::TIME_SIG6_LARGE},
-    {std::string("timeSig6"), std::string("timeSig6Small"), SymId::TIME_SIG6_SMALL},
-    {std::string("timeSig6"), std::string("timeSig6Narrow"), SymId::TIME_SIG6_NARROW},
-    {std::string("timeSig7"), std::string("timeSig7Large"), SymId::TIME_SIG7_LARGE},
-    {std::string("timeSig7"), std::string("timeSig7Small"), SymId::TIME_SIG7_SMALL},
-    {std::string("timeSig7"), std::string("timeSig7Narrow"), SymId::TIME_SIG7_NARROW},
-    {std::string("timeSig8"), std::string("timeSig8Large"), SymId::TIME_SIG8_LARGE},
-    {std::string("timeSig8"), std::string("timeSig8Small"), SymId::TIME_SIG8_SMALL},
-    {std::string("timeSig8"), std::string("timeSig8Narrow"), SymId::TIME_SIG8_NARROW},
-    {std::string("timeSig9"), std::string("timeSig9Large"), SymId::TIME_SIG9_LARGE},
-    {std::string("timeSig9"), std::string("timeSig9Small"), SymId::TIME_SIG9_SMALL},
-    {std::string("timeSig9"), std::string("timeSig9Narrow"), SymId::TIME_SIG9_NARROW},
-    {std::string("timeSigBracketLeftSmall"), std::string("timeSigBracketLeftSmallLarge"), SymId::TIME_SIG_BRACKET_LEFT_SMALL_LARGE},
-    {std::string("timeSigBracketLeftSmall"), std::string("timeSigBracketLeftSmallNarrow"), SymId::TIME_SIG_BRACKET_LEFT_SMALL_NARROW},
-    {std::string("timeSigBracketRightSmall"), std::string("timeSigBracketRightSmallLarge"), SymId::TIME_SIG_BRACKET_RIGHT_SMALL_LARGE},
-    {std::string("timeSigBracketRightSmall"), std::string("timeSigBracketRightSmallNarrow"), SymId::TIME_SIG_BRACKET_RIGHT_SMALL_NARROW},
-    {std::string("timeSigCommon"), std::string("timeSigCommonLarge"), SymId::TIME_SIG_COMMON_LARGE},
-    {std::string("timeSigCommon"), std::string("timeSigCommonNarrow"), SymId::TIME_SIG_COMMON_NARROW},
-    {std::string("timeSigCutCommon"), std::string("timeSigCutCommonLarge"), SymId::TIME_SIG_CUT_COMMON_LARGE},
-    {std::string("timeSigCutCommon"), std::string("timeSigCutCommonNarrow"), SymId::TIME_SIG_CUT_COMMON_NARROW},
-    {std::string("timeSigPlus"), std::string("timeSigPlusLarge"), SymId::TIME_SIG_PLUS_LARGE},
-    {std::string("timeSigPlus"), std::string("timeSigPlusNarrow"), SymId::TIME_SIG_PLUS_NARROW},
-    {std::string("timeSigPlusSmall"), std::string("timeSigPlusSmallLarge"), SymId::TIME_SIG_PLUS_SMALL_LARGE},
-    {std::string("timeSigPlusSmall"), std::string("timeSigPlusSmallNarrow"), SymId::TIME_SIG_PLUS_SMALL_NARROW},
-    {std::string("timeSigFractionalSlash"), std::string("timeSigFractionalSlashLarge"), SymId::TIME_SIG_FRACTIONAL_SLASH_LARGE},
-    {std::string("timeSigFractionalSlash"), std::string("timeSigFractionalSlashNarrow"), SymId::TIME_SIG_FRACTIONAL_SLASH_NARROW},
-    {std::string("timeSigEquals"), std::string("timeSigEqualsLarge"), SymId::TIME_SIG_EQUALS_LARGE},
-    {std::string("timeSigEquals"), std::string("timeSigEqualsNarrow"), SymId::TIME_SIG_EQUALS_NARROW},
-    {std::string("timeSigMinus"), std::string("timeSigMinusLarge"), SymId::TIME_SIG_MINUS_LARGE},
-    {std::string("timeSigMinus"), std::string("timeSigMinusNarrow"), SymId::TIME_SIG_MINUS_NARROW},
-    {std::string("timeSigMultiply"), std::string("timeSigMultiplyLarge"), SymId::TIME_SIG_MULTIPLY_LARGE},
-    {std::string("timeSigMultiply"), std::string("timeSigMultiplyNarrow"), SymId::TIME_SIG_MULTIPLY_NARROW},
-    {std::string("timeSigParensLeftSmall"), std::string("timeSigParensLeftSmallLarge"), SymId::TIME_SIG_PARENS_LEFT_SMALL_LARGE},
-    {std::string("timeSigParensLeftSmall"), std::string("timeSigParensLeftSmallNarrow"), SymId::TIME_SIG_PARENS_LEFT_SMALL_NARROW},
-    {std::string("timeSigParensRightSmall"), std::string("timeSigParensRightSmallLarge"), SymId::TIME_SIG_PARENS_RIGHT_SMALL_LARGE},
-    {std::string("timeSigParensRightSmall"), std::string("timeSigParensRightSmallNarrow"), SymId::TIME_SIG_PARENS_RIGHT_SMALL_NARROW},
-    {std::string("timeSigParensLeft"), std::string("timeSigParensLeftLarge"), SymId::TIME_SIG_PARENS_LEFT_LARGE},
-    {std::string("timeSigParensLeft"), std::string("timeSigParensLeftNarrow"), SymId::TIME_SIG_PARENS_LEFT_NARROW},
-    {std::string("timeSigParensRight"), std::string("timeSigParensRightLarge"), SymId::TIME_SIG_PARENS_RIGHT_LARGE},
-    {std::string("timeSigParensRight"), std::string("timeSigParensRightNarrow"), SymId::TIME_SIG_PARENS_RIGHT_NARROW},
-    {std::string("timeSigCommaEquals"), std::string("timeSigCommaEqualsLarge"), SymId::TIME_SIG_COMMA_EQUALS_LARGE},
-    {std::string("timeSigCommaEquals"), std::string("timeSigCommaEqualsNarrow"), SymId::TIME_SIG_COMMA_EQUALS_NARROW},
-    {std::string("timeSigFractionQuarter"), std::string("timeSigFractionQuarterLarge"), SymId::TIME_SIG_FRACTION_QUARTER_LARGE},
-    {std::string("timeSigFractionQuarter"), std::string("timeSigFractionQuarterNarrow"), SymId::TIME_SIG_FRACTION_QUARTER_NARROW},
-    {std::string("timeSigFractionHalf"), std::string("timeSigFractionHalfLarge"), SymId::TIME_SIG_FRACTION_HALF_LARGE},
-    {std::string("timeSigFractionHalf"), std::string("timeSigFractionHalfNarrow"), SymId::TIME_SIG_FRACTION_HALF_NARROW},
-    {std::string("timeSigFractionThreeQuarters"), std::string("timeSigFractionThreeQuartersLarge"),
-     SymId::TIME_SIG_FRACTION_THREE_QUARTERS_LARGE},
-    {std::string("timeSigFractionThreeQuarters"), std::string("timeSigFractionThreeQuartersNarrow"),
-     SymId::TIME_SIG_FRACTION_THREE_QUARTERS_NARROW},
-    {std::string("timeSigFractionOneThird"), std::string("timeSigFractionOneThirdLarge"), SymId::TIME_SIG_FRACTION_ONE_THIRD_LARGE},
-    {std::string("timeSigFractionOneThird"), std::string("timeSigFractionOneThirdNarrow"), SymId::TIME_SIG_FRACTION_ONE_THIRD_NARROW},
-    {std::string("timeSigFractionTwoThirds"), std::string("timeSigFractionTwoThirdsLarge"), SymId::TIME_SIG_FRACTION_TWO_THIRDS_LARGE},
-    {std::string("timeSigFractionTwoThirds"), std::string("timeSigFractionTwoThirdsNarrow"), SymId::TIME_SIG_FRACTION_TWO_THIRDS_NARROW},
-    {std::string("timeSigX"), std::string("timeSigXLarge"), SymId::TIME_SIG_X_LARGE},
-    {std::string("timeSigX"), std::string("timeSigXNarrow"), SymId::TIME_SIG_X_NARROW},
-    {std::string("timeSigOpenPenderecki"), std::string("timeSigOpenPendereckiLarge"), SymId::TIME_SIG_OPEN_PENDERECKI_LARGE},
-    {std::string("timeSigOpenPenderecki"), std::string("timeSigOpenPendereckiNarrow"), SymId::TIME_SIG_OPEN_PENDERECKI_NARROW},
-    {std::string("timeSigCut2"), std::string("timeSigCut2Large"), SymId::TIME_SIG_CUT2_LARGE},
-    {std::string("timeSigCut2"), std::string("timeSigCut2Narrow"), SymId::TIME_SIG_CUT2_NARROW},
-    {std::string("timeSigCut3"), std::string("timeSigCut3Large"), SymId::TIME_SIG_CUT3_LARGE},
-    {std::string("timeSigCut3"), std::string("timeSigCut3Narrow"), SymId::TIME_SIG_CUT3_NARROW},
+    {"timeSig0", "timeSig0Large", SymId::TIME_SIG0_LARGE},
+    {"timeSig0", "timeSig0Small", SymId::TIME_SIG0_SMALL},
+    {"timeSig0", "timeSig0Narrow", SymId::TIME_SIG0_NARROW},
+    {"timeSig1", "timeSig1Large", SymId::TIME_SIG1_LARGE},
+    {"timeSig1", "timeSig1Small", SymId::TIME_SIG1_SMALL},
+    {"timeSig1", "timeSig1Narrow", SymId::TIME_SIG1_NARROW},
+    {"timeSig2", "timeSig2Large", SymId::TIME_SIG2_LARGE},
+    {"timeSig2", "timeSig2Small", SymId::TIME_SIG2_SMALL},
+    {"timeSig2", "timeSig2Narrow", SymId::TIME_SIG2_NARROW},
+    {"timeSig3", "timeSig3Large", SymId::TIME_SIG3_LARGE},
+    {"timeSig3", "timeSig3Small", SymId::TIME_SIG3_SMALL},
+    {"timeSig3", "timeSig3Narrow", SymId::TIME_SIG3_NARROW},
+    {"timeSig4", "timeSig4Large", SymId::TIME_SIG4_LARGE},
+    {"timeSig4", "timeSig4Small", SymId::TIME_SIG4_SMALL},
+    {"timeSig4", "timeSig4Narrow", SymId::TIME_SIG4_NARROW},
+    {"timeSig5", "timeSig5Large", SymId::TIME_SIG5_LARGE},
+    {"timeSig5", "timeSig5Small", SymId::TIME_SIG5_SMALL},
+    {"timeSig5", "timeSig5Narrow", SymId::TIME_SIG5_NARROW},
+    {"timeSig6", "timeSig6Large", SymId::TIME_SIG6_LARGE},
+    {"timeSig6", "timeSig6Small", SymId::TIME_SIG6_SMALL},
+    {"timeSig6", "timeSig6Narrow", SymId::TIME_SIG6_NARROW},
+    {"timeSig7", "timeSig7Large", SymId::TIME_SIG7_LARGE},
+    {"timeSig7", "timeSig7Small", SymId::TIME_SIG7_SMALL},
+    {"timeSig7", "timeSig7Narrow", SymId::TIME_SIG7_NARROW},
+    {"timeSig8", "timeSig8Large", SymId::TIME_SIG8_LARGE},
+    {"timeSig8", "timeSig8Small", SymId::TIME_SIG8_SMALL},
+    {"timeSig8", "timeSig8Narrow", SymId::TIME_SIG8_NARROW},
+    {"timeSig9", "timeSig9Large", SymId::TIME_SIG9_LARGE},
+    {"timeSig9", "timeSig9Small", SymId::TIME_SIG9_SMALL},
+    {"timeSig9", "timeSig9Narrow", SymId::TIME_SIG9_NARROW},
+    {"timeSigBracketLeftSmall", "timeSigBracketLeftSmallLarge", SymId::TIME_SIG_BRACKET_LEFT_SMALL_LARGE},
+    {"timeSigBracketLeftSmall", "timeSigBracketLeftSmallNarrow", SymId::TIME_SIG_BRACKET_LEFT_SMALL_NARROW},
+    {"timeSigBracketRightSmall", "timeSigBracketRightSmallLarge", SymId::TIME_SIG_BRACKET_RIGHT_SMALL_LARGE},
+    {"timeSigBracketRightSmall", "timeSigBracketRightSmallNarrow", SymId::TIME_SIG_BRACKET_RIGHT_SMALL_NARROW},
+    {"timeSigCommon", "timeSigCommonLarge", SymId::TIME_SIG_COMMON_LARGE},
+    {"timeSigCommon", "timeSigCommonNarrow", SymId::TIME_SIG_COMMON_NARROW},
+    {"timeSigCutCommon", "timeSigCutCommonLarge", SymId::TIME_SIG_CUT_COMMON_LARGE},
+    {"timeSigCutCommon", "timeSigCutCommonNarrow", SymId::TIME_SIG_CUT_COMMON_NARROW},
+    {"timeSigPlus", "timeSigPlusLarge", SymId::TIME_SIG_PLUS_LARGE},
+    {"timeSigPlus", "timeSigPlusNarrow", SymId::TIME_SIG_PLUS_NARROW},
+    {"timeSigPlusSmall", "timeSigPlusSmallLarge", SymId::TIME_SIG_PLUS_SMALL_LARGE},
+    {"timeSigPlusSmall", "timeSigPlusSmallNarrow", SymId::TIME_SIG_PLUS_SMALL_NARROW},
+    {"timeSigFractionalSlash", "timeSigFractionalSlashLarge", SymId::TIME_SIG_FRACTIONAL_SLASH_LARGE},
+    {"timeSigFractionalSlash", "timeSigFractionalSlashNarrow", SymId::TIME_SIG_FRACTIONAL_SLASH_NARROW},
+    {"timeSigEquals", "timeSigEqualsLarge", SymId::TIME_SIG_EQUALS_LARGE},
+    {"timeSigEquals", "timeSigEqualsNarrow", SymId::TIME_SIG_EQUALS_NARROW},
+    {"timeSigMinus", "timeSigMinusLarge", SymId::TIME_SIG_MINUS_LARGE},
+    {"timeSigMinus", "timeSigMinusNarrow", SymId::TIME_SIG_MINUS_NARROW},
+    {"timeSigMultiply", "timeSigMultiplyLarge", SymId::TIME_SIG_MULTIPLY_LARGE},
+    {"timeSigMultiply", "timeSigMultiplyNarrow", SymId::TIME_SIG_MULTIPLY_NARROW},
+    {"timeSigParensLeftSmall", "timeSigParensLeftSmallLarge", SymId::TIME_SIG_PARENS_LEFT_SMALL_LARGE},
+    {"timeSigParensLeftSmall", "timeSigParensLeftSmallNarrow", SymId::TIME_SIG_PARENS_LEFT_SMALL_NARROW},
+    {"timeSigParensRightSmall", "timeSigParensRightSmallLarge", SymId::TIME_SIG_PARENS_RIGHT_SMALL_LARGE},
+    {"timeSigParensRightSmall", "timeSigParensRightSmallNarrow", SymId::TIME_SIG_PARENS_RIGHT_SMALL_NARROW},
+    {"timeSigParensLeft", "timeSigParensLeftLarge", SymId::TIME_SIG_PARENS_LEFT_LARGE},
+    {"timeSigParensLeft", "timeSigParensLeftNarrow", SymId::TIME_SIG_PARENS_LEFT_NARROW},
+    {"timeSigParensRight", "timeSigParensRightLarge", SymId::TIME_SIG_PARENS_RIGHT_LARGE},
+    {"timeSigParensRight", "timeSigParensRightNarrow", SymId::TIME_SIG_PARENS_RIGHT_NARROW},
+    {"timeSigCommaEquals", "timeSigCommaEqualsLarge", SymId::TIME_SIG_COMMA_EQUALS_LARGE},
+    {"timeSigCommaEquals", "timeSigCommaEqualsNarrow", SymId::TIME_SIG_COMMA_EQUALS_NARROW},
+    {"timeSigFractionQuarter", "timeSigFractionQuarterLarge", SymId::TIME_SIG_FRACTION_QUARTER_LARGE},
+    {"timeSigFractionQuarter", "timeSigFractionQuarterNarrow", SymId::TIME_SIG_FRACTION_QUARTER_NARROW},
+    {"timeSigFractionHalf", "timeSigFractionHalfLarge", SymId::TIME_SIG_FRACTION_HALF_LARGE},
+    {"timeSigFractionHalf", "timeSigFractionHalfNarrow", SymId::TIME_SIG_FRACTION_HALF_NARROW},
+    {"timeSigFractionThreeQuarters", "timeSigFractionThreeQuartersLarge", SymId::TIME_SIG_FRACTION_THREE_QUARTERS_LARGE},
+    {"timeSigFractionThreeQuarters", "timeSigFractionThreeQuartersNarrow", SymId::TIME_SIG_FRACTION_THREE_QUARTERS_NARROW},
+    {"timeSigFractionOneThird", "timeSigFractionOneThirdLarge", SymId::TIME_SIG_FRACTION_ONE_THIRD_LARGE},
+    {"timeSigFractionOneThird", "timeSigFractionOneThirdNarrow", SymId::TIME_SIG_FRACTION_ONE_THIRD_NARROW},
+    {"timeSigFractionTwoThirds", "timeSigFractionTwoThirdsLarge", SymId::TIME_SIG_FRACTION_TWO_THIRDS_LARGE},
+    {"timeSigFractionTwoThirds", "timeSigFractionTwoThirdsNarrow", SymId::TIME_SIG_FRACTION_TWO_THIRDS_NARROW},
+    {"timeSigX", "timeSigXLarge", SymId::TIME_SIG_X_LARGE},
+    {"timeSigX", "timeSigXNarrow", SymId::TIME_SIG_X_NARROW},
+    {"timeSigOpenPenderecki", "timeSigOpenPendereckiLarge", SymId::TIME_SIG_OPEN_PENDERECKI_LARGE},
+    {"timeSigOpenPenderecki", "timeSigOpenPendereckiNarrow", SymId::TIME_SIG_OPEN_PENDERECKI_NARROW},
+    {"timeSigCut2", "timeSigCut2Large", SymId::TIME_SIG_CUT2_LARGE},
+    {"timeSigCut2", "timeSigCut2Narrow", SymId::TIME_SIG_CUT2_NARROW},
+    {"timeSigCut3", "timeSigCut3Large", SymId::TIME_SIG_CUT3_LARGE},
+    {"timeSigCut3", "timeSigCut3Narrow", SymId::TIME_SIG_CUT3_NARROW},
 };
 
 void EngravingFont::load_stylistic_alternates(const Metadata &metadata) {
@@ -350,16 +348,16 @@ void EngravingFont::load_stylistic_alternates(const Metadata &metadata) {
         if (!glyph_entry) continue;
 
         for (const auto &alternate : glyph_entry["alternates"].elements()) {
-            if (alternate["name"].str_or() != loia::StrView(glyph.alternate_key)) continue;
+            if (alternate["name"].str_or() != glyph.alternate_key) continue;
 
             bool ok;
             Smufl::Code code;
             const loia::StrView main = alternate["codepoint"].str_or();
-            const auto smufl_code = String::from_std_string(std::string(main.data(), main.size())).mid(2).to_u_int(&ok, 16);
+            const auto smufl_code = String::from_utf8(main).mid(2).to_u_int(&ok, 16);
             if (ok) code.smufl_code = smufl_code;
 
             const loia::StrView other = alternate["alternateCodepoint"].str_or();
-            const auto music_sym_block_code = String::from_std_string(std::string(other.data(), other.size())).mid(2).to_u_int(&ok, 16);
+            const auto music_sym_block_code = String::from_utf8(other).mid(2).to_u_int(&ok, 16);
             if (ok) code.music_sym_block_code = music_sym_block_code;
 
             if (code.smufl_code || code.music_sym_block_code) compute_metrics(sym(glyph.alternate_sym_id), code);
@@ -373,8 +371,8 @@ void EngravingFont::load_glyphs_with_anchors(const Metadata &metadata) {
         SymId sym_id = SymNames::sym_id_by_name(sym_name.view());
 
         if (sym_id == SymId::NO_SYM) {
-            for (auto &alternate : ::glyphs_with_alternates) {
-                if (loia::StrView(alternate.alternate_key) == sym_name.view()) {
+            for (const auto &alternate : ::glyphs_with_alternates) {
+                if (alternate.alternate_key == sym_name.view()) {
                     sym_id = alternate.alternate_sym_id;
                     break;
                 }
@@ -503,7 +501,7 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
         apply_engraving_default(key.view(), number);
     }
 
-    engraving_defaults_.insert({Sid::MUSICAL_TEXT_FONT, String("%1 Text").arg(String::from_std_string(family_))});
+    engraving_defaults_.insert({Sid::MUSICAL_TEXT_FONT, String("%1 Text").arg(String::from_utf8(family_.view()))});
 }
 
 void EngravingFont::compute_metrics(EngravingFont::Sym &sym, const Smufl::Code &code) {

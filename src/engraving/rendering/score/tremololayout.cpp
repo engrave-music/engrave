@@ -289,8 +289,8 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
 //    Returns a modified pair of stem lengths of two chords
 //---------------------------------------------------------
 
-std::pair<double, double> TremoloLayout::extended_stem_len_with_two_note_tremolo(TremoloTwoChord *tremolo, double stem_len1,
-                                                                                 double stem_len2) {
+loia::Pair<double, double> TremoloLayout::extended_stem_len_with_two_note_tremolo(TremoloTwoChord *tremolo, double stem_len1,
+                                                                                  double stem_len2) {
     const double spatium = tremolo->spatium();
     Chord *c1 = tremolo->chord1();
     Chord *c2 = tremolo->chord2();

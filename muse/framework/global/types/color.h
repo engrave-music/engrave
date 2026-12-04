@@ -22,7 +22,8 @@
 
 #pragma once
 
-#include <string>
+#include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "number.h"
 #include "rgba.h"
@@ -44,12 +45,12 @@ struct Color {
 
     bool operator<(const Color &other) const noexcept;
 
-    std::string to_string() const;
-    static Color from_string(const std::string &str);
+    loia::String to_string() const;
+    static Color from_string(loia::StrView str);
     static Color from_string(const char *str);
     static Color from_string(const String &str);
 
-    void set_named_color(const std::string &color);
+    void set_named_color(loia::StrView color);
     void set_named_color(const char *color);
     void set_red(int value) noexcept;
     void set_green(int value) noexcept;

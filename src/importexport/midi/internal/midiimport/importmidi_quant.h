@@ -22,9 +22,8 @@
 #ifndef IMPORTMIDI_QUANT_H
 #define IMPORTMIDI_QUANT_H
 
-#include <utility>
-
 #include <loia/btree.h>
+#include <loia/utility.h>
 
 #include "importmidi_operation.h"
 #include "importmidi_timeline.h"
@@ -56,13 +55,13 @@ ReducedFraction find_quantized_tuplet_chord_on_time(const ReducedFraction &on_ti
 ReducedFraction find_quantized_chord_on_time(const ReducedFraction &on_time, const MidiChord &chord, const ReducedFraction &basic_quant);
 
 // <offTime, resulting quant>
-std::pair<ReducedFraction, ReducedFraction>
+loia::Pair<ReducedFraction, ReducedFraction>
 find_quantized_tuplet_note_off_time(const ReducedFraction &on_time, const ReducedFraction &off_time, const ReducedFraction &tuplet_len,
                                     const ReducedFraction &tuplet_ratio, const ReducedFraction &range_start);
 
 // <offTime, resulting quant>
-std::pair<ReducedFraction, ReducedFraction> find_quantized_note_off_time(const ReducedFraction &on_time, const ReducedFraction &off_time,
-                                                                         const ReducedFraction &basic_quant);
+loia::Pair<ReducedFraction, ReducedFraction> find_quantized_note_off_time(const ReducedFraction &on_time, const ReducedFraction &off_time,
+                                                                          const ReducedFraction &basic_quant);
 
 ReducedFraction find_min_quantized_on_time(const ReducedFraction &on_time, const MidiChord &chord, const ReducedFraction &basic_quant);
 

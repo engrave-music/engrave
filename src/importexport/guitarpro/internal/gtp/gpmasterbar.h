@@ -1,6 +1,9 @@
 #ifndef MU_IMPORTEXPORT_GPMASTERBAR_H
 #define MU_IMPORTEXPORT_GPMASTERBAR_H
 
+#include <loia/box.h>
+#include <loia/utility.h>
+
 #include "gpbar.h"
 
 namespace mu::iex::guitarpro {
@@ -59,7 +62,7 @@ struct GPMasterBar {
 
     ~GPMasterBar() = default;
 
-    void add_gp_bar(std::unique_ptr<GPBar> &&b) { bars_value.push_back(std::move(b)); }
+    void add_gp_bar(loia::Box<GPBar> &&b) { bars_value.push_back(loia::move(b)); }
 
     void set_time_sig(const GPMasterBar::TimeSig &sig) { time_sig_value = sig; }
 
@@ -98,9 +101,9 @@ struct GPMasterBar {
 
     const std::vector<int> &alternate_ending() const { return alternate_endings; }
 
-    void set_section(std::pair<muse::String, muse::String> &&s) { section_value.swap(s); }
+    void set_section(loia::Pair<muse::String, muse::String> &&s) { section_value.swap(s); }
 
-    const std::pair<muse::String, muse::String> &section() const { return section_value; }
+    const loia::Pair<muse::String, muse::String> &section() const { return section_value; }
 
     void set_directions(std::vector<Direction> &&d) { directions_value.swap(d); }
 
@@ -110,12 +113,12 @@ struct GPMasterBar {
 
     int id() const { return id_value; } //debug helper
 
-    const std::vector<std::unique_ptr<GPBar>> &bars() const { return bars_value; }
+    const std::vector<loia::Box<GPBar>> &bars() const { return bars_value; }
 
 private:
 
     int id_value{-1};
-    std::vector<std::unique_ptr<GPBar>> bars_value;
+    std::vector<loia::Box<GPBar>> bars_value;
     std::vector<Fermata> fermatas_value;
     std::vector<Direction> directions_value;
     TimeSig time_sig_value;
@@ -126,7 +129,7 @@ private:
     TripletFeelType triplet_feel_value = TripletFeelType::NONE;
     BarlineType barline_type_value = BarlineType::NORMAL;
     bool free_time_value = false;
-    std::pair<muse::String, muse::String> section_value;
+    loia::Pair<muse::String, muse::String> section_value;
     Direction direction;
 };
 } // namespace mu::iex::guitarpro

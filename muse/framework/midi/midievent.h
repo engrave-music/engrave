@@ -24,11 +24,13 @@
 #include <cassert>
 #include <cstdint>
 #include <initializer_list>
-#include <string>
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/fmt.h>
 #include <loia/hash_map.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "containers.h"
 
@@ -560,96 +562,92 @@ struct Event {
         data_[1] |= value;
     }
 
-    std::string opcode_string() const {
+    loia::StrView opcode_string() const {
         static const auto m = [] {
-            using Map = loia::HashMap<Opcode, std::string>;
+            using Map = loia::HashMap<Opcode, loia::StrView>;
             const Map::value_type entries[] = {
-                {Opcode::REGISTERED_PER_NOTE_CONTROLLER, std::string("Opcode::RegisteredPerNoteController")},
-                {Opcode::ASSIGNABLE_PER_NOTE_CONTROLLER, std::string("Opcode::AssignablePerNoteController")},
-                {Opcode::REGISTERED_CONTROLLER, std::string("Opcode::RegisteredController")},
-                {Opcode::ASSIGNABLE_CONTROLLER, std::string("Opcode::AssignableController")},
-                {Opcode::RELATIVE_REGISTERED_CONTROLLER, std::string("Opcode::RelativeRegisteredController")},
-                {Opcode::RELATIVE_ASSIGNABLE_CONTROLLER, std::string("Opcode::RelativeAssignableController")},
-                {Opcode::PER_NOTE_PITCH_BEND, std::string("Opcode::PerNotePitchBend")},
-                {Opcode::NOTE_OFF, std::string("Opcode::NoteOff")},
-                {Opcode::NOTE_ON, std::string("Opcode::NoteOn")},
-                {Opcode::POLY_PRESSURE, std::string("Opcode::PolyPressure")},
-                {Opcode::CONTROL_CHANGE, std::string("Opcode::ControlChange")},
-                {Opcode::PROGRAM_CHANGE, std::string("Opcode::ProgramChange")},
-                {Opcode::CHANNEL_PRESSURE, std::string("Opcode::ChannelPressure")},
-                {Opcode::PITCH_BEND, std::string("Opcode::PitchBend")},
-                {Opcode::PER_NOTE_MANAGEMENT, std::string("Opcode::PerNoteManagement")},
+                {Opcode::REGISTERED_PER_NOTE_CONTROLLER, "Opcode::RegisteredPerNoteController"},
+                {Opcode::ASSIGNABLE_PER_NOTE_CONTROLLER, "Opcode::AssignablePerNoteController"},
+                {Opcode::REGISTERED_CONTROLLER, "Opcode::RegisteredController"},
+                {Opcode::ASSIGNABLE_CONTROLLER, "Opcode::AssignableController"},
+                {Opcode::RELATIVE_REGISTERED_CONTROLLER, "Opcode::RelativeRegisteredController"},
+                {Opcode::RELATIVE_ASSIGNABLE_CONTROLLER, "Opcode::RelativeAssignableController"},
+                {Opcode::PER_NOTE_PITCH_BEND, "Opcode::PerNotePitchBend"},
+                {Opcode::NOTE_OFF, "Opcode::NoteOff"},
+                {Opcode::NOTE_ON, "Opcode::NoteOn"},
+                {Opcode::POLY_PRESSURE, "Opcode::PolyPressure"},
+                {Opcode::CONTROL_CHANGE, "Opcode::ControlChange"},
+                {Opcode::PROGRAM_CHANGE, "Opcode::ProgramChange"},
+                {Opcode::CHANNEL_PRESSURE, "Opcode::ChannelPressure"},
+                {Opcode::PITCH_BEND, "Opcode::PitchBend"},
+                {Opcode::PER_NOTE_MANAGEMENT, "Opcode::PerNoteManagement"},
             };
             return Map::from_span(entries);
         }();
         return muse::value(m, opcode());
     }
 
-    std::string to_string() const {
-        std::string str;
+    loia::String to_string() const {
+        loia::String str;
         auto data_to_str = [&str, this]() {
             str += " {";
-            for (auto &d : data_) {
-                str += " " + std::to_string(d);
+            for (const auto &d : data_) {
+                loia::format_to(str, " {}", d);
             }
             str += "}";
         };
 
         switch (message_type()) {
             case MessageType::CHANNEL_VOICE10: {
-                str += "MIDI1.0 " + opcode_string();
-                str += " group: " + std::to_string(group());
-                str += " channel: " + std::to_string(channel());
+                loia::format_to(str, "MIDI1.0 {} group: {} channel: {}", opcode_string(), group(), channel());
                 switch (opcode()) {
                     case Opcode::NOTE_ON:
-                    case Opcode::NOTE_OFF: str += " note: " + std::to_string(note()) + " velocity: " + std::to_string(velocity7()); break;
-                    case Opcode::POLY_PRESSURE: str += " note: " + std::to_string(note()) + " data: " + std::to_string(data()); break;
-                    case Opcode::CONTROL_CHANGE: str += " index: " + std::to_string(index()) + " data: " + std::to_string(data()); break;
-                    case Opcode::PROGRAM_CHANGE: str += " program: " + std::to_string(program()); break;
-                    case Opcode::CHANNEL_PRESSURE: str += " data: " + std::to_string(data()); break;
-                    case Opcode::PITCH_BEND: str += " value: " + std::to_string(pitch()); break;
+                    case Opcode::NOTE_OFF: loia::format_to(str, " note: {} velocity: {}", note(), velocity7()); break;
+                    case Opcode::POLY_PRESSURE: loia::format_to(str, " note: {} data: {}", note(), data()); break;
+                    case Opcode::CONTROL_CHANGE: loia::format_to(str, " index: {} data: {}", index(), data()); break;
+                    case Opcode::PROGRAM_CHANGE: loia::format_to(str, " program: {}", program()); break;
+                    case Opcode::CHANNEL_PRESSURE: loia::format_to(str, " data: {}", data()); break;
+                    case Opcode::PITCH_BEND: loia::format_to(str, " value: {}", pitch()); break;
                     default: /* silence warning */ break;
                 }
                 break;
             }
             case MessageType::CHANNEL_VOICE20: {
-                str += "MIDI2.0 " + opcode_string();
-                str += " group: " + std::to_string(group());
-                str += " channel: " + std::to_string(channel());
+                loia::format_to(str, "MIDI2.0 {} group: {} channel: {}", opcode_string(), group(), channel());
                 switch (opcode()) {
                     case Opcode::NOTE_OFF:
                     case Opcode::NOTE_ON:
-                        str += " note: " + std::to_string(note()) + " velocity: " + std::to_string(velocity16()) +
-                               " attr type: " + std::to_string(static_cast<uint32_t>(attribute_type())) +
-                               " attr value: " + std::to_string(attribute());
+                        loia::format_to(str, " note: {} velocity: {} attr type: {} attr value: {}", note(), velocity16(),
+                                        static_cast<uint32_t>(attribute_type()), attribute());
                         if (attribute_type() == AttributeType::PITCH) {
-                            str += "pitch: note:" + std::to_string(pitch_note()) + " " + std::to_string(pitch_tuning()) + " semitone";
+                            loia::format_to(str, "pitch: note:{} {} semitone", pitch_note(), pitch_tuning());
                         }
                         break;
                     case Opcode::POLY_PRESSURE:
-                    case Opcode::PER_NOTE_PITCH_BEND: str += " note: " + std::to_string(note()) + " data: " + std::to_string(data()); break;
+                    case Opcode::PER_NOTE_PITCH_BEND: loia::format_to(str, " note: {} data: {}", note(), data()); break;
                     case Opcode::REGISTERED_PER_NOTE_CONTROLLER:
                     case Opcode::ASSIGNABLE_PER_NOTE_CONTROLLER:
-                        str +=
-                            " note: " + std::to_string(note()) + " index: " + std::to_string(index()) + " data: " + std::to_string(data());
+                        loia::format_to(str, " note: {} index: {} data: {}", note(), index(), data());
                         break;
                     case Opcode::PER_NOTE_MANAGEMENT:
-                        str += " note: " + std::to_string(note()) + (data_[0] & 0b10 ? " detach controller" : "") +
-                               (data_[0] & 0b01 ? " reset controller" : "");
+                        loia::format_to(str, " note: {}{}{}", note(), (data_[0] & 0b10 ? " detach controller" : ""),
+                                        (data_[0] & 0b01 ? " reset controller" : ""));
                         break;
-                    case Opcode::CONTROL_CHANGE: str += " index: " + std::to_string(index()) + " data: " + std::to_string(data()); break;
+                    case Opcode::CONTROL_CHANGE: loia::format_to(str, " index: {} data: {}", index(), data()); break;
                     case Opcode::PROGRAM_CHANGE:
-                        str += " program: " + std::to_string(program()) + (is_bank_valid() ? " set bank: " + std::to_string(bank()) : "");
+                        loia::format_to(str, " program: {}", program());
+                        if (is_bank_valid()) {
+                            loia::format_to(str, " set bank: {}", bank());
+                        }
                         break;
                     case Opcode::REGISTERED_CONTROLLER:
                     case Opcode::ASSIGNABLE_CONTROLLER:
                     case Opcode::RELATIVE_REGISTERED_CONTROLLER:
                     case Opcode::RELATIVE_ASSIGNABLE_CONTROLLER:
-                        str +=
-                            " bank: " + std::to_string(bank()) + " index: " + std::to_string(index()) + " data: " + std::to_string(data());
+                        loia::format_to(str, " bank: {} index: {} data: {}", bank(), index(), data());
                         break;
-                    case Opcode::CHANNEL_PRESSURE: str += " data: " + std::to_string(data()); break;
-                    case Opcode::PITCH_BEND: str += " value: " + std::to_string(pitch()); break;
+                    case Opcode::CHANNEL_PRESSURE: loia::format_to(str, " data: {}", data()); break;
+                    case Opcode::PITCH_BEND: loia::format_to(str, " value: {}", pitch()); break;
                 }
 
                 break;

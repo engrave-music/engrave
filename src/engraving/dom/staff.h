@@ -24,7 +24,9 @@
 
 #include <vector>
 
+#include <loia/array.h>
 #include <loia/btree.h>
+#include <loia/utility.h>
 
 #include "../types/types.h"
 #include "cleflist.h"
@@ -194,7 +196,7 @@ public:
     void remove_staff_type(const Fraction &);
     void staff_type_list_changed(const Fraction &);
 
-    std::pair<int, int> staff_type_range(const Fraction &) const;
+    loia::Pair<int, int> staff_type_range(const Fraction &) const;
 
     bool is_pitched_staff(const Fraction &) const;
     bool is_tab_staff(const Fraction &) const;
@@ -246,7 +248,7 @@ public:
     bool playback_voice(int voice) const;
     void set_playback_voice(int voice, bool val);
 
-    const std::array<bool, voices> &visibility_voices() const;
+    const loia::Array<bool, voices> &visibility_voices() const;
     bool is_voice_visible(voice_idx_t voice) const;
     bool can_disable_voice() const;
 
@@ -323,7 +325,7 @@ private:
     loia::BTreeMap<int, CapoParams> capo_map_;
     loia::BTreeMap<int, int> pitch_offset_map_;
     bool playback_voice_[::mu::engraving::voices]{true, true, true, true};
-    std::array<bool, ::mu::engraving::voices> visibility_voices_{true, true, true, true};
+    loia::Array<bool, ::mu::engraving::voices> visibility_voices_{true, true, true, true};
 
     bool reflect_transposition_in_linked_tab_ = true;
 

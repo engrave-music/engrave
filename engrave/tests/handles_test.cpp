@@ -117,7 +117,7 @@ TEST(Handles, H1Inventory) {
     const auto &declared = music::json_at(*inventory, "types");
     for (const auto &[type, value] : observed) {
         ASSERT_TRUE(declared.contains(type)) << type << " is unclassified (" << value << "); add it to " << g_inventory.c_str();
-        EXPECT_EQ(music::json_as<std::string>(music::json_at(declared, type)), value) << "the class of " << type << " changed";
+        EXPECT_EQ(to_std(music::json_as<loia::String>(music::json_at(declared, type))), value) << "the class of " << type << " changed";
     }
     for (const auto &[type, value] : declared.members()) {
         loia::ignore = value;
@@ -831,10 +831,10 @@ TEST(Handles, H13IdsWithDeterministicEngine) {
     auto &carrier_master = master_of(**carrier_document);
     auto *carrier_note = first_note(carrier_master);
     ASSERT_NE(carrier_note, nullptr);
-    EXPECT_EQ(carrier_note->eid().to_std_string(), "C_C");
+    EXPECT_EQ(carrier_note->eid().to_string(), "C_C");
     const auto *carrier = carrier_note->chord()->authored_overrides.carrier({mu::engraving::AuthoredChildRole::STEM});
     ASSERT_NE(carrier, nullptr);
-    EXPECT_NE(carrier->legacy_eid.to_std_string(), "C_C");
+    EXPECT_NE(carrier->legacy_eid.to_string(), "C_C");
     auto restored = reopen(**carrier_document);
     ASSERT_TRUE(restored);
     EXPECT_EQ(master_of(**restored).eid_register()->repairs().duplicate, 0u);

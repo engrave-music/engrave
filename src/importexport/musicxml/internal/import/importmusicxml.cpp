@@ -139,7 +139,7 @@ static bool extract_rootfile(const String &name, loia::Vec<loia::u8> &data) {
         }
     }
 
-    data = zip.file_data(rootfile.to_std_string());
+    data = zip.file_data(rootfile.view());
     return true;
 }
 

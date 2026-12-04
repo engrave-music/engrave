@@ -25,6 +25,7 @@
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/str_view.h>
 #include <loia/types.h>
 #include <loia/unique_fn.h>
 
@@ -36,7 +37,7 @@ struct SoundFontRepository {
     void add_sound_font(const SoundFontUri &uri);
     void add_sound_font_data(const SoundFontUri &uri, loia::Span<const loia::u8> data);
 
-    bool is_sound_font_loaded(const std::string &name) const;
+    bool is_sound_font_loaded(loia::StrView name) const;
     bool is_loading_sound_fonts() const;
 
     const SoundFontsMap &sound_fonts() const;

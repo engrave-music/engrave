@@ -21,8 +21,8 @@
  */
 #pragma once
 
-#include <memory>
-
+#include <loia/box.h>
+#include <loia/optional.h>
 #include <loia/traits.h>
 #include <loia/unique_fn.h>
 
@@ -96,7 +96,7 @@ struct ScoreRenderer {
     // Import/standalone scratch is transferred to Document's runtime owner.
     LayoutDataStore &layout_data_store(Score &score);
     LayoutDataStore &create_layout_data_store(Score &score);
-    std::unique_ptr<LayoutDataStore> take_layout_data_store(Score &score);
+    loia::Optional<loia::Box<LayoutDataStore>> take_layout_data_store(Score &score);
     void release_layout_data_store(Score &score);
     // Test-only observation of item-level rendering entry points.
     static inline void (*layout_hook)(const EngravingItem *) = nullptr;
@@ -149,7 +149,7 @@ private:
                            StaffText, Stem, TextBase, Text, TimeSig>;
 
     struct ScratchLayouts;
-    std::unique_ptr<ScratchLayouts> scratch_layouts_;
+    loia::Optional<loia::Box<ScratchLayouts>> scratch_layouts_;
     // Layout Single Item
     void do_layout_item(EngravingItem *item);
 };

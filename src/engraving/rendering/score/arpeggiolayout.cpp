@@ -21,6 +21,8 @@
  */
 #include "arpeggiolayout.h"
 
+#include <loia/utility.h>
+
 #include "chordlayout.h"
 #include "dom/arpeggio.h"
 #include "dom/chord.h"
@@ -140,10 +142,8 @@ void ArpeggioLayout::clear_accidentals(Arpeggio *item, LayoutContext &ctx) {
         Chord *chord = to_chord(e);
         // Only check chords the arpeggio doesn't span on staves the arpeggios span
         // We already calculated the gap between chords it does span in ChordLayout::layoutPitched
-        bool above_start =
-            std::make_pair(chord->v_staff_idx(), chord->down_line()) < std::make_pair(item->v_staff_idx(), item->chord()->up_line());
-        bool below_end =
-            std::make_pair(chord->v_staff_idx(), chord->up_line()) > std::make_pair(end_chord->v_staff_idx(), end_chord->down_line());
+        bool above_start = loia::Pair{chord->v_staff_idx(), chord->down_line()} < loia::Pair{item->v_staff_idx(), item->chord()->up_line()};
+        bool below_end = loia::Pair{chord->v_staff_idx(), chord->up_line()} > loia::Pair{end_chord->v_staff_idx(), end_chord->down_line()};
 
         if ((chord->span_arpeggio() == item && !(above_start || below_end)) || chord->v_staff_idx() < item->v_staff_idx() ||
             chord->v_staff_idx() > end_chord->v_staff_idx()) {

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "score_semantic.h"
 
-#include <string>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/fmt.h>
@@ -71,12 +69,12 @@ using json = music::Json;
 namespace music {
 namespace {
 
-std::string str(const muse::String &value) { return value.to_std_string(); }
+loia::String str(const muse::String &value) { return value.to_loia_string(); }
 
-std::string str(loia::StrView value) { return std::string(value.data(), value.size()); }
+loia::String str(loia::StrView value) { return loia::String(value); }
 
 // Instrument names are stored as rich text; formatting tags are appearance.
-std::string plain(const muse::String &rich) {
+loia::String plain(const muse::String &rich) {
     muse::String text;
     bool tag = false;
     for (const muse::CodePointStep step : rich.codepoints()) {
@@ -87,13 +85,10 @@ std::string plain(const muse::String &rich) {
         else if (!tag)
             text.append(muse::Char(step.cp));
     }
-    return TextBase::un_escape(text).to_std_string();
+    return TextBase::un_escape(text).to_loia_string();
 }
 
-std::string fraction(const Fraction &f) {
-    const loia::String s = loia::format("{}/{}", f.numerator(), f.denominator());
-    return std::string(s.data(), s.size());
-}
+loia::String fraction(const Fraction &f) { return loia::format("{}/{}", f.numerator(), f.denominator()); }
 
 // Same names as the MSCX grace tags parsed by tests/integration/test_roundtrip.py.
 const char *grace_kind(NoteType type) {
@@ -121,7 +116,7 @@ const char *staff_group(StaffGroup group) {
     return "unknown";
 }
 
-std::string canonical_subtype(const EngravingItem *item) {
+loia::String canonical_subtype(const EngravingItem *item) {
     if (item->is_spanner_segment()) {
         item = to_spanner_segment(item)->spanner();
         if (!item) return {};
@@ -192,7 +187,7 @@ std::string canonical_subtype(const EngravingItem *item) {
         }
         case ElementType::LAYOUT_BREAK: return str(TConv::to_xml(to_layout_break(item)->layout_break_type()));
         case ElementType::MARKER: return str(TConv::to_xml(to_marker(item)->marker_type()));
-        case ElementType::MEASURE_REPEAT: return std::to_string(to_measure_repeat(item)->num_measures());
+        case ElementType::MEASURE_REPEAT: return loia::format("{}", to_measure_repeat(item)->num_measures());
         case ElementType::NOTE: return str(TConv::to_xml(to_note(item)->head_group()));
         case ElementType::OTTAVA: return Ottava::ottava_type_name(to_ottava(item)->ottava_type());
         case ElementType::PLAYTECH_ANNOTATION: return str(TConv::to_xml(to_play_tech_annotation(item)->technique_type()));
@@ -248,7 +243,7 @@ loia::JsonObject text_item(const EngravingItem *item) {
     out.set("track", static_cast<int>(item->track()));
     // The schema stores a dynamic's subtype in its dedicated field.
     if (!item->is_dynamic()) {
-        const std::string sub = canonical_subtype(item);
+        const loia::String sub = canonical_subtype(item);
         if (!sub.empty()) {
             out.set("subtype", sub);
         }
@@ -421,7 +416,7 @@ loia::JsonObject spanner_json(const Spanner *sp) {
     out.set("tick2", sp->tick2().ticks());
     out.set("track", static_cast<int>(sp->track()));
     out.set("track2", static_cast<int>(sp->track2()));
-    const std::string sub = canonical_subtype(sp);
+    const loia::String sub = canonical_subtype(sp);
     if (!sub.empty()) {
         out.set("subtype", sub);
     }
@@ -434,7 +429,7 @@ loia::JsonObject spanner_json(const Spanner *sp) {
         out.set("endings", loia::move(endings));
     }
     if (sp->is_text_line_base()) {
-        const std::string begin = str(to_text_line_base(sp)->begin_text());
+        const loia::String begin = str(to_text_line_base(sp)->begin_text());
         if (!begin.empty()) {
             out.set("beginText", begin);
         }
@@ -444,7 +439,7 @@ loia::JsonObject spanner_json(const Spanner *sp) {
 
 loia::JsonObject part_json(const Part *part) {
     loia::JsonObject out;
-    out.set("id", part->id().to_std_string());
+    out.set("id", part->id().to_string());
     out.set("partName", plain(part->part_name()));
     out.set("longName", plain(part->long_name()));
     out.set("shortName", plain(part->short_name()));
@@ -648,7 +643,7 @@ json semantic_dump(MasterScore *score) {
         e.set("name", str(excerpt->name()));
         loia::JsonArray part_ids;
         for (const Part *p : excerpt->parts()) {
-            part_ids.push_back(p->id().to_std_string());
+            part_ids.push_back(p->id().to_string());
         }
         e.set("partIds", loia::move(part_ids));
         if (Score *es = excerpt->excerpt_score()) {

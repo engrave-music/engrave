@@ -31,10 +31,10 @@ using namespace muse::audio::engine;
 static const AudioResourceId default_sound_font_name = "MS Basic";
 static const AudioResourceAttributes default_audio_resource_attributes = {
     {::muse::audio::playback_setup_data_attribute, muse::mpe::generic_setup_data_string},
-    {synth::soundfont_name_attribute, String::from_std_string(::default_sound_font_name)}};
+    {synth::soundfont_name_attribute, String(::default_sound_font_name.view())}};
 
 static const AudioResourceMeta default_audio_resource_meta = {::default_sound_font_name, "Fluid", ::default_audio_resource_attributes,
-                                                              std::string(::muse::audio::fluid_soundfont_type_name)};
+                                                              loia::String(::muse::audio::fluid_soundfont_type_name)};
 
 void AudioEngineConfiguration::set_config(const AudioEngineConfig &conf) {
 

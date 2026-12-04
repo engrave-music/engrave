@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include <memory>
-
 #include <loia/str_view.h>
 
 #include "engravingitem.h"

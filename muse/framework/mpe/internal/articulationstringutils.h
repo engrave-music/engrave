@@ -22,17 +22,16 @@
 
 #pragma once
 
-#include <string>
-
 #include <loia/hash_map.h>
+#include <loia/str_view.h>
 
 #include "containers.h"
 #include "mpe/mpetypes.h"
 #include "types/string.h"
 
 namespace muse::mpe {
-static const loia::HashMap<ArticulationFamily, std::string> articulation_family_names = [] {
-    using Map = loia::HashMap<ArticulationFamily, std::string>;
+static const loia::HashMap<ArticulationFamily, loia::StrView> articulation_family_names = [] {
+    using Map = loia::HashMap<ArticulationFamily, loia::StrView>;
     const Map::value_type entries[] = {
         {ArticulationFamily::UNDEFINED, "Undefined"},
         {ArticulationFamily::KEYBOARDS, "KeyboardsArticulation"},
@@ -44,8 +43,8 @@ static const loia::HashMap<ArticulationFamily, std::string> articulation_family_
     return Map::from_span(entries);
 }();
 
-static const loia::HashMap<ArticulationType, std::string> articulation_type_names = [] {
-    using Map = loia::HashMap<ArticulationType, std::string>;
+static const loia::HashMap<ArticulationType, loia::StrView> articulation_type_names = [] {
+    using Map = loia::HashMap<ArticulationType, loia::StrView>;
     const Map::value_type entries[] = {
         {ArticulationType::UNDEFINED, "Undefined"},
         {ArticulationType::STANDARD, "Standard"},
@@ -176,27 +175,19 @@ static const loia::HashMap<ArticulationType, std::string> articulation_type_name
     return Map::from_span(entries);
 }();
 
-inline ArticulationFamily articulation_family_from_string(const muse::String &str) {
-    return muse::key(::muse::mpe::articulation_family_names, str.to_std_string(), ArticulationFamily::UNDEFINED);
-}
-
-inline ArticulationFamily articulation_family_from_string(const std::string &str) {
+inline ArticulationFamily articulation_family_from_string(loia::StrView str) {
     return muse::key(::muse::mpe::articulation_family_names, str, ArticulationFamily::UNDEFINED);
 }
 
 inline const muse::String articulation_family_to_string(const ArticulationFamily family) {
-    return muse::String::from_std_string(muse::value(::muse::mpe::articulation_family_names, family));
+    return muse::String(muse::value(::muse::mpe::articulation_family_names, family));
 }
 
-inline ArticulationType articulation_type_from_string(const muse::String &str) {
-    return muse::key(::muse::mpe::articulation_type_names, str.to_std_string(), ArticulationType::UNDEFINED);
-}
-
-inline ArticulationType articulation_type_from_string(const std::string &str) {
+inline ArticulationType articulation_type_from_string(loia::StrView str) {
     return muse::key(::muse::mpe::articulation_type_names, str, ArticulationType::UNDEFINED);
 }
 
 inline const muse::String articulation_type_to_string(const ArticulationType type) {
-    return muse::String::from_std_string(muse::value(::muse::mpe::articulation_type_names, type));
+    return muse::String(muse::value(::muse::mpe::articulation_type_names, type));
 }
 } // namespace muse::mpe

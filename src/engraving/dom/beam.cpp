@@ -391,8 +391,8 @@ std::vector<ChordRest *> Beam::source_elements() const {
     return members;
 }
 
-std::pair<int, int> Beam::source_staff_move_bounds() const {
-    loia::Optional<std::pair<int, int>> bounds;
+loia::Pair<int, int> Beam::source_staff_move_bounds() const {
+    loia::Optional<loia::Pair<int, int>> bounds;
     for (const auto *member : source_elements()) {
         if (!member->is_chord()) continue;
         const int move = member->staff_move();
@@ -403,7 +403,7 @@ std::pair<int, int> Beam::source_staff_move_bounds() const {
             bounds->second = std::max(bounds->second, move);
         }
     }
-    return bounds.value_or(std::pair{0, 0});
+    return bounds.value_or(loia::Pair{0, 0});
 }
 
 void Beam::set_direction(DirectionV d) {

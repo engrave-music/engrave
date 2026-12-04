@@ -51,7 +51,7 @@ void XmlWriter::start_element(loia::StrView name, const EngravingObject *se, con
     XmlStreamWriter::start_element(name, attrs);
 
     if (record_elements) {
-        elements_value.emplace_back(se, name);
+        elements_value.push_back({se, name});
     }
 }
 
@@ -336,18 +336,18 @@ String format_element_with_attrs(const String &name, const XmlWriter::Attributes
             case 6: stream << uint64_t{loia::get<unsigned long long>(a.second)}; break;
             case 7: stream << loia::get<double>(a.second); break;
             case 8: {
-                const std::string escaped = muse::XmlStreamWriter::escape_string(loia::get<const char *>(a.second), compact);
+                const auto escaped = muse::XmlStreamWriter::escape_string(loia::get<const char *>(a.second), compact);
                 stream << loia::StrView(escaped.data(), escaped.size());
                 break;
             }
             case 9: {
                 const auto v = loia::get<loia::StrView>(a.second);
-                const std::string escaped = muse::XmlStreamWriter::escape_string(v, compact);
+                const auto escaped = muse::XmlStreamWriter::escape_string(v, compact);
                 stream << loia::StrView(escaped.data(), escaped.size());
                 break;
             }
             case 10: {
-                const std::string escaped = muse::XmlStreamWriter::escape_string(loia::get<String>(a.second).view(), compact);
+                const auto escaped = muse::XmlStreamWriter::escape_string(loia::get<String>(a.second).view(), compact);
                 stream << loia::StrView(escaped.data(), escaped.size());
                 break;
             }

@@ -22,8 +22,9 @@
 #pragma once
 
 #include <cassert>
-#include <memory>
 
+#include <loia/box.h>
+#include <loia/optional.h>
 #include <loia/variant.h>
 
 #include "../types/symid.h"
@@ -445,11 +446,12 @@ struct PropertyValue {
 private:
     // Only the path exceeds the inline budget. Copies own independent paths.
     struct PathValue {
-        std::unique_ptr<PainterPath> value;
+        loia::Optional<loia::Box<PainterPath>> value;
 
-        explicit PathValue(const PainterPath &v) : value(std::make_unique<PainterPath>(v)) {}
+        explicit PathValue(const PainterPath &v) : value(loia::make_box<PainterPath>(v)) {}
 
-        PathValue(const PathValue &v) : value(v.value ? std::make_unique<PainterPath>(*v.value) : nullptr) {}
+        PathValue(const PathValue &v)
+            : value(v.value ? loia::Optional<loia::Box<PainterPath>>(loia::make_box<PainterPath>(**v.value)) : loia::nullopt) {}
 
         PathValue(PathValue &&) noexcept = default;
 
@@ -463,7 +465,9 @@ private:
 
         PathValue &operator=(PathValue &&) noexcept = default;
 
-        bool operator==(const PathValue &v) const noexcept { return value && v.value ? *value == *v.value : bool(value) == bool(v.value); }
+        bool operator==(const PathValue &v) const noexcept {
+            return value && v.value ? **value == **v.value : bool(value) == bool(v.value);
+        }
     };
 
     struct EnumValue {
@@ -612,7 +616,7 @@ private:
     const T *get() const noexcept {
         if constexpr (std::is_same_v<T, PainterPath>) {
             const auto *path = loia::get_if<PathValue>(&data_);
-            return path ? path->value.get() : nullptr;
+            return path && path->value ? path->value->get() : nullptr;
         } else if constexpr (stored_type<T>(static_cast<Storage *>(nullptr))) {
             return loia::get_if<T>(&data_);
         } else {

@@ -361,10 +361,10 @@ ReducedFraction find_tuplet_ratio(const ReducedFraction &start_pos, const Reduce
     return tuplet_ratio;
 }
 
-std::vector<std::pair<ReducedFraction, engraving::TDuration>> collect_durations(const loia::BTreeMap<ReducedFraction, Node> &nodes,
-                                                                                const std::vector<MidiTuplet::TupletData> &tuplets_in_bar,
-                                                                                bool use_dots, bool print_rest_remains) {
-    std::vector<std::pair<ReducedFraction, engraving::TDuration>> result_durations;
+std::vector<loia::Pair<ReducedFraction, engraving::TDuration>> collect_durations(const loia::BTreeMap<ReducedFraction, Node> &nodes,
+                                                                                 const std::vector<MidiTuplet::TupletData> &tuplets_in_bar,
+                                                                                 bool use_dots, bool print_rest_remains) {
+    std::vector<loia::Pair<ReducedFraction, engraving::TDuration>> result_durations;
 
     for (auto it1 = nodes.begin(); it1 != nodes.end(); ++it1) {
         auto it2 = it1;
@@ -448,12 +448,12 @@ int adjust_edge_level_if_tuplet(const Meter::MaxLevel &split_point, const std::v
 // tol - max allowed difference between start/end level of duration and split point level
 //    1 for notes, 0 for rests
 
-std::vector<std::pair<ReducedFraction, engraving::TDuration>>
+std::vector<loia::Pair<ReducedFraction, engraving::TDuration>>
 to_duration_list(const ReducedFraction &start_tick_in_bar, const ReducedFraction &end_tick_in_bar, const ReducedFraction &bar_fraction,
                  const std::vector<MidiTuplet::TupletData> &tuplets_in_bar, DurationType duration_type, bool use_dots,
                  bool print_rest_remains) {
     if (start_tick_in_bar < ReducedFraction(0, 1) || end_tick_in_bar <= start_tick_in_bar || end_tick_in_bar > bar_fraction) {
-        return std::vector<std::pair<ReducedFraction, engraving::TDuration>>();
+        return std::vector<loia::Pair<ReducedFraction, engraving::TDuration>>();
     }
 
     const auto div_info = division_info(bar_fraction, tuplets_in_bar); // metric structure of bar
@@ -467,7 +467,7 @@ to_duration_list(const ReducedFraction &start_tick_in_bar, const ReducedFraction
         nodes.emplace(end_tick_in_bar, Node(level, level));
     }
 
-    loia::Ring<std::pair<ReducedFraction, ReducedFraction>> gaps_to_process;
+    loia::Ring<loia::Pair<ReducedFraction, ReducedFraction>> gaps_to_process;
     gaps_to_process.push_back({start_tick_in_bar, end_tick_in_bar});
 
     while (!gaps_to_process.empty()) {

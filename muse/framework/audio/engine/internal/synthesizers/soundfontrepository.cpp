@@ -36,7 +36,7 @@ using namespace muse;
 using namespace muse::audio;
 using namespace muse::audio::synth;
 
-bool SoundFontRepository::is_sound_font_loaded(const std::string &name) const {
+bool SoundFontRepository::is_sound_font_loaded(loia::StrView name) const {
     for (const auto &p : sound_fonts_) {
         if (p.second.name == name) {
             return true;

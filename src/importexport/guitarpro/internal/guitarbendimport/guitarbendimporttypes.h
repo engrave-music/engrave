@@ -23,6 +23,7 @@
 
 #include <vector>
 
+#include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 
@@ -132,7 +133,7 @@ struct BendDataContext {
     TiedNotesTrackMap tied_notes_bends_data;
     loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<mu::engraving::Fraction, segment_data_map_t>> prebend_data;
     loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<mu::engraving::Fraction, segment_data_map_t>> slight_bend_data;
-    std::unique_ptr<BendDataContextSplitChord> split_chord_ctx;
+    loia::Optional<loia::Box<BendDataContextSplitChord>> split_chord_ctx;
 };
 
 struct DiveDataContext {

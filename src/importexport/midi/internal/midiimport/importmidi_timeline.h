@@ -3,10 +3,10 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <vector>
 
 #include <loia/array.h>
+#include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/hash.h>
 #include <loia/optional.h>
@@ -317,7 +317,7 @@ private:
             return *s;
         }
         if (next_fresh_ == pages_.size() * kPageSize) {
-            pages_.push_back(std::make_unique<SlotPage>());
+            pages_.push_back(loia::make_box<SlotPage>());
         }
         const uint32_t idx = next_fresh_++;
         Slot &s = slot_at(idx);
@@ -369,7 +369,7 @@ private:
         return MidiEventId{s.self_idx, s.generation};
     }
 
-    std::vector<std::unique_ptr<SlotPage>> pages_;
+    std::vector<loia::Box<SlotPage>> pages_;
     loia::BTreeMultiMap<ReducedFraction, uint32_t> index_;
     Slot *head_ = nullptr;
     Slot *tail_ = nullptr;

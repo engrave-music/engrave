@@ -238,7 +238,7 @@ TracksMap Excerpt::compute_tracks_mapping() const {
         staff_idx_t staff_idx = staff->idx();
 
         voice_idx_t voice = 0;
-        const std::array<bool, voices> &voices_visibility = staff->visibility_voices();
+        const loia::Array<bool, voices> &voices_visibility = staff->visibility_voices();
 
         for (voice_idx_t i = 0; i < ::mu::engraving::voices; ++i) {
             if (!voices_visibility[i]) {

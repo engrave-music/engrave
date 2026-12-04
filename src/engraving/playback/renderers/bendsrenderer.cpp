@@ -317,14 +317,14 @@ void BendsRenderer::emit_bend(const Note *start_note, const RenderingContext &st
 
     auto multibend_it = articulations.find(ArticulationType::MULTIBEND);
     if (multibend_it != articulations.end()) {
-        pitch_offsets.emplace_back(multibend_it->second.meta.timestamp, 0);
+        pitch_offsets.push_back({multibend_it->second.meta.timestamp, 0});
     }
 
     for (const BendPoint &point : loia::Span<const BendPoint>{collector.points}.subspan(1)) {
         if (point.actual_duration != 0) {
             duration = point.actual_timestamp + point.actual_duration - timestamp;
         }
-        pitch_offsets.emplace_back(point.actual_timestamp, point.nominal_pitch_level - pitch);
+        pitch_offsets.push_back({point.actual_timestamp, point.nominal_pitch_level - pitch});
     }
 
     if (multibend_it != articulations.end()) {

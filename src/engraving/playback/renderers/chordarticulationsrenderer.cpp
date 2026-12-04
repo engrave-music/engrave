@@ -22,7 +22,7 @@
 
 #include "chordarticulationsrenderer.h"
 
-#include <array>
+#include <loia/array.h>
 
 #include "arpeggiorenderer.h"
 #include "bendsrenderer.h"
@@ -100,7 +100,7 @@ void ChordArticulationsRenderer::render_chord_with_grace_chords(const Chord *cho
 }
 
 //! A rolled chord stays rolled: arpeggios win over ornaments and tremolo, then ascending ArticulationType
-static constexpr std::array<mpe::ArticulationType, 5> chord_articulation_precedence{
+static constexpr loia::Array<mpe::ArticulationType, 5> chord_articulation_precedence{
     mpe::ArticulationType::ARPEGGIO,
     mpe::ArticulationType::ARPEGGIO_UP,
     mpe::ArticulationType::ARPEGGIO_DOWN,

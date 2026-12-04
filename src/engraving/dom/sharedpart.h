@@ -21,19 +21,22 @@
  */
 #pragma once
 
+#include <loia/string.h>
+#include <loia/utility.h>
+
 #include "../types/stavesharing.h"
 #include "part.h"
 
 namespace mu::engraving {
-std::string dump(const SharedTrackMap &map);
+loia::String dump(const SharedTrackMap &map);
 
 struct AuthoredStaveSharingState {
     SharedTrackMap user_track_map;
     bool is_reset = false;
-    bool operator==(const AuthoredStaveSharingState &) const = default;
+    bool operator==(const AuthoredStaveSharingState &) const noexcept = default;
 };
 
-using AuthoredStaveSharingStates = std::vector<std::pair<Fraction, AuthoredStaveSharingState>>;
+using AuthoredStaveSharingStates = std::vector<loia::Pair<Fraction, AuthoredStaveSharingState>>;
 
 struct SharedPart final : Part {
 private:

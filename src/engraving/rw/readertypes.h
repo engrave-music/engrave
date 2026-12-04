@@ -21,8 +21,6 @@
  */
 #pragma once
 
-#include <memory>
-
 #include "../types/types.h"
 #include "xmlreader.h"
 

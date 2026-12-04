@@ -22,6 +22,7 @@
 #pragma once
 
 #include <loia/str_view.h>
+#include <loia/utility.h>
 
 #include "../dom/property.h"
 #include "io/iodevice.h"
@@ -35,7 +36,7 @@ struct XmlWriter : muse::XmlStreamWriter {
     XmlWriter(muse::io::IODevice *dev);
     ~XmlWriter();
 
-    const std::vector<std::pair<const EngravingObject *, loia::StrView>> &elements() const { return elements_value; }
+    const std::vector<loia::Pair<const EngravingObject *, loia::StrView>> &elements() const { return elements_value; }
 
     void set_record_elements(bool record) { record_elements = record; }
 
@@ -66,7 +67,7 @@ struct XmlWriter : muse::XmlStreamWriter {
 private:
     void tag_property(loia::StrView name, PType type, const PropertyValue &data);
 
-    std::vector<std::pair<const EngravingObject *, loia::StrView>> elements_value;
+    std::vector<loia::Pair<const EngravingObject *, loia::StrView>> elements_value;
     bool record_elements = false;
 };
 } // namespace mu::engraving

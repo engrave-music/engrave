@@ -66,7 +66,7 @@ inline String audio_source_name(const AudioInputParams &params) {
         }
     }
 
-    return String::from_std_string(params.resource_meta.id);
+    return String(params.resource_meta.id.view());
 }
 
 inline String audio_source_pack_name(const AudioInputParams &params) {
@@ -86,7 +86,7 @@ inline String audio_source_category_name(const AudioInputParams &params) {
         return params.resource_meta.attribute_val(synth::soundfont_name_attribute);
     }
 
-    return String::from_std_string(params.resource_meta.id);
+    return String(params.resource_meta.id.view());
 }
 
 inline AudioFxCategories audio_fx_categories_from_string(const String &str) {

@@ -26,6 +26,7 @@
 #include <cmath>
 
 #include <loia/limits.h>
+#include <loia/utility.h>
 
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordrest.h"
@@ -222,7 +223,7 @@ int find_pitch_penalty_for_clef(int pitch, int clef_index) {
     return 0;
 }
 
-static std::pair<ElementType, ReducedFraction> find_chord_rest(const Segment *seg, track_idx_t strack) {
+static loia::Pair<ElementType, ReducedFraction> find_chord_rest(const Segment *seg, track_idx_t strack) {
     ElementType el_type = ElementType::INVALID;
     ReducedFraction new_rest_len(0, 1);
     for (size_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
@@ -359,7 +360,7 @@ void make_dynamic_programming_step(std::vector<std::vector<int>> &penalties, std
 // so we need to store temporary results
 
 bool create_clefs(Staff *staff, const std::vector<std::vector<int>> &optimal_paths, int last_clef, const std::vector<Segment *> &segments) {
-    std::vector<std::pair<ClefType, int>> clefs_and_ticks;
+    std::vector<loia::Pair<ClefType, int>> clefs_and_ticks;
 
     int current_clef = last_clef;
     for (size_t i = optimal_paths[0].size() - 1; i; --i) {

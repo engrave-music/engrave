@@ -22,6 +22,8 @@
 
 #include "noteline.h"
 
+#include <loia/array.h>
+
 #include "engraving/style/styletypes.h"
 #include "note.h"
 #include "text.h"
@@ -81,24 +83,24 @@ EngravingObject *NoteLineSegment::property_delegate(Pid pid) const {
 NoteLine::NoteLine(EngravingObject *parent) : TextLineBase(ElementType::NOTELINE, parent, ElementFlag::NOTHING) {
     init_element_style(&::mu::engraving::note_line_style);
 
-    static const std::array<Pid, 18> properties_to_initialise{Pid::BEGIN_TEXT,
-                                                              Pid::CONTINUE_TEXT,
-                                                              Pid::END_TEXT,
-                                                              Pid::LINE_VISIBLE,
-                                                              Pid::BEGIN_TEXT_OFFSET,
-                                                              Pid::CONTINUE_TEXT_OFFSET,
-                                                              Pid::END_TEXT_OFFSET,
-                                                              Pid::BEGIN_HOOK_TYPE,
-                                                              Pid::END_HOOK_TYPE,
-                                                              Pid::BEGIN_TEXT_PLACE,
-                                                              Pid::CONTINUE_TEXT_PLACE,
-                                                              Pid::END_TEXT_PLACE,
-                                                              Pid::BEGIN_HOOK_HEIGHT,
-                                                              Pid::END_HOOK_HEIGHT,
-                                                              Pid::DIAGONAL,
-                                                              Pid::NOTELINE_PLACEMENT,
-                                                              Pid::GAP_BETWEEN_TEXT_AND_LINE,
-                                                              Pid::SYSTEM_FLAG};
+    static const loia::Array<Pid, 18> properties_to_initialise{Pid::BEGIN_TEXT,
+                                                               Pid::CONTINUE_TEXT,
+                                                               Pid::END_TEXT,
+                                                               Pid::LINE_VISIBLE,
+                                                               Pid::BEGIN_TEXT_OFFSET,
+                                                               Pid::CONTINUE_TEXT_OFFSET,
+                                                               Pid::END_TEXT_OFFSET,
+                                                               Pid::BEGIN_HOOK_TYPE,
+                                                               Pid::END_HOOK_TYPE,
+                                                               Pid::BEGIN_TEXT_PLACE,
+                                                               Pid::CONTINUE_TEXT_PLACE,
+                                                               Pid::END_TEXT_PLACE,
+                                                               Pid::BEGIN_HOOK_HEIGHT,
+                                                               Pid::END_HOOK_HEIGHT,
+                                                               Pid::DIAGONAL,
+                                                               Pid::NOTELINE_PLACEMENT,
+                                                               Pid::GAP_BETWEEN_TEXT_AND_LINE,
+                                                               Pid::SYSTEM_FLAG};
 
     for (const Pid &pid : properties_to_initialise) {
         reset_property(pid);

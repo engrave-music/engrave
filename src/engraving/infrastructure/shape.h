@@ -26,6 +26,7 @@
 #include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 
 #include "draw/types/geometry.h"
 #include "draw/types/transform.h"
@@ -194,9 +195,9 @@ private:
     std::vector<ShapeElement> elements_;
 };
 
-void dump(const ShapeElement &sh, std::string &out);
-void dump(const Shape &sh, std::string &out);
-std::string dump(const Shape &sh);
+void dump(const ShapeElement &sh, loia::String &out);
+void dump(const Shape &sh, loia::String &out);
+loia::String dump(const Shape &sh);
 
 //---------------------------------------------------------
 //   intersects

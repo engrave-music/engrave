@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/optional.h>
+#include <loia/utility.h>
 
 #include "textbase.h"
 
@@ -152,7 +153,7 @@ private:
     M_PROPERTY(bool, avoid_bar_lines, set_avoid_bar_lines)
     M_PROPERTY(bool, center_on_notehead, set_center_on_notehead)
 
-    std::pair<DynamicType, String> parse_dynamic_text(const String &) const;
+    loia::Pair<DynamicType, String> parse_dynamic_text(const String &) const;
     DynamicType dynamic_type_ = DynamicType::OTHER;
     bool play_dynamic_ = true;
 

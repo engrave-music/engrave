@@ -1,11 +1,10 @@
 #ifndef MU_IMPORTEXPORT_GPTRACK_H
 #define MU_IMPORTEXPORT_GPTRACK_H
 
-#include <string>
-#include <utility>
-
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/string.h>
+#include <loia/utility.h>
 
 #include "types/string.h"
 
@@ -62,7 +61,7 @@ struct GPTrack {
 
     GPTrack(int idx) : idx_value(idx) {}
 
-    virtual ~GPTrack() = default;
+    ~GPTrack() = default;
 
     void set_name(const muse::String &n) { name_value = n; }
 
@@ -110,9 +109,9 @@ struct GPTrack {
 
     void add_sound_automation(SoundAutomation val) { automations.emplace(SoundAutomationPos{val.bar, val.position}, val); }
 
-    const loia::HashMap<muse::String, Sound> &sounds() { return sounds_value; }
+    const loia::HashMap<muse::String, Sound> &sounds() const { return sounds_value; }
 
-    const loia::BTreeMap<SoundAutomationPos, SoundAutomation> &sound_automations() { return automations; }
+    const loia::BTreeMap<SoundAutomationPos, SoundAutomation> &sound_automations() const { return automations; }
 
     std::vector<InstrumentString> strings() const {
         std::vector<InstrumentString> ss;
@@ -131,13 +130,13 @@ struct GPTrack {
 
     int transpose() const { return transpose_value; }
 
-    void add_diagram(std::pair<int, Diagram> &&d) { diagrams.insert(d); }
+    void add_diagram(loia::Pair<int, Diagram> &&d) { diagrams.insert(loia::move(d)); }
 
     const loia::HashMap<int, Diagram> &diagram() const { return diagrams; }
 
-    void set_lyrics(const std::string &l) { lyrics_value = l; }
+    void set_lyrics(const loia::String &l) { lyrics_value = l; }
 
-    const std::string &lyrics() const { return lyrics_value; }
+    const loia::String &lyrics() const { return lyrics_value; }
 
     void set_lyrics_offset(int n) { lyrics_offset_value = n; }
 
@@ -165,21 +164,9 @@ protected:
     loia::BTreeMap<SoundAutomationPos, SoundAutomation> automations;
     int transpose_value{0};
     loia::HashMap<int, Diagram> diagrams;
-    std::string lyrics_value;
+    loia::String lyrics_value;
     int lyrics_offset_value = {0};
     int line_count_value{5}; // for percussion lines
-};
-
-struct GP6Track : GPTrack {
-    GP6Track(int idx) : GPTrack(idx) {}
-
-private:
-};
-
-struct GP7Track : GPTrack {
-    GP7Track(int idx) : GPTrack(idx) {}
-
-private:
 };
 } // namespace mu::iex::guitarpro
 #endif // MU_IMPORTEXPORT_GPTRACK_H

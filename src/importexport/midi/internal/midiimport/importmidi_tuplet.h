@@ -24,6 +24,8 @@
 
 #include <vector>
 
+#include <loia/utility.h>
+
 #include "importmidi_fraction.h"
 #include "importmidi_timeline.h"
 
@@ -77,10 +79,10 @@ MidiEventId remove_tuplet_if_empty(MidiEventId tuplet_id, MidiTimeline<TupletDat
 const TupletInfo &tuplet_from_id(int id, const std::vector<TupletInfo> &tuplets);
 TupletInfo &tuplet_from_id(int id, std::vector<TupletInfo> &tuplets);
 
-std::pair<ReducedFraction, ReducedFraction> tuplet_interval(const TupletInfo &tuplet, const MidiTimeline<MidiChord> &chords,
-                                                            const ReducedFraction &basic_quant);
+loia::Pair<ReducedFraction, ReducedFraction> tuplet_interval(const TupletInfo &tuplet, const MidiTimeline<MidiChord> &chords,
+                                                             const ReducedFraction &basic_quant);
 
-std::vector<std::pair<ReducedFraction, ReducedFraction>>
+std::vector<loia::Pair<ReducedFraction, ReducedFraction>>
 find_tuplet_intervals(const std::vector<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant);
 
 std::vector<TupletData> find_tuplets_in_bar_for_duration(int voice, const ReducedFraction &bar_start_tick,

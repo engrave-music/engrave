@@ -1,7 +1,6 @@
 #include <engrave/document.h>
 
 #include <exception>
-#include <memory>
 
 #include <loia/algo.h>
 #include <loia/arc.h>
@@ -46,10 +45,10 @@ mu::engraving::rendering::score::LayoutDataStore &Document::Impl::adopt_layout_o
     // reserve can fail; ownership and all live borrowers must be unchanged then.
     outputs.reserve(outputs.size() + 1);
     if (auto output = score.renderer()->take_layout_data_store(score)) {
-        outputs.push_back(loia::move(output));
+        outputs.push_back(loia::move(*output));
         return *existing;
     }
-    auto output = std::make_unique<LayoutDataStore>(score);
+    auto output = loia::make_box<LayoutDataStore>(score);
     auto *result = output.get();
     outputs.push_back(loia::move(output));
     score.bind_layout_data_store(result);
@@ -89,9 +88,9 @@ loia::Box<Document> Document::Impl::make(const loia::Arc<EngineState> &engine, m
 void Document::Impl::bind_layout_boundary(mu::engraving::MasterScore &master, LayoutOutputs &outputs) {
     for (auto *score : master.score_list())
         if (score->layout_data_store()) adopt_layout_output(*score, outputs);
-    master.layout_boundaries = std::make_unique<mu::engraving::LayoutBoundaries>();
-    master.layout_boundaries->layout = [this](mu::engraving::Score &score) { ensure_layout(score); };
-    master.layout_boundaries->store = [this](mu::engraving::Score &score) -> auto & { return adopt_layout_output(score); };
+    master.layout_boundaries = loia::make_box<mu::engraving::LayoutBoundaries>();
+    (*master.layout_boundaries)->layout = [this](mu::engraving::Score &score) { ensure_layout(score); };
+    (*master.layout_boundaries)->store = [this](mu::engraving::Score &score) -> auto & { return adopt_layout_output(score); };
 }
 
 void Document::Impl::ensure_layout(mu::engraving::Score &score) {

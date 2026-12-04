@@ -26,7 +26,6 @@
 #include <cstring>
 #include <memory>
 #include <stdexcept>
-#include <string>
 
 #include <cairo/cairo-ft.h>
 #include <cairo/cairo.h>
@@ -1899,7 +1898,7 @@ bool Painter::is_active() const { return impl_->active; }
 
 bool Painter::end_draw() { return impl_->end_draw(); }
 
-void Painter::begin_object(const std::string &) {}
+void Painter::begin_object(loia::StrView) {}
 
 void Painter::end_object() {}
 

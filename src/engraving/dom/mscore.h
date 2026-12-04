@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/str_view.h>
+
 #include "engraving/types/types.h"
 #include "global/containers.h"
 
@@ -148,6 +150,6 @@ struct MScore {
     static constexpr double horizontal_page_gap_even = 0.07 * ::mu::engraving::dpmm;
     static constexpr double horizontal_page_gap_odd = 3.5 * ::mu::engraving::dpmm;
 
-    static std::string error_to_string(MsError err);
+    static loia::StrView error_to_string(MsError err);
 };
 } // namespace mu::engraving

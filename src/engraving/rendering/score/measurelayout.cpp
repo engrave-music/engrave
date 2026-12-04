@@ -2084,7 +2084,7 @@ void MeasureLayout::stretch_measure_in_practice_mode(Measure *m, double target_w
         //            ;continue;
         Fraction t = s.ticks();
         if (t.is_not_zero()) {
-            springs.insert(std::pair<double, Segment *>(0, &s));
+            springs.emplace(0.0, &s);
         }
         minimum_width += s.width() + s.spacing();
     }

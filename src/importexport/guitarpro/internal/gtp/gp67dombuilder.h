@@ -2,10 +2,11 @@
 #define MU_IMPORTEXPORT_GP67DOMBUILDER_H
 
 #include <memory>
-#include <utility>
 
+#include <loia/box.h>
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
+#include <loia/utility.h>
 #include <pugixml.hpp>
 
 #include "gpdommodel.h"
@@ -60,7 +61,7 @@ struct GP67DomBuilder {
     explicit GP67DomBuilder(Version version);
 
     void build_gp_dom_model(pugi::xml_node dom_elem);
-    std::unique_ptr<GPDomModel> get_gp_dom_model();
+    loia::Box<GPDomModel> get_gp_dom_model();
 
 protected:
 
@@ -78,20 +79,20 @@ protected:
     void break_lyrics_on_beats_if_need();
     bool is_lyrics_on_beats() const;
 
-    std::pair<int, std::unique_ptr<GPTrack>> create_gp_track(pugi::xml_node track_node, pugi::xml_node version_node);
+    loia::Pair<int, loia::Box<GPTrack>> create_gp_track(pugi::xml_node track_node, pugi::xml_node version_node);
 
-    std::unique_ptr<GPMasterTracks> create_gp_master_track(pugi::xml_node metadata);
-    std::unique_ptr<GPMasterBar> create_gp_master_bar(pugi::xml_node master_bar_node);
-    std::pair<int, std::unique_ptr<GPBar>> create_gp_bar(pugi::xml_node bar_node);
-    std::pair<int, std::unique_ptr<GPVoice>> create_gp_voice(pugi::xml_node voice_node);
-    std::pair<int, std::shared_ptr<GPBeat>> create_gp_beat(pugi::xml_node beat_node);
-    std::pair<int, std::shared_ptr<GPNote>> create_gp_note(pugi::xml_node note_node);
-    std::pair<int, std::shared_ptr<GPRhythm>> create_gp_rhythm(pugi::xml_node rhythm_node);
+    loia::Box<GPMasterTracks> create_gp_master_track(pugi::xml_node metadata);
+    loia::Box<GPMasterBar> create_gp_master_bar(pugi::xml_node master_bar_node);
+    loia::Pair<int, loia::Box<GPBar>> create_gp_bar(pugi::xml_node bar_node);
+    loia::Pair<int, loia::Box<GPVoice>> create_gp_voice(pugi::xml_node voice_node);
+    loia::Pair<int, std::shared_ptr<GPBeat>> create_gp_beat(pugi::xml_node beat_node);
+    loia::Pair<int, std::shared_ptr<GPNote>> create_gp_note(pugi::xml_node note_node);
+    loia::Pair<int, std::shared_ptr<GPRhythm>> create_gp_rhythm(pugi::xml_node rhythm_node);
 
     void read_note_x_properties(pugi::xml_node properties_node, GPNote *n);
     void read_note_properties(pugi::xml_node properties_node, GPNote *n);
     void read_beat_x_properties(pugi::xml_node properties_node, GPBeat *b);
-    std::unique_ptr<GPNote::Bend> create_bend(pugi::xml_node property_node);
+    loia::Box<GPNote::Bend> create_bend(pugi::xml_node property_node);
     GPBeat::Whammy read_whammy(pugi::xml_node elem) const;
     void read_harmonic(pugi::xml_node property_node, GPNote *note) const;
 
@@ -106,30 +107,30 @@ protected:
     void read_lyrics(pugi::xml_node items, GPTrack *track) const;
     std::vector<GPMasterBar::Fermata> read_fermatas(pugi::xml_node fermatas_node) const;
     std::vector<GPMasterBar::Direction> read_repeats_jumps(pugi::xml_node repeats_jumps_node) const;
-    std::pair<muse::String, muse::String> read_master_bar_section(pugi::xml_node section_node) const;
+    loia::Pair<muse::String, muse::String> read_master_bar_section(pugi::xml_node section_node) const;
     GPMasterBar::Repeat read_repeat(pugi::xml_node repeat_node) const;
     std::vector<int> read_ending(pugi::xml_node end_node) const;
 
     loia::HashMap<int, std::shared_ptr<GPNote>> notes;
     loia::HashMap<int, std::shared_ptr<GPRhythm>> rhythms_value;
     loia::HashMap<int, std::shared_ptr<GPBeat>> beats_value;
-    loia::HashMap<int, std::unique_ptr<GPVoice>> voices;
-    loia::HashMap<int, std::unique_ptr<GPBar>> bars_value;
+    loia::HashMap<int, loia::Box<GPVoice>> voices;
+    loia::HashMap<int, loia::Box<GPBar>> bars_value;
 
     Version version_;
 
-    std::pair<int, std::unique_ptr<GPTrack>> create_gp6_track(pugi::xml_node track_node, pugi::xml_node version_node);
+    loia::Pair<int, loia::Box<GPTrack>> create_gp6_track(pugi::xml_node track_node, pugi::xml_node version_node);
     void set_up_instrument(pugi::xml_node track_child_node, GPTrack *track);
     GPTrack::SoundAutomation read_rse_pick_up(pugi::xml_node rse_node) const;
 
-    std::pair<int, std::unique_ptr<GPTrack>> create_gp7_track(pugi::xml_node track_node, pugi::xml_node version_node);
+    loia::Pair<int, loia::Box<GPTrack>> create_gp7_track(pugi::xml_node track_node, pugi::xml_node version_node);
 
     int read_midi_channel(pugi::xml_node track_child_node) const;
     int read_midi_programm(pugi::xml_node track_child_node) const;
     GPTrack::Sound read_sounds(pugi::xml_node track_child_node) const;
     GPTrack::SoundAutomation read_track_automation(pugi::xml_node automation_node) const;
 
-    std::unique_ptr<GPDomModel> gp_dom;
+    loia::Box<GPDomModel> gp_dom;
 };
 } // namespace mu::iex::guitarpro
 #endif // MU_IMPORTEXPORT_GP67DOMBUILDER_H

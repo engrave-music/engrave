@@ -102,7 +102,7 @@ void HarpPedalDiagram::set_playable_tpcs() {
 HarpPedalDiagram::HarpPedalDiagram(DummyParentOr<Segment> parent)
     : TextBase(ElementType::HARP_DIAGRAM, parent, TextStyleType::HARP_PEDAL_DIAGRAM, ElementFlag::ON_STAFF) {
     init_element_style(&::harp_pedal_diagram_style);
-    pedal_state_ = std::array<PedalPosition, ::mu::engraving::harp_string_no>{
+    pedal_state_ = loia::Array<PedalPosition, ::mu::engraving::harp_string_no>{
         PedalPosition::NATURAL, PedalPosition::NATURAL, PedalPosition::NATURAL, PedalPosition::NATURAL,
         PedalPosition::NATURAL, PedalPosition::NATURAL, PedalPosition::NATURAL};
     set_playable_tpcs();
@@ -114,7 +114,7 @@ HarpPedalDiagram::HarpPedalDiagram(const HarpPedalDiagram &h) : TextBase(h) {
     set_playable_tpcs();
 }
 
-void HarpPedalDiagram::set_pedal_state(std::array<PedalPosition, ::mu::engraving::harp_string_no> state) {
+void HarpPedalDiagram::set_pedal_state(loia::Array<PedalPosition, ::mu::engraving::harp_string_no> state) {
     pedal_state_ = state;
     set_playable_tpcs();
 }
@@ -160,10 +160,10 @@ String HarpPedalDiagram::create_diagram_text() {
         // find difference between pedal state of previous diagram and this one
         // if no previous, the pedals are "unset" meaning the whole diagram will be displayed
 
-        constexpr std::array<PedalPosition, ::mu::engraving::harp_string_no> init_state = {
+        constexpr loia::Array<PedalPosition, ::mu::engraving::harp_string_no> init_state = {
             PedalPosition::UNSET, PedalPosition::UNSET, PedalPosition::UNSET, PedalPosition::UNSET,
             PedalPosition::UNSET, PedalPosition::UNSET, PedalPosition::UNSET};
-        std::array<PedalPosition, ::mu::engraving::harp_string_no> prev_state;
+        loia::Array<PedalPosition, ::mu::engraving::harp_string_no> prev_state;
         HarpPedalDiagram *prev_diagram = nullptr;
         if (origin_part() && segment()) {
             prev_diagram = origin_part()->prev_harp_diagram(segment()->tick());

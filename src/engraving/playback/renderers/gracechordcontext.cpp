@@ -88,7 +88,7 @@ static RenderingContext build_grace_rendering_ctx(const RenderingContext &base_c
     return result;
 }
 
-using GraceChordCtxList = std::vector<std::pair<const Chord *, RenderingContext>>;
+using GraceChordCtxList = std::vector<loia::Pair<const Chord *, RenderingContext>>;
 
 static void append_grace_chord_ctxs(const std::vector<Chord *> &grace_chords, const double duration_factor, timestamp_t timestamp,
                                     const RenderingContext &ctx, GraceChordCtxList &result) {
@@ -98,7 +98,7 @@ static void append_grace_chord_ctxs(const std::vector<Chord *> &grace_chords, co
             muse::real_round(duration_factor * duration_from_tempo_and_ticks(ctx.beats_per_second.val, duration_ticks), 0);
 
         RenderingContext grace_note_ctx = build_grace_rendering_ctx(ctx, timestamp, duration);
-        result.emplace_back(std::make_pair(grace_chord, grace_note_ctx));
+        result.push_back({grace_chord, grace_note_ctx});
 
         timestamp += duration;
     }
@@ -139,7 +139,7 @@ static void append_grace_group_ctxs(const std::vector<Chord *> &grace_chords, co
 
         RenderingContext grace_note_ctx = build_grace_rendering_ctx(ctx, start + boundary, next_boundary - boundary);
         erase_grace_types(grace_note_ctx.common_articulations, grace_type_of(grace_chord));
-        result.emplace_back(std::make_pair(grace_chord, grace_note_ctx));
+        result.push_back({grace_chord, grace_note_ctx});
 
         boundary = next_boundary;
     }

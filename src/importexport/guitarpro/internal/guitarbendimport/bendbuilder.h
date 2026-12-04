@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/box.h>
+
 #include "guitarbendimporttypes.h"
 #include "splitchord/benddataprocessorsplitchord.h"
 
@@ -35,6 +37,6 @@ struct BendBuilder {
     void add_elements_to_score(mu::engraving::Score *score, const BendDataContext &bend_ctx, const DiveDataContext &dive_ctx);
 
 private:
-    std::unique_ptr<BendDataProcessorSplitChord> bend_data_processor_split_chord_;
+    loia::Optional<loia::Box<BendDataProcessorSplitChord>> bend_data_processor_split_chord_;
 };
 } // namespace mu::iex::guitarpro

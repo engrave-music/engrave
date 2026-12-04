@@ -125,7 +125,7 @@ static TempoValues resample_tempo_values(const AutomationCurve &tempo_curve) {
     TempoValues merged;
     merged.reserve(authored.size() + resampled.size());
     std::merge(authored.begin(), authored.end(), resampled.begin(), resampled.end(), std::back_inserter(merged),
-               [](const std::pair<int, double> &a, const std::pair<int, double> &b) { return a.first < b.first; });
+               [](const loia::Pair<int, double> &a, const loia::Pair<int, double> &b) noexcept { return a.first < b.first; });
     return merged;
 }
 

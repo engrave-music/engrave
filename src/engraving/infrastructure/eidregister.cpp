@@ -245,10 +245,10 @@ EID EIDRegister::eid_from_item(const EngravingObject *item) const {
 
 EIDRepairCount EIDRegister::repairs() const { return repairs_; }
 
-std::vector<std::pair<EID, const EngravingObject *>> EIDRegister::entries() const {
-    std::vector<std::pair<EID, const EngravingObject *>> result;
+std::vector<loia::Pair<EID, const EngravingObject *>> EIDRegister::entries() const {
+    std::vector<loia::Pair<EID, const EngravingObject *>> result;
     result.reserve(eid_to_handle_.size());
-    for (const auto &[eid, handle] : eid_to_handle_) result.emplace_back(eid, item_from_handle(handle));
+    for (const auto &[eid, handle] : eid_to_handle_) result.push_back({eid, item_from_handle(handle)});
     return result;
 }
 

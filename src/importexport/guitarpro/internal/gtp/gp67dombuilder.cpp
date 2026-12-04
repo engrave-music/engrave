@@ -22,7 +22,7 @@ static T &resolve_gpif_reference(loia::HashMap<int, T> &objects, int id) {
     throw std::out_of_range("Unresolved Guitar Pro object reference");
 }
 
-GP67DomBuilder::GP67DomBuilder(Version version) : version_(version) { gp_dom = std::make_unique<GPDomModel>(); }
+GP67DomBuilder::GP67DomBuilder(Version version) : version_(version), gp_dom(loia::make_box<GPDomModel>()) {}
 
 void GP67DomBuilder::build_gp_dom_model(pugi::xml_node dom_elem) {
     pugi::xml_node revision;
@@ -72,7 +72,7 @@ void GP67DomBuilder::build_gp_dom_model(pugi::xml_node dom_elem) {
     build_gp_tracks(each_track, gpversion);
 }
 
-std::unique_ptr<GPDomModel> GP67DomBuilder::get_gp_dom_model() { return std::move(gp_dom); }
+loia::Box<GPDomModel> GP67DomBuilder::get_gp_dom_model() { return loia::move(gp_dom); }
 
 void GP67DomBuilder::build_gp_score(pugi::xml_node score_node) {
     // Contains list of unused info
@@ -83,7 +83,7 @@ void GP67DomBuilder::build_gp_score(pugi::xml_node score_node) {
         return Set::from_span(entries);
     }();
 
-    std::unique_ptr<GPScore> score = std::make_unique<GPScore>();
+    loia::Box<GPScore> score = loia::make_box<GPScore>();
     pugi::xml_node current_node = score_node.first_child();
     while (current_node) {
         loia::StrView node_name = xml_node_name(current_node);
@@ -117,11 +117,11 @@ void GP67DomBuilder::build_gp_score(pugi::xml_node score_node) {
 
         current_node = current_node.next_sibling();
     }
-    gp_dom->add_gp_score(std::move(score));
+    gp_dom->add_gp_score(loia::move(score));
 }
 
 void GP67DomBuilder::build_gp_master_tracks(pugi::xml_node master_track) {
-    std::unique_ptr<GPMasterTracks> master_tracks = std::make_unique<GPMasterTracks>();
+    loia::Box<GPMasterTracks> master_tracks = loia::make_box<GPMasterTracks>();
 
     pugi::xml_node current_node = master_track.first_child();
     while (current_node) {
@@ -139,7 +139,7 @@ void GP67DomBuilder::build_gp_master_tracks(pugi::xml_node master_track) {
         current_node = current_node.next_sibling();
     }
 
-    gp_dom->add_gp_master_tracks(std::move(master_tracks));
+    gp_dom->add_gp_master_tracks(loia::move(master_tracks));
 }
 
 void GP67DomBuilder::build_gp_audio_tracks(pugi::xml_node audio_track) {
@@ -150,18 +150,18 @@ void GP67DomBuilder::build_gp_audio_tracks(pugi::xml_node audio_track) {
 }
 
 void GP67DomBuilder::build_gp_tracks(pugi::xml_node tracks_node, pugi::xml_node version_node) {
-    loia::BTreeMap<int, std::unique_ptr<GPTrack>> tracks;
+    loia::BTreeMap<int, loia::Box<GPTrack>> tracks;
     pugi::xml_node current_node = tracks_node.first_child();
     while (current_node) {
         tracks.insert(create_gp_track(current_node, version_node));
         current_node = current_node.next_sibling();
     }
 
-    gp_dom->add_gp_tracks(std::move(tracks));
+    gp_dom->add_gp_tracks(loia::move(tracks));
 }
 
 void GP67DomBuilder::build_gp_master_bars(pugi::xml_node master_bars_node) {
-    std::vector<std::unique_ptr<GPMasterBar>> master_bars;
+    std::vector<loia::Box<GPMasterBar>> master_bars;
 
     pugi::xml_node inner_node = master_bars_node.first_child();
     int master_bar_idx = 0;
@@ -177,11 +177,11 @@ void GP67DomBuilder::build_gp_master_bars(pugi::xml_node master_bars_node) {
         inner_node = inner_node.next_sibling();
     }
 
-    gp_dom->add_gp_master_bars(std::move(master_bars));
+    gp_dom->add_gp_master_bars(loia::move(master_bars));
 }
 
 void GP67DomBuilder::build_gp_bars(pugi::xml_node bars_node) {
-    loia::HashMap<int, std::unique_ptr<GPBar>> bars;
+    loia::HashMap<int, loia::Box<GPBar>> bars;
 
     pugi::xml_node inner_node = bars_node.first_child();
     while (inner_node) {
@@ -197,7 +197,7 @@ void GP67DomBuilder::build_gp_bars(pugi::xml_node bars_node) {
 }
 
 void GP67DomBuilder::build_gp_voices(pugi::xml_node voices_node) {
-    loia::HashMap<int, std::unique_ptr<GPVoice>> voices;
+    loia::HashMap<int, loia::Box<GPVoice>> voices;
 
     pugi::xml_node inner_node = voices_node.first_child();
     while (inner_node) {
@@ -294,11 +294,11 @@ std::vector<GPMasterTracks::Automation> GP67DomBuilder::read_tempo_map(pugi::xml
     return tempo_map;
 }
 
-std::unique_ptr<GPMasterTracks> GP67DomBuilder::create_gp_master_track([[maybe_unused]] pugi::xml_node metadata) {
-    return std::make_unique<GPMasterTracks>();
+loia::Box<GPMasterTracks> GP67DomBuilder::create_gp_master_track([[maybe_unused]] pugi::xml_node metadata) {
+    return loia::make_box<GPMasterTracks>();
 }
 
-std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(pugi::xml_node master_bar_node) {
+loia::Box<GPMasterBar> GP67DomBuilder::create_gp_master_bar(pugi::xml_node master_bar_node) {
     static const auto s_unused = [] {
         loia::HashSet<loia::StrView> unused;
         unused.insert("XProperties");
@@ -327,7 +327,7 @@ std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(pugi::xml_node
         return GPMasterBar::TripletFeelType::NONE;
     };
 
-    std::unique_ptr<GPMasterBar> master_bar = std::make_unique<GPMasterBar>();
+    loia::Box<GPMasterBar> master_bar = loia::make_box<GPMasterBar>();
 
     pugi::xml_node inner_node = master_bar_node.first_child();
 
@@ -347,10 +347,9 @@ std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(pugi::xml_node
             const loia::Vec<String> bars = bars_element.split(' ');
             for (const String &bar_idx : bars) {
                 int idx = bar_idx.to_int();
-                std::unique_ptr<GPBar> bar;
-                bar = std::move(resolve_gpif_reference(bars_value, idx));
+                loia::Box<GPBar> bar = loia::move(resolve_gpif_reference(bars_value, idx));
                 bars_value.erase(idx);
-                master_bar->add_gp_bar(std::move(bar));
+                master_bar->add_gp_bar(loia::move(bar));
             }
         } else if (node_name == "TripletFeel") {
             master_bar->set_triplet_feel(triplet_feel_type(xml_text(inner_node)));
@@ -374,7 +373,7 @@ std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(pugi::xml_node
     return master_bar;
 }
 
-std::pair<int, std::unique_ptr<GPBar>> GP67DomBuilder::create_gp_bar(pugi::xml_node bar_node) {
+loia::Pair<int, loia::Box<GPBar>> GP67DomBuilder::create_gp_bar(pugi::xml_node bar_node) {
     auto clef_type = [](const String &clef) {
         if (clef == "C4") {
             return GPBar::ClefType::C4;
@@ -414,7 +413,7 @@ std::pair<int, std::unique_ptr<GPBar>> GP67DomBuilder::create_gp_bar(pugi::xml_n
         }
     };
 
-    std::unique_ptr<GPBar> bar = std::make_unique<GPBar>();
+    loia::Box<GPBar> bar = loia::make_box<GPBar>();
 
     pugi::xml_node inner_node = bar_node.first_child();
     int bar_idx = xml_attr(bar_node, "id").to_int();
@@ -440,22 +439,21 @@ std::pair<int, std::unique_ptr<GPBar>> GP67DomBuilder::create_gp_bar(pugi::xml_n
                     continue;
                 }
 
-                std::unique_ptr<GPVoice> voice;
-                voice = std::move(resolve_gpif_reference(this->voices, idx));
+                loia::Box<GPVoice> voice = loia::move(resolve_gpif_reference(this->voices, idx));
                 voice->set_position(current_position);
                 this->voices.erase(idx);
-                bar->add_gp_voice(std::move(voice));
+                bar->add_gp_voice(loia::move(voice));
             }
         }
 
         inner_node = inner_node.next_sibling();
     }
 
-    return std::make_pair(bar_idx, std::move(bar));
+    return loia::Pair{bar_idx, loia::move(bar)};
 }
 
-std::pair<int, std::unique_ptr<GPVoice>> GP67DomBuilder::create_gp_voice(pugi::xml_node voice_node) {
-    std::unique_ptr<GPVoice> voice = std::make_unique<GPVoice>();
+loia::Pair<int, loia::Box<GPVoice>> GP67DomBuilder::create_gp_voice(pugi::xml_node voice_node) {
+    loia::Box<GPVoice> voice = loia::make_box<GPVoice>();
 
     pugi::xml_node inner_node = voice_node.first_child();
     int voice_idx = xml_attr(voice_node, "id").to_int();
@@ -477,10 +475,10 @@ std::pair<int, std::unique_ptr<GPVoice>> GP67DomBuilder::create_gp_voice(pugi::x
         inner_node = inner_node.next_sibling();
     }
 
-    return std::make_pair(voice_idx, std::move(voice));
+    return loia::Pair{voice_idx, loia::move(voice)};
 }
 
-std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml_node beat_node) {
+loia::Pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml_node beat_node) {
     static const auto s_unused = [] {
         using Set = loia::HashSet<loia::StrView>;
         const Set::value_type entries[] = {"Bank", "StemOrientation", "ConcertPitchStemOrientation", "Ottavia"};
@@ -648,7 +646,7 @@ std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml
             // this code reads lyrics for the beat (only one line).
             pugi::xml_node lyr_node = inner_node.child("Line");
             String str = xml_text(lyr_node);
-            beat->set_lyrics(str.to_std_string());
+            beat->set_lyrics(str.to_loia_string());
         } else if (node_name == "Ottavia") {
             beat->set_ottava_type(ottava_type(xml_text(inner_node)));
         } else if (node_name == "Whammy" || node_name == "WhammyExtend") {
@@ -668,10 +666,10 @@ std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml
         inner_node = inner_node.next_sibling();
     }
 
-    return std::make_pair(beat_idx, std::move(beat));
+    return loia::Pair{beat_idx, loia::move(beat)};
 }
 
-std::pair<int, std::shared_ptr<GPNote>> GP67DomBuilder::create_gp_note(pugi::xml_node note_node) {
+loia::Pair<int, std::shared_ptr<GPNote>> GP67DomBuilder::create_gp_note(pugi::xml_node note_node) {
     auto tie_type = [](const String &origin, const String &destination) -> GPNote::TieType {
         if (origin == "true" && destination == "false") {
             return GPNote::TieType::START;
@@ -775,10 +773,10 @@ std::pair<int, std::shared_ptr<GPNote>> GP67DomBuilder::create_gp_note(pugi::xml
         inner_node = inner_node.next_sibling();
     }
 
-    return std::make_pair(note_idx, std::move(note));
+    return loia::Pair{note_idx, loia::move(note)};
 }
 
-std::pair<int, std::shared_ptr<GPRhythm>> GP67DomBuilder::create_gp_rhythm(pugi::xml_node rhythm_node) {
+loia::Pair<int, std::shared_ptr<GPRhythm>> GP67DomBuilder::create_gp_rhythm(pugi::xml_node rhythm_node) {
     auto rhythm_type = [](const String &str) -> GPRhythm::RhytmType {
         if (str == "Whole") {
             return GPRhythm::RhytmType::WHOLE;
@@ -818,7 +816,7 @@ std::pair<int, std::shared_ptr<GPRhythm>> GP67DomBuilder::create_gp_rhythm(pugi:
         inner_node = inner_node.next_sibling();
     }
 
-    return std::make_pair(rhythm_idx, std::move(rhythm));
+    return loia::Pair{rhythm_idx, loia::move(rhythm)};
 }
 
 GPTrack::RSE GP67DomBuilder::read_track_rse(pugi::xml_node track_child_node) const {
@@ -1039,8 +1037,8 @@ GPBeat::Whammy GP67DomBuilder::read_whammy(pugi::xml_node elem) const {
     return whammy;
 }
 
-std::unique_ptr<GPNote::Bend> GP67DomBuilder::create_bend(pugi::xml_node property_node) {
-    std::unique_ptr<GPNote::Bend> bend = std::make_unique<GPNote::Bend>();
+loia::Box<GPNote::Bend> GP67DomBuilder::create_bend(pugi::xml_node property_node) {
+    loia::Box<GPNote::Bend> bend = loia::make_box<GPNote::Bend>();
 
     pugi::xml_node current_node = property_node.next_sibling();
     while (current_node) {
@@ -1270,7 +1268,7 @@ void GP67DomBuilder::read_diagram(pugi::xml_node items, GPTrack *track) const {
             fret_node = fret_node.next_sibling();
         }
 
-        track->add_diagram(std::make_pair(diagram.id, diagram));
+        track->add_diagram(loia::Pair{diagram.id, loia::move(diagram)});
 
         item = item.next_sibling();
     }
@@ -1283,7 +1281,7 @@ void GP67DomBuilder::read_lyrics(pugi::xml_node items, GPTrack *track) const {
     if (line_node) {
         pugi::xml_node text_node = line_node.child("Text");
         if (text_node) {
-            track->set_lyrics(xml_text(text_node).to_std_string());
+            track->set_lyrics(xml_text(text_node).to_loia_string());
         }
 
         pugi::xml_node offset_node = line_node.child("Offset");
@@ -1325,8 +1323,8 @@ GPMasterBar::Repeat GP67DomBuilder::read_repeat(pugi::xml_node repeat_node) cons
     return repeat;
 }
 
-std::pair<String, String> GP67DomBuilder::read_master_bar_section(pugi::xml_node section_node) const {
-    std::pair<String, String> section;
+loia::Pair<String, String> GP67DomBuilder::read_master_bar_section(pugi::xml_node section_node) const {
+    loia::Pair<String, String> section;
 
     pugi::xml_node node = section_node.first_child();
 
@@ -1413,7 +1411,7 @@ std::vector<GPMasterBar::Direction> GP67DomBuilder::read_repeats_jumps(pugi::xml
 } // namespace mu::iex::guitarpro
 
 namespace mu::iex::guitarpro {
-std::pair<int, std::unique_ptr<GPTrack>> GP67DomBuilder::create_gp_track(pugi::xml_node track_node, pugi::xml_node version_node) {
+loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp_track(pugi::xml_node track_node, pugi::xml_node version_node) {
     return version_ == Version::GP6 ? create_gp6_track(track_node, version_node) : create_gp7_track(track_node, version_node);
 }
 } // namespace mu::iex::guitarpro

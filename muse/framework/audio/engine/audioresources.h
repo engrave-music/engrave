@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <string>
 #include <vector>
 
 #include <loia/box.h>
@@ -33,10 +32,10 @@ struct AudioResources {
     synth::SoundFontRepository repository;
     FlatMap<AudioResourceId, SoundFontResource> resources;
     // Committed setup order; index zero is the default, independent of map order.
-    std::vector<std::string> soundfont_paths_value;
+    std::vector<loia::String> soundfont_paths_value;
     std::vector<AudioInputParams> font_inputs;
-    std::string soundfont_uri;
-    std::string soundfont_id;
+    loia::String soundfont_uri;
+    loia::String soundfont_id;
     loia::Optional<loia::Box<synth::SoundFontCache>> cache;
     synth::SoundFontCache *previous_file_cache_bridge_ = nullptr;
 };

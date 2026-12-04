@@ -30,7 +30,7 @@ struct LegacyDump {
         for (const char16_t ch : u16) loia::format_to(out, "{:04x}", static_cast<unsigned>(ch));
     }
 
-    void quoted(std::string_view value) {
+    void quoted(loia::StrView value) {
         out.push_back('"');
         for (char ch : value) {
             if (ch == '"' || ch == '\\') out.push_back('\\');

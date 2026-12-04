@@ -149,7 +149,7 @@ const ChordDescription *HarmonyInfo::generate_description() {
     // so we will only match it literally in the future
     cd.parsed_chords.clear();
     const int id = cd.id;
-    return chord_list()->emplace(id, std::make_unique<ChordDescription>(std::move(cd))).first->second.get();
+    return chord_list()->emplace(id, loia::make_box<ChordDescription>(loia::move(cd))).first->second.get();
 }
 
 ParsedChord *HarmonyInfo::get_parsed_chord() {

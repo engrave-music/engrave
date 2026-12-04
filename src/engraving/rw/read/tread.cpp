@@ -22,14 +22,16 @@
 
 #include "tread.h"
 
-#include <array>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
 
+#include <loia/array.h>
+#include <loia/box.h>
 #include <loia/charconv.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "../../dom/accidental.h"
 #include "../../dom/ambitus.h"
@@ -924,10 +926,10 @@ void TRead::read(Instrument *item, XmlReader &e, ReadContext &ctx, Part *part) {
     item->update_instrument_id();
 
     if (item->channel().empty()) { // for backward compatibility
-        auto fallback_channel = std::make_unique<InstrChannel>();
+        auto fallback_channel = loia::make_box<InstrChannel>();
         fallback_channel->set_name(String::from_utf8(InstrChannel::default_name));
         fallback_channel->set_program(item->recognize_midi_program());
-        item->append_channel(std::move(fallback_channel));
+        item->append_channel(loia::move(fallback_channel));
     } else if (item->channel(0)->program() == -1) {
         item->channel(0)->set_program(item->recognize_midi_program());
     }
@@ -1007,9 +1009,9 @@ bool TRead::read_properties(Instrument *item, XmlReader &e, ReadContext &ctx, Pa
         read(&a, e);
         item->add_midi_articulation(a);
     } else if (tag == "Channel" || tag == "channel") {
-        auto channel = std::make_unique<InstrChannel>();
+        auto channel = loia::make_box<InstrChannel>();
         read(channel.get(), e, part);
-        item->append_channel(std::move(channel));
+        item->append_channel(loia::move(channel));
     } else if (tag == "clef") { // sets both transposing and concert clef
         int idx = e.int_attribute("staff", 1) - 1;
         ClefType ct = TConv::from_xml(e.read_ascii_text(), ClefType::G);
@@ -1422,7 +1424,7 @@ void TRead::read(Image *img, XmlReader &e, ReadContext &ctx) {
             //    sp if size is spatium
             img->set_size_is_spatium(e.read_bool());
         } else if (tag == "path") {
-            loaded = img->load_from_store(e.read_text().to_std_string());
+            loaded = img->load_from_store(e.read_text().view());
         } else if (tag == "linkPath") {
             if (img->configuration()->allow_reading_images_from_outside_mscz() && !loaded) {
                 loaded = img->load_from_file(e.read_text().to_loia_string());
@@ -1526,7 +1528,7 @@ void TRead::read(Tuplet *t, XmlReader &e, ReadContext &ctx) {
 }
 
 void TRead::read(Beam *b, XmlReader &e, ReadContext &ctx) {
-    std::array<uint32_t, 2> next_ordinal{};
+    loia::Array<uint32_t, 2> next_ordinal{};
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "StemDirection") {
@@ -2408,7 +2410,7 @@ bool TRead::read_properties(ChordRest *ch, XmlReader &e, ReadContext &ctx) {
 }
 
 static bool chord_line_number(const String &text, double &value) {
-    const auto bytes = text.to_std_string();
+    const loia::StrView bytes = text.view();
     if (bytes.empty() || bytes.size() > 128) {
         return false;
     }
@@ -3529,9 +3531,9 @@ bool TRead::read_properties(Part *p, XmlReader &e, ReadContext &ctx) {
         p->score()->append_staff(staff);
         TRead::read(staff, e, ctx);
     } else if (tag == "Instrument") {
-        auto instr = std::make_unique<Instrument>();
+        auto instr = loia::make_box<Instrument>();
         read(instr.get(), e, ctx, p);
-        p->set_instrument(std::move(instr));
+        p->set_instrument(loia::move(instr));
     } else if (tag == "name") {
         p->instrument()->set_long_name(e.read_text());
     } else if (tag == "color") {
@@ -4200,36 +4202,39 @@ static muse::String parse_legacy_html(const muse::String &in_html) {
         return in_html;
     }
 
-    std::string html = in_html.to_std_string();
+    const loia::StrView html = in_html.view();
 
-    auto body_b = html.find("<body");
-    auto body_e = html.find_last_of("</body>");
-    if (body_b == std::string::npos || body_e == std::string::npos) {
+    const auto body_b = html.find("<body");
+    const auto body_e = html.find_last_of("</body>");
+    if (!body_b || !body_e) {
         return in_html;
     }
-    std::string body = html.substr(body_b, body_e - body_b);
+    const loia::StrView body = html.substr(*body_b, *body_e - *body_b);
 
-    std::vector<std::string> blocks;
-    std::string::size_type p_b = 0;
-    std::string::size_type p_e = 0;
+    std::vector<loia::StrView> blocks;
+    loia::usize p_e = 0;
     while (true) {
-        p_b = body.find("<p", p_e);
-        p_e = body.find("/p>", p_b);
-        if (p_b == std::string::npos || p_e == std::string::npos) {
+        const auto p_b = body.find("<p", p_e);
+        if (!p_b) {
+            break;
+        }
+        const auto p_end = body.find("/p>", *p_b);
+        if (!p_end) {
             break;
         }
 
-        blocks.push_back(body.substr(p_b, p_e - p_b));
+        blocks.push_back(body.substr(*p_b, *p_end - *p_b));
+        p_e = *p_end;
     }
 
     if (blocks.empty()) {
         blocks.push_back(body);
     }
 
-    auto extract_text = [](const std::string &block) {
-        std::string text;
+    auto extract_text = [](loia::StrView block) {
+        loia::String text;
         bool is_tag = false;
-        for (const char &c : block) {
+        for (const char c : block) {
             if (c == '<') {
                 is_tag = true;
             } else if (c == '>') {
@@ -4241,13 +4246,12 @@ static muse::String parse_legacy_html(const muse::String &in_html) {
         return text;
     };
 
-    auto extract_font = [](const std::string &block) {
-        auto fontsize_b = block.find("font-size");
-        if (fontsize_b != std::string::npos) {
-            std::string font_size;
+    auto extract_font = [](loia::StrView block) {
+        if (const auto fontsize_b = block.find("font-size")) {
+            loia::String font_size;
             bool started = false;
-            for (auto i = fontsize_b; i < block.size(); ++i) {
-                const char &c = block.at(i);
+            for (loia::usize i = *fontsize_b; i < block.size(); ++i) {
+                const char c = block[i];
                 if (std::strchr(".0123456789", c) != nullptr) {
                     started = true;
                     font_size += c;
@@ -4256,34 +4260,42 @@ static muse::String parse_legacy_html(const muse::String &in_html) {
                 }
             }
 
-            return std::string("<font size=\"") + font_size + std::string("\"/>");
+            return loia::String("<font size=\"") + font_size + "\"/>";
         }
-        return std::string();
+        return loia::String();
     };
 
-    std::string text;
-    for (const std::string &block : blocks) {
+    loia::String text;
+    for (const loia::StrView block : blocks) {
         if (!text.empty()) {
             text += "\n";
         }
-        std::string block_text = extract_text(block);
-        std::string font = extract_font(block);
+        loia::String block_text = extract_text(block);
+        const loia::String font = extract_font(block);
         if (!font.empty()) {
             block_text = font + block_text;
         }
         text += block_text;
     }
 
-    auto replace_sym = [](std::string &str, int cc, loia::StrView sym) {
-        std::string code;
-        code.resize(3);
-        code[2] = static_cast<char>(cc);
-        code[1] = static_cast<char>(cc >> 8);
-        code[0] = static_cast<char>(cc >> 16);
-
-        for (auto pos = str.find(code); pos != std::string::npos; pos = str.find(code, pos + sym.size())) {
-            str.replace(pos, 3, sym.data(), sym.size());
+    auto replace_sym = [](loia::String &str, int cc, loia::StrView sym) {
+        const char code_chars[3] = {static_cast<char>(cc >> 16), static_cast<char>(cc >> 8), static_cast<char>(cc)};
+        const loia::StrView code(code_chars, 3);
+        auto pos = str.find(code);
+        if (!pos) {
+            return;
         }
+        loia::String out;
+        out.reserve(str.size());
+        loia::usize cur = 0;
+        while (pos) {
+            out.append(str.view().substr(cur, *pos - cur));
+            out.append(sym);
+            cur = *pos + 3;
+            pos = str.find(code, cur);
+        }
+        out.append(str.view().substr(cur));
+        str = loia::move(out);
     };
 
     // Map legacy private-use UTF-8 codepoints (UTF-16 0xe104..0xe169) to <sym> tags.
@@ -4302,7 +4314,7 @@ static muse::String parse_legacy_html(const muse::String &in_html) {
     replace_sym(text, 0xee85a8, "<sym>coda</sym>");
     replace_sym(text, 0xee85a9, "<sym>codaSquare</sym>");
 
-    return muse::String::from_std_string(text);
+    return muse::String(loia::move(text));
 }
 
 String TRead::read_legacy_staff_name(XmlReader &xml) {
@@ -4671,7 +4683,7 @@ void TRead::read(compat::TremoloCompat *tc, XmlReader &e, ReadContext &ctx) {
     }
 }
 
-static constexpr std::array<Pid, 18> text_base_property_id{{
+static constexpr loia::Array<Pid, 18> text_base_property_id{{
     Pid::TEXT_STYLE,
     Pid::FONT_FACE,
     Pid::FONT_SIZE,

@@ -22,6 +22,8 @@
 
 #include "harmonylayout.h"
 
+#include <loia/utility.h>
+
 #include "dom/factory.h"
 #include "dom/fret.h"
 #include "dom/harmony.h"
@@ -388,13 +390,13 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
     HarmonyRenderCtx harmony_ctx;
 
     // Map of text segments and their final width
-    std::vector<std::pair<double, std::vector<HarmonyRenderItem *>>> chord_text_segments;
+    std::vector<loia::Pair<double, std::vector<HarmonyRenderItem *>>> chord_text_segments;
 
     for (size_t i = 0; i < display_chords.size(); ++i) {
         harmony_ctx.h_align = true;
         for (const auto &action : display_chords[i]) render_display_action(item, ldata, action, harmony_ctx, ctx);
 
-        chord_text_segments.emplace_back(harmony_ctx.x(), harmony_ctx.render_item_list.value());
+        chord_text_segments.push_back({harmony_ctx.x(), harmony_ctx.render_item_list.value()});
 
         // Measure divider spacing from lowest baseline and highest cap-height in segments
         double root_baseline = harmony_ctx.render_item_list.empty() ? -DBL_MAX : harmony_ctx.render_item_list.front()->y();

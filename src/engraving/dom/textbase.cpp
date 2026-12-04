@@ -24,6 +24,8 @@
 
 #include <cmath>
 
+#include <loia/string.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "anchors.h"
@@ -170,9 +172,9 @@ Font TextFragment::font(const TextBase *t) const {
     Font::Type font_type = Font::Type::UNKNOWN;
     if (format.font_family() == "ScoreText") {
         if (t->has_symbol_scale()) {
-            std::string font_name =
-                t->score()->engraving_fonts()->font_by_name(t->style().style_st(Sid::MUSICAL_SYMBOL_FONT).to_std_string())->family();
-            family = String::from_std_string(font_name);
+            const loia::String &font_name =
+                t->score()->engraving_fonts()->font_by_name(t->style().style_st(Sid::MUSICAL_SYMBOL_FONT).to_loia_string())->family();
+            family = String::from_utf8(font_name);
             font_type = Font::Type::MUSIC_SYMBOL;
 
             m = StyleDef::default_smufl_point_size();
@@ -182,9 +184,9 @@ Font TextFragment::font(const TextBase *t) const {
             }
 
             if (t->style().style_b(Sid::DYNAMICS_OVERRIDE_FONT)) {
-                std::string font_name2 =
-                    t->score()->engraving_fonts()->font_by_name(t->style().style_st(Sid::DYNAMICS_FONT).to_std_string())->family();
-                family = String::from_std_string(font_name2);
+                const loia::String &font_name2 =
+                    t->score()->engraving_fonts()->font_by_name(t->style().style_st(Sid::DYNAMICS_FONT).to_loia_string())->family();
+                family = String::from_utf8(font_name2);
             }
 
             m *= t->mag();
@@ -1341,7 +1343,7 @@ void TextBase::init_text_style_type(TextStyleType tid, bool preserve_different) 
 
 void TextBase::init_text_style_type(TextStyleType tid) {
     auto get_text_pid = [&](Pid p) -> Pid {
-        static const std::vector<std::pair<Pid, Pid>> text_line_pid_map = {
+        static const std::vector<loia::Pair<Pid, Pid>> text_line_pid_map = {
             {Pid::FONT_FACE, Pid::BEGIN_FONT_FACE}, {Pid::FONT_SIZE, Pid::BEGIN_FONT_SIZE},    {Pid::FONT_STYLE, Pid::BEGIN_FONT_STYLE},
             {Pid::ALIGN, Pid::BEGIN_TEXT_ALIGN},    {Pid::POSITION, Pid::BEGIN_TEXT_POSITION},
         };

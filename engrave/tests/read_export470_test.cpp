@@ -542,7 +542,7 @@ TEST(Export470, NamesAnEmbeddedExcerptInStyleRefusal) {
     const auto &warning = result.error().export_warnings.front();
     EXPECT_EQ(warning.code, "B470_UNSUPPORTED_FEATURE");
     ASSERT_TRUE(warning.object);
-    EXPECT_EQ(warning.object->id, excerpt->eid().to_std_string());
+    EXPECT_EQ(warning.object->id, excerpt->eid().to_string());
 }
 
 TEST(Export470, RefusesFiveOnlyTremolos) {
@@ -942,7 +942,7 @@ TEST(Export470, ExcerptJianpuStyleFollowsTheExcerptStaves) {
     EXPECT_NE(refused.error().message.find("style jianpuNumberFontSize"), std::string::npos) << refused.error().message.c_str();
     // The style refusal names the excerpt that owns the style.
     EXPECT_TRUE(std::ranges::any_of(refused.error().export_warnings, [&](const engrave::ExportWarning &warning) {
-        return warning.object && warning.object->id == excerpt->eid().to_std_string();
+        return warning.object && warning.object->id == excerpt->eid().to_string();
     }));
 }
 
@@ -1566,7 +1566,7 @@ TEST(Export470, RetainsAttachedExcerptTracklistsNamesAndStyles) {
             const auto &score = *excerpt.excerpt_score();
             EXPECT_EQ(excerpt.name().to_std_string(), name);
             EXPECT_EQ(excerpt.initial_part_id().to_uint64(), index + 1);
-            EXPECT_EQ(score.eid().to_std_string(), eid);
+            EXPECT_EQ(score.eid().to_string(), eid);
             EXPECT_DOUBLE_EQ(score.style().style_v(mu::engraving::Sid::STAFF_DISTANCE).value<mu::engraving::Spatium>().val(), distance);
             const auto &tracks = excerpts[index]->tracks_mapping();
             const mu::engraving::TracksMap expected =
@@ -1801,7 +1801,7 @@ TEST(Export470, ExportsGeneratedAutomationButRefusesAuthoredPoints) {
         EXPECT_EQ(result.error().export_warnings[0].code, "B470_UNSUPPORTED_FEATURE");
         EXPECT_NE(result.error().message.find("authored automation"), std::string::npos);
         ASSERT_TRUE(result.error().export_warnings[0].object);
-        EXPECT_EQ(result.error().export_warnings[0].object->id, master.eid().to_std_string());
+        EXPECT_EQ(result.error().export_warnings[0].object->id, master.eid().to_string());
     }
 }
 
@@ -1995,10 +1995,10 @@ TEST(Export470, ReconstructsCrossMeasureStaffVoiceGraceAndUnisonEndpoints) {
     const auto *registry = master_of(**reopened).eid_register();
     const auto *end = to_note(registry->item_from_eid(EID::from_std_string(std::string_view("I_I"))));
     ASSERT_TRUE(end && end->tie_back_non_partial());
-    EXPECT_EQ(end->tie_back_non_partial()->start_note()->eid().to_std_string(), "E_E");
+    EXPECT_EQ(end->tie_back_non_partial()->start_note()->eid().to_string(), "E_E");
     const auto *span = to_slur(registry->item_from_eid(EID::from_std_string(std::string_view("M_M"))));
     ASSERT_TRUE(span && span->end_element());
-    EXPECT_EQ(span->end_element()->eid().to_std_string(), "H_H");
+    EXPECT_EQ(span->end_element()->eid().to_string(), "H_H");
 }
 
 TEST(Export470, UsesInitialStaffTypeForLegacyNoteOrdinals) {
@@ -2209,7 +2209,7 @@ TEST(Export470, ValidatesAndTranslatesAllGuitarBendTokens) {
         }
     }
     ASSERT_NE(bend, nullptr);
-    const std::string bend_eid = bend->eid().to_std_string();
+    const loia::String bend_eid = bend->eid().to_string();
     const auto original_type = bend->bend_type();
     constexpr std::array tokens{"bend", "pre-bend", "grace-note-bend", "slight-bend", "dive", "pre-dive", "dip", "scoop", "unknown"};
     for (std::size_t i = 0; i < tokens.size(); ++i) {

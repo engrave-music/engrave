@@ -2,8 +2,6 @@
 // Shared native collection-face selection for engraving metrics and Cairo.
 #pragma once
 
-#include <string>
-
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include "draw/types/fontstypes.h"
@@ -32,7 +30,7 @@ inline FT_Error new_matching_memory_face(FT_Library library, const FT_Byte *byte
             error = FT_New_Memory_Face(library, bytes, size, index, &face);
             if (error) return error;
         }
-        const bool matches = face->family_name && Font::FontFamily(std::string(face->family_name)) == key.family() &&
+        const bool matches = face->family_name && Font::FontFamily(face->family_name) == key.family() &&
                              bool(face->style_flags & FT_STYLE_FLAG_BOLD) == key.bold() &&
                              bool(face->style_flags & FT_STYLE_FLAG_ITALIC) == key.italic();
         if (matches) {

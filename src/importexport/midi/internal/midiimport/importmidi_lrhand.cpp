@@ -27,6 +27,7 @@
 #include <loia/btree.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
+#include <loia/utility.h>
 
 #include "importmidi_chord.h"
 #include "importmidi_fraction.h"
@@ -387,7 +388,7 @@ void add_new_left_hand_chord(MidiTimeline<MidiChord> &left_hand_chords, const st
 }
 
 void split_into_left_right_hands(loia::BTreeMultiMap<int, MTrack> &tracks) {
-    std::vector<std::pair<int, MTrack>> additions;
+    std::vector<loia::Pair<int, MTrack>> additions;
     const auto &opers = midi_import_operations.data()->track_opers;
     for (auto &[key, track] : tracks) {
         if ((!additions.empty() && additions.back().first == key) || track.mtrack->drum_track() || track.chords.empty() ||

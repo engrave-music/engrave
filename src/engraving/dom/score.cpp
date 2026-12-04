@@ -1669,12 +1669,12 @@ void Score::switch_to_page_mode() {
 }
 
 ScoreOrder Score::score_order() const {
-    ScoreOrder order = score_order_ ? *score_order_ : ScoreOrder{};
+    ScoreOrder order = score_order_ ? **score_order_ : ScoreOrder{};
     order.customized = !order.is_score_order(this);
     return order;
 }
 
-void Score::set_score_order(ScoreOrder order) { score_order_ = std::make_unique<ScoreOrder>(std::move(order)); }
+void Score::set_score_order(ScoreOrder order) { score_order_ = loia::make_box<ScoreOrder>(loia::move(order)); }
 
 void Score::update_braces_and_barlines(Part *part, size_t new_index) {
     bool no_braces_found = true;
@@ -2684,8 +2684,8 @@ void Score::invalidate_layouts(const Fraction &start, const Fraction &end) {
 }
 
 void Score::ensure_layout() {
-    if (master_score()->layout_boundaries && master_score()->layout_boundaries->layout)
-        master_score()->layout_boundaries->layout(*this);
+    if (master_score()->layout_boundaries && (*master_score()->layout_boundaries)->layout)
+        (*master_score()->layout_boundaries)->layout(*this);
     else
         layout_if_dirty();
 }
@@ -2720,7 +2720,7 @@ void Score::do_layout_range(const Fraction &st, const Fraction &et) {
         end = std::max(end, spanner->tick2());
     }
 
-    engraving_font_ = engraving_fonts()->font_by_name(style().value(Sid::MUSICAL_SYMBOL_FONT).value<String>().to_std_string());
+    engraving_font_ = engraving_fonts()->font_by_name(style().value(Sid::MUSICAL_SYMBOL_FONT).value<String>().to_loia_string());
     layout_options_.note_head_width = engraving_font_->width(SymId::NOTEHEAD_BLACK, style().spatium() / style().default_spatium());
 
     if (start <= Fraction(0, 1) && (end < Fraction(0, 1) || end == Fraction::max()))
@@ -2737,11 +2737,11 @@ void Score::do_layout_range(const Fraction &st, const Fraction &et) {
     layout_state.dirty = false;
 }
 
-const PaddingTables &Score::padding_tables() const { return *padding_tables_; }
+const PaddingTables &Score::padding_tables() const { return **padding_tables_; }
 
 void Score::update_padding_tables() {
-    if (!padding_tables_) padding_tables_ = std::make_unique<PaddingTables>();
-    padding_tables_->update(style());
+    if (!padding_tables_) padding_tables_ = loia::make_box<PaddingTables>();
+    (*padding_tables_)->update(style());
 }
 
 void Score::add_system_lock(const RangeLock *lock) {
@@ -2917,7 +2917,7 @@ void Score::update_channel() {
 
 const SystemDivider *Score::system_divider(size_t system_idx, SystemDividerType type) const {
     if (muse::contains(system_dividers_, system_idx)) {
-        return system_dividers_.at(system_idx).at(static_cast<size_t>(type)).get();
+        return system_dividers_.at(system_idx)[static_cast<size_t>(type)].get();
     }
 
     return nullptr;

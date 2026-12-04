@@ -22,7 +22,7 @@
 #ifndef MU_ENGRAVING_DUMPLAYOUTDATA_DEV_H
 #define MU_ENGRAVING_DUMPLAYOUTDATA_DEV_H
 
-#include <string>
+#include <loia/string.h>
 
 namespace mu::engraving {
 struct Score;
@@ -32,7 +32,7 @@ namespace mu::engraving::rendering::score {
 struct DumpLayoutData {
     DumpLayoutData();
 
-    static std::string dump(const Score *s);
+    static loia::String dump(const Score *s);
 };
 } // namespace mu::engraving::rendering::score
 

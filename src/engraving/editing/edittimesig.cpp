@@ -27,6 +27,7 @@
 #include <vector>
 
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 
 #include "../dom/excerpt.h"
 #include "../dom/factory.h"
@@ -239,12 +240,12 @@ bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *start
         Fraction tick1 = m1->tick();
         Fraction tick2 = m2->end_tick();
         // The measure replacement shifts later events by the padding but removes events inside the old bars.
-        std::vector<std::pair<SharedPart *, AuthoredStaveSharingStates>> preserved_states;
+        std::vector<loia::Pair<SharedPart *, AuthoredStaveSharingStates>> preserved_states;
         for (auto *part : s->shared_parts()) {
             const auto &states = part->authored_states();
             const auto first = std::ranges::lower_bound(states, tick1, std::less<>{}, &AuthoredStaveSharingStates::value_type::first);
             const auto last = std::ranges::lower_bound(states, tick2, std::less<>{}, &AuthoredStaveSharingStates::value_type::first);
-            if (first != last) preserved_states.emplace_back(part, AuthoredStaveSharingStates(first, last));
+            if (first != last) preserved_states.push_back({part, AuthoredStaveSharingStates(first, last)});
         }
         auto spanners = s->spanner_map().find_overlapping(tick1.ticks(), tick2.ticks());
         for (auto i : spanners) {
@@ -527,7 +528,7 @@ void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff
 
     seg = fm->undo_get_segment(SegmentType::TIME_SIG, tick);
 
-    auto get_staff_idx_range = [score, local, staff_idx](const Score *lscore) -> std::pair<staff_idx_t /*start*/, staff_idx_t /*end*/> {
+    auto get_staff_idx_range = [score, local, staff_idx](const Score *lscore) -> loia::Pair<staff_idx_t /*start*/, staff_idx_t /*end*/> {
         staff_idx_t start_staff_idx, end_staff_idx;
         if (local) {
             if (lscore == score) {
@@ -548,7 +549,7 @@ void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff
             start_staff_idx = 0;
             end_staff_idx = lscore->nstaves();
         }
-        return std::make_pair(start_staff_idx, end_staff_idx);
+        return {start_staff_idx, end_staff_idx};
     };
 
     if (ots && ots->sig() == ns && ots->stretch() == ts->stretch()) {
@@ -568,7 +569,7 @@ void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff
                     m->undo_change_property(Pid::TIMESIG_ACTUAL, ns);
                 }
             }
-            std::pair<staff_idx_t, staff_idx_t> staff_idx_range = get_staff_idx_range(lscore);
+            loia::Pair<staff_idx_t, staff_idx_t> staff_idx_range = get_staff_idx_range(lscore);
             for (staff_idx_t si = staff_idx_range.first; si < staff_idx_range.second; ++si) {
                 TimeSig *nsig = to_time_sig(seg->element(si * ::mu::engraving::voices));
                 if (!nsig) {
@@ -626,7 +627,7 @@ void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff
         for (Score *lscore : score->score_list()) {
             Measure *nfm = lscore->tick2measure(tick);
             seg = nfm->undo_get_segment(SegmentType::TIME_SIG, nfm->tick());
-            std::pair<staff_idx_t, staff_idx_t> staff_idx_range = get_staff_idx_range(lscore);
+            loia::Pair<staff_idx_t, staff_idx_t> staff_idx_range = get_staff_idx_range(lscore);
             for (staff_idx_t si = staff_idx_range.first; si < staff_idx_range.second; ++si) {
                 if (fm->is_measure_repeat_group(si)) {
                     score->delete_item(fm->measure_repeat_element(si));

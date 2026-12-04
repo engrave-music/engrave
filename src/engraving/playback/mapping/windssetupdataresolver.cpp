@@ -395,7 +395,7 @@ PlaybackSetupData WindsSetupDataResolver::do_resolve(const Instrument *instrumen
         {"kazoo", {SoundId::KAZOO, SoundCategory::WINDS}},
     });
 
-    auto result = resolve_setup_data(setup_data, instrument->id().to_std_string());
+    auto result = resolve_setup_data(setup_data, instrument->id().view());
     if (result.sound_id() == SoundId::FLUTE) {
         result.add(instrument->is_primary() ? SoundSubCategory::PRIMARY : SoundSubCategory::SECONDARY);
     }

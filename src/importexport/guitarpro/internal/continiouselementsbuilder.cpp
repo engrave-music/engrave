@@ -22,6 +22,7 @@
 #include "continiouselementsbuilder.h"
 
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordrest.h"
@@ -119,7 +120,7 @@ static mu::engraving::VibratoType vibrato_type_from_import_type(ContiniousElemen
     return VibratoType::GUITAR_VIBRATO;
 }
 
-static std::pair<bool, mu::engraving::OttavaType> ottava_type(ContiniousElementsBuilder::ImportType type) {
+static loia::Pair<bool, mu::engraving::OttavaType> ottava_type(ContiniousElementsBuilder::ImportType type) {
     static const auto types = [] {
         using Map = loia::HashMap<ContiniousElementsBuilder::ImportType, mu::engraving::OttavaType>;
         const Map::value_type entries[] = {{ContiniousElementsBuilder::ImportType::OTTAVA_VA8, mu::engraving::OttavaType::OTTAVA_8VA},

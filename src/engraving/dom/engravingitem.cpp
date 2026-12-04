@@ -1996,7 +1996,7 @@ void ItemLayoutData::set_width_debug_hook([[maybe_unused]] double w) {}
 
 #endif
 
-void ItemLayoutData::dump(std::string &out) const {
+void ItemLayoutData::dump(loia::String &out) const {
     out += "\n";
     if (!item_) {
         out += "unlaid layout data\n";
@@ -2004,7 +2004,9 @@ void ItemLayoutData::dump(std::string &out) const {
     }
     out += item_->type_name();
     out += " id: ";
-    out += item_->eid().to_std_string();
+    char eid_buf[EID::max_str_size];
+    char *eid_end = item_->eid().to_chars(eid_buf, eid_buf + sizeof(eid_buf));
+    out.append(eid_buf, static_cast<loia::usize>(eid_end - eid_buf));
     out += "\n";
 
     out += "skip: ";

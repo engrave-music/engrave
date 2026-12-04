@@ -22,14 +22,14 @@
 #include "importmidi_chord.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
-#include <utility>
 #include <vector>
 
+#include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
+#include <loia/utility.h>
 
 #include "engraving/dom/sig.h"
 #include "global/containers.h"
@@ -42,7 +42,7 @@
 
 namespace mu::iex::midi { namespace MChord {
 bool is_grand_staff_program(GM1Program program) {
-    static constexpr std::array grand_staff_programs = {
+    static constexpr loia::Array grand_staff_programs = {
         GM1Program::ACOUSTIC_GRAND_PIANO,
         GM1Program::BRIGHT_ACOUSTIC_PIANO,
         GM1Program::ELECTRIC_GRAND_PIANO,
@@ -492,7 +492,7 @@ void sort_notes_by_length(MidiTimeline<MidiChord> &chords) {
 
 void split_unequal_chords(loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (auto &track : tracks) {
-        std::vector<std::pair<ReducedFraction, MidiChord>> new_chord_events;
+        std::vector<loia::Pair<ReducedFraction, MidiChord>> new_chord_events;
         auto &chords = track.second.chords;
         if (chords.empty()) {
             continue;
@@ -514,7 +514,7 @@ void split_unequal_chords(loia::BTreeMultiMap<int, MTrack> &tracks) {
                         for (int j = it - notes.begin(); j > 0; --j) {
                             new_chord.notes.push_back(notes[j - 1]);
                         }
-                        new_chord_events.push_back({on_time, std::move(new_chord)});
+                        new_chord_events.push_back({on_time, loia::move(new_chord)});
                         it = notes.erase(notes.begin(), it);
                         continue;
                     }
@@ -523,7 +523,7 @@ void split_unequal_chords(loia::BTreeMultiMap<int, MTrack> &tracks) {
             }
         }
         for (auto &event : new_chord_events) {
-            chords.insert(event.first, std::move(event.second));
+            chords.insert(event.first, loia::move(event.second));
         }
     }
 }
@@ -618,8 +618,8 @@ std::vector<MidiEventId> find_chords_for_time_range(int voice, const ReducedFrac
     while (it && chords.tick(it) + max_chord_length > on_time) {
         const MidiChord &chord = chords.event(it);
         if (chord.voice == voice) {
-            const auto chord_interval = std::make_pair(chords.tick(it), max_note_off_time(chord.notes));
-            const auto duration_interval = std::make_pair(on_time, off_time);
+            const auto chord_interval = loia::Pair{chords.tick(it), max_note_off_time(chord.notes)};
+            const auto duration_interval = loia::Pair{on_time, off_time};
 
             if (MidiTuplet::have_intersection(chord_interval, duration_interval)) {
                 result.push_back(it);

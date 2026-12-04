@@ -23,9 +23,11 @@
 
 #include <stdexcept>
 
+#include <loia/array.h>
 #include <loia/charconv.h>
 #include <loia/hash_map.h>
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../../infrastructure/rtti.h"
@@ -535,13 +537,19 @@ EID resolve_authored_link(const EngravingItem *owner, AuthoredChildKey child, co
     return target_eid;
 }
 
+void tag_eid(XmlWriter &xml, loia::StrView name, const EID &eid) {
+    loia::Array<char, EID::max_str_size> buf{};
+    const char *last = eid.to_chars(buf.data(), buf.data() + buf.size());
+    xml.tag(name, loia::StrView(buf.data(), static_cast<loia::usize>(last - buf.data())));
+}
+
 void write_authored_common(const EngravingItem *owner, AuthoredChildKey child, XmlWriter &xml, WriteContext &ctx) {
     const auto &table = *authored_override_table(owner);
     const auto *carrier = table.carrier(child);
-    if (carrier && carrier->legacy_eid.is_valid()) xml.tag("eid", carrier->legacy_eid.to_std_string());
+    if (carrier && carrier->legacy_eid.is_valid()) tag_eid(xml, "eid", carrier->legacy_eid);
     write_authored_property(owner, child, xml, ctx, Pid::AUTOPLACE);
     if (const EID linked = resolve_authored_link(owner, child, carrier, ctx); linked.is_valid()) {
-        xml.tag("linkedTo", linked.to_std_string());
+        tag_eid(xml, "linkedTo", linked);
     }
     if (carrier) {
         const auto track = carrier->track == muse::nidx ? owner->track() : carrier->track;
@@ -621,7 +629,7 @@ void write_merged_authored_paren(const Chord *owner, AuthoredChildRole role, loi
     for (unsigned ord : source_ordinals) {
         if (const auto *carrier = table.carrier({role, ord, 0, 1}); carrier && carrier->legacy_eid.is_valid()) {
             self_eid = carrier->legacy_eid;
-            xml.tag("eid", self_eid.to_std_string());
+            tag_eid(xml, "eid", self_eid);
             break;
         }
     }
@@ -632,7 +640,7 @@ void write_merged_authored_paren(const Chord *owner, AuthoredChildRole role, loi
         const AuthoredChildKey key{role, ord, 0, 1};
         const EID linked = resolve_authored_link(owner, key, table.carrier(key), ctx);
         if (linked.is_valid() && linked != self_eid) {
-            xml.tag("linkedTo", linked.to_std_string());
+            tag_eid(xml, "linkedTo", linked);
             break;
         }
     }
@@ -923,13 +931,12 @@ void TWrite::write_score_spanners(const Score *score, track_idx_t start_track, t
 
 void TWrite::write_item_eid(const EngravingObject *item, XmlWriter &xml) {
     const EID eid = item->eid();
-    if (!eid.is_valid()) throw std::logic_error(std::string("native writer: missing EID for ") + item->type_name());
+    if (!eid.is_valid()) {
+        const loia::String msg = loia::String("native writer: missing EID for ") + item->type_name();
+        throw std::logic_error(msg.c_str());
+    }
 
-    std::array<char, EID::max_str_size> buf{};
-    const char *last = eid.to_chars(buf.data(), buf.data() + buf.size());
-    const auto size = static_cast<size_t>(last - buf.data());
-
-    xml.tag("eid", loia::StrView{buf.data(), size});
+    tag_eid(xml, "eid", eid);
 }
 
 void TWrite::write_item_link(const EngravingObject *item, XmlWriter &xml, WriteContext &ctx) {
@@ -940,13 +947,13 @@ void TWrite::write_item_link(const EngravingObject *item, XmlWriter &xml, WriteC
     if (ctx.is_470() && item->is_spanner() && !item->is_partial_tie() && !item->is_laissez_vib() &&
         item->type() != ElementType::LYRICSLINE) {
         const EID first = ctx.first_emitted_spanner_link(item->links(), item->type(), item->eid());
-        if (first != item->eid()) xml.tag("linkedTo", first.to_std_string());
+        if (first != item->eid()) tag_eid(xml, "linkedTo", first);
         return;
     }
 
     if (ctx.standalone()) {
         const EID first = ctx.standalone_link(item->links(), item->eid());
-        if (first != item->eid()) xml.tag("linkedTo", first.to_std_string());
+        if (first != item->eid()) tag_eid(xml, "linkedTo", first);
         return;
     }
 
@@ -958,15 +965,15 @@ void TWrite::write_item_link(const EngravingObject *item, XmlWriter &xml, WriteC
             eid_of_main_element = resolve_parenthesis_alias(eid_of_main_element, main_element->score(), item->score(), ctx);
             if (eid_of_main_element == item->eid()) return;
         }
-        xml.tag("linkedTo", eid_of_main_element.to_std_string());
+        tag_eid(xml, "linkedTo", eid_of_main_element);
     }
 }
 
 void TWrite::write_page_lock(const RangeLock *page_lock, XmlWriter &xml) {
     xml.start_element("pageLock");
 
-    xml.tag("startMeasure", page_lock->start_mb()->eid().to_std_string());
-    xml.tag("endMeasure", page_lock->end_mb()->eid().to_std_string());
+    tag_eid(xml, "startMeasure", page_lock->start_mb()->eid());
+    tag_eid(xml, "endMeasure", page_lock->end_mb()->eid());
 
     xml.end_element();
 }
@@ -974,8 +981,8 @@ void TWrite::write_page_lock(const RangeLock *page_lock, XmlWriter &xml) {
 void TWrite::write_system_lock(const RangeLock *system_lock, XmlWriter &xml) {
     xml.start_element("systemLock");
 
-    xml.tag("startMeasure", system_lock->start_mb()->eid().to_std_string());
-    xml.tag("endMeasure", system_lock->end_mb()->eid().to_std_string());
+    tag_eid(xml, "startMeasure", system_lock->start_mb()->eid());
+    tag_eid(xml, "endMeasure", system_lock->end_mb()->eid());
 
     xml.end_element();
 }
@@ -1432,7 +1439,7 @@ void TWrite::write(const Chord *item, XmlWriter &xml, WriteContext &ctx) {
             for (const Note *note : paren_pair->notes()) {
                 const EID note_eid = note->eid();
                 if (!note_eid.is_valid()) throw std::logic_error("native writer: missing parenthesized note EID");
-                xml.tag("NoteEID", note_eid.to_std_string());
+                tag_eid(xml, "NoteEID", note_eid);
             }
             xml.end_element();
             xml.end_element();
@@ -1733,8 +1740,9 @@ void TWrite::write(const Fingering *item, XmlWriter &xml, WriteContext &ctx) {
 void TWrite::write(const FretDiagram *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
 
-    static const std::array<Pid, 10> pids{{Pid::MIN_DISTANCE, Pid::FRET_OFFSET, Pid::FRET_FRETS, Pid::FRET_STRINGS, Pid::FRET_NUT, Pid::MAG,
-                                           Pid::ORIENTATION, Pid::FRET_SHOW_FINGERINGS, Pid::FRET_FINGERING, Pid::EXCLUDE_VERTICAL_ALIGN}};
+    static constexpr loia::Array<Pid, 10> pids{{Pid::MIN_DISTANCE, Pid::FRET_OFFSET, Pid::FRET_FRETS, Pid::FRET_STRINGS, Pid::FRET_NUT,
+                                                Pid::MAG, Pid::ORIENTATION, Pid::FRET_SHOW_FINGERINGS, Pid::FRET_FINGERING,
+                                                Pid::EXCLUDE_VERTICAL_ALIGN}};
 
     // Write properties first and only once
     for (Pid p : pids) {
@@ -1885,12 +1893,12 @@ void TWrite::write_properties(const Spanner *item, XmlWriter &xml, WriteContext 
             if (EngravingItem *start_el = item->start_element()) {
                 const EID start_el_eid = start_el->eid();
                 if (!start_el_eid.is_valid()) throw std::logic_error("native writer: missing spanner start EID");
-                xml.tag("startElement", start_el_eid.to_std_string());
+                tag_eid(xml, "startElement", start_el_eid);
             }
             if (EngravingItem *end_el = item->end_element()) {
                 const EID end_el_eid = end_el->eid();
                 if (!end_el_eid.is_valid()) throw std::logic_error("native writer: missing spanner end EID");
-                xml.tag("endElement", end_el_eid.to_std_string());
+                tag_eid(xml, "endElement", end_el_eid);
             }
         }
     }
@@ -2064,7 +2072,7 @@ void TWrite::write(const HarpPedalDiagram *item, XmlWriter &xml, WriteContext &c
     // Write vector of harp strings.  Order is always D, C, B, E, F, G, A
     xml.start_element("pedalState");
     for (size_t idx = 0; idx < item->get_pedal_state().size(); idx++) {
-        xml.tag("string", {{"name", idx}}, static_cast<int>(item->get_pedal_state().at(idx)));
+        xml.tag("string", {{"name", idx}}, static_cast<int>(item->get_pedal_state()[idx]));
     }
     xml.end_element();
 
@@ -2093,7 +2101,12 @@ void TWrite::write(const Image *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
     write_properties(static_cast<const BSymbol *>(item), xml, ctx);
 
-    xml.tag("path", item->store_item() ? item->store_item()->hash_name() : std::string());
+    if (const ImageStoreItem *store_item = item->store_item()) {
+        const loia::String hash_name = store_item->hash_name();
+        xml.tag("path", hash_name.view());
+    } else {
+        xml.tag("path", loia::StrView{});
+    }
 
     write_property(item, xml, Pid::AUTOSCALE);
     write_property(item, xml, Pid::SIZE);
@@ -2728,7 +2741,7 @@ void TWrite::write(const Part *item, XmlWriter &xml, WriteContext &ctx) {
     if (!ctx.is_470()) {
         if (SharedPart *shared_part = item->shared_part()) {
             DO_ASSERT(shared_part->eid().is_valid());
-            xml.tag("sharedPart", shared_part->eid().to_std_string());
+            tag_eid(xml, "sharedPart", shared_part->eid());
         }
     }
 

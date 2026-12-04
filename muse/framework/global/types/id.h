@@ -25,6 +25,8 @@
 #include <vector>
 
 #include <loia/algo.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "global/logstream.h"
 
@@ -33,7 +35,7 @@ struct ID {
     constexpr ID() noexcept = default;
     constexpr ID(const ID &) noexcept = default;
     constexpr ID(ID &&) noexcept = default;
-    ID(const std::string &id);
+    ID(loia::StrView id);
 
     constexpr ID(const uint64_t &id) noexcept : id_(id) {}
 
@@ -53,7 +55,7 @@ struct ID {
     bool operator>(const ID &id) const noexcept;
 
     uint64_t to_uint64() const;
-    std::string to_std_string() const;
+    loia::String to_string() const;
 
 
 private:

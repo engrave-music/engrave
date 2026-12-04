@@ -23,20 +23,21 @@
 #include "importmusicxmlpass2.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdint>
 #include <memory>
-#include <string>
-#include <utility>
 #include <vector>
 
+#include <loia/array.h>
+#include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/charconv.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "../shared/musicxmlfonthandler.h"
@@ -514,7 +515,7 @@ static loia::Optional<TranspositionSpan> find_transposition(const String &name, 
     return loia::nullopt;
 }
 
-std::pair<String, String> process_instr_name(const String &name) {
+loia::Pair<String, String> process_instr_name(const String &name) {
     String normalized = name;
     normalized.replace("♭", "b").replace("♯", "#");
     normalized.replace("Sax", "Saxophone").replace("Bari", "Baritone");
@@ -558,7 +559,7 @@ std::pair<String, String> process_instr_name(const String &name) {
             }
         }
     }
-    return {std::move(cleaned), std::move(trait)};
+    return {loia::move(cleaned), loia::move(trait)};
 }
 
 //---------------------------------------------------------
@@ -942,7 +943,7 @@ static void color_item(EngravingItem *item, const Color color) {
 
 // Convert a MusicXML percentage without a locale change or an unsafe cast.
 static int music_xml_dynamic_velocity(const String &value, int minimum, int fallback) {
-    const std::string text = value.to_std_string();
+    const loia::StrView text = value.view();
     const auto is_xml_space = [](char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
     const char *first = text.data();
     const char *last = first + text.size();
@@ -1005,8 +1006,8 @@ static String dynamic_letters_to_xml(const String &text) {
 // Protect literal tag-like spans and the contents of matched pairs from the
 // dynamic classifier, while allowing ordinary text between spans to classify.
 static void append_dynamic_literal(MusicXmlDynamic &result, const String &value) {
-    std::vector<std::pair<size_t, size_t>> spans;
-    std::vector<std::pair<String, size_t>> open_tags;
+    std::vector<loia::Pair<size_t, size_t>> spans;
+    std::vector<loia::Pair<String, size_t>> open_tags;
     size_t scan = 0;
     while (scan < value.size()) {
         const size_t begin = value.index_of('<', scan);
@@ -1041,7 +1042,7 @@ static void append_dynamic_literal(MusicXmlDynamic &result, const String &value)
         scan = end + 1;
     }
     std::sort(spans.begin(), spans.end());
-    std::vector<std::pair<size_t, size_t>> merged;
+    std::vector<loia::Pair<size_t, size_t>> merged;
     for (const auto &span : spans) {
         if (!merged.empty() && span.first <= merged.back().second) {
             merged.back().second = std::max(merged.back().second, span.second);
@@ -1102,13 +1103,13 @@ static MusicXmlDynamic parse_dynamics_container(XmlStreamReader &e, MusicXmlLogg
 // Pick one marker prefix absent from the input with a single scan, so many
 // protected spans do not cause repeated whole-string searches.
 static String dynamic_literal_marker_prefix(const String &text) {
-    const std::string input = text.to_std_string();
-    const std::string prefix = "~LITERAL_";
+    const loia::StrView input = text.view();
+    constexpr loia::StrView prefix = "~LITERAL_";
     loia::HashSet<size_t> used;
     size_t offset = 0;
-    while ((offset = input.find(prefix, offset)) != std::string::npos) {
-        const size_t begin = offset + prefix.size();
-        const auto parsed = loia::from_chars_prefix<size_t>(loia::StrView(input.data() + begin, input.size() - begin));
+    while (const auto found = input.find(prefix, offset)) {
+        const size_t begin = *found + prefix.size();
+        const auto parsed = loia::from_chars_prefix<size_t>(input.substr(begin));
         if (parsed && parsed->rest.starts_with('_')) {
             used.insert(parsed->value);
         }
@@ -1127,7 +1128,7 @@ static Dynamic *create_imported_dynamic(Score *score, const MusicXmlDynamic &ent
     // literals from it temporarily, while still classifying genuine symbols and
     // ordinary prose in the rest of the container.
     String classification_text;
-    std::vector<std::pair<String, String>> protected_literals;
+    std::vector<loia::Pair<String, String>> protected_literals;
     const String marker_prefix = entry.protected_literal_ranges.empty() ? String() : dynamic_literal_marker_prefix(entry.text);
     size_t cursor = 0;
     for (size_t i = 0; i < entry.protected_literal_ranges.size(); ++i) {
@@ -1897,7 +1898,7 @@ static void set_s_line_placement(SLine *sli, const String &placement) {
 static void handle_spanner_start(SLine *new_sp, track_idx_t track, String &placement, const Fraction &tick, MusicXmlSpannerMap &spanners) {
     new_sp->set_track(track);
     set_s_line_placement(new_sp, placement);
-    spanners[new_sp] = std::pair<int, int>(tick.ticks(), -1);
+    spanners[new_sp] = loia::Pair<int, int>{tick.ticks(), -1};
 }
 
 //---------------------------------------------------------
@@ -2322,7 +2323,7 @@ void MusicXmlParserPass2::score_partwise() {
         for (staff_idx_t staffidx = 0; staffidx < score_->nstaves(); ++staffidx) {
             const Staff *staff = score_->staff(staffidx);
             auto b = create_barline(score_, staffidx * ::mu::engraving::voices, BarLineType::NORMAL, true, "", staff->bar_line_span());
-            add_barline_to_measure(lm, lm->end_tick(), std::move(b));
+            add_barline_to_measure(lm, lm->end_tick(), loia::move(b));
         }
     }
     add_error(check_at_end_element(e_, "score-partwise"));
@@ -2621,7 +2622,7 @@ void MusicXmlParserPass2::part() {
     unended_tie_notes_.clear();
 
     if (has_drumset_) {
-        auto drumset = std::make_unique<Drumset>();
+        auto drumset = loia::make_box<Drumset>();
         const MusicXmlInstruments &instruments_after_pass2 = pass1_.get_instruments(id);
         init_drumset(drumset.get(), instruments_after_pass2);
         // set staff type to percussion if incorrectly imported as pitched staff
@@ -4059,10 +4060,10 @@ bool MusicXmlParserDirection::is_likely_tempo_text(const track_idx_t track) cons
     }
 
     const String plain_text = MScoreTextToMusicXml::to_plain_text(words_text_);
-    static const std::array<String, 29> tempo_strs = {
-        "adag",  "alleg",  "andant", "a tempo",  "ballad", "brisk",        "determination", "dolce",      "expressive", "fast",
-        "free",  "gently", "grave",  "larg",     "lento",  "stesso tempo", "lively",        "maestoso",   "moderat",    "mosso",
-        "prest", "rubato", "slow",   "straight", "tango",  "tempo i",      "tenderly",      "triumphant", "vivace"};
+    static const loia::Array<String, 29> tempo_strs = {
+        {"adag",  "alleg",  "andant", "a tempo",  "ballad", "brisk",        "determination", "dolce",      "expressive", "fast",
+         "free",  "gently", "grave",  "larg",     "lento",  "stesso tempo", "lively",        "maestoso",   "moderat",    "mosso",
+         "prest", "rubato", "slow",   "straight", "tango",  "tempo i",      "tenderly",      "triumphant", "vivace"}};
 
     for (const String &str : tempo_strs) {
         if (plain_text.contains(str, CaseSensitivity::CASE_INSENSITIVE)) {
@@ -4078,13 +4079,13 @@ void MusicXmlParserDirection::handle_fraction() {
     }
 
     String raw_words_text = strip_formatting_tags(words_text_);
-    static const std::array<String, 18> fracs{"1/4", "1/2", "3/4", "1/7", "1/9", "1/10", "1/3", "2/3", "1/5",
-                                              "2/5", "3/5", "4/5", "1/6", "5/6", "1/8",  "3/8", "5/8", "7/8"};
+    static const loia::Array<String, 18> fracs{
+        {"1/4", "1/2", "3/4", "1/7", "1/9", "1/10", "1/3", "2/3", "1/5", "2/5", "3/5", "4/5", "1/6", "5/6", "1/8", "3/8", "5/8", "7/8"}};
 
     for (size_t n = 0; n < fracs.size(); n++) {
-        if (raw_words_text.contains(fracs.at(n))) {
+        if (raw_words_text.contains(fracs[n])) {
             size_t p = n <= 2 ? 0x00BC + n : 0x2150 + n - 3;
-            raw_words_text.replace(fracs.at(n), String::from_ucs4(static_cast<char32_t>(p)));
+            raw_words_text.replace(fracs[n], String::from_ucs4(static_cast<char32_t>(p)));
             words_text_ = raw_words_text;
             return;
         }
@@ -4768,8 +4769,8 @@ void MusicXmlParserDirection::text_to_dynamic(String &text) {
     const bool single_char_dynamic = simplified_text.size() == 1 && loia::StrView("mrsz").contains(simplified_text.view());
     // try to find a dynamic - xml representation or
     // if found add to dynamics list and set text to blank string
-    if (!single_char_dynamic && TConv::dynamic_valid(simplified_text.to_std_string())) {
-        DynamicType dt = TConv::from_xml(simplified_text.to_std_string(), DynamicType::OTHER);
+    if (!single_char_dynamic && TConv::dynamic_valid(simplified_text.view())) {
+        DynamicType dt = TConv::from_xml(simplified_text.view(), DynamicType::OTHER);
         if (dt != DynamicType::OTHER) {
             dyna_velocity_ = String::number(round(Dynamic::dynamic_velocity(dt) / 0.9));
             MusicXmlDynamic dynamic;
@@ -4949,7 +4950,7 @@ void MusicXmlParserDirection::handle_repeats(Measure *measure, const Fraction ti
                             prev_segno->set_xml_text(prev_segno->xml_text() + " " + words_text_);
                             words_text_.clear();
                             const int segno_count = prev_segno->xml_text().count("<sym>segno</sym>");
-                            const String label = String::from_std_string(std::string(segno_count, 'i'));
+                            const String label(loia::String::repeated('i', static_cast<loia::usize>(segno_count)));
                             prev_segno->set_label(prev_segno->label() + label);
 
                             return;
@@ -5235,7 +5236,7 @@ loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const
     }
     if (copied != 0) {
         result += plain.mid(copied);
-        words = std::move(result);
+        words = loia::move(result);
     }
     return tempo;
 }
@@ -5282,7 +5283,7 @@ PlayingTechniqueType infer_playing_technique(const String &words_text) {
 
     // Ordered longest-first so specific phrases match before their substrings
     // (e.g. "without mute" before "mute", "con sord" before "ord")
-    static constexpr auto text_to_play_technique_type = std::to_array<std::pair<loia::StrView, PlayingTechniqueType>>({
+    static constexpr loia::Array<loia::Pair<loia::StrView, PlayingTechniqueType>, 27> text_to_play_technique_type = {{
         {"palm mute", PlayingTechniqueType::UNDEFINED}, {"palmmute", PlayingTechniqueType::UNDEFINED},
         {"without mute", PlayingTechniqueType::OPEN},   {"distortion", PlayingTechniqueType::DISTORTION},
         {"senza sord", PlayingTechniqueType::OPEN},     {"harmonics", PlayingTechniqueType::HARMONICS},
@@ -5297,7 +5298,7 @@ PlayingTechniqueType infer_playing_technique(const String &words_text) {
         {"mute", PlayingTechniqueType::MUTE},           {"pizz", PlayingTechniqueType::PIZZICATO},
         {"sord", PlayingTechniqueType::MUTE},           {"trem", PlayingTechniqueType::TREMOLO},
         {"ord", PlayingTechniqueType::NATURAL},
-    });
+    }};
 
     const auto view = plain_words.view();
     for (const auto &[phrase, technique] : text_to_play_technique_type) {
@@ -5791,7 +5792,7 @@ void MusicXmlParserDirection::wedge(const String &type, const int number, std::v
 //---------------------------------------------------------
 
 String MusicXmlExtendedSpannerDesc::to_string() const {
-    String sp_str = sp ? String::from_std_string(sp->eid().to_std_string()) : "null";
+    String sp_str = sp ? String(sp->eid().to_string()) : "null";
     return String("sp %1 tp %2 tick2 %3 track2 %4 %5 %6")
         .arg(sp_str, tick2.to_string())
         .arg(static_cast<int>(track2))
@@ -6161,7 +6162,7 @@ void MusicXmlParserPass2::barline(const String &part_id, Measure *measure, const
                     track_idx_t current_track = track + (i * ::mu::engraving::voices);
                     auto b = create_barline(measure->score(), current_track, type, visible, bar_style, span_staff);
                     color_item(b.get(), barline_color);
-                    add_barline_to_measure(measure, loc_tick, std::move(b));
+                    add_barline_to_measure(measure, loc_tick, loia::move(b));
                 }
             }
         }
@@ -9135,7 +9136,7 @@ static void add_glissando_slide(const Notation &notation, Note *note, Glissando 
                 // the instrument's style, not the score's: keep it when the score is saved
                 gliss->set_property_flags(Pid::GLISS_STYLE, PropertyFlags::UNSTYLED);
             }
-            spanners[gliss] = std::pair<int, int>(tick.ticks(), -1);
+            spanners[gliss] = loia::Pair<int, int>{tick.ticks(), -1};
             // LOGD("glissando/slide=%p inserted at first tick %d", gliss, tick);
         }
     } else if (glissando_type == "stop") {
@@ -9359,11 +9360,11 @@ static void add_wavy_line(ChordRest *cr, const Fraction &tick, const int wavy_li
                 trill->ornament()->set_anchor(ArticulationAnchor::AUTO);
 
                 if (wavy_line_type == "start") {
-                    spanners[trill] = std::pair<int, int>(tick.ticks(), -1);
+                    spanners[trill] = loia::Pair<int, int>{tick.ticks(), -1};
                     // LOGD("trill=%p inserted at first tick %d", trill, tick);
                 }
                 if (wavy_line_type == "startstop") {
-                    spanners[trill] = std::pair<int, int>(tick.ticks(), tick.ticks() + ticks.ticks());
+                    spanners[trill] = loia::Pair<int, int>{tick.ticks(), tick.ticks() + ticks.ticks()};
                     trill = nullptr;
                     // LOGD("trill=%p inserted at first tick %d second tick %d", trill, tick, tick);
                 }

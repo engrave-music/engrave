@@ -26,8 +26,9 @@
 
 #include "pitchspelling.h"
 
-#include <array>
 #include <cstdlib>
+
+#include <loia/array.h>
 
 #include "key.h"
 #include "log.h"
@@ -431,14 +432,14 @@ int jianpu_mode_degree_offset(KeyMode mode) {
     return 0;
 }
 
-const std::array<int, 7> &jianpu_mode_intervals(KeyMode mode) {
-    static constexpr std::array<int, 7> ionian = {0, 2, 4, 5, 7, 9, 11};
-    static constexpr std::array<int, 7> dorian = {0, 2, 3, 5, 7, 9, 10};
-    static constexpr std::array<int, 7> phrygian = {0, 1, 3, 5, 7, 8, 10};
-    static constexpr std::array<int, 7> lydian = {0, 2, 4, 6, 7, 9, 11};
-    static constexpr std::array<int, 7> mixolydian = {0, 2, 4, 5, 7, 9, 10};
-    static constexpr std::array<int, 7> aeolian = {0, 2, 3, 5, 7, 8, 10};
-    static constexpr std::array<int, 7> locrian = {0, 1, 3, 5, 6, 8, 10};
+const loia::Array<int, 7> &jianpu_mode_intervals(KeyMode mode) {
+    static constexpr loia::Array<int, 7> ionian = {0, 2, 4, 5, 7, 9, 11};
+    static constexpr loia::Array<int, 7> dorian = {0, 2, 3, 5, 7, 9, 10};
+    static constexpr loia::Array<int, 7> phrygian = {0, 1, 3, 5, 7, 8, 10};
+    static constexpr loia::Array<int, 7> lydian = {0, 2, 4, 6, 7, 9, 11};
+    static constexpr loia::Array<int, 7> mixolydian = {0, 2, 4, 5, 7, 9, 10};
+    static constexpr loia::Array<int, 7> aeolian = {0, 2, 3, 5, 7, 8, 10};
+    static constexpr loia::Array<int, 7> locrian = {0, 1, 3, 5, 6, 8, 10};
 
     switch (mode) {
         case KeyMode::DORIAN: return dorian;
@@ -456,7 +457,7 @@ const std::array<int, 7> &jianpu_mode_intervals(KeyMode mode) {
     return ionian;
 }
 
-constexpr std::array<int, 7> major_scale_semitones = {0, 2, 4, 5, 7, 9, 11};
+constexpr loia::Array<int, 7> major_scale_semitones = {0, 2, 4, 5, 7, 9, 11};
 
 int normalize_jianpu_alteration(int alteration) {
     while (alteration > 6) {

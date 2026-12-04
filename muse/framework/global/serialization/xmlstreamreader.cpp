@@ -456,7 +456,7 @@ String XmlStreamReader::read_body() const {
     }
 
     struct StringXmlWriter final : pugi::xml_writer {
-        std::string out;
+        loia::String out;
 
         void write(const void *data, size_t size) override { out.append(static_cast<const char *>(data), size); }
     } writer;
@@ -468,7 +468,7 @@ String XmlStreamReader::read_body() const {
         }
     }
 
-    return String::from_std_string(writer.out);
+    return String(loia::move(writer.out));
 }
 
 String XmlStreamReader::text() const {

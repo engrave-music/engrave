@@ -74,7 +74,7 @@ TEST(StreamingFile, UnicodePathAndHeaderSeek) {
     ASSERT_TRUE(out.seek(0));
     ASSERT_EQ(out.write(data + 3, 1), 1u);
     out.close();
-    ASSERT_FALSE(out.has_error()) << out.error_string();
+    ASSERT_FALSE(out.has_error()) << out.error_string().c_str();
     const auto result = engrave::fs::read_file_string(path);
     ASSERT_TRUE(result) << result.error().message.c_str();
     EXPECT_EQ(*result, loia::StrView("\x04\x02\x03\x04", 4));

@@ -124,7 +124,7 @@ GuitarPro::GPProperties GuitarPro7::read_properties(loia::Vec<loia::u8> *data) {
     return properties;
 }
 
-std::unique_ptr<GP67DomBuilder> GuitarPro7::create_gp_dom_builder() const {
-    return std::make_unique<GP67DomBuilder>(GP67DomBuilder::Version::GP7);
+loia::Optional<loia::Box<GP67DomBuilder>> GuitarPro7::create_gp_dom_builder() const {
+    return loia::make_box<GP67DomBuilder>(GP67DomBuilder::Version::GP7);
 }
 } // namespace mu::iex::guitarpro

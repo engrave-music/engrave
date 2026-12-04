@@ -24,7 +24,9 @@
 
 #include <cstdint>
 #include <iterator>
-#include <string>
+
+#include <loia/fmt.h>
+#include <loia/string.h>
 
 #include "engraving/style/styletypes.h"
 #include "log.h"
@@ -57,7 +59,7 @@ String Bend::pitch_label(int pitch) {
     const std::int64_t whole = quarter_tones / 4;
     const std::int64_t rem = quarter_tones % 4;
     static constexpr const char *k_fracs[4] = {"", "1/4", "1/2", "3/4"};
-    std::string text;
+    loia::String text;
     if (negative) {
         text.push_back('-');
     }
@@ -66,13 +68,11 @@ String Bend::pitch_label(int pitch) {
     } else if (whole == 0) {
         text += k_fracs[rem];
     } else if (rem == 0) {
-        text += std::to_string(whole);
+        loia::format_to(text, "{}", whole);
     } else {
-        text += std::to_string(whole);
-        text.push_back(' ');
-        text += k_fracs[rem];
+        loia::format_to(text, "{} {}", whole, k_fracs[rem]);
     }
-    return String::from_ascii(text.c_str(), text.size());
+    return String::from_ascii(text);
 }
 
 static const ElementStyle bend_style{

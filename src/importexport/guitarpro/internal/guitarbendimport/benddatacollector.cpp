@@ -44,10 +44,10 @@ void BendDataCollector::store_bend_data(const mu::engraving::Note *note, const m
 #ifdef SPLIT_CHORD_DURATIONS
     {
         if (!bend_data_collector_split_chord_) {
-            bend_data_collector_split_chord_ = std::make_unique<BendDataCollectorSplitChord>();
+            bend_data_collector_split_chord_ = loia::make_box<BendDataCollectorSplitChord>();
         }
 
-        bend_data_collector_split_chord_->store_bend_data(note, pitch_values);
+        (*bend_data_collector_split_chord_)->store_bend_data(note, pitch_values);
     }
 #else
     if (!pitch_values.empty()) {
@@ -61,7 +61,7 @@ BendDataContext BendDataCollector::collect_bend_data_context() {
 
 #ifdef SPLIT_CHORD_DURATIONS
     bend_data_ctx.split_chord_ctx =
-        std::make_unique<BendDataContextSplitChord>(bend_data_collector_split_chord_->collect_bend_data_context());
+        loia::make_box<BendDataContextSplitChord>((*bend_data_collector_split_chord_)->collect_bend_data_context());
 #else
     regroup_bend_data_by_tied_chords();
     fill_bend_data_context(bend_data_ctx);

@@ -59,7 +59,7 @@ bool IODevice::is_open_mode_writeable() const {
     return mode_ == OpenMode::WRITE_ONLY || mode_ == OpenMode::READ_WRITE || mode_ == OpenMode::APPEND;
 }
 
-void IODevice::set_error(int error, const std::string &error_string) {
+void IODevice::set_error(int error, loia::StrView error_string) {
     error_ = error;
     error_string_ = error_string;
 }
@@ -183,4 +183,4 @@ bool IODevice::has_error() const { return error_ != 0; }
 
 int IODevice::error() const { return error_; }
 
-const std::string &IODevice::error_string() const { return error_string_; }
+const loia::String &IODevice::error_string() const { return error_string_; }

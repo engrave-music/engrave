@@ -156,7 +156,7 @@ TEST(MmrOutput, SourceLocksAndBorrowedAnchorsSurviveRangeDissolution) {
     EXPECT_EQ(lock->start_mb(), first);
     EXPECT_EQ(lock->end_mb(), last);
     const auto saved = export_mscx(**document);
-    EXPECT_NE(saved.find(first->eid().to_std_string()), std::string::npos);
+    EXPECT_NE(saved.find(first->eid().to_string().c_str()), std::string::npos);
     EXPECT_EQ(saved.find("<multiMeasureRest>"), std::string::npos);
 }
 

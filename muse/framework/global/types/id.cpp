@@ -22,11 +22,18 @@
 
 #include "id.h"
 
+#include <loia/charconv.h>
 #include <loia/fmt.h>
 
 using namespace muse;
 
-ID::ID(const std::string &id) : id_(!id.empty() ? std::stoul(id) : 0) {}
+ID::ID(loia::StrView id) {
+    if (!id.empty()) {
+        if (const auto parsed = loia::from_chars<uint64_t>(id)) {
+            id_ = *parsed;
+        }
+    }
+}
 
 bool ID::is_valid() const { return id_ != 0; }
 
@@ -51,7 +58,4 @@ bool ID::operator>(const ID &id) const noexcept { return id_ > id.id_; }
 
 uint64_t ID::to_uint64() const { return id_; }
 
-std::string ID::to_std_string() const {
-    const loia::String text = loia::format("{}", id_);
-    return std::string(text.data(), text.size());
-}
+loia::String ID::to_string() const { return loia::format("{}", id_); }

@@ -24,6 +24,7 @@
 
 #include <memory>
 
+#include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/optional.h>
 #include <loia/string.h>
@@ -475,7 +476,7 @@ struct ChordFont {
 //---------------------------------------------------------
 
 // Parsing a later harmony can insert a chord while earlier descriptions are still referenced.
-struct ChordDescriptions : loia::BTreeMap<int, std::unique_ptr<ChordDescription>> {
+struct ChordDescriptions : loia::BTreeMap<int, loia::Box<ChordDescription>> {
     ChordDescriptions() = default;
     ChordDescriptions(const ChordDescriptions &);
     ChordDescriptions(ChordDescriptions &&) = default;

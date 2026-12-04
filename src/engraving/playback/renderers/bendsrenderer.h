@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/utility.h>
+
 #include "global/flatmap.h"
 #include "noteemitter.h"
 
@@ -43,7 +45,7 @@ private:
         float end_factor = 1.f;
     };
 
-    using PitchOffsets = std::vector<std::pair<muse::mpe::timestamp_t, muse::mpe::pitch_level_t>>;
+    using PitchOffsets = std::vector<loia::Pair<muse::mpe::timestamp_t, muse::mpe::pitch_level_t>>;
     using BendTimeFactorMap = muse::FlatMap<muse::mpe::timestamp_t, BendTimeFactors>;
 
     static void render_multibend(const Note *start_note, const RenderingContext &start_note_ctx, const NoteEmitter &emitter);

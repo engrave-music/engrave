@@ -110,7 +110,7 @@ ArticulationType NoteArticulationsParser::articulation_type_by_notehead_group(co
 void NoteArticulationsParser::parse_playing_technique(const RenderingContext &ctx, const track_idx_t track_idx,
                                                       mpe::ArticulationMap &result, bool sustain_allowed) {
     const int chord_pos_tick_with_offset = ctx.nominal_position_start_tick + ctx.position_tick_offset;
-    const std::pair<timestamp_t, PlayingTechniqueType> tech = ctx.playback_ctx->playing_technique(track_idx, chord_pos_tick_with_offset);
+    const loia::Pair<timestamp_t, PlayingTechniqueType> tech = ctx.playback_ctx->playing_technique(track_idx, chord_pos_tick_with_offset);
     if (tech.second == PlayingTechniqueType::HANDBELLS_LV && !sustain_allowed) {
         return;
     }

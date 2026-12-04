@@ -22,10 +22,9 @@
 
 #pragma once
 
-#include <string>
-
 #include <loia/box.h>
 #include <loia/span.h>
+#include <loia/str_view.h>
 #include <loia/types.h>
 
 namespace muse {
@@ -45,7 +44,7 @@ struct ZipWriter {
     void close();
     bool has_error() const;
 
-    void add_file(const std::string &file_name, loia::Span<const loia::u8> data);
+    void add_file(loia::StrView file_name, loia::Span<const loia::u8> data);
 
 private:
 

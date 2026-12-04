@@ -25,6 +25,7 @@
 #include <vector>
 
 #include <loia/btree.h>
+#include <loia/utility.h>
 
 #include "../dom/engravingitem.h"
 #include "../dom/layoutbreak.h"
@@ -78,13 +79,13 @@ static void reset_child_positions(Score &score) {
     collect(collect, score);
     for (auto *owner : owners) {
         auto &table = *authored_override_table(owner);
-        std::vector<std::pair<AuthoredChildKey, Pid>> positions;
+        std::vector<loia::Pair<AuthoredChildKey, Pid>> positions;
         for (const auto &entry : table.entries) {
             if (entry.child.role == AuthoredChildRole::BEAM_FRAGMENT) continue;
             const auto pid = entry.pid;
             if (pid == Pid::AUTOPLACE || pid == Pid::OFFSET || pid == Pid::OFFSET2 || pid == Pid::LEADING_SPACE || pid == Pid::SLUR_UOFF1 ||
                 pid == Pid::SLUR_UOFF2 || pid == Pid::SLUR_UOFF3 || pid == Pid::SLUR_UOFF4 || pid == Pid::BEND_VERTEX_OFF)
-                positions.emplace_back(entry.child, pid);
+                positions.push_back({entry.child, pid});
         }
         for (auto [key, pid] : positions) {
             if (note_change(owner)) owner->master_score()->cmd_state().changes.changed_property_id_set.insert(pid);

@@ -200,7 +200,7 @@ EngravingResult<void> MscWriter::ZipFileWriter::open(io::IODevice *device, loia:
     if (!device_->is_open()) {
         if (!device_->open(IODevice::WRITE_ONLY)) {
             LOGE() << "failed to open device for writing";
-            return make_error(Err::FILE_OPEN_ERROR, loia::String(device_->error_string()));
+            return make_error(Err::FILE_OPEN_ERROR, device_->error_string());
         }
     }
 
@@ -226,7 +226,7 @@ bool MscWriter::ZipFileWriter::has_error() const { return (device_ ? device_->ha
 bool MscWriter::ZipFileWriter::add_file_data(const String &file_name, loia::Span<const loia::u8> data) {
     IF_ASSERT_FAILED(zip_) { return false; }
 
-    zip_->add_file(file_name.to_std_string(), data);
+    zip_->add_file(file_name.view(), data);
     if (zip_->has_error()) {
         LOGE() << "failed write files to zip";
         return false;
@@ -294,7 +294,7 @@ EngravingResult<void> MscWriter::XmlFileWriter::open(io::IODevice *device, loia:
     if (!device_->is_open()) {
         if (!device_->open(IODevice::WRITE_ONLY)) {
             LOGE() << "failed to open device for writing";
-            return make_error(Err::FILE_OPEN_ERROR, loia::String(device_->error_string()));
+            return make_error(Err::FILE_OPEN_ERROR, device_->error_string());
         }
     }
 

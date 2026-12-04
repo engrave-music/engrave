@@ -203,7 +203,7 @@ ReducedFraction find_quantized_chord_on_time(const ReducedFraction &on_time, con
     return quantize_value(on_time, quant);
 }
 
-std::pair<ReducedFraction, ReducedFraction>
+loia::Pair<ReducedFraction, ReducedFraction>
 find_quantized_tuplet_note_off_time(const ReducedFraction &on_time, const ReducedFraction &off_time, const ReducedFraction &tuplet_len,
                                     const ReducedFraction &tuplet_ratio, const ReducedFraction &range_start) {
     if (off_time <= range_start) {
@@ -227,8 +227,8 @@ find_quantized_tuplet_note_off_time(const ReducedFraction &on_time, const Reduce
     return {q_off_time, quant};
 }
 
-std::pair<ReducedFraction, ReducedFraction> find_quantized_note_off_time(const ReducedFraction &on_time, const ReducedFraction &off_time,
-                                                                         const ReducedFraction &basic_quant) {
+loia::Pair<ReducedFraction, ReducedFraction> find_quantized_note_off_time(const ReducedFraction &on_time, const ReducedFraction &off_time,
+                                                                          const ReducedFraction &basic_quant) {
     ReducedFraction q_off_time;
     auto quant = quant_for_len(off_time - on_time, basic_quant);
 
@@ -429,11 +429,11 @@ void preserve_legato(ReducedFraction &off_time, bool is_off_time_in_tuplet, Midi
     }
 }
 
-std::pair<ReducedFraction, ReducedFraction> quantize_off_time_for_tuplet(const ReducedFraction &note_off_time, MidiEventId chord_id,
-                                                                         const MidiTimeline<MidiChord> &chords,
-                                                                         const MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                                                                         const ReducedFraction &basic_quant,
-                                                                         const MidiTuplet::TupletData &tuplet) {
+loia::Pair<ReducedFraction, ReducedFraction> quantize_off_time_for_tuplet(const ReducedFraction &note_off_time, MidiEventId chord_id,
+                                                                          const MidiTimeline<MidiChord> &chords,
+                                                                          const MidiTimeline<MidiTuplet::TupletData> &tuplets,
+                                                                          const ReducedFraction &basic_quant,
+                                                                          const MidiTuplet::TupletData &tuplet) {
     const auto &chord_tick = chords.tick(chord_id);
     assert(chord_tick < note_off_time);
 
@@ -456,10 +456,10 @@ std::pair<ReducedFraction, ReducedFraction> quantize_off_time_for_tuplet(const R
     return {off_time, quant};
 }
 
-std::pair<ReducedFraction, ReducedFraction> quantize_off_time_for_non_tuplet(const ReducedFraction &note_off_time, MidiEventId chord_id,
-                                                                             const MidiTimeline<MidiChord> &chords,
-                                                                             const MidiTimeline<MidiTuplet::TupletData> &tuplets,
-                                                                             const ReducedFraction &basic_quant) {
+loia::Pair<ReducedFraction, ReducedFraction> quantize_off_time_for_non_tuplet(const ReducedFraction &note_off_time, MidiEventId chord_id,
+                                                                              const MidiTimeline<MidiChord> &chords,
+                                                                              const MidiTimeline<MidiTuplet::TupletData> &tuplets,
+                                                                              const ReducedFraction &basic_quant) {
     const auto &chord_tick = chords.tick(chord_id);
     assert(chord_tick < note_off_time);
 

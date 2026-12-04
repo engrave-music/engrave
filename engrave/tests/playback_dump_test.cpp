@@ -14,7 +14,7 @@ int main() {
     auto dump_note = [](const TrackEvents &events, const NoteRecord &note, const ArticulationMap &articulations) {
         loia::StrBuf out;
         music::test::LegacyDump{out}.note(events, note, articulations);
-        return std::string(out.view().data(), out.view().size());
+        return out.take();
     };
     FreezeProgress progress{.dump_note = dump_note};
     TextArticulationEvent text;

@@ -22,12 +22,14 @@
 #include "symnames.h"
 
 #include <algorithm>
-#include <array>
 #include <compare>
 #include <cstdint>
+#include <stdexcept>
 
+#include <loia/array.h>
 #include <loia/limits.h>
 #include <loia/str_view.h>
+#include <loia/utility.h>
 
 using namespace muse;
 using namespace mu::engraving;
@@ -45,9 +47,19 @@ constexpr std::strong_ordering compare_names(loia::StrView left, loia::StrView r
     return __builtin_memcmp(left.data(), right.data(), left.size()) <=> 0;
 }
 
+template <typename T, loia::usize N, loia::usize... Is>
+constexpr loia::Array<T, N> to_loia_array_impl(T (&&a)[N], loia::IndexSeq<Is...>) {
+    return {{loia::move(a[Is])...}};
+}
+
+template <typename T, loia::usize N>
+constexpr loia::Array<T, N> to_loia_array(T (&&a)[N]) {
+    return to_loia_array_impl(loia::move(a), loia::MakeIndexSeq<N>{});
+}
+
 // must be in sync with SymId in symid_p.h
 
-constexpr std::array<loia::StrView, symbol_count> symbol_names{
+constexpr loia::Array<loia::StrView, symbol_count> symbol_names{
     {"noSym",
 
      // DO NOT edit the SMuFL standard symbol names (see below) manually!
@@ -678,7 +690,7 @@ constexpr auto canonical_index = [] {
                              })->size();
 
     // Group by length before sorting so constexpr evaluation stays within Clang's step limit.
-    std::array<size_t, longest + 1> ends{};
+    loia::Array<size_t, longest + 1> ends{};
     for (const auto name : symbol_names) {
         ++ends[name.size()];
     }
@@ -689,7 +701,7 @@ constexpr auto canonical_index = [] {
         offset += count;
     }
 
-    std::array<uint16_t, symbol_count> index{};
+    loia::Array<uint16_t, symbol_count> index{};
     for (size_t i = 0; i < symbol_names.size(); ++i) {
         index[ends[symbol_names[i].size()]++] = static_cast<uint16_t>(i);
     }
@@ -717,7 +729,7 @@ struct LegacyAlias {
 //! Conversion table of old symbol names (1.3)
 //! The mapping corresponds to fonts/mscore/glyphnames.json and must be in sync with it
 constexpr auto legacy_aliases = [] {
-    auto aliases = std::to_array<LegacyAlias>({
+    auto aliases = to_loia_array<LegacyAlias>({
         //{ "ornamentDownPrall",         SymId::ornamentPrecompMordentUpperPrefix },
         {"clef eight", SymId::CLEF8},
         //{ "clef one"                    SymId::},
@@ -992,7 +1004,13 @@ constexpr auto legacy_aliases = [] {
 }();
 } // namespace
 
-loia::StrView SymNames::name_for_sym_id(SymId id) { return symbol_names.at(static_cast<size_t>(id)); }
+loia::StrView SymNames::name_for_sym_id(SymId id) {
+    const auto idx = static_cast<loia::usize>(id);
+    if (idx >= symbol_names.size()) {
+        throw std::out_of_range("SymId out of range");
+    }
+    return symbol_names[idx];
+}
 
 SymId SymNames::sym_id_by_name(loia::StrView name, SymId def) {
     const auto it = std::lower_bound(canonical_index.begin(), canonical_index.end(), name,

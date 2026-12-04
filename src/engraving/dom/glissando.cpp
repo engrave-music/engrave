@@ -34,6 +34,7 @@ NICE-TO-HAVE TODO:
 #include <algorithm>
 #include <cmath>
 
+#include <loia/array.h>
 #include <loia/flat_set.h>
 
 #include "chord.h"
@@ -99,7 +100,7 @@ EngravingObject *GlissandoSegment::property_delegate(Pid pid) const {
 Glissando::Glissando(DummyParentOr<EngravingItem> parent) : SLine(ElementType::GLISSANDO, parent, ElementFlag::NOTHING) {
     init_element_style(&::mu::engraving::glissando_element_style);
 
-    static const std::array<Pid, 4> properties_to_initialise{Pid::GLISS_SHIFT, Pid::GLISS_EASEIN, Pid::GLISS_EASEOUT, Pid::DIAGONAL};
+    static const loia::Array<Pid, 4> properties_to_initialise{Pid::GLISS_SHIFT, Pid::GLISS_EASEIN, Pid::GLISS_EASEOUT, Pid::DIAGONAL};
 
     for (const Pid &pid : properties_to_initialise) {
         reset_property(pid);

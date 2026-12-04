@@ -255,13 +255,13 @@ loia::Vec<String> MscReader::ZipFileReader::file_list() const {
 bool MscReader::ZipFileReader::file_exists(const String &file_name) const {
     IF_ASSERT_FAILED(zip_) { return false; }
 
-    return zip_->file_exists(file_name.to_std_string());
+    return zip_->file_exists(file_name.view());
 }
 
 loia::Vec<loia::u8> MscReader::ZipFileReader::file_data(const String &file_name) const {
     IF_ASSERT_FAILED(zip_) { return {}; }
 
-    loia::Vec<loia::u8> data = zip_->file_data(file_name.to_std_string());
+    loia::Vec<loia::u8> data = zip_->file_data(file_name.view());
     if (zip_->has_error()) {
         LOGE() << "failed read data for filename " << file_name;
         return {};

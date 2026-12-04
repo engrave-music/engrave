@@ -24,7 +24,6 @@
 #include <cctype>
 #include <charconv>
 #include <cstring>
-#include <string_view>
 
 #include <loia/algo.h>
 #include <loia/array.h>
@@ -43,7 +42,7 @@ constexpr unsigned char u8_bom[] = {239, 187, 191};
 constexpr unsigned char u16_le_bom[] = {255, 254};
 constexpr unsigned char u16_be_bom[] = {254, 255};
 
-static bool parse_int_magnitude(std::string_view sv, int base, bool &negative, unsigned long long &mag) {
+static bool parse_int_magnitude(loia::StrView sv, int base, bool &negative, unsigned long long &mag) {
     if (!sv.data()) {
         return false;
     }
@@ -81,7 +80,7 @@ static bool parse_int_magnitude(std::string_view sv, int base, bool &negative, u
         return false;
     }
 
-    const auto parsed = loia::from_chars<unsigned long long>(loia::StrView(sv.data(), sv.size()), base);
+    const auto parsed = loia::from_chars<unsigned long long>(sv, base);
     if (!parsed) {
         return false;
     }
@@ -89,7 +88,7 @@ static bool parse_int_magnitude(std::string_view sv, int base, bool &negative, u
     return true;
 }
 
-static int to_int_helper(std::string_view sv, bool *ok, int base) {
+static int to_int_helper(loia::StrView sv, bool *ok, int base) {
     bool negative = false;
     unsigned long long mag = 0;
     constexpr unsigned long long max_pos = static_cast<unsigned long long>(loia::max_value<int>());
@@ -113,7 +112,7 @@ static int to_int_helper(std::string_view sv, bool *ok, int base) {
     return static_cast<int>(mag);
 }
 
-static unsigned int to_uint_helper(std::string_view sv, bool *ok, int base) {
+static unsigned int to_uint_helper(loia::StrView sv, bool *ok, int base) {
     bool negative = false;
     unsigned long long mag = 0;
     if (!parse_int_magnitude(sv, base, negative, mag) || negative || mag > loia::max_value<unsigned int>()) {
@@ -129,7 +128,7 @@ static unsigned int to_uint_helper(std::string_view sv, bool *ok, int base) {
     return static_cast<unsigned int>(mag);
 }
 
-static double to_double_helper(std::string_view sv, bool *ok) {
+static double to_double_helper(loia::StrView sv, bool *ok) {
     if (!sv.data()) {
         if (ok) {
             *ok = false;
@@ -177,7 +176,7 @@ static double to_double_helper(std::string_view sv, bool *ok) {
         return negative ? -v : v;
     }
 
-    const auto parsed = loia::from_chars_prefix<double>(loia::StrView(sv.data(), sv.size()));
+    const auto parsed = loia::from_chars_prefix<double>(sv);
     const bool my_ok = parsed.is_ok();
     if (ok) {
         *ok = my_ok;
@@ -319,12 +318,7 @@ loia::String UtfCodec::utf16le_to_utf8(loia::StrView data) noexcept { return utf
 
 loia::String UtfCodec::utf16be_to_utf8(loia::StrView data) noexcept { return utf16_to_utf8(data, false); }
 
-bool UtfCodec::is_valid_utf8(const std::string_view &src) { return loia::utf8::is_valid(src); }
-
-void UtfCodec::replace_invalid(std::string_view src, std::string &dst) {
-    const auto valid = loia::utf8::replace_invalid(src);
-    dst.append(valid.data(), valid.size());
-}
+bool UtfCodec::is_valid_utf8(loia::StrView src) { return loia::utf8::is_valid(src); }
 
 bool String::is_equal_ignore_case(const String &s) const noexcept {
     return size() == s.size() && textscan::starts_with_ignore_case(view(), s.view());
@@ -410,10 +404,10 @@ std::u16string String::to_std_u16_string() const {
 
 String String::from_ucs4(const char32_t *str, size_t size) {
     if (!str) return {};
-    const std::u32string_view input(str, size == muse::nidx ? std::char_traits<char32_t>::length(str) : size);
+    const size_t len = size == muse::nidx ? std::char_traits<char32_t>::length(str) : size;
     String out;
-    out.reserve(input.size());
-    for (char32_t cp : input) loia::utf8::append(out.data_, cp);
+    out.reserve(len);
+    for (size_t i = 0; i < len; ++i) loia::utf8::append(out.data_, str[i]);
     return out;
 }
 
@@ -783,10 +777,8 @@ String muse::join_strings(loia::Span<const String> list, loia::StrView sep) {
     return res;
 }
 
-int muse::to_int(loia::StrView sv, bool *ok, int base) { return to_int_helper(std::string_view(sv.data(), sv.size()), ok, base); }
+int muse::to_int(loia::StrView sv, bool *ok, int base) { return to_int_helper(sv, ok, base); }
 
-unsigned int muse::to_u_int(loia::StrView sv, bool *ok, int base) {
-    return to_uint_helper(std::string_view(sv.data(), sv.size()), ok, base);
-}
+unsigned int muse::to_u_int(loia::StrView sv, bool *ok, int base) { return to_uint_helper(sv, ok, base); }
 
-double muse::to_double(loia::StrView sv, bool *ok) { return to_double_helper(std::string_view(sv.data(), sv.size()), ok); }
+double muse::to_double(loia::StrView sv, bool *ok) { return to_double_helper(sv, ok); }

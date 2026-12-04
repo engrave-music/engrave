@@ -22,7 +22,9 @@
 
 #include "style.h"
 
+#include <loia/array.h>
 #include <loia/str_view.h>
+#include <loia/utility.h>
 
 #include "defaultstyle.h"
 #include "dom/mscore.h"
@@ -228,10 +230,10 @@ bool MStyle::read_style_val_compat(XmlReader &e) {
 //---------------------------------------------------------
 
 bool MStyle::read_text_style_val_compat(XmlReader &e) {
-    static const std::array<std::pair<String, FontStyle>, 4> style_names_endings{{{"FontBold", FontStyle::BOLD},
-                                                                                  {"FontItalic", FontStyle::ITALIC},
-                                                                                  {"FontUnderline", FontStyle::UNDERLINE},
-                                                                                  {"FontStrike", FontStyle::STRIKE}}};
+    static const loia::Array<loia::Pair<String, FontStyle>, 4> style_names_endings{{{"FontBold", FontStyle::BOLD},
+                                                                                    {"FontItalic", FontStyle::ITALIC},
+                                                                                    {"FontUnderline", FontStyle::UNDERLINE},
+                                                                                    {"FontStrike", FontStyle::STRIKE}}};
 
     const String tag = String::from_ascii(e.name());
     FontStyle read_font_style = FontStyle::NORMAL;

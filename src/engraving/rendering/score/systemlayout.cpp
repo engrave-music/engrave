@@ -168,7 +168,7 @@ System *SystemLayout::collect_system(LayoutContext &ctx) {
                     const auto &states = part->rendered_states();
                     const auto first = states.lower_bound(start);
                     const auto last = states.lower_bound(end);
-                    prev_measure_state.stave_sharing_states.emplace_back(part, RenderedStaveSharingStates(first, last));
+                    prev_measure_state.stave_sharing_states.push_back({part, RenderedStaveSharingStates(first, last)});
                 }
             }
 
@@ -2086,13 +2086,13 @@ void SystemLayout::layout2(System *system, LayoutContext &ctx) {
     }
 
     system->set_pos(0.0, 0.0);
-    std::vector<std::pair<size_t, SysStaff *>> visible_staves;
+    std::vector<loia::Pair<size_t, SysStaff *>> visible_staves;
 
     for (size_t i = 0; i < system->staves().size(); ++i) {
         const Staff *s = ctx.dom().staff(i);
         SysStaff *ss = system->staves().at(i);
         if (s->layout_show() && ss->show()) {
-            visible_staves.push_back(std::pair<size_t, SysStaff *>(i, ss));
+            visible_staves.push_back({i, ss});
         } else {
             ss->setbbox(RectF()); // already done in layout() ?
         }

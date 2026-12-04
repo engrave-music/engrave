@@ -25,8 +25,10 @@
 #include <memory>
 #include <vector>
 
+#include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/optional.h>
 
 #include "../../dom/mscore.h"
 #include "../../style/style.h"
@@ -394,7 +396,7 @@ private:
     LayoutState state_;
     // Keep SIMD implementation headers from changing global math overloads in layout clients.
     struct GraceGroups;
-    std::unique_ptr<GraceGroups> grace_groups_;
+    loia::Optional<loia::Box<GraceGroups>> grace_groups_;
     void clear_grace_attachments(EngravingObject *object) const;
 };
 } // namespace mu::engraving::rendering::score

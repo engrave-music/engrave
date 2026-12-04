@@ -23,12 +23,12 @@
 #include "exportmidi.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdint>
 #include <utility>
 #include <vector>
 
+#include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 #include <loia/optional.h>
@@ -342,7 +342,7 @@ void reconcile_unisons(const std::vector<MidiTrack> &tracks, std::vector<std::ve
     };
 
     muse::FlatMap<UnisonKey, UnisonState> states;
-    std::vector<std::pair<std::size_t, PendingEvent>> additions;
+    std::vector<loia::Pair<std::size_t, PendingEvent>> additions;
 
     for (const NoteRef &ref : refs) {
         check_budget();
@@ -356,7 +356,7 @@ void reconcile_unisons(const std::vector<MidiTrack> &tracks, std::vector<std::ve
             } else if (ref.track_idx != st.active_track) {
                 // Hoist the final note-off onto the track that struck the active note.
                 pe.discard = true;
-                check_budget(sizeof(std::pair<std::size_t, PendingEvent>));
+                check_budget(sizeof(loia::Pair<std::size_t, PendingEvent>));
                 additions.emplace_back(st.active_track, PendingEvent{pe.tick, EventOrder::NOTE_OFF, pe.event, false});
             }
         } else {
@@ -372,7 +372,7 @@ void reconcile_unisons(const std::vector<MidiTrack> &tracks, std::vector<std::ve
                     ++st.active_count;
                 } else {
                     // Staggered overlap: close the earlier note right before restriking.
-                    check_budget(sizeof(std::pair<std::size_t, PendingEvent>));
+                    check_budget(sizeof(loia::Pair<std::size_t, PendingEvent>));
                     additions.emplace_back(st.active_track, PendingEvent{pe.tick, EventOrder::NOTE_OFF,
                                                                          MidiEvent(ME_NOTEON, key.channel, key.pitch, 0), false});
                     ++st.active_count;
@@ -1042,8 +1042,8 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
 
         const uint16_t reserved =
             static_cast<uint16_t>((static_port_channels.contains(port) ? static_port_channels[port] : 0u) | (1u << 9));
-        std::array<int, 16> base_bend_busy_until{};
-        std::array<DynamicChannelState, 16> dyn_channels{};
+        loia::Array<int, 16> base_bend_busy_until{};
+        loia::Array<DynamicChannelState, 16> dyn_channels{};
 
         for (const std::size_t idx : indices) {
             check_budget();

@@ -30,6 +30,8 @@
 #include <cstdint>
 #include <memory>
 
+#include <loia/array.h>
+#include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 #include <loia/fn.h>
@@ -555,7 +557,7 @@ public:
 
     NormalizeState normalize_state;
     // Installed on the master by Document; excerpts resolve through their master.
-    std::unique_ptr<LayoutBoundaries> layout_boundaries;
+    loia::Optional<loia::Box<LayoutBoundaries>> layout_boundaries;
     void invalidate_layout(const Fraction &start, const Fraction &end);
     void invalidate_layouts(const Fraction &start, const Fraction &end);
     void ensure_layout();
@@ -806,7 +808,7 @@ private:
     //
 
     // Authored entries never participate in layout; systems own generated clones.
-    loia::BTreeMap<size_t, std::array<std::unique_ptr<SystemDivider>, 2>> system_dividers_;
+    loia::BTreeMap<size_t, loia::Array<std::unique_ptr<SystemDivider>, 2>> system_dividers_;
 
     MStyle style_;
     ChordList chord_list_;
@@ -821,7 +823,7 @@ private:
     bool corrupted_ = false;
     bool need_update_ticks_and_time_sig_map_ = false;
 
-    std::unique_ptr<ScoreOrder> score_order_;
+    loia::Optional<loia::Box<ScoreOrder>> score_order_;
     int msc_version_ = Constants::msc_version; // version of current loading *.msc file
 
     bool is_open_ = false;
@@ -831,7 +833,7 @@ private:
     DummyParent *dummy_ = nullptr;
     LayoutOptions layout_options_;
 
-    std::unique_ptr<PaddingTables> padding_tables_;
+    loia::Optional<loia::Box<PaddingTables>> padding_tables_;
     double minimum_padding_unit_ = 0.0;
 };
 

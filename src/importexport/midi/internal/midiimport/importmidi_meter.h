@@ -22,8 +22,9 @@
 #ifndef IMPORTMIDI_METER_H
 #define IMPORTMIDI_METER_H
 
-#include <utility>
 #include <vector>
+
+#include <loia/utility.h>
 
 namespace mu::engraving {
 struct TDuration;
@@ -71,7 +72,7 @@ std::vector<ReducedFraction> divisions_of_bar_for_tuplets(const ReducedFraction 
 
 // duration and all tuplets should belong to the same voice
 // nested tuplets are not allowed
-std::vector<std::pair<ReducedFraction, engraving::TDuration>>
+std::vector<loia::Pair<ReducedFraction, engraving::TDuration>>
 to_duration_list(const ReducedFraction &start_tick_in_bar, const ReducedFraction &end_tick_in_bar, const ReducedFraction &bar_fraction,
                  const std::vector<MidiTuplet::TupletData> &tuplets_in_bar, DurationType duration_type, bool use_dots,
                  bool print_rest_remains = true);

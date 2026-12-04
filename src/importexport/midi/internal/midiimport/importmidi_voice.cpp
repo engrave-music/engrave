@@ -29,6 +29,7 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/utility.h>
 
 #include "engraving/dom/durationtype.h"
 #include "engraving/dom/mscore.h"
@@ -439,7 +440,7 @@ int find_average_high_pitch(const std::vector<MidiNote> &notes, int split_point)
 VoiceSplit find_best_split(MidiEventId chord_id, const MidiTimeline<MidiChord> &chords, const std::vector<VoiceSplit> &possible_splits,
                            int split_point) {
     // to minimize <pitch distance, voice>
-    std::pair<int, int> min_error{loia::max_value<int>(), loia::max_value<int>()};
+    loia::Pair<int, int> min_error{loia::max_value<int>(), loia::max_value<int>()};
     int best_split = -1;
 
     const auto &chord = chords.event(chord_id);
@@ -460,7 +461,7 @@ VoiceSplit find_best_split(MidiEventId chord_id, const MidiTimeline<MidiChord> &
             total_pitch_dist += find_min_pitch_dist(average_high_pitch, high_voice, chord_id, chords);
         }
 
-        const std::pair<int, int> error{total_pitch_dist, voice};
+        const loia::Pair<int, int> error{total_pitch_dist, voice};
 
         if (error < min_error) {
             min_error = error;
@@ -809,13 +810,13 @@ int average_pitch_of_chords(const std::vector<MidiEventId> &chord_ids, const Mid
 void sort_voices_by_pitch(const loia::BTreeMap<int, std::vector<MidiEventId>> &voice_chords, MidiTimeline<MidiChord> &chords,
                           MidiTimeline<MidiTuplet::TupletData> &tuplets) {
     // [newVoice] = <average pitch, old voice>
-    std::vector<std::pair<int, int>> pitch_voices;
+    std::vector<loia::Pair<int, int>> pitch_voices;
     for (const auto &v : voice_chords) {
         pitch_voices.push_back({average_pitch_of_chords(v.second, chords), v.first});
     }
 
     struct {
-        bool operator()(const std::pair<int, int> &p1, const std::pair<int, int> &p2) const {
+        bool operator()(const loia::Pair<int, int> &p1, const loia::Pair<int, int> &p2) const noexcept {
             if (p1.first != p2.first) {
                 return p1.first > p2.first;
             }

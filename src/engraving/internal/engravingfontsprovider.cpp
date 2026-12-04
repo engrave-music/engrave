@@ -30,42 +30,35 @@
 using namespace mu;
 using namespace mu::engraving;
 
-namespace {
-std::string to_lower_key(loia::StrView name) {
-    const loia::String lowered = muse::text_ops::to_lower_ascii(name);
-    return std::string(lowered.data(), lowered.size());
-}
-} // namespace
-
 void EngravingFontsProvider::deinit() {
     symbol_fonts_.clear();
     external_symbol_fonts_.clear();
     fallback_.font = nullptr;
 }
 
-void EngravingFontsProvider::add_internal_font(const std::string &name, const std::string &family, loia::StrView file_path) {
+void EngravingFontsProvider::add_internal_font(loia::StrView name, loia::StrView family, loia::StrView file_path) {
     const loia::String metadata_path = loia::path::join(loia::path::parent(file_path), "metadata.json");
     std::shared_ptr<EngravingFont> f = std::make_shared<EngravingFont>(font_provider_, *this, name, family, file_path, metadata_path);
     symbol_fonts_.push_back(f);
     fallback_.font = nullptr;
 }
 
-void EngravingFontsProvider::add_external_font(const std::string &name, const std::string &family, loia::StrView file_path,
+void EngravingFontsProvider::add_external_font(loia::StrView name, loia::StrView family, loia::StrView file_path,
                                                loia::StrView metadata_path) {
-    external_symbol_fonts_.emplace(to_lower_key(name),
+    external_symbol_fonts_.emplace(muse::text_ops::to_lower_ascii(name),
                                    std::make_shared<EngravingFont>(font_provider_, *this, name, family, file_path, metadata_path));
 }
 
-void EngravingFontsProvider::add_external_font(const std::string &name, const std::string &family, std::shared_ptr<muse::io::IODevice> font,
+void EngravingFontsProvider::add_external_font(loia::StrView name, loia::StrView family, std::shared_ptr<muse::io::IODevice> font,
                                                std::shared_ptr<muse::io::IODevice> metadata) {
     std::shared_ptr<EngravingFont> f =
         std::make_shared<EngravingFont>(font_provider_, *this, name, family, std::move(font), std::move(metadata));
-    external_symbol_fonts_.emplace(to_lower_key(name), f);
+    external_symbol_fonts_.emplace(muse::text_ops::to_lower_ascii(name), f);
 }
 
-std::shared_ptr<EngravingFont> EngravingFontsProvider::do_font_by_name(const std::string &name) const {
+std::shared_ptr<EngravingFont> EngravingFontsProvider::do_font_by_name(loia::StrView name) const {
     // External fonts should have higher priority than internal fonts
-    const std::string name_lo = to_lower_key(name);
+    const loia::String name_lo = muse::text_ops::to_lower_ascii(name);
     auto it = external_symbol_fonts_.find(name_lo);
     if (it != external_symbol_fonts_.end()) {
         return it->second;
@@ -78,7 +71,7 @@ std::shared_ptr<EngravingFont> EngravingFontsProvider::do_font_by_name(const std
     return nullptr;
 }
 
-EngravingFontPtr EngravingFontsProvider::font_by_name(const std::string &name) const {
+EngravingFontPtr EngravingFontsProvider::font_by_name(loia::StrView name) const {
     std::shared_ptr<EngravingFont> font = do_font_by_name(name);
     if (!font) {
         font = do_fallback_font();
@@ -91,7 +84,7 @@ EngravingFontPtr EngravingFontsProvider::font_by_name(const std::string &name) c
 std::vector<EngravingFontPtr> EngravingFontsProvider::fonts() const {
     std::vector<EngravingFontPtr> fs;
     for (const std::shared_ptr<EngravingFont> &f : symbol_fonts_) {
-        const std::string name_lo = to_lower_key(f->name());
+        const loia::String name_lo = muse::text_ops::to_lower_ascii(f->name());
         if (external_symbol_fonts_.find(name_lo) == external_symbol_fonts_.end()) {
             fs.push_back(f);
         }
@@ -102,7 +95,7 @@ std::vector<EngravingFontPtr> EngravingFontsProvider::fonts() const {
     return fs;
 }
 
-void EngravingFontsProvider::set_fallback_font(const std::string &name) {
+void EngravingFontsProvider::set_fallback_font(loia::StrView name) {
     fallback_.name = name;
     fallback_.font = nullptr;
 }

@@ -6,8 +6,8 @@
 using namespace muse;
 
 namespace mu::iex::guitarpro {
-std::pair<int, std::unique_ptr<GPTrack>> GP67DomBuilder::create_gp6_track(pugi::xml_node track_node,
-                                                                          [[maybe_unused]] pugi::xml_node version_node) {
+loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp6_track(pugi::xml_node track_node,
+                                                                     [[maybe_unused]] pugi::xml_node version_node) {
     static const auto s_unused_nodes = [] {
         using Set = loia::HashSet<loia::StrView>;
         const Set::value_type entries[] = {
@@ -26,7 +26,7 @@ std::pair<int, std::unique_ptr<GPTrack>> GP67DomBuilder::create_gp6_track(pugi::
     }();
 
     int track_idx = xml_attr(track_node, "id").to_int();
-    auto track = std::make_unique<GPTrack>(track_idx);
+    auto track = loia::make_box<GPTrack>(track_idx);
     pugi::xml_node track_child_node = track_node.first_child();
 
     while (track_child_node) {
@@ -68,7 +68,7 @@ std::pair<int, std::unique_ptr<GPTrack>> GP67DomBuilder::create_gp6_track(pugi::
         track_child_node = track_child_node.next_sibling();
     }
 
-    return std::make_pair(track_idx, std::move(track));
+    return loia::Pair{track_idx, loia::move(track)};
 }
 
 void GP67DomBuilder::set_up_instrument(pugi::xml_node track_child_node, GPTrack *track) {

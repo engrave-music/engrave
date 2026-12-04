@@ -50,7 +50,7 @@ static int read_bool_from_xml(muse::XmlStreamReader &xml) {
 
 // Terms: <name attribute="value">text</name>
 
-static void set_operations_from_file(const std::string &file_name, Opers &opers) {
+static void set_operations_from_file(loia::StrView file_name, Opers &opers) {
     if (file_name.empty()) {
         return;
     }
@@ -229,7 +229,7 @@ const FileData *Data::data() const {
     return nullptr;
 }
 
-void Data::add_new_midi_file(const std::string &file_name) {
+void Data::add_new_midi_file(const loia::String &file_name) {
     if (data_value.find(file_name) != data_value.end()) {
         return;
     }
@@ -238,7 +238,7 @@ void Data::add_new_midi_file(const std::string &file_name) {
     data_value.emplace(file_name, file_data);
 }
 
-const MidiFile *Data::midi_file(const std::string &file_name) {
+const MidiFile *Data::midi_file(const loia::String &file_name) {
     const auto it = data_value.find(file_name);
     if (it != data_value.end()) {
         return &it->second.midi_file;
@@ -246,19 +246,19 @@ const MidiFile *Data::midi_file(const std::string &file_name) {
     return nullptr;
 }
 
-std::vector<std::string> Data::all_midi_files() const {
-    std::vector<std::string> list;
+std::vector<loia::String> Data::all_midi_files() const {
+    std::vector<loia::String> list;
     for (const auto &d : data_value) {
         list.push_back(d.first);
     }
     return list;
 }
 
-void Data::set_midi_file_data(const std::string &file_name, const MidiFile &midi_file) { data_value[file_name].midi_file = midi_file; }
+void Data::set_midi_file_data(const loia::String &file_name, const MidiFile &midi_file) { data_value[file_name].midi_file = midi_file; }
 
-void Data::exclude_midi_file(const std::string &file_name) { data_value.erase(file_name); }
+void Data::exclude_midi_file(const loia::String &file_name) { data_value.erase(file_name); }
 
-bool Data::has_midi_file(const std::string &file_name) { return data_value.find(file_name) != data_value.end(); }
+bool Data::has_midi_file(const loia::String &file_name) { return data_value.find(file_name) != data_value.end(); }
 
 int Data::current_track() const {
     assert(current_track_value >= 0);
@@ -266,7 +266,7 @@ int Data::current_track() const {
     return current_track_value;
 }
 
-void Data::set_operations_file(const std::string &file_name) {
+void Data::set_operations_file(const loia::String &file_name) {
     if (muse::io::file_system()->exists(file_name)) {
         midi_operations_file = file_name;
     }

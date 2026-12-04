@@ -21,8 +21,6 @@
  */
 #pragma once
 
-#include <string>
-
 #include <loia/fs.h>
 #include <loia/path.h>
 #include <loia/str_view.h>
@@ -111,11 +109,11 @@ inline loia::String soundfont_uri_to_local_file(loia::StrView uri) {
 
 struct SoundFontPreset {
     midi::Program program;
-    std::string name;
+    loia::String name;
 };
 
 struct SoundFontMeta {
-    std::string name;
+    loia::String name;
     SoundFontPath path;
     loia::Vec<SoundFontPreset> presets;
 };

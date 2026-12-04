@@ -211,7 +211,7 @@ void Ornament::compute_notes_above_and_below(AccidentalState *acc_state) {
             continue;
         }
 
-        Note *&note = notes_above_and_below_.at(i);
+        Note *&note = notes_above_and_below_[i];
         if (!note && above && cue_note_chord_) {
             note = cue_note_chord_->up_note();
         }

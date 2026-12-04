@@ -57,7 +57,7 @@ void ZipWriter::close() {
 
 bool ZipWriter::has_error() const { return impl_->zip->status() != ZipContainer::NO_ERROR; }
 
-void ZipWriter::add_file(const std::string &file_name, loia::Span<const loia::u8> data) {
+void ZipWriter::add_file(loia::StrView file_name, loia::Span<const loia::u8> data) {
     impl_->zip->add_file(file_name, data);
     flush();
 }

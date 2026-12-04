@@ -34,7 +34,7 @@ Json sounding_events(const Json &dump) {
         for (const auto &voice : staff.elements()) {
             loia::JsonArray notes;
             for (const auto &event : voice.elements())
-                if (music::json_as<std::string>(music::json_at(event, "kind")) == "chord") notes.push_back(event);
+                if (music::json_as<loia::String>(music::json_at(event, "kind")) == "chord") notes.push_back(event);
             out_voices.push_back(loia::move(notes));
         }
         out_staves.push_back(loia::move(out_voices));
@@ -63,7 +63,7 @@ TEST(MnxImport, UpstreamSemanticReferences) {
             loia::JsonArray actual;
             for (unsigned voice = 0; voice < 2; ++voice)
                 for (const auto &event : dump[0][voice].elements())
-                    if (music::json_as<std::string>(music::json_at(event, "kind")) == "chord")
+                    if (music::json_as<loia::String>(music::json_at(event, "kind")) == "chord")
                         actual.push_back(music::json_array_of(voice, music::json_at(event, "tick"), music::json_at(event, "ticks"),
                                                               music::json_at(music::json_at(event, "notes")[0], "pitch")));
             const Json expected = music::json_array_of(music::json_array_of(0, 320, 320, 74), music::json_array_of(0, 640, 320, 72),
@@ -71,7 +71,7 @@ TEST(MnxImport, UpstreamSemanticReferences) {
                                                        music::json_array_of(0, 1600, 320, 67), music::json_array_of(1, 0, 320, 64),
                                                        music::json_array_of(1, 320, 640, 65));
             EXPECT_TRUE(music::json_equal(Json(loia::move(actual)), expected));
-            EXPECT_EQ(music::json_as<std::string>(music::json_at(dump[0][0][0], "kind")), "rest");
+            EXPECT_EQ(music::json_as<loia::String>(music::json_at(dump[0][0][0], "kind")), "rest");
             EXPECT_EQ(music::json_as<int>(music::json_at(dump[0][0][0], "ticks")), 320);
             const auto voice1 = dump[0][1].elements();
             ASSERT_FALSE(voice1.empty());
@@ -98,7 +98,7 @@ TEST(MnxImport, IndependentSemanticOracle) {
     const auto dump = all_events[0][0];
     ASSERT_EQ(dump.size(), 2u);
     for (unsigned i = 0; i < 2; ++i) {
-        EXPECT_EQ(music::json_as<std::string>(music::json_at(dump[i], "kind")), "chord");
+        EXPECT_EQ(music::json_as<loia::String>(music::json_at(dump[i], "kind")), "chord");
         EXPECT_EQ(music::json_as<int>(music::json_at(dump[i], "tick")), static_cast<int>(i * 960));
         EXPECT_EQ(music::json_as<int>(music::json_at(dump[i], "ticks")), 960);
         EXPECT_EQ(music::json_as<int>(music::json_at(music::json_at(dump[i], "notes")[0], "pitch")), i == 0 ? 60 : 62);

@@ -26,6 +26,7 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 
 #include "../infrastructure/eid.h"
 #include "../types/types.h"
@@ -192,6 +193,6 @@ private:
     // This map preserves the link between the old EID used to reference items within the section of the score which was copied and the newly created EID
     loia::HashMap<EID, EID> pasted_ei_ds_;
 
-    loia::BTreeMap<Spanner *, std::pair<EID, EID>> incomplete_note_anchored_spanners_;
+    loia::BTreeMap<Spanner *, loia::Pair<EID, EID>> incomplete_note_anchored_spanners_;
 };
 } // namespace mu::engraving::read

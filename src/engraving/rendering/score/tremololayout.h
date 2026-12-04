@@ -22,7 +22,7 @@
 #ifndef MU_ENGRAVING_TREMOLOLAYOUT_DEV_H
 #define MU_ENGRAVING_TREMOLOLAYOUT_DEV_H
 
-#include <utility>
+#include <loia/utility.h>
 
 #include "layoutcontext.h"
 
@@ -37,7 +37,7 @@ struct TremoloLayout {
     static void layout(TremoloTwoChord *item, const LayoutContext &ctx);
     static void layout(TremoloSingleChord *item, const LayoutContext &ctx);
 
-    static std::pair<double, double> extended_stem_len_with_two_note_tremolo(TremoloTwoChord *tremolo, double stem_len1, double stem_len2);
+    static loia::Pair<double, double> extended_stem_len_with_two_note_tremolo(TremoloTwoChord *tremolo, double stem_len1, double stem_len2);
 
     static void create_beam_segments(TremoloTwoChord *item, const LayoutContext &ctx);
 private:

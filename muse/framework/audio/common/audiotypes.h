@@ -23,12 +23,14 @@
 #pragma once
 
 #include <cmath>
-#include <string>
 #include <vector>
 
 #include <loia/btree.h>
 #include <loia/flat_set.h>
+#include <loia/fmt.h>
 #include <loia/hash_map.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 
@@ -42,9 +44,9 @@
 
 // Forward-declared audioplugins aliases; audio must not depend on that module.
 namespace muse::audioplugins {
-using PluginResourceId = std::string;
+using PluginResourceId = loia::String;
 using PluginResourceIdList = loia::Vec<PluginResourceId>;
-using PluginType = std::string;
+using PluginType = loia::String;
 } // namespace muse::audioplugins
 
 namespace muse::audio {
@@ -64,7 +66,7 @@ using AudioCtxId = uint16_t;
 
 using TrackId = int32_t;
 using TrackIdList = loia::Vec<TrackId>;
-using TrackName = std::string;
+using TrackName = loia::String;
 
 using aux_channel_idx_t = uint8_t;
 
@@ -97,9 +99,9 @@ struct OutputSpec {
 
     inline bool operator!=(const OutputSpec &other) const { return !this->operator==(other); }
 
-    std::string dump() const {
-        return "sampleRate: " + std::to_string(sample_rate) + ", samplesPerChannel: " + std::to_string(samples_per_channel) +
-               ", audioChannelCount: " + std::to_string(audio_channel_count);
+    loia::String dump() const {
+        return loia::format("sampleRate: {}, samplesPerChannel: {}, audioChannelCount: {}", sample_rate, samples_per_channel,
+                            audio_channel_count);
     }
 };
 
@@ -148,11 +150,11 @@ struct AudioEngineConfig {
     bool use_sound_font_low_pass_filter = false;
 };
 
-using AudioSourceName = std::string;
-using AudioUnitConfig = muse::FlatMap<std::string, std::string>;
+using AudioSourceName = loia::String;
+using AudioUnitConfig = muse::FlatMap<loia::String, loia::String>;
 
-// Audio-pipeline resource id; distinct role from audioplugins::PluginResourceId (both std::string).
-using AudioResourceId = std::string;
+// Audio-pipeline resource id; distinct role from audioplugins::PluginResourceId (both loia::String).
+using AudioResourceId = loia::String;
 using AudioResourceIdList = loia::Vec<AudioResourceId>;
 
 inline AudioResourceId to_audio_resource_id(const muse::audioplugins::PluginResourceId &id) { return id; }
@@ -163,14 +165,14 @@ inline AudioResourceIdList to_audio_resource_id_list(const muse::audioplugins::P
 
 // audioplugins::PluginMeta is the cache-domain twin of AudioResourceMeta;
 // kept separate so neither module depends on the other.
-using AudioResourceVendor = std::string;
+using AudioResourceVendor = loia::String;
 using AudioResourceAttributes = muse::FlatMap<String, String>;
 
 struct AudioResourceMeta {
     AudioResourceId id;
     AudioResourceVendor vendor;
     AudioResourceAttributes attributes;
-    std::string type; // wire-string format identifier; see AudioResourceType enum below
+    loia::String type; // wire-string format identifier; see AudioResourceType enum below
 
     String attribute_val(const String &key) const {
         auto search = attributes.find(key);
@@ -236,27 +238,27 @@ enum class AudioResourceType {
     MUSE_SAMPLER_SOUND_PACK,
 };
 
-inline const loia::HashMap<AudioResourceType, std::string> resource_type_names = [] {
-    using Map = loia::HashMap<AudioResourceType, std::string>;
+inline const loia::HashMap<AudioResourceType, loia::String> resource_type_names = [] {
+    using Map = loia::HashMap<AudioResourceType, loia::String>;
     const Map::value_type entries[] = {
-        {AudioResourceType::FLUID_SOUNDFONT, std::string(::muse::audio::fluid_soundfont_type_name)},
+        {AudioResourceType::FLUID_SOUNDFONT, loia::String(::muse::audio::fluid_soundfont_type_name)},
         {AudioResourceType::VST_PLUGIN, "VstPlugin"},
-        {AudioResourceType::NATIVE_EFFECT, std::string(::muse::audio::native_effect_type_name)},
+        {AudioResourceType::NATIVE_EFFECT, loia::String(::muse::audio::native_effect_type_name)},
         {AudioResourceType::MUSE_SAMPLER_SOUND_PACK, "MuseSamplerSoundPack"},
     };
     return Map::from_span(entries);
 }();
 
-inline const std::string &resource_type_name(AudioResourceType type) {
+inline const loia::String &resource_type_name(AudioResourceType type) {
     auto it = ::muse::audio::resource_type_names.find(type);
     if (it != ::muse::audio::resource_type_names.end()) {
         return it->second;
     }
-    static const std::string empty;
+    static const loia::String empty;
     return empty;
 }
 
-inline AudioResourceType resource_type_from_string(const std::string &name) {
+inline AudioResourceType resource_type_from_string(loia::StrView name) {
     for (const auto &kv : ::muse::audio::resource_type_names) {
         if (kv.second == name) {
             return kv.first;
@@ -450,11 +452,11 @@ struct AutomatedControlParams {
 
 enum class PlaybackStatus { STOPPED = 0, PAUSED, RUNNING };
 
-using AudioDeviceID = std::string;
+using AudioDeviceID = loia::String;
 
 struct AudioDevice {
     AudioDeviceID id;
-    std::string name;
+    loia::String name;
 
     bool operator==(const AudioDevice &other) const { return id == other.id; }
 };
@@ -481,7 +483,7 @@ using SoundPresetList = loia::Vec<SoundPreset>;
 
 enum class ProcessMode { UNDEFINED = 0, IDLE, PLAYING, PLAYING_OFFLINE };
 
-inline std::string to_string(ProcessMode mode) {
+inline loia::String to_string(ProcessMode mode) {
     switch (mode) {
         case ProcessMode::UNDEFINED: return "Undefined";
         case ProcessMode::IDLE: return "Idle";
@@ -513,8 +515,8 @@ struct InputProcessingProgress {
     struct StatusInfo {
         Status status = Status::UNDEFINED;
         int error_code = 0;
-        std::string error_text;
-        using StatusData = muse::FlatMap<std::string, std::string>;
+        loia::String error_text;
+        using StatusData = muse::FlatMap<loia::String, loia::String>;
         StatusData data;
     };
 

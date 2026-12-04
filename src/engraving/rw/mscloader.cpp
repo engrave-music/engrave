@@ -112,7 +112,7 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
             if (!MScore::no_images) {
                 std::vector<String> images = msc_reader.image_file_names();
                 for (const String &name : images) {
-                    image_store().add(name.to_std_string(), msc_reader.read_image_file(name));
+                    image_store().add(name.view(), msc_reader.read_image_file(name));
                 }
             }
         }

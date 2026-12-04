@@ -1,7 +1,7 @@
 #ifndef MU_IMPORTEXPORT_GPRHYTHM_H
 #define MU_IMPORTEXPORT_GPRHYTHM_H
 
-#include <utility>
+#include <loia/utility.h>
 
 namespace mu::iex::guitarpro {
 struct GPRhythm {
@@ -14,7 +14,7 @@ struct GPRhythm {
 
     void set_rhytm(RhytmType t) { rhythm = t; }
 
-    std::pair<int, RhytmType> length() const { return {dot_count_value, rhythm}; }
+    loia::Pair<int, RhytmType> length() const { return {dot_count_value, rhythm}; }
 
     RhytmType type() const { return rhythm; }
 

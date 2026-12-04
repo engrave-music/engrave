@@ -24,6 +24,8 @@
 
 #include <vector>
 
+#include <loia/utility.h>
+
 #include "importmidi_timeline.h"
 
 namespace mu::iex::midi {
@@ -53,8 +55,8 @@ std::vector<TiedTuplet> find_back_tied_tuplets(const MidiTimeline<MidiChord> &ch
 void assign_voices(std::vector<TupletInfo> &tuplets, std::vector<MidiEventId> &non_tuplets, std::vector<TiedTuplet> &back_tied_tuplets,
                    MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant, const ReducedFraction &bar_start, int bar_index);
 
-std::pair<ReducedFraction, ReducedFraction> chord_interval(MidiEventId chord_id, const MidiTimeline<MidiChord> &chords,
-                                                           const ReducedFraction &basic_quant, const ReducedFraction &bar_start);
+loia::Pair<ReducedFraction, ReducedFraction> chord_interval(MidiEventId chord_id, const MidiTimeline<MidiChord> &chords,
+                                                            const ReducedFraction &basic_quant, const ReducedFraction &bar_start);
 
 #ifndef NDEBUG
 

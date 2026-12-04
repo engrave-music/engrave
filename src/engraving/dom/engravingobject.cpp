@@ -23,7 +23,6 @@
 #include "engravingobject.h"
 
 #include <algorithm>
-#include <memory>
 
 #include "../editing/addremoveelement.h"
 #include "../editing/transaction/transaction.h"
@@ -377,10 +376,10 @@ PropertyValue EngravingObject::property_default(Pid pid) const {
 
 void EngravingObject::init_element_style(const ElementStyle *ss) {
     size_t n = ss->size();
-    auto flags = std::make_unique<PropertyFlags[]>(n);
+    auto *flags = new PropertyFlags[n];
     element_style_ = ss;
     delete[] property_flags_list_;
-    property_flags_list_ = flags.release();
+    property_flags_list_ = flags;
     for (size_t i = 0; i < n; ++i) {
         property_flags_list_[i] = PropertyFlags::STYLED;
     }

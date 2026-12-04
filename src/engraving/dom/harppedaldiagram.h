@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <loia/array.h>
 #include <loia/flat_set.h>
 
 #include "textbase.h"
@@ -65,9 +66,9 @@ public:
 
     bool is_diagram() const { return is_diagram_; }
 
-    std::array<PedalPosition, ::mu::engraving::harp_string_no> get_pedal_state() const { return pedal_state_; }
+    loia::Array<PedalPosition, ::mu::engraving::harp_string_no> get_pedal_state() const { return pedal_state_; }
 
-    void set_pedal_state(std::array<PedalPosition, ::mu::engraving::harp_string_no> state);
+    void set_pedal_state(loia::Array<PedalPosition, ::mu::engraving::harp_string_no> state);
 
     void set_pedal(HarpStringType harp_string, PedalPosition pedal);
 
@@ -84,7 +85,7 @@ public:
 
 private:
 
-    std::array<PedalPosition, ::mu::engraving::harp_string_no> pedal_state_;
+    loia::Array<PedalPosition, ::mu::engraving::harp_string_no> pedal_state_;
 
     loia::FlatSet<int> playable_tpcs_;
 

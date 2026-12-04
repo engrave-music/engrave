@@ -22,8 +22,7 @@
 
 #include "beamtremololayout.h"
 
-#include <array>
-
+#include <loia/array.h>
 #include <loia/limits.h>
 
 #include "../dom/beam.h"
@@ -47,7 +46,7 @@ using namespace mu;
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
 
-constexpr std::array max_slopes = {0, 1, 2, 3, 4, 5, 6, 7};
+constexpr loia::Array max_slopes = {0, 1, 2, 3, 4, 5, 6, 7};
 
 void BeamTremoloLayout::setup_l_data(const BeamBase *item, BeamBase::LayoutData *ldata, const LayoutContext &ctx) {
     bool is_grace = false;

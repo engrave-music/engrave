@@ -23,10 +23,11 @@
 #ifndef MU_ENGRAVING_REPEATLIST_H
 #define MU_ENGRAVING_REPEATLIST_H
 
-#include <memory>
 #include <vector>
 
+#include <loia/box.h>
 #include <loia/btree.h>
+#include <loia/utility.h>
 
 #include "types/string.h"
 
@@ -36,7 +37,7 @@ struct Measure;
 struct Volta;
 struct Jump;
 struct RepeatListElement;
-using RepeatListElementList = std::vector<std::unique_ptr<RepeatListElement>>;
+using RepeatListElementList = std::vector<loia::Box<RepeatListElement>>;
 
 //---------------------------------------------------------
 //   RepeatSegment
@@ -110,8 +111,9 @@ public:
     std::vector<RepeatSegmentInfo> segment_info_list() const;
 
 private:
+    void clear_segments();
     void collect_repeat_list_elements();
-    std::pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator>
+    loia::Pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator>
     find_marker(muse::String label, std::vector<RepeatListElementList>::const_iterator reference_section_it,
                 RepeatListElementList::const_iterator reference_repeat_list_element_it) const;
 

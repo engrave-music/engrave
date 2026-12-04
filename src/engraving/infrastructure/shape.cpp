@@ -24,6 +24,7 @@
 #include <cfloat>
 
 #include <loia/flat_set.h>
+#include <loia/fmt.h>
 #include <loia/limits.h>
 
 #include "dom/engravingitem.h"
@@ -593,7 +594,7 @@ bool Shape::intersects_translated(const PointF &offset, const Shape &other, cons
     return false;
 }
 
-void mu::engraving::dump(const ShapeElement &se, std::string &out) {
+void mu::engraving::dump(const ShapeElement &se, loia::String &out) {
     const RectF *r = &se;
     out += "item: ";
     out += se.item() ? se.item()->type_name() : "no";
@@ -601,9 +602,9 @@ void mu::engraving::dump(const ShapeElement &se, std::string &out) {
     muse::dump(*r, out);
 }
 
-void mu::engraving::dump(const Shape &sh, std::string &out) {
+void mu::engraving::dump(const Shape &sh, loia::String &out) {
     out += "Shape size: ";
-    out += std::to_string(sh.size());
+    out += loia::format("{}", sh.size());
     out += "\n";
     for (const ShapeElement &r : sh.elements()) {
         out += "  ";
@@ -612,8 +613,8 @@ void mu::engraving::dump(const Shape &sh, std::string &out) {
     }
 }
 
-std::string mu::engraving::dump(const Shape &sh) {
-    std::string out;
+loia::String mu::engraving::dump(const Shape &sh) {
+    loia::String out;
     dump(sh, out);
     return out;
 }

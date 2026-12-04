@@ -4,13 +4,17 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
+#include <memory>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
+#include <loia/box.h>
 #include <loia/hash_map.h>
+#include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/utility.h>
 
 #include "dom/dummyparent.h"
 #include "dom/factory.h"
@@ -149,8 +153,8 @@ struct LayoutDataStore::Records : LayoutDataPools<LayoutDataTypes> {};
 
 LayoutDataStore::RetireScope::RetireScope(LayoutDataStore &store, std::vector<const EngravingItem *> retired) {
     if (retired.empty()) return;
-    entry_ = std::make_unique<RetireEntry>(RetireEntry{&store, std::move(retired)});
-    store.in_flight_retired_.push_back(entry_.get());
+    entry_ = loia::make_box<RetireEntry>(RetireEntry{&store, loia::move(retired)});
+    store.in_flight_retired_.push_back(entry_->get());
 }
 
 LayoutDataStore::RetireScope::RetireScope(RetireScope &&) noexcept = default;
@@ -158,7 +162,7 @@ LayoutDataStore::RetireScope::RetireScope(RetireScope &&) noexcept = default;
 LayoutDataStore::RetireScope &LayoutDataStore::RetireScope::operator=(RetireScope &&other) noexcept {
     if (this != &other) {
         reset();
-        entry_ = std::move(other.entry_);
+        entry_ = loia::move(other.entry_);
     }
     return *this;
 }
@@ -167,11 +171,11 @@ LayoutDataStore::RetireScope::~RetireScope() { reset(); }
 
 void LayoutDataStore::RetireScope::reset() {
     if (!entry_) return;
-    if (entry_->store) std::erase(entry_->store->in_flight_retired_, entry_.get());
+    if ((*entry_)->store) std::erase((*entry_)->store->in_flight_retired_, entry_->get());
     entry_.reset();
 }
 
-LayoutDataStore::LayoutDataStore(Score &score) : records_(std::make_unique<Records>()), score_(&score) {}
+LayoutDataStore::LayoutDataStore(Score &score) : records_(loia::make_box<Records>()), score_(&score) {}
 
 LayoutDataStore::~LayoutDataStore() {
     for (auto *entry : in_flight_retired_) entry->store = nullptr;
@@ -720,34 +724,34 @@ void LayoutDataStore::discard_score_output() {
 }
 
 struct ScoreRenderer::ScratchLayouts {
-    std::vector<std::unique_ptr<LayoutDataStore>> stores;
+    std::vector<loia::Box<LayoutDataStore>> stores;
 };
 
 ScoreRenderer::ScoreRenderer() = default;
 ScoreRenderer::~ScoreRenderer() = default;
 
 LayoutDataStore &ScoreRenderer::layout_data_store(Score &score) {
-    if (auto *master = score.master_score(); master && master->layout_boundaries && master->layout_boundaries->store)
-        return master->layout_boundaries->store(score);
+    if (auto *master = score.master_score(); master && master->layout_boundaries && (*master->layout_boundaries)->store)
+        return (*master->layout_boundaries)->store(score);
     if (auto *store = score.layout_data_store()) return *store;
     return create_layout_data_store(score);
 }
 
 LayoutDataStore &ScoreRenderer::create_layout_data_store(Score &score) {
-    if (!scratch_layouts_) scratch_layouts_ = std::make_unique<ScratchLayouts>();
-    auto store = std::make_unique<LayoutDataStore>(score);
+    if (!scratch_layouts_) scratch_layouts_ = loia::make_box<ScratchLayouts>();
+    auto store = loia::make_box<LayoutDataStore>(score);
     auto *result = store.get();
-    scratch_layouts_->stores.push_back(std::move(store));
+    (*scratch_layouts_)->stores.push_back(loia::move(store));
     score.bind_layout_data_store(result);
     return *result;
 }
 
-std::unique_ptr<LayoutDataStore> ScoreRenderer::take_layout_data_store(Score &score) {
-    if (!scratch_layouts_) return nullptr;
-    auto &stores = scratch_layouts_->stores;
+loia::Optional<loia::Box<LayoutDataStore>> ScoreRenderer::take_layout_data_store(Score &score) {
+    if (!scratch_layouts_) return loia::nullopt;
+    auto &stores = (*scratch_layouts_)->stores;
     const auto it = std::ranges::find_if(stores, [&](const auto &store) { return store->score() == &score; });
-    if (it == stores.end()) return nullptr;
-    auto result = std::move(*it);
+    if (it == stores.end()) return loia::nullopt;
+    auto result = loia::move(*it);
     stores.erase(it);
     return result;
 }

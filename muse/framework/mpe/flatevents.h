@@ -9,11 +9,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
-#include <string>
 
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
@@ -160,7 +160,7 @@ struct FreezeProgress {
     std::uint32_t pending = 0;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     // Dump A reads the original articulation data before it leaves the renderer.
-    loia::Optional<loia::FnRef<std::string(const TrackEvents &, const NoteRecord &, const ArticulationMap &)>> dump_note = loia::nullopt;
+    loia::Optional<loia::FnRef<loia::String(const TrackEvents &, const NoteRecord &, const ArticulationMap &)>> dump_note = loia::nullopt;
 #endif
 
     void advance() {
@@ -186,7 +186,7 @@ struct TrackEvents {
     std::uint32_t next_seq = 0;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     //! Test only: FreezeProgress::dump_note's text for notes[i], when set for the whole export
-    loia::Vec<std::string> note_dumps;
+    loia::Vec<loia::String> note_dumps;
 #endif
 
     loia::Span<const ArticulationRecord> note_articulations(const NoteRecord &note) const {

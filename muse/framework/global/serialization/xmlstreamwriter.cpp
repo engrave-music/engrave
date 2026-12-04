@@ -31,7 +31,6 @@
 #include "global/log.h"
 #include "textstream.h"
 
-using namespace std::literals;
 using namespace muse;
 
 namespace {
@@ -44,7 +43,7 @@ size_t utf8_chunk_size(loia::StrView text) {
 } // namespace
 
 struct XmlStreamWriter::Impl {
-    loia::Vec<std::string> stack;
+    loia::Vec<loia::String> stack;
     TextStream stream;
     bool indent = true;
 
@@ -79,24 +78,24 @@ void XmlStreamWriter::start_document() { impl_->stream << "<?xml version=\"1.0\"
 
 void XmlStreamWriter::write_doctype(const String &type) { impl_->stream << "<!DOCTYPE " << type << '>' << '\n'; }
 
-std::string XmlStreamWriter::escape_code_point(const char32_t c) {
+loia::String XmlStreamWriter::escape_code_point(const char32_t c) {
     switch (c) {
-        case U'<': return "&lt;"s;
-        case U'>': return "&gt;"s;
-        case U'&': return "&amp;"s;
-        case U'\"': return "&quot;"s;
+        case U'<': return loia::String("&lt;");
+        case U'>': return loia::String("&gt;");
+        case U'&': return loia::String("&amp;");
+        case U'\"': return loia::String("&quot;");
         default:
             // ignore invalid characters in xml 1.0
             if ((c < 0x20 && c != 0x09 && c != 0x0A && c != 0x0D)) {
-                return std::string();
+                return loia::String();
             }
             char bytes[4];
             const auto count = loia::utf8::encode(loia::utf8::is_scalar(c) ? c : U'\uFFFD', bytes);
-            return std::string(bytes, count);
+            return loia::String(bytes, count);
     }
 }
 
-std::string XmlStreamWriter::escape_string(const loia::StrView str, bool compact) {
+loia::String XmlStreamWriter::escape_string(const loia::StrView str, bool compact) {
     // XML escaping can expand one input byte to six output bytes. Account for
     // that temporary before constructing it, and poll inside a large value.
     auto *budget = io::active_write_budget;
@@ -105,7 +104,7 @@ std::string XmlStreamWriter::escape_string(const loia::StrView str, bool compact
         const auto amount = str.size() > max / 6 ? max : static_cast<std::uint64_t>(str.size()) * 6;
         if (!budget->charge(amount)) throw io::WriteBudgetStop{};
     }
-    std::string escaped;
+    loia::String escaped;
     size_t next_poll = 0;
     for (size_t pos = 0; pos < str.size();) {
         if (pos >= next_poll) {
@@ -188,14 +187,14 @@ void XmlStreamWriter::start_element(const String &name, const Attributes &attrs)
 void XmlStreamWriter::start_element_raw(const String &name) {
     impl_->put_level();
     impl_->stream << '<' << name << '>' << '\n';
-    impl_->stack.push_back(name.split(' ')[0].to_std_string());
+    impl_->stack.push_back(name.split(' ')[0].to_loia_string());
 }
 
 void XmlStreamWriter::end_element() {
     impl_->put_level();
-    std::string tag = loia::move(impl_->stack.back());
+    loia::String tag = loia::move(impl_->stack.back());
     impl_->stack.pop_back();
-    impl_->stream << "</" << tag << '>' << '\n';
+    impl_->stream << "</" << tag.view() << '>' << '\n';
 }
 
 // <element attr="value" />

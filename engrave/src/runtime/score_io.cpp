@@ -1,7 +1,6 @@
 #include "score_io.h"
 
 #include <stdexcept>
-#include <string>
 
 #include <loia/algo.h>
 #include <loia/fmt.h>
@@ -208,11 +207,11 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
         }
         if (format == "mxl") {
             XmlStreamReader xml(zip.file_data("META-INF/container.xml"));
-            std::string root;
+            loia::String root;
             while (!xml.at_end()) {
                 xml.read_next();
                 if (root.empty() && xml.is_start_element() && xml.name() == "rootfile") {
-                    root = xml.attribute("full-path").to_std_string();
+                    root = xml.attribute("full-path").to_loia_string();
                 }
             }
             if (xml.error() != XmlStreamReader::NO_ERROR) return invalid_input("Malformed MXL container.xml");

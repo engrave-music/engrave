@@ -24,8 +24,10 @@
 
 #include <algorithm>
 #include <iterator>
-#include <utility> // std::pair
+#include <memory>
 #include <vector>
+
+#include <loia/optional.h>
 
 #include "global/log.h"
 #include "global/realfn.h"
@@ -252,21 +254,27 @@ std::vector<RepeatSegmentInfo> RepeatList::segment_info_list() const {
 ///   Make this repeat list flat (don't expand repeats)
 //---------------------------------------------------------
 
-void RepeatList::flatten() {
-    muse::delete_all(*this);
+void RepeatList::clear_segments() {
+    for (RepeatSegment *s : *this) {
+        (void) loia::Box<RepeatSegment>::from_raw(s);
+    }
     clear();
+}
+
+void RepeatList::flatten() {
+    clear_segments();
 
     Measure *m = score_->first_measure();
     if (!m) {
         return;
     }
 
-    RepeatSegment *s = new RepeatSegment(1);
+    auto s = loia::make_box<RepeatSegment>(1);
     do {
         s->add_measure(m);
         m = m->next_measure();
     } while (m);
-    push_back(s);
+    push_back(loia::move(s).into_raw());
 
     expanded_ = false;
 }
@@ -287,7 +295,7 @@ struct RepeatListElement {
     EngravingItem const *const element;
     Measure const *const measure; // convenience, should be measure containing element
 private:
-    int repeat_count;
+    mutable int repeat_count;
 
 public:
     RepeatListElement(RepeatListElementType type, EngravingItem const *const el, Measure const *const m)
@@ -299,12 +307,12 @@ public:
 
     int get_repeat_count() const { return repeat_count; }
 
-    void add_to_repeat_count(int add) { repeat_count += add; }
+    void add_to_repeat_count(int add) const { repeat_count += add; }
 };
 
 RepeatList::RepeatList(Score *s) : score_(s) {}
 
-RepeatList::~RepeatList() { muse::delete_all(*this); }
+RepeatList::~RepeatList() { clear_segments(); }
 
 ///---------------------------------------------------------
 /// \brief Collects all RepeatListElementType elements in the score
@@ -321,8 +329,7 @@ void RepeatList::collect_repeat_list_elements() {
     // First measure of a section/score is always used as a reference REPEAT_START point
     // even if it doesn't have a start repeat
     start_from_repeat_measure =
-        section_rl_elements.emplace_back(std::make_unique<RepeatListElement>(RepeatListElementType::REPEAT_START, mb, to_measure(mb)))
-            .get();
+        section_rl_elements.emplace_back(loia::make_box<RepeatListElement>(RepeatListElementType::REPEAT_START, mb, to_measure(mb))).get();
     // Also trace down the final actual measure of this section (in case a frame follows)
     MeasureBase *section_end_measure_base = nullptr;
     // Used to track voltas; overlappings and real endings
@@ -412,16 +419,16 @@ void RepeatList::collect_repeat_list_elements() {
                     //if (volta->endMeasure()->tick() < m->tick()) {
                     // The previous volta was supposed to end before us (open volta case) -> insert the end
                     section_rl_elements.push_back(
-                        std::make_unique<RepeatListElement>(RepeatListElementType::VOLTA_END, volta, m->prev_measure()));
+                        loia::make_box<RepeatListElement>(RepeatListElementType::VOLTA_END, volta, m->prev_measure()));
                     //volta = nullptr; // No need, replaced immediately further down
                     //      }
                     //else { // Overlapping voltas; this should not happen as preProcessedVoltas should've dealt with this already }
                 }
                 // Now insert the start of the current volta
                 volta = pre_processed_voltas[next_volta_idx].get();
-                auto entry = std::make_unique<RepeatListElement>(RepeatListElementType::VOLTA_START, volta, m);
+                auto entry = loia::make_box<RepeatListElement>(RepeatListElementType::VOLTA_START, volta, m);
                 entry->owned_volta = std::move(pre_processed_voltas[next_volta_idx]);
-                section_rl_elements.push_back(std::move(entry));
+                section_rl_elements.push_back(loia::move(entry));
                 // Look for start of next volta
                 ++next_volta_idx;
             }
@@ -434,13 +441,13 @@ void RepeatList::collect_repeat_list_elements() {
                         // Warning: This might "break" a volta prematurely if its explicit notated end is later than this point
                         //          Consider splitting the volta or ignoring this repeat all together
                         section_rl_elements.push_back(
-                            std::make_unique<RepeatListElement>(RepeatListElementType::VOLTA_END, volta, m->prev_measure()));
+                            loia::make_box<RepeatListElement>(RepeatListElementType::VOLTA_END, volta, m->prev_measure()));
                         volta = nullptr;
                     }
                     //else { // Volta and Start Repeat coincide on the same measure, see test::repeat56.mscx }
                 }
                 start_from_repeat_measure =
-                    section_rl_elements.emplace_back(std::make_unique<RepeatListElement>(RepeatListElementType::REPEAT_START, m, m)).get();
+                    section_rl_elements.emplace_back(loia::make_box<RepeatListElement>(RepeatListElementType::REPEAT_START, m, m)).get();
             }
             // Jumps and Markers
             for (EngravingItem *e : m->el()) {
@@ -449,7 +456,7 @@ void RepeatList::collect_repeat_list_elements() {
                 }
 
                 if (e->is_jump()) {
-                    section_rl_elements.push_back(std::make_unique<RepeatListElement>(RepeatListElementType::JUMP, e, m));
+                    section_rl_elements.push_back(loia::make_box<RepeatListElement>(RepeatListElementType::JUMP, e, m));
                     if (volta != nullptr) {
                         if ((volta->end_measure()->tick() < m->tick()) ||
                             ((volta->end_measure()->tick() == m->tick()) &&
@@ -459,7 +466,7 @@ void RepeatList::collect_repeat_list_elements() {
                             if (!m->repeat_end()) {
                                 // But only do so if this measure doesn't also have an end repeat: see #327681
                                 section_rl_elements.push_back(
-                                    std::make_unique<RepeatListElement>(RepeatListElementType::VOLTA_END, volta, m));
+                                    loia::make_box<RepeatListElement>(RepeatListElementType::VOLTA_END, volta, m));
                                 volta = nullptr;
                             }
                             //else {
@@ -470,7 +477,7 @@ void RepeatList::collect_repeat_list_elements() {
                         //else { // Volta is spanning past this jump instruction }
                     }
                 } else if (e->is_marker()) {
-                    auto marker_rle = std::make_unique<RepeatListElement>(RepeatListElementType::MARKER, e, m);
+                    auto marker_rle = loia::make_box<RepeatListElement>(RepeatListElementType::MARKER, e, m);
                     // There may be multiple markers in the same measure. Make sure we place right markers before left
                     // At the same time, we should ensure Markers are evaluated before Jumps
                     bool marker_rl_eis_right = to_marker(e)->is_right_marker();
@@ -499,14 +506,14 @@ void RepeatList::collect_repeat_list_elements() {
             }
             // End
             if (m->repeat_end()) {
-                section_rl_elements.push_back(std::make_unique<RepeatListElement>(RepeatListElementType::REPEAT_END, m, m));
+                section_rl_elements.push_back(loia::make_box<RepeatListElement>(RepeatListElementType::REPEAT_END, m, m));
                 if (start_from_repeat_measure != nullptr) {
                     start_from_repeat_measure->add_to_repeat_count(m->repeat_count() - 1);
                 }
                 if (volta != nullptr) {
                     //if (volta->endMeasure()->tick() < m->tick()) {
                     // The previous volta was supposed to end before us (open volta case) -> insert the end
-                    section_rl_elements.push_back(std::make_unique<RepeatListElement>(RepeatListElementType::VOLTA_END, volta, m));
+                    section_rl_elements.push_back(loia::make_box<RepeatListElement>(RepeatListElementType::VOLTA_END, volta, m));
                     volta = nullptr;
                     //} else {
                     //    // Volta is spanning over this end repeat, consider splitting the volta
@@ -518,7 +525,7 @@ void RepeatList::collect_repeat_list_elements() {
             if ((volta != nullptr) && (volta->end_measure()->tick() == m->tick()) &&
                 (volta->get_property(Pid::END_HOOK_TYPE).value<HookType>() != HookType::NONE)) {
                 // end of closed volta
-                section_rl_elements.push_back(std::make_unique<RepeatListElement>(RepeatListElementType::VOLTA_END, volta, m));
+                section_rl_elements.push_back(loia::make_box<RepeatListElement>(RepeatListElementType::VOLTA_END, volta, m));
                 volta = nullptr;
             }
         }
@@ -529,7 +536,7 @@ void RepeatList::collect_repeat_list_elements() {
                     //if (volta->endMeasure()->tick() < mb->tick()) {
                     // The previous volta was supposed to end before us (open volta case) -> insert the end
                     section_rl_elements.push_back(
-                        std::make_unique<RepeatListElement>(RepeatListElementType::VOLTA_END, volta, to_measure(section_end_measure_base)));
+                        loia::make_box<RepeatListElement>(RepeatListElementType::VOLTA_END, volta, to_measure(section_end_measure_base)));
                     volta = nullptr;
                     //} else {
                     //    // Volta is spanning over this section break, consider splitting the volta
@@ -537,7 +544,7 @@ void RepeatList::collect_repeat_list_elements() {
                     //}
                 }
                 section_rl_elements.push_back(
-                    std::make_unique<RepeatListElement>(RepeatListElementType::SECTION_BREAK, mb, to_measure(section_end_measure_base)));
+                    loia::make_box<RepeatListElement>(RepeatListElementType::SECTION_BREAK, mb, to_measure(section_end_measure_base)));
                 section_end_measure_base = nullptr; // reset to indicate not having found the end for the next section
                 // store section
                 rl_elements_.push_back(std::move(section_rl_elements));
@@ -549,7 +556,7 @@ void RepeatList::collect_repeat_list_elements() {
                 // even if it doesn't have a start repeat
                 start_from_repeat_measure =
                     section_rl_elements
-                        .emplace_back(std::make_unique<RepeatListElement>(RepeatListElementType::REPEAT_START, next_meas, next_meas))
+                        .emplace_back(loia::make_box<RepeatListElement>(RepeatListElementType::REPEAT_START, next_meas, next_meas))
                         .get();
             } else {
                 // no more measures -> done
@@ -565,7 +572,7 @@ void RepeatList::collect_repeat_list_elements() {
 ///         "start" will result in start of current section
 ///         "end" will result in end of current section
 ///
-std::pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator>
+loia::Pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator>
 RepeatList::find_marker(muse::String label, std::vector<RepeatListElementList>::const_iterator reference_section_it,
                         RepeatListElementList::const_iterator reference_repeat_list_element_it) const {
     bool found = false;
@@ -642,7 +649,7 @@ RepeatList::find_marker(muse::String label, std::vector<RepeatListElementList>::
         }
     }
 
-    return std::make_pair(found_section_it, found_repeat_list_element_it);
+    return {found_section_it, found_repeat_list_element_it};
 }
 
 ///
@@ -705,8 +712,7 @@ void RepeatList::perform_jump(std::vector<RepeatListElementList>::const_iterator
 ///
 void RepeatList::unwind() {
 
-    muse::delete_all(*this);
-    clear();
+    clear_segments();
     jumps_taken_.clear();
     rl_elements_.clear();
 
@@ -720,10 +726,10 @@ void RepeatList::unwind() {
     // Therefor they are declared outside of the loop
     int playback_count;
     Volta const *active_volta = nullptr;
-    std::pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> play_until =
-        std::make_pair(rl_elements_.cend(), rl_elements_[0].cend());
-    std::pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> continue_at =
-        std::make_pair(rl_elements_.cend(), rl_elements_[0].cend());
+    loia::Pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> play_until{
+        rl_elements_.cend(), rl_elements_[0].cend()};
+    loia::Pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> continue_at{
+        rl_elements_.cend(), rl_elements_[0].cend()};
     Jump const *active_jump = nullptr;
     bool force_final_repeat = false; // Used during jump processing
     RepeatListElementList::const_iterator repeat_list_element_it;
@@ -740,22 +746,22 @@ void RepeatList::unwind() {
         continue_at.first = rl_elements_.cend();
         force_final_repeat = false;
 
-        auto rs = std::make_unique<RepeatSegment>(playback_count);
+        loia::Optional<loia::Box<RepeatSegment>> rs = loia::make_box<RepeatSegment>(playback_count);
         const auto finish_segment = [&] {
-            if (rs && !rs->is_empty()) {
-                push_back(rs.get());
-                rs.release();
+            if (rs && !(*rs)->is_empty()) {
+                push_back(loia::move(*rs).into_raw());
+                rs.reset();
             } else {
                 rs.reset();
             }
         };
 
-        rs->add_measure((*repeat_list_element_it)->measure);
+        (*rs)->add_measure((*repeat_list_element_it)->measure);
         ++repeat_list_element_it;
 
         while (repeat_list_element_it != section_it->cend()) {
             if (rs) {
-                rs->add_measures((*repeat_list_element_it)->measure);
+                (*rs)->add_measures((*repeat_list_element_it)->measure);
             }
             switch ((*repeat_list_element_it)->repeat_list_element_type) {
                 case RepeatListElementType::SECTION_BREAK: {
@@ -769,7 +775,7 @@ void RepeatList::unwind() {
                                                     (active_volta->first_ending() > playback_count);
                     if (!active_volta->has_ending(playback_count) && !play_after_repeats) {
                         // Should be skipped, remove our measure from rs
-                        rs->pop_measure();
+                        (*rs)->pop_measure();
                         finish_segment();
                         // Skip the volta, but only up to the last repeat structure actually passed:
                         // an open volta's VOLTA_END is deferred to the section end, and skipping that
@@ -798,8 +804,8 @@ void RepeatList::unwind() {
                         // Start next rs on the following measure
                         Measure const *const possible_next_measure = last_skipped_measure->next_measure();
                         if (possible_next_measure) {
-                            rs = std::make_unique<RepeatSegment>(playback_count);
-                            rs->add_measure(possible_next_measure);
+                            rs = loia::make_box<RepeatSegment>(playback_count);
+                            (*rs)->add_measure(possible_next_measure);
                         }
                     }
                     // else { take the volta, it's already set as activeVolta, so just continue }
@@ -808,18 +814,18 @@ void RepeatList::unwind() {
                     active_volta = nullptr;
                 } break;
                 case RepeatListElementType::REPEAT_START: {
-                    if (rs == nullptr) { // Sent here by an end-repeat
-                        rs = std::make_unique<RepeatSegment>(playback_count);
-                        rs->add_measure((*repeat_list_element_it)->measure);
+                    if (!rs) { // Sent here by an end-repeat
+                        rs = loia::make_box<RepeatSegment>(playback_count);
+                        (*rs)->add_measure((*repeat_list_element_it)->measure);
                     } else {
                         int desired_playback_count = (force_final_repeat) ? (*repeat_list_element_it)->get_repeat_count() : 1;
-                        if (rs->playback_count != desired_playback_count) {
+                        if ((*rs)->playback_count != desired_playback_count) {
                             // Restart a segment as we have a new playbackCount reference
-                            rs->pop_measure();
+                            (*rs)->pop_measure();
                             finish_segment();
                             playback_count = desired_playback_count;
-                            rs = std::make_unique<RepeatSegment>(playback_count);
-                            rs->add_measure((*repeat_list_element_it)->measure);
+                            rs = loia::make_box<RepeatSegment>(playback_count);
+                            (*rs)->add_measure((*repeat_list_element_it)->measure);
                         }
                         start_repeat_reference = repeat_list_element_it->get();
                     }
@@ -860,7 +866,7 @@ void RepeatList::unwind() {
                             // Processing it now
                             jumps_taken_.insert(jump_occurrence);
                             // Find the jump targets
-                            std::pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> jump_to =
+                            loia::Pair<std::vector<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator> jump_to =
                                 find_marker(jump_occurrence.first->jump_to(), section_it, repeat_list_element_it);
                             play_until = find_marker(jump_occurrence.first->play_until(), section_it, repeat_list_element_it);
                             continue_at = find_marker(jump_occurrence.first->continue_at(), section_it, repeat_list_element_it);
@@ -935,8 +941,8 @@ void RepeatList::unwind() {
                                 }
 
                                 // We've arrived at the target marker
-                                rs = std::make_unique<RepeatSegment>(playback_count);
-                                rs->add_measure((*repeat_list_element_it)->measure);
+                                rs = loia::make_box<RepeatSegment>(playback_count);
+                                (*rs)->add_measure((*repeat_list_element_it)->measure);
                             } // End of jump execution
                         }
                     }
@@ -963,8 +969,8 @@ void RepeatList::unwind() {
                             }
 
                             // We've arrived at the target marker
-                            rs = std::make_unique<RepeatSegment>(playback_count);
-                            rs->add_measure((*repeat_list_element_it)->measure);
+                            rs = loia::make_box<RepeatSegment>(playback_count);
+                            (*rs)->add_measure((*repeat_list_element_it)->measure);
 
                             continue_at.first = rl_elements_.cend(); // Clear this reference - processed
                         } else { // Nowhere to go to, break out of this section loop and onto the next section

@@ -22,7 +22,9 @@
 
 #pragma once
 
+#include <loia/array.h>
 #include <loia/optional.h>
+#include <loia/utility.h>
 
 #include "beambase.h"
 #include "engravingitem.h"
@@ -95,7 +97,7 @@ public:
 
     void set_direction(DirectionV d) override;
     std::vector<ChordRest *> source_elements() const;
-    std::pair<int, int> source_staff_move_bounds() const;
+    loia::Pair<int, int> source_staff_move_bounds() const;
     static bool can_continue_across_measure(const ChordRest *prev, const ChordRest *next);
 
     void calc_beam_breaks(const ChordRest *chord, const ChordRest *prev_chord, int level, bool &is_broken32, bool &is_broken64) const;
@@ -209,7 +211,7 @@ private:
     Beam(Score *parent);
     Beam(const Beam &);
 
-    static constexpr std::array max_slopes = {0, 1, 2, 3, 4, 5, 6, 7};
+    static constexpr loia::Array max_slopes = {0, 1, 2, 3, 4, 5, 6, 7};
 
     void add_chord_rest(ChordRest *a);
     void remove_chord_rest(ChordRest *a);

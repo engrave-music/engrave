@@ -272,7 +272,7 @@ ReverbProcessor::~ReverbProcessor() {
 
 AudioFxType ReverbProcessor::type() const { return AudioFxType::MUSE_FX; }
 
-std::string ReverbProcessor::name() const { return "Muse/Reverb"; }
+loia::String ReverbProcessor::name() const { return "Muse/Reverb"; }
 
 const AudioFxParams &ReverbProcessor::params() const { return params_; }
 
@@ -774,8 +774,7 @@ void ReverbProcessor::process_lines(float **signal_ptr, int32_t num_samples) {
 
 void ReverbProcessor::Processor::allocate_parameters(int num) { param.resize(num); }
 
-void ReverbProcessor::Processor::setup_parameter(int index, const std::string &name, loia::Pair<float, float> value_range,
-                                                 float initial_value) {
+void ReverbProcessor::Processor::setup_parameter(int index, loia::StrView name, loia::Pair<float, float> value_range, float initial_value) {
     if (index >= static_cast<int>(param.size())) {
         param.resize(index + 1);
     }

@@ -218,8 +218,8 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
         }
     }
 
-    if (score->score_order_ && score->score_order_->is_valid()) {
-        ScoreOrder order = *score->score_order_;
+    if (score->score_order_ && (*score->score_order_)->is_valid()) {
+        ScoreOrder order = **score->score_order_;
         order.update_instruments(score);
         order.write(xml);
     }

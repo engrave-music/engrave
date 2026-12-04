@@ -7,7 +7,6 @@
 #include <cstdlib>
 #include <exception>
 #include <stdexcept>
-#include <string>
 #include <vector>
 
 #include <loia/atomic.h>
@@ -82,15 +81,6 @@ struct MidiCapture {
     EngineAudioMidiEventHook hook;
     loia::u64 rendered_frames = 0;
 };
-
-std::string to_std_string(loia::StrView text) { return std::string(text.data(), text.size()); }
-
-std::vector<std::string> to_std_string_vec(loia::Span<const loia::String> paths) {
-    std::vector<std::string> result;
-    result.reserve(paths.size());
-    for (const loia::String &path : paths) result.emplace_back(path.data(), path.size());
-    return result;
-}
 
 } // namespace
 
@@ -249,30 +239,30 @@ AudioOutputCodec audio_output_codec_of(EngineAudioFormat format) {
 // Mirrors the desktop mixer title rules in playbackcontroller.cpp:1155-1186
 // (addTrack) and resolveAuxTrackTitle() (:77-89). Translation is not available
 // in the native host, so the English labels are used verbatim.
-std::string track_name(const MasterScore *master, const InstrumentTrackId &id) {
+loia::String track_name(const MasterScore *master, const InstrumentTrackId &id) {
     if (id == playback_metronome_track_id()) {
-        return ::music::k_metronome_track_name;
+        return loia::String(::music::k_metronome_track_name);
     }
 
     const Part *part = master->part_by_id(id.part_id);
     if (!part) {
-        return id.instrument_id.to_std_string();
+        return id.instrument_id.to_loia_string();
     }
 
     if (is_playback_chord_symbols_track(id)) {
-        return std::string(::music::k_chords_track_name_prefix) + part->part_name().to_std_string();
+        return loia::String(::music::k_chords_track_name_prefix) + part->part_name().view();
     }
 
     const Instrument *primary = part->instrument();
     if (primary && primary->id() == id.instrument_id) {
-        return part->part_name().to_std_string();
+        return part->part_name().to_loia_string();
     }
 
     if (const Instrument *instrument = part->instrument_by_id(id.instrument_id)) {
-        return "(" + instrument->track_name().to_std_string() + ")";
+        return "(" + instrument->track_name().to_loia_string() + ")";
     }
 
-    return id.instrument_id.to_std_string();
+    return id.instrument_id.to_loia_string();
 }
 
 // 4.7.6 filled AudioOutputParams. 5.0 splits it: ControlParams carries only
@@ -325,13 +315,12 @@ bool validate_engine_soundfonts(loia::Span<const loia::String> soundfont_paths, 
 
     // Parse every candidate before changing the live repository. The retained
     // files are immutable, so a later repository load reads the same bytes.
-    FlatMap<std::string, std::string> names;
+    FlatMap<loia::String, loia::String> names;
     for (const loia::String &path : soundfont_paths) {
-        const std::string path_std = to_std_string(path);
         const auto parsed = synth::FluidSoundFontParser::parse_sound_font(path);
         if (!parsed) return fail(loia::format("failed to load SoundFont '{}'", path));
-        const auto [it, inserted] = names.emplace(parsed->name, path_std);
-        if (!inserted && it->second != path_std) return fail(loia::format("SoundFonts have the same resource name: {}", parsed->name));
+        const auto [it, inserted] = names.emplace(parsed->name, path);
+        if (!inserted && it->second != path) return fail(loia::format("SoundFonts have the same resource name: {}", parsed->name));
     }
     return true;
 }
@@ -346,9 +335,9 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     // A live render session borrows the repository, its cached fonts and the configuration.
     if (state.render_active.load(loia::MemoryOrder::Acquire)) return fail("cannot change the audio setup while an audio render is active");
     if (setup.audio_threads < 0) return fail(loia::format("audio thread count must not be negative: {}", setup.audio_threads));
-    const std::vector<std::string> soundfont_paths_std = to_std_string_vec(soundfont_paths);
+    const std::vector<loia::String> soundfont_paths_vec(soundfont_paths.begin(), soundfont_paths.end());
     if (state.services_initialized) {
-        if (!state.resources.soundfont_id.empty() && state.resources.soundfont_paths_value == soundfont_paths_std &&
+        if (!state.resources.soundfont_id.empty() && state.resources.soundfont_paths_value == soundfont_paths_vec &&
             state.sample_rate_value == setup.sample_rate) {
             state.audio_threads = setup.audio_threads;
             return true;
@@ -371,7 +360,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
         configuration.set_config(config);
     }
     auto *repository = &state.resources.repository;
-    const auto uris = [](const std::vector<std::string> &paths) {
+    const auto uris = [](const std::vector<loia::String> &paths) {
         loia::Vec<synth::SoundFontUri> result;
         result.reserve(paths.size());
         for (const auto &path : paths) result.push_back(synth::soundfont_uri_from_local_file(path));
@@ -380,7 +369,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     // load_sound_fonts replaces the repository and notifies AudioResources, which
     // clears and rebuilds its resource cache. If loading fails, restore the
     // previous repository before returning without publishing the new selection.
-    repository->load_sound_fonts(uris(soundfont_paths_std));
+    repository->load_sound_fonts(uris(soundfont_paths_vec));
     const auto restore = [&]() {
         if (!state.resources.soundfont_paths_value.empty()) repository->load_sound_fonts(uris(state.resources.soundfont_paths_value));
     };
@@ -392,9 +381,9 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     // process, and the track would be silent.
     const AudioResourceMetaList resources = engine::audio_resource_list(state.resources);
     std::vector<AudioInputParams> inputs;
-    std::string default_id, default_uri;
-    for (loia::usize index = 0; index < soundfont_paths_std.size(); ++index) {
-        const std::string &path = soundfont_paths_std[index];
+    loia::String default_id, default_uri;
+    for (loia::usize index = 0; index < soundfont_paths_vec.size(); ++index) {
+        const loia::String &path = soundfont_paths_vec[index];
         const synth::SoundFontUri uri = synth::soundfont_uri_from_local_file(path);
         const synth::SoundFontsMap &soundfonts = repository->sound_fonts();
         auto it = soundfonts.find(uri);
@@ -425,7 +414,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     }
 
     state.resources.font_inputs = loia::move(inputs);
-    state.resources.soundfont_paths_value = soundfont_paths_std;
+    state.resources.soundfont_paths_value = soundfont_paths_vec;
     state.resources.soundfont_uri = loia::move(default_uri);
     state.resources.soundfont_id = loia::move(default_id);
     state.audio_threads = setup.audio_threads;
@@ -452,11 +441,9 @@ loia::usize engine_audio_worker_threads(const EngineAudio &audio) {
     return pool ? (*pool)->started_threads() : 0;
 }
 
-loia::String engine_soundfont_resource_id(const EngineAudio &audio) {
-    return loia::String(loia::StrView(audio.state().resources.soundfont_id));
-}
+loia::String engine_soundfont_resource_id(const EngineAudio &audio) { return audio.state().resources.soundfont_id; }
 
-loia::String engine_soundfont_uri(const EngineAudio &audio) { return loia::String(loia::StrView(audio.state().resources.soundfont_uri)); }
+loia::String engine_soundfont_uri(const EngineAudio &audio) { return audio.state().resources.soundfont_uri; }
 
 loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(EngineAudio &audio, MasterScore *master,
                                                                            const AudioRenderRequest &request) {
@@ -665,7 +652,7 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     for (const auto &[id, events] : playback.tracks) {
         if (test::PlaybackCapture::synth)
-            *test::PlaybackCapture::synth << "track " << id.part_id.to_uint64() << ' ' << id.instrument_id.to_std_string() << '\n';
+            *test::PlaybackCapture::synth << "track " << id.part_id.to_uint64() << ' ' << id.instrument_id.c_str() << '\n';
         if (test::PlaybackCapture::track) test::PlaybackCapture::track(id.part_id.to_uint64(), id.instrument_id, events);
     }
     if (test::PlaybackCapture::synth) *test::PlaybackCapture::synth << "total_frames " << total_frames << '\n';
@@ -733,7 +720,7 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
         const double send = request.reverb ? request.reverb_send : 0.0;
         params.aux_sends = {AuxSendParams{static_cast<gain_t>(send), true}, AuxSendParams{0.0f, true}};
 
-        const std::string name = track_name(master_score, track_id);
+        const loia::String name = track_name(master_score, track_id);
         loia::Expected<void, loia::String> added;
         try {
             added = session->add_track(name, events, params);

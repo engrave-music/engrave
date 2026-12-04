@@ -23,10 +23,10 @@
 #pragma once
 
 #include <cstddef>
-#include <string>
 #include <vector>
 
 #include <loia/box.h>
+#include <loia/str_view.h>
 
 #include "global/types/string.h"
 #include "types/brush.h"
@@ -60,7 +60,7 @@ struct Painter {
     bool is_active() const;
     bool end_draw();
 
-    void begin_object(const std::string &name);
+    void begin_object(loia::StrView name);
     void end_object();
 
     void set_antialiasing(bool arg);

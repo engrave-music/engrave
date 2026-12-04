@@ -26,6 +26,7 @@
 #include <cstdio>
 
 #include <fluidsynth.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 #include <sfloader/fluid_defsfont.h>
 #include <sfloader/fluid_sfont.h>
@@ -38,7 +39,7 @@ struct SoundFontData {
     std::FILE *file_stream = nullptr;
 };
 
-struct SoundFontCache : FlatMap<std::string, SoundFontData> {
+struct SoundFontCache : FlatMap<loia::String, SoundFontData> {
     // Called only after all synthesizers owned by the engine have gone away.
     // A font still in use stays cached and can be released on a later attempt.
     void clear_unused() {

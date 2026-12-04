@@ -21,6 +21,7 @@
  */
 #include "sharedpart.h"
 
+#include <loia/fmt.h>
 #include <loia/hash_map.h>
 
 #include "rendering/score/layoutdatastore.h"
@@ -29,13 +30,14 @@
 #include "staff.h"
 
 namespace mu::engraving {
-std::string dump(const SharedTrackMap &map) {
-    std::string out = "SharedTrackMap size: " + std::to_string(map.size()) + " {";
+loia::String dump(const SharedTrackMap &map) {
+    loia::String out;
+    loia::format_to(out, "SharedTrackMap size: {} {{", map.size());
     for (auto it = map.begin(); it != map.end(); ++it) {
         if (it != map.begin()) {
             out += ", ";
         }
-        out += std::to_string(it->first) + ": " + std::to_string(it->second);
+        loia::format_to(out, "{}: {}", it->first, it->second);
     }
     out += "}";
     return out;

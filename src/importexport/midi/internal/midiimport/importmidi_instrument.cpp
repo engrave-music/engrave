@@ -22,15 +22,16 @@
 #include "importmidi_instrument.h"
 
 #include <algorithm>
-#include <array>
 #include <cstdint>
 #include <iterator>
-#include <utility>
 #include <vector>
 
+#include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/limits.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/utility.h>
 
 #include "engraving/dom/drumset.h"
 #include "engraving/dom/instrtemplate.h"
@@ -56,7 +57,7 @@ struct GM1ProgramData {
 };
 
 // General MIDI Level 1
-constexpr std::array g_m1_sound_data{
+constexpr loia::Array g_m1_sound_data{
     GM1ProgramData{GM1Program::ACOUSTIC_GRAND_PIANO, "grand-piano"},
     GM1ProgramData{GM1Program::BRIGHT_ACOUSTIC_PIANO, "piano"},
     GM1ProgramData{GM1Program::ELECTRIC_GRAND_PIANO, "electric-piano"},
@@ -467,7 +468,7 @@ static std::vector<const InstrumentTemplate *> find_instruments_for_program(cons
     return suitable_templates;
 }
 
-static std::pair<int, int> find_min_max_pitch(const MTrack &track) {
+static loia::Pair<int, int> find_min_max_pitch(const MTrack &track) {
     int min_pitch = loia::max_value<int>();
     int max_pitch = -1;
 
@@ -477,10 +478,10 @@ static std::pair<int, int> find_min_max_pitch(const MTrack &track) {
             max_pitch = std::max(max_pitch, note.pitch);
         }
     }
-    return std::pair(min_pitch, max_pitch);
+    return loia::Pair{min_pitch, max_pitch};
 }
 
-static int find_max_pitch_diff(const std::pair<int, int> &min_max_pitch, const InstrumentTemplate *templ) {
+static int find_max_pitch_diff(const loia::Pair<int, int> &min_max_pitch, const InstrumentTemplate *templ) {
     int diff = 0;
     if (min_max_pitch.first < templ->min_pitch_p) {
         diff = templ->min_pitch_p - min_max_pitch.first;
@@ -501,7 +502,7 @@ static bool has_common_genre(const std::vector<const InstrumentGenre *> &genres)
     return false;
 }
 
-void sort_instrument_templates(std::vector<const InstrumentTemplate *> &templates, const std::pair<int, int> &min_max_pitch) {
+void sort_instrument_templates(std::vector<const InstrumentTemplate *> &templates, const loia::Pair<int, int> &min_max_pitch) {
     std::stable_sort(templates.begin(), templates.end(),
                      [min_max_pitch](const InstrumentTemplate *templ1, const InstrumentTemplate *templ2) {
                          const int diff1 = find_max_pitch_diff(min_max_pitch, templ1);
@@ -538,7 +539,7 @@ std::vector<const InstrumentTemplate *> find_suitable_instruments(const MTrack &
         return templates;
     }
 
-    const std::pair<int, int> min_max_pitch = find_min_max_pitch(track);
+    const loia::Pair<int, int> min_max_pitch = find_min_max_pitch(track);
     sort_instrument_templates(templates, min_max_pitch);
 
     // add empty instrument to show no-instrument option
@@ -570,8 +571,8 @@ void find_instruments_for_all_tracks(const std::vector<MTrack> &tracks, bool for
 }
 
 void instrument_templates_changed() {
-    const std::vector<std::string> files = midi_import_operations.all_midi_files();
-    for (const std::string &file : files) {
+    const std::vector<loia::String> files = midi_import_operations.all_midi_files();
+    for (const loia::String &file : files) {
         MidiOperations::CurrentMidiFileSetter s(midi_import_operations, file);
         MidiOperations::FileData *data = midi_import_operations.data();
         if (data) {

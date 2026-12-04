@@ -22,6 +22,8 @@
 
 #include "instrument.h"
 
+#include <loia/vec.h>
+
 #include "drumset.h"
 #include "instrtemplate.h"
 #include "log.h"
@@ -54,16 +56,15 @@ bool MidiArticulation::operator==(const MidiArticulation &i) const {
 
 Instrument::Instrument(String id) {
     id_ = id;
-    auto channel = std::make_unique<InstrChannel>();
+    auto channel = loia::make_box<InstrChannel>();
     channel->set_name(String::from_utf8(InstrChannel::default_name));
-    append_channel(std::move(channel));
+    append_channel(loia::move(channel));
 
     min_pitch_a_ = ::mu::engraving::min_pitch;
     max_pitch_a_ = ::mu::engraving::max_pitch;
     min_pitch_p_ = ::mu::engraving::min_pitch;
     max_pitch_p_ = ::mu::engraving::max_pitch;
     use_drumset_ = false;
-    drumset_ = 0;
     single_note_dynamics_ = true;
 }
 
@@ -74,10 +75,10 @@ void Instrument::operator=(const Instrument &i) {
         return;
     }
 
-    std::vector<std::unique_ptr<InstrChannel>> channels;
+    loia::Vec<loia::Box<InstrChannel>> channels;
     channels.reserve(i.channel_.size());
     for (const InstrChannel *channel : i.channel_) {
-        channels.push_back(std::make_unique<InstrChannel>(*channel));
+        channels.push_back(loia::make_box<InstrChannel>(*channel));
     }
     channel_.reserve(channels.size());
 
@@ -99,32 +100,28 @@ void Instrument::operator=(const Instrument &i) {
     trait_ = i.trait_;
     glissando_style_ = i.glissando_style_;
 
-    set_drumset(i.drumset_);
+    set_drumset(i.drumset());
     use_drumset_ = i.use_drumset_;
     clear_channels();
     for (auto &channel : channels) {
-        append_channel(std::move(channel));
+        append_channel(loia::move(channel));
     }
 }
 
-Instrument::~Instrument() {
-    clear_channels();
-    delete drumset_;
-}
+Instrument::~Instrument() { clear_channels(); }
 
-void Instrument::append_channel(std::unique_ptr<InstrChannel> channel) {
-    channel_.push_back(channel.get());
-    channel.release();
-}
+void Instrument::append_channel(loia::Box<InstrChannel> channel) { channel_.push_back(loia::move(channel).into_raw()); }
 
 void Instrument::remove_channel(InstrChannel *channel) {
     if (std::erase(channel_, channel)) {
-        delete channel;
+        (void) loia::Box<InstrChannel>::from_raw(channel);
     }
 }
 
 void Instrument::clear_channels() {
-    muse::delete_all(channel_);
+    for (InstrChannel *channel : channel_) {
+        (void) loia::Box<InstrChannel>::from_raw(channel);
+    }
     channel_.clear();
 }
 
@@ -678,9 +675,9 @@ bool Instrument::operator==(const Instrument &i) const {
 
     equal &= i.use_drumset_ == use_drumset_;
     if (i.drumset_ && drumset_) {
-        equal &= *i.drumset_ == *drumset_;
+        equal &= **i.drumset_ == **drumset_;
     } else {
-        equal &= i.drumset_ == drumset_;
+        equal &= i.drumset_.has_value() == drumset_.has_value();
     }
     equal &= *i.string_data() == *string_data();
 
@@ -753,7 +750,7 @@ String Instrument::group() const {
 void Instrument::set_use_drumset(bool val) {
     use_drumset_ = val;
     if (val && !drumset_) {
-        drumset_ = new Drumset(*sm_drumset);
+        drumset_ = loia::make_box<Drumset>(*sm_drumset);
     }
 }
 
@@ -762,9 +759,11 @@ void Instrument::set_use_drumset(bool val) {
 //---------------------------------------------------------
 
 void Instrument::set_drumset(const Drumset *ds) {
-    auto replacement = ds ? std::make_unique<Drumset>(*ds) : nullptr;
-    delete drumset_;
-    drumset_ = replacement.release();
+    if (ds) {
+        drumset_ = loia::make_box<Drumset>(*ds);
+    } else {
+        drumset_.reset();
+    }
     use_drumset_ = ds != nullptr;
 }
 
@@ -918,14 +917,14 @@ Instrument Instrument::from_template(const InstrumentTemplate *templ) {
     instrument.clear_channels();
 
     for (const InstrChannel &c : templ->channel) {
-        instrument.append_channel(std::make_unique<InstrChannel>(c));
+        instrument.append_channel(loia::make_box<InstrChannel>(c));
     }
 
     if (instrument.channel_.empty()) {
-        auto fallback_channel = std::make_unique<InstrChannel>();
+        auto fallback_channel = loia::make_box<InstrChannel>();
         fallback_channel->set_name(String::from_utf8(InstrChannel::default_name));
         fallback_channel->set_program(instrument.recognize_midi_program());
-        instrument.append_channel(std::move(fallback_channel));
+        instrument.append_channel(loia::move(fallback_channel));
     }
 
     instrument.set_string_data(templ->string_data);

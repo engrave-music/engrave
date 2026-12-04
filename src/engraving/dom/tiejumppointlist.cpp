@@ -45,7 +45,7 @@ using namespace mu::engraving;
 
 TieJumpPoint::TieJumpPoint(Note *note, bool active, int idx, bool following_note)
     : note_(note), active_(active), following_note_(following_note) {
-    id_ = "jumpPoint" + String::from_std_string(std::to_string(idx));
+    id_ = "jumpPoint" + String::number(idx);
     if (active && end_tie()) {
         end_tie()->set_jump_point(this);
     }

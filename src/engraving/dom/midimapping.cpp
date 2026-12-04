@@ -343,14 +343,14 @@ void MasterScore::add_midi_mapping(InstrChannel *channel, Part *part, int midi_p
 
     MidiMapping mm;
     mm.part_ = part;
-    mm.articulation_.reset(new InstrChannel(*channel));
+    mm.articulation_ = loia::make_box<InstrChannel>(*channel);
     mm.link_ = PartChannelSettingsLink(mm.articulation(), channel, /* excerpt */ false);
 
     mm.port_ = midi_port;
     mm.channel_ = midi_channel;
 
     const int mscore_channel = int(midi_mapping_.size());
-    mm.articulation_->set_channel(mscore_channel);
+    (*mm.articulation_)->set_channel(mscore_channel);
     channel->set_channel(mscore_channel);
 
     midi_mapping_.push_back(std::move(mm));

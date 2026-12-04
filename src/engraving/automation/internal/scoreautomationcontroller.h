@@ -25,6 +25,7 @@
 
 #include <loia/btree.h>
 #include <loia/optional.h>
+#include <loia/utility.h>
 #include <loia/variant.h>
 
 #include "engraving/automation/automationdata.h"
@@ -111,7 +112,7 @@ private:
     };
 
     using DynamicPriorities = loia::BTreeMap<AutomationCurveKey, loia::BTreeMap<utick_t, int>>;
-    using MeasureRepeats = std::vector<std::pair<const MeasureRepeat *, int>>;
+    using MeasureRepeats = std::vector<loia::Pair<const MeasureRepeat *, int>>;
 
     struct UpdateContext {
         UpdateRequest request;
@@ -131,7 +132,7 @@ private:
         const AutomationCurve &tempo_for_dynamics() const { return existing_tempo ? *existing_tempo : curves.at(tempo_key); }
 
         AutomationCurve no_repeat_tempo_curve; // repeat-agnostic Tempo curve
-        std::vector<std::pair<utick_t, int>> pending_tempo_resets;
+        std::vector<loia::Pair<utick_t, int>> pending_tempo_resets;
         BeatsPerSecond tempo_multiplier = 1.0;
     };
 
