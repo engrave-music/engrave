@@ -30,10 +30,11 @@
 #include "engraving/dom/staffstate.h"
 #include "engraving/dom/stafftypechange.h"
 #include "engraving/infrastructure/domchildren.h"
-#include "engraving/rendering/score/systemheaderlayout.h"
 #include "engraving/style/styletypes.h"
 #include "engraving/types/typesconv.h"
 #include "global/io/writebudget.h"
+#include "global/serialization/xmlstreamreader.h"
+#include "global/types/translatablestring.h"
 #include "write470diagnostics.h"
 
 namespace engrave::testing {
@@ -297,6 +298,140 @@ void unsupported(loia::Vec<ExportWarning> &warnings, const EngravingObject &item
     unsupported(warnings, identity(item), detail);
 }
 
+bool valid_xml_entity(loia::StrView text, loia::usize amp) noexcept {
+    const auto semi = text.find(';', amp + 1);
+    if (!semi || *semi == amp + 1) return false;
+    const loia::StrView ref = text.substr(amp + 1, *semi - amp - 1);
+    if (ref == "amp" || ref == "lt" || ref == "gt" || ref == "quot" || ref == "apos") return true;
+    if (ref.size() >= 2 && ref[0] == '#') {
+        const bool hex = ref[1] == 'x' || ref[1] == 'X';
+        const loia::usize start = hex ? 2 : 1;
+        if (start == ref.size()) return false;
+        loia::u32 cp = 0;
+        for (loia::usize i = start; i < ref.size(); ++i) {
+            const char c = ref[i];
+            loia::u32 digit = 0;
+            if (c >= '0' && c <= '9')
+                digit = static_cast<loia::u32>(c - '0');
+            else if (hex && c >= 'a' && c <= 'f')
+                digit = static_cast<loia::u32>(10 + (c - 'a'));
+            else if (hex && c >= 'A' && c <= 'F')
+                digit = static_cast<loia::u32>(10 + (c - 'A'));
+            else
+                return false;
+            cp = cp * (hex ? 16u : 10u) + digit;
+            if (cp > 0x10FFFFu) return false;
+        }
+        if (cp == 0 || (cp < 0x20u && cp != 0x09u && cp != 0x0Au && cp != 0x0Du)) return false;
+        if (cp >= 0xD800u && cp <= 0xDFFFu) return false;
+        return true;
+    }
+    return false;
+}
+
+bool is_valid_xml_fragment(loia::StrView fragment) {
+    if (fragment.find("]]>").has_value()) return false;
+    // pugixml accepts bare '&' under parse_default; validate entity syntax explicitly.
+    for (loia::usize i = 0; i < fragment.size(); ++i) {
+        if (fragment[i] == '&' && !valid_xml_entity(fragment, i)) return false;
+    }
+    loia::String wrapped;
+    wrapped.reserve(fragment.size() + 7);
+    wrapped.append("<n>");
+    wrapped.append(fragment);
+    wrapped.append("</n>");
+    muse::XmlStreamReader reader(wrapped.view());
+    if (reader.is_error()) return false;
+    if (reader.read_next() != muse::XmlStreamReader::START_ELEMENT || reader.name() != "n") return false;
+    int depth = 1;
+    while (depth > 0) {
+        poll();
+        const auto tok = reader.read_next();
+        if (reader.is_error()) return false;
+        switch (tok) {
+            case muse::XmlStreamReader::START_ELEMENT: ++depth; break;
+            case muse::XmlStreamReader::END_ELEMENT: --depth; break;
+            case muse::XmlStreamReader::CHARACTERS:
+            case muse::XmlStreamReader::COMMENT: break;
+            default: return false;
+        }
+    }
+    return reader.read_next() == muse::XmlStreamReader::END_DOCUMENT && !reader.is_error();
+}
+
+String &resolve_instrument_name_tokens(String &str, const String &name, const String &transposition, const String &number) {
+    static const String name_value = "$name";
+    static const String transp = "$transposition";
+    static const String number_value = "$number";
+
+    str.replace(name_value, name);
+    str.replace(transp, transposition);
+
+    if (!number.empty()) {
+        str.replace(number_value, number);
+    } else if (str.contains(" $number")) {
+        str.remove(" $number");
+    } else if (str.contains("$number ")) {
+        str.remove("$number ");
+    } else if (str.contains("$number")) {
+        str.remove("$number");
+    }
+
+    return str;
+}
+
+String formatted_instrument_name_470(const Instrument &instrument, const MStyle &style, bool long_names) {
+    const auto &label = instrument.instrument_label();
+    const bool trailing_dot = style.style_b(Sid::INSTRUMENT_NUMERALS_TRAILING_DOT_SINGLE);
+    if (label.use_custom_name()) {
+        return long_names ? label.custom_name_long() : label.custom_name_short();
+    }
+
+    const String instr_name = long_names ? instrument.long_name() : instrument.short_name();
+
+    bool show_transpo = long_names ? label.show_transposition_long() : label.show_transposition_short();
+    show_transpo &=
+        style.style_b(long_names ? Sid::INSTRUMENT_NAMES_SHOW_TRANSPOSITION_LONG : Sid::INSTRUMENT_NAMES_SHOW_TRANSPOSITION_SHORT);
+    const String transposition = show_transpo ? instrument.transposition() : String();
+
+    const bool show_number = long_names ? label.show_number_long() : label.show_number_short();
+    String number = instrument.number() > 0 && show_number ? String::number(instrument.number()) : String();
+
+    const InstrumentNamesFormat name_format =
+        style.style_v(long_names ? Sid::INSTRUMENT_NAMES_FORMAT_LONG : Sid::INSTRUMENT_NAMES_FORMAT_SHORT).value<InstrumentNamesFormat>();
+
+    const bool add_trailing_dot = trailing_dot && (transposition.empty() || name_format == InstrumentNamesFormat::NAME_IN_TRANSP_NUM ||
+                                                   name_format == InstrumentNamesFormat::TRANSP_NAME_NUM);
+    if (add_trailing_dot) {
+        number += '.';
+    }
+
+    if (transposition.empty()) {
+        String result = instr_name;
+        if (!number.empty()) {
+            result += " " + number;
+        }
+        return result;
+    }
+
+    const String in = muse::TranslatableString("notation", "in").translated().to_xml_escaped();
+
+    switch (name_format) {
+        case InstrumentNamesFormat::NAME_IN_TRANSP_NUM:
+            return instr_name + " " + in + " " + transposition + (number.empty() ? String() : " " + number);
+        case InstrumentNamesFormat::NAME_NUM_IN_TRANSP:
+            return instr_name + (number.empty() ? String() : " " + number) + " " + in + " " + transposition;
+        case InstrumentNamesFormat::TRANSP_NAME_NUM: return transposition + " " + instr_name + (number.empty() ? String() : " " + number);
+        default: {
+            // Style custom format strings are stored as plain text; escape literals before substituting XML-escaped label tokens.
+            String result =
+                style.style_st(long_names ? Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_LONG : Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_SHORT)
+                    .to_xml_escaped();
+            return resolve_instrument_name_tokens(result, instr_name, transposition, number);
+        }
+    }
+}
+
 struct LegacyNote {
     const Note *note;
     int pitch, string, line;
@@ -392,8 +527,27 @@ struct ScorePlanner {
                         conflict();
                 }
             }
-            if (kept.is_valid() && carrier && carrier->legacy_eid.is_valid() && carrier->legacy_eid != kept)
-                plan.parenthesis_aliases.emplace(carrier->legacy_eid, kept);
+            if (kept.is_valid() && carrier && carrier->legacy_eid.is_valid() && carrier->legacy_eid != kept) {
+                const EID from = carrier->legacy_eid;
+                if (plan.parenthesis_aliases.find(from) == plan.parenthesis_aliases.end()) {
+                    EID target = kept;
+                    const loia::usize limit = plan.parenthesis_aliases.size();
+                    loia::usize steps = 0;
+                    bool cycles = false;
+                    while (steps <= limit) {
+                        poll();
+                        if (target == from) {
+                            cycles = true;
+                            break;
+                        }
+                        const auto it = plan.parenthesis_aliases.find(target);
+                        if (it == plan.parenthesis_aliases.end() || it->second == target) break;
+                        target = it->second;
+                        ++steps;
+                    }
+                    if (!cycles && target != from && steps <= limit) plan.parenthesis_aliases.emplace(from, target);
+                }
+            }
         }
         group.source_ordinals.push_back(ordinal);
     }
@@ -483,7 +637,12 @@ struct ScorePlanner {
         auto add = [&](bool long_name, int pos, muse::String value) {
             if (value.empty()) return;
             value.replace("\n", "<br/>");
-            out.push_back({long_name, pos, value.to_loia_string()});
+            auto xml_text = value.to_loia_string();
+            if (!is_valid_xml_fragment(xml_text.view())) {
+                reject(owner, "invalid instrument label XML");
+                return;
+            }
+            out.push_back({long_name, pos, loia::move(xml_text)});
         };
         for (bool long_name : {true, false}) {
             const auto visible = [&](InstrumentLabelVisibility v) {
@@ -494,8 +653,7 @@ struct ScorePlanner {
             };
             auto primary =
                 staves.empty() ? InstrumentLabelVisibility::AUTO : staves.front()->staff_type(tick)->instrument_label_visibility();
-            if (visible(primary))
-                add(long_name, 0, rendering::score::SystemHeaderLayout::formatted_instrument_name(instrument, style, use_long(primary)));
+            if (visible(primary)) add(long_name, 0, formatted_instrument_name_470(instrument, style, use_long(primary)));
             for (loia::usize i = 0; i < staves.size(); ++i) {
                 poll();
                 const auto *type = staves[i]->staff_type(tick);

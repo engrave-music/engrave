@@ -198,8 +198,11 @@ style key without assigning its 4.70 disposition fails compilation. Settings
 for dropped group brackets, stave sharing, and projected instrument-name
 formatting are omitted. Feature-gated 5.00-only settings are omitted when
 neutral or when the affected notation is absent: the 24 `jianpu*` styles are
-inactive in a score or excerpt without a Jianpu staff, and unspecified slur and
-tie masking uses the 4.70 default. An authored active 5.00-only setting without
+inactive in a score or excerpt without a Jianpu staff, unspecified slur and
+tie masking uses the 4.70 default, and `dashBarWidth` is neutral whenever it
+equals `barWidth` (so 4.70-origin scores with a custom `barWidth` round-trip
+cleanly, while 5.00 scores with dashed barlines and `dashBarWidth != barWidth`
+are refused). An authored active 5.00-only setting without
 a legacy representation refuses export in `validate_style_470` and names the
 owning score or excerpt. Omitted keys are simply not written, leaving no blank
 lines in the emitted `<Style>` block.

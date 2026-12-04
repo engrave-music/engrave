@@ -294,8 +294,10 @@ EID resolve_parenthesis_alias(EID eid, const Score *target_score, const Score *o
     if (!ctx.is_470() || !ctx.plan_470 || !eid.is_valid()) return eid;
     auto lookup = [&](const Score *score) {
         if (const auto *sp = score_plan_470(score, ctx)) {
-            for (auto it = sp->parenthesis_aliases.find(eid); it != sp->parenthesis_aliases.end() && it->second != eid;
-                 it = sp->parenthesis_aliases.find(eid)) {
+            const loia::usize limit = sp->parenthesis_aliases.size();
+            for (loia::usize steps = 0; steps < limit; ++steps) {
+                const auto it = sp->parenthesis_aliases.find(eid);
+                if (it == sp->parenthesis_aliases.end() || it->second == eid) break;
                 eid = it->second;
             }
         }
@@ -1500,11 +1502,15 @@ void TWrite::write_properties(const ChordRest *item, XmlWriter &xml, WriteContex
     }
 
     if (!item->is_grace()) {
-        Fraction t(item->global_ticks());
-        if (item->staff()) {
-            t /= item->staff()->time_stretch(ctx.cur_tick());
+        if (ctx.is_470() && item->is_measure_repeat() && item->measure()) {
+            ctx.inc_cur_tick(item->measure()->ticks());
+        } else {
+            Fraction t(item->global_ticks());
+            if (item->staff()) {
+                t /= item->staff()->time_stretch(ctx.cur_tick());
+            }
+            ctx.inc_cur_tick(t);
         }
-        ctx.inc_cur_tick(t);
     }
 }
 
