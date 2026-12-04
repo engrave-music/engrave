@@ -21,15 +21,16 @@
  */
 #include "mscloader.h"
 
-#include <memory>
-
+#include <loia/arc.h>
 #include <loia/path.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "../dom/excerpt.h"
 #include "../dom/imageStore.h"
 #include "../dom/masterscore.h"
+#include "../dom/ownedptr.h"
 #include "../engravingerrors.h"
 #include "../style/defaultstyle.h"
 #include "../types/constants.h"
@@ -153,7 +154,7 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
             part_score->set_style(DefaultStyle::resolve_style_defaults(defaults_version));
             part_score->style().set_default_style_version(defaults_version);
 
-            auto ex = std::make_unique<Excerpt>(master_score);
+            auto ex = make_owned<Excerpt>(master_score);
             ex->set_excerpt_score(part_score);
             ex->set_file_name(excerpt_file_name);
 
@@ -205,9 +206,9 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
         loia::Vec<loia::u8> ba = msc_reader.read_automation_json_file();
         if (msc_reader.has_error())
             return make_error(Err::FILE_CRITICALLY_CORRUPTED, loia::String("cannot read native ZIP automation data"));
-        AutomationDataPtr automation_data = std::make_shared<AutomationData>();
+        auto automation_data = loia::make_arc<AutomationData>();
         AutomationRW::read(*automation_data, ba);
-        master_score->set_automation_data(automation_data);
+        master_score->set_automation_data(loia::move(automation_data));
     }
 
     return ret;

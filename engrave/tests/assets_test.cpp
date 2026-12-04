@@ -141,7 +141,8 @@ int main(int argc, char **argv) {
             {
                 const auto table = context.fonts_database().active_table();
                 const auto *record = music::find_record(*table, borrowed.key);
-                expect(record && borrowed.data.data() == record->bytes->data(), "Runtime font lookup copied resource bytes");
+                expect(record && record->bytes && borrowed.data.data() == (*record->bytes)->data(),
+                       "Runtime font lookup copied resource bytes");
             }
             loia::Vec<loia::Box<muse::draw::FontFaceFT>> faces;
             for (int size = 10; size < 20; ++size) {

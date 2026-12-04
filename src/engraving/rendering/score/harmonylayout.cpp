@@ -28,6 +28,7 @@
 #include "dom/fret.h"
 #include "dom/harmony.h"
 #include "dom/harmonydisplay.h"
+#include "dom/ownedptr.h"
 #include "dom/staff.h"
 #include "draw/fontmetrics.h"
 #include "engraving/dom/dummyparent.h"
@@ -83,7 +84,7 @@ PointF HarmonyLayout::calculate_bounding_rect(const Harmony *item, Harmony::Layo
     double new_pos_x = 0.0;
     double new_pos_y = 0.0;
 
-    if (item->ldata()->render_item_list().empty()) {
+    if (ldata->render_item_list.empty()) {
         TextLayout::layout_base_text_base1(item, ldata);
 
         if (align_to_fret_diagram) {
@@ -92,14 +93,14 @@ PointF HarmonyLayout::calculate_bounding_rect(const Harmony *item, Harmony::Layo
             new_pos_y = ypos - ((item->align() == AlignV::BOTTOM) ? -ldata->bbox().height() : 0.0);
         }
     } else {
-        layout_modifier_parentheses(item, ctx);
+        layout_modifier_parentheses(item, ldata, ctx);
         RectF bb;
         RectF h_align_box;
-        for (HarmonyRenderItem *render_item : item->ldata()->render_item_list()) {
-            RectF ts_bbox = render_item->tight_bounding_rect().translated(render_item->x(), render_item->y());
+        for (const HarmonyRenderItem &render_item : ldata->render_item_list) {
+            RectF ts_bbox = render_item.tight_bounding_rect().translated(render_item.x(), render_item.y());
             bb.unite(ts_bbox);
 
-            if (render_item->align()) {
+            if (render_item.align()) {
                 h_align_box.unite(ts_bbox);
             }
         }
@@ -137,8 +138,8 @@ PointF HarmonyLayout::calculate_bounding_rect(const Harmony *item, Harmony::Layo
             new_pos_y = ypos;
         }
 
-        for (HarmonyRenderItem *render_item : item->ldata()->render_item_list()) {
-            render_item->set_offset(PointF(xx, yy));
+        for (HarmonyRenderItem &render_item : ldata->render_item_list) {
+            render_item.set_offset(PointF(xx, yy));
         }
 
         ldata->polychord_divider_offset = yy;
@@ -178,9 +179,9 @@ PointF HarmonyLayout::calculate_bounding_rect(const Harmony *item, Harmony::Layo
     return new_pos;
 }
 
-void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, const LayoutContext &ctx) {
+void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx) {
     const double spatium = item->spatium();
-    const loia::Vec<HarmonyRenderItem *> &item_list = item->ldata()->render_item_list();
+    loia::Vec<HarmonyRenderItem> &item_list = ldata->render_item_list.mut_value();
     const double smufl_parens = ctx.conf().style_b(Sid::HARMONY_PAREN_USE_SMUFL_SYM);
     // Layout parentheses
     loia::Vec<ChordSymbolParen *> opening_paren_stack;
@@ -189,8 +190,8 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, const Layou
     double root_ref_height = 0.0;
     double root_cap_height = 0.0;
     double paren_extension = 0.1 * spatium * (item->size() / 10.0);
-    for (HarmonyRenderItem *render_item : item_list) {
-        if (ChordSymbolParen *cur_paren = dynamic_cast<ChordSymbolParen *>(render_item)) {
+    for (HarmonyRenderItem &render_item : item_list) {
+        if (ChordSymbolParen *cur_paren = render_item.as_paren()) {
             if (cur_paren->paren_item->direction() == DirectionH::LEFT) {
                 // Opening paren
                 opening_paren_stack.push_back(cur_paren);
@@ -227,8 +228,8 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, const Layou
                     cur_paren->sety(start_y + height);
                     opening_paren->sety(start_y + height);
 
-                    ParenthesisLayout::create_smufl_shape(opening_paren->paren_item, opening_paren->paren_item->mutldata());
-                    ParenthesisLayout::create_smufl_shape(cur_paren->paren_item, cur_paren->paren_item->mutldata());
+                    ParenthesisLayout::create_smufl_shape(opening_paren->paren_item.get(), opening_paren->paren_item->mutldata());
+                    ParenthesisLayout::create_smufl_shape(cur_paren->paren_item.get(), cur_paren->paren_item->mutldata());
                 } else {
                     const double scale = (height - 2 * paren_extension) / root_cap_height;
                     const double mag = opening_paren->paren_item->ldata()->mag();
@@ -251,8 +252,8 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, const Layou
                     cur_paren->paren_item->mutldata()->end_point_thickness.set_value(end_point_thickness);
                     cur_paren->paren_item->mutldata()->shoulder_width = shoulder;
 
-                    ParenthesisLayout::create_path_and_shape(opening_paren->paren_item, opening_paren->paren_item->mutldata());
-                    ParenthesisLayout::create_path_and_shape(cur_paren->paren_item, cur_paren->paren_item->mutldata());
+                    ParenthesisLayout::create_path_and_shape(opening_paren->paren_item.get(), opening_paren->paren_item->mutldata());
+                    ParenthesisLayout::create_path_and_shape(cur_paren->paren_item.get(), cur_paren->paren_item->mutldata());
                 }
 
                 double closing_pos = opening_paren->closing_paren_pos;
@@ -268,7 +269,7 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, const Layou
                     outer_paren->closing_paren_pos = std::max(opening_paren->closing_paren_pos, outer_paren->closing_paren_pos);
                 }
             }
-        } else if (TextSegment *text_seg = dynamic_cast<TextSegment *>(render_item)) {
+        } else if (TextSegment *text_seg = render_item.as_text()) {
             // Set top paren height
             last_text_seg_height = text_seg->height();
             last_text_seg_top = text_seg->tight_bounding_rect().translated(text_seg->pos()).y();
@@ -293,18 +294,18 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, const Layou
         }
     }
 
-    auto compute_padding = [](HarmonyRenderItem *item1, HarmonyRenderItem *item2) {
-        bool item1_paren = item1->type() == HarmonyRenderItemType::PAREN;
-        bool item2_paren = item2->type() == HarmonyRenderItemType::PAREN;
+    auto compute_padding = [](const HarmonyRenderItem &item1, const HarmonyRenderItem &item2) {
+        bool item1_paren = item1.type() == HarmonyRenderItemType::PAREN;
+        bool item2_paren = item2.type() == HarmonyRenderItemType::PAREN;
 
         double padding = 0.0;
         if (item1_paren && item2_paren) {
-            padding = std::min(item1->right_padding(), item2->left_padding());
+            padding = std::min(item1.right_padding(), item2.left_padding());
         } else {
-            padding = std::max(item1->right_padding(), item2->left_padding());
+            padding = std::max(item1.right_padding(), item2.left_padding());
         }
 
-        double scaling = (item1->height() + item2->height()) / 2;
+        double scaling = (item1.height() + item2.height()) / 2;
         padding *= scaling;
 
         return padding;
@@ -317,10 +318,10 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, const Layou
     bool prev_paren = false;
 
     for (size_t i = 0; i < item_list.size(); i++) {
-        HarmonyRenderItem *render_item = item_list[i];
+        HarmonyRenderItem &render_item = item_list[i];
         double padding = i != 0 ? compute_padding(item_list[i - 1], render_item) : 0.0;
 
-        if (ChordSymbolParen *paren = dynamic_cast<ChordSymbolParen *>(render_item)) {
+        if (ChordSymbolParen *paren = render_item.as_paren()) {
             if (paren->paren_item->direction() == DirectionH::LEFT) {
                 double height_to_ref_ratio = std::max(paren->height(), root_ref_height) / root_ref_height;
                 bool scale_paren_width = !smufl_parens && !prev_paren && !muse::real_is_equal(height_to_ref_ratio, 1.0);
@@ -337,7 +338,7 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, const Layou
                 additional_space += paren->paren_item->width() + padding;
             }
             prev_paren = true;
-        } else if (TextSegment *ts = dynamic_cast<TextSegment *>(render_item)) {
+        } else if (TextSegment *ts = render_item.as_text()) {
             additional_space += padding;
             ts->movex(additional_space);
             prev_paren = false;
@@ -389,28 +390,32 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
     ldata->polychord_divider_lines.reset();
     HarmonyRenderCtx harmony_ctx;
 
-    // Map of text segments and their final width
-    loia::Vec<loia::Pair<double, loia::Vec<HarmonyRenderItem *>>> chord_text_segments;
+    // Index ranges into ldata->render_item_list paired with each chord's final width
+    struct ChordSegmentRange {
+        double width = 0.0;
+        size_t begin = 0;
+        size_t end = 0;
+    };
+
+    loia::Vec<ChordSegmentRange> chord_text_segments;
 
     for (size_t i = 0; i < display_chords.size(); ++i) {
         harmony_ctx.h_align = true;
         for (const auto &action : display_chords[i]) render_display_action(item, ldata, action, harmony_ctx, ctx);
 
-        chord_text_segments.push_back({harmony_ctx.x(), harmony_ctx.render_item_list.value()});
-
         // Measure divider spacing from lowest baseline and highest cap-height in segments
-        double root_baseline = harmony_ctx.render_item_list.empty() ? -DBL_MAX : harmony_ctx.render_item_list.front()->y();
+        double root_baseline = harmony_ctx.render_item_list.empty() ? -DBL_MAX : harmony_ctx.render_item_list.front().y();
         double bottom_baseline = -DBL_MAX;
-        for (const HarmonyRenderItem *render_item : harmony_ctx.render_item_list) {
-            if (const TextSegment *ts = dynamic_cast<const TextSegment *>(render_item)) {
+        for (const HarmonyRenderItem &render_item : harmony_ctx.render_item_list) {
+            if (const TextSegment *ts = render_item.as_text()) {
                 bottom_baseline = std::max(bottom_baseline, ts->y());
             }
         }
 
         double diff = root_baseline - bottom_baseline;
         if (bottom_baseline > root_baseline) {
-            for (HarmonyRenderItem *render_item : harmony_ctx.render_item_list) {
-                if (TextSegment *ts = dynamic_cast<TextSegment *>(render_item)) {
+            for (HarmonyRenderItem &render_item : harmony_ctx.render_item_list) {
+                if (TextSegment *ts = render_item.as_text()) {
                     ts->movey(diff);
                 }
             }
@@ -421,13 +426,15 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
         }
 
         double top_cap_height = DBL_MAX;
-        for (const HarmonyRenderItem *render_item : harmony_ctx.render_item_list) {
-            if (const TextSegment *ts = dynamic_cast<const TextSegment *>(render_item)) {
+        for (const HarmonyRenderItem &render_item : harmony_ctx.render_item_list) {
+            if (const TextSegment *ts = render_item.as_text()) {
                 top_cap_height = std::min(top_cap_height, ts->y() - ts->cap_height());
             }
         }
 
-        ldata->render_item_list.append(std::move(harmony_ctx.render_item_list));
+        const size_t seg_begin = ldata->render_item_list.size();
+        ldata->render_item_list.append(loia::move(harmony_ctx.render_item_list));
+        chord_text_segments.push_back({harmony_ctx.x(), seg_begin, ldata->render_item_list.size()});
         if (i + 1 == display_chords.size()) {
             break;
         }
@@ -448,7 +455,7 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
 
     // Preserve the old multimap's width order, including equal-width stability.
     std::stable_sort(chord_text_segments.begin(), chord_text_segments.end(),
-                     [](const auto &first, const auto &second) { return first.first < second.first; });
+                     [](const ChordSegmentRange &first, const ChordSegmentRange &second) { return first.width < second.width; });
 
     // Align polychords
 
@@ -458,17 +465,14 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
 
     double longest_line = 0.0;
 
-    for (const auto &[width, _] : chord_text_segments) {
-        if (width > longest_line) {
-            longest_line = width;
+    for (const ChordSegmentRange &range : chord_text_segments) {
+        if (range.width > longest_line) {
+            longest_line = range.width;
         }
     }
 
-    for (auto &text_segs : chord_text_segments) {
-        double width = text_segs.first;
-        loia::Vec<HarmonyRenderItem *> &segs = text_segs.second;
-
-        double diff = longest_line - width;
+    for (const ChordSegmentRange &range : chord_text_segments) {
+        double diff = longest_line - range.width;
 
         if (muse::real_is_null(diff)) {
             continue;
@@ -479,8 +483,8 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
             diff *= 0.5;
         }
 
-        for (HarmonyRenderItem *seg : segs) {
-            seg->movex(diff);
+        for (size_t idx = range.begin; idx < range.end; ++idx) {
+            ldata->render_item_list[idx].movex(diff);
         }
     }
 }
@@ -494,29 +498,27 @@ void HarmonyLayout::render_display_action(Harmony *item, Harmony::LayoutData *ld
         case Kind::NOMINAL_ADJUST:
             harmony_ctx.movey(item->score()->chord_list()->nominal_adjust() * item->mag_s() * item->spatium() * .2);
             break;
-        case Kind::PAREN: render_action_paren(item, std::static_pointer_cast<RenderActionParen>(action.command), harmony_ctx); break;
+        case Kind::PAREN: render_action_paren(item, action.command.as<RenderActionParen>(), harmony_ctx); break;
         case Kind::SET: render_action_set(item, ldata, action, harmony_ctx, ctx); break;
         case Kind::TEXT: {
             if (action.literal && action.text.empty()) break;
             Font font = item->harmony_type() == HarmonyType::ROMAN ? item->font() : ldata->font_list.value()[action.font_idx];
             if (!action.literal) font.set_point_size_f(font.point_size_f() * action.scale);
-            auto text = std::make_unique<TextSegment>(action.text, font, harmony_ctx.x(), harmony_ctx.y(), harmony_ctx.h_align);
-            harmony_ctx.movex(text->width());
-            harmony_ctx.render_item_list.adopt(std::move(text));
+            TextSegment text(action.text, font, harmony_ctx.x(), harmony_ctx.y(), harmony_ctx.h_align);
+            harmony_ctx.movex(text.width());
+            harmony_ctx.render_item_list.push(loia::move(text));
             break;
         }
         case Kind::COMMAND:
-            switch (action.command->action_type()) {
+            switch (action.command.action_type()) {
                 case RenderAction::RenderActionType::MOVE:
-                    render_action_move(item, std::static_pointer_cast<RenderActionMove>(action.command), harmony_ctx);
+                    render_action_move(item, action.command.as<RenderActionMove>(), harmony_ctx);
                     break;
                 case RenderAction::RenderActionType::MOVEXHEIGHT:
-                    render_action_move_x_height(item, std::static_pointer_cast<RenderActionMoveXHeight>(action.command), harmony_ctx);
+                    render_action_move_x_height(item, action.command.as<RenderActionMoveXHeight>(), harmony_ctx);
                     break;
                 case RenderAction::RenderActionType::PUSH: render_action_push(harmony_ctx); break;
-                case RenderAction::RenderActionType::POP:
-                    render_action_pop(std::static_pointer_cast<RenderActionPop>(action.command), harmony_ctx);
-                    break;
+                case RenderAction::RenderActionType::POP: render_action_pop(action.command.as<RenderActionPop>(), harmony_ctx); break;
                 case RenderAction::RenderActionType::STOPHALIGN: harmony_ctx.h_align = false; break;
                 default: break;
             }
@@ -526,7 +528,7 @@ void HarmonyLayout::render_display_action(Harmony *item, Harmony::LayoutData *ld
 
 void HarmonyLayout::render_action_push(HarmonyRenderCtx &harmony_ctx) { harmony_ctx.stack.push_back(harmony_ctx.pos); }
 
-void HarmonyLayout::render_action_pop(const RenderActionPopPtr &a, HarmonyRenderCtx &harmony_ctx) {
+void HarmonyLayout::render_action_pop(const RenderActionPop &a, HarmonyRenderCtx &harmony_ctx) {
     if (harmony_ctx.stack.empty()) {
         LOGD("RenderAction::RenderActionType::POP: stack empty");
         return;
@@ -534,19 +536,17 @@ void HarmonyLayout::render_action_pop(const RenderActionPopPtr &a, HarmonyRender
 
     PointF pt = harmony_ctx.stack.back();
     harmony_ctx.stack.pop_back();
-    harmony_ctx.pos = PointF(a->pop_x() ? pt.x() : harmony_ctx.x(), a->pop_y() ? pt.y() : harmony_ctx.y());
+    harmony_ctx.pos = PointF(a.pop_x() ? pt.x() : harmony_ctx.x(), a.pop_y() ? pt.y() : harmony_ctx.y());
 }
 
-void HarmonyLayout::render_action_paren(Harmony *item, const RenderActionParenPtr &a, HarmonyRenderCtx &harmony_ctx) {
-    std::unique_ptr<Parenthesis> p(Factory::create_parenthesis(item));
-    p->set_direction(a->direction());
+void HarmonyLayout::render_action_paren(Harmony *item, const RenderActionParen &a, HarmonyRenderCtx &harmony_ctx) {
+    OwnedPtr<Parenthesis> p(Factory::create_parenthesis(item));
+    p->set_direction(a.direction());
     p->set_color(item->color());
     p->set_follow_parent_color(true);
     p->set_generated(true);
 
-    auto paren_item = std::make_unique<ChordSymbolParen>(p.get(), harmony_ctx.h_align, harmony_ctx.x(), harmony_ctx.y());
-    p.release();
-    harmony_ctx.render_item_list.adopt(std::move(paren_item));
+    harmony_ctx.render_item_list.push(ChordSymbolParen(loia::move(p), harmony_ctx.h_align, harmony_ctx.x(), harmony_ctx.y()));
 }
 
 void HarmonyLayout::kern_characters(const Harmony *item, const loia::String &text, HarmonyRenderCtx &harmony_ctx,
@@ -576,8 +576,7 @@ void HarmonyLayout::kern_characters(const Harmony *item, const loia::String &tex
         {{"\u1D12B", ""}, -0.15}, // bb JAZZ
     };
 
-    HarmonyRenderItem *prev_seg = harmony_ctx.render_item_list.back();
-    TextSegment *ts = dynamic_cast<TextSegment *>(prev_seg);
+    const TextSegment *ts = harmony_ctx.render_item_list.back().as_text();
     if (!ts) {
         return;
     }
@@ -605,7 +604,7 @@ void HarmonyLayout::kern_characters(const Harmony *item, const loia::String &tex
 void HarmonyLayout::render_action_set(Harmony *item, Harmony::LayoutData *ldata, const Harmony::DisplayAction &action,
                                       HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx) {
     const ChordList *chord_list = item->score()->chord_list();
-    const auto a = std::static_pointer_cast<RenderActionSet>(action.command);
+    const auto &a = action.command.as<RenderActionSet>();
     const loia::String &text = action.text;
     muse::draw::Font font = ldata->font_list.value()[action.font_idx];
     font.set_point_size_f(font.point_size_f() * harmony_ctx.scale);
@@ -616,22 +615,22 @@ void HarmonyLayout::render_action_set(Harmony *item, Harmony::LayoutData *ldata,
 
     kern_characters(item, text, harmony_ctx, ctx);
 
-    auto ts = std::make_unique<TextSegment>(text, font, harmony_ctx.x(), harmony_ctx.y(), harmony_ctx.h_align);
-    harmony_ctx.movex(ts->width());
+    TextSegment ts(text, font, harmony_ctx.x(), harmony_ctx.y(), harmony_ctx.h_align);
+    harmony_ctx.movex(ts.width());
 
-    if (a->render_text()) {
-        harmony_ctx.render_item_list.adopt(std::move(ts));
+    if (a.render_text()) {
+        harmony_ctx.render_item_list.push(loia::move(ts));
     }
 }
 
-void HarmonyLayout::render_action_move(Harmony *item, const RenderActionMovePtr &a, HarmonyRenderCtx &harmony_ctx) {
-    const double scale = (a->scaled() ? harmony_ctx.scale : 1.0) * item->mag();
-    harmony_ctx.pos = harmony_ctx.pos + a->vec() * FontMetrics::cap_height(item->font()) * scale;
+void HarmonyLayout::render_action_move(Harmony *item, const RenderActionMove &a, HarmonyRenderCtx &harmony_ctx) {
+    const double scale = (a.scaled() ? harmony_ctx.scale : 1.0) * item->mag();
+    harmony_ctx.pos = harmony_ctx.pos + a.vec() * FontMetrics::cap_height(item->font()) * scale;
 }
 
-void HarmonyLayout::render_action_move_x_height(Harmony *item, const RenderActionMoveXHeightPtr &a, HarmonyRenderCtx &harmony_ctx) {
-    const int direction = a->up() ? -1 : 1;
-    const double scale = a->scaled() ? harmony_ctx.scale : 1.0;
+void HarmonyLayout::render_action_move_x_height(Harmony *item, const RenderActionMoveXHeight &a, HarmonyRenderCtx &harmony_ctx) {
+    const int direction = a.up() ? -1 : 1;
+    const double scale = a.scaled() ? harmony_ctx.scale : 1.0;
     const FontMetrics fm = FontMetrics(item->font());
     harmony_ctx.movey(direction * fm.x_height() * scale);
 }

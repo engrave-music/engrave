@@ -24,9 +24,9 @@
 
 #include <algorithm>
 #include <iterator>
-#include <memory>
 
 #include <loia/optional.h>
+#include <loia/utility.h>
 
 #include "global/log.h"
 #include "global/realfn.h"
@@ -35,6 +35,7 @@
 #include "layoutbreak.h"
 #include "marker.h"
 #include "measure.h"
+#include "ownedptr.h"
 #include "score.h"
 #include "volta.h"
 
@@ -303,7 +304,7 @@ public:
         repeat_count = (type == RepeatListElementType::REPEAT_START) ? 1 : 0;
     }
 
-    std::unique_ptr<Volta> owned_volta;
+    OwnedPtr<Volta> owned_volta;
 
     int get_repeat_count() const { return repeat_count; }
 
@@ -333,7 +334,7 @@ void RepeatList::collect_repeat_list_elements() {
     // Also trace down the final actual measure of this section (in case a frame follows)
     MeasureBase *section_end_measure_base = nullptr;
     // Used to track voltas; overlappings and real endings
-    loia::Vec<std::unique_ptr<Volta>> pre_processed_voltas;
+    loia::Vec<OwnedPtr<Volta>> pre_processed_voltas;
 
     // Voltas might overlap (duplicate entries on multiple staves or "real" overlaps)
     // so we will pre-process them into cloned versions that handle those overlaps.
@@ -347,37 +348,37 @@ void RepeatList::collect_repeat_list_elements() {
             continue;
         }
 
-        std::unique_ptr<Volta> volta(to_volta(spanner_entry.second)->clone());
+        OwnedPtr<Volta> volta(to_volta(spanner_entry.second)->clone());
 
         if (pre_processed_voltas.empty()) { // First entry
-            pre_processed_voltas.push_back(std::move(volta));
+            pre_processed_voltas.push_back(loia::move(volta));
         } else { // Compare
-            loia::Vec<std::unique_ptr<Volta>> voltas_to_merge;
+            loia::Vec<OwnedPtr<Volta>> voltas_to_merge;
             Fraction start_measure_tick = volta->start_measure()->tick();
 
             // List all overlapping voltas
             while ((!pre_processed_voltas.empty()) && (start_measure_tick <= pre_processed_voltas.back()->end_measure()->tick())) {
-                voltas_to_merge.push_back(std::move(pre_processed_voltas.back()));
+                voltas_to_merge.push_back(loia::move(pre_processed_voltas.back()));
                 pre_processed_voltas.pop_back();
             }
 
             while (!voltas_to_merge.empty()) {
                 // We'll have to shorten the already stored volta and split its remainder for merging
-                auto remainder = std::move(voltas_to_merge.back());
+                auto remainder = loia::move(voltas_to_merge.back());
                 voltas_to_merge.pop_back();
                 if (volta->start_measure() != remainder->start_measure()) {
-                    std::unique_ptr<Volta> first_part(remainder->clone());
+                    OwnedPtr<Volta> first_part(remainder->clone());
                     // First part is not empty
                     first_part->set_end_element(volta->start_measure()->prev_measure());
                     remainder->set_start_element(volta->start_measure());
                     // Store it
-                    pre_processed_voltas.push_back(std::move(first_part));
+                    pre_processed_voltas.push_back(loia::move(first_part));
                 }
 
                 // remainder and volta now have the same start point
                 // Compare the end points and make remainder end first
                 if (volta->end_measure()->tick() < remainder->end_measure()->tick()) {
-                    std::swap(volta, remainder);
+                    loia::swap(volta, remainder);
                 }
                 // Cross-section of the repeatList
                 loia::Vec<int> endings = remainder->endings();
@@ -386,14 +387,14 @@ void RepeatList::collect_repeat_list_elements() {
                 remainder->set_endings(endings);
                 // Split and merge done
                 Measure *remainder_end = remainder->end_measure();
-                pre_processed_voltas.push_back(std::move(remainder));
+                pre_processed_voltas.push_back(loia::move(remainder));
                 if (volta->end_measure() != remainder_end) {
                     // volta extends past the end of remainder -> move its startpoint after remainder
                     volta->set_start_element(remainder_end->next_measure());
                 } else { // volta matched remainder endpoint, nothing left to merge from
                     pre_processed_voltas.reserve(pre_processed_voltas.size() + voltas_to_merge.size());
                     for (auto &v : voltas_to_merge) {
-                        pre_processed_voltas.push_back(std::move(v));
+                        pre_processed_voltas.push_back(loia::move(v));
                     }
                     voltas_to_merge.clear();
                     volta.reset();
@@ -401,7 +402,7 @@ void RepeatList::collect_repeat_list_elements() {
             } // !voltasToMerge.empty()
 
             if (volta != nullptr) {
-                pre_processed_voltas.push_back(std::move(volta));
+                pre_processed_voltas.push_back(loia::move(volta));
             }
         }
     }
@@ -429,7 +430,7 @@ void RepeatList::collect_repeat_list_elements() {
                 // Now insert the start of the current volta
                 volta = pre_processed_voltas[next_volta_idx].get();
                 auto entry = loia::make_box<RepeatListElement>(RepeatListElementType::VOLTA_START, volta, m);
-                entry->owned_volta = std::move(pre_processed_voltas[next_volta_idx]);
+                entry->owned_volta = loia::move(pre_processed_voltas[next_volta_idx]);
                 section_rl_elements.push_back(loia::move(entry));
                 // Look for start of next volta
                 ++next_volta_idx;

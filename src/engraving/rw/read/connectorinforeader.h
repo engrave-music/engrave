@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/box.h>
+
 #include "../../dom/connector.h"
 #include "../xmlreader.h"
 
@@ -51,7 +53,7 @@ public:
     void update();
     void add_to_score(bool paste_mode);
 
-    static void read_connector(std::shared_ptr<ConnectorInfoReader> info, XmlReader &e, ReadContext &ctx);
+    static void read_connector(loia::Box<ConnectorInfoReader> info, XmlReader &e, ReadContext &ctx);
 
     static void read_add_connector(ChordRest *item, ConnectorInfoReader *info, bool paste_mode);
     static void read_add_connector(Measure *item, ConnectorInfoReader *info, bool paste_mode);

@@ -55,7 +55,7 @@ const Score *LayoutConfiguration::score() const {
 
 const LayoutOptions &LayoutConfiguration::options() const { return score()->layout_options(); }
 
-std::shared_ptr<const EngravingFont> LayoutConfiguration::engraving_font() const {
+const EngravingFont *LayoutConfiguration::engraving_font() const {
     IF_ASSERT_FAILED(score()) { return nullptr; }
     return score()->engraving_font();
 }

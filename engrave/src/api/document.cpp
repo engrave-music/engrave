@@ -32,7 +32,7 @@
 
 namespace engrave {
 
-Document::Impl::Impl(loia::Arc<EngineState> eng) noexcept : engine(loia::move(eng)) {}
+Document::Impl::Impl(loia::Arc<EngineState> eng, music::ScoreProject proj) noexcept : engine(loia::move(eng)), project(loia::move(proj)) {}
 
 Document::Impl::~Impl() = default;
 
@@ -69,8 +69,7 @@ Result<int> excerpt_id_of(mu::engraving::MasterScore &master, const ScoreSel &se
 
 loia::Box<Document> Document::Impl::make(const loia::Arc<EngineState> &engine, music::ScoreProject project,
                                          music::ScoreAudioMixDefaults audio_defaults, loia::Vec<Diagnostic> diagnostics) {
-    auto impl = loia::make_box<Impl>(engine);
-    impl->project = loia::move(project);
+    auto impl = loia::make_box<Impl>(engine, loia::move(project));
     impl->project->master_score()->invalidate_repeat_list();
     impl->project->master_score()->init_automation();
     impl->bind_layout_boundary(*impl->project->master_score(), impl->layout_outputs);

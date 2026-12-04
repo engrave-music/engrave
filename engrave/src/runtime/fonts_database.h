@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <memory>
-
 #include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/box.h>
+#include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/traits.h>
@@ -20,7 +19,7 @@ namespace music {
 struct FontRecord {
     RuntimeFontInfo info;
     muse::draw::FontDataKey key;
-    std::shared_ptr<const loia::Vec<loia::u8>> bytes;
+    loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> bytes;
 };
 
 using ActiveTable = loia::Vec<FontRecord>;
@@ -75,7 +74,7 @@ struct RuntimeFontsDatabase {
 
     int add_font(const FontDataKey &key, loia::StrView path) { return database_->add_font(key, path); }
 
-    int add_font(const FontDataKey &key, std::shared_ptr<muse::io::IODevice> device) { return database_->add_font(key, device); }
+    int add_font(const FontDataKey &key, muse::io::IODevice &device) { return database_->add_font(key, device); }
 
     void remove_font(const FontDataKey &key) { return database_->remove_font(key); }
 
@@ -136,7 +135,7 @@ struct RuntimeFontsDatabase {
         if (const FontRecord *record = find_record(*active_, actual_key)) {
             muse::draw::FontData data;
             data.key = record->key;
-            data.data = {record->bytes->data(), record->bytes->size()};
+            data.data = {(*record->bytes)->data(), (*record->bytes)->size()};
             return data;
         }
         return database_->font_data(require_key, type);
@@ -145,7 +144,7 @@ struct RuntimeFontsDatabase {
     // Cairo surfaces/cache entries can outlive the engine registry. Their spans
     // retain only the individual font bytes, without copying or holding the
     // entire built-in font database alive.
-    std::shared_ptr<const void> retain_font(const FontDataKey &key) const {
+    loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> retain_font(const FontDataKey &key) const {
         if (const FontRecord *record = find_record(*active_, key)) return record->bytes;
         return database_->font_bytes(key);
     }

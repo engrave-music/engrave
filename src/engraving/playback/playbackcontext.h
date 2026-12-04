@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <loia/arc.h>
 #include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/hash_map.h>
@@ -128,5 +129,5 @@ private:
     muse::FlatMap<track_idx_t, loia::FlatSet<int /*tick*/>> multi_verse_lyrics_position_map_;
 };
 
-using PlaybackContextPtr = std::shared_ptr<PlaybackContext>;
+using PlaybackContextPtr = loia::Optional<loia::Arc<PlaybackContext>>;
 } // namespace mu::engraving

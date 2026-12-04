@@ -1,9 +1,9 @@
 #ifndef MU_IMPORTEXPORT_GPBEAT_H
 #define MU_IMPORTEXPORT_GPBEAT_H
 
-#include <memory>
-
+#include <loia/arc.h>
 #include <loia/hash_map.h>
+#include <loia/optional.h>
 #include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -77,7 +77,7 @@ struct GPBeat {
     enum class BeamMode { AUTO, JOINED, BROKEN, BROKEN2, BROKEN2_JOINED };
 
     struct {
-        bool operator()(const std::shared_ptr<GPNote> &a, const std::shared_ptr<GPNote> &b) const noexcept {
+        bool operator()(const loia::Arc<GPNote> &a, const loia::Arc<GPNote> &b) const noexcept {
             auto a_pitch = a->midi_pitch().octave * 12 + a->midi_pitch().tone;
             auto b_pitch = b->midi_pitch().octave * 12 + b->midi_pitch().tone;
             return a_pitch > b_pitch;
@@ -86,11 +86,11 @@ struct GPBeat {
 
     using Whammy = GPNote::Bend;
 
-    void add_gp_note(const std::shared_ptr<GPNote> &n) { notes_value.push_back(n); }
+    void add_gp_note(const loia::Arc<GPNote> &n) { notes_value.push_back(n); }
 
     void sort_gp_notes();
 
-    void add_gp_rhythm(const std::shared_ptr<GPRhythm> &n) { rhythm = n; }
+    void add_gp_rhythm(const loia::Arc<GPRhythm> &n) { rhythm = n; }
 
     void set_dynamic(GPBeat::DynamicType t) { dynamic_value = t; }
 
@@ -241,7 +241,7 @@ struct GPBeat {
 
     BeamMode beam_mode() const { return beam_mode_; }
 
-    const loia::Vec<std::shared_ptr<GPNote>> &notes() const { return notes_value; }
+    const loia::Vec<loia::Arc<GPNote>> &notes() const { return notes_value; }
 
     //! NOTE In GP version 6.2.0+ already arranged lyrics are written into bits, so the lyrics field of the beat is enough.
     //! In earlier versions of GP, there was no arrangement of lyrics by bits,
@@ -287,10 +287,10 @@ struct GPBeat {
 
 private:
     int id_value = -1;
-    loia::Vec<std::shared_ptr<GPNote>> notes_value;
+    loia::Vec<loia::Arc<GPNote>> notes_value;
     loia::HashMap<Key, loia::String> lyrics_value;
     loia::HashMap<Key, int> diagram_idx_value;
-    std::shared_ptr<GPRhythm> rhythm;
+    loia::Optional<loia::Arc<GPRhythm>> rhythm;
     DynamicType dynamic_value = DynamicType::MF;
     LegatoType legato = LegatoType::NONE;
     OttavaType ottava_type_value = OttavaType::NONE;

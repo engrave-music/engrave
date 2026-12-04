@@ -142,12 +142,12 @@ void ConnectorInfoReader::add_to_score(bool paste_mode) {
     }
 }
 
-void ConnectorInfoReader::read_connector(std::shared_ptr<ConnectorInfoReader> info, XmlReader &e, ReadContext &ctx) {
+void ConnectorInfoReader::read_connector(loia::Box<ConnectorInfoReader> info, XmlReader &e, ReadContext &ctx) {
     if (!info->read()) {
         e.skip_current_element();
         return;
     }
-    ctx.add_connector_info_later(info);
+    ctx.add_connector_info_later(loia::move(info));
 }
 
 EngravingItem *ConnectorInfoReader::connector() {

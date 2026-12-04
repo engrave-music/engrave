@@ -21,8 +21,6 @@
  */
 #include "fontprovider.h"
 
-#include <loia/utility.h>
-
 #include "global/types/text_ops.h"
 #include "log.h"
 
@@ -33,8 +31,8 @@ int FontProvider::add_symbol_font(loia::StrView family, loia::StrView path) {
     return database_.add_font(FontDataKey(Font::FontFamily(family)), path);
 }
 
-int FontProvider::add_symbol_font(loia::StrView family, std::shared_ptr<io::IODevice> device) {
-    return database_.add_font(FontDataKey(Font::FontFamily(family)), loia::move(device));
+int FontProvider::add_symbol_font(loia::StrView family, io::IODevice &device) {
+    return database_.add_font(FontDataKey(Font::FontFamily(family)), device);
 }
 
 double FontProvider::line_spacing(const muse::draw::Font &f) const { return engine_.line_spacing(f); }

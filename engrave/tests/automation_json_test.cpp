@@ -219,9 +219,9 @@ TEST(AutomationJson, BoundaryTicksAreOverflowSafeInTimelineAndPlayback) {
         k_max, AutomationPoint{{.in_value = AutomationPoint::ExplicitArrival{muse::real_t(0.8)}, .out_value = muse::real_t(0.8)}});
     AutomationCurveMap curves;
     curves.emplace(staff_key, std::move(dynamics_curve));
-    auto automation = std::make_shared<AutomationData>();
+    auto automation = loia::make_arc<AutomationData>();
     automation->set_curves(std::move(curves));
-    master.set_automation_data(std::move(automation));
+    master.set_automation_data(loia::move(automation));
 
     PlaybackContext context(&master);
     const auto midpoint = context.appliable_dynamic_level(0, 0);

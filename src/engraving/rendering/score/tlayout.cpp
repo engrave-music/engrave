@@ -641,7 +641,7 @@ void TLayout::layout_arpeggio(const Arpeggio *item, Arpeggio::LayoutData *ldata,
     LD_CONDITION(parent_chord->up_note()->ldata()->is_set_pos());
     LD_CONDITION(parent_chord->down_note()->ldata()->is_set_pos());
 
-    auto symbol_line = [](const std::shared_ptr<const EngravingFont> &f, Arpeggio::LayoutData *data, SymId end, SymId fill) {
+    auto symbol_line = [](const EngravingFont *f, Arpeggio::LayoutData *data, SymId end, SymId fill) {
         data->symbols.clear();
 
         double w = data->bottom - data->top;
@@ -661,7 +661,7 @@ void TLayout::layout_arpeggio(const Arpeggio *item, Arpeggio::LayoutData *ldata,
     ldata->set_mag(item->staff() ? item->staff()->staff_mag(item->tick()) : item->mag());
     ldata->mag_s = conf.mag_s(ldata->mag());
 
-    std::shared_ptr<const EngravingFont> font = conf.engraving_font();
+    const EngravingFont *font = conf.engraving_font();
     switch (item->arpeggio_type()) {
         case ArpeggioType::NORMAL: {
             symbol_line(font, ldata, SymId::WIGGLE_ARPEGGIATO_UP, SymId::WIGGLE_ARPEGGIATO_UP);
@@ -5854,7 +5854,7 @@ void TLayout::layout_trill_segment(TrillSegment *item, LayoutContext &ctx) {
 
 void TLayout::fill_trill_segment_shape(const TrillSegment *item, TrillSegment::LayoutData *ldata, const LayoutConfiguration &conf) {
     LAYOUT_CALL_ITEM(item);
-    std::shared_ptr<const EngravingFont> font = conf.engraving_font();
+    const EngravingFont *font = conf.engraving_font();
     Shape s = font->shape(item->symbols(), item->mag_s());
     Accidental *accidental = item->trill()->accidental();
     if (accidental && accidental->visible() && item->is_single_begin_type()) {

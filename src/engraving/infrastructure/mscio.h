@@ -65,8 +65,8 @@ struct MscMemoryArchive {
 
     loia::Vec<Entry> entries;
 
-    std::size_t total_bytes() const noexcept {
-        std::size_t total = 0;
+    loia::usize total_bytes() const noexcept {
+        loia::usize total = 0;
         for (const auto &entry : entries) total += entry.data.size();
         return total;
     }

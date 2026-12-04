@@ -23,6 +23,7 @@
 #include "articulationprofilesrepository.h"
 
 #include <loia/algo.h>
+#include <loia/arc.h>
 #include <loia/io_error.h>
 #include <loia/json.h>
 #include <loia/span.h>
@@ -118,13 +119,13 @@ void write_pattern(loia::JsonWriter &writer, const ArticulationPattern &pattern)
 
 } // namespace
 
-ArticulationsProfilePtr ArticulationProfilesRepository::create_new() const { return std::make_shared<ArticulationsProfile>(); }
+ArticulationsProfilePtr ArticulationProfilesRepository::create_new() const { return loia::make_arc<ArticulationsProfile>(); }
 
 ArticulationsProfilePtr ArticulationProfilesRepository::default_profile(const ArticulationFamily family) const {
     if (default_profile_override) return *default_profile_override;
     const auto index = static_cast<size_t>(family);
     if (index >= default_profiles_.size()) {
-        return nullptr;
+        return loia::nullopt;
     }
     auto &cached = default_profiles_[index];
     if (cached.has_value()) {
@@ -135,7 +136,7 @@ ArticulationsProfilePtr ArticulationProfilesRepository::default_profile(const Ar
 
     if (path_search == ::default_articulation_profiles.cend()) {
         LOGE() << "Unable to find path for undefined articulations family";
-        return nullptr;
+        return loia::nullopt;
     }
 
     ArticulationsProfilePtr result = load_profile(path_search->second);
@@ -149,17 +150,17 @@ ArticulationsProfilePtr ArticulationProfilesRepository::load_profile(loia::StrVi
 
     if (!file_reading) {
         LOGE() << "Unable to read profile, path: " << path;
-        return nullptr;
+        return loia::nullopt;
     }
 
     const loia::StrView source(reinterpret_cast<const char *>(file_reading->data()), file_reading->size());
     const auto parsed = loia::parse_json(source, {.sort_keys = true});
     if (!parsed) {
         LOGE() << loia::format_json_error(parsed.error(), source).view();
-        return nullptr;
+        return loia::nullopt;
     }
 
-    auto result = std::make_shared<ArticulationsProfile>();
+    auto result = loia::make_arc<ArticulationsProfile>();
     for (const auto &family : (*parsed)["supportedFamilies"].elements()) {
         result->supported_families.push_back(articulation_family_from_string(family.str_or()));
     }
@@ -173,8 +174,10 @@ void ArticulationProfilesRepository::save_profile(loia::StrView path, const Arti
     IF_ASSERT_FAILED(profile_ptr) { return; }
 
     loia::Vec<loia::Pair<loia::String, const ArticulationPattern *>> patterns;
-    for (const auto &[type, pattern] : profile_ptr->data()) {
-        patterns.emplace_back(articulation_type_to_string(type), pattern.get());
+    for (const auto &[type, pattern] : (*profile_ptr)->data()) {
+        if (pattern) {
+            patterns.emplace_back(articulation_type_to_string(type), pattern->get());
+        }
     }
     loia::stable_sort(patterns.begin(), patterns.end(), [](const auto &a, const auto &b) noexcept { return a.first < b.first; });
 
@@ -192,7 +195,7 @@ void ArticulationProfilesRepository::save_profile(loia::StrView path, const Arti
     writer.end_object();
     writer.key("supportedFamilies");
     writer.begin_array();
-    for (const auto family : profile_ptr->supported_families) {
+    for (const auto family : (*profile_ptr)->supported_families) {
         writer.write_string(articulation_family_to_string(family).view());
     }
     writer.end_array();

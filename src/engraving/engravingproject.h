@@ -21,8 +21,7 @@
  */
 #pragma once
 
-#include <memory>
-
+#include <loia/arc.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 
@@ -54,12 +53,17 @@ namespace mu::engraving {
 struct MasterScore;
 struct MStyle;
 
-struct EngravingProject : std::enable_shared_from_this<EngravingProject> {
-    ~EngravingProject();
+struct EngravingProject {
+    ~EngravingProject() noexcept;
+
+    EngravingProject(const EngravingProject &) = delete;
+    EngravingProject &operator=(const EngravingProject &) = delete;
+    EngravingProject(EngravingProject &&) = delete;
+    EngravingProject &operator=(EngravingProject &&) = delete;
 
     // services must outlive the project.
-    static std::shared_ptr<EngravingProject> create(const EngravingServices &services);
-    static std::shared_ptr<EngravingProject> create(const MStyle &style, const EngravingServices &services);
+    static loia::Arc<EngravingProject> create(const EngravingServices &services);
+    static loia::Arc<EngravingProject> create(const MStyle &style, const EngravingServices &services);
 
     const loia::String &file_path() const;
     void set_file_path(loia::StrView path);
@@ -82,9 +86,7 @@ struct EngravingProject : std::enable_shared_from_this<EngravingProject> {
 private:
     friend struct MasterScore;
 
-    explicit EngravingProject(const EngravingServices &services);
-
-    void init(const MStyle &style);
+    EngravingProject(const EngravingServices &services, const MStyle &style, loia::Weak<EngravingProject> self);
 
     const EngravingServices &services_;
     MasterScore *master_score_ = nullptr;
@@ -92,5 +94,5 @@ private:
     bool is_corrupted_upon_loading_ = false;
 };
 
-using EngravingProjectPtr = std::shared_ptr<EngravingProject>;
+using EngravingProjectPtr = loia::Arc<EngravingProject>;
 } // namespace mu::engraving

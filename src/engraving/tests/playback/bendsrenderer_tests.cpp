@@ -21,10 +21,10 @@
  */
 
 #include <algorithm>
-#include <memory>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <loia/arc.h>
 
 #include "engraving/dom/guitarbend.h"
 #include "engraving/dom/measure.h"
@@ -53,18 +53,18 @@ protected:
         ASSERT_EQ(s_score->parts().size(), 2);
         ASSERT_EQ(s_score->nstaves(), 3);
 
-        s_playback_ctx = std::make_shared<PlaybackContext>(s_score);
+        s_playback_ctx = loia::make_arc<PlaybackContext>(s_score);
         const Part *part = s_score->parts().front();
         const TrackRange track_range = part->track_range();
         const int last_tick = s_score->end_tick().ticks();
-        s_playback_ctx->update(track_range.start_track, track_range.end_track, 0, last_tick);
+        (*s_playback_ctx)->update(track_range.start_track, track_range.end_track, 0, last_tick);
 
-        s_profile = std::make_shared<ArticulationsProfile>();
-        s_profile->set_pattern(ArticulationType::STANDARD, build_test_articulation_pattern());
-        s_profile->set_pattern(ArticulationType::MULTIBEND, build_test_articulation_pattern());
-        s_profile->set_pattern(ArticulationType::PRE_APPOGGIATURA, build_test_articulation_pattern());
-        s_profile->set_pattern(ArticulationType::POST_APPOGGIATURA, build_test_articulation_pattern());
-        s_profile->set_pattern(ArticulationType::DISTORTION, build_test_articulation_pattern());
+        s_profile = loia::make_arc<ArticulationsProfile>();
+        (*s_profile)->set_pattern(ArticulationType::STANDARD, build_test_articulation_pattern());
+        (*s_profile)->set_pattern(ArticulationType::MULTIBEND, build_test_articulation_pattern());
+        (*s_profile)->set_pattern(ArticulationType::PRE_APPOGGIATURA, build_test_articulation_pattern());
+        (*s_profile)->set_pattern(ArticulationType::POST_APPOGGIATURA, build_test_articulation_pattern());
+        (*s_profile)->set_pattern(ArticulationType::DISTORTION, build_test_articulation_pattern());
     }
 
     static void TearDownTestSuite() {
@@ -110,8 +110,8 @@ protected:
 };
 
 Score *EngravingBendsRendererTests::s_score = nullptr;
-PlaybackContextPtr EngravingBendsRendererTests::s_playback_ctx = nullptr;
-ArticulationsProfilePtr EngravingBendsRendererTests::s_profile = nullptr;
+PlaybackContextPtr EngravingBendsRendererTests::s_playback_ctx = loia::nullopt;
+ArticulationsProfilePtr EngravingBendsRendererTests::s_profile = loia::nullopt;
 
 /*!
  * @details Render a multibend with the following structure:
@@ -374,7 +374,7 @@ TEST_F(EngravingBendsRendererTests, BendOnTiedNotes) {
     ASSERT_EQ(chord->notes().size(), 1);
 
     // [GIVEN] Context of the chord
-    auto profile = std::make_shared<ArticulationsProfile>(*s_profile);
+    auto profile = loia::make_arc<ArticulationsProfile>(**s_profile);
     auto pattern = build_test_articulation_pattern();
     auto tail = pattern.begin()->second;
     constexpr auto bend_level = dynamic_level_from_type(mpe::DynamicType::MF);

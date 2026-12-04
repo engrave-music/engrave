@@ -61,7 +61,7 @@ struct ScoreAutomationController {
 
     AutomationDataConstPtr automation_data() const { return automation_data_; }
 
-    void set_automation_data(AutomationDataPtr data) { automation_data_ = std::move(data); }
+    void set_automation_data(AutomationDataPtr data) { automation_data_ = loia::move(data); }
 
     const TempoTimeline &tempo_timeline(bool expand_repeats = true) const;
     void set_tempo_multiplier(const BeatsPerSecond &bps);

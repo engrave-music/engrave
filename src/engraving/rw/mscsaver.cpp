@@ -148,7 +148,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
     // Write automation
     {
         if (score->automation_data()) {
-            loia::Vec<loia::u8> data = AutomationRW::write(*score->automation_data(), false /*writeGenerated*/);
+            loia::Vec<loia::u8> data = AutomationRW::write(**score->automation_data(), false /*writeGenerated*/);
             if (!data.empty()) {
                 msc_writer.write_automation_json_file(data);
             }

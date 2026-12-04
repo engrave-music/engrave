@@ -94,6 +94,7 @@
 #include "../../dom/noteline.h"
 #include "../../dom/ornament.h"
 #include "../../dom/ottava.h"
+#include "../../dom/ownedptr.h"
 #include "../../dom/page.h"
 #include "../../dom/palmmute.h"
 #include "../../dom/parenthesis.h"
@@ -3644,7 +3645,7 @@ bool TRead::read_properties(SLine *l, XmlReader &e, ReadContext &ctx) {
     if (ctx.is_legacy_format() && tag == "ticks") {
         l->set_ticks(Fraction::from_ticks(e.read_int()));
     } else if (tag == "Segment") {
-        auto carrier = std::unique_ptr<LineSegment>(l->create_line_segment());
+        auto carrier = OwnedPtr<LineSegment>(l->create_line_segment());
         auto *ls = carrier.get();
         ls->set_track(l->track()); // needed in read to get the right staff mag
         uint32_t next = 0;
@@ -3713,7 +3714,7 @@ bool TRead::read_properties(SlurTie *s, XmlReader &e, ReadContext &ctx) {
     } else if (tag == "SlurSegment" || tag == "TieSegment" || tag == "LaissezVibSegment" || tag == "PartialTieSegment" ||
                tag == "HammerOnPullOffSegment" || tag == "TappingHalfSlurSegment") {
         const int idx = e.int_attribute("no", 0);
-        auto carrier = std::unique_ptr<SlurTieSegment>(s->new_slur_tie_segment());
+        auto carrier = OwnedPtr<SlurTieSegment>(s->new_slur_tie_segment());
         auto *sts = carrier.get();
         begin_child_read(*sts, {AuthoredChildRole::SPANNER_SEGMENT, static_cast<uint32_t>(idx)}, ctx);
         TRead::read(sts, e, ctx);
@@ -4869,8 +4870,8 @@ bool TRead::read_properties(Volta *v, XmlReader &e, ReadContext &ctx) {
 }
 
 void TRead::read_spanner(XmlReader &e, ReadContext &ctx, EngravingItem *current, track_idx_t track) {
-    auto info = std::make_shared<ConnectorInfoReader>(e, &ctx, current, static_cast<int>(track));
-    ConnectorInfoReader::read_connector(info, e, ctx);
+    auto info = loia::make_box<ConnectorInfoReader>(e, &ctx, current, static_cast<int>(track));
+    ConnectorInfoReader::read_connector(loia::move(info), e, ctx);
 }
 
 void TRead::read_page_locks(Score *score, XmlReader &e) {
@@ -4945,9 +4946,9 @@ void TRead::read_system_dividers(Score *score, XmlReader &e, ReadContext &ctx) {
             size_t system_idx = e.int_attribute("idx");
             while (e.read_next_start_element()) {
                 if (e.name() == "SystemDivider") {
-                    auto divider = std::make_unique<SystemDivider>(score->dummy());
+                    auto divider = make_owned<SystemDivider>(score->dummy());
                     read(divider.get(), e, ctx);
-                    score->add_system_divider(system_idx, std::move(divider));
+                    score->add_system_divider(system_idx, loia::move(divider));
                 } else {
                     e.unknown();
                 }

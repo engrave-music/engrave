@@ -233,7 +233,7 @@ void TremoloRenderer::build_and_append_events(const Chord *chord, const Articula
         note_ctx.timestamp = note_tn_d.timestamp;
 
         int utick = timestamp_to_tick(ctx.score, note_ctx.timestamp);
-        note_ctx.dynamic_level = ctx.playback_ctx->appliable_dynamic_level(note->track(), utick);
+        note_ctx.dynamic_level = (*ctx.playback_ctx)->appliable_dynamic_level(note->track(), utick);
 
         NoteArticulationsParser::build_note_articulation_map(note, ctx, note_ctx.articulations);
 

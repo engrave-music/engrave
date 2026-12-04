@@ -193,15 +193,15 @@ loia::Vec<loia::u8> MscReader::read_automation_json_file() const {
     return file_data("automation.json");
 }
 
-static EngravingResult<void> open_read_device(IODevice *&device, std::unique_ptr<IODevice> &owned_device, loia::StrView file_path) {
+static EngravingResult<void> open_read_device(IODevice *&device, loia::Optional<loia::Box<Buffer>> &owned_device, loia::StrView file_path) {
     if (!device) {
         auto bytes = muse::io::file_system()->read_file(file_path);
         if (!bytes) {
             const auto code = bytes.error().code == loia::IoErrorCode::NotFound ? Err::FILE_NOT_FOUND : Err::FILE_OPEN_ERROR;
             return make_error(code, file_path);
         }
-        owned_device = std::make_unique<Buffer>(loia::move(*bytes));
-        device = owned_device.get();
+        owned_device = loia::make_box<Buffer>(loia::move(*bytes));
+        device = owned_device->get();
     }
     if (!device->is_open() && !device->open(IODevice::READ_ONLY)) {
         return make_error(Err::FILE_OPEN_ERROR, file_path);

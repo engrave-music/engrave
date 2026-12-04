@@ -21,6 +21,8 @@
  */
 #include "engravingproject.h"
 
+#include <loia/utility.h>
+
 #include "dom/masterscore.h"
 #include "dom/part.h"
 #include "engraving/rendering/paddingtable.h"
@@ -34,23 +36,19 @@ using namespace muse;
 using namespace mu;
 using namespace mu::engraving;
 
-std::shared_ptr<EngravingProject> EngravingProject::create(const EngravingServices &services) {
-    std::shared_ptr<EngravingProject> p = std::shared_ptr<EngravingProject>(new EngravingProject(services));
-    p->init(DefaultStyle::default_style());
-    return p;
+loia::Arc<EngravingProject> EngravingProject::create(const EngravingServices &services) {
+    return create(DefaultStyle::default_style(), services);
 }
 
-std::shared_ptr<EngravingProject> EngravingProject::create(const MStyle &style, const EngravingServices &services) {
-    std::shared_ptr<EngravingProject> p = std::shared_ptr<EngravingProject>(new EngravingProject(services));
-    p->init(style);
-    return p;
+loia::Arc<EngravingProject> EngravingProject::create(const MStyle &style, const EngravingServices &services) {
+    return loia::make_arc_cyclic<EngravingProject>(
+        [&](loia::Weak<EngravingProject> self) -> EngravingProject { return EngravingProject(services, style, loia::move(self)); });
 }
 
-EngravingProject::EngravingProject(const EngravingServices &services) : services_(services) {}
+EngravingProject::EngravingProject(const EngravingServices &services, const MStyle &style, loia::Weak<EngravingProject> self)
+    : services_(services), master_score_(new MasterScore(services_, style, loia::move(self))) {}
 
-EngravingProject::~EngravingProject() { delete master_score_; }
-
-void EngravingProject::init(const MStyle &style) { master_score_ = new MasterScore(services_, style, weak_from_this()); }
+EngravingProject::~EngravingProject() noexcept { delete master_score_; }
 
 const loia::String &EngravingProject::file_path() const { return master_score_->file_path(); }
 

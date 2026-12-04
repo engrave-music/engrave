@@ -28,12 +28,12 @@ TEST(HarmonyNames, ColdS13NamesEqualRenderedText) {
             for (const auto &[harmony, expected] : cold) {
                 // This is the pre-S13 display_text calculation over actual rendered items.
                 loia::String rendered;
-                for (const auto *item : harmony->ldata()->render_item_list()) {
-                    if (const auto *text = dynamic_cast<const TextSegment *>(item)) {
+                for (const HarmonyRenderItem &item : harmony->ldata()->render_item_list()) {
+                    if (const auto *text = item.as_text()) {
                         loia::String value = text->text();
                         muse::text_ops::replace_in_place(value, "\uE87C", "/");
                         rendered += value;
-                    } else if (const auto *paren = dynamic_cast<const ChordSymbolParen *>(item)) {
+                    } else if (const auto *paren = item.as_paren()) {
                         rendered += paren->paren_item->direction() == DirectionH::LEFT ? "(" : ")";
                     }
                 }

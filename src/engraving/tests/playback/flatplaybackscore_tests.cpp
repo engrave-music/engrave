@@ -9,6 +9,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/arc.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/span.h>
@@ -51,16 +52,15 @@ void emit_fixture_note(TrackEvents &track, const timestamp_t at, const pitch_lev
 
     ArticulationMap articulations;
     // Insert out of order so the test exercises the ascending articulation order stored on the note.
-    articulations.emplace(
-        ArticulationType::TENUTO,
-        ArticulationAppliedData(
-            {ArticulationType::TENUTO, std::make_shared<const ArticulationPattern>(ArticulationPattern{{0, tenuto}}), at, 400000}, 0,
-            hundred_percent));
+    articulations.emplace(ArticulationType::TENUTO,
+                          ArticulationAppliedData({ArticulationType::TENUTO,
+                                                   loia::make_arc<const ArticulationPattern>(ArticulationPattern{{0, tenuto}}), at, 400000},
+                                                  0, hundred_percent));
     articulations.emplace(
         ArticulationType::STACCATO,
         ArticulationAppliedData(
-            {ArticulationType::STACCATO, std::make_shared<const ArticulationPattern>(ArticulationPattern{{0, staccato}}), at + 1, 300000},
-            0, hundred_percent));
+            {ArticulationType::STACCATO, loia::make_arc<const ArticulationPattern>(ArticulationPattern{{0, staccato}}), at + 1, 300000}, 0,
+            hundred_percent));
     articulations.pre_calculate_average_data();
     constexpr CurvePoint curve[]{{0, 0}, {5000, -1200}};
     emit_note(track, at,
@@ -102,7 +102,7 @@ DynamicAutomationLayers make_dynamics() {
     curve.emplace(1000000, second);
 
     DynamicAutomationLayers layers;
-    const auto shared_curve = std::make_shared<const DynamicAutomationMap>(std::move(curve));
+    const auto shared_curve = loia::make_arc<const DynamicAutomationMap>(std::move(curve));
     layers.emplace(4, shared_curve);
     layers.emplace(1, shared_curve);
     return layers;
@@ -261,7 +261,7 @@ TEST(FlatPlaybackStoreTests, EmissionRejectsMismatchedArticulationKey) {
     extreme_segment.arrangement_pattern.timestamp_offset_value = 500;
     extreme_segment.pitch_pattern.pitch_offset_map.emplace(0, loia::max_value<pitch_level_t>());
     extreme_segment.pitch_pattern.pitch_offset_map.emplace(hundred_percent, loia::min_value<pitch_level_t>());
-    auto extreme_pattern = std::make_shared<const ArticulationPattern>(ArticulationPattern{{0, extreme_segment}});
+    auto extreme_pattern = loia::make_arc<const ArticulationPattern>(ArticulationPattern{{0, extreme_segment}});
     ArticulationMap scaled_arts;
     ArticulationMeta meta(ArticulationType::CONTINUOUS_GLISSANDO, extreme_pattern, 0, 1000, 4 * pitch_level_step, 0);
     scaled_arts.emplace(ArticulationType::CONTINUOUS_GLISSANDO, ArticulationAppliedData(std::move(meta), 0, hundred_percent));
@@ -294,7 +294,7 @@ TEST(FlatPlaybackStoreTests, CurvePointsRetainSignedValuesAndAmplitude) {
         for (const auto &[at, value] : cases[i]) {
             segment.expression_pattern.dynamic_offset_map.emplace(at, value);
         }
-        auto pattern = std::make_shared<const ArticulationPattern>(ArticulationPattern{{0, segment}});
+        auto pattern = loia::make_arc<const ArticulationPattern>(ArticulationPattern{{0, segment}});
         ArticulationMap articulations;
         articulations.emplace(ArticulationType::STANDARD,
                               ArticulationAppliedData({ArticulationType::STANDARD, pattern, 0, 1000}, 0, hundred_percent));
@@ -354,7 +354,7 @@ TEST(FlatPlaybackStoreTests, FreezeLoopsPollWithinTheStride) {
         DynamicAutomationMap curve;
         for (std::uint32_t i = 0; i < stride + 1; ++i) curve.emplace(i, mpe::AutomationPoint{});
         DynamicAutomationLayers layers;
-        layers.emplace(0, std::make_shared<const DynamicAutomationMap>(std::move(curve)));
+        layers.emplace(0, loia::make_arc<const DynamicAutomationMap>(std::move(curve)));
         TrackEvents track;
         auto cancel = [] { throw Cancelled{}; };
         FreezeProgress progress{.checkpoint = cancel};
@@ -467,12 +467,12 @@ protected:
                                            ExpressionPattern(ArticulationMap::expected_size, ten_percent, 0));
         ArticulationPattern pattern;
         pattern.emplace(0, std::move(segment));
-        profile_ = std::make_shared<ArticulationsProfile>();
+        profile_ = loia::make_arc<ArticulationsProfile>();
         for (const ArticulationType type :
              {ArticulationType::STANDARD, ArticulationType::STACCATO, ArticulationType::TENUTO, ArticulationType::ACCENT,
               ArticulationType::TREMOLO32ND, ArticulationType::PIZZICATO, ArticulationType::STACCATISSIMO, ArticulationType::TREMOLO8TH,
               ArticulationType::PEDAL, ArticulationType::TRILL, ArticulationType::LEGATO}) {
-            profile_->set_pattern(type, pattern);
+            (*profile_)->set_pattern(type, pattern);
         }
         profiles_.profiles.fill(profile_);
     }
@@ -741,8 +741,8 @@ TEST_F(PlaybackScoreBuilderTests, FallsBackToStandardArticulationWhenUnsupported
     ASSERT_EQ(winds_part->instrument_id(), "winds");
     ASSERT_EQ(voice_part->instrument_id(), "voice");
 
-    auto standard_only_profile = std::make_shared<ArticulationsProfile>();
-    standard_only_profile->set_pattern(ArticulationType::STANDARD, profile_->pattern(ArticulationType::STANDARD));
+    auto standard_only_profile = loia::make_arc<ArticulationsProfile>();
+    standard_only_profile->set_pattern(ArticulationType::STANDARD, (*profile_)->pattern(ArticulationType::STANDARD));
     muse::mpe::ArticulationProfileBundle standard_only_bundle;
     standard_only_bundle.profiles.fill(standard_only_profile);
 
@@ -859,7 +859,7 @@ TEST_F(PlaybackScoreBuilderTests, RendererEmitsEmptyGroupsAndAppendsToExistingKe
     empty_chord->set_track(chord->track());
     ASSERT_TRUE(empty_chord->notes().empty());
 
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score.get());
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score.get());
     const PlaybackEventsRenderer renderer;
     const dynamic_level_t level = dynamic_level_from_type(mpe::DynamicType::MF);
 
@@ -935,9 +935,9 @@ struct PlaybackContextReleaseTestAccess {
 TEST(FlatPlaybackStoreTests, ReleaseBoundsColdOwnersAndFinishesAfterCancellation) {
     for (int cancel_at : {0, 3, 60}) {
         PlaybackScore score;
-        score.context = std::make_shared<PlaybackContext>(nullptr);
-        PlaybackContextReleaseTestAccess::populate(*score.context);
-        const std::weak_ptr<PlaybackContext> owner = score.context;
+        score.context = loia::make_arc<PlaybackContext>(nullptr);
+        PlaybackContextReleaseTestAccess::populate(**score.context);
+        const loia::Weak<PlaybackContext> owner = (*score.context).downgrade();
         for (int t = 0; t < 4; ++t) {
             auto &events = score.track({static_cast<std::uint64_t>(t + 1), loia::String("test")});
             for (int i = 0; i < 50000; ++i) {
@@ -950,7 +950,7 @@ TEST(FlatPlaybackStoreTests, ReleaseBoundsColdOwnersAndFinishesAfterCancellation
 
         const auto release = [&] {
             score.release([&] {
-                std::size_t current = score.context ? PlaybackContextReleaseTestAccess::size(*score.context) : 0;
+                std::size_t current = score.context ? PlaybackContextReleaseTestAccess::size(**score.context) : 0;
                 for (const auto &[id, events] : score.tracks) current += events.cold.size();
                 EXPECT_LE(previous - current, 4096u);
                 previous = current;

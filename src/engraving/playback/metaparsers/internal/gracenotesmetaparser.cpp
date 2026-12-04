@@ -56,8 +56,8 @@ void GraceNotesMetaParser::do_parse(const EngravingItem *item, const RenderingCo
         return;
     }
 
-    const auto &pattern = ctx.profile->pattern_ptr(type);
-    if (!pattern || pattern->empty()) {
+    const auto &pattern = (*ctx.profile)->pattern_ptr(type);
+    if (!pattern || (*pattern)->empty()) {
         return;
     }
 

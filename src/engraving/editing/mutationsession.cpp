@@ -6,6 +6,7 @@
 #include <utility>
 
 #include <loia/limits.h>
+#include <loia/utility.h>
 
 #include "dom/beam.h"
 #include "dom/bracketitem.h"
@@ -183,22 +184,22 @@ void mutate_change_mstaff(Measure *measure, MStaff *row, staff_idx_t index, bool
     }
 }
 
-void mutate_add_mstaff(Measure *measure, std::unique_ptr<MStaff> row, staff_idx_t index) {
+void mutate_add_mstaff(Measure *measure, OwnedPtr<MStaff> row, staff_idx_t index) {
     note_change(measure);
 
     struct MStaffGuard {
         Measure *measure;
-        std::unique_ptr<MStaff> &row;
+        OwnedPtr<MStaff> &row;
         bool committed = false;
 
         ~MStaffGuard() noexcept {
-            if (!committed && muse::contains(measure->mstaves(), row.get())) row.release();
+            if (!committed && muse::contains(measure->mstaves(), row.get())) loia::ignore = row.release();
         }
     } guard{measure, row};
 
     measure->insert_m_staff(row.get(), index);
     guard.committed = true;
-    row.release();
+    loia::ignore = row.release();
 }
 
 void mutate_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding) {
@@ -362,8 +363,8 @@ void Score::apply_mstaff(Measure *measure, MStaff *row, staff_idx_t index, bool 
     mutate_change_mstaff(measure, row, index, adding);
 }
 
-void Score::apply_mstaff_add(Measure *measure, std::unique_ptr<MStaff> row, staff_idx_t index) {
-    mutate_add_mstaff(measure, std::move(row), index);
+void Score::apply_mstaff_add(Measure *measure, OwnedPtr<MStaff> row, staff_idx_t index) {
+    mutate_add_mstaff(measure, loia::move(row), index);
 }
 
 void Score::apply_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding) {

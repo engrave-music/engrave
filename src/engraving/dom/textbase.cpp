@@ -40,6 +40,7 @@
 #include "log.h"
 #include "measure.h"
 #include "mscore.h"
+#include "ownedptr.h"
 #include "rendering/score/textlayout.h"
 #include "rw/xmlwriter.h"
 #include "score.h"
@@ -977,7 +978,7 @@ loia::Vec<TextFragment> TextBase::fragment_list() const {
     loia::Vec<TextFragment> res;
 
     const TextBase *text = this;
-    std::unique_ptr<TextBase> tmp_text;
+    OwnedPtr<TextBase> tmp_text;
     LayoutData source;
     const LayoutData *ldata = this->ldata();
     if (is_capo()) {
@@ -1014,7 +1015,7 @@ loia::String TextBase::plain_text() const {
     loia::String s;
 
     const TextBase *text = this;
-    std::unique_ptr<TextBase> tmp_text;
+    OwnedPtr<TextBase> tmp_text;
     LayoutData source;
     const LayoutData *ldata = this->ldata();
     if (is_capo()) {

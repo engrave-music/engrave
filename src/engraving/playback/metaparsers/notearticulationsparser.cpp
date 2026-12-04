@@ -45,7 +45,7 @@ void NoteArticulationsParser::build_note_articulation_map(const Note *note, cons
     parse(note, ctx, result);
 
     if (result.empty()) {
-        append_articulation_data({mpe::ArticulationType::STANDARD, ctx.profile->pattern_ptr(mpe::ArticulationType::STANDARD),
+        append_articulation_data({mpe::ArticulationType::STANDARD, (*ctx.profile)->pattern_ptr(mpe::ArticulationType::STANDARD),
                                   ctx.nominal_timestamp, ctx.nominal_duration, 0, 0},
                                  result);
     }
@@ -110,7 +110,8 @@ ArticulationType NoteArticulationsParser::articulation_type_by_notehead_group(co
 void NoteArticulationsParser::parse_playing_technique(const RenderingContext &ctx, const track_idx_t track_idx,
                                                       mpe::ArticulationMap &result, bool sustain_allowed) {
     const int chord_pos_tick_with_offset = ctx.nominal_position_start_tick + ctx.position_tick_offset;
-    const loia::Pair<timestamp_t, PlayingTechniqueType> tech = ctx.playback_ctx->playing_technique(track_idx, chord_pos_tick_with_offset);
+    const loia::Pair<timestamp_t, PlayingTechniqueType> tech =
+        (*ctx.playback_ctx)->playing_technique(track_idx, chord_pos_tick_with_offset);
     if (tech.second == PlayingTechniqueType::HANDBELLS_LV && !sustain_allowed) {
         return;
     }
@@ -120,8 +121,8 @@ void NoteArticulationsParser::parse_playing_technique(const RenderingContext &ct
         return;
     }
 
-    const auto &pattern = ctx.profile->pattern_ptr(articulation_type);
-    if (!pattern || pattern->empty()) {
+    const auto &pattern = (*ctx.profile)->pattern_ptr(articulation_type);
+    if (!pattern || (*pattern)->empty()) {
         return;
     }
 
@@ -130,7 +131,8 @@ void NoteArticulationsParser::parse_playing_technique(const RenderingContext &ct
 
     if (tech.second == PlayingTechniqueType::HANDBELLS_LV) {
         const timestamp_t damp_time =
-            ctx.playback_ctx->find_playing_technique_timestamp(track_idx, PlayingTechniqueType::HANDBELLS_DAMP, chord_pos_tick_with_offset);
+            (*ctx.playback_ctx)
+                ->find_playing_technique_timestamp(track_idx, PlayingTechniqueType::HANDBELLS_DAMP, chord_pos_tick_with_offset);
         timestamp = tech.first;
         duration = damp_time > 0 ? damp_time - timestamp : mpe::infinite_duration;
     }
@@ -174,8 +176,8 @@ void NoteArticulationsParser::parse_laissez_vibrer(const Note *note, const Rende
         return;
     }
 
-    const auto &pattern = ctx.profile->pattern_ptr(mpe::ArticulationType::LAISSEZ_VIBRER);
-    if (!pattern || pattern->empty()) {
+    const auto &pattern = (*ctx.profile)->pattern_ptr(mpe::ArticulationType::LAISSEZ_VIBRER);
+    if (!pattern || (*pattern)->empty()) {
         return;
     }
 
@@ -223,8 +225,8 @@ void NoteArticulationsParser::append_articulations(const mpe::ArticulationTypeSe
             continue;
         }
 
-        const auto &pattern = ctx.profile->pattern_ptr(type);
-        if (!pattern || pattern->empty()) {
+        const auto &pattern = (*ctx.profile)->pattern_ptr(type);
+        if (!pattern || (*pattern)->empty()) {
             continue;
         }
 

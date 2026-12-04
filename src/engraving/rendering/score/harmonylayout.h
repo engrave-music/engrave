@@ -63,18 +63,18 @@ private:
     };
 
     static PointF calculate_bounding_rect(const Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
-    static void layout_modifier_parentheses(const Harmony *item, const LayoutContext &ctx);
+    static void layout_modifier_parentheses(const Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
 
     static void render(Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
     static void render_display_action(Harmony *item, Harmony::LayoutData *ldata, const Harmony::DisplayAction &action,
                                       HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx);
     static void render_action_set(Harmony *item, Harmony::LayoutData *ldata, const Harmony::DisplayAction &action,
                                   HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx);
-    static void render_action_move(Harmony *item, const RenderActionMovePtr &a, HarmonyRenderCtx &harmony_ctx);
-    static void render_action_move_x_height(Harmony *item, const RenderActionMoveXHeightPtr &a, HarmonyRenderCtx &harmony_ctx);
+    static void render_action_move(Harmony *item, const RenderActionMove &a, HarmonyRenderCtx &harmony_ctx);
+    static void render_action_move_x_height(Harmony *item, const RenderActionMoveXHeight &a, HarmonyRenderCtx &harmony_ctx);
     static void render_action_push(HarmonyRenderCtx &harmony_ctx);
-    static void render_action_pop(const RenderActionPopPtr &a, HarmonyRenderCtx &harmony_ctx);
-    static void render_action_paren(Harmony *item, const RenderActionParenPtr &a, HarmonyRenderCtx &harmony_ctx);
+    static void render_action_pop(const RenderActionPop &a, HarmonyRenderCtx &harmony_ctx);
+    static void render_action_paren(Harmony *item, const RenderActionParen &a, HarmonyRenderCtx &harmony_ctx);
 
     static void kern_characters(const Harmony *item, const loia::String &text, HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx);
 };

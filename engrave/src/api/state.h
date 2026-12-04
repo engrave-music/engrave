@@ -111,7 +111,7 @@ struct Document::Impl {
     Result<void> restore_rollback_snapshot(const RollbackSnapshot &snapshot);
     Result<void> apply_restored_project(music::ScoreProject restored, const SnapshotMeta &meta, bool advance_revision);
 
-    explicit Impl(loia::Arc<EngineState> eng) noexcept;
+    explicit Impl(loia::Arc<EngineState> eng, music::ScoreProject proj) noexcept;
 
     loia::Vec<Checkpoint> checkpoints;
     loia::usize checkpoint_byte_limit = 64 * 1024 * 1024;

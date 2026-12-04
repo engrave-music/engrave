@@ -121,11 +121,11 @@ struct PlaybackWalk {
     muse::mpe::ArticulationsProfilePtr default_articulation_profile(const InstrumentTrackId &track_id) const {
         const muse::mpe::PlaybackSetupData *setup_data = store.find_setup(track_id);
         if (!setup_data) {
-            return nullptr;
+            return loia::nullopt;
         }
 
         if (!profiles_repository) {
-            return nullptr;
+            return loia::nullopt;
         }
 
         return profiles_repository->default_profile(setup_data->category);
@@ -172,7 +172,7 @@ struct PlaybackWalk {
     }
 
     void update_context(const track_idx_t track_from, const track_idx_t track_to, const int tick_from, const int tick_to) {
-        playback_ctx->update(track_from, track_to, tick_from, tick_to, expand_repeats, checkpoint_callback);
+        (*playback_ctx)->update(track_from, track_to, tick_from, tick_to, expand_repeats, checkpoint_callback);
 
         for (const Part *part : score->parts()) {
             checkpoint();
@@ -191,10 +191,11 @@ struct PlaybackWalk {
             }
 
             PlaybackPartData data(checkpoint_callback);
-            data.dynamics = playback_ctx->dynamic_level_layers(track_range.start_track, track_range.end_track, checkpoint_callback);
-            data.sound_presets = playback_ctx->sound_presets(track_range.start_track, track_range.end_track, checkpoint_callback);
-            data.text_articulations = playback_ctx->text_articulations(track_range.start_track, track_range.end_track, checkpoint_callback);
-            data.syllables = playback_ctx->syllables(track_range.start_track, track_range.end_track, checkpoint_callback);
+            data.dynamics = (*playback_ctx)->dynamic_level_layers(track_range.start_track, track_range.end_track, checkpoint_callback);
+            data.sound_presets = (*playback_ctx)->sound_presets(track_range.start_track, track_range.end_track, checkpoint_callback);
+            data.text_articulations =
+                (*playback_ctx)->text_articulations(track_range.start_track, track_range.end_track, checkpoint_callback);
+            data.syllables = (*playback_ctx)->syllables(track_range.start_track, track_range.end_track, checkpoint_callback);
 
             for (auto it = track_ids.cbegin(); it != track_ids.cend(); ++it) {
                 checkpoint();

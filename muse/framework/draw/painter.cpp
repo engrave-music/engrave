@@ -24,7 +24,6 @@
 
 #include <cstdint>
 #include <cstring>
-#include <memory>
 #include <stdexcept>
 
 #include <cairo/cairo-ft.h>
@@ -300,7 +299,7 @@ struct FtFaceEntry {
     loia::Optional<loia::Arc<FtLibrary>> library;
     FontDataKey key;
     loia::Span<const loia::u8> data;
-    std::shared_ptr<const void> resource_owner;
+    loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> resource_owner;
     FT_Face ft = nullptr;
     hb_face_t *hb = nullptr;
     unsigned int ft_upem = 1000;
@@ -433,7 +432,7 @@ struct CairoFontCache::Impl {
         }
 
         const music::FontRecord *record = music::find_record(*active, font_data.key);
-        const ActualKey actual_key{font_data.key, type, record ? record->bytes : nullptr};
+        const ActualKey actual_key{font_data.key, type, record ? record->bytes : loia::nullopt};
         auto actual_it = by_actual_.find(actual_key);
         if (actual_it != by_actual_.end()) {
             by_request_.insert_or_assign(request_key, actual_it->second);
@@ -498,13 +497,15 @@ private:
     struct ActualKey {
         FontDataKey key;
         Font::Type type;
-        std::shared_ptr<const loia::Vec<loia::u8>> bytes;
+        loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> bytes;
 
         friend bool operator<(const ActualKey &a, const ActualKey &b) noexcept {
             if (a.key < b.key) return true;
             if (b.key < a.key) return false;
             if (a.type != b.type) return a.type < b.type;
-            return a.bytes < b.bytes;
+            const auto *pa = a.bytes ? a.bytes->get() : nullptr;
+            const auto *pb = b.bytes ? b.bytes->get() : nullptr;
+            return reinterpret_cast<uintptr_t>(pa) < reinterpret_cast<uintptr_t>(pb);
         }
     };
 

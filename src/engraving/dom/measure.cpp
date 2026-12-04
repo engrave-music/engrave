@@ -28,6 +28,7 @@
 #include "measure.h"
 
 #include <loia/btree.h>
+#include <loia/utility.h>
 
 #include "../editing/editclef.h"
 #include "../editing/editkeysig.h"
@@ -1145,11 +1146,11 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
 
     for (staff_idx_t i = s_staff; i < e_staff; ++i) {
         Staff *staff = score()->staff(i);
-        auto ms = std::make_unique<MStaff>();
+        auto ms = make_owned<MStaff>();
         ms->set_lines(Factory::create_staff_lines(this));
         ms->lines()->set_track(i * ::mu::engraving::voices);
         ms->lines()->set_visible(!staff->is_lines_invisible(tick()));
-        score()->apply_mstaff_add(this, std::move(ms), i);
+        score()->apply_mstaff_add(this, loia::move(ms), i);
     }
 
     if (!create_rest && !ts) {
@@ -1256,12 +1257,12 @@ void Measure::insert_staff(Staff *staff, staff_idx_t staff_idx) {
         s->insert_staff(staff_idx);
     }
 
-    auto ms = std::make_unique<MStaff>();
+    auto ms = make_owned<MStaff>();
     ms->set_lines(Factory::create_staff_lines(this));
     ms->lines()->set_track(staff_idx * ::mu::engraving::voices);
     ms->lines()->set_visible(!staff->is_lines_invisible(tick()));
     insert_m_staff(ms.get(), staff_idx);
-    ms.release();
+    loia::ignore = ms.release();
 }
 
 RectF Measure::staff_page_bounding_rect(staff_idx_t staff_idx) const {

@@ -942,12 +942,14 @@ TEST(Pixmap, OwnsInputAndCopiesIndependentBytes) {
 TEST(FontResources, RegistryViewsAreStableAcrossLookupReplacementAndRemoval) {
     muse::draw::FontsDatabase database;
     const muse::draw::FontDataKey key("test resource");
-    auto first = std::make_shared<muse::io::Buffer>(to_byte_vec("first font"));
-    ASSERT_GE(database.add_font(key, first), 0);
-    const auto before = database.font_data(key, muse::draw::Font::Type::TEXT);
-    EXPECT_EQ(before.data.data(), database.font_data(key, muse::draw::Font::Type::TEXT).data.data());
-    first.reset();
-    auto second = std::make_shared<muse::io::Buffer>(to_byte_vec("second font"));
+    muse::draw::FontData before;
+    {
+        muse::io::Buffer first(to_byte_vec("first font"));
+        ASSERT_GE(database.add_font(key, first), 0);
+        before = database.font_data(key, muse::draw::Font::Type::TEXT);
+        EXPECT_EQ(before.data.data(), database.font_data(key, muse::draw::Font::Type::TEXT).data.data());
+    }
+    muse::io::Buffer second(to_byte_vec("second font"));
     ASSERT_GE(database.add_font(key, second), 0);
     const auto after = database.font_data(key, muse::draw::Font::Type::TEXT);
     EXPECT_NE(before.data.data(), after.data.data());
@@ -960,7 +962,8 @@ TEST(FontResources, CairoLeaseKeepsRegistryBytesAliveAfterRegistryDestruction) {
     loia::Optional<loia::Box<music::RuntimeFontsDatabase>> database =
         loia::make_box<music::RuntimeFontsDatabase>(loia::make_arc<music::ActiveTable>());
     const muse::draw::FontDataKey key("retained resource");
-    ASSERT_GE((*database)->add_font(key, std::make_shared<muse::io::Buffer>(to_byte_vec("retained bytes"))), 0);
+    muse::io::Buffer retained(to_byte_vec("retained bytes"));
+    ASSERT_GE((*database)->add_font(key, retained), 0);
     const auto view = (*database)->font_data(key, muse::draw::Font::Type::TEXT);
     const auto lease = (*database)->retain_font(view.key);
     database.reset();

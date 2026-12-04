@@ -25,6 +25,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include <loia/arc.h>
 #include <loia/flat_set.h>
 
 #include "dom/lyrics.h"
@@ -256,7 +257,7 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
     }
 
     DynamicAutomationLayers result;
-    muse::FlatMap<const AutomationCurve *, std::shared_ptr<const DynamicAutomationMap>> converted;
+    muse::FlatMap<const AutomationCurve *, loia::Arc<const DynamicAutomationMap>> converted;
 
     for (track_idx_t track_idx = track_from; track_idx < track_to; ++track_idx) {
         if (checkpoint) (*checkpoint)();
@@ -265,8 +266,8 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
             continue;
         }
 
-        auto [entry, inserted] = converted.try_emplace(curve);
-        if (inserted) {
+        auto entry = converted.find(curve);
+        if (entry == converted.end()) {
             DynamicAutomationMap levels;
 
             // AutomationCurve ticks are always in expanded utick space, regardless of the Play Repeats setting
@@ -282,7 +283,7 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
                 if (checkpoint) (*checkpoint)();
                 levels.emplace_hint(levels.end(), static_cast<usecs_t>(expanded_timeline.utick2utime(tick) * 1000000), point.value);
             }
-            entry->second = std::make_shared<const DynamicAutomationMap>(std::move(levels));
+            entry = converted.emplace(curve, loia::make_arc<const DynamicAutomationMap>(loia::move(levels))).first;
         }
 
         result.try_emplace(static_cast<layer_idx_t>(track_idx), entry->second);
@@ -677,17 +678,17 @@ const mu::engraving::AutomationCurve *PlaybackContext::dynamics_curve(const trac
         return cache_it->second;
     }
 
-    const AutomationDataConstPtr automation = score_ ? score_->automation_data() : nullptr;
+    const AutomationDataConstPtr automation = score_ ? score_->automation_data() : loia::nullopt;
     const Staff *staff = automation ? score_->staff(track2staff(track_idx)) : nullptr;
 
     const AutomationCurve *curve = nullptr;
     if (staff) {
         AutomationCurveKey key = AutomationCurveKey::staff(AutomationType::DYNAMICS, staff->id(), track2voice(track_idx));
-        curve = &automation->curve(key);
+        curve = &(*automation)->curve(key);
 
         if (curve->empty()) {
             key = key.without_voice();
-            curve = &automation->curve(key);
+            curve = &(*automation)->curve(key);
         }
     }
 

@@ -447,8 +447,8 @@ void ParenthesisLayout::set_harmony_values(Parenthesis *item, Parenthesis::Layou
     double top_cap_height = DBL_MAX;
     const TextSegment *root_text_seg = nullptr;
     if (!parent->ldata()->render_item_list.value().empty()) {
-        for (const HarmonyRenderItem *render_item : parent->ldata()->render_item_list.value()) {
-            if (const TextSegment *ts = dynamic_cast<const TextSegment *>(render_item)) {
+        for (const HarmonyRenderItem &render_item : parent->ldata()->render_item_list.value()) {
+            if (const TextSegment *ts = render_item.as_text()) {
                 top_cap_height = std::min(top_cap_height, ts->pos().y() - ts->cap_height());
 
                 root_text_seg = !root_text_seg ? ts : root_text_seg;

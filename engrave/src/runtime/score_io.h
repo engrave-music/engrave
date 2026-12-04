@@ -1,7 +1,6 @@
 #pragma once
 
-#include <memory>
-
+#include <loia/arc.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 
@@ -18,7 +17,7 @@ struct Score;
 namespace music {
 struct EngineContext;
 
-using ScoreProject = std::shared_ptr<mu::engraving::EngravingProject>;
+using ScoreProject = loia::Arc<mu::engraving::EngravingProject>;
 engrave::Result<ScoreProject> load_native_score(const EngineContext &context, loia::StrView bytes, loia::StrView format,
                                                 bool transaction_snapshot = false);
 // Loads the .mscx of an MSCX directory (score_style.mss and META-INF/ beside

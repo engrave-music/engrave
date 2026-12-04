@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include <memory>
-
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
@@ -94,7 +92,7 @@ struct LayoutConfiguration {
     bool is_vertical_spread_enabled() const;
     double max_system_distance() const;
 
-    std::shared_ptr<const EngravingFont> engraving_font() const;
+    const EngravingFont *engraving_font() const;
 
     const MStyle &style() const;
 

@@ -1,8 +1,7 @@
 #ifndef MU_IMPORTEXPORT_GP67DOMBUILDER_H
 #define MU_IMPORTEXPORT_GP67DOMBUILDER_H
 
-#include <memory>
-
+#include <loia/arc.h>
 #include <loia/box.h>
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
@@ -86,9 +85,9 @@ protected:
     loia::Box<GPMasterBar> create_gp_master_bar(pugi::xml_node master_bar_node);
     loia::Pair<int, loia::Box<GPBar>> create_gp_bar(pugi::xml_node bar_node);
     loia::Pair<int, loia::Box<GPVoice>> create_gp_voice(pugi::xml_node voice_node);
-    loia::Pair<int, std::shared_ptr<GPBeat>> create_gp_beat(pugi::xml_node beat_node);
-    loia::Pair<int, std::shared_ptr<GPNote>> create_gp_note(pugi::xml_node note_node);
-    loia::Pair<int, std::shared_ptr<GPRhythm>> create_gp_rhythm(pugi::xml_node rhythm_node);
+    loia::Pair<int, loia::Arc<GPBeat>> create_gp_beat(pugi::xml_node beat_node);
+    loia::Pair<int, loia::Arc<GPNote>> create_gp_note(pugi::xml_node note_node);
+    loia::Pair<int, loia::Arc<GPRhythm>> create_gp_rhythm(pugi::xml_node rhythm_node);
 
     void read_note_x_properties(pugi::xml_node properties_node, GPNote *n);
     void read_note_properties(pugi::xml_node properties_node, GPNote *n);
@@ -112,9 +111,9 @@ protected:
     GPMasterBar::Repeat read_repeat(pugi::xml_node repeat_node) const;
     loia::Vec<int> read_ending(pugi::xml_node end_node) const;
 
-    loia::HashMap<int, std::shared_ptr<GPNote>> notes;
-    loia::HashMap<int, std::shared_ptr<GPRhythm>> rhythms_value;
-    loia::HashMap<int, std::shared_ptr<GPBeat>> beats_value;
+    loia::HashMap<int, loia::Arc<GPNote>> notes;
+    loia::HashMap<int, loia::Arc<GPRhythm>> rhythms_value;
+    loia::HashMap<int, loia::Arc<GPBeat>> beats_value;
     loia::HashMap<int, loia::Box<GPVoice>> voices;
     loia::HashMap<int, loia::Box<GPBar>> bars_value;
 

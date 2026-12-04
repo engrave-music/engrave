@@ -25,7 +25,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <memory>
 #include <stdexcept>
 
 #include <loia/array.h>
@@ -2836,25 +2835,61 @@ Err import_gtp(MasterScore *score, muse::io::IODevice *io, bool experimental) {
         return ptb.read();
     }
 
-    std::unique_ptr<GuitarPro> gp;
-    bool read_result = false;
-    bool is_version_above6 = false;
+    auto finish = [&](GuitarPro &gp, bool is_version_above6) -> Err {
+        if (!gp.read(io)) {
+            LOGD("guitar pro import error====");
+            return Err::FILE_BAD_FORMAT;
+        }
+        gp.set_tempo(0, 0);
+
+        if (!is_version_above6) {
+            add_meta_info(score, &gp, experimental);
+        }
+
+        int idx = 0;
+
+        for (Measure *m1 = score->first_measure(); m1; m1 = m1->next_measure(), ++idx) {
+            if (idx >= gp.bars.size()) {
+                break;
+            }
+            const GpBar &bar = gp.bars[idx];
+            if (bar.bar_line != BarLineType::NORMAL && bar.bar_line != BarLineType::END_REPEAT &&
+                bar.bar_line != BarLineType::START_REPEAT && bar.bar_line != BarLineType::END_START_REPEAT) {
+                m1->set_end_bar_line_type(bar.bar_line, 0);
+            }
+        }
+        if (score->last_measure() && score->last_measure()->end_bar_line_type() != BarLineType::NORMAL) {
+            score->last_measure()->set_end_bar_line_type(BarLineType::END, false);
+        }
+
+        for (Part *part : score->parts()) {
+            for (const auto &pair : part->instruments()) {
+                pair.second->update_instrument_id();
+            }
+        }
+
+        score->update_ticks_and_time_sig_map();
+        for (Part *p : score->parts()) {
+            p->update_harmony_channels(false);
+        }
+
+        return Err::NO_ERROR;
+    };
+
     try {
         // check to see if we are dealing with a GP file via the extension
         if (strcmp(header, "PK\x3\x4") == 0) {
-            gp = std::make_unique<GuitarPro7>(score);
-            read_result = gp->read(io);
-            is_version_above6 = true;
+            GuitarPro7 gp(score);
+            return finish(gp, true);
         }
         // check to see if we are dealing with a GPX file via the extension
-        else if (strcmp(header, "BCFZ") == 0) {
-            gp = std::make_unique<GuitarPro6>(score);
+        if (strcmp(header, "BCFZ") == 0) {
+            GuitarPro6 gp(score);
             drumset::init_guitar_pro_drumset();
-            read_result = gp->read(io);
-            is_version_above6 = true;
+            return finish(gp, true);
         }
         // otherwise it's an older version - check the header
-        else if (strcmp(&header[1], "FIC") == 0) {
+        if (strcmp(&header[1], "FIC") == 0) {
             uint8_t l = 0;
             if (io->read((uint8_t *) &l, 1) != 1) {
                 return Err::FILE_BAD_FORMAT;
@@ -2881,62 +2916,29 @@ Err import_gtp(MasterScore *score, muse::io::IODevice *io, bool experimental) {
             int b = muse::text_ops::to_int(muse::text_ops::mid(s, 2));
             int version = a * 100 + b;
             if (a == 1) {
-                gp = std::make_unique<GuitarPro1>(score, version);
-            } else if (a == 2) {
-                gp = std::make_unique<GuitarPro2>(score, version);
-            } else if (a == 3) {
-                gp = std::make_unique<GuitarPro3>(score, version);
-            } else if (a == 4) {
-                gp = std::make_unique<GuitarPro4>(score, version);
-            } else if (a == 5) {
-                gp = std::make_unique<GuitarPro5>(score, version);
-            } else {
-                LOGD("unknown gtp format %d", version);
-                return Err::FILE_BAD_FORMAT;
+                GuitarPro1 gp(score, version);
+                return finish(gp, false);
             }
-            read_result = gp->read(io);
-        } else {
+            if (a == 2) {
+                GuitarPro2 gp(score, version);
+                return finish(gp, false);
+            }
+            if (a == 3) {
+                GuitarPro3 gp(score, version);
+                return finish(gp, false);
+            }
+            if (a == 4) {
+                GuitarPro4 gp(score, version);
+                return finish(gp, false);
+            }
+            if (a == 5) {
+                GuitarPro5 gp(score, version);
+                return finish(gp, false);
+            }
+            LOGD("unknown gtp format %d", version);
             return Err::FILE_BAD_FORMAT;
         }
-
-        if (!read_result) {
-            LOGD("guitar pro import error====");
-            return Err::FILE_BAD_FORMAT;
-        }
-        gp->set_tempo(0, 0);
-
-        if (!is_version_above6) {
-            add_meta_info(score, gp.get(), experimental);
-        }
-
-        int idx = 0;
-
-        for (Measure *m1 = score->first_measure(); m1; m1 = m1->next_measure(), ++idx) {
-            if (idx >= gp->bars.size()) {
-                break;
-            }
-            const GpBar &bar = gp->bars[idx];
-            if (bar.bar_line != BarLineType::NORMAL && bar.bar_line != BarLineType::END_REPEAT &&
-                bar.bar_line != BarLineType::START_REPEAT && bar.bar_line != BarLineType::END_START_REPEAT) {
-                m1->set_end_bar_line_type(bar.bar_line, 0);
-            }
-        }
-        if (score->last_measure() && score->last_measure()->end_bar_line_type() != BarLineType::NORMAL) {
-            score->last_measure()->set_end_bar_line_type(BarLineType::END, false);
-        }
-
-        for (Part *part : score->parts()) {
-            for (const auto &pair : part->instruments()) {
-                pair.second->update_instrument_id();
-            }
-        }
-
-        score->update_ticks_and_time_sig_map();
-        for (Part *p : score->parts()) {
-            p->update_harmony_channels(false);
-        }
-
-        return Err::NO_ERROR;
+        return Err::FILE_BAD_FORMAT;
     } catch (const std::exception &e) {
         LOGD("guitar pro import failed: %s", e.what());
         return Err::FILE_BAD_FORMAT;

@@ -72,7 +72,7 @@ inline RenderingContext build_rendering_ctx(const Chord *chord, const int tick_p
 
     RenderingContext ctx{chord_tn_d.timestamp,
                          chord_tn_d.duration,
-                         playback_ctx->appliable_dynamic_level(chord->track(), chord_pos_tick_with_offset),
+                         (*playback_ctx)->appliable_dynamic_level(chord->track(), chord_pos_tick_with_offset),
                          chord_pos_tick,
                          chord_pos_tick + chord_duration_ticks,
                          chord_duration_ticks,

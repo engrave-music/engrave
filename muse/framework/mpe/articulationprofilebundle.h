@@ -14,7 +14,7 @@ struct ArticulationProfileBundle {
 
     ArticulationsProfilePtr default_profile(ArticulationFamily family) const {
         const auto index = static_cast<std::size_t>(family);
-        if (index >= profiles.size()) return nullptr;
+        if (index >= profiles.size()) return loia::nullopt;
         if (repository && !resolved_[index]) {
             profiles[index] = repository->ArticulationProfilesRepository::default_profile(family);
             resolved_[index] = true;

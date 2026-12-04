@@ -85,7 +85,7 @@ void GlissandosRenderer::render_discrete_glissando(const Note *note, NominalNote
         note_ctx.pitch_level += steps[i] * mpe::pitch_level_step;
 
         const int utick = timestamp_to_tick(note_ctx.chord_ctx.score, note_ctx.timestamp);
-        note_ctx.dynamic_level = ctx.chord_ctx.playback_ctx->appliable_dynamic_level(note->track(), utick);
+        note_ctx.dynamic_level = (*ctx.chord_ctx.playback_ctx)->appliable_dynamic_level(note->track(), utick);
 
         update_articulation_boundaries(ArticulationType::DISCRETE_GLISSANDO, note_ctx.timestamp, note_ctx.duration, note_ctx.articulations);
 

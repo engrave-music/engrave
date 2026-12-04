@@ -24,6 +24,7 @@
 
 #include <algorithm>
 
+#include <loia/arc.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
@@ -276,10 +277,10 @@ void ScoreAutomationController::init(Score *score) {
     score_ = score;
 
     if (!automation_data_) {
-        automation_data_ = std::make_shared<AutomationData>();
+        automation_data_ = loia::make_arc<AutomationData>();
     }
 
-    full_rebuild(automation_data_->curves());
+    full_rebuild((*automation_data_)->curves());
 }
 
 void ScoreAutomationController::full_rebuild(const AutomationCurveMap &curves) {
@@ -297,7 +298,7 @@ void ScoreAutomationController::ensure_initialized(Score *score) {
 void ScoreAutomationController::insert_time(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments) {
 
     const int diff = len.ticks();
-    if (!score_ || !automation_data_ || automation_data_->is_empty() || diff == 0) {
+    if (!score_ || !automation_data_ || (*automation_data_)->is_empty() || diff == 0) {
         return;
     }
 
@@ -305,7 +306,7 @@ void ScoreAutomationController::insert_time(const Fraction &tick, const Fraction
     const loia::Vec<RepeatSegmentInfo> new_segments = score_->expanded_repeat_list().segment_info_list();
 
     AutomationCurveMap curves;
-    for (const auto &[key, curve] : automation_data_->curves()) {
+    for (const auto &[key, curve] : (*automation_data_)->curves()) {
         AutomationCurve &shifted = curves.try_emplace(curves.end(), key)->second;
 
         for (const auto &[utick, point] : curve) {
@@ -372,10 +373,10 @@ void ScoreAutomationController::update(const ScoreChanges &changes) {
     }
 
     if (!automation_data_) {
-        automation_data_ = std::make_shared<AutomationData>();
+        automation_data_ = loia::make_arc<AutomationData>();
     }
 
-    update(request, automation_data_->curves());
+    update(request, (*automation_data_)->curves());
 }
 
 void ScoreAutomationController::edit_points(const AutomationCurveKey &key, AutomationPointEdits &edits) {
@@ -383,7 +384,7 @@ void ScoreAutomationController::edit_points(const AutomationCurveKey &key, Autom
 
     // Tempo edits can affect later relative tempo markings, so we need a full rescan
     if (key.type == AutomationType::TEMPO) {
-        AutomationCurve tempo_curve = automation_data_->curve(key);
+        AutomationCurve tempo_curve = (*automation_data_)->curve(key);
 
         for (const AutomationPointEdit &edit : edits) {
             if (const auto *set_point = loia::get_if<AutomationPointEdit::SetPoint>(&edit.change)) {
@@ -399,13 +400,13 @@ void ScoreAutomationController::edit_points(const AutomationCurveKey &key, Autom
         }
 
         const UpdateRequest request{0, muse::nidx, muse::nidx, true, false};
-        update(request, automation_data_->curves(), TempoOverride{key, tempo_curve});
+        update(request, (*automation_data_)->curves(), TempoOverride{key, tempo_curve});
         return;
     }
 
     // Dynamics/Volume/Pan edits don't affect other points, so no rescan is needed
     mirror_edits_to_repeats(key, edits);
-    automation_data_->edit_points(key, edits);
+    (*automation_data_)->edit_points(key, edits);
 }
 
 void ScoreAutomationController::update(const UpdateRequest &request, const AutomationCurveMap &curves,
@@ -533,7 +534,7 @@ void ScoreAutomationController::update(const UpdateRequest &request, const Autom
         flattened_tempo_timeline_.rebuild(ctx.no_repeat_tempo_curve, ctx.no_repeat_pauses);
     }
 
-    automation_data_->replace_curves(std::move(ctx.curves));
+    (*automation_data_)->replace_curves(loia::move(ctx.curves));
 }
 
 void ScoreAutomationController::fill_no_repeat_tempo_curve(const AutomationCurve &tempo_curve, AutomationCurve &no_repeat_tempo_curve) {

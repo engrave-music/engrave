@@ -25,11 +25,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <math.h>
-#include <memory>
 
 #include <loia/algo.h>
+#include <loia/arc.h>
 #include <loia/array.h>
 #include <loia/limits.h>
+#include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/string.h>
 #include <loia/traits.h>
@@ -446,7 +447,7 @@ struct ArrangementPattern {
     ArrangementPattern(duration_percentage_t input_duration_factor, duration_percentage_t input_timestamp_offset)
         : duration_factor_value(input_duration_factor), timestamp_offset_value(input_timestamp_offset) {}
 
-    bool operator==(const ArrangementPattern &other) const {
+    bool operator==(const ArrangementPattern &other) const noexcept {
         return duration_factor_value == other.duration_factor_value && timestamp_offset_value == other.timestamp_offset_value;
     }
 };
@@ -468,7 +469,7 @@ struct PitchPattern {
 
     pitch_level_t max_amplitude_level() const { return pitch_offset_map.max_amplitude_level(); }
 
-    bool operator==(const PitchPattern &other) const { return pitch_offset_map == other.pitch_offset_map; }
+    bool operator==(const PitchPattern &other) const noexcept { return pitch_offset_map == other.pitch_offset_map; }
 };
 
 using PitchPatternList = loia::Vec<PitchPattern>;
@@ -490,7 +491,7 @@ struct ExpressionPattern {
 
     dynamic_level_t max_amplitude_level() const { return dynamic_offset_map.max_amplitude_level(); }
 
-    bool operator==(const ExpressionPattern &other) const { return dynamic_offset_map == other.dynamic_offset_map; }
+    bool operator==(const ExpressionPattern &other) const noexcept { return dynamic_offset_map == other.dynamic_offset_map; }
 };
 
 using ExpressionPatternList = loia::Vec<ExpressionPattern>;
@@ -505,18 +506,18 @@ struct ArticulationPatternSegment {
     ArticulationPatternSegment(ArrangementPattern &&arrangement, PitchPattern &&pitch, ExpressionPattern &&expression)
         : arrangement_pattern(arrangement), pitch_pattern(loia::move(pitch)), expression_pattern(loia::move(expression)) {}
 
-    bool operator==(const ArticulationPatternSegment &other) const {
+    bool operator==(const ArticulationPatternSegment &other) const noexcept {
         return arrangement_pattern == other.arrangement_pattern && pitch_pattern == other.pitch_pattern &&
                expression_pattern == other.expression_pattern;
     }
 };
 
 using ArticulationPattern = FlatMap<duration_percentage_t, ArticulationPatternSegment>;
-using ArticulationPatternPtr = std::shared_ptr<const ArticulationPattern>;
+using ArticulationPatternPtr = loia::Optional<loia::Arc<const ArticulationPattern>>;
 
 inline const ArticulationPattern &pattern_or_empty(const ArticulationPatternPtr &pattern) {
     static const ArticulationPattern empty_pattern;
-    return pattern ? *pattern : empty_pattern;
+    return pattern ? **pattern : empty_pattern;
 }
 
 struct ArticulationsProfile {
@@ -538,7 +539,7 @@ struct ArticulationsProfile {
     }
 
     void set_pattern(const ArticulationType type, ArticulationPattern pattern) {
-        patterns_.insert_or_assign(type, std::make_shared<const ArticulationPattern>(loia::move(pattern)));
+        patterns_.insert_or_assign(type, loia::make_arc<const ArticulationPattern>(loia::move(pattern)));
     }
 
     void remove_pattern(const ArticulationType type) { patterns_.erase(type); }
@@ -550,16 +551,17 @@ struct ArticulationsProfile {
     bool is_valid() const { return !patterns_.empty(); }
 
     bool operator==(const ArticulationsProfile &other) const noexcept {
-        return loia::equal(
-            patterns_.begin(), patterns_.end(), other.patterns_.begin(), other.patterns_.end(),
-            [](const auto &a, const auto &b) noexcept { return a.first == b.first && (a.second == b.second || *a.second == *b.second); });
+        return loia::equal(patterns_.begin(), patterns_.end(), other.patterns_.begin(), other.patterns_.end(),
+                           [](const auto &a, const auto &b) noexcept {
+                               return a.first == b.first && (a.second == b.second || (a.second && b.second && **a.second == **b.second));
+                           });
     }
 
 private:
     FlatMap<ArticulationType, ArticulationPatternPtr> patterns_;
 };
 
-using ArticulationsProfilePtr = std::shared_ptr<ArticulationsProfile>;
+using ArticulationsProfilePtr = loia::Optional<loia::Arc<ArticulationsProfile>>;
 
 struct ArticulationMeta {
     ArticulationType type = ArticulationType::UNDEFINED;

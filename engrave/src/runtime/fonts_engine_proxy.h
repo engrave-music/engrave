@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <memory>
 #include <stdexcept>
 
+#include <loia/arc.h>
 #include <loia/box.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -13,6 +13,8 @@
 #include "draw/internal/fontsengine.h"
 
 namespace music {
+struct RuntimeCacheStore;
+
 struct RuntimeFontsOwner {
     loia::ThreadId owner = loia::this_thread::id();
     bool installed = true;
@@ -28,7 +30,7 @@ struct RuntimeFontsOwner {
 };
 
 struct RuntimeFontsEngine {
-    RuntimeFontsEngine(const RuntimeFontsOwner &owner, std::shared_ptr<void> cache_store, loia::Box<muse::draw::FontsEngine> engine)
+    RuntimeFontsEngine(const RuntimeFontsOwner &owner, loia::Arc<RuntimeCacheStore> cache_store, loia::Box<muse::draw::FontsEngine> engine)
         : owner_(owner), cache_store_(loia::move(cache_store)), engine_(loia::move(engine)) {}
 
     ~RuntimeFontsEngine() {
@@ -92,7 +94,7 @@ private:
     }
 
     const RuntimeFontsOwner &owner_;
-    std::shared_ptr<void> cache_store_;
+    loia::Optional<loia::Arc<RuntimeCacheStore>> cache_store_;
     loia::Optional<loia::Box<muse::draw::FontsEngine>> engine_;
 };
 } // namespace music

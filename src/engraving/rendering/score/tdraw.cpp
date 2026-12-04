@@ -1603,12 +1603,12 @@ void TDraw::draw(const Harmony *item, Painter *painter) {
     painter->set_brush(BrushStyle::NO_BRUSH);
     Color color = item->cur_color();
     painter->set_pen(color);
-    for (const HarmonyRenderItem *render_item : ldata->render_item_list()) {
-        if (const TextSegment *ts = dynamic_cast<const TextSegment *>(render_item)) {
+    for (const HarmonyRenderItem &render_item : ldata->render_item_list()) {
+        if (const TextSegment *ts = render_item.as_text()) {
             painter->set_font(ts->font());
             painter->draw_text(ts->pos(), ts->text());
-        } else if (const ChordSymbolParen *paren_item = dynamic_cast<const ChordSymbolParen *>(render_item)) {
-            Parenthesis *p = paren_item->paren_item;
+        } else if (const ChordSymbolParen *paren_item = render_item.as_paren()) {
+            Parenthesis *p = paren_item->paren_item.get();
             painter->translate(paren_item->pos());
             draw(p, painter);
             painter->translate(-paren_item->pos());

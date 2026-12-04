@@ -1680,7 +1680,7 @@ TEST(Export470, RefusesInlinePresetCollisionButAllowsArchiveSidecar) {
         return entry.token_class == ChordTokenClass::ACCIDENTAL && muse::contains(entry.names, loia::String("#"));
     });
     ASSERT_NE(token, list.chord_token_list.end());
-    token->render_list = loia::Vec<RenderActionPtr>::of(std::make_shared<RenderActionSet>("diamond"));
+    token->render_list = loia::Vec<RenderAction>::of(RenderAction::set("diamond"));
     const auto inline_result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_FALSE(inline_result);
     ASSERT_EQ(inline_result.error().export_warnings.size(), 1u);
@@ -1693,7 +1693,7 @@ TEST(Export470, RefusesInlinePresetCollisionButAllowsArchiveSidecar) {
     ASSERT_TRUE(reopened) << reopened.error().message.c_str();
     const auto sharp = master_of(**reopened).chord_list()->token("#", ChordTokenClass::ACCIDENTAL);
     ASSERT_EQ(sharp.render_list.size(), 1u);
-    EXPECT_EQ(static_cast<const RenderActionSet &>(*sharp.render_list.front()).text(), "diamond");
+    EXPECT_EQ(sharp.render_list.front().as<RenderActionSet>().text(), "diamond");
 }
 
 TEST(Export470, RefusesInlinePresetOmissionsButAllowsArchiveSidecar) {
@@ -1772,7 +1772,7 @@ TEST(Export470, RefusesCustomChordActionsThatCannotBeSerialized) {
     ASSERT_TRUE(document);
     using namespace mu::engraving;
     auto &description = *master_of(**document).chord_list()->at(801);
-    description.render_list.push_back(std::make_shared<RenderActionMoveTextWidth>("diamond"));
+    description.render_list.push_back(RenderAction::move_text_width("diamond"));
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_FALSE(result);
@@ -1793,7 +1793,7 @@ TEST(Export470, ExportsGeneratedAutomationButRefusesAuthoredPoints) {
     point.value.out_value = normalize_tempo(BeatsPerSecond(3.0));
     auto edits = AutomationPointEdits::of(AutomationPointEdit{480, AutomationPointEdit::SetPoint{point}});
     master.apply_automation_points(tempo_key, edits);
-    ASSERT_FALSE(master.automation_data()->curve(tempo_key).at(480).generated);
+    ASSERT_FALSE((*master.automation_data())->curve(tempo_key).at(480).generated);
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_FALSE(result);

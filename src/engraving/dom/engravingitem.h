@@ -23,7 +23,6 @@
 #pragma once
 
 #include <cstdint>
-#include <memory>
 
 #include <loia/fn.h>
 #include <loia/string.h>
@@ -750,8 +749,6 @@ private:
 };
 
 static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) <= 208);
-
-using ElementPtr = std::shared_ptr<EngravingItem>;
 
 struct ElementList : loia::Vec<EngravingItem *> {
 public:

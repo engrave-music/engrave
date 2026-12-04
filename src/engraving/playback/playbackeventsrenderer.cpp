@@ -47,7 +47,7 @@ muse::mpe::ArticulationMap make_standard_articulation_map(const muse::mpe::Artic
 
     IF_ASSERT_FAILED(profile) { return {}; }
 
-    ArticulationMeta meta(ArticulationType::STANDARD, profile->pattern_ptr(ArticulationType::STANDARD), timestamp, duration, 0, 0);
+    ArticulationMeta meta(ArticulationType::STANDARD, (*profile)->pattern_ptr(ArticulationType::STANDARD), timestamp, duration, 0, 0);
 
     ArticulationMap articulations;
     articulations.emplace(ArticulationType::STANDARD, mpe::ArticulationAppliedData(std::move(meta), 0, mpe::hundred_percent));
@@ -146,7 +146,7 @@ void PlaybackEventsRenderer::render_chord_symbol(const Harmony *chord_symbol, co
         int tpc = pitch2tpc(pitch, key, Prefer::NEAREST);
         int octave = playing_octave(pitch, tpc);
         emitter.emit({event_timestamp, duration, voice_idx, staff_idx, note_pitch_level(tpc, octave),
-                      playback_ctx->appliable_dynamic_level(chord_symbol->track(), position_tick_with_offset), bps},
+                      (*playback_ctx)->appliable_dynamic_level(chord_symbol->track(), position_tick_with_offset), bps},
                      articulations);
     }
 }

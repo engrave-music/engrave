@@ -22,12 +22,12 @@
 
 #pragma once
 
-#include <memory>
-
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -133,188 +133,206 @@ private:
 //    Render commands to be passed to and executed by Harmony
 //---------------------------------------------------------
 
-struct RenderAction {
-    enum class RenderActionType : char { SET, MOVE, MOVEXHEIGHT, PUSH, POP, NOTE, ACCIDENTAL, STOPHALIGN, SCALE, PAREN };
+struct RenderActionSet {
+    RenderActionSet() noexcept = default;
 
-    virtual RenderActionType action_type() const = 0;
+    RenderActionSet(loia::String s, bool render_text = true) noexcept : text_(loia::move(s)), render_text_(render_text) {}
 
-    virtual void print() const { print(action_type(), ""); }
+    const loia::String &text() const noexcept { return text_; }
 
-    virtual ~RenderAction() {}
+    bool render_text() const noexcept { return render_text_; }
 
-protected:
-    void print(RenderActionType type, const loia::String &info) const;
-};
-
-struct RenderActionMove : RenderAction {
-    RenderActionMove() {}
-
-    RenderActionMove(double movex, double movey) : vec_(PointF(movex, movey)) {}
-
-    RenderActionType action_type() const override { return RenderActionType::MOVE; }
-
-    void print() const override;
-
-    double x() const { return vec_.x(); }
-
-    double y() const { return vec_.y(); }
-
-    PointF vec() const { return vec_; }
-
-    bool scaled() const { return scaled_; }
-
-protected:
-    RenderActionMove(double movex, double movey, bool scaled) : vec_(PointF(movex, movey)), scaled_(scaled) {}
-
-private:
-    PointF vec_ = PointF(0.0, 0.0);
-    bool scaled_ = false;
-};
-
-struct RenderActionMoveScaled : RenderActionMove {
-    RenderActionMoveScaled(double movex, double movey) : RenderActionMove(movex, movey, true) {}
-
-    void print() const override;
-};
-
-struct RenderActionMoveXHeight : RenderAction {
-    RenderActionMoveXHeight(bool up) : up_(up) {}
-
-    RenderActionType action_type() const override { return RenderActionType::MOVEXHEIGHT; }
-
-    bool up() const { return up_; }
-
-    bool scaled() const { return scaled_; }
-
-    void print() const override;
-
-protected:
-    RenderActionMoveXHeight(bool up, bool scaled) : up_(up), scaled_(scaled) {}
-
-private:
-    bool up_ = true;
-    bool scaled_ = false;
-};
-
-struct RenderActionMoveXHeightScaled : RenderActionMoveXHeight {
-    RenderActionMoveXHeightScaled(bool up) : RenderActionMoveXHeight(up, true) {}
-};
-
-struct RenderActionSet : RenderAction {
-    RenderActionSet() {}
-
-    RenderActionSet(loia::String s) : text_(s) {}
-
-    RenderActionType action_type() const override { return RenderActionType::SET; }
-
-    void print() const override;
-
-    const loia::String &text() const { return text_; }
-
-    bool render_text() const { return render_text_; }
-
-protected:
-    RenderActionSet(loia::String s, bool render_text) : text_(s), render_text_(render_text) {}
+    bool operator==(const RenderActionSet &) const noexcept = default;
 
 private:
     loia::String text_;
     bool render_text_ = true;
 };
 
-struct RenderActionMoveTextWidth : RenderActionSet {
-    RenderActionMoveTextWidth(loia::String s) : RenderActionSet(s, false) {}
-};
+struct RenderActionMove {
+    RenderActionMove() noexcept = default;
 
-struct RenderActionPush : RenderAction {
-    RenderActionPush() {}
+    RenderActionMove(double movex, double movey, bool scaled = false) noexcept : vec_(PointF(movex, movey)), scaled_(scaled) {}
 
-    RenderActionType action_type() const override { return RenderActionType::PUSH; }
-};
+    double x() const noexcept { return vec_.x(); }
 
-struct RenderActionPop : RenderAction {
-    RenderActionPop() {}
+    double y() const noexcept { return vec_.y(); }
 
-    RenderActionType action_type() const override { return RenderActionType::POP; }
+    PointF vec() const noexcept { return vec_; }
 
-    void print() const override;
+    bool scaled() const noexcept { return scaled_; }
 
-    double pop_x() const { return popx_; }
+    bool operator==(const RenderActionMove &o) const noexcept { return vec_ == o.vec_ && scaled_ == o.scaled_; }
 
-    double pop_y() const { return popy_; }
-protected:
-    RenderActionPop(bool popx, bool popy) : popx_(popx), popy_(popy) {}
 private:
-    bool popx_ = true, popy_ = true;
+    PointF vec_ = PointF(0.0, 0.0);
+    bool scaled_ = false;
 };
 
-struct RenderActionPopX : RenderActionPop {
-    RenderActionPopX() : RenderActionPop(true, false) {}
+struct RenderActionMoveXHeight {
+    RenderActionMoveXHeight() noexcept = default;
+
+    RenderActionMoveXHeight(bool up, bool scaled = false) noexcept : up_(up), scaled_(scaled) {}
+
+    bool up() const noexcept { return up_; }
+
+    bool scaled() const noexcept { return scaled_; }
+
+    bool operator==(const RenderActionMoveXHeight &) const noexcept = default;
+
+private:
+    bool up_ = true;
+    bool scaled_ = false;
 };
 
-struct RenderActionPopY : RenderActionPop {
-    RenderActionPopY() : RenderActionPop(false, true) {}
+struct RenderActionPush {
+    bool operator==(const RenderActionPush &) const noexcept = default;
 };
 
-struct RenderActionNote : RenderAction {
-    RenderActionNote() {}
+struct RenderActionPop {
+    RenderActionPop() noexcept = default;
 
-    RenderActionType action_type() const override { return RenderActionType::NOTE; }
+    RenderActionPop(bool popx, bool popy) noexcept : popx_(popx), popy_(popy) {}
+
+    bool pop_x() const noexcept { return popx_; }
+
+    bool pop_y() const noexcept { return popy_; }
+
+    bool operator==(const RenderActionPop &) const noexcept = default;
+
+private:
+    bool popx_ = true;
+    bool popy_ = true;
 };
 
-struct RenderActionAccidental : RenderAction {
-    RenderActionAccidental() {}
-
-    RenderActionType action_type() const override { return RenderActionType::ACCIDENTAL; }
+struct RenderActionNote {
+    bool operator==(const RenderActionNote &) const noexcept = default;
 };
 
-struct RenderActionStopHAlign : RenderAction {
-    RenderActionStopHAlign() {}
-
-    RenderActionType action_type() const override { return RenderActionType::STOPHALIGN; }
+struct RenderActionAccidental {
+    bool operator==(const RenderActionAccidental &) const noexcept = default;
 };
 
-struct RenderActionScale : RenderAction {
-    RenderActionScale() {}
+struct RenderActionStopHAlign {
+    bool operator==(const RenderActionStopHAlign &) const noexcept = default;
+};
 
-    RenderActionScale(double scale) : scale_(scale) {}
+struct RenderActionScale {
+    RenderActionScale() noexcept = default;
 
-    RenderActionType action_type() const override { return RenderActionType::SCALE; }
+    RenderActionScale(double scale) noexcept : scale_(scale) {}
 
-    double scale() const { return scale_; }
+    double scale() const noexcept { return scale_; }
 
-    void print() const override;
+    bool operator==(const RenderActionScale &) const noexcept = default;
 
 private:
     double scale_ = 1.0;
 };
 
-struct RenderActionParen : RenderAction {
-    virtual DirectionH direction() const = 0;
+struct RenderActionParen {
+    RenderActionParen() noexcept = default;
 
-    RenderActionType action_type() const override { return RenderActionType::PAREN; }
+    explicit RenderActionParen(DirectionH direction) noexcept : direction_(direction) {}
 
-    void print() const override;
+    DirectionH direction() const noexcept { return direction_; }
+
+    bool operator==(const RenderActionParen &) const noexcept = default;
+
+private:
+    DirectionH direction_ = DirectionH::LEFT;
 };
 
-struct RenderActionParenLeft : RenderActionParen {
-    RenderActionParenLeft() {}
+struct RenderAction {
+    enum class RenderActionType : char { SET, MOVE, MOVEXHEIGHT, PUSH, POP, NOTE, ACCIDENTAL, STOPHALIGN, SCALE, PAREN };
 
-    DirectionH direction() const override { return DirectionH::LEFT; }
+    using Payload = loia::Variant<RenderActionSet, RenderActionMove, RenderActionMoveXHeight, RenderActionPush, RenderActionPop,
+                                  RenderActionNote, RenderActionAccidental, RenderActionStopHAlign, RenderActionScale, RenderActionParen>;
+
+    RenderAction() noexcept = default;
+
+    RenderAction(RenderActionSet a) noexcept : payload_(loia::move(a)) {}
+
+    RenderAction(RenderActionMove a) noexcept : payload_(a) {}
+
+    RenderAction(RenderActionMoveXHeight a) noexcept : payload_(a) {}
+
+    RenderAction(RenderActionPush a) noexcept : payload_(a) {}
+
+    RenderAction(RenderActionPop a) noexcept : payload_(a) {}
+
+    RenderAction(RenderActionNote a) noexcept : payload_(a) {}
+
+    RenderAction(RenderActionAccidental a) noexcept : payload_(a) {}
+
+    RenderAction(RenderActionStopHAlign a) noexcept : payload_(a) {}
+
+    RenderAction(RenderActionScale a) noexcept : payload_(a) {}
+
+    RenderAction(RenderActionParen a) noexcept : payload_(a) {}
+
+    static RenderAction set(loia::String s) noexcept { return RenderActionSet(loia::move(s), true); }
+
+    static RenderAction move_text_width(loia::String s) noexcept { return RenderActionSet(loia::move(s), false); }
+
+    static RenderAction move(double movex, double movey) noexcept { return RenderActionMove(movex, movey, false); }
+
+    static RenderAction move_scaled(double movex, double movey) noexcept { return RenderActionMove(movex, movey, true); }
+
+    static RenderAction move_x_height(bool up) noexcept { return RenderActionMoveXHeight(up, false); }
+
+    static RenderAction move_x_height_scaled(bool up) noexcept { return RenderActionMoveXHeight(up, true); }
+
+    static RenderAction push() noexcept { return RenderActionPush{}; }
+
+    static RenderAction pop() noexcept { return RenderActionPop(true, true); }
+
+    static RenderAction pop_x() noexcept { return RenderActionPop(true, false); }
+
+    static RenderAction pop_y() noexcept { return RenderActionPop(false, true); }
+
+    static RenderAction note() noexcept { return RenderActionNote{}; }
+
+    static RenderAction accidental() noexcept { return RenderActionAccidental{}; }
+
+    static RenderAction stop_h_align() noexcept { return RenderActionStopHAlign{}; }
+
+    static RenderAction scale(double s) noexcept { return RenderActionScale(s); }
+
+    static RenderAction paren_left() noexcept { return RenderActionParen(DirectionH::LEFT); }
+
+    static RenderAction paren_right() noexcept { return RenderActionParen(DirectionH::RIGHT); }
+
+    RenderActionType action_type() const noexcept { return static_cast<RenderActionType>(payload_.index()); }
+
+    const Payload &payload() const noexcept { return payload_; }
+
+    Payload &payload() noexcept { return payload_; }
+
+    template <typename T>
+    const T *get_if() const noexcept {
+        return loia::get_if<T>(&payload_);
+    }
+
+    template <typename T>
+    T *get_if() noexcept {
+        return loia::get_if<T>(&payload_);
+    }
+
+    template <typename T>
+    const T &as() const {
+        return loia::get<T>(payload_);
+    }
+
+    void print() const;
+
+    bool operator==(const RenderAction &o) const noexcept { return payload_ == o.payload_; }
+
+private:
+    static void print(RenderActionType type, const loia::String &info);
+
+    Payload payload_;
 };
-
-struct RenderActionParenRight : RenderActionParen {
-    RenderActionParenRight() {}
-
-    DirectionH direction() const override { return DirectionH::RIGHT; }
-};
-
-using RenderActionPtr = std::shared_ptr<RenderAction>;
-using RenderActionMovePtr = std::shared_ptr<RenderActionMove>;
-using RenderActionMoveXHeightPtr = std::shared_ptr<RenderActionMoveXHeight>;
-using RenderActionPopPtr = std::shared_ptr<RenderActionPop>;
-using RenderActionScalePtr = std::shared_ptr<RenderActionScale>;
-using RenderActionSetPtr = std::shared_ptr<RenderActionSet>;
-using RenderActionParenPtr = std::shared_ptr<RenderActionParen>;
 
 //---------------------------------------------------------
 //   ChordToken
@@ -326,7 +344,7 @@ enum class ChordTokenClass : char { ALL, QUALITY, EXTENSION, MODIFIER, TYPE, ACC
 struct ChordToken {
     ChordTokenClass token_class;
     loia::Vec<loia::String> names;
-    loia::Vec<RenderActionPtr> render_list;
+    loia::Vec<RenderAction> render_list;
     void read(XmlReader &);
     void write(XmlWriter &) const;
 
@@ -346,7 +364,7 @@ struct ParsedChord {
     bool parse(const loia::String &, const ChordList *, bool syntax_only = false, bool prefer_minor = false);
     loia::String from_xml(const loia::String &, const loia::String &, const loia::String &, const loia::String &,
                           const loia::Vec<HDegree> &, const ChordList *);
-    const loia::Vec<RenderActionPtr> &render_list(const ChordList *cl, bool stacked);
+    const loia::Vec<RenderAction> &render_list(const ChordList *cl, bool stacked);
 
     bool parseable() const { return parseable_; }
 
@@ -394,7 +412,7 @@ private:
     loia::String modifiers_;
     loia::Vec<loia::String> modifier_list_;
     loia::Vec<ChordToken> token_list_;
-    loia::Vec<RenderActionPtr> render_list_;
+    loia::Vec<RenderAction> render_list_;
     loia::String xml_kind_;
     loia::String xml_text_;
     loia::String xml_symbols_;
@@ -423,8 +441,8 @@ struct ChordDescription {
     loia::String xml_parens;             // MusicXML: kind parentheses-degrees=
     loia::Vec<loia::String> xml_degrees; // MusicXML: list of degrees (if any)
     HChord chord;                        // C based chord
-    loia::Vec<RenderActionPtr> render_list;
-    loia::Vec<RenderActionPtr> render_list_stacked;
+    loia::Vec<RenderAction> render_list;
+    loia::Vec<RenderAction> render_list_stacked;
     bool generated = false;
     bool render_list_generated = false;
     bool export_ok = false;
@@ -492,10 +510,10 @@ struct ChordList : ChordDescriptions {
 public:
     ChordList owned_copy() const;
     loia::Vec<ChordFont> fonts;
-    loia::Vec<RenderActionPtr> render_list_root;
-    loia::Vec<RenderActionPtr> render_list_function;
-    loia::Vec<RenderActionPtr> render_list_bass;
-    loia::Vec<RenderActionPtr> render_list_bass_offset;
+    loia::Vec<RenderAction> render_list_root;
+    loia::Vec<RenderAction> render_list_function;
+    loia::Vec<RenderAction> render_list_bass;
+    loia::Vec<RenderAction> render_list_bass_offset;
     loia::Vec<ChordToken> chord_token_list;
     static int private_id;
 

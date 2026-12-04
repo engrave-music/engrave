@@ -21,10 +21,10 @@
  */
 
 #include <algorithm>
-#include <memory>
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/arc.h>
 #include <loia/span.h>
 
 #include "engraving/dom/measure.h"
@@ -60,7 +60,7 @@ protected:
             tests::create_simple_expression_pattern(dynamic_level_from_type(mpe::DynamicType::NATURAL));
         dummy_pattern_.emplace(0, dummy_pattern_segment_);
 
-        default_profile_ = std::make_shared<ArticulationsProfile>();
+        default_profile_ = loia::make_arc<ArticulationsProfile>();
     }
 
     const Chord *find_chord(const Score *score, int tick, track_idx_t track = 0) const {
@@ -103,7 +103,7 @@ protected:
         return groups;
     }
 
-    ArticulationsProfilePtr default_profile_ = nullptr;
+    ArticulationsProfilePtr default_profile_ = loia::nullopt;
 
     ArticulationPattern dummy_pattern_;
     ArticulationPatternSegment dummy_pattern_segment_;
@@ -130,11 +130,11 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_TenutoAccent) {
     ASSERT_TRUE(chord);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::ACCENT, dummy_pattern_);
-    default_profile_->set_pattern(ArticulationType::TENUTO, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::ACCENT, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::TENUTO, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -179,10 +179,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_NoArticulations) {
     ASSERT_TRUE(chord);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -230,10 +230,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Trill_Modern) {
     int expected_trill_sub_notes_count = 8;
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::TRILL, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::TRILL, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -287,10 +287,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Unexpandable_Trill) {
     int expected_trill_sub_notes_count = 1;
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::TRILL, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::TRILL, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -324,10 +324,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Trill_Baroque) {
     int expected_trill_sub_notes_count = 10;
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::TRILL_BAROQUE, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::TRILL_BAROQUE, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -405,10 +405,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Turn_Regular) {
     std::vector<pitch_level_t> expected_pitches = {plus, nominal_pitch_level, minus, nominal_pitch_level};
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::TURN, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::TURN, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -471,10 +471,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Turn_Inverted) {
     std::vector<pitch_level_t> expected_pitches = {minus, nominal_pitch_level, plus, nominal_pitch_level};
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::INVERTED_TURN, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::INVERTED_TURN, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -539,10 +539,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Turn_Inverted_Slash_Vari
     std::vector<pitch_level_t> expected_pitches = {minus, nominal_pitch_level, plus, nominal_pitch_level};
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::INVERTED_TURN, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::INVERTED_TURN, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -602,10 +602,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Upper_Mordent) {
     std::vector<pitch_level_t> expected_pitches = {nominal_pitch_level, plus, nominal_pitch_level};
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::UPPER_MORDENT, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::UPPER_MORDENT, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -665,10 +665,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Lower_Mordent) {
     std::vector<pitch_level_t> expected_pitches = {nominal_pitch_level, minus, nominal_pitch_level};
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::LOWER_MORDENT, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::LOWER_MORDENT, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -727,10 +727,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Discrete_Glissando) {
     }
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::DISCRETE_GLISSANDO, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::DISCRETE_GLISSANDO, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -799,10 +799,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Continuous_Glissando) {
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::CONTINUOUS_GLISSANDO, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::CONTINUOUS_GLISSANDO, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -883,10 +883,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Glissando_NoPlay) {
     }
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -958,10 +958,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Discrete_Harp_Glissando) {
         expected_pitches.push_back(nominal_pitch_level + pitches_wt.at(i) * ::muse::mpe::pitch_level_step);
     }
 
-    default_profile_->set_pattern(ArticulationType::DISCRETE_GLISSANDO, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::DISCRETE_GLISSANDO, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     TrackEvents result;
     render(chord, 0, ctx, result);
@@ -1000,7 +1000,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Discrete_Harp_Glissando) {
         expected_pitches.push_back(nominal_pitch_level - pitches2.at(i) * ::muse::mpe::pitch_level_step);
     }
 
-    default_profile_->set_pattern(ArticulationType::DISCRETE_GLISSANDO, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::DISCRETE_GLISSANDO, dummy_pattern_);
 
     TrackEvents result2;
     render(second_chord, 0, ctx, result2);
@@ -1037,11 +1037,11 @@ TEST_F(EngravingPlaybackEventsRendererTests, Glissando_on_tied_notes) {
     Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "glissando_on_tied_notes/glissando_on_tied_notes.mscx");
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::DISCRETE_GLISSANDO, dummy_pattern_);
-    default_profile_->set_pattern(ArticulationType::CONTINUOUS_GLISSANDO, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::DISCRETE_GLISSANDO, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::CONTINUOUS_GLISSANDO, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // ###################################################
     // 1st case: Discrete glissando on a tied note
@@ -1190,10 +1190,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Acciaccatura) {
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::ACCIACCATURA, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::ACCIACCATURA, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -1260,10 +1260,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_AcciaccaturaChord) {
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::ACCIACCATURA, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::ACCIACCATURA, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -1331,10 +1331,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_MultiAcciaccatura) {
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::ACCIACCATURA, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::ACCIACCATURA, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -1403,10 +1403,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, GraceNoteWithTiedNotes) {
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::PRE_APPOGGIATURA, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::PRE_APPOGGIATURA, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord with the F4 note on it
     TrackEvents result;
@@ -1471,10 +1471,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Appoggiatura_Post) {
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::POST_APPOGGIATURA, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::POST_APPOGGIATURA, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -1541,10 +1541,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_AppoggiaturaChord_Post) 
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::POST_APPOGGIATURA, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::POST_APPOGGIATURA, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -1614,10 +1614,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_MultiAppoggiatura_Post) 
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::POST_APPOGGIATURA, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::POST_APPOGGIATURA, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -1680,10 +1680,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio) {
                                                    pitch_level(PitchClass::C, 5)};
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::ARPEGGIO, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -1736,11 +1736,11 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Grace) {
                                                    pitch_level(PitchClass::A, 4), pitch_level(PitchClass::C, 5)};
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::ARPEGGIO, dummy_pattern_);
-    default_profile_->set_pattern(ArticulationType::ACCIACCATURA, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::ACCIACCATURA, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -1796,10 +1796,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Up) {
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::ARPEGGIO_UP, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO_UP, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -1867,10 +1867,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Up_TiedNotes) {
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::ARPEGGIO_UP, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO_UP, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -1937,10 +1937,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Down) {
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::ARPEGGIO_DOWN, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO_DOWN, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -2006,10 +2006,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Straight_Down) {
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::ARPEGGIO_STRAIGHT_DOWN, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO_STRAIGHT_DOWN, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -2075,10 +2075,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Straight_Up) {
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::ARPEGGIO_STRAIGHT_UP, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO_STRAIGHT_UP, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -2137,10 +2137,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Bracket) {
     };
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -2176,10 +2176,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, PartiallyTiedArpeggio) {
     ASSERT_TRUE(score);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::ARPEGGIO_UP, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO_UP, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Render the score
     TrackEvents result;
@@ -2267,10 +2267,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, Single_Note_Tremolo) {
                                                    pitch_level(PitchClass::F, 4), pitch_level(PitchClass::F, 4)};
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::TREMOLO8TH, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::TREMOLO8TH, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -2309,11 +2309,11 @@ TEST_F(EngravingPlaybackEventsRendererTests, Single_Note_Tremolo_OnTiedNote) {
     ASSERT_TRUE(score);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
-    default_profile_->set_pattern(ArticulationType::TREMOLO32ND, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::TREMOLO32ND, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [GIVEN] Chord of the 1st tied note (without tremolo)
     const Chord *chord = find_chord(score, 1920);
@@ -2407,11 +2407,11 @@ TEST_F(EngravingPlaybackEventsRendererTests, Single_Note_Tremolo_OnTiedNote_Play
     }
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
-    default_profile_->set_pattern(ArticulationType::TREMOLO32ND, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::TREMOLO32ND, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [GIVEN] First tied note (without tremolo) - should render normally
     const Chord *first_chord = find_chord(score, 1920);
@@ -2474,10 +2474,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, Single_Chord_Tremolo) {
                                                    pitch_level(PitchClass::C, 5)};
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::TREMOLO16TH, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::TREMOLO16TH, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -2526,10 +2526,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, Single_Chord_Tremolo_TiedNotes) {
     constexpr dynamic_level_t later_level = dynamic_level_from_type(mpe::DynamicType::MF);
     later_segment.expression_pattern = tests::create_simple_expression_pattern(later_level);
     sustained_pattern.emplace(hundred_percent, later_segment);
-    default_profile_->set_pattern(ArticulationType::TREMOLO32ND, sustained_pattern);
+    (*default_profile_)->set_pattern(ArticulationType::TREMOLO32ND, sustained_pattern);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Render the score
     TrackEvents result;
@@ -2613,10 +2613,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, PartiallyTiedTremolo) {
     ASSERT_TRUE(score);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::TREMOLO16TH, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::TREMOLO16TH, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Render the score
     TrackEvents result;
@@ -2741,10 +2741,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, Two_Chords_Tremolo) {
                                                        pitch_level(PitchClass::G, 5)};
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::TREMOLO16TH, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::TREMOLO16TH, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Request to render a chord
     TrackEvents result;
@@ -2788,10 +2788,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, Pauses) {
     Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "pauses/pauses.mscx");
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Render the score
     TrackEvents result;
@@ -2874,10 +2874,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, TiedNotesAndRepeats) {
     ASSERT_TRUE(score);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Render the score
     TrackEvents result;
@@ -2978,10 +2978,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, PartialTie) {
     Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "partial_tie.mscx");
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Render the score
     TrackEvents result;
@@ -3087,11 +3087,11 @@ TEST_F(EngravingPlaybackEventsRendererTests, TrillLine_TiedNotes) {
     Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "trill_line_on_tied_notes.mscx");
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
-    default_profile_->set_pattern(ArticulationType::TRILL, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::TRILL, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Render the score
     TrackEvents result;
@@ -3185,10 +3185,10 @@ TEST_F(EngravingPlaybackEventsRendererTests, Trill_TiedNotes) {
     ASSERT_EQ(score->repeat_list().size(), 2);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::TRILL, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::TRILL, dummy_pattern_);
 
     // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [GIVEN] The chord we want to render
     const Measure *first_measure = score->first_measure();
@@ -3280,7 +3280,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, CountIn) {
     ASSERT_TRUE(score);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
 
     // [GIVEN] Anacrusis measure (1/4)
     const Measure *anacrusis_measure_1_4 = score->first_measure();
@@ -3421,16 +3421,16 @@ TEST_F(EngravingPlaybackEventsRendererTests, HandbellsLetVibrate) {
     ASSERT_EQ(score->parts().size(), 1);
 
     // [GIVEN] Fulfill articulations profile with dummy patterns
-    default_profile_->set_pattern(ArticulationType::PEDAL, dummy_pattern_);
+    (*default_profile_)->set_pattern(ArticulationType::PEDAL, dummy_pattern_);
 
     // [GIVEN] Playback context
-    PlaybackContextPtr ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
 
     // [WHEN] Parse the score
     const Part *part = score->parts().front();
     const TrackRange track_range = part->track_range();
     const int last_tick = score->end_tick().ticks();
-    ctx->update(track_range.start_track, track_range.end_track, 0, last_tick);
+    (*ctx)->update(track_range.start_track, track_range.end_track, 0, last_tick);
 
     // [WHEN] Render the score
     TrackEvents result;

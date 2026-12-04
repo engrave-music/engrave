@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/box.h>
+#include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -101,9 +103,9 @@ public:
 
     ImageType image_type() const { return image_type_; }
 
-    bool is_valid() const { return raster_doc_ != nullptr || (image_type_ == ImageType::SVG && store_item_ != nullptr); }
+    bool is_valid() const { return raster_doc_.has_value() || (image_type_ == ImageType::SVG && store_item_ != nullptr); }
 
-    const std::shared_ptr<muse::draw::Pixmap> &raster_image() const { return raster_doc_; }
+    const muse::draw::Pixmap *raster_image() const { return raster_doc_ ? raster_doc_->get() : nullptr; }
 
     SizeF pixel2size(const SizeF &s) const;
     SizeF size2pixel(const SizeF &s) const;
@@ -128,7 +130,7 @@ private:
     bool size_is_spatium_ = false;
     mutable bool dirty_ = false;
 
-    std::shared_ptr<muse::draw::Pixmap> raster_doc_;
+    loia::Optional<loia::Box<muse::draw::Pixmap>> raster_doc_;
 
     ImageType image_type_ = ImageType::NONE;
 };

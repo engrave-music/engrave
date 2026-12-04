@@ -271,7 +271,7 @@ TEST(Read, PlaybackNoteheadUsesSourceSchemeWithoutDisplayData) {
     auto &master = master_of(**opened);
     auto *note = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0))->notes().front();
     note->set_head_scheme(NoteHeadScheme::HEAD_SHAPE_NOTE_7_AIKIN);
-    auto profile = std::make_shared<ArticulationsProfile>();
+    auto profile = loia::make_arc<ArticulationsProfile>();
     ArticulationPattern pattern;
     pattern.emplace(0, ArticulationPatternSegment(ArrangementPattern(hundred_percent, 0),
                                                   PitchPattern(ArticulationMap::expected_size, ten_percent, 0),
@@ -2754,7 +2754,7 @@ TEST(Read, MmrCopiesKeepSourceRepeatsTempoHarmonyAndBeamingGroups) {
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, count);
     PlaybackScoreBuilder builder;
     using namespace muse::mpe;
-    auto profile = std::make_shared<ArticulationsProfile>();
+    auto profile = loia::make_arc<ArticulationsProfile>();
     ArticulationPattern pattern;
     pattern.emplace(0, ArticulationPatternSegment(ArrangementPattern(hundred_percent, 0),
                                                   PitchPattern(ArticulationMap::expected_size, ten_percent, 0),
@@ -3706,7 +3706,7 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
     auto &master = master_of(document);
     auto *session = master.mutation_session();
     const auto before = music::dump_json(music::semantic_dump(&master), 1);
-    const AutomationCurveMap automation = master.automation_data()->curves();
+    const AutomationCurveMap automation = (*master.automation_data())->curves();
     const auto count = layout_count(master);
     const auto *first = master.repeat_list(true).front();
     for (int i = 0; i < 4; ++i) {
@@ -3720,7 +3720,7 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
         }
     }
     EXPECT_EQ(master.repeat_list(true).front(), first);
-    EXPECT_TRUE(master.automation_data()->curves() == automation);
+    EXPECT_TRUE((*master.automation_data())->curves() == automation);
     EXPECT_EQ(layout_count(master), count);
     EXPECT_EQ(music::dump_json(music::semantic_dump(&master), 1), before);
 
@@ -3760,16 +3760,17 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
     point.value.out_value = normalize_tempo(BeatsPerSecond(3.0));
     auto edits = AutomationPointEdits::of(AutomationPointEdit{480, AutomationPointEdit::SetPoint{point}});
     master.apply_automation_points(tempo_key, edits);
-    const auto authored = master.automation_data()->curve(tempo_key).at(480);
+    const auto authored = (*master.automation_data())->curve(tempo_key).at(480);
     master.init_automation();
-    EXPECT_EQ(master.automation_data()->curve(tempo_key).at(480), authored);
-    EXPECT_FALSE(master.automation_data()->curve(tempo_key).at(480).generated);
+    EXPECT_EQ((*master.automation_data())->curve(tempo_key).at(480), authored);
+    EXPECT_FALSE((*master.automation_data())->curve(tempo_key).at(480).generated);
     const auto measures = document.query({.types = loia::Vec<loia::String>::of("Measure")});
     ASSERT_TRUE(measures);
     ASSERT_FALSE(measures->elements.empty());
     ASSERT_TRUE(document.edit(
         {loia::Vec<engrave::Op>::of(engrave::InsertMeasures{.before = engrave::Ref{measures->elements.front().id}, .count = 1})}));
-    const auto &shifted = master.automation_data()->curve(tempo_key);
+    const auto shifted_data = master.automation_data();
+    const auto &shifted = (*shifted_data)->curve(tempo_key);
     ASSERT_TRUE(shifted.contains(2400));
     EXPECT_EQ(shifted.at(2400), authored);
 }

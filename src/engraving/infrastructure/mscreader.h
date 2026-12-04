@@ -20,8 +20,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
-#include <memory>
 
+#include <loia/box.h>
+#include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/types.h>
@@ -30,7 +31,7 @@
 #include <loia/vec.h>
 
 #include "engraving/engravingerrors.h"
-#include "io/iodevice.h"
+#include "io/buffer.h"
 #include "mscio.h"
 
 namespace muse {
@@ -89,7 +90,7 @@ private:
         loia::Vec<loia::u8> file_data(const loia::String &file_name) const;
     private:
         muse::io::IODevice *device_ = nullptr;
-        std::unique_ptr<muse::io::IODevice> owned_device_;
+        loia::Optional<loia::Box<muse::io::Buffer>> owned_device_;
         muse::ZipReader *zip_ = nullptr;
     };
 
@@ -115,7 +116,7 @@ private:
         loia::Vec<loia::u8> file_data(const loia::String &file_name) const;
     private:
         muse::io::IODevice *device_ = nullptr;
-        std::unique_ptr<muse::io::IODevice> owned_device_;
+        loia::Optional<loia::Box<muse::io::Buffer>> owned_device_;
     };
 
     struct MemoryReader {

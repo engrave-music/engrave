@@ -112,14 +112,6 @@ private:
         Type type() override { return GUITAR_IN; }
     };
 
-    struct PtSymbol final : public PtComponent {
-        int value{0};
-
-        PtSymbol(int val) : value(val) {}
-
-        Type type() override { return SYMBOL; }
-    };
-
     struct PtBar final : public PtComponent {
         int measure_no{0};
         int repeat_close{0};
@@ -190,46 +182,6 @@ private:
         Type type() override { return BEAT; }
     };
 
-    struct PtDirection final : public PtComponent {
-        enum Direction {
-            DIRECTION_CODA = 0,
-            DIRECTION_DOUBLE_CODA = 1,
-            DIRECTION_SEGNO = 2,
-            DIRECTION_SEGNO_SEGNO = 3,
-            DIRECTION_FINE = 4,
-            DIRECTION_DA_CAPO = 5,
-            DIRECTION_DAL_SEGNO = 6,
-            DIRECTION_DAL_SEGNO_SEGNO = 7,
-            DIRECTION_TO_CODA = 8,
-            DIRECTION_TO_DOUBLE_CODA = 9,
-            DIRECTION_DA_CAPO_AL_CODA = 10,
-            DIRECTION_DA_CAPO_AL_DOUBLE_CODA = 11,
-            DIRECTION_DAL_SEGNO_AL_CODA = 12,
-            DIRECTION_DAL_SEGNO_AL_DOUBLE_CODA = 13,
-            DIRECTION_DAL_SEGNO_SEGNO_AL_CODA = 14,
-            DIRECTION_DAL_SEGNO_SEGNO_AL_DOUBLE_CODA = 15,
-            DIRECTION_DA_CAPO_AL_FINE = 16,
-            DIRECTION_DAL_SEGNO_AL_FINE = 17,
-            DIRECTION_DAL_SEGNO_SEGNO_AL_FINE = 18
-        };
-
-        enum ActiveSym { ACTIVE_SYMBOL_NONE = 0, ACTIVE_SYMBOL_DC = 1, ACTIVE_SYMBOL_DS = 2, ACTIVE_SYMBOL_DSS = 3 };
-
-        Direction direction{DIRECTION_CODA};
-        ActiveSym active_symbol{ACTIVE_SYMBOL_NONE};
-        int repeat{0};
-
-        PtDirection(int dir, int sym, int rep) : direction((Direction) dir), active_symbol((ActiveSym) sym), repeat(rep) {}
-
-        Type type() override { return T_DIRECTION; }
-    };
-
-    struct PtPosition {
-        int position{0};
-        loia::Vec<std::shared_ptr<PtComponent>> components;
-        void add_component(PtComponent *c);
-    };
-
     struct TrackInfo {
         int number{0};
         loia::String name;
@@ -257,8 +209,6 @@ private:
         loia::String part_name;
         char part_marker{0};
 
-        loia::Vec<PtPosition> positions;
-
         loia::Vec<int> staff_map;
 
         int tempo{0};
@@ -267,14 +217,12 @@ private:
 
         loia::BTreeMap<int, PtChordText> chord_text_map;
         loia::Vec<tBeatList> beats;
-        loia::Ring<std::shared_ptr<PtBar>> bars;
+        loia::Ring<PtBar> bars;
         bool readed{false};
 
         void copy_tracks(PtTrack *);
 
         PtSection(int num);
-        PtPosition &get_position(int pos);
-        int get_next_position_number();
     };
 
     struct ChordData {

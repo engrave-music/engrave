@@ -35,6 +35,7 @@
 #include "../dom/masterscore.h"
 #include "../dom/measure.h"
 #include "../dom/measurerepeat.h"
+#include "../dom/ownedptr.h"
 #include "../dom/range.h"
 #include "../dom/score.h"
 #include "../dom/segment.h"
@@ -483,7 +484,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
 //---------------------------------------------------------
 
 void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx, TimeSig *ts, bool local) {
-    std::unique_ptr<TimeSig> owned_signature(ts);
+    OwnedPtr<TimeSig> owned_signature(ts);
 
     if (fm->is_mm_rest()) {
         fm = fm->mm_rest_first();

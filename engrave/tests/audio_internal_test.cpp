@@ -1087,8 +1087,8 @@ TEST(AudioInternal, BoundedStableSortAndDedupCancellation) {
             muse::mpe::AutomationPoint{muse::mpe::AutomationPoint::ExplicitArrival{muse::real_t(0.8), {}}, muse::real_t(0.8)};
 
         muse::mpe::DynamicAutomationLayers dynamics;
-        dynamics.emplace(0, std::make_shared<const muse::mpe::DynamicAutomationMap>(std::move(curve0)));
-        dynamics.emplace(1, std::make_shared<const muse::mpe::DynamicAutomationMap>(std::move(curve1)));
+        dynamics.emplace(0, loia::make_arc<const muse::mpe::DynamicAutomationMap>(loia::move(curve0)));
+        dynamics.emplace(1, loia::make_arc<const muse::mpe::DynamicAutomationMap>(loia::move(curve1)));
 
         muse::mpe::freeze_dynamics(track, dynamics, progress);
         ExposedSequencer seq;
@@ -1510,8 +1510,9 @@ TEST(AudioInternal, ArticulationProfileJsonKeepsValidFieldsWhenSomeAreMalformed)
     ASSERT_TRUE(engrave::fs::write_file_bytes(path, loia::as_bytes(loia::Span<const char>(partial.data(), partial.size()))));
     const auto profile = resources.repository.load_profile(resource);
     ASSERT_TRUE(profile);
-    EXPECT_EQ(profile->supported_families, loia::Vec<ArticulationFamily>::of(ArticulationFamily::STRINGS, ArticulationFamily::UNDEFINED));
-    const auto &pattern = profile->pattern(ArticulationType::STACCATO);
+    EXPECT_EQ((*profile)->supported_families,
+              loia::Vec<ArticulationFamily>::of(ArticulationFamily::STRINGS, ArticulationFamily::UNDEFINED));
+    const auto &pattern = (*profile)->pattern(ArticulationType::STACCATO);
     ASSERT_EQ(pattern.size(), 1u);
     ASSERT_TRUE(pattern.contains(-2));
     const auto &segment = pattern.at(-2);
@@ -1532,8 +1533,8 @@ TEST(AudioInternal, ArticulationProfileSaveWritesSchemaAndReloads) {
     segment.pitch_pattern.pitch_offset_map.emplace(10000, 75);
     segment.expression_pattern.dynamic_offset_map.emplace(2500, -100);
     auto profile = resources.repository.create_new();
-    profile->supported_families = loia::Vec<ArticulationFamily>::of(ArticulationFamily::STRINGS);
-    profile->set_pattern(ArticulationType::STACCATO, {{1250, segment}});
+    (*profile)->supported_families = loia::Vec<ArticulationFamily>::of(ArticulationFamily::STRINGS);
+    (*profile)->set_pattern(ArticulationType::STACCATO, {{1250, segment}});
     resources.repository.save_profile(path, profile);
 
     const auto saved = engrave::fs::read_file_string(path);
@@ -1579,8 +1580,8 @@ TEST(AudioInternal, ArticulationProfileSaveWritesSchemaAndReloads) {
 
     const auto reloaded = resources.repository.load_profile(path);
     ASSERT_TRUE(reloaded);
-    EXPECT_EQ(reloaded->supported_families, loia::Vec<ArticulationFamily>::of(ArticulationFamily::STRINGS));
-    const auto &pattern = reloaded->pattern(ArticulationType::STACCATO);
+    EXPECT_EQ((*reloaded)->supported_families, loia::Vec<ArticulationFamily>::of(ArticulationFamily::STRINGS));
+    const auto &pattern = (*reloaded)->pattern(ArticulationType::STACCATO);
     ASSERT_EQ(pattern.size(), 1u);
     ASSERT_TRUE(pattern.contains(1250));
     EXPECT_EQ(pattern.at(1250), segment);
@@ -1610,7 +1611,7 @@ TEST(AudioInternal, EmitsIntMinExpressionOffsetFromProfile) {
     ASSERT_TRUE(engrave::fs::write_file_bytes(path, loia::as_bytes(loia::Span<const char>(json.data(), json.size()))));
     const auto profile = resources.repository.load_profile(":/mpe/resources/general_strings_articulations_profile.json");
     ASSERT_TRUE(profile);
-    const auto &pattern = profile->pattern_ptr(ArticulationType::STACCATO);
+    const auto &pattern = (*profile)->pattern_ptr(ArticulationType::STACCATO);
     ASSERT_TRUE(pattern);
 
     constexpr duration_t duration = 100'000;
@@ -1638,7 +1639,7 @@ TEST(AudioInternal, EmitsAverageOfCombinedArticulationExpressionOffsets) {
         ArticulationPatternSegment segment;
         segment.arrangement_pattern.duration_factor_value = hundred_percent;
         segment.expression_pattern.dynamic_offset_map.emplace(0, offset);
-        return std::make_shared<const ArticulationPattern>(ArticulationPattern{{0, std::move(segment)}});
+        return loia::make_arc<const ArticulationPattern>(ArticulationPattern{{0, std::move(segment)}});
     };
 
     constexpr duration_t duration = 100'000;
@@ -1671,9 +1672,9 @@ TEST(AudioInternal, EmitsAverageOfCombinedArticulationExpressionOffsets) {
 TEST(AudioInternal, DynamicAutomationLayersCompareByValue) {
     using namespace muse::mpe;
     auto make_layer = [](double out_val) {
-        auto map = std::make_shared<DynamicAutomationMap>();
-        map->emplace(0, AutomationPoint{.in_value = AutomationPoint::ArrivalFromPrevious{}, .out_value = muse::real_t(out_val)});
-        return map;
+        DynamicAutomationMap map;
+        map.emplace(0, AutomationPoint{.in_value = AutomationPoint::ArrivalFromPrevious{}, .out_value = muse::real_t(out_val)});
+        return loia::make_arc<const DynamicAutomationMap>(loia::move(map));
     };
 
     DynamicAutomationLayers a{{0, make_layer(0.5)}};

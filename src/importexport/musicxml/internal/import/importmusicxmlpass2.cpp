@@ -25,7 +25,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <memory>
 #include <stdexcept>
 
 #include <loia/array.h>
@@ -81,6 +80,7 @@
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/note.h"
 #include "engraving/dom/ottava.h"
+#include "engraving/dom/ownedptr.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/pedal.h"
 #include "engraving/dom/pitchspelling.h"
@@ -2262,9 +2262,9 @@ Err MusicXmlParserPass2::parse() {
  * Create a barline of the specified type.
  */
 
-static std::unique_ptr<BarLine> create_barline(const Score *score, const track_idx_t track, const BarLineType type, const bool visible,
-                                               const loia::String &bar_style, const bool span_staff) {
-    std::unique_ptr<BarLine> barline(Factory::create_bar_line(score->dummy()));
+static OwnedPtr<BarLine> create_barline(const Score *score, const track_idx_t track, const BarLineType type, const bool visible,
+                                        const loia::String &bar_style, const bool span_staff) {
+    OwnedPtr<BarLine> barline(Factory::create_bar_line(score->dummy()));
     barline->set_track(track);
     barline->set_bar_line_type(type);
     barline->set_span_staff(span_staff);
@@ -2287,7 +2287,7 @@ static std::unique_ptr<BarLine> create_barline(const Score *score, const track_i
  * Add barline to the measure at tick.
  */
 
-static void add_barline_to_measure(Measure *measure, const Fraction tick, std::unique_ptr<BarLine> barline) {
+static void add_barline_to_measure(Measure *measure, const Fraction tick, OwnedPtr<BarLine> barline) {
     SegmentType st = SegmentType::BAR_LINE;
     if (tick == measure->end_tick()) {
         st = SegmentType::END_BAR_LINE;

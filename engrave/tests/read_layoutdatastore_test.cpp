@@ -353,7 +353,7 @@ TEST(LayoutDataStore, DiscardRebuildPreservesRichTextHarmonyAndExcerptOutput) {
     ASSERT_EQ(harmony->chords().front()->root_tpc(), 14);
     ASSERT_FALSE(harmony->ldata()->render_item_list().empty());
     EXPECT_TRUE(std::ranges::any_of(harmony->ldata()->render_item_list(),
-                                    [](const auto *item) { return dynamic_cast<const ChordSymbolParen *>(item) != nullptr; }));
+                                    [](const HarmonyRenderItem &item) { return item.as_paren() != nullptr; }));
     expect_discard_rebuild_parity(document, master_of(document), {}, true);
     const auto outline = document.outline();
     ASSERT_TRUE(outline);
@@ -799,18 +799,18 @@ TEST(LayoutDataStore, HarmonyOutputOwnsRenderedChildrenAndColdDestructionDoesNot
         HarmonyRenderItems abandoned;
         auto *paren = Factory::create_parenthesis(harmony.get());
         paren->mutldata()->set_pos(1.25, 2.5);
-        abandoned.adopt(std::make_unique<ChordSymbolParen>(paren, false, 0.0, 0.0));
+        abandoned.push(ChordSymbolParen(paren, false, 0.0, 0.0));
     }
     EXPECT_EQ(store.size(), before + 1);
     HarmonyRenderItems scratch;
     auto *paren = Factory::create_parenthesis(harmony.get());
     paren->mutldata()->set_pos(3.0, 4.0);
-    auto *rendered = new ChordSymbolParen(paren, false, 0.0, 0.0);
-    scratch.adopt(std::unique_ptr<HarmonyRenderItem>(rendered));
+    scratch.push(ChordSymbolParen(paren, false, 0.0, 0.0));
     output->render_item_list.append(std::move(scratch));
     EXPECT_TRUE(scratch.empty());
     ASSERT_EQ(output->render_item_list.value().size(), 1u);
-    EXPECT_EQ(output->render_item_list.front(), rendered);
+    ASSERT_NE(output->render_item_list.front().as_paren(), nullptr);
+    EXPECT_EQ(output->render_item_list.front().as_paren()->paren_item.get(), paren);
     store.erase(*harmony);
     EXPECT_EQ(store.size(), before);
     EXPECT_FALSE(harmony->has_layout_data());
@@ -821,7 +821,7 @@ TEST(LayoutDataStore, HarmonyOutputOwnsRenderedChildrenAndColdDestructionDoesNot
     harmony.reset(Factory::create_harmony(master.dummy()));
     paren = Factory::create_parenthesis(harmony.get());
     paren->mutldata()->set_pos(5.0, 6.0);
-    harmony->mutldata()->render_item_list.adopt(std::make_unique<ChordSymbolParen>(paren, false, 0.0, 0.0));
+    harmony->mutldata()->render_item_list.push(ChordSymbolParen(paren, false, 0.0, 0.0));
     harmony.reset();
     EXPECT_EQ(store.size(), before);
 }
@@ -899,7 +899,7 @@ TEST(LayoutDataStore, LdFieldAndItemPresenceTrackStateUniformly) {
     std::unique_ptr<Harmony> harmony(Factory::create_harmony(master.dummy()));
     auto *harm_ld = harmony->mutldata();
     auto *paren = Factory::create_parenthesis(harmony.get());
-    harm_ld->render_item_list.adopt(std::make_unique<ChordSymbolParen>(paren, false, 0.0, 0.0));
+    harm_ld->render_item_list.push(ChordSymbolParen(paren, false, 0.0, 0.0));
     EXPECT_FALSE(harm_ld->baseline.has_value());
     EXPECT_DOUBLE_EQ(harmony->base_line(), static_cast<const TextBase *>(harmony.get())->base_line());
     harm_ld->baseline = 12.5;

@@ -21,8 +21,6 @@
  */
 #pragma once
 
-#include <memory>
-
 #include <loia/str_view.h>
 
 #include "draw/types/font.h"
@@ -42,7 +40,7 @@ public:
     FontProvider(music::RuntimeFontsDatabase &database, music::RuntimeFontsEngine &engine) : database_(database), engine_(engine) {}
 
     int add_symbol_font(loia::StrView family, loia::StrView path);
-    int add_symbol_font(loia::StrView family, std::shared_ptr<io::IODevice> device);
+    int add_symbol_font(loia::StrView family, io::IODevice &device);
 
     double line_spacing(const Font &f) const;
     double x_height(const Font &f) const;

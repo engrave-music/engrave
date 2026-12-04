@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
-#include <memory>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -19,6 +18,7 @@
 #include "dom/dummyparent.h"
 #include "dom/factory.h"
 #include "dom/masterscore.h"
+#include "dom/ownedptr.h"
 #include "dom/page.h"
 #include "dom/system.h"
 #include "global/slab_pool.h"
@@ -367,7 +367,7 @@ static void clear_output_anchors(Score &score, const Measure *measure = nullptr)
 }
 
 Beam *LayoutDataStore::create_beam() {
-    auto beam = std::unique_ptr<Beam>(Factory::create_beam(score_));
+    auto beam = OwnedPtr<Beam>(Factory::create_beam(score_));
     beam->set_layout_copy(true);
     beam->set_generated(true);
     output_.beams.push_back(beam.get());

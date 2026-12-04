@@ -1357,7 +1357,7 @@ Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470V
     loia::Vec<ExportWarning> blocked;
     if (const auto automation = selected.master_score()->automation_data()) {
         bool authored = false;
-        for (const auto &[key, curve] : automation->curves()) {
+        for (const auto &[key, curve] : (*automation)->curves()) {
             for (const auto &[tick, point] : curve) {
                 poll();
                 if (!point.generated) {

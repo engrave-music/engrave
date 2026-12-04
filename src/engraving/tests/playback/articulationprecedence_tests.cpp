@@ -3,10 +3,10 @@
 // Witnesses for the normalized articulation precedence (playback refactor step 1). Every case first
 // asserts that its input really contains the conflicting articulations, then checks the selected outcome.
 
-#include <memory>
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/arc.h>
 #include <loia/optional.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.h"
@@ -53,7 +53,7 @@ ArticulationPattern blank_pattern() { return pattern_with(PitchPattern(), Expres
 void add_articulation(ArticulationMap &map, const ArticulationType type, ArticulationPattern pattern, const timestamp_t timestamp,
                       const duration_t duration) {
     map.emplace(type, ArticulationAppliedData(
-                          ArticulationMeta(type, std::make_shared<const ArticulationPattern>(std::move(pattern)), timestamp, duration), 0,
+                          ArticulationMeta(type, loia::make_arc<const ArticulationPattern>(loia::move(pattern)), timestamp, duration), 0,
                           hundred_percent));
 }
 
@@ -174,12 +174,12 @@ TEST(EngravingArticulationPrecedenceTests, GraceBeforeAndAfterOneChord) {
         ASSERT_EQ(chord->grace_notes_before().size(), 1);
         ASSERT_EQ(chord->grace_notes_after().size(), 1);
 
-        ArticulationsProfilePtr profile = std::make_shared<ArticulationsProfile>();
+        ArticulationsProfilePtr profile = loia::make_arc<ArticulationsProfile>();
         for (const ArticulationType type :
              {ArticulationType::PRE_APPOGGIATURA, ArticulationType::ACCIACCATURA, ArticulationType::POST_APPOGGIATURA}) {
-            profile->set_pattern(type, blank_pattern());
+            (*profile)->set_pattern(type, blank_pattern());
         }
-        PlaybackContextPtr playback_ctx = std::make_shared<PlaybackContext>(score);
+        PlaybackContextPtr playback_ctx = loia::make_arc<PlaybackContext>(score);
 
         // [GIVEN] The input carries both grace groups
         const ArticulationMap articulations = chord_articulations(chord, profile, playback_ctx);
@@ -230,17 +230,17 @@ TEST(EngravingArticulationPrecedenceTests, GraceBeforeAndAfterInMultibend) {
     add_grace(score, principal, 59, NoteType::APPOGGIATURA, Constants::division / 2);
     ASSERT_EQ(principal->grace_notes_before().size(), 1);
 
-    ArticulationsProfilePtr profile = std::make_shared<ArticulationsProfile>();
+    ArticulationsProfilePtr profile = loia::make_arc<ArticulationsProfile>();
     const ArticulationPattern zero_pattern = pattern_with(PitchPattern(ArticulationMap::expected_size, ten_percent, 0),
                                                           ExpressionPattern(ArticulationMap::expected_size, ten_percent, 0));
     for (const ArticulationType type : {ArticulationType::STANDARD, ArticulationType::MULTIBEND, ArticulationType::PRE_APPOGGIATURA,
                                         ArticulationType::POST_APPOGGIATURA, ArticulationType::DISTORTION}) {
-        profile->set_pattern(type, zero_pattern);
+        (*profile)->set_pattern(type, zero_pattern);
     }
 
-    PlaybackContextPtr playback_ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr playback_ctx = loia::make_arc<PlaybackContext>(score);
     const Part *part = score->parts().front();
-    playback_ctx->update(part->track_range().start_track, part->track_range().end_track, 0, score->end_tick().ticks());
+    (*playback_ctx)->update(part->track_range().start_track, part->track_range().end_track, 0, score->end_tick().ticks());
 
     // [GIVEN] The bent principal carries both grace groups
     RenderingContext principal_ctx = build_rendering_ctx(principal, 0, profile, playback_ctx);
@@ -497,11 +497,11 @@ TEST(EngravingArticulationPrecedenceTests, ArpeggioOverOrnamentAndTremolo) {
         const ArticulationType other = tremolo ? ArticulationType::TREMOLO16TH : ArticulationType::TRILL;
         ASSERT_EQ(tremolo, chord->tremolo_single_chord() != nullptr);
 
-        ArticulationsProfilePtr profile = std::make_shared<ArticulationsProfile>();
+        ArticulationsProfilePtr profile = loia::make_arc<ArticulationsProfile>();
         for (const ArticulationType type : {ArticulationType::ARPEGGIO, ArticulationType::TRILL, ArticulationType::TREMOLO16TH}) {
-            profile->set_pattern(type, blank_pattern());
+            (*profile)->set_pattern(type, blank_pattern());
         }
-        PlaybackContextPtr playback_ctx = std::make_shared<PlaybackContext>(score);
+        PlaybackContextPtr playback_ctx = loia::make_arc<PlaybackContext>(score);
 
         // [GIVEN] The chord carries both, and the other type is lower in enum order
         const ArticulationMap articulations = chord_articulations(chord, profile, playback_ctx);
@@ -548,12 +548,12 @@ TEST(EngravingArticulationPrecedenceTests, MixedBeforeGroupWithDefaultProfile) {
     mpe::ArticulationProfilesRepository repository(*muse::io::file_system());
     const ArticulationsProfilePtr profile = repository.default_profile(ArticulationFamily::KEYBOARDS);
     ASSERT_TRUE(profile);
-    ASSERT_TRUE(profile->contains(ArticulationType::PRE_APPOGGIATURA));
-    ASSERT_TRUE(profile->contains(ArticulationType::POST_APPOGGIATURA));
-    const ArrangementPattern &acciaccatura = profile->pattern(ArticulationType::ACCIACCATURA).cbegin()->second.arrangement_pattern;
+    ASSERT_TRUE((*profile)->contains(ArticulationType::PRE_APPOGGIATURA));
+    ASSERT_TRUE((*profile)->contains(ArticulationType::POST_APPOGGIATURA));
+    const ArrangementPattern &acciaccatura = (*profile)->pattern(ArticulationType::ACCIACCATURA).cbegin()->second.arrangement_pattern;
     ASSERT_EQ(acciaccatura.timestamp_offset_value, -2500);
     ASSERT_EQ(acciaccatura.duration_factor_value, 12000);
-    PlaybackContextPtr playback_ctx = std::make_shared<PlaybackContext>(score);
+    PlaybackContextPtr playback_ctx = loia::make_arc<PlaybackContext>(score);
 
     // [GIVEN] The principal carries all three grace types; the before-group is one PRE budget (2 graces: 2 x 31.25 ms),
     //         the after-group half (250 ms); together 312.5 > 250, scaled to 50 + 200 ms
@@ -654,12 +654,12 @@ TEST(EngravingArticulationPrecedenceTests, GraceGroupBudgetRounding) {
         }
         ASSERT_EQ(chord->grace_notes_after().size(), 1 + c.after_ticks.size());
 
-        ArticulationsProfilePtr profile = std::make_shared<ArticulationsProfile>();
+        ArticulationsProfilePtr profile = loia::make_arc<ArticulationsProfile>();
         for (const ArticulationType type :
              {ArticulationType::PRE_APPOGGIATURA, ArticulationType::ACCIACCATURA, ArticulationType::POST_APPOGGIATURA}) {
-            profile->set_pattern(type, blank_pattern());
+            (*profile)->set_pattern(type, blank_pattern());
         }
-        PlaybackContextPtr playback_ctx = std::make_shared<PlaybackContext>(score);
+        PlaybackContextPtr playback_ctx = loia::make_arc<PlaybackContext>(score);
         RenderingContext ctx = build_rendering_ctx(chord, 0, profile, playback_ctx);
         ChordArticulationsParser::build_chord_articulation_map(chord, ctx, ctx.common_articulations);
         const GraceChordCtx grace_ctx = GraceChordCtx::build_ctx(chord, select_grace_type(ctx.common_articulations), ctx);
@@ -721,16 +721,16 @@ TEST(EngravingArticulationPrecedenceTests, MultibendInheritedGraceMarker) {
             add_grace(score, second, 69, NoteType::ACCIACCATURA, Constants::division / 2);
         }
 
-        ArticulationsProfilePtr profile = std::make_shared<ArticulationsProfile>();
+        ArticulationsProfilePtr profile = loia::make_arc<ArticulationsProfile>();
         const ArticulationPattern zero_pattern = pattern_with(PitchPattern(ArticulationMap::expected_size, ten_percent, 0),
                                                               ExpressionPattern(ArticulationMap::expected_size, ten_percent, 0));
         for (const ArticulationType type : {ArticulationType::STANDARD, ArticulationType::MULTIBEND, ArticulationType::PRE_APPOGGIATURA,
                                             ArticulationType::ACCIACCATURA, ArticulationType::POST_APPOGGIATURA}) {
-            profile->set_pattern(type, zero_pattern);
+            (*profile)->set_pattern(type, zero_pattern);
         }
-        PlaybackContextPtr playback_ctx = std::make_shared<PlaybackContext>(score);
+        PlaybackContextPtr playback_ctx = loia::make_arc<PlaybackContext>(score);
         const Part *part = score->parts().front();
-        playback_ctx->update(part->track_range().start_track, part->track_range().end_track, 0, score->end_tick().ticks());
+        (*playback_ctx)->update(part->track_range().start_track, part->track_range().end_track, 0, score->end_tick().ticks());
 
         // [GIVEN] The chain starts on a grace bend (PRE on its principal); the later principal has no PRE of its own
         ASSERT_EQ(first->grace_notes_before().size(), 1);
@@ -791,8 +791,8 @@ TEST(EngravingArticulationPrecedenceTests, MixedBeforeGroupWithoutAfterGraces) {
     mpe::ArticulationProfilesRepository repository(*muse::io::file_system());
     const ArticulationsProfilePtr profile = repository.default_profile(ArticulationFamily::KEYBOARDS);
     ASSERT_TRUE(profile);
-    ASSERT_EQ(profile->pattern(ArticulationType::ACCIACCATURA).cbegin()->second.arrangement_pattern.timestamp_offset_value, -2500);
-    PlaybackContextPtr playback_ctx = std::make_shared<PlaybackContext>(score);
+    ASSERT_EQ((*profile)->pattern(ArticulationType::ACCIACCATURA).cbegin()->second.arrangement_pattern.timestamp_offset_value, -2500);
+    PlaybackContextPtr playback_ctx = loia::make_arc<PlaybackContext>(score);
 
     // [GIVEN] Both before types and no after type; one PRE budget for two graces: 2 x 31.25 ms
     const ArticulationMap articulations = chord_articulations(chord, profile, playback_ctx);

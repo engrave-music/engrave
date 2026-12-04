@@ -21,9 +21,8 @@
  */
 #pragma once
 
-#include <memory>
-
 #include <loia/algo.h>
+#include <loia/arc.h>
 #include <loia/string.h>
 #include <loia/vec.h>
 
@@ -77,8 +76,8 @@ using SyllableEventList = loia::Vec<SyllableEvent>;
 
 using DynamicAutomationMap = AutomationCurve<timestamp_t>;
 
-struct DynamicAutomationLayers : muse::FlatMap<layer_idx_t, std::shared_ptr<const DynamicAutomationMap>> {
-    using Base = muse::FlatMap<layer_idx_t, std::shared_ptr<const DynamicAutomationMap>>;
+struct DynamicAutomationLayers : muse::FlatMap<layer_idx_t, loia::Arc<const DynamicAutomationMap>> {
+    using Base = muse::FlatMap<layer_idx_t, loia::Arc<const DynamicAutomationMap>>;
     using Base::Base;
 
     friend bool operator==(const DynamicAutomationLayers &lhs, const DynamicAutomationLayers &rhs) noexcept {
@@ -86,7 +85,7 @@ struct DynamicAutomationLayers : muse::FlatMap<layer_idx_t, std::shared_ptr<cons
             return false;
         }
         return loia::equal(lhs.begin(), lhs.end(), rhs.begin(), rhs.end(), [](const auto &a, const auto &b) noexcept {
-            return a.first == b.first && (a.second == b.second || (a.second && b.second && *a.second == *b.second));
+            return a.first == b.first && (a.second == b.second || *a.second == *b.second);
         });
     }
 };

@@ -25,7 +25,6 @@
 #include <loia/utility.h>
 
 #include "engrave/src/runtime/resource_filesystem.h"
-#include "global/io/buffer.h"
 #include "log.h"
 
 using namespace muse;
@@ -93,25 +92,24 @@ int FontsDatabase::add_font(const FontDataKey &key, loia::StrView path) {
         LOGE() << "failed open font: " << key.family().id();
         return -1;
     }
-    return add_font(key, std::make_shared<io::Buffer>(loia::move(*data)));
+    return add_font_bytes(key, loia::move(*data));
 }
 
-int FontsDatabase::add_font(const FontDataKey &key, std::shared_ptr<io::IODevice> device) {
-    if (!device) {
-        LOGE() << "no device for font: " << key.family().id();
-        return -1;
-    }
-
-    if (!device->is_open() && !device->open(io::IODevice::READ_ONLY)) {
+int FontsDatabase::add_font(const FontDataKey &key, io::IODevice &device) {
+    if (!device.is_open() && !device.open(io::IODevice::READ_ONLY)) {
         LOGE() << "failed open font: " << key.family().id();
         return -1;
     }
-    device->seek(0);
-    auto bytes = std::make_shared<const loia::Vec<loia::u8>>(device->read_all());
-    if (bytes->empty()) {
+    device.seek(0);
+    return add_font_bytes(key, device.read_all());
+}
+
+int FontsDatabase::add_font_bytes(const FontDataKey &key, loia::Vec<loia::u8> data) {
+    if (data.empty()) {
         LOGE() << "failed read font: " << key.family().id();
         return -1;
     }
+    auto bytes = loia::make_arc<const loia::Vec<loia::u8>>(loia::move(data));
     const loia::Span<const loia::u8> view(bytes->data(), bytes->size());
     font_bytes_.push_back(bytes);
 
@@ -171,9 +169,9 @@ FontData FontsDatabase::font_data(const FontDataKey &require_key, Font::Type typ
     return FontData{key, info.bytes};
 }
 
-std::shared_ptr<const loia::Vec<loia::u8>> FontsDatabase::font_bytes(const FontDataKey &key) const {
+loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> FontsDatabase::font_bytes(const FontDataKey &key) const {
     const FontInfo &info = font_info(key);
-    return info.valid() ? info.owner : nullptr;
+    return info.valid() ? info.owner : loia::nullopt;
 }
 
 uint64_t FontsDatabase::revision() const { return revision_; }

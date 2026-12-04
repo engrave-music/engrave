@@ -1,5 +1,4 @@
 #pragma once
-#include <memory>
 
 #include <loia/fn.h>
 #include <loia/span.h>
@@ -65,7 +64,7 @@ void mutate_reparent_segment(Segment *item, Measure *parent, Fraction tick);
 void mutate_link_objects(EngravingObject *item, EngravingObject *peer);
 void mutate_unlink_object(EngravingObject *item);
 void mutate_change_mstaff(Measure *measure, MStaff *row, staff_idx_t index, bool adding);
-void mutate_add_mstaff(Measure *measure, std::unique_ptr<MStaff> row, staff_idx_t index);
+void mutate_add_mstaff(Measure *measure, OwnedPtr<MStaff> row, staff_idx_t index);
 void mutate_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding);
 void mutate_staff_brackets(Staff *staff, size_t level, BracketType type, size_t span, bool adding);
 void mutate_staff_membership(Staff *staff, staff_idx_t index, bool adding);

@@ -20,7 +20,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
-#include <memory>
 
 #include <loia/hash_map.h>
 #include <loia/string.h>
@@ -32,7 +31,6 @@
 #include "global/flatmap.h"
 #include "infrastructure/shape.h"
 #include "infrastructure/smufl.h"
-#include "io/iodevice.h"
 #include "style/sid.h"
 #include "types/symid.h"
 
@@ -45,14 +43,12 @@ namespace mu::engraving {
 struct Shape;
 struct EngravingFontsProvider;
 struct EngravingFont;
-using EngravingFontPtr = std::shared_ptr<EngravingFont>;
+using EngravingFontPtr = EngravingFont *;
 
 struct EngravingFont {
 
     EngravingFont(muse::draw::FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, loia::StrView name,
                   loia::StrView family, loia::StrView file_path, loia::StrView metadata_path);
-    EngravingFont(muse::draw::FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, loia::StrView name,
-                  loia::StrView family, std::shared_ptr<muse::io::IODevice> font, std::shared_ptr<muse::io::IODevice> metadata);
     EngravingFont(const EngravingFont &other);
 
     const loia::String &name() const;
@@ -138,8 +134,6 @@ private:
     loia::String family_;
     loia::String font_path_;
     loia::String metadata_path_;
-    std::shared_ptr<muse::io::IODevice> font_device_;
-    std::shared_ptr<muse::io::IODevice> metadata_device_;
 
     loia::HashMap<Sid, PropertyValue> engraving_defaults_;
     double text_enclosure_thickness_ = 0;

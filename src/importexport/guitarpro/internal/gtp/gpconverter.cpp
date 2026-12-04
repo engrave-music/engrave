@@ -539,7 +539,7 @@ void GPConverter::convert_voice(const GPVoice *voice, Context ctx) {
     convert_beats(voice->beats(), ctx);
 }
 
-void GPConverter::convert_beats(const loia::Vec<std::shared_ptr<GPBeat>> &beats, Context ctx) {
+void GPConverter::convert_beats(const loia::Vec<loia::Arc<GPBeat>> &beats, Context ctx) {
     ChordRestContainer grace_chords;
     for (const auto &beat : beats) {
         current_gp_beat_ = beat.get();
@@ -654,7 +654,7 @@ Fraction GPConverter::convert_beat(const GPBeat *beat, ChordRestContainer &grace
     return ctx.cur_tick;
 }
 
-void GPConverter::convert_notes(const loia::Vec<std::shared_ptr<GPNote>> &notes, ChordRest *cr) {
+void GPConverter::convert_notes(const loia::Vec<loia::Arc<GPNote>> &notes, ChordRest *cr) {
     for (const auto &note : notes) {
         convert_note(note.get(), cr);
     }

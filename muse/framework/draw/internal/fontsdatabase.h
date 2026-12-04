@@ -22,9 +22,10 @@
 #pragma once
 
 #include <cstdint>
-#include <memory>
 
+#include <loia/arc.h>
 #include <loia/hash_map.h>
+#include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/types.h>
@@ -42,13 +43,13 @@ struct FontsDatabase {
     void remove_substitutions(loia::StrView f1, loia::Span<const loia::String> substitute_names);
 
     int add_font(const FontDataKey &key, loia::StrView path);
-    int add_font(const FontDataKey &key, std::shared_ptr<io::IODevice> device);
+    int add_font(const FontDataKey &key, io::IODevice &device);
     void remove_font(const FontDataKey &key);
 
     FontDataKey actual_font(const FontDataKey &require_key, Font::Type type) const;
     loia::Vec<FontDataKey> substitution_fonts(const FontDataKey &require_key) const;
     FontData font_data(const FontDataKey &require_key, Font::Type type) const;
-    std::shared_ptr<const loia::Vec<loia::u8>> font_bytes(const FontDataKey &key) const;
+    loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> font_bytes(const FontDataKey &key) const;
 
     uint64_t revision() const;
 
@@ -58,11 +59,12 @@ private:
         int id = -1;
         FontDataKey key;
         loia::Span<const loia::u8> bytes;
-        std::shared_ptr<const loia::Vec<loia::u8>> owner;
+        loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> owner;
 
         bool valid() const { return id > -1; }
     };
 
+    int add_font_bytes(const FontDataKey &key, loia::Vec<loia::u8> data);
     const FontDataKey &default_font(Font::Type type) const;
     const FontInfo &font_info(const FontDataKey &key) const;
     void release(const FontInfo &fi);
@@ -72,7 +74,7 @@ private:
     loia::HashMap<FontDataKey, FontInfo, FontDataKeyHash> fonts_;
     // Stable resource storage, including retired versions borrowed by old faces.
     // Every FontsEngine/FontFaceFT using this database must be destroyed first.
-    loia::Vec<std::shared_ptr<const loia::Vec<loia::u8>>> font_bytes_;
+    loia::Vec<loia::Arc<const loia::Vec<loia::u8>>> font_bytes_;
     uint64_t revision_ = 0;
     int font_id_ = -1;
 };

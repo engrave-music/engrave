@@ -23,7 +23,6 @@
 #include "chordlist.h"
 
 #include <algorithm>
-#include <stdexcept>
 
 #include <loia/array.h>
 #include <loia/charconv.h>
@@ -55,59 +54,13 @@ using namespace muse;
 using namespace muse::io;
 
 namespace mu::engraving {
-namespace {
-RenderActionPtr copy_action(const RenderAction &action) {
-    using Kind = RenderAction::RenderActionType;
-    switch (action.action_type()) {
-        case Kind::SET: return std::make_shared<RenderActionSet>(static_cast<const RenderActionSet &>(action));
-        case Kind::MOVE: return std::make_shared<RenderActionMove>(static_cast<const RenderActionMove &>(action));
-        case Kind::MOVEXHEIGHT: return std::make_shared<RenderActionMoveXHeight>(static_cast<const RenderActionMoveXHeight &>(action));
-        case Kind::PUSH: return std::make_shared<RenderActionPush>(static_cast<const RenderActionPush &>(action));
-        case Kind::POP: return std::make_shared<RenderActionPop>(static_cast<const RenderActionPop &>(action));
-        case Kind::NOTE: return std::make_shared<RenderActionNote>(static_cast<const RenderActionNote &>(action));
-        case Kind::ACCIDENTAL: return std::make_shared<RenderActionAccidental>(static_cast<const RenderActionAccidental &>(action));
-        case Kind::STOPHALIGN: return std::make_shared<RenderActionStopHAlign>(static_cast<const RenderActionStopHAlign &>(action));
-        case Kind::SCALE: return std::make_shared<RenderActionScale>(static_cast<const RenderActionScale &>(action));
-        case Kind::PAREN:
-            if (static_cast<const RenderActionParen &>(action).direction() == DirectionH::LEFT)
-                return std::make_shared<RenderActionParenLeft>();
-            return std::make_shared<RenderActionParenRight>();
-    }
-    throw std::logic_error("unknown chord render action in source snapshot");
-}
-
-void own_actions(loia::Vec<RenderActionPtr> &actions) {
-    for (auto &action : actions)
-        if (action) action = copy_action(*action);
-}
-} // namespace
-
 ChordDescriptions::ChordDescriptions(const ChordDescriptions &other) {
     for (const auto &[id, description] : other) {
         emplace(id, loia::make_box<ChordDescription>(*description));
     }
 }
 
-ChordList ChordList::owned_copy() const {
-    // Reuse the music-domain representation, including its configuration and
-    // private IDs, but share no render-action objects with the live list.
-    ChordList result = *this;
-    own_actions(result.render_list_root);
-    own_actions(result.render_list_function);
-    own_actions(result.render_list_bass);
-    own_actions(result.render_list_bass_offset);
-    for (auto &token : result.chord_token_list) own_actions(token.render_list);
-    for (auto &entry : result) {
-        auto &description = *entry.second;
-        own_actions(description.render_list);
-        own_actions(description.render_list_stacked);
-        for (auto &parsed : description.parsed_chords) {
-            own_actions(parsed.render_list_);
-            for (auto &token : parsed.token_list_) own_actions(token.render_list);
-        }
-    }
-    return result;
-}
+ChordList ChordList::owned_copy() const { return *this; }
 
 //---------------------------------------------------------
 //   HChord
@@ -394,7 +347,7 @@ void HChord::add(const loia::Vec<HDegree> &degree_list) {
 //   readRenderList
 //---------------------------------------------------------
 
-static void read_render_list(loia::StrView val, loia::Vec<RenderActionPtr> &render_list) {
+static void read_render_list(loia::StrView val, loia::Vec<RenderAction> &render_list) {
     render_list.clear();
     loia::Vec<loia::StrView> sl = muse::text_ops::split(val, ' ', true);
     for (const loia::StrView s : sl) {
@@ -405,7 +358,7 @@ static void read_render_list(loia::StrView val, loia::Vec<RenderActionPtr> &rend
                 double movex = muse::text_ops::to_double(ssl[1]);
                 double movey = muse::text_ops::to_double(ssl[2]);
 
-                render_list.emplace_back(new RenderActionMove(movex, movey));
+                render_list.push_back(RenderAction::move(movex, movey));
             }
         } else if (s.starts_with("ms:")) {
             loia::Vec<loia::StrView> ssl = muse::text_ops::split(s, ':', true);
@@ -414,36 +367,36 @@ static void read_render_list(loia::StrView val, loia::Vec<RenderActionPtr> &rend
                 double movex = muse::text_ops::to_double(ssl[1]);
                 double movey = muse::text_ops::to_double(ssl[2]);
 
-                render_list.emplace_back(new RenderActionMoveScaled(movex, movey));
+                render_list.push_back(RenderAction::move_scaled(movex, movey));
             }
         } else if (s == ":mx") {
-            render_list.emplace_back(new RenderActionMoveXHeight(true));
+            render_list.push_back(RenderAction::move_x_height(true));
         } else if (s == ":mxs") {
-            render_list.emplace_back(new RenderActionMoveXHeightScaled(true));
+            render_list.push_back(RenderAction::move_x_height_scaled(true));
         } else if (s.starts_with("sc:")) {
             loia::Vec<loia::StrView> ssl = muse::text_ops::split(s, ':', true);
             if (ssl.size() == 2) {
                 double scale = muse::text_ops::to_double(ssl[1]);
-                render_list.emplace_back(new RenderActionScale(scale));
+                render_list.push_back(RenderAction::scale(scale));
             }
         } else if (s == ":push") {
-            render_list.emplace_back(new RenderActionPush());
+            render_list.push_back(RenderAction::push());
         } else if (s == ":pop") {
-            render_list.emplace_back(new RenderActionPop());
+            render_list.push_back(RenderAction::pop());
         } else if (s == ":popx") {
-            render_list.emplace_back(new RenderActionPopX());
+            render_list.push_back(RenderAction::pop_x());
         } else if (s == ":popy") {
-            render_list.emplace_back(new RenderActionPopY());
+            render_list.push_back(RenderAction::pop_y());
         } else if (s == ":n") {
-            render_list.emplace_back(new RenderActionNote());
+            render_list.push_back(RenderAction::note());
         } else if (s == ":a") {
-            render_list.emplace_back(new RenderActionAccidental());
+            render_list.push_back(RenderAction::accidental());
         } else if (s == ":pl") {
-            render_list.emplace_back(new RenderActionParenLeft());
+            render_list.push_back(RenderAction::paren_left());
         } else if (s == ":pr") {
-            render_list.emplace_back(new RenderActionParenRight());
+            render_list.push_back(RenderAction::paren_right());
         } else {
-            render_list.emplace_back(new RenderActionSet(loia::String(s)));
+            render_list.push_back(RenderAction::set(loia::String(s)));
         }
     }
 }
@@ -452,70 +405,50 @@ static void read_render_list(loia::StrView val, loia::Vec<RenderActionPtr> &rend
 //   writeRenderList
 //---------------------------------------------------------
 
-static loia::String render_program(const loia::Vec<RenderActionPtr> &al) {
+static loia::String render_program(const loia::Vec<RenderAction> &al) {
     loia::String s;
 
-    for (const RenderActionPtr &a : al) {
+    for (const RenderAction &a : al) {
         if (auto *budget = active_write_budget) {
             // Include the growing UTF-16 string and the writer's escaped and encoded copies.
-            const auto units =
-                a->action_type() == RenderAction::RenderActionType::SET ? static_cast<const RenderActionSet &>(*a).text().size() : 64;
+            const auto *set_action = a.get_if<RenderActionSet>();
+            const auto units = set_action ? set_action->text().size() : 64;
             if (!budget->charge((static_cast<uint64_t>(units) + 1) * 32)) throw WriteBudgetStop{};
         }
         if (!s.empty()) {
             s += " ";
         }
-        switch (a->action_type()) {
-            case RenderAction::RenderActionType::SET: {
-                const RenderActionSetPtr set = std::static_pointer_cast<RenderActionSet>(a);
-                s += set->text();
-                break;
-            }
-            case RenderAction::RenderActionType::MOVE: {
-                const RenderActionMovePtr move = std::static_pointer_cast<RenderActionMove>(a);
-
-                if (!real_is_null(move->x()) || !real_is_null(move->y())) {
-                    const char *scaled = move->scaled() ? "s" : "";
-                    s += muse::text_ops::arg("m%1:%2:%3", scaled, move->x(), move->y());
-                }
-                break;
-            }
-            case RenderAction::RenderActionType::MOVEXHEIGHT: {
-                const RenderActionMoveXHeightPtr movex = std::static_pointer_cast<RenderActionMoveXHeight>(a);
-                const char *scaled = movex->scaled() ? "s" : "";
-                s += muse::text_ops::arg(":mx%1", scaled);
-                break;
-            }
-            case RenderAction::RenderActionType::SCALE: {
-                const RenderActionScalePtr scale = std::static_pointer_cast<RenderActionScale>(a);
-                s += muse::text_ops::arg("sc:%1", scale->scale());
-                break;
-            }
-            case RenderAction::RenderActionType::PUSH: s += ":push"; break;
-            case RenderAction::RenderActionType::POP: {
-                const RenderActionPopPtr pop = std::static_pointer_cast<RenderActionPop>(a);
-                const char *coord = pop->pop_x() && pop->pop_y() ? "" : (pop->pop_x() ? "x" : "y");
-                s += muse::text_ops::arg(":pop%1", coord);
-                break;
-            }
-            case RenderAction::RenderActionType::NOTE: s += ":n"; break;
-            case RenderAction::RenderActionType::ACCIDENTAL: s += ":a"; break;
-            case RenderAction::RenderActionType::PAREN: {
-                const RenderActionParenPtr paren = std::static_pointer_cast<RenderActionParen>(a);
-                s += paren->direction() == DirectionH::LEFT ? ":pl" : ":pr";
-                break;
-            }
-            case RenderAction::RenderActionType::STOPHALIGN:
-                // Internal, skip
-                break;
-        }
+        loia::visit(loia::Overloaded{
+                        [&](const RenderActionSet &set) { s += set.text(); },
+                        [&](const RenderActionMove &move) {
+                            if (!real_is_null(move.x()) || !real_is_null(move.y())) {
+                                const char *scaled = move.scaled() ? "s" : "";
+                                s += muse::text_ops::arg("m%1:%2:%3", scaled, move.x(), move.y());
+                            }
+                        },
+                        [&](const RenderActionMoveXHeight &movex) {
+                            const char *scaled = movex.scaled() ? "s" : "";
+                            s += muse::text_ops::arg(":mx%1", scaled);
+                        },
+                        [&](const RenderActionScale &scale) { s += muse::text_ops::arg("sc:%1", scale.scale()); },
+                        [&](const RenderActionPush &) { s += ":push"; },
+                        [&](const RenderActionPop &pop) {
+                            const char *coord = pop.pop_x() && pop.pop_y() ? "" : (pop.pop_x() ? "x" : "y");
+                            s += muse::text_ops::arg(":pop%1", coord);
+                        },
+                        [&](const RenderActionNote &) { s += ":n"; },
+                        [&](const RenderActionAccidental &) { s += ":a"; },
+                        [&](const RenderActionParen &paren) { s += paren.direction() == DirectionH::LEFT ? ":pl" : ":pr"; },
+                        [&](const RenderActionStopHAlign &) {
+                            // Internal, skip
+                        },
+                    },
+                    a.payload());
     }
     return s;
 }
 
-static void write_render_list(XmlWriter &xml, const loia::Vec<RenderActionPtr> &al, loia::StrView name) {
-    xml.tag(name, render_program(al));
-}
+static void write_render_list(XmlWriter &xml, const loia::Vec<RenderAction> &al, loia::StrView name) { xml.tag(name, render_program(al)); }
 
 //---------------------------------------------------------
 //  read
@@ -1711,7 +1644,7 @@ double ChordList::position(const loia::Vec<loia::String> &names, bool stack_modi
 //   renderList
 //---------------------------------------------------------
 
-const loia::Vec<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl, bool stacked) {
+const loia::Vec<RenderAction> &ParsedChord::render_list(const ChordList *cl, bool stacked) {
     // generate anew on each call,
     // in case chord list has changed since last time
     if (!render_list_.empty()) {
@@ -1775,7 +1708,7 @@ const loia::Vec<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl, 
         }
         const bool modifier_end = cur_mod.ends_with(n) && mod_idx < final_mod_idx;
 
-        loia::Vec<RenderActionPtr> rl;
+        loia::Vec<RenderAction> rl;
         loia::Vec<ChordToken> defined_tokens;
         bool found = false;
         // potential definitions for token
@@ -1816,23 +1749,23 @@ const loia::Vec<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl, 
 
             // This is the first modifier. Discount subsequent items from horizontal alignment
             if (cl->exclude_mods_h_align() && mod_idx == 0) {
-                render_list_.emplace_back(new RenderActionStopHAlign());
+                render_list_.push_back(RenderAction::stop_h_align());
             }
 
             // Jazz superscript
             if (super_script_modifier) {
                 // Set scale
-                render_list_.emplace_back(new RenderActionScale(cl->stacked_modifier_mag()));
+                render_list_.push_back(RenderAction::scale(cl->stacked_modifier_mag()));
                 // Move to x-height
-                render_list_.emplace_back(new RenderActionPush());
-                render_list_.emplace_back(new RenderActionMoveXHeight(true));
+                render_list_.push_back(RenderAction::push());
+                render_list_.push_back(RenderAction::move_x_height(true));
             }
 
             // Stacked modifiers
             if (stack_modifier) {
                 // Pad modifier stack before
                 if (first_modifier_token) {
-                    render_list_.emplace_back(new RenderActionMove(0.15, 0));
+                    render_list_.push_back(RenderAction::move(0.15, 0));
                     first_modifier_token = false;
                 }
 
@@ -1864,75 +1797,75 @@ const loia::Vec<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl, 
 
                 if (cur_mod_starts_with_sus_or_add) { // Align sus or add left
                     if (n_is_sus_or_add) {
-                        render_list_.emplace_back(new RenderActionPush());
+                        render_list_.push_back(RenderAction::push());
                     }
                 } else if (n_is_acc &&
                            next_mod_starts_with_acc) { // current line has accidental, next line has accidental -> push before accidental
-                    render_list_.emplace_back(new RenderActionPush());
+                    render_list_.push_back(RenderAction::push());
                 } else if (!cur_mod_starts_with_acc &&
                            !next_mod_starts_with_acc) { // current line has no accidental, next line has no accidental -> push before degree
-                    render_list_.emplace_back(new RenderActionPush());
+                    render_list_.push_back(RenderAction::push());
                 } else if (cur_mod_starts_with_acc && !next_mod_starts_with_acc &&
                            !n_is_acc) { // current line has accidental, next line has no accidental ->  push before degree
-                    render_list_.emplace_back(new RenderActionPush());
+                    render_list_.push_back(RenderAction::push());
                 } else if (!cur_mod_starts_with_acc && next_mod_starts_with_acc &&
                            !n_is_paren) { // current line has no accidental, next line has accidental -> push before degree
-                    render_list_.emplace_back(new RenderActionPush()); // and move by next line's accidental's width to align
+                    render_list_.push_back(RenderAction::push()); // and move by next line's accidental's width to align
                     loia::String next_acc = without_digits(next_mod);
                     // Apply scaling and use renderList to match the behavior of standard accidental rendering
-                    render_list_.emplace_back(new RenderActionScale(cl->stacked_modifier_mag()));
+                    render_list_.push_back(RenderAction::scale(cl->stacked_modifier_mag()));
                     const ChordToken acc_tok = cl->token(next_acc, ChordTokenClass::MODIFIER);
                     if (acc_tok.is_valid()) {
-                        for (const RenderActionPtr &a : acc_tok.render_list) {
-                            if (a->action_type() == RenderAction::RenderActionType::SET) {
-                                render_list_.emplace_back(new RenderActionMoveTextWidth("s" + next_acc));
+                        for (const RenderAction &a : acc_tok.render_list) {
+                            if (a.action_type() == RenderAction::RenderActionType::SET) {
+                                render_list_.push_back(RenderAction::move_text_width("s" + next_acc));
                             } else {
-                                render_list_.emplace_back(a);
+                                render_list_.push_back(a);
                             }
                         }
                     }
-                    render_list_.emplace_back(new RenderActionScale(1 / cl->stacked_modifier_mag()));
+                    render_list_.push_back(RenderAction::scale(1 / cl->stacked_modifier_mag()));
                 }
 
                 // Set scale
-                render_list_.emplace_back(new RenderActionScale(cl->stacked_modifier_mag()));
+                render_list_.push_back(RenderAction::scale(cl->stacked_modifier_mag()));
                 // Move to x-height
-                render_list_.emplace_back(new RenderActionPush());
-                render_list_.emplace_back(new RenderActionMoveXHeight(true));
+                render_list_.push_back(RenderAction::push());
+                render_list_.push_back(RenderAction::move_x_height(true));
             }
         }
 
         if (!real_is_null(y_adjust)) {
-            render_list_.emplace_back(new RenderActionMove(0.0, y_adjust));
+            render_list_.push_back(RenderAction::move(0.0, y_adjust));
         }
         if (found) {
             render_list_.append_range(rl.as_span());
         } else {
             // no definition for token, so render as literal
-            render_list_.emplace_back(new RenderActionSet(tok.names.front()));
+            render_list_.push_back(RenderAction::set(tok.names.front()));
         }
         // Reset adjust
         if (!real_is_null(y_adjust)) {
-            render_list_.emplace_back(new RenderActionMove(0.0, -y_adjust));
+            render_list_.push_back(RenderAction::move(0.0, -y_adjust));
         }
 
         if (tok.token_class == ChordTokenClass::MODIFIER && !n.empty() && super_script_modifier) {
-            render_list_.emplace_back(new RenderActionPopY());
-            render_list_.emplace_back(new RenderActionScale(1 / cl->stacked_modifier_mag()));
+            render_list_.push_back(RenderAction::pop_y());
+            render_list_.push_back(RenderAction::scale(1 / cl->stacked_modifier_mag()));
         }
 
         // Stacked modifiers
         if (tok.token_class == ChordTokenClass::MODIFIER && !n.empty() && stack_modifier) {
             // Reset move to x-height
-            render_list_.emplace_back(new RenderActionPopY());
+            render_list_.push_back(RenderAction::pop_y());
             // Reset scale
-            render_list_.emplace_back(new RenderActionScale(1 / cl->stacked_modifier_mag()));
+            render_list_.push_back(RenderAction::scale(1 / cl->stacked_modifier_mag()));
             if (modifier_end != closing_paren_pending) {
                 mod_idx++;
                 closing_paren_pending = false;
 
                 // Restore x position
-                render_list_.emplace_back(new RenderActionPopX());
+                render_list_.push_back(RenderAction::pop_x());
             }
         }
     }
@@ -2368,26 +2301,19 @@ void charge_write_budget(std::uint64_t bytes) {
 
 // A render program has no spelling for width-only text, a downward x-height move, or an alignment stop.
 bool legacy_chord_action(const RenderAction &action) {
-    using Type = RenderAction::RenderActionType;
-    switch (action.action_type()) {
-        case Type::SET: return static_cast<const RenderActionSet &>(action).render_text();
-        case Type::MOVEXHEIGHT: return static_cast<const RenderActionMoveXHeight &>(action).up();
-        case Type::MOVE:
-        case Type::PUSH:
-        case Type::POP:
-        case Type::NOTE:
-        case Type::ACCIDENTAL:
-        case Type::SCALE:
-        case Type::PAREN: return true;
-        case Type::STOPHALIGN: return false;
-    }
-    return false;
+    return loia::visit(loia::Overloaded{
+                           [](const RenderActionSet &a) { return a.render_text(); },
+                           [](const RenderActionMoveXHeight &a) { return a.up(); },
+                           [](const RenderActionStopHAlign &) { return false; },
+                           [](const auto &) { return true; },
+                       },
+                       action.payload());
 }
 
-bool legacy_chord_actions(const loia::Vec<RenderActionPtr> &actions) {
-    for (const RenderActionPtr &action : actions) {
+bool legacy_chord_actions(const loia::Vec<RenderAction> &actions) {
+    for (const RenderAction &action : actions) {
         poll_write_budget();
-        if (!legacy_chord_action(*action)) return false;
+        if (!legacy_chord_action(action)) return false;
     }
     return true;
 }
@@ -2722,43 +2648,30 @@ void ChordList::check_chord_list(const MStyle &style) {
 //    only for debugging
 //---------------------------------------------------------
 
-void RenderAction::print(RenderActionType type, const loia::String &info) const {
+void RenderAction::print(RenderActionType type, const loia::String &info) {
     static const char *names[] = {"SET", "MOVE", "MOVEXHEIGHT", "PUSH", "POP", "NOTE", "ACCIDENTAL", "STOPHALIGN", "SCALE", "PAREN"};
     LOGD("%10s %s", names[int(type)], info.c_str());
 }
 
-void RenderActionMove::print() const {
-    loia::String info = muse::text_ops::arg("%1 %2", vec_.x(), vec_.y());
-    RenderAction::print(action_type(), info);
-}
-
-void RenderActionSet::print() const {
-    loia::String info = muse::text_ops::arg("<%1>", text_);
-    RenderAction::print(action_type(), info);
-}
-
-void RenderActionPop::print() const {
-    loia::String info = muse::text_ops::arg("pop x: %1 pop y: %2", popx_, popy_);
-    RenderAction::print(action_type(), info);
-}
-
-void RenderActionScale::print() const {
-    loia::String info = muse::text_ops::arg("%1", scale_);
-    RenderAction::print(action_type(), info);
-}
-
-void RenderActionMoveScaled::print() const {
-    loia::String info = muse::text_ops::arg("SCALED %1 %2", x(), y());
-    RenderAction::print(action_type(), info);
-}
-
-void RenderActionMoveXHeight::print() const {
-    loia::String info = muse::text_ops::arg("up: %1", up_);
-    RenderAction::print(action_type(), info);
-}
-
-void RenderActionParen::print() const {
-    loia::String info = muse::text_ops::arg("direction: %1", direction() == DirectionH::LEFT ? "left" : "right");
-    RenderAction::print(action_type(), info);
+void RenderAction::print() const {
+    const RenderActionType type = action_type();
+    loia::visit(loia::Overloaded{
+                    [type](const RenderActionSet &a) { print(type, muse::text_ops::arg("<%1>", a.text())); },
+                    [type](const RenderActionMove &a) {
+                        if (a.scaled()) {
+                            print(type, muse::text_ops::arg("SCALED %1 %2", a.x(), a.y()));
+                        } else {
+                            print(type, muse::text_ops::arg("%1 %2", a.x(), a.y()));
+                        }
+                    },
+                    [type](const RenderActionMoveXHeight &a) { print(type, muse::text_ops::arg("up: %1", a.up())); },
+                    [type](const RenderActionPop &a) { print(type, muse::text_ops::arg("pop x: %1 pop y: %2", a.pop_x(), a.pop_y())); },
+                    [type](const RenderActionScale &a) { print(type, muse::text_ops::arg("%1", a.scale())); },
+                    [type](const RenderActionParen &a) {
+                        print(type, muse::text_ops::arg("direction: %1", a.direction() == DirectionH::LEFT ? "left" : "right"));
+                    },
+                    [type](const auto &) { print(type, ""); },
+                },
+                payload_);
 }
 } // namespace mu::engraving

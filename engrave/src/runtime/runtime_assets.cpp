@@ -4,7 +4,6 @@
 
 #include <cstring>
 #include <exception>
-#include <memory>
 
 #include <ft2build.h>
 #include <loia/arc.h>
@@ -37,25 +36,14 @@
 #include "global/types/text_ops.h"
 
 namespace music {
-namespace {
-
-namespace draw = muse::draw;
-namespace efs = engrave::fs;
-
-constexpr loia::u64 k_max_font_file_bytes = 64ull * 1024ull * 1024ull;
-constexpr loia::u64 k_max_sound_font_file_bytes = 128ull * 1024ull * 1024ull;
-constexpr loia::usize k_max_retained_fonts = 32;
-constexpr loia::usize k_max_retained_sound_fonts = 32;
-constexpr loia::usize k_max_retained_bytes = 256ull * 1024ull * 1024ull;
-
-struct CacheStore {
-    explicit CacheStore(loia::String root) : root_(loia::move(root)) {}
+struct RuntimeCacheStore {
+    explicit RuntimeCacheStore(loia::String root) : root_(loia::move(root)) {}
 
     loia::Expected<void, loia::String> ensure_directory() {
         if (owned_) return {};
         loia::String base_dir = root_;
         if (base_dir.empty()) {
-            auto temp = efs::temp_directory_path();
+            auto temp = engrave::fs::temp_directory_path();
             if (!temp || temp->empty()) {
                 return loia::Unexpected(loia::String("Failed to resolve the temporary directory for runtime fonts"));
             }
@@ -67,9 +55,9 @@ struct CacheStore {
             static loia::Atomic<loia::u64> sequence{0};
             const loia::String name = loia::format("musescore-runtime-fonts-{}-{}-{}", rng.next_u32(), rng.next_u32(),
                                                    sequence.fetch_add(1, loia::MemoryOrder::Relaxed));
-            const loia::String candidate = efs::join(base_dir, name);
+            const loia::String candidate = engrave::fs::join(base_dir, name);
 
-            auto created = efs::create_directory(candidate);
+            auto created = engrave::fs::create_directory(candidate);
             if (!created.is_ok()) {
                 return loia::Unexpected(
                     loia::format("Failed to create runtime font cache directory '{}': {}", candidate, created.error().message));
@@ -78,9 +66,9 @@ struct CacheStore {
                 continue; // Never adopt a pre-existing path; try fresh randomness.
             }
 
-            auto absolute = efs::absolute(candidate);
-            if (!absolute || absolute->empty() || !efs::is_absolute(*absolute)) {
-                loia::ignore = efs::remove(candidate);
+            auto absolute = engrave::fs::absolute(candidate);
+            if (!absolute || absolute->empty() || !engrave::fs::is_absolute(*absolute)) {
+                loia::ignore = engrave::fs::remove(candidate);
                 return loia::Unexpected(loia::String("Failed to resolve the runtime font cache directory path"));
             }
 
@@ -92,16 +80,16 @@ struct CacheStore {
         return loia::Unexpected(loia::String("Failed to create a unique runtime font cache directory"));
     }
 
-    ~CacheStore() {
+    ~RuntimeCacheStore() noexcept {
         if (!owned_ || dir_.empty()) {
             return;
         }
-        loia::ignore = efs::remove_all(dir_);
+        loia::ignore = engrave::fs::remove_all(dir_);
     }
 
     loia::Expected<void, loia::String> clear() {
         if (!owned_) return {};
-        if (auto removed = efs::remove_all(dir_); !removed) {
+        if (auto removed = engrave::fs::remove_all(dir_); !removed) {
             return loia::Unexpected(loia::format("Failed to remove the owned runtime resource cache: {}", removed.error().message));
         }
         owned_ = false;
@@ -125,10 +113,10 @@ struct CacheStore {
         return {};
     }
 
-    CacheStore(const CacheStore &) = delete;
-    CacheStore &operator=(const CacheStore &) = delete;
-    CacheStore(CacheStore &&) = delete;
-    CacheStore &operator=(CacheStore &&) = delete;
+    RuntimeCacheStore(const RuntimeCacheStore &) = delete;
+    RuntimeCacheStore &operator=(const RuntimeCacheStore &) = delete;
+    RuntimeCacheStore(RuntimeCacheStore &&) = delete;
+    RuntimeCacheStore &operator=(RuntimeCacheStore &&) = delete;
 
     loia::Expected<loia::StrView, loia::String> dir() {
         if (auto ensured = ensure_directory(); !ensured) return loia::Unexpected(loia::move(ensured.error()));
@@ -143,17 +131,28 @@ private:
     bool shutdown_pending_ = false;
 };
 
-struct ResourceLease {
-    explicit ResourceLease(std::shared_ptr<CacheStore> cache) : cache_(loia::move(cache)) { cache_->retain(); }
+struct RuntimeResourceLease {
+    explicit RuntimeResourceLease(loia::Arc<RuntimeCacheStore> cache) : cache_(loia::move(cache)) { cache_->retain(); }
 
-    ~ResourceLease() { cache_->release(); }
+    ~RuntimeResourceLease() noexcept { cache_->release(); }
 
-    ResourceLease(const ResourceLease &) = delete;
-    ResourceLease &operator=(const ResourceLease &) = delete;
+    RuntimeResourceLease(const RuntimeResourceLease &) = delete;
+    RuntimeResourceLease &operator=(const RuntimeResourceLease &) = delete;
 
 private:
-    std::shared_ptr<CacheStore> cache_;
+    loia::Arc<RuntimeCacheStore> cache_;
 };
+
+namespace {
+
+namespace draw = muse::draw;
+namespace efs = engrave::fs;
+
+constexpr loia::u64 k_max_font_file_bytes = 64ull * 1024ull * 1024ull;
+constexpr loia::u64 k_max_sound_font_file_bytes = 128ull * 1024ull * 1024ull;
+constexpr loia::usize k_max_retained_fonts = 32;
+constexpr loia::usize k_max_retained_sound_fonts = 32;
+constexpr loia::usize k_max_retained_bytes = 256ull * 1024ull * 1024ull;
 
 struct TempFileGuard {
     explicit TempFileGuard(loia::String path) : path_(loia::move(path)) {}
@@ -304,7 +303,7 @@ loia::Box<draw::FontsEngine> create_engine(music::RuntimeFontsDatabase &database
 
 struct RuntimeAssets::Impl {
     RuntimeFontsOwner owner;
-    std::shared_ptr<CacheStore> cache_store;
+    loia::Optional<loia::Arc<RuntimeCacheStore>> cache_store;
     loia::Optional<loia::Box<RuntimeFontsDatabase>> database;
     loia::Optional<loia::Box<draw::CairoFontCache>> cairo_fonts;
     loia::Optional<loia::Box<RuntimeFontsEngine>> proxy_engine;
@@ -315,7 +314,7 @@ struct RuntimeAssets::Impl {
 
     loia::usize retained_resource_bytes() const {
         loia::usize result = 0;
-        for (const auto &font : retained_fonts) result += font.bytes ? font.bytes->size() : 0;
+        for (const auto &font : retained_fonts) result += font.bytes ? (*font.bytes)->size() : 0;
         for (const auto &font : retained_sound_fonts) result += font.size;
         return result;
     }
@@ -360,10 +359,10 @@ RuntimeAssets::RuntimeAssets(loia::StrView cache_root) : impl_(loia::make_box<Im
     if (!cache_root.empty()) {
         loia::ignore = efs::create_directories(cache_root);
     }
-    impl_->cache_store = std::make_shared<CacheStore>(loia::String(cache_root));
+    impl_->cache_store = loia::make_arc<RuntimeCacheStore>(loia::String(cache_root));
     impl_->database = loia::make_box<RuntimeFontsDatabase>(loia::make_arc<ActiveTable>());
     impl_->cairo_fonts = loia::make_box<draw::CairoFontCache>(**impl_->database);
-    impl_->proxy_engine = loia::make_box<RuntimeFontsEngine>(impl_->owner, impl_->cache_store, create_engine(**impl_->database));
+    impl_->proxy_engine = loia::make_box<RuntimeFontsEngine>(impl_->owner, *impl_->cache_store, create_engine(**impl_->database));
     impl_->provider = loia::make_box<draw::FontProvider>(**impl_->database, **impl_->proxy_engine);
 }
 
@@ -393,7 +392,7 @@ loia::Expected<void, loia::String> RuntimeAssets::shutdown() {
     // cache directory until the last one is released.
     impl_->cairo_fonts.reset();
     (*impl_->proxy_engine)->set_engine(loia::nullopt);
-    if (auto cleared = impl_->cache_store->shutdown(); !cleared) {
+    if (auto cleared = (*impl_->cache_store)->shutdown(); !cleared) {
         return cleared;
     }
     impl_->retained_fonts.clear();
@@ -402,9 +401,9 @@ loia::Expected<void, loia::String> RuntimeAssets::shutdown() {
     return {};
 }
 
-std::shared_ptr<const void> RuntimeAssets::retain() {
+loia::Optional<loia::Arc<const RuntimeResourceLease>> RuntimeAssets::retain() {
     impl_->owner.check();
-    return std::make_shared<ResourceLease>(impl_->cache_store);
+    return loia::make_arc<RuntimeResourceLease>(*impl_->cache_store);
 }
 
 loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrView source_path) {
@@ -416,8 +415,8 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
     loia::Vec<loia::u8> bytes = loia::move(*loaded_bytes);
 
     for (const FontRecord &retained : d.retained_fonts) {
-        if (retained.bytes && retained.bytes->size() == bytes.size() &&
-            std::memcmp(retained.bytes->data(), bytes.data(), bytes.size()) == 0) {
+        if (retained.bytes && (*retained.bytes)->size() == bytes.size() &&
+            std::memcmp((*retained.bytes)->data(), bytes.data(), bytes.size()) == 0) {
             return d.reactivate_retained(retained);
         }
     }
@@ -442,7 +441,7 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
     const int font_id = d.next_font_id;
     static loia::Atomic<loia::u64> file_sequence{0};
     const loia::String file_name = loia::format("font_{}_{}.ttf", font_id, file_sequence.fetch_add(1, loia::MemoryOrder::Relaxed));
-    auto cache_dir = d.cache_store->dir();
+    auto cache_dir = (*d.cache_store)->dir();
     if (!cache_dir) return loia::Unexpected(loia::move(cache_dir.error()));
     const loia::String destination = efs::join(*cache_dir, file_name);
     TempFileGuard cache_file_guard(destination);
@@ -457,7 +456,7 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
     }
     const loia::String retained_path = loia::move(*absolute_destination);
 
-    std::shared_ptr<const loia::Vec<loia::u8>> shared_bytes = std::make_shared<const loia::Vec<loia::u8>>(loia::move(bytes));
+    auto shared_bytes = loia::make_arc<const loia::Vec<loia::u8>>(loia::move(bytes));
 
     FontRecord record;
     record.info.id = font_id;
@@ -536,7 +535,7 @@ loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::freeze_sound_f
     if (d.retained_resource_bytes() > ::music::k_max_retained_bytes - bytes.size()) {
         return loia::Unexpected(loia::String("Retained runtime resource bytes exceed the 256 MiB limit"));
     }
-    auto cache_dir = d.cache_store->dir();
+    auto cache_dir = (*d.cache_store)->dir();
     if (!cache_dir) return loia::Unexpected(loia::move(cache_dir.error()));
     const loia::String destination = efs::join(*cache_dir, loia::format("soundfont_{}.sf2", d.retained_sound_fonts.size()));
     TempFileGuard guard(destination);

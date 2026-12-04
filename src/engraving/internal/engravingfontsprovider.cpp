@@ -38,41 +38,33 @@ void EngravingFontsProvider::deinit() {
 
 void EngravingFontsProvider::add_internal_font(loia::StrView name, loia::StrView family, loia::StrView file_path) {
     const loia::String metadata_path = loia::path::join(loia::path::parent(file_path), "metadata.json");
-    std::shared_ptr<EngravingFont> f = std::make_shared<EngravingFont>(font_provider_, *this, name, family, file_path, metadata_path);
-    symbol_fonts_.push_back(f);
+    symbol_fonts_.push_back(loia::make_arc<EngravingFont>(font_provider_, *this, name, family, file_path, metadata_path));
     fallback_.font = nullptr;
 }
 
 void EngravingFontsProvider::add_external_font(loia::StrView name, loia::StrView family, loia::StrView file_path,
                                                loia::StrView metadata_path) {
     external_symbol_fonts_.emplace(muse::text_ops::to_lower_ascii(name),
-                                   std::make_shared<EngravingFont>(font_provider_, *this, name, family, file_path, metadata_path));
+                                   loia::make_arc<EngravingFont>(font_provider_, *this, name, family, file_path, metadata_path));
 }
 
-void EngravingFontsProvider::add_external_font(loia::StrView name, loia::StrView family, std::shared_ptr<muse::io::IODevice> font,
-                                               std::shared_ptr<muse::io::IODevice> metadata) {
-    std::shared_ptr<EngravingFont> f =
-        std::make_shared<EngravingFont>(font_provider_, *this, name, family, std::move(font), std::move(metadata));
-    external_symbol_fonts_.emplace(muse::text_ops::to_lower_ascii(name), f);
-}
-
-std::shared_ptr<EngravingFont> EngravingFontsProvider::do_font_by_name(loia::StrView name) const {
+EngravingFont *EngravingFontsProvider::do_font_by_name(loia::StrView name) const {
     // External fonts should have higher priority than internal fonts
     const loia::String name_lo = muse::text_ops::to_lower_ascii(name);
     auto it = external_symbol_fonts_.find(name_lo);
     if (it != external_symbol_fonts_.end()) {
-        return it->second;
+        return it->second.get();
     }
-    for (const std::shared_ptr<EngravingFont> &f : symbol_fonts_) {
+    for (const loia::Arc<EngravingFont> &f : symbol_fonts_) {
         if (muse::text_ops::equals_ignore_case(f->name(), name_lo)) {
-            return f;
+            return f.get();
         }
     }
     return nullptr;
 }
 
 EngravingFontPtr EngravingFontsProvider::font_by_name(loia::StrView name) const {
-    std::shared_ptr<EngravingFont> font = do_font_by_name(name);
+    EngravingFont *font = do_font_by_name(name);
     if (!font) {
         font = do_fallback_font();
     }
@@ -83,14 +75,14 @@ EngravingFontPtr EngravingFontsProvider::font_by_name(loia::StrView name) const 
 
 loia::Vec<EngravingFontPtr> EngravingFontsProvider::fonts() const {
     loia::Vec<EngravingFontPtr> fs;
-    for (const std::shared_ptr<EngravingFont> &f : symbol_fonts_) {
+    for (const loia::Arc<EngravingFont> &f : symbol_fonts_) {
         const loia::String name_lo = muse::text_ops::to_lower_ascii(f->name());
         if (external_symbol_fonts_.find(name_lo) == external_symbol_fonts_.end()) {
-            fs.push_back(f);
+            fs.push_back(f.get());
         }
     }
     for (const auto &[_, f] : external_symbol_fonts_) {
-        fs.push_back(f);
+        fs.push_back(f.get());
     }
     return fs;
 }
@@ -100,7 +92,7 @@ void EngravingFontsProvider::set_fallback_font(loia::StrView name) {
     fallback_.font = nullptr;
 }
 
-std::shared_ptr<EngravingFont> EngravingFontsProvider::do_fallback_font() const {
+EngravingFont *EngravingFontsProvider::do_fallback_font() const {
     if (!fallback_.font) {
         fallback_.font = do_font_by_name(fallback_.name);
         IF_ASSERT_FAILED(fallback_.font) { return nullptr; }
@@ -110,17 +102,20 @@ std::shared_ptr<EngravingFont> EngravingFontsProvider::do_fallback_font() const 
 }
 
 EngravingFontPtr EngravingFontsProvider::fallback_font() const {
-    std::shared_ptr<EngravingFont> font = do_fallback_font();
+    EngravingFont *font = do_fallback_font();
     font->ensure_load();
     return font;
 }
 
-bool EngravingFontsProvider::is_fallback_font(const EngravingFont *f) const { return do_fallback_font().get() == f; }
+bool EngravingFontsProvider::is_fallback_font(const EngravingFont *f) const { return do_fallback_font() == f; }
 
-void EngravingFontsProvider::clear_external_fonts() { external_symbol_fonts_.clear(); }
+void EngravingFontsProvider::clear_external_fonts() {
+    external_symbol_fonts_.clear();
+    fallback_.font = nullptr;
+}
 
 void EngravingFontsProvider::load_all_fonts() {
-    for (std::shared_ptr<EngravingFont> &f : symbol_fonts_) {
+    for (loia::Arc<EngravingFont> &f : symbol_fonts_) {
         f->ensure_load();
     }
     for (const auto &[_, f] : external_symbol_fonts_) {

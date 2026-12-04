@@ -23,8 +23,6 @@
 #ifndef MU_ENGRAVING_SYMBOL_H
 #define MU_ENGRAVING_SYMBOL_H
 
-#include <memory>
-
 #include <loia/str_view.h>
 #include <loia/string.h>
 
@@ -54,9 +52,9 @@ public:
 
     Symbol &operator=(const Symbol &) = delete;
 
-    void set_sym(SymId s, const std::shared_ptr<EngravingFont> &sf = nullptr);
+    void set_sym(SymId s, EngravingFont *sf = nullptr);
 
-    void set_score_font(const std::shared_ptr<EngravingFont> &font) { score_font_ = font; }
+    void set_score_font(EngravingFont *font) { score_font_ = font; }
 
     void set_symbols_size(double size) { symbols_size_ = size; }
 
@@ -64,7 +62,7 @@ public:
 
     SymId sym() const { return sym_; }
 
-    const std::shared_ptr<EngravingFont> &score_font() const { return score_font_; }
+    EngravingFont *score_font() const { return score_font_; }
 
     double symbols_size() const { return symbols_size_; }
 
@@ -86,7 +84,7 @@ protected:
     Symbol(ElementType type, const Symbol &);
 
     SymId sym_ = SymId::NO_SYM;
-    std::shared_ptr<EngravingFont> score_font_ = nullptr;
+    EngravingFont *score_font_ = nullptr;
     double symbols_size_ = 1.0;
     double sym_angle_ = 0.0;
 };

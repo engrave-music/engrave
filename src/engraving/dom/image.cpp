@@ -109,7 +109,9 @@ Image::Image(const Image &img) : BSymbol(img) {
     set_store_item(img.store_item_);
     size_is_spatium_ = img.size_is_spatium_;
     if (image_type_ == ImageType::RASTER) {
-        raster_doc_ = img.raster_doc_ ? std::make_shared<Pixmap>(*img.raster_doc_) : nullptr;
+        if (img.raster_doc_) {
+            raster_doc_ = loia::make_box<Pixmap>(**img.raster_doc_);
+        }
     }
     set_z(img.z());
 }
@@ -143,7 +145,7 @@ muse::SizeF Image::image_size() const {
     }
 
     if (image_type_ == ImageType::RASTER) {
-        muse::Size raster_size = raster_doc_->size();
+        muse::Size raster_size = (*raster_doc_)->size();
         return muse::SizeF(raster_size.width(), raster_size.height());
     }
 

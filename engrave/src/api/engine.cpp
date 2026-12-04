@@ -291,7 +291,7 @@ Result<loia::Box<Document>> Engine::Impl::open_input(loia::StrView bytes, const 
     }
     if (bytes.size() > max_input_bytes && !uncompressed_xml(format))
         return fail(ErrorCode::RESOURCE_LIMIT, loia::format("the input exceeds {} bytes", max_input_bytes));
-    music::ScoreProject project;
+    loia::Optional<music::ScoreProject> project;
     std::exception_ptr oom;
     try {
         if (*format == Format::MNX) {
@@ -317,14 +317,14 @@ Result<loia::Box<Document>> Engine::Impl::open_input(loia::StrView bytes, const 
     // input, before the DOM exists and before anything can rewrite the archive.
     music::ScoreAudioMixDefaults audio_defaults;
     if (*format == Format::MSCZ) audio_defaults = music::score_audio_mix_defaults(bytes);
-    if (project->is_corrupted_upon_loading())
+    if ((*project)->is_corrupted_upon_loading())
         diagnostics.push_back({Severity::WARNING, "the score failed the engine's sanity check after loading"});
-    auto repairs = id_repairs(*project->master_score());
+    auto repairs = id_repairs(*(*project)->master_score());
     if (options.strict_ids && !repairs.empty()) {
         return fail(ErrorCode::INVALID_INPUT, "the score has malformed or duplicated element ids: " + repairs.front().message);
     }
     diagnostics.append_range(repairs.as_span());
-    return Document::Impl::make(state, loia::move(project), loia::move(audio_defaults), loia::move(diagnostics));
+    return Document::Impl::make(state, loia::move(*project), loia::move(audio_defaults), loia::move(diagnostics));
 }
 
 Result<loia::Box<Document>> Engine::open(loia::StrView file, const OpenOptions &options) {
@@ -371,7 +371,7 @@ Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options
     auto abs_mscx = fs::absolute(mscx);
     if (!abs_mscx) return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the template '{}': {}", mscx, abs_mscx.error().message));
 
-    music::ScoreProject project;
+    loia::Optional<music::ScoreProject> project;
     std::exception_ptr oom;
     try {
         auto loaded = music::load_native_score_dir(**impl_->state->context, *abs_mscx);
@@ -386,8 +386,8 @@ Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options
         return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the template '{}': {}", mscx, error.what()));
     }
     if (oom) std::rethrow_exception(oom);
-    apply_metadata(project->master_score(), options);
-    return Document::Impl::make(impl_->state, loia::move(project), {}, {});
+    apply_metadata((*project)->master_score(), options);
+    return Document::Impl::make(impl_->state, loia::move(*project), {}, {});
 }
 
 } // namespace engrave

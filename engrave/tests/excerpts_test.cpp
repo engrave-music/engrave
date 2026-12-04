@@ -102,13 +102,13 @@ mu::engraving::ChordLine *check_chordline_playback(mu::engraving::Score *score, 
 
     // Exercise the playback consumer as well as the stored property. A nonempty
     // Fall profile ensures the enabled control cannot pass by emitting nothing.
-    auto profile = std::make_shared<ArticulationsProfile>();
+    auto profile = loia::make_arc<ArticulationsProfile>();
     ArticulationPattern pattern;
     pattern.emplace(0, ArticulationPatternSegment(
                            ArrangementPattern(::muse::mpe::hundred_percent, 0), PitchPattern(2, ::muse::mpe::hundred_percent, 0),
                            ExpressionPattern(2, ::muse::mpe::hundred_percent, dynamic_level_from_type(muse::mpe::DynamicType::NATURAL))));
     profile->set_pattern(ArticulationType::FALL, pattern);
-    auto playback = std::make_shared<PlaybackContext>(score);
+    auto playback = loia::make_arc<PlaybackContext>(score);
     const auto rendering = build_rendering_ctx(chord, 0, profile, playback);
     check(rendering.is_valid(), "Invalid playback rendering context");
     ArticulationMap articulations;

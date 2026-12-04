@@ -346,11 +346,10 @@ void PowerTab::read_tempo_marker(PtTrack &info) {
 
 void PowerTab::read_section_symbol(PtTrack &info) {
     int section = read_short();
-    int position = read_u_int8();
-    int data = read_int();
+    (void) read_u_int8(); // position
+    (void) read_int();    // data
 
-    int end_number = data >> 16;
-    info.get_section(section).get_position(position).add_component(new PtSymbol(end_number));
+    (void) info.get_section(section);
 }
 
 void PowerTab::read_time_signature(PtBar *bar) {
@@ -363,22 +362,19 @@ void PowerTab::read_time_signature(PtBar *bar) {
 }
 
 void PowerTab::read_bar_line(PtSection &sec) {
-    auto bar = new PtBar();
+    PtBar bar;
     /*int position =*/read_u_int8();
     auto b_type = read_u_int8();
 
-    bar->repeat_start = (b_type >> 5) == 3;
-    bar->repeat_close = (b_type >> 5) == 4 ? b_type - 128 : 0;
+    bar.repeat_start = (b_type >> 5) == 3;
+    bar.repeat_close = (b_type >> 5) == 4 ? b_type - 128 : 0;
 
-    bar->measure_no = sec.number;
+    bar.measure_no = sec.number;
 
     read_key_signature();
-    read_time_signature(bar);
+    read_time_signature(&bar);
     read_rehearsal_sign(sec);
-    //sec.getPosition(position).addComponent(bar);
-    sec.bars.push_back(std::shared_ptr<PtBar>(bar));
-    /*if (bars.empty() || ( bars.back()->measureNo < bar->measureNo ))
-          bars.push_back(bar);*/
+    sec.bars.push_back(bar);
 }
 
 void PowerTab::read_staff(int staff, PtSection &sec) {
@@ -810,25 +806,21 @@ void PowerTab::add_to_score(PtSection &sec) {
             score->append_part(part);
         }
     }
-    auto bar1 = sec.bars.front();
-    while (bar1->denominator == 0) {
-        if (sec.bars.size() == 1) {
-            break;
-        }
+    while (sec.bars.front().denominator == 0 && sec.bars.size() > 1) {
         sec.bars.pop_front();
-        bar1 = sec.bars.front();
     }
-    if (bar1->denominator == 0) {
-        bar1->denominator = 4;
-        bar1->numerator = 4;
+    PtBar &bar1 = sec.bars.front();
+    if (bar1.denominator == 0) {
+        bar1.denominator = 4;
+        bar1.numerator = 4;
     }
-    auto measure = create_measure(bar1.get(), tick);
+    auto measure = create_measure(&bar1, tick);
     if (repeat_count) {
         measure->set_repeat_end(true);
         measure->set_repeat_count(repeat_count);
     }
-    repeat_count = bar1->repeat_close;
-    if (bar1->repeat_start) {
+    repeat_count = bar1.repeat_close;
+    if (bar1.repeat_start) {
         measure->set_repeat_start(true);
     }
     if (sec.bars.size() > 1) {
@@ -914,25 +906,21 @@ void PowerTab::add_to_score(PtSection &sec) {
         if (empty) {
             break;
         }
-        auto bar = sec.bars.front();
-        while (bar->denominator == 0) {
-            if (sec.bars.size() == 1) {
-                break;
-            }
+        while (sec.bars.front().denominator == 0 && sec.bars.size() > 1) {
             sec.bars.pop_front();
-            bar = sec.bars.front();
         }
-        if (bar->denominator == 0) {
-            bar->denominator = measure->timesig().denominator();
-            bar->numerator = measure->timesig().numerator();
+        PtBar &bar = sec.bars.front();
+        if (bar.denominator == 0) {
+            bar.denominator = measure->timesig().denominator();
+            bar.numerator = measure->timesig().numerator();
         }
-        measure = create_measure(bar.get(), measure->end_tick());
+        measure = create_measure(&bar, measure->end_tick());
         if (repeat_count) {
             measure->set_repeat_end(true);
             measure->set_repeat_count(repeat_count);
         }
-        repeat_count = bar->repeat_close;
-        if (bar->repeat_start) {
+        repeat_count = bar.repeat_close;
+        if (bar.repeat_start) {
             measure->set_repeat_start(true);
         }
         if (sec.bars.size() > 2) {
@@ -940,13 +928,13 @@ void PowerTab::add_to_score(PtSection &sec) {
         }
     }
     if (sec.bars.size()) {
-        auto bar = sec.bars.back();
-        if (bar->repeat_start) {
+        const PtBar &bar = sec.bars.back();
+        if (bar.repeat_start) {
             measure->set_repeat_start(true);
         }
-        if (bar->repeat_close) {
+        if (bar.repeat_close) {
             measure->set_repeat_end(true);
-            measure->set_repeat_count(bar->repeat_close);
+            measure->set_repeat_count(bar.repeat_close);
         }
         sec.bars.clear();
     }
@@ -1064,18 +1052,17 @@ void PowerTab::read_section(PtSection &sec) {
         }
     }
 
-    auto bar = new PtBar();
-    bar->repeat_close = (last_bar_data >> 5 == 4) ? last_bar_data - 128 : 0;
-    sec.bars.push_back(std::shared_ptr<PtBar>(bar));
-    //sec.getPosition(sec.getNextPositionNumber()).addComponent(bar);
+    PtBar bar;
+    bar.repeat_close = (last_bar_data >> 5 == 4) ? last_bar_data - 128 : 0;
+    sec.bars.push_back(bar);
 }
 
 void PowerTab::read_direction(PtSection &sec) {
-    int position = read_u_int8();
+    (void) sec;
+    (void) read_u_int8(); // position
     int symbol_count = read_u_int8();
     for (int i = 0; i < symbol_count; ++i) {
-        unsigned int data = read_short();
-        sec.get_position(position).add_component(new PtDirection((data >> 8), ((data & 0xC0) >> 6), (data & 0x1F)));
+        (void) read_short();
     }
 }
 
@@ -1182,34 +1169,6 @@ PowerTab::PtSection &PowerTab::PtTrack::get_section(int ind) {
 }
 
 PowerTab::PtSection::PtSection(int num) { number = num; }
-
-PowerTab::PtPosition &PowerTab::PtSection::get_position(int pos) {
-    unsigned int i = 0;
-    while (i < positions.size()) {
-        auto &p = positions[i];
-        if (p.position == pos) {
-            return p;
-        }
-        ++i;
-    }
-    PtPosition p;
-    p.position = pos;
-    positions.emplace_back(p);
-    return positions.back();
-}
-
-int PowerTab::PtSection::get_next_position_number() {
-    int next = 0;
-    unsigned int k = 0;
-    while (k < positions.size()) {
-        auto p = positions[k];
-        next = std::max(next, p.position + 1);
-        ++k;
-    }
-    return next;
-}
-
-void PowerTab::PtPosition::add_component(PtComponent *c) { components.push_back(std::shared_ptr<PtComponent>(c)); }
 
 //---------------------------------------------------------
 //   read

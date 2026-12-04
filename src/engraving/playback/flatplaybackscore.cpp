@@ -3,8 +3,8 @@
 
 #include <algorithm>
 #include <exception>
-#include <memory>
 
+#include <loia/arc.h>
 #include <loia/span.h>
 
 #include "playbackwalk.h"
@@ -122,7 +122,7 @@ void PlaybackScore::release(loia::Optional<loia::FnRef<void()>> checkpoint) {
             step();
         }
     }
-    if (context) context->release(step);
+    if (context) (*context)->release(step);
     context.reset();
     tracks.clear();
     poll();
@@ -173,7 +173,7 @@ PlaybackScore PlaybackScoreBuilder::build(Score *score, loia::Optional<loia::FnR
         (*active_checkpoint)();
     }
 
-    result.context = std::make_shared<PlaybackContext>(score);
+    result.context = loia::make_arc<PlaybackContext>(score);
     const PlaybackContextPtr &playback_ctx = result.context;
     const PlaybackEventsRenderer renderer;
     PlaybackSetupDataResolver setup_resolver;

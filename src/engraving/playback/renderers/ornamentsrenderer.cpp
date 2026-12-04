@@ -370,7 +370,7 @@ void OrnamentsRenderer::create_events(const ArticulationType type, NominalNoteCt
             sub_note_ctx.pitch_level += pitch_offsets[alteration_sub_note_idx];
 
             int utick = timestamp_to_tick(sub_note_ctx.chord_ctx.score, sub_note_ctx.timestamp);
-            sub_note_ctx.dynamic_level = note_ctx.chord_ctx.playback_ctx->appliable_dynamic_level(track_idx, utick);
+            sub_note_ctx.dynamic_level = (*note_ctx.chord_ctx.playback_ctx)->appliable_dynamic_level(track_idx, utick);
 
             update_articulation_boundaries(type, sub_note_ctx.timestamp, sub_note_ctx.duration, sub_note_ctx.articulations);
 

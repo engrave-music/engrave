@@ -2,10 +2,10 @@
 // Native runtime font services and retained asset storage.
 #pragma once
 
-#include <memory>
-
+#include <loia/arc.h>
 #include <loia/box.h>
 #include <loia/expected.h>
+#include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/vec.h>
@@ -16,6 +16,8 @@ struct FontProvider;
 } // namespace muse::draw
 
 namespace music {
+struct RuntimeCacheStore;
+struct RuntimeResourceLease;
 struct RuntimeFontsDatabase;
 struct RuntimeFontsEngine;
 
@@ -61,7 +63,7 @@ struct RuntimeAssets {
     // Keeps immutable files alive for an audio session that outlives the core.
     // Acquire and release on the owner thread; the last lease performs deferred
     // cleanup after shutdown. The token contains no engraving pointers.
-    std::shared_ptr<const void> retain();
+    loia::Optional<loia::Arc<const RuntimeResourceLease>> retain();
 
     // Adds a font file and selects it for its exact family/bold/italic key.
     // A family whose only faces are not regular (e.g. a Medium face that FreeType

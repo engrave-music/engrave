@@ -48,8 +48,8 @@ void AnnotationsMetaParser::do_parse(const EngravingItem *item, const RenderingC
         return;
     }
 
-    const auto &pattern = ctx.profile->pattern_ptr(type);
-    if (!pattern || pattern->empty()) {
+    const auto &pattern = (*ctx.profile)->pattern_ptr(type);
+    if (!pattern || (*pattern)->empty()) {
         return;
     }
 

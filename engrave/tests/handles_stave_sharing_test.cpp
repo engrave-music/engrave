@@ -47,8 +47,8 @@ TEST(StaveSharingOutput, S13NashvilleUsesMappedOriginSourceKey) {
         if (item->is_harmony() && item->is_layout_copy() && item->staff_idx() == 0) display = to_harmony(item);
     ASSERT_NE(display, nullptr);
     loia::String rendered;
-    for (const auto *item : display->ldata()->render_item_list())
-        if (const auto *text = dynamic_cast<const TextSegment *>(item)) rendered += text->text();
+    for (const HarmonyRenderItem &item : display->ldata()->render_item_list())
+        if (const auto *text = item.as_text()) rendered += text->text();
     EXPECT_EQ(rendered, "1");
     EXPECT_EQ(display->display_text(), "1");
     EXPECT_EQ(source->display_name(), "1");

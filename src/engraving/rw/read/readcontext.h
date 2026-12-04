@@ -21,8 +21,8 @@
  */
 
 #pragma once
-#include <memory>
 
+#include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/string.h>
@@ -34,6 +34,7 @@
 #include "dom/authoredoverride.h"
 #include "dom/interval.h"
 #include "dom/location.h"
+#include "dom/ownedptr.h"
 #include "engraving/internal/engravingfontsprovider.h"
 
 namespace mu::engraving {
@@ -133,7 +134,7 @@ struct ReadContext {
 
     TracksMap &tracks() { return tracks_value; }
 
-    loia::BTreeMap<Measure *, std::unique_ptr<Measure>> legacy_mmrests;
+    loia::BTreeMap<Measure *, OwnedPtr<Measure>> legacy_mmrests;
 
     Fraction time_sig_for_next_measure() { return time_sig_for_next_measure_; }
 
@@ -153,20 +154,20 @@ struct ReadContext {
     void add_note_anchored_spanner_end_el(Spanner *spanner, EID end_element_eid);
     void connect_note_anchored_spanners();
 
-    void add_connector_info_later(std::shared_ptr<ConnectorInfoReader> connector);
+    void add_connector_info_later(loia::Box<ConnectorInfoReader> connector);
     void check_connectors();
     void reconnect_broken_connectors();
     void clear_orphaned_connectors();
 
 private:
-    void add_connector_info(std::shared_ptr<ConnectorInfoReader> connector);
+    void add_connector_info(loia::Box<ConnectorInfoReader> connector);
     void remove_connector(const ConnectorInfoReader *connector);
 
     Score *score_;
     const int format_version_;
 
-    loia::Vec<std::shared_ptr<ConnectorInfoReader>> connectors;
-    loia::Vec<std::shared_ptr<ConnectorInfoReader>> pending_connectors;
+    loia::Vec<loia::Box<ConnectorInfoReader>> connectors;
+    loia::Vec<loia::Box<ConnectorInfoReader>> pending_connectors;
 
     bool paste_mode_value = false; // modifies read behaviour on paste operation
 

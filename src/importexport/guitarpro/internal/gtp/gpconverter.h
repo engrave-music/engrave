@@ -1,5 +1,6 @@
 #pragma once
 
+#include <loia/arc.h>
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/btree.h>
@@ -55,10 +56,10 @@ private:
     void convert_bar(const GPBar *bar, Context ctx);
     void convert_voices(const loia::Vec<loia::Box<GPVoice>> &, Context ctx);
     void convert_voice(const GPVoice *, Context ctx);
-    void convert_beats(const loia::Vec<std::shared_ptr<GPBeat>> &beats, Context ctx);
+    void convert_beats(const loia::Vec<loia::Arc<GPBeat>> &beats, Context ctx);
     Fraction convert_beat(const GPBeat *beat, ChordRestContainer &grace_chords, Context ctx);
     void configure_grace_chord(const GPBeat *beat, ChordRest *cr, GPBeat::OttavaType type);
-    void convert_notes(const loia::Vec<std::shared_ptr<GPNote>> &notes, ChordRest *cr);
+    void convert_notes(const loia::Vec<loia::Arc<GPNote>> &notes, ChordRest *cr);
     void convert_note(const GPNote *note, mu::engraving::ChordRest *cr);
 
     void set_up_gp_score(const GPScore *gpscore);

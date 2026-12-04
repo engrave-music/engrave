@@ -28,7 +28,6 @@
 */
 
 #include <cstdint>
-#include <memory>
 
 #include <loia/array.h>
 #include <loia/box.h>
@@ -51,6 +50,7 @@
 #include "mscore.h"
 #include "normalization/normalize.h"
 #include "noteval.h"
+#include "ownedptr.h"
 #include "property.h"
 #include "rangelock.h"
 #include "segment.h"
@@ -261,7 +261,7 @@ public:
     void apply_staff_membership(Staff *staff, staff_idx_t index, bool adding);
 
     void apply_mstaff(Measure *measure, MStaff *row, staff_idx_t index, bool adding);
-    void apply_mstaff_add(Measure *measure, std::unique_ptr<MStaff> row, staff_idx_t index);
+    void apply_mstaff_add(Measure *measure, OwnedPtr<MStaff> row, staff_idx_t index);
     void apply_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding);
     void apply_bracket_add(Staff *staff, size_t level, BracketType type, size_t span);
     void apply_bracket_remove(Staff *staff, size_t level);
@@ -667,9 +667,9 @@ public:
     ChordRest *find_chord_rest_ending_before_tick_in_track(const Fraction &tick, track_idx_t track_idx) const;
     void insert_time(const Fraction &tick_pos, const Fraction &tick_len, const loia::Vec<RepeatSegmentInfo> &old_segments);
 
-    std::shared_ptr<EngravingFont> engraving_font() const { return engraving_font_; }
+    EngravingFont *engraving_font() const { return engraving_font_; }
 
-    void set_engraving_font(std::shared_ptr<EngravingFont> f) { engraving_font_ = f; }
+    void set_engraving_font(EngravingFont *f) { engraving_font_ = f; }
 
     loia::Vec<staff_idx_t> unique_staves() const;
 
@@ -726,7 +726,7 @@ public:
     const auto &system_dividers() const { return system_dividers_; }
 
     const SystemDivider *system_divider(size_t system_idx, SystemDividerType type) const;
-    void add_system_divider(size_t system_idx, std::unique_ptr<SystemDivider> divider);
+    void add_system_divider(size_t system_idx, OwnedPtr<SystemDivider> divider);
 
     virtual AutomationDataConstPtr automation_data() const;
 
@@ -785,7 +785,7 @@ private:
     loia::String mscore_version_;
     int mscore_revision_ = 0;
 
-    std::shared_ptr<EngravingFont> engraving_font_ = nullptr;
+    EngravingFont *engraving_font_ = nullptr;
 
     int page_number_offset_ = 0; // Offset for page numbers.
 
@@ -807,7 +807,7 @@ private:
     //
 
     // Authored entries never participate in layout; systems own generated clones.
-    loia::BTreeMap<size_t, loia::Array<std::unique_ptr<SystemDivider>, 2>> system_dividers_;
+    loia::BTreeMap<size_t, loia::Array<OwnedPtr<SystemDivider>, 2>> system_dividers_;
 
     MStyle style_;
     ChordList chord_list_;

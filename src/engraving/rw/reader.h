@@ -21,8 +21,6 @@
  */
 #pragma once
 
-#include <memory>
-
 #include <loia/traits.h>
 #include <loia/variant.h>
 
@@ -85,6 +83,4 @@ private:
 
     int format_version_;
 };
-
-using ReaderPtr = std::shared_ptr<Reader>;
 } // namespace mu::engraving::rw

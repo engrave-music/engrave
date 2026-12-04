@@ -23,6 +23,7 @@
 
 #include "dom/factory.h"
 #include "dom/measure.h"
+#include "dom/ownedptr.h"
 #include "dom/score.h"
 #include "engraving/dom/dummyparent.h"
 #include "log.h"
@@ -74,7 +75,7 @@ void StaffRead::read_staff(Score *score, XmlReader &e, ReadContext &ctx) {
                     Measure *m1 = ctx.last_measure();
 
                     if (m1) {
-                        ctx.legacy_mmrests.emplace(m1, std::unique_ptr<Measure>(measure));
+                        ctx.legacy_mmrests.emplace(m1, OwnedPtr<Measure>(measure));
                         measure->mutldata()->mm_rest_first = m1;
                         measure->set_tick(m1->tick());
                         measure->set_prev(m1->prev());

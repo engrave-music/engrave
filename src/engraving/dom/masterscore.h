@@ -22,8 +22,7 @@
 
 #pragma once
 
-#include <memory>
-
+#include <loia/arc.h>
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/hash_map.h>
@@ -86,16 +85,15 @@ struct MasterScore : Score {
 
 public:
 
-    explicit MasterScore(const EngravingServices &services, std::weak_ptr<EngravingProject> project = std::weak_ptr<EngravingProject>());
-    MasterScore(const EngravingServices &services, const MStyle &,
-                std::weak_ptr<EngravingProject> project = std::weak_ptr<EngravingProject>());
+    explicit MasterScore(const EngravingServices &services, loia::Weak<EngravingProject> project = {});
+    MasterScore(const EngravingServices &services, const MStyle &, loia::Weak<EngravingProject> project = {});
     ~MasterScore();
     MasterScore *clone();
 
     Score *create_score();
     Score *create_score(const MStyle &s);
 
-    std::weak_ptr<EngravingProject> project() const { return project_; }
+    loia::Optional<loia::Arc<EngravingProject>> project() const { return project_.upgrade(); }
 
     bool is_master() const override { return true; }
 
@@ -285,7 +283,7 @@ private:
     bool is_simple_midi_mapping_ = false; // midi mapping is simple if all ports and channels
     // don't decrease and don't have gaps
 
-    std::weak_ptr<EngravingProject> project_;
+    loia::Weak<EngravingProject> project_;
 
     // FIXME: Move to EngravingProject
     // We can't yet, because project_ is not set on every MasterScore

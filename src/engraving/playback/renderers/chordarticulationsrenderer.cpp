@@ -68,7 +68,7 @@ void ChordArticulationsRenderer::render_chord(const Chord *chord, const Renderin
         return;
     }
 
-    const bool supports_multibend = ctx.profile->contains(ArticulationType::MULTIBEND);
+    const bool supports_multibend = (*ctx.profile)->contains(ArticulationType::MULTIBEND);
 
     for (const Note *note : chord->notes()) {
         if (supports_multibend && BendsRenderer::is_multibend_part(note)) {

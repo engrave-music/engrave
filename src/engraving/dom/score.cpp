@@ -32,6 +32,7 @@
 
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 
 #include "../rendering/paddingtable.h"
 #include "anchors.h"
@@ -2920,7 +2921,7 @@ const SystemDivider *Score::system_divider(size_t system_idx, SystemDividerType 
     return nullptr;
 }
 
-void Score::add_system_divider(size_t system_idx, std::unique_ptr<SystemDivider> divider) {
+void Score::add_system_divider(size_t system_idx, OwnedPtr<SystemDivider> divider) {
     const auto assign_ids = [&](auto &&self, EngravingObject &item) -> void {
         if (!item.eid().is_valid()) item.assign_new_eid();
         for (auto *child : item.children()) self(self, *child);
@@ -2928,7 +2929,7 @@ void Score::add_system_divider(size_t system_idx, std::unique_ptr<SystemDivider>
     divider->set_ownership_parent(this);
     assign_ids(assign_ids, *divider);
     const auto side = static_cast<size_t>(divider->divider_type());
-    system_dividers_[system_idx][side] = std::move(divider);
+    system_dividers_[system_idx][side] = loia::move(divider);
 }
 
 BracketType Score::bracket_type(staff_idx_t staff_idx, size_t idx) const {

@@ -55,10 +55,10 @@ Symbol::Symbol(ElementType type, const Symbol &s) : BSymbol(type, s) {
     sym_angle_ = s.sym_angle_;
 }
 
-void Symbol::set_sym(SymId s, const std::shared_ptr<EngravingFont> &sf) {
+void Symbol::set_sym(SymId s, EngravingFont *sf) {
     sym_ = s;
 
-    if (sf.get()) {
+    if (sf) {
         score_font_ = sf;
     }
 }

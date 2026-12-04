@@ -160,20 +160,20 @@ void ReadContext::remove_connector(const ConnectorInfoReader *c) {
     }
 }
 
-void ReadContext::add_connector_info_later(std::shared_ptr<ConnectorInfoReader> c) { pending_connectors.push_back(c); }
+void ReadContext::add_connector_info_later(loia::Box<ConnectorInfoReader> c) { pending_connectors.push_back(loia::move(c)); }
 
 void ReadContext::check_connectors() {
-    for (std::shared_ptr<ConnectorInfoReader> &c : pending_connectors) {
-        add_connector_info(c);
+    auto pending = loia::move(pending_connectors);
+    for (loia::Box<ConnectorInfoReader> &c : pending) {
+        add_connector_info(loia::move(c));
     }
-    pending_connectors.clear();
 }
 
-void ReadContext::add_connector_info(std::shared_ptr<ConnectorInfoReader> c) {
-    connectors.push_back(std::move(c));
+void ReadContext::add_connector_info(loia::Box<ConnectorInfoReader> c) {
+    connectors.push_back(loia::move(c));
     ConnectorInfoReader *c1 = connectors.back().get();
     c1->update();
-    for (std::shared_ptr<ConnectorInfoReader> &c2 : connectors) {
+    for (loia::Box<ConnectorInfoReader> &c2 : connectors) {
         if (c2->connect(c1)) {
             if (c2->finished()) {
                 c2->add_to_score(paste_mode());
@@ -244,8 +244,8 @@ void ReadContext::clear_orphaned_connectors() {
 
     loia::HashSet<LinkedObjects *> deleted_links;
 
-    auto delete_connectors = [&deleted_links](std::shared_ptr<ConnectorInfoReader> c) {
-        EngravingItem *conn = c ? c->release_connector() : nullptr;
+    auto delete_connectors = [&deleted_links](ConnectorInfoReader &c) {
+        EngravingItem *conn = c.release_connector();
         if (!conn) {
             return;
         }
@@ -274,14 +274,14 @@ void ReadContext::clear_orphaned_connectors() {
 
     if (!connectors.empty()) {
         for (auto &c : connectors) {
-            delete_connectors(c);
+            delete_connectors(*c);
         }
         connectors.clear();
     }
 
     if (!pending_connectors.empty()) {
         for (auto &c : pending_connectors) {
-            delete_connectors(c);
+            delete_connectors(*c);
         }
         pending_connectors.clear();
     }

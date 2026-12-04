@@ -22,15 +22,13 @@
 
 #pragma once
 
-#include <memory>
-
+#include <loia/arc.h>
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/vec.h>
 
 #include "engravingfont.h"
-#include "global/io/iodevice.h"
 
 namespace mu::engraving {
 struct EngravingFont;
@@ -43,8 +41,6 @@ struct EngravingFontsProvider {
 
     void add_internal_font(loia::StrView name, loia::StrView family, loia::StrView file_path);
     void add_external_font(loia::StrView name, loia::StrView family, loia::StrView file_path, loia::StrView metadata_path);
-    void add_external_font(loia::StrView name, loia::StrView family, std::shared_ptr<muse::io::IODevice> font,
-                           std::shared_ptr<muse::io::IODevice> metadata);
     EngravingFontPtr font_by_name(loia::StrView name) const;
     loia::Vec<EngravingFontPtr> fonts() const;
 
@@ -57,17 +53,17 @@ struct EngravingFontsProvider {
     void load_all_fonts();
 
 private:
-    std::shared_ptr<EngravingFont> do_font_by_name(loia::StrView name) const;
-    std::shared_ptr<EngravingFont> do_fallback_font() const;
+    EngravingFont *do_font_by_name(loia::StrView name) const;
+    EngravingFont *do_fallback_font() const;
 
     struct Fallback {
         loia::String name;
-        std::shared_ptr<EngravingFont> font;
+        EngravingFont *font = nullptr;
     };
 
     muse::draw::FontProvider &font_provider_;
     mutable Fallback fallback_;
-    loia::Vec<std::shared_ptr<EngravingFont>> symbol_fonts_;
-    loia::HashMap<loia::String, std::shared_ptr<EngravingFont>> external_symbol_fonts_;
+    loia::Vec<loia::Arc<EngravingFont>> symbol_fonts_;
+    loia::HashMap<loia::String, loia::Arc<EngravingFont>> external_symbol_fonts_;
 };
 } // namespace mu::engraving

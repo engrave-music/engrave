@@ -213,7 +213,7 @@ void GP67DomBuilder::build_gp_voices(pugi::xml_node voices_node) {
 }
 
 void GP67DomBuilder::build_gp_beats(pugi::xml_node beats_node) {
-    loia::HashMap<int, std::shared_ptr<GPBeat>> beats;
+    loia::HashMap<int, loia::Arc<GPBeat>> beats;
 
     pugi::xml_node inner_node = beats_node.first_child();
     while (inner_node) {
@@ -229,7 +229,7 @@ void GP67DomBuilder::build_gp_beats(pugi::xml_node beats_node) {
 }
 
 void GP67DomBuilder::build_gp_notes(pugi::xml_node notes_node) {
-    loia::HashMap<int, std::shared_ptr<GPNote>> notes;
+    loia::HashMap<int, loia::Arc<GPNote>> notes;
 
     pugi::xml_node inner_node = notes_node.first_child();
 
@@ -246,7 +246,7 @@ void GP67DomBuilder::build_gp_notes(pugi::xml_node notes_node) {
 }
 
 void GP67DomBuilder::build_gp_rhythms(pugi::xml_node rhythms_node) {
-    loia::HashMap<int, std::shared_ptr<GPRhythm>> rhythms;
+    loia::HashMap<int, loia::Arc<GPRhythm>> rhythms;
 
     pugi::xml_node inner_node = rhythms_node.first_child();
     while (inner_node) {
@@ -466,9 +466,7 @@ loia::Pair<int, loia::Box<GPVoice>> GP67DomBuilder::create_gp_voice(pugi::xml_no
             loia::Vec<loia::StrView> beats = muse::text_ops::split(beats_element, ' ');
             for (const loia::StrView beat_idx : beats) {
                 int idx = muse::text_ops::to_int(beat_idx);
-                std::shared_ptr<GPBeat> beat;
-                beat = resolve_gpif_reference(beats_value, idx);
-                voice->add_gp_beat(beat);
+                voice->add_gp_beat(resolve_gpif_reference(beats_value, idx));
             }
         }
 
@@ -478,7 +476,7 @@ loia::Pair<int, loia::Box<GPVoice>> GP67DomBuilder::create_gp_voice(pugi::xml_no
     return loia::Pair{voice_idx, loia::move(voice)};
 }
 
-loia::Pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml_node beat_node) {
+loia::Pair<int, loia::Arc<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml_node beat_node) {
     static const auto s_unused = [] {
         using Set = loia::HashSet<loia::StrView>;
         const Set::value_type entries[] = {"Bank", "StemOrientation", "ConcertPitchStemOrientation", "Ottavia"};
@@ -583,7 +581,7 @@ loia::Pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xm
         return GPBeat::OttavaType::NONE;
     };
 
-    std::shared_ptr<GPBeat> beat = std::make_shared<GPBeat>();
+    loia::Arc<GPBeat> beat = loia::make_arc<GPBeat>();
 
     pugi::xml_node inner_node = beat_node.first_child();
     int beat_idx = muse::text_ops::to_int(xml_attr(beat_node, "id"));
@@ -608,9 +606,7 @@ loia::Pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xm
             loia::Vec<loia::StrView> str_list = muse::text_ops::split(notes_str, ' ');
             for (const auto str_idx : str_list) {
                 int idx = muse::text_ops::to_int(str_idx);
-                std::shared_ptr<GPNote> note;
-                note = resolve_gpif_reference(this->notes, idx);
-                beat->add_gp_note(note);
+                beat->add_gp_note(resolve_gpif_reference(this->notes, idx));
             }
             beat->sort_gp_notes();
         } else if (node_name == "GraceNotes") {
@@ -674,7 +670,7 @@ loia::Pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xm
     return loia::Pair{beat_idx, loia::move(beat)};
 }
 
-loia::Pair<int, std::shared_ptr<GPNote>> GP67DomBuilder::create_gp_note(pugi::xml_node note_node) {
+loia::Pair<int, loia::Arc<GPNote>> GP67DomBuilder::create_gp_note(pugi::xml_node note_node) {
     auto tie_type = [](const loia::String &origin, const loia::String &destination) -> GPNote::TieType {
         if (origin == "true" && destination == "false") {
             return GPNote::TieType::START;
@@ -709,7 +705,7 @@ loia::Pair<int, std::shared_ptr<GPNote>> GP67DomBuilder::create_gp_note(pugi::xm
         }
     };
 
-    auto note = std::make_shared<GPNote>();
+    auto note = loia::make_arc<GPNote>();
     int note_idx = muse::text_ops::to_int(xml_attr(note_node, "id"));
     note->set_id(note_idx);
 
@@ -781,7 +777,7 @@ loia::Pair<int, std::shared_ptr<GPNote>> GP67DomBuilder::create_gp_note(pugi::xm
     return loia::Pair{note_idx, loia::move(note)};
 }
 
-loia::Pair<int, std::shared_ptr<GPRhythm>> GP67DomBuilder::create_gp_rhythm(pugi::xml_node rhythm_node) {
+loia::Pair<int, loia::Arc<GPRhythm>> GP67DomBuilder::create_gp_rhythm(pugi::xml_node rhythm_node) {
     auto rhythm_type = [](const loia::String &str) -> GPRhythm::RhytmType {
         if (str == "Whole") {
             return GPRhythm::RhytmType::WHOLE;
@@ -800,7 +796,7 @@ loia::Pair<int, std::shared_ptr<GPRhythm>> GP67DomBuilder::create_gp_rhythm(pugi
         }
     };
 
-    std::shared_ptr<GPRhythm> rhythm = std::make_shared<GPRhythm>();
+    loia::Arc<GPRhythm> rhythm = loia::make_arc<GPRhythm>();
 
     pugi::xml_node inner_node = rhythm_node.first_child();
     int rhythm_idx = muse::text_ops::to_int(xml_attr(rhythm_node, "id"));

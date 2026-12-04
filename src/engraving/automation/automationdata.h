@@ -21,7 +21,8 @@
  */
 #pragma once
 
-#include <memory>
+#include <loia/arc.h>
+#include <loia/optional.h>
 
 #include "automationtypes.h"
 
@@ -46,6 +47,6 @@ private:
     AutomationCurveMap curve_map_;
 };
 
-using AutomationDataPtr = std::shared_ptr<AutomationData>;
-using AutomationDataConstPtr = std::shared_ptr<const AutomationData>;
+using AutomationDataPtr = loia::Optional<loia::Arc<AutomationData>>;
+using AutomationDataConstPtr = loia::Optional<loia::Arc<const AutomationData>>;
 } // namespace mu::engraving

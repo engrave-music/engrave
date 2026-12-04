@@ -64,8 +64,8 @@ using namespace mu::engraving;
 //   MasterScore
 //---------------------------------------------------------
 
-MasterScore::MasterScore(const EngravingServices &services, std::weak_ptr<engraving::EngravingProject> project) : Score(services) {
-    project_ = project;
+MasterScore::MasterScore(const EngravingServices &services, loia::Weak<engraving::EngravingProject> project) : Score(services) {
+    project_ = loia::move(project);
     mutation_session_ = loia::make_box<MutationSession>(this);
     sigmap_ = new TimeSigMap();
     automation_controller_ = new ScoreAutomationController();
@@ -95,14 +95,14 @@ MasterScore::MasterScore(const EngravingServices &services, std::weak_ptr<engrav
     meta_tags().insert({"creationDate", muse::Date::current_date().to_string(muse::DateFormat::ISO_DATE)});
 }
 
-MasterScore::MasterScore(const EngravingServices &services, const MStyle &s, std::weak_ptr<engraving::EngravingProject> project)
-    : MasterScore{services, project} {
+MasterScore::MasterScore(const EngravingServices &services, const MStyle &s, loia::Weak<engraving::EngravingProject> project)
+    : MasterScore{services, loia::move(project)} {
     set_style(s);
 }
 
 MasterScore::~MasterScore() {
-    if (project_.lock()) {
-        project_.lock()->master_score_ = nullptr;
+    if (auto project = project_.upgrade()) {
+        (*project)->master_score_ = nullptr;
     }
 
     cmd_state_.flush_postponed_deletions();

@@ -3,8 +3,6 @@
  */
 #pragma once
 
-#include <memory>
-
 namespace mu::engraving {
 struct EngravingConfiguration;
 struct EngravingFontsProvider;

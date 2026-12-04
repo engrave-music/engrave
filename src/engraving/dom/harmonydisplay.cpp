@@ -23,14 +23,14 @@ struct DisplayBuilder {
         actions.push_back({Kind::TEXT, {}, value, font_idx, scale, literal});
     }
 
-    void action(const RenderActionPtr &command) {
+    void action(const RenderAction &command) {
         const ChordList *list = harmony.score()->chord_list();
-        switch (command->action_type()) {
+        switch (command.action_type()) {
             case RenderAction::RenderActionType::SET: {
-                const auto set = std::static_pointer_cast<RenderActionSet>(command);
-                const ChordSymbol symbol = list->symbol(set->text());
+                const auto &set = command.as<RenderActionSet>();
+                const ChordSymbol symbol = list->symbol(set.text());
                 actions.push_back(
-                    {Kind::SET, command, symbol.is_valid() ? symbol.value : set->text(), symbol.is_valid() ? symbol.font_idx : 0, scale});
+                    {Kind::SET, command, symbol.is_valid() ? symbol.value : set.text(), symbol.is_valid() ? symbol.font_idx : 0, scale});
                 break;
             }
             case RenderAction::RenderActionType::NOTE: {
@@ -69,13 +69,13 @@ struct DisplayBuilder {
                 text(symbol.is_valid() ? symbol.value : note, symbol.is_valid() ? symbol.font_idx : 0);
                 break;
             }
-            case RenderAction::RenderActionType::SCALE: scale *= std::static_pointer_cast<RenderActionScale>(command)->scale(); break;
+            case RenderAction::RenderActionType::SCALE: scale *= command.as<RenderActionScale>().scale(); break;
             case RenderAction::RenderActionType::PAREN: actions.push_back({Kind::PAREN, command}); break;
             default: actions.push_back({Kind::COMMAND, command, {}, 0, scale}); break;
         }
     }
 
-    void render(const loia::Vec<RenderActionPtr> &commands, int pitch, NoteSpellingType note_spelling = NoteSpellingType::STANDARD,
+    void render(const loia::Vec<RenderAction> &commands, int pitch, NoteSpellingType note_spelling = NoteSpellingType::STANDARD,
                 NoteCaseType note_case_value = NoteCaseType::AUTO, double mag = 1.0) {
         tpc = pitch;
         spelling = note_spelling;
@@ -110,8 +110,7 @@ struct DisplayBuilder {
             const bool is69 = name.contains("69") || name.contains("6,9") || name.contains("6/9");
             const bool modifier_stack = stacked && info->parsed_chord() && info->parsed_chord()->modifier_list().size() > 1;
             if (modifier_stack || is69)
-                render(loia::Vec<RenderActionPtr>::of(std::make_shared<RenderActionMove>(0.05, 0.0)), bass, spelling, bass_case,
-                       harmony.bass_scale());
+                render(loia::Vec<RenderAction>::of(RenderAction::move(0.05, 0.0)), bass, spelling, bass_case, harmony.bass_scale());
             render(commands, bass, spelling, bass_case, harmony.bass_scale());
         }
     }
@@ -138,9 +137,9 @@ struct DisplayBuilder {
                 if (tpc_is_valid(capo_bass)) capo_bass -= 12;
             }
         }
-        if (display == DisplayCapoChordType::BOTH) action(std::make_shared<RenderActionParenLeft>());
+        if (display == DisplayCapoChordType::BOTH) action(RenderAction::paren_left());
         if (display == DisplayCapoChordType::BOTH || display == DisplayCapoChordType::TRANSPOSED) single(info, capo_root, capo_bass);
-        if (display == DisplayCapoChordType::BOTH) action(std::make_shared<RenderActionParenRight>());
+        if (display == DisplayCapoChordType::BOTH) action(RenderAction::paren_right());
     }
 };
 } // namespace
@@ -170,10 +169,10 @@ loia::String mu::engraving::harmony_display_name(const Harmony &harmony, Key sou
     for (const auto &group : groups) {
         for (const auto &action : group) {
             if (action.kind == DisplayAction::Kind::TEXT ||
-                (action.kind == DisplayAction::Kind::SET && std::static_pointer_cast<RenderActionSet>(action.command)->render_text()))
+                (action.kind == DisplayAction::Kind::SET && action.command.as<RenderActionSet>().render_text()))
                 name += action.text;
             else if (action.kind == DisplayAction::Kind::PAREN)
-                name += std::static_pointer_cast<RenderActionParen>(action.command)->direction() == DirectionH::LEFT ? "(" : ")";
+                name += action.command.as<RenderActionParen>().direction() == DirectionH::LEFT ? "(" : ")";
         }
     }
     muse::text_ops::replace_in_place(name, "\uE87C", "/");
