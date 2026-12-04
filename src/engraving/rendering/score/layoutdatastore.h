@@ -3,11 +3,11 @@
 
 #include <cstddef>
 #include <memory>
-#include <span>
 #include <vector>
 
 #include <loia/fn.h>
 #include <loia/hash_map.h>
+#include <loia/span.h>
 #include <loia/unique_fn.h>
 
 #include "engraving/types/stavesharing.h"
@@ -89,7 +89,7 @@ struct LayoutDataStore {
         std::unique_ptr<RetireEntry> entry_;
     };
 
-    [[nodiscard]] static std::vector<RetireScope> retire_batch_for_disposal(std::span<EngravingItem *const> roots);
+    [[nodiscard]] static std::vector<RetireScope> retire_batch_for_disposal(loia::Span<EngravingItem *const> roots);
     [[nodiscard]] RetireScope retire_for_disposal(const EngravingItem &item);
 
     size_t size() const;
@@ -114,7 +114,7 @@ private:
     bool has_borrower_containers() const;
     RetireScope retire_payload_children(const EngravingItem &item, const ItemLayoutData &data);
     RetireScope begin_retire_scope(std::vector<const EngravingItem *> targets);
-    void prune_shape_borrowers(std::span<const EngravingItem *const> retired, const BeamBase *beam);
+    void prune_shape_borrowers(loia::Span<const EngravingItem *const> retired, const BeamBase *beam);
 
     struct Records;
     std::unique_ptr<Records> records_;

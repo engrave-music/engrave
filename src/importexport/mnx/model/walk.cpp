@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "walk.h"
 
-#include <variant>
-
 #include <loia/traits.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "music.h"
@@ -12,7 +11,7 @@ namespace mu::iex::mnxio::model {
 
 namespace {
 
-bool walk_content(const std::vector<SequenceItem> &content, const WalkHooks &hooks, WalkContext &context);
+bool walk_content(const RecursiveVec<SequenceItem> &content, const WalkHooks &hooks, WalkContext &context);
 
 // The events of a grace note or tremolo, reported through on_event only.
 bool walk_events(const loia::Vec<Event> &events, const WalkHooks &hooks, WalkContext &context) {
@@ -32,7 +31,7 @@ bool walk_item(const SequenceItem &item, const WalkHooks &hooks, WalkContext &co
         if (control == WalkControl::STOP) return false;
         children = control != WalkControl::SKIP_CHILDREN;
     }
-    const bool walked = std::visit(
+    const bool walked = loia::visit(
         [&]<class T>(const T &value) -> bool {
             if constexpr (loia::is_same_v<T, Event>) {
                 const Rational start = context.elapsed;
@@ -79,7 +78,7 @@ bool walk_item(const SequenceItem &item, const WalkHooks &hooks, WalkContext &co
     return true;
 }
 
-bool walk_content(const std::vector<SequenceItem> &content, const WalkHooks &hooks, WalkContext &context) {
+bool walk_content(const RecursiveVec<SequenceItem> &content, const WalkHooks &hooks, WalkContext &context) {
     for (const auto &item : content)
         if (!walk_item(item, hooks, context)) return false;
     return true;

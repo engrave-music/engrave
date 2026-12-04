@@ -24,13 +24,14 @@
 #define MUSE_MPE_TESTS_ARTICULATIONSPROFILEEXAMPLE_H
 
 #include <algorithm>
-#include <span>
+
+#include <loia/span.h>
 
 #include "mpe/flatevents.h"
 
 namespace muse::mpe::tests {
 template <class Curve>
-bool curve_matches(std::span<const CurvePoint> actual, const Curve &expected) {
+bool curve_matches(loia::Span<const CurvePoint> actual, const Curve &expected) {
     return std::ranges::equal(actual, expected, [](const CurvePoint &point, const auto &entry) {
         return point.at == entry.first && point.value == entry.second;
     });

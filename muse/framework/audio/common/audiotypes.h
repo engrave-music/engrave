@@ -224,8 +224,8 @@ inline int int_attribute(const AudioResourceMeta &meta, const String &key, int f
 }
 
 // Wire strings persisted in the plugin cache; constexpr for the RESOURCE_TYPE_NAMES map below.
-inline constexpr std::string_view fluid_soundfont_type_name = "FluidSoundfont";
-inline constexpr std::string_view native_effect_type_name = "NativeEffect";
+inline constexpr char fluid_soundfont_type_name[] = "FluidSoundfont";
+inline constexpr char native_effect_type_name[] = "NativeEffect";
 
 // Engine-internal routing enum, distinct from the opaque audioplugins::PluginType string.
 enum class AudioResourceType {

@@ -4,7 +4,8 @@
 #include <algorithm>
 #include <exception>
 #include <memory>
-#include <span>
+
+#include <loia/span.h>
 
 #include "playbackwalk.h"
 
@@ -44,7 +45,7 @@ struct FlatStore {
         const auto append_events = [&](const auto &events) {
             for (const auto &pair : events) {
                 walk.checkpoint();
-                muse::mpe::freeze_cold_events(track, pair.first, std::span{pair.second}, progress);
+                muse::mpe::freeze_cold_events(track, pair.first, loia::Span{pair.second}, progress);
                 if (on_grow) (*on_grow)();
             }
         };

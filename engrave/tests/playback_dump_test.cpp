@@ -6,6 +6,7 @@
 #include <string>
 
 #include <loia/fmt.h>
+#include <loia/span.h>
 
 int main() {
     using namespace muse::mpe;
@@ -18,7 +19,7 @@ int main() {
     FreezeProgress progress{.dump_note = dump_note};
     TextArticulationEvent text;
     text.text = muse::String("a\nb");
-    freeze_cold_events(track, 18, std::span{&text, 1}, progress);
+    freeze_cold_events(track, 18, loia::Span{&text, 1}, progress);
     freeze_cold_events(track, 18, std::array{SoundPresetChangeEvent{}}, progress);
     freeze_cold_events(track, 18, std::array{SyllableEvent{}}, progress);
     emit_note(track, 18, {20, 1000, 0, 0, 6000, 5000, 2.0}, {}, {}, progress);

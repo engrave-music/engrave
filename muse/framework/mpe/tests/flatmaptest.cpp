@@ -7,7 +7,6 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -19,6 +18,8 @@
 #include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
+#include <loia/span.h>
+#include <loia/str_view.h>
 #include <loia/unique_fn.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/soundmapping.h"
@@ -360,7 +361,7 @@ TEST(MpeFlatMapTest, ChannelMapSameProgramAndExhaustionReusePreserveOrder) {
         note.staff_layer = step.staff;
         note.voice_layer = step.voice;
         const ArticulationRecord rec{0, 100, step.articulation};
-        const midi::channel_t actual_ch = traced.resolve_channel_for_event(note, std::span<const ArticulationRecord>{&rec, 1});
+        const midi::channel_t actual_ch = traced.resolve_channel_for_event(note, loia::Span<const ArticulationRecord>{&rec, 1});
 
         EXPECT_EQ(actual_ch, step.expected_channel) << "step " << i;
         EXPECT_EQ(traced.channel_count(), step.expected_channel_count) << "step " << i;
@@ -378,7 +379,7 @@ TEST(MpeFlatMapTest, ChannelMapSameProgramAndExhaustionReusePreserveOrder) {
         note.staff_layer = staff;
         note.voice_layer = voice;
         const ArticulationRecord rec{0, 100, type};
-        return channels.resolve_channel_for_event(note, std::span<const ArticulationRecord>{&rec, 1});
+        return channels.resolve_channel_for_event(note, loia::Span<const ArticulationRecord>{&rec, 1});
     };
 
     ASSERT_LT(ArticulationType::PALM_MUTE, ArticulationType::PIZZICATO);
@@ -912,21 +913,21 @@ TEST(MpeFlatMapTest, FnRefAndUniqueFnSemantics) {
 }
 
 TEST(MpeFlatMapTest, VocabularyContainerShimsAndTransparency) {
-    // HashMap / HashSet transparent std::string_view lookup.
+    // HashMap / HashSet transparent loia::StrView lookup.
     const loia::Pair<std::string, int> hmap_entries[] = {{"alpha", 1}, {"beta", 2}};
     auto hmap = loia::HashMap<std::string, int>::from_span(hmap_entries);
-    const std::string_view sv = "beta";
+    const loia::StrView sv = "beta";
     ASSERT_TRUE(hmap.contains(sv));
     ASSERT_NE(hmap.find(sv), hmap.end());
     EXPECT_EQ(hmap.find(sv)->second, 2);
     EXPECT_EQ(muse::value(hmap, sv), 2);
-    EXPECT_EQ(muse::value(hmap, std::string_view("missing"), 99), 99);
+    EXPECT_EQ(muse::value(hmap, loia::StrView("missing"), 99), 99);
     ASSERT_NE(hmap.find("alpha"), hmap.end());
     EXPECT_EQ(hmap.find("alpha")->second, 1);
 
     const std::string hset_entries[] = {"one", "two"};
     const auto hset = loia::HashSet<std::string>::from_span(hset_entries);
-    EXPECT_TRUE(hset.contains(std::string_view("one")));
+    EXPECT_TRUE(hset.contains(loia::StrView("one")));
     EXPECT_FALSE(hset.contains("three"));
 
     // BTreeMap insert_or_assign: new key, overwrite, move-only value, ADL swap, and self-aliasing across splits.

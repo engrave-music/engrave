@@ -450,7 +450,7 @@ bool Harmony::has_modifiers() const {
 
 const std::vector<const ChordDescription *> Harmony::parse_harmony(const String &ss, bool syntax_only) {
     // pre-process for parentheses
-    String s = ss.simplified();
+    String s = ss;
     if (s.starts_with('(')) {
         set_parentheses_mode(right_paren() ? ParenthesesMode::BOTH : ParenthesesMode::LEFT, true, false);
         s.remove(0, 1);
@@ -463,10 +463,6 @@ const std::vector<const ChordDescription *> Harmony::parse_harmony(const String 
         s.remove(s.size() - 1, 1);
     } else {
         set_parentheses_mode(left_paren() ? ParenthesesMode::LEFT : ParenthesesMode::NONE, true, false);
-    }
-
-    if (parentheses_mode() == ParenthesesMode::BOTH) {
-        s = s.simplified(); // in case of spaces inside parentheses
     }
 
     muse::delete_all(chords_);
@@ -493,7 +489,7 @@ const std::vector<const ChordDescription *> Harmony::parse_harmony(const String 
 }
 
 const ChordDescription *Harmony::parse_single_harmony(const String &ss, HarmonyInfo *info, bool syntax_only) {
-    String s = ss.simplified();
+    String s = ss;
 
     if (harmony_type_ == HarmonyType::ROMAN) {
         info->set_text_name(s);
@@ -539,8 +535,8 @@ const ChordDescription *Harmony::parse_single_harmony(const String &ss, HarmonyI
     info->set_bass_tpc(Tpc::TPC_INVALID);
     size_t slash = s.last_index_of('/');
     if (slash != muse::nidx) {
-        String bs = s.mid(slash + 1).simplified();
-        s = s.mid(idx, slash - idx).simplified();
+        String bs = s.mid(slash + 1);
+        s = s.mid(idx, slash - idx);
         size_t idx2 = 0;
         if (harmony_type_ == HarmonyType::STANDARD) {
             info->set_bass_tpc(convert_note(bs, spelling, bass_case_, idx2));

@@ -78,11 +78,13 @@ struct HarmonyMapKey {
     int bass_tpc = Tpc::TPC_INVALID;
 
     bool operator<(const HarmonyMapKey &other) const noexcept {
-        return std::tie(keys, root_tpc, bass_tpc) < std::tie(other.keys, other.root_tpc, other.bass_tpc);
+        if (keys != other.keys) return keys < other.keys;
+        if (root_tpc != other.root_tpc) return root_tpc < other.root_tpc;
+        return bass_tpc < other.bass_tpc;
     }
 
     bool operator==(const HarmonyMapKey &other) const noexcept {
-        return std::tie(keys, root_tpc, bass_tpc) == std::tie(other.keys, other.root_tpc, other.bass_tpc);
+        return keys == other.keys && root_tpc == other.root_tpc && bass_tpc == other.bass_tpc;
     }
 };
 
@@ -111,8 +113,8 @@ static HarmonyMapKey create_harmony_map_key(const String &harmony, const NoteSpe
     int bass_tpc = Tpc::TPC_INVALID;
     size_t slash = s.last_index_of('/');
     if (slash != muse::nidx) {
-        String bs = s.mid(slash + 1).simplified();
-        s = s.mid(idx, slash - idx).simplified();
+        String bs = s.mid(slash + 1);
+        s = s.mid(idx, slash - idx);
         size_t idx2 = 0;
         bass_tpc = convert_note(bs, spelling_type, note_case, idx2);
 

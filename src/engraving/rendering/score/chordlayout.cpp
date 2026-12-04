@@ -1893,7 +1893,7 @@ void ChordLayout::layout_jianpu_octave_dots(Chord *item, LayoutContext &ctx) {
 // directions. The bands span the system's Jianpu measures so their height stays
 // consistent along the line.
 void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, LayoutContext &ctx,
-                                       std::span<const MeasureBase *const> relaid) {
+                                       loia::Span<const MeasureBase *const> relaid) {
     const Staff *staff = ctx.dom().staff(staff_idx);
     if (!staff || !staff->layout_show() || !system) {
         return;

@@ -22,10 +22,10 @@
 #ifndef MU_ENGRAVING_LAYOUTCHORDS_DEV_H
 #define MU_ENGRAVING_LAYOUTCHORDS_DEV_H
 
-#include <span>
 #include <vector>
 
 #include <loia/btree.h>
+#include <loia/span.h>
 
 #include "dom/chord.h"
 #include "dom/measurerepeat.h"
@@ -123,7 +123,7 @@ struct ChordLayout {
     // slur segments for them still sit where the bands last put them; those segments move
     // only as far as the bands do.
     static void layout_voice_offsets(System *system, staff_idx_t staff_idx, LayoutContext &ctx,
-                                     std::span<const MeasureBase *const> relaid = {});
+                                     loia::Span<const MeasureBase *const> relaid = {});
 
     static void cross_measure_setup(Chord *chord, bool on, LayoutContext &ctx);
 

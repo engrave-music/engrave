@@ -50,7 +50,7 @@
 #include "editing/editchord.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/internal/engravingfont.h"
-#include "global/stringutils.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "stemlayout.h"
 #include "tlayout.h"
@@ -409,7 +409,7 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
     // Gonville and MuseJazz have really weirdly-shaped hooks compared to Leland and Bravura and Emmentaler,
     // so we need to adjust the slope of our hook-avoidance line. this will be unnecessary when hooks have
     // SMuFL anchors
-    const std::string font_name = muse::strings::to_lower(ctx.engraving_font()->name());
+    const loia::String font_name = muse::text_ops::to_lower_ascii(ctx.engraving_font()->name());
     bool bulky_hook = font_name == "gonville" || font_name == "musejazz";
     const double fake_cutout_slope = bulky_hook ? 1.5 : 1.0;
 

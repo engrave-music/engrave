@@ -21,8 +21,9 @@
  */
 #pragma once
 
-#include <stack>
 #include <vector>
+
+#include <loia/vec.h>
 
 #include "dom/harmony.h"
 #include "layoutcontext.h"
@@ -46,7 +47,7 @@ private:
         bool h_align = true;
 
         // Reset every render() call
-        std::stack<PointF> stack;
+        loia::Vec<PointF> stack;
         double scale = 1.0;
 
         double x() const { return pos.x(); }

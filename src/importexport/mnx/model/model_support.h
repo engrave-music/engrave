@@ -2,9 +2,11 @@
 // Hand-written types and JSON codecs used by the generated MNX model (mnx_model.h).
 #pragma once
 
+#include <loia/alloc.h>
 #include <loia/hash_map.h>
 #include <loia/json.h>
 #include <loia/json_reflect.h>
+#include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
@@ -180,6 +182,218 @@ struct OrderedMap {
 
 private:
     loia::Vec<entry_type> entries_;
+};
+
+// Owning contiguous sequence allowing incomplete T at class-definition time (for cyclic MNX
+// schema types like Beam::beams, StaffGroup::content, and Tuplet::content, where loia::Vec's
+// constrained copy constructor would require complete T during struct definition).
+template <class T>
+struct RecursiveVec {
+    using trivially_relocatable_self = RecursiveVec;
+    using value_type = T;
+    using size_type = loia::usize;
+    using difference_type = loia::isize;
+    using reference = T &;
+    using const_reference = const T &;
+    using pointer = T *;
+    using const_pointer = const T *;
+    using iterator = T *;
+    using const_iterator = const T *;
+
+    constexpr RecursiveVec() noexcept = default;
+
+    RecursiveVec(const RecursiveVec &other) {
+        if (other.size_ == 0) return;
+        reserve(other.size_);
+        loia::usize i = 0;
+        auto guard = loia::make_defer([this, &i]() noexcept {
+            loia::destroy_n(data_, i);
+            loia::free_bytes(data_, cap_ * sizeof(T), alignof(T));
+            data_ = nullptr;
+            cap_ = 0;
+        });
+        for (; i < other.size_; ++i) loia::construct_at(data_ + i, other.data_[i]);
+        size_ = other.size_;
+        guard.dismiss();
+    }
+
+    RecursiveVec &operator=(const RecursiveVec &other) {
+        if (this == &other) return *this;
+        RecursiveVec tmp(other);
+        *this = loia::move(tmp);
+        return *this;
+    }
+
+    constexpr RecursiveVec(RecursiveVec &&other) noexcept
+        : data_(loia::exchange(other.data_, nullptr)), size_(loia::exchange(other.size_, 0)), cap_(loia::exchange(other.cap_, 0)) {}
+
+    RecursiveVec &operator=(RecursiveVec &&other) noexcept {
+        if (this == &other) return *this;
+        // Detach incoming storage before destroying old storage: other may live inside *this.
+        T *new_data = loia::exchange(other.data_, nullptr);
+        const loia::usize new_size = loia::exchange(other.size_, 0);
+        const loia::usize new_cap = loia::exchange(other.cap_, 0);
+        if (data_) destroy_nonempty();
+        data_ = new_data;
+        size_ = new_size;
+        cap_ = new_cap;
+        return *this;
+    }
+
+    constexpr ~RecursiveVec() noexcept {
+        if (data_) destroy_nonempty();
+    }
+
+    [[nodiscard]] constexpr T *data() noexcept [[clang::lifetimebound]] { return data_; }
+
+    [[nodiscard]] constexpr const T *data() const noexcept [[clang::lifetimebound]] { return data_; }
+
+    [[nodiscard]] constexpr loia::usize size() const noexcept { return size_; }
+
+    [[nodiscard]] constexpr loia::usize capacity() const noexcept { return cap_; }
+
+    [[nodiscard]] constexpr bool empty() const noexcept { return size_ == 0; }
+
+    [[nodiscard]] constexpr T *begin() noexcept [[clang::lifetimebound]] { return data_; }
+
+    [[nodiscard]] constexpr const T *begin() const noexcept [[clang::lifetimebound]] { return data_; }
+
+    [[nodiscard]] constexpr T *end() noexcept [[clang::lifetimebound]] { return data_ + size_; }
+
+    [[nodiscard]] constexpr const T *end() const noexcept [[clang::lifetimebound]] { return data_ + size_; }
+
+    [[nodiscard]] constexpr const T *cbegin() const noexcept [[clang::lifetimebound]] { return data_; }
+
+    [[nodiscard]] constexpr const T *cend() const noexcept [[clang::lifetimebound]] { return data_ + size_; }
+
+    [[nodiscard]] constexpr loia::Span<T> as_span() noexcept [[clang::lifetimebound]] { return loia::Span<T>(data_, size_); }
+
+    [[nodiscard]] constexpr loia::Span<const T> as_span() const noexcept [[clang::lifetimebound]] {
+        return loia::Span<const T>(data_, size_);
+    }
+
+    [[nodiscard]] constexpr loia::Span<T> span() noexcept [[clang::lifetimebound]] { return as_span(); }
+
+    [[nodiscard]] constexpr loia::Span<const T> span() const noexcept [[clang::lifetimebound]] { return as_span(); }
+
+    [[nodiscard]] T &operator[](loia::usize i) noexcept [[clang::lifetimebound]] { return data_[i]; }
+
+    [[nodiscard]] const T &operator[](loia::usize i) const noexcept [[clang::lifetimebound]] { return data_[i]; }
+
+    [[nodiscard]] T &front() noexcept [[clang::lifetimebound]] { return data_[0]; }
+
+    [[nodiscard]] const T &front() const noexcept [[clang::lifetimebound]] { return data_[0]; }
+
+    [[nodiscard]] T &back() noexcept [[clang::lifetimebound]] { return data_[size_ - 1]; }
+
+    [[nodiscard]] const T &back() const noexcept [[clang::lifetimebound]] { return data_[size_ - 1]; }
+
+    void clear() noexcept {
+        if (size_ > 0) {
+            loia::destroy_n(data_, size_);
+            size_ = 0;
+        }
+    }
+
+    void reserve(loia::usize min_cap) noexcept {
+        if (min_cap <= cap_) return;
+        const loia::usize new_cap = grow_capacity(min_cap);
+        if (new_cap == 0) loia::oom_abort();
+        reallocate_to(new_cap);
+    }
+
+    template <class... Args>
+    T &emplace_back(Args &&...args) [[clang::lifetimebound]] {
+        if (size_ == cap_) {
+            static_assert(loia::NothrowRelocatable<T>, "RecursiveVec requires nothrow-relocatable element types");
+            const loia::usize new_cap = grow_capacity(size_ + 1);
+            if (new_cap == 0) loia::oom_abort();
+            void *mem = loia::alloc_bytes(new_cap * sizeof(T), alignof(T));
+            if (!mem) loia::oom_abort();
+            T *new_data = static_cast<T *>(mem);
+            auto guard = loia::make_defer([new_data, new_cap]() noexcept { loia::free_bytes(new_data, new_cap * sizeof(T), alignof(T)); });
+            // Construct the new element before relocating existing storage so args aliasing *this stay valid.
+            T *slot = loia::construct_at(new_data + size_, loia::forward<Args>(args)...);
+            guard.dismiss();
+            if (size_ > 0) loia::relocate_n(data_, size_, new_data);
+            if (data_) loia::free_bytes(data_, cap_ * sizeof(T), alignof(T));
+            data_ = new_data;
+            cap_ = new_cap;
+            ++size_;
+            return *slot;
+        }
+        T *slot = loia::construct_at(data_ + size_, loia::forward<Args>(args)...);
+        ++size_;
+        return *slot;
+    }
+
+    void push_back(const T &val) { loia::ignore = emplace_back(val); }
+
+    void push_back(T &&val) noexcept { loia::ignore = emplace_back(loia::move(val)); }
+
+    void pop_back() noexcept {
+        --size_;
+        loia::destroy_at(data_ + size_);
+    }
+
+    void swap(RecursiveVec &other) noexcept {
+        loia::swap(data_, other.data_);
+        loia::swap(size_, other.size_);
+        loia::swap(cap_, other.cap_);
+    }
+
+    friend bool operator==(const RecursiveVec &lhs, const RecursiveVec &rhs) noexcept {
+        if (lhs.size_ != rhs.size_) return false;
+        for (loia::usize i = 0; i < lhs.size_; ++i) {
+            if (!static_cast<bool>(lhs.data_[i] == rhs.data_[i])) return false;
+        }
+        return true;
+    }
+
+    friend bool operator!=(const RecursiveVec &lhs, const RecursiveVec &rhs) noexcept { return !(lhs == rhs); }
+
+private:
+    void destroy_nonempty() noexcept {
+        static_assert(loia::NothrowRelocatable<T>, "RecursiveVec requires nothrow-relocatable element types");
+        loia::destroy_n(data_, size_);
+        loia::free_bytes(data_, cap_ * sizeof(T), alignof(T));
+    }
+
+    [[nodiscard]] loia::usize grow_capacity(loia::usize min_cap) const noexcept {
+        constexpr loia::usize max_elems = static_cast<loia::usize>(-1) / sizeof(T);
+        if (min_cap > max_elems) return 0;
+        if (cap_ == 0) {
+            constexpr loia::usize init_cap = sizeof(T) <= 8 ? 8 : 4;
+            const loia::usize c = min_cap > init_cap ? min_cap : init_cap;
+            return c > max_elems ? max_elems : c;
+        }
+        const loia::usize half = cap_ >> 1;
+        loia::usize grown = (half > max_elems - cap_) ? max_elems : (cap_ + half);
+        if (grown < min_cap) grown = min_cap;
+        return grown;
+    }
+
+    void reallocate_to(loia::usize new_cap) noexcept {
+        static_assert(loia::NothrowRelocatable<T>, "RecursiveVec requires nothrow-relocatable element types");
+        if constexpr (loia::TriviallyRelocatable<T>) {
+            void *p = loia::realloc_bytes(data_, cap_ * sizeof(T), new_cap * sizeof(T), alignof(T));
+            if (!p) loia::oom_abort();
+            data_ = static_cast<T *>(p);
+            cap_ = new_cap;
+        } else {
+            void *p = loia::alloc_bytes(new_cap * sizeof(T), alignof(T));
+            if (!p) loia::oom_abort();
+            T *new_data = static_cast<T *>(p);
+            if (size_ > 0) loia::relocate_n(data_, size_, new_data);
+            if (data_) loia::free_bytes(data_, cap_ * sizeof(T), alignof(T));
+            data_ = new_data;
+            cap_ = new_cap;
+        }
+    }
+
+    T *data_ = nullptr;
+    loia::usize size_ = 0;
+    loia::usize cap_ = 0;
 };
 
 // ^[\x21-\x7E]{1,256}$

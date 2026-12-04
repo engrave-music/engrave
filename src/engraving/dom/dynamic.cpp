@@ -21,6 +21,9 @@
  */
 #include "dynamic.h"
 
+#include <loia/optional.h>
+#include <loia/str_view.h>
+
 #include "../editing/transaction/transaction.h"
 #include "../types/typesconv.h"
 #include "engraving/style/styletypes.h"
@@ -180,30 +183,32 @@ void Dynamic::set_dynamic_type(const String &tag) {
 
 std::pair<DynamicType, String> Dynamic::parse_dynamic_text(const String &tag) const {
     std::string utf8_tag = tag.to_std_string();
-    const std::string_view text(utf8_tag);
-    constexpr std::string_view symbols = "fmnprsz";
-    constexpr std::string_view open = "<sym>";
-    constexpr std::string_view close = "</sym>";
+    const loia::StrView text(utf8_tag);
+    constexpr loia::StrView symbols = "fmnprsz";
+    constexpr loia::StrView open = "<sym>";
+    constexpr loia::StrView close = "</sym>";
 
     size_t line_end = 0;
-    size_t last_close = text.npos;
+    loia::Optional<size_t> last_close;
     for (size_t start = 0; start < text.size();) {
         if (start >= line_end) {
-            line_end = std::min(text.find_first_of("\r\n", start), text.size());
-            const auto line = text.substr(start, line_end - start);
+            line_end = text.find_first_of("\r\n", start).value_or(text.size());
+            const loia::StrView line = text.substr(start, line_end - start);
             const auto last = line.rfind(close);
-            last_close = last == line.npos ? text.npos : start + last;
+            last_close = last ? loia::Optional<size_t>(start + *last) : loia::nullopt;
             if (start == line_end) {
                 ++start;
                 continue;
             }
         }
         size_t end = start;
-        while (last_close != text.npos && end + open.size() <= last_close && text.substr(end).starts_with(open)) {
-            end = text.find(close, end + open.size()) + close.size();
+        while (last_close && end + open.size() <= *last_close && text.substr(end).starts_with(open)) {
+            const auto close_pos = text.find(close, end + open.size());
+            if (!close_pos) break;
+            end = *close_pos + close.size();
         }
         if (end == start && symbols.contains(text[start]) && (start == 0 || !muse::textscan::is_word(text[start - 1]))) {
-            end = std::min(text.find_first_not_of(symbols, start), text.size());
+            end = text.find_first_not_of(symbols, start).value_or(text.size());
             if (end < text.size() && (text[end] == '>' || muse::textscan::is_word(text[end]))) {
                 start = end;
                 continue;
@@ -214,7 +219,7 @@ std::pair<DynamicType, String> Dynamic::parse_dynamic_text(const String &tag) co
             continue;
         }
 
-        const auto candidate = text.substr(start, end - start);
+        const loia::StrView candidate = text.substr(start, end - start);
         for (size_t i = 0; i < dyn_list.size(); ++i) {
             if (TConv::to_xml(DynamicType(i)).ascii() == candidate || dyn_list[i].text == candidate) {
                 utf8_tag.replace(start, end - start, dyn_list[i].text);

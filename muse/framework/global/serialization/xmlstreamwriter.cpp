@@ -141,7 +141,7 @@ void XmlStreamWriter::write_escaped(loia::StrView value) {
 
 void XmlStreamWriter::write_value(const Value &v) {
     // loia::Monostate, int, unsigned int, signed long int, unsigned long int, signed long long, unsigned long long,
-    // double, const char*, std::string_view, String
+    // double, const char*, loia::StrView, String
     switch (v.index()) {
         case 0: break;
         case 1: impl_->stream << int32_t{loia::get<int>(v)}; break;
@@ -152,7 +152,7 @@ void XmlStreamWriter::write_value(const Value &v) {
         case 6: impl_->stream << uint64_t{loia::get<unsigned long long>(v)}; break;
         case 7: impl_->stream << loia::get<double>(v); break;
         case 8: write_escaped(loia::get<const char *>(v)); break;
-        case 9: write_escaped(loia::get<std::string_view>(v)); break;
+        case 9: write_escaped(loia::get<loia::StrView>(v)); break;
         case 10: {
             const auto &value = loia::get<String>(v);
             if (value.size() > 4096) impl_->stream.require_entry_space(value.size());
@@ -166,8 +166,8 @@ void XmlStreamWriter::write_value(const Value &v) {
     }
 }
 
-void XmlStreamWriter::start_element(const std::string_view &name, const Attributes &attrs) {
-    IF_ASSERT_FAILED(name.find(' ') == std::string_view::npos) {}
+void XmlStreamWriter::start_element(loia::StrView name, const Attributes &attrs) {
+    IF_ASSERT_FAILED(!name.contains(' ')) {}
 
     impl_->put_level();
     impl_->stream << '<' << name;
@@ -177,12 +177,12 @@ void XmlStreamWriter::start_element(const std::string_view &name, const Attribut
         impl_->stream << '\"';
     }
     impl_->stream << '>' << '\n';
-    impl_->stack.emplace_back(name);
+    impl_->stack.emplace_back(name.data(), name.size());
 }
 
 void XmlStreamWriter::start_element(const String &name, const Attributes &attrs) {
     ByteArray ba = name.to_ascii();
-    start_element(AsciiStringView(ba.const_char(), ba.size()), attrs);
+    start_element(loia::StrView(ba.const_char(), ba.size()), attrs);
 }
 
 void XmlStreamWriter::start_element_raw(const String &name) {
@@ -199,8 +199,8 @@ void XmlStreamWriter::end_element() {
 }
 
 // <element attr="value" />
-void XmlStreamWriter::element(const std::string_view &name, const Attributes &attrs) {
-    IF_ASSERT_FAILED(name.find(' ') == std::string_view::npos) {}
+void XmlStreamWriter::element(loia::StrView name, const Attributes &attrs) {
+    IF_ASSERT_FAILED(!name.contains(' ')) {}
 
     impl_->put_level();
     impl_->stream << '<' << name;
@@ -212,8 +212,8 @@ void XmlStreamWriter::element(const std::string_view &name, const Attributes &at
     impl_->stream << "/>\n";
 }
 
-void XmlStreamWriter::element(const std::string_view &name, const Value &body) {
-    IF_ASSERT_FAILED(name.find(' ') == std::string_view::npos) {}
+void XmlStreamWriter::element(loia::StrView name, const Value &body) {
+    IF_ASSERT_FAILED(!name.contains(' ')) {}
 
     impl_->put_level();
     impl_->stream << '<' << name << '>';
@@ -221,8 +221,8 @@ void XmlStreamWriter::element(const std::string_view &name, const Value &body) {
     impl_->stream << "</" << name << '>' << '\n';
 }
 
-void XmlStreamWriter::element(const std::string_view &name, const Attributes &attrs, const Value &body) {
-    IF_ASSERT_FAILED(name.find(' ') == std::string_view::npos) {}
+void XmlStreamWriter::element(loia::StrView name, const Attributes &attrs, const Value &body) {
+    IF_ASSERT_FAILED(!name.contains(' ')) {}
 
     impl_->put_level();
     impl_->stream << '<' << name;

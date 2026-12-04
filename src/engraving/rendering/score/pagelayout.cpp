@@ -120,7 +120,7 @@ void PageLayout::get_next_page(LayoutContext &ctx) {
 //   collectPage
 //---------------------------------------------------------
 
-void PageLayout::collect_page(LayoutContext &ctx, std::span<System *const> *fitted_systems) {
+void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fitted_systems) {
 
     Page *page = ctx.mut_state().page();
     const LayoutConfiguration &conf = ctx.conf();
@@ -565,7 +565,7 @@ void PageLayout::repair_shared_spanners(Score &score) {
     }
     state.set_page(pages.front());
     state.set_cur_system(systems.front());
-    auto pending = std::span<System *const>(systems).subspan(1);
+    auto pending = loia::Span<System *const>(systems).subspan(1);
     while (state.cur_system()) {
         get_next_page(fit);
         collect_page(fit, &pending);

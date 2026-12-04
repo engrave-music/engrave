@@ -29,6 +29,8 @@
 #include <stdexcept>
 
 #include <loia/hash_map.h>
+#include <loia/str_view.h>
+#include <loia/utf8.h>
 
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/articulation.h"
@@ -221,7 +223,7 @@ uint8_t GuitarPro::read_u_int8() {
 namespace {
 // Legacy Guitar Pro strings that are not valid UTF-8 are decoded byte-for-byte
 // as ISO-8859-1 (U+0000..U+00FF) so every byte maps to a valid Unicode code point.
-String decode_latin1(std::string_view bytes) {
+String decode_latin1(loia::StrView bytes) {
     String result;
     result.reserve(bytes.size());
     for (const char ch : bytes) {
@@ -246,8 +248,8 @@ String GuitarPro::read_pascal_string(int n) {
     if (n - l > 0) {
         skip(n - l);
     }
-    std::string_view sw(&s[0], l);
-    if (UtfCodec::is_valid_utf8(sw)) {
+    loia::StrView sw(&s[0], l);
+    if (loia::utf8::is_valid(sw)) {
         return String::from_utf8(&s[0]);
     }
     return decode_latin1(sw);
@@ -265,8 +267,8 @@ String GuitarPro::read_word_pascal_string() {
     std::vector<char> c(static_cast<size_t>(l) + 1);
     read(&c[0], l);
     c[l] = 0;
-    std::string_view sw(&c[0], l);
-    if (UtfCodec::is_valid_utf8(sw)) {
+    loia::StrView sw(&c[0], l);
+    if (loia::utf8::is_valid(sw)) {
         return String::from_utf8(&c[0]);
     }
     return decode_latin1(sw);
@@ -284,8 +286,8 @@ String GuitarPro::read_byte_pascal_string() {
     std::vector<char> c(static_cast<size_t>(l) + 1);
     read(&c[0], l);
     c[l] = 0;
-    std::string_view sw(&c[0], l);
-    if (UtfCodec::is_valid_utf8(sw)) {
+    loia::StrView sw(&c[0], l);
+    if (loia::utf8::is_valid(sw)) {
         return String::from_utf8(&c[0]);
     }
     return decode_latin1(sw);
@@ -310,7 +312,7 @@ String GuitarPro::read_delphi_string() {
     std::vector<char> c(static_cast<size_t>(l) + 1);
     read(&c[0], l);
     c[l] = 0;
-    return decode_latin1(std::string_view(&c[0]));
+    return decode_latin1(loia::StrView(&c[0]));
 }
 
 //---------------------------------------------------------

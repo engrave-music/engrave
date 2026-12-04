@@ -2,10 +2,10 @@
 #define MU_IMPORTEXPORT_GP67DOMBUILDER_H
 
 #include <memory>
-#include <string_view>
 #include <utility>
 
 #include <loia/hash_map.h>
+#include <loia/str_view.h>
 #include <pugixml.hpp>
 
 #include "gpdommodel.h"
@@ -14,7 +14,7 @@
 
 namespace mu::iex::guitarpro {
 
-inline std::string_view xml_node_name(pugi::xml_node node) {
+inline loia::StrView xml_node_name(pugi::xml_node node) {
     if (!node) {
         return {};
     }

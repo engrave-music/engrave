@@ -22,8 +22,11 @@
 
 #include "instrtemplate.h"
 
+#include <loia/algo.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/str_view.h>
+#include <loia/vec.h>
 
 #include "bracket.h"
 #include "containers.h"
@@ -38,7 +41,6 @@
 #include "scoreorder.h"
 #include "stafftype.h"
 #include "stringdata.h"
-#include "stringutils.h"
 #include "translation.h"
 #include "types/typesconv.h"
 #include "utils.h"
@@ -49,6 +51,32 @@ using namespace mu::engraving;
 namespace mu::engraving {
 namespace {
 constinit InstrumentCatalog *s_instrument_catalog = nullptr;
+
+size_t levenshtein_distance(loia::StrView s1, loia::StrView s2) {
+    const size_t n1 = s1.size();
+    const size_t n2 = s2.size();
+    loia::Vec<size_t> v;
+    v.resize(n2 + 1);
+
+    for (size_t j = 0; j <= n2; ++j) {
+        v[j] = j;
+    }
+
+    for (size_t i = 0; i < n1; ++i) {
+        v[0] = i + 1;
+        size_t corner = i;
+        for (size_t j = 0; j < n2; ++j) {
+            const size_t upper = v[j + 1];
+            if (s1[i] == s2[j]) {
+                v[j + 1] = corner;
+            } else {
+                v[j + 1] = loia::min(v[j], loia::min(upper, corner)) + 1;
+            }
+            corner = upper;
+        }
+    }
+    return v[n2];
+}
 } // namespace
 
 InstrumentCatalog::InstrumentCatalog() { s_instrument_catalog = this; }
@@ -807,11 +835,10 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
             auto lev_dist = initial_levenshtein_distance;
 
             if (!track_name.is_empty()) {
-                lev_dist = muse::strings::levenshtein_distance(track_name.to_std_string(), templ->track_name.to_std_string());
+                lev_dist = levenshtein_distance(track_name.view(), templ->track_name.view());
             }
 
-            lev_dist = std::min(lev_dist, muse::strings::levenshtein_distance(instrument.long_name().to_std_string(),
-                                                                              templ->instrument_name.long_name().to_std_string()));
+            lev_dist = loia::min(lev_dist, levenshtein_distance(instrument.long_name().view(), templ->instrument_name.long_name().view()));
 
             if (lev_dist < best_match_lev_dist) {
                 best_match = templ;

@@ -487,7 +487,7 @@ void MnxExporter::create_beam(ExportContext &ctx, ChordRest *chord_rest) {
 
     enum class BeamAction { BEGIN, CONTINUE, END, FORWARD_HOOK, BACKWARD_HOOK };
 
-    auto append_beam_level = [&](auto &&self, std::vector<model::Beam> &mnx_beam_array, loia::Span<ChordRest *const> beam_elements,
+    auto append_beam_level = [&](auto &&self, model::RecursiveVec<model::Beam> &mnx_beam_array, loia::Span<ChordRest *const> beam_elements,
                                  loia::usize start_idx, loia::usize end_idx, int level) -> void {
         auto beam_action_for_level = [&](loia::usize idx) -> loia::Optional<BeamAction> {
             int prev_beams = -1;
@@ -613,7 +613,7 @@ bool MnxExporter::append_event(Content &content, ExportContext &ctx, ChordRest *
 
     if (is_rest && (!chord_rest->visible() || to_rest(chord_rest)->is_gap())) {
         /// @todo Revisit doing this for `!visible()` if MNX adds support for explicit rest visibility.
-        if constexpr (loia::is_same_v<Content, std::vector<model::SequenceItem>>) {
+        if constexpr (loia::is_same_v<Content, model::RecursiveVec<model::SequenceItem>>) {
             content.emplace_back(model::Space{.duration = to_mnx_fraction(chord_rest->ticks())});
             return true;
         } else {
@@ -666,7 +666,7 @@ bool MnxExporter::append_event(Content &content, ExportContext &ctx, ChordRest *
     return success;
 }
 
-void MnxExporter::append_grace(std::vector<model::SequenceItem> &content, ExportContext &ctx, GraceNotesView grace_notes) {
+void MnxExporter::append_grace(model::RecursiveVec<model::SequenceItem> &content, ExportContext &ctx, GraceNotesView grace_notes) {
     if (grace_notes.empty()) {
         return;
     }
@@ -710,7 +710,7 @@ const Tuplet *MnxExporter::find_top_tuplet(ChordRest *chord_rest, const ExportCo
     return top_most;
 }
 
-loia::Optional<loia::usize> MnxExporter::append_tuplet(std::vector<model::SequenceItem> &content, ExportContext &ctx,
+loia::Optional<loia::usize> MnxExporter::append_tuplet(model::RecursiveVec<model::SequenceItem> &content, ExportContext &ctx,
                                                        const loia::Vec<ChordRest *> &chord_rests, loia::usize idx, ChordRest *chord_rest,
                                                        const Tuplet *tuplet) {
     IF_ASSERT_FAILED(tuplet) { return loia::nullopt; }
@@ -766,7 +766,7 @@ loia::Optional<loia::usize> MnxExporter::append_tuplet(std::vector<model::Sequen
     return last_tuplet_idx; // shift index to last idx in tuplet
 }
 
-loia::Optional<loia::usize> MnxExporter::append_tremolo(std::vector<model::SequenceItem> &content, ExportContext &ctx,
+loia::Optional<loia::usize> MnxExporter::append_tremolo(model::RecursiveVec<model::SequenceItem> &content, ExportContext &ctx,
                                                         const loia::Vec<ChordRest *> &chord_rests, loia::usize idx, ChordRest *chord_rest) {
     Chord *chord = chord_rest->is_chord() ? to_chord(chord_rest) : nullptr;
     const TremoloTwoChord *tremolo = chord ? chord->tremolo_two_chord() : nullptr;
@@ -840,7 +840,7 @@ template <class Content>
 void MnxExporter::append_content(Content &content, ExportContext &ctx, const loia::Vec<ChordRest *> &chord_rests, ContentContext context) {
     // Grace notes and tremolos hold events only; tuplets, tremolos and grace notes go in sequence
     // and tuplet content.
-    constexpr bool full_content = loia::is_same_v<Content, std::vector<model::SequenceItem>>;
+    constexpr bool full_content = loia::is_same_v<Content, model::RecursiveVec<model::SequenceItem>>;
     for (loia::usize idx = 0; idx < chord_rests.size(); ++idx) {
         ChordRest *chord_rest = chord_rests[idx];
         IF_ASSERT_FAILED(chord_rest) {

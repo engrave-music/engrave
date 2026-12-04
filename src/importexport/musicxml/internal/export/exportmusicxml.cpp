@@ -44,6 +44,7 @@
 #include <loia/optional.h>
 #include <loia/path.h>
 #include <loia/span.h>
+#include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/types.h>
 
@@ -2396,7 +2397,7 @@ void ExportMusicXml::clef(staff_idx_t staff, const ClefType ct, const String &ex
 
     int line = ClefInfo::line(ct);
     xml_.tag("sign", info.sign);
-    if ((std::string_view(info.sign) != "percussion") && (std::string_view(info.sign) != "TAB")) {
+    if ((loia::StrView(info.sign) != "percussion") && (loia::StrView(info.sign) != "TAB")) {
         xml_.tag("line", line);
     }
     if (info.oct_chng) {
@@ -3511,7 +3512,7 @@ static bool is_notehead_parenthesis(const Symbol *symbol) {
 
 static void write_notehead(XmlWriter &xml, const Note *const note) {
     String notehead_tagname = "notehead";
-    std::string_view notehead_value;
+    loia::StrView notehead_value;
     if (!color2xml(note).empty()) {
         notehead_tagname += color2xml(note);
         notehead_value = "normal";
@@ -3604,10 +3605,11 @@ static void write_notehead(XmlWriter &xml, const Note *const note) {
 
     if (note->head_scheme() == NoteHeadScheme::HEAD_PITCHNAME || note->head_scheme() == NoteHeadScheme::HEAD_PITCHNAME_GERMAN ||
         note->head_scheme() == NoteHeadScheme::HEAD_SOLFEGE || note->head_scheme() == NoteHeadScheme::HEAD_SOLFEGE_FIXED) {
-        const std::string_view name = SymNames::name_for_sym_id(note->note_head());
+        const loia::StrView name = SymNames::name_for_sym_id(note->note_head());
         if (name.starts_with("note") && name.size() > 4 && muse::textscan::is_upper(name[4])) {
             const auto pitch = name.substr(4);
-            const size_t length = std::ranges::find_if_not(pitch.substr(1), muse::textscan::is_lower) - pitch.begin();
+            const size_t length =
+                static_cast<size_t>(std::find_if_not(pitch.begin() + 1, pitch.end(), muse::textscan::is_lower) - pitch.begin());
             xml.start_element("notehead-text");
             xml.tag("display-text", String::from_utf8(pitch.substr(0, length)));
             const auto suffix = pitch.substr(length);

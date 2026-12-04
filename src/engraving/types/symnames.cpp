@@ -25,9 +25,9 @@
 #include <array>
 #include <compare>
 #include <cstdint>
-#include <string_view>
 
 #include <loia/limits.h>
+#include <loia/str_view.h>
 
 using namespace muse;
 using namespace mu::engraving;
@@ -36,18 +36,18 @@ namespace {
 constexpr auto symbol_count = static_cast<size_t>(SymId::LAST_SYM) + 1;
 static_assert(symbol_count - 1 <= loia::max_value<uint16_t>());
 
-constexpr std::strong_ordering compare_names(std::string_view left, std::string_view right) {
+constexpr std::strong_ordering compare_names(loia::StrView left, loia::StrView right) noexcept {
     // Match AsciiStringView's length-first ordering.
     const auto lengths = left.size() <=> right.size();
     if (lengths != 0 || left.empty()) {
         return lengths;
     }
-    return std::char_traits<char>::compare(left.data(), right.data(), left.size()) <=> 0;
+    return __builtin_memcmp(left.data(), right.data(), left.size()) <=> 0;
 }
 
 // must be in sync with SymId in symid_p.h
 
-constexpr std::array<std::string_view, symbol_count> symbol_names{
+constexpr std::array<loia::StrView, symbol_count> symbol_names{
     {"noSym",
 
      // DO NOT edit the SMuFL standard symbol names (see below) manually!
@@ -697,10 +697,10 @@ constexpr auto canonical_index = [] {
     auto start = index.begin();
     for (const auto end : ends) {
         auto stop = index.begin() + end;
-        std::sort(start, stop, [](uint16_t left, uint16_t right) {
+        std::sort(start, stop, [](uint16_t left, uint16_t right) noexcept {
             const auto a = symbol_names[left];
             const auto b = symbol_names[right];
-            const int order = a.empty() ? 0 : std::char_traits<char>::compare(a.data(), b.data(), a.size());
+            const int order = a.empty() ? 0 : __builtin_memcmp(a.data(), b.data(), a.size());
             // The first enum value wins when two symbols have the same name.
             return order == 0 ? left < right : order < 0;
         });
@@ -710,7 +710,7 @@ constexpr auto canonical_index = [] {
 }();
 
 struct LegacyAlias {
-    std::string_view name;
+    loia::StrView name;
     SymId id;
 };
 
@@ -987,7 +987,7 @@ constexpr auto legacy_aliases = [] {
         {"clefs.tab2", SymId::SIX_STRING_TAB_CLEF_SERIF},         // clefs.tab2  -- pre 2.0 only
     });
     std::sort(aliases.begin(), aliases.end(),
-              [](const LegacyAlias &left, const LegacyAlias &right) { return compare_names(left.name, right.name) < 0; });
+              [](const LegacyAlias &left, const LegacyAlias &right) noexcept { return compare_names(left.name, right.name) < 0; });
     return aliases;
 }();
 } // namespace
@@ -998,17 +998,18 @@ AsciiStringView SymNames::name_for_sym_id(SymId id) {
 }
 
 SymId SymNames::sym_id_by_name(const AsciiStringView &name, SymId def) {
-    const auto key = static_cast<std::string_view>(name);
+    const loia::StrView key(name);
     const auto it = std::lower_bound(canonical_index.begin(), canonical_index.end(), key,
-                                     [](uint16_t id, std::string_view key) { return compare_names(symbol_names[id], key) < 0; });
+                                     [](uint16_t id, loia::StrView key) noexcept { return compare_names(symbol_names[id], key) < 0; });
     return it != canonical_index.end() && symbol_names[*it] == key ? static_cast<SymId>(*it) : def;
 }
 
 SymId SymNames::sym_id_by_name(const String &name, SymId def) { return sym_id_by_name(AsciiStringView(name.data(), name.size()), def); }
 
 SymId SymNames::sym_id_by_old_name(const AsciiStringView &old_name) {
-    const auto key = static_cast<std::string_view>(old_name);
-    const auto it = std::lower_bound(legacy_aliases.begin(), legacy_aliases.end(), key,
-                                     [](const LegacyAlias &alias, std::string_view key) { return compare_names(alias.name, key) < 0; });
+    const loia::StrView key(old_name);
+    const auto it =
+        std::lower_bound(legacy_aliases.begin(), legacy_aliases.end(), key,
+                         [](const LegacyAlias &alias, loia::StrView key) noexcept { return compare_names(alias.name, key) < 0; });
     return it != legacy_aliases.end() && it->name == key ? it->id : SymId::NO_SYM;
 }

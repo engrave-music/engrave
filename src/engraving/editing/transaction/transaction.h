@@ -1,8 +1,8 @@
 #pragma once
 #include <memory>
-#include <span>
 
 #include <loia/fn.h>
+#include <loia/span.h>
 #include <loia/variant.h>
 
 #include "dom/score.h"
@@ -46,13 +46,13 @@ void apply_staff_membership(Staff &staff, staff_idx_t index, bool adding);
 void apply_staff_brackets(Staff &staff, size_t level, BracketType type, size_t span, bool adding);
 void apply_staff_tracks(Measure &measure, staff_idx_t first, staff_idx_t last, bool adding);
 bool style_value_refreshes_chords(Sid id);
-void apply_style_values(Score &score, std::span<const StyleValue> values);
+void apply_style_values(Score &score, loia::Span<const StyleValue> values);
 void apply_style_replacement(Score &score, const MStyle &style, bool overlap = false);
 
 struct Transaction {
     void change_property(EngravingObject *object, Pid id, const PropertyValue &value, PropertyFlags flags = PropertyFlags::NOSTYLE,
                          bool reset_path = false);
-    void change_style_values(Score &score, std::span<const StyleValue> values);
+    void change_style_values(Score &score, loia::Span<const StyleValue> values);
     void replace_style(Score &score, const MStyle &style, bool overlap = false);
     void change_bracket_property(BracketItem &item, Pid id, const PropertyValue &value, PropertyFlags flags);
     void change_text_line_property(EngravingObject &object, const PropertyValue &value);

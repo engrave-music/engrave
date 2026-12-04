@@ -24,6 +24,8 @@ constexpr bool is_word(char32_t c) noexcept { return is_digit(c) || is_upper(c) 
 
 constexpr char ascii_lower(char c) noexcept { return is_upper(c) ? static_cast<char>(c + ('a' - 'A')) : c; }
 
+constexpr char ascii_upper(char c) noexcept { return is_lower(c) ? static_cast<char>(c - ('a' - 'A')) : c; }
+
 constexpr size_t consume_musicxml_space(loia::StrView text) noexcept {
     const auto step = loia::utf8::decode_next(text);
     return is_musicxml_space(step.cp) ? step.len : 0;
@@ -48,14 +50,14 @@ constexpr bool starts_with_ignore_case(loia::StrView text, loia::StrView prefix)
     return true;
 }
 
-constexpr loia::StrView trim_ascii_start(loia::StrView text) {
+constexpr loia::StrView trim_ascii_start(loia::StrView text) noexcept {
     while (!text.empty() && is_space(text.front())) {
         text.remove_prefix(1);
     }
     return text;
 }
 
-constexpr size_t digit_count(loia::StrView text) {
+constexpr size_t digit_count(loia::StrView text) noexcept {
     size_t i = 0;
     while (i < text.size() && is_digit(text[i])) {
         ++i;

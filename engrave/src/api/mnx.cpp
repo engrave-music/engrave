@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "mnx.h"
 
-#include <string_view>
-
 #include <loia/utility.h>
 
 #include "engrave/src/runtime/engine_context.h"
@@ -17,7 +15,7 @@ namespace engrave {
 loia::Expected<music::ScoreProject, loia::String> open_mnx(music::EngineContext &context, loia::StrView bytes) {
     // MuseScore cannot target grace notes or voices with ottavas.
     const mu::iex::mnxio::model::IndexOptions options{.ottavas_respect_grace_targets = false, .ottavas_respect_voice_targets = false};
-    auto doc = mu::iex::mnxio::model::load_document(std::string_view(bytes.data(), bytes.size()), options);
+    auto doc = mu::iex::mnxio::model::load_document(bytes, options);
     if (!doc) return loia::Unexpected(loia::String(doc.error().message));
     if (doc->root.global.measures.empty() || doc->root.parts.empty())
         return loia::Unexpected(loia::String("the score has no measures or no parts"));

@@ -7,11 +7,11 @@
 #include <algorithm>
 #include <bit>
 #include <cstdint>
-#include <span>
 #include <string>
 #include <vector>
 
 #include <loia/fmt.h>
+#include <loia/span.h>
 #include <loia/tuple.h>
 #include <loia/variant.h>
 
@@ -38,7 +38,7 @@ struct FlatProjection {
         for (const unsigned char c : *text) loia::format_to(out, "{:02x}", static_cast<unsigned>(c));
     }
 
-    void points(const char *label, std::span<const muse::mpe::CurvePoint> curve) {
+    void points(const char *label, loia::Span<const muse::mpe::CurvePoint> curve) {
         loia::format_to(out, "{} {}", label, curve.size());
         for (const muse::mpe::CurvePoint &point : curve)
             loia::format_to(out, " {}:{}", static_cast<long long>(point.at), static_cast<long long>(point.value));

@@ -22,7 +22,6 @@
 #pragma once
 
 #include <functional>
-#include <tuple>
 
 #include <loia/btree.h>
 #include <loia/hash.h>
@@ -1092,7 +1091,8 @@ struct InstrumentTrackId {
     bool operator!=(const InstrumentTrackId &other) const noexcept { return !operator==(other); }
 
     bool operator<(const InstrumentTrackId &other) const noexcept {
-        return std::tie(part_id, instrument_id) < std::tie(other.part_id, other.instrument_id);
+        if (part_id != other.part_id) return part_id < other.part_id;
+        return instrument_id < other.instrument_id;
     }
 
     bool is_valid() const { return part_id.is_valid() && !instrument_id.empty(); }

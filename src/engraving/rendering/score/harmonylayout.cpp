@@ -522,7 +522,7 @@ void HarmonyLayout::render_display_action(Harmony *item, Harmony::LayoutData *ld
     }
 }
 
-void HarmonyLayout::render_action_push(HarmonyRenderCtx &harmony_ctx) { harmony_ctx.stack.push(harmony_ctx.pos); }
+void HarmonyLayout::render_action_push(HarmonyRenderCtx &harmony_ctx) { harmony_ctx.stack.push_back(harmony_ctx.pos); }
 
 void HarmonyLayout::render_action_pop(const RenderActionPopPtr &a, HarmonyRenderCtx &harmony_ctx) {
     if (harmony_ctx.stack.empty()) {
@@ -530,8 +530,8 @@ void HarmonyLayout::render_action_pop(const RenderActionPopPtr &a, HarmonyRender
         return;
     }
 
-    PointF pt = harmony_ctx.stack.top();
-    harmony_ctx.stack.pop();
+    PointF pt = harmony_ctx.stack.back();
+    harmony_ctx.stack.pop_back();
     harmony_ctx.pos = PointF(a->pop_x() ? pt.x() : harmony_ctx.x(), a->pop_y() ? pt.y() : harmony_ctx.y());
 }
 

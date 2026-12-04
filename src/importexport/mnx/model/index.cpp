@@ -3,13 +3,12 @@
 // Patterson), restated over the generated model; see docs/mnx.md.
 #include "index.h"
 
-#include <variant>
-
 #include <loia/algo.h>
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 
 #include "music.h"
 
@@ -367,12 +366,12 @@ private:
 
     // Returns the nominal (unscaled) length of the content, for duration checks. Every value it
     // computes is bounded (see bounded()).
-    Rational walk_content(Walk &walk, const std::vector<SequenceItem> &content, const loia::String &pointer, EventContainer container,
+    Rational walk_content(Walk &walk, const RecursiveVec<SequenceItem> &content, const loia::String &pointer, EventContainer container,
                           Rational &elapsed, Rational ratio) {
         Rational nominal;
         for (loia::usize i = 0; i < content.size(); ++i) {
             const loia::String item_pointer = at(pointer, "content", i);
-            std::visit(
+            loia::visit(
                 [&]<class T>(const T &item) {
                     if constexpr (loia::is_same_v<T, Event>) {
                         const auto length = note_length(item, item_pointer);
@@ -805,7 +804,7 @@ private:
     }
 
     // `parent` is the beam a level of sub-beams belongs to; its events must contain theirs.
-    void validate_beams(const std::vector<Beam> &beams, const loia::String &pointer, loia::u32 part, loia::u32 measure, int depth,
+    void validate_beams(const RecursiveVec<Beam> &beams, const loia::String &pointer, loia::u32 part, loia::u32 measure, int depth,
                         const Beam *parent) {
         loia::HashSet<loia::String> seen;
         for (loia::usize b = 0; b < beams.size(); ++b) {
@@ -939,15 +938,15 @@ private:
         }
     }
 
-    void validate_layout_content(const std::vector<SystemLayoutItem> &content, const loia::String &pointer, loia::StrView layout_id) {
+    void validate_layout_content(const RecursiveVec<SystemLayoutItem> &content, const loia::String &pointer, loia::StrView layout_id) {
         for (loia::usize i = 0; i < content.size(); ++i) {
             const loia::String item_pointer = at(pointer, "content", i);
-            if (const auto *group = std::get_if<StaffGroup>(&content[i])) {
+            if (const auto *group = content[i].get_if<StaffGroup>()) {
                 if (group->content.empty()) error(item_pointer, "Layout group contains no content.");
                 validate_layout_content(group->content, item_pointer, layout_id);
                 continue;
             }
-            const auto &staff = std::get<Staff>(content[i]);
+            const auto &staff = content[i].get<Staff>();
             if (staff.sources.empty()) error(at(item_pointer, "sources"), "Layout staff has no sources.");
 
             // Each (part, staff) appears once, or every occurrence names a distinct voice.

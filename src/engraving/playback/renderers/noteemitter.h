@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <span>
-
 #include <loia/optional.h>
+#include <loia/span.h>
 #include <loia/vec.h>
 
 #include "mpe/flatevents.h"
@@ -29,7 +28,7 @@ struct NoteEmitter {
     explicit NoteEmitter(BendCollector &collector) : collector_(&collector) {}
 
     void emit(const muse::mpe::NoteEmitInput &input, const muse::mpe::ArticulationMap &articulations,
-              std::span<const muse::mpe::CurvePoint> custom_pitch_curve = {}) const;
+              loia::Span<const muse::mpe::CurvePoint> custom_pitch_curve = {}) const;
     void emit(const NominalNoteCtx &ctx, bool clamp_negative_timestamp = false) const;
 
 private:

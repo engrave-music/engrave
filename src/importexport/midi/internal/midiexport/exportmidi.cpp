@@ -26,8 +26,6 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <span>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -117,7 +115,7 @@ int expression_level(muse::mpe::dynamic_level_t dynamic_level) {
     return std::clamp(result, k_min_volume, k_max_volume);
 }
 
-int note_velocity(const muse::mpe::NoteRecord &note, std::span<const muse::mpe::CurvePoint> expression_curve,
+int note_velocity(const muse::mpe::NoteRecord &note, loia::Span<const muse::mpe::CurvePoint> expression_curve,
                   bool supports_single_note_dynamics) {
     if (note.velocity_override.has_value()) {
         return std::clamp(static_cast<int>(std::lround(*note.velocity_override * 127.0f)), 1, 127);
@@ -264,13 +262,13 @@ struct LoweredNote {
     bool use_snd = false;
     muse::mpe::timestamp_t actual_timestamp = 0;
     muse::mpe::duration_t actual_duration = 0;
-    std::span<const muse::mpe::DynamicPoint> dynamic_curve;
+    loia::Span<const muse::mpe::DynamicPoint> dynamic_curve;
     std::vector<BendPoint> bend_points;
     loia::Optional<int> bend_reset_tick;
 };
 
 const InstrChannel *resolve_track_channel(const MasterScore *master, const Instrument *instr,
-                                          std::span<const muse::mpe::ArticulationRecord> articulations) {
+                                          loia::Span<const muse::mpe::ArticulationRecord> articulations) {
     if (!instr || instr->channel().empty()) return nullptr;
     auto find_named = [&](const char *name) -> const InstrChannel * {
         for (const InstrChannel *ch : instr->channel()) {
@@ -316,8 +314,11 @@ void reconcile_unisons(const std::vector<MidiTrack> &tracks, std::vector<std::ve
     }
     if (refs.empty()) return;
 
-    std::sort(refs.begin(), refs.end(), [](const NoteRef &a, const NoteRef &b) {
-        return std::tie(a.tick, a.order, a.track_idx, a.event_idx) < std::tie(b.tick, b.order, b.track_idx, b.event_idx);
+    std::sort(refs.begin(), refs.end(), [](const NoteRef &a, const NoteRef &b) noexcept {
+        if (a.tick != b.tick) return a.tick < b.tick;
+        if (a.order != b.order) return a.order < b.order;
+        if (a.track_idx != b.track_idx) return a.track_idx < b.track_idx;
+        return a.event_idx < b.event_idx;
     });
 
     struct UnisonKey {
@@ -325,7 +326,11 @@ void reconcile_unisons(const std::vector<MidiTrack> &tracks, std::vector<std::ve
         uint8_t channel = 0;
         uint8_t pitch = 0;
 
-        bool operator<(const UnisonKey &o) const noexcept { return std::tie(port, channel, pitch) < std::tie(o.port, o.channel, o.pitch); }
+        bool operator<(const UnisonKey &o) const noexcept {
+            if (port != o.port) return port < o.port;
+            if (channel != o.channel) return channel < o.channel;
+            return pitch < o.pitch;
+        }
     };
 
     struct UnisonState {
@@ -744,7 +749,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
 
         const bool use_snd = events.setup.supports_single_note_dynamics;
 
-        muse::FlatMap<muse::mpe::layer_idx_t, std::span<const muse::mpe::DynamicPoint>> layer_curves;
+        muse::FlatMap<muse::mpe::layer_idx_t, loia::Span<const muse::mpe::DynamicPoint>> layer_curves;
         if (use_snd) {
             for (const muse::mpe::DynamicLayer &layer : events.dynamic_layers) {
                 layer_curves.emplace(layer.layer, events.layer_points(layer));
@@ -778,7 +783,10 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             uint8_t value = 0;
 
             bool operator<(const PedalKey &o) const noexcept {
-                return std::tie(track_idx, channel, tick, value) < std::tie(o.track_idx, o.channel, o.tick, o.value);
+                if (track_idx != o.track_idx) return track_idx < o.track_idx;
+                if (channel != o.channel) return channel < o.channel;
+                if (tick != o.tick) return tick < o.tick;
+                return value < o.value;
             }
         };
 
@@ -800,9 +808,9 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 continue; // Excerpt excludes this staff.
             }
             const staff_idx_t local_staff = staff_it->second;
-            const std::span<const muse::mpe::ArticulationRecord> articulations = events.note_articulations(note);
-            const std::span<const muse::mpe::CurvePoint> pitch_curve = events.pitch_curve(note);
-            const std::span<const muse::mpe::CurvePoint> expr_curve = events.expression_curve(note);
+            const loia::Span<const muse::mpe::ArticulationRecord> articulations = events.note_articulations(note);
+            const loia::Span<const muse::mpe::CurvePoint> pitch_curve = events.pitch_curve(note);
+            const loia::Span<const muse::mpe::CurvePoint> expr_curve = events.expression_curve(note);
 
             const InstrChannel *ch = resolve_track_channel(master, instr, articulations);
             if (!ch) continue;
@@ -973,7 +981,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 check_budget();
                 const auto target_it = dynamic_layer_targets.find(layer.layer);
                 if (target_it == dynamic_layer_targets.end()) continue;
-                const std::span<const muse::mpe::DynamicPoint> curve = events.layer_points(layer);
+                const loia::Span<const muse::mpe::DynamicPoint> curve = events.layer_points(layer);
                 if (curve.empty()) continue;
 
                 loia::Optional<int> last_level;

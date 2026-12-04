@@ -9,7 +9,6 @@
 #include <loia/env.h>
 #include <loia/optional.h>
 
-#include "global/stringutils.h"
 #include <engrave/fs.h>
 
 #if defined(TEST_HAS_ENGRAVING)

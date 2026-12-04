@@ -19,8 +19,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <variant>
-
 #include <loia/algo.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
@@ -29,6 +27,7 @@
 #include <loia/traits.h>
 #include <loia/types.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/accidental.h"
@@ -113,10 +112,10 @@ static bool intervals_overlap(const LyricLineInterval &a, const LyricLineInterva
 
 static bool tuplet_has_only_spaces_and_graces(const model::Tuplet &tuplet) {
     for (const auto &item : tuplet.content) {
-        if (std::holds_alternative<model::Space>(item) || std::holds_alternative<model::Grace>(item)) {
+        if (item.is<model::Space>() || item.is<model::Grace>()) {
             continue;
         }
-        if (const auto *nested = std::get_if<model::Tuplet>(&item)) {
+        if (const auto *nested = item.get_if<model::Tuplet>()) {
             if (!tuplet_has_only_spaces_and_graces(*nested)) {
                 return false;
             }
@@ -714,12 +713,12 @@ bool MnxImporter::import_non_grace_events(const model::Sequence &sequence, const
         return true;
     };
     const auto on_item = [&](const model::SequenceItem &item, model::WalkContext &ctx) {
-        if (const auto *grace = std::get_if<model::Grace>(&item)) {
+        if (const auto *grace = item.get_if<model::Grace>()) {
             /// @todo refactor this if MuseScore allows grace notes to be normal.
             grace_neighbors[grace] = {last_cr, nullptr}; // store prev neighbor
             pending_next.push_back(grace);
             return model::WalkControl::SKIP_CHILDREN;
-        } else if (const auto *mnx_tuplet = std::get_if<model::Tuplet>(&item)) {
+        } else if (const auto *mnx_tuplet = item.get_if<model::Tuplet>()) {
             if (tuplet_has_only_spaces_and_graces(*mnx_tuplet)) {
                 // MuseScore does not like Tuplets that contain only gap Rests, so replace the
                 // entire thing with gap rests of its outer length, in the enclosing tuplet if any.
@@ -736,13 +735,13 @@ bool MnxImporter::import_non_grace_events(const model::Sequence &sequence, const
                 active_tuplets.back()->add(t); // reparent tuplet
             }
             active_tuplets.push_back(t);
-        } else if (const auto *mnx_tremolo = std::get_if<model::MultiNoteTremolo>(&item)) {
+        } else if (const auto *mnx_tremolo = item.get_if<model::MultiNoteTremolo>()) {
             if (mnx_tremolo->content.size() != 2) {
                 LOGE() << "Tremolo in measure " << measure->measure_index() << " has " << mnx_tremolo->content.size()
                        << " events and cannot be imported.";
                 return model::WalkControl::SKIP_CHILDREN;
             }
-        } else if (const auto *mnx_space = std::get_if<model::Space>(&item)) {
+        } else if (const auto *mnx_space = item.get_if<model::Space>()) {
             // Note that if we are inside a tuplet (ctx.ratio != 1), we must emit a gap rest here.
             // For now, though, we emit a gap rest for *any* spacer, since that seems to be the intent of them.
             emit_gap_rest(measure, cur_track_idx, ctx.elapsed, model::Rational(mnx_space->duration),
@@ -774,7 +773,7 @@ bool MnxImporter::import_non_grace_events(const model::Sequence &sequence, const
         return true;
     };
     const auto on_after_item = [&](const model::SequenceItem &item, model::WalkContext &ctx) {
-        if (std::holds_alternative<model::Tuplet>(item)) {
+        if (item.is<model::Tuplet>()) {
             Tuplet *tuplet = active_tuplets.back();
             active_tuplets.pop_back();
             // A tuplet whose events could all not be imported would leave an empty tuplet behind.
@@ -784,7 +783,7 @@ bool MnxImporter::import_non_grace_events(const model::Sequence &sequence, const
                 }
                 delete tuplet;
             }
-        } else if (const auto *mnx_tremolo = std::get_if<model::MultiNoteTremolo>(&item); mnx_tremolo && mnx_tremolo->content.size() == 2) {
+        } else if (const auto *mnx_tremolo = item.get_if<model::MultiNoteTremolo>(); mnx_tremolo && mnx_tremolo->content.size() == 2) {
             const model::Rational start_time = ctx.elapsed - model::duration_of(mnx_tremolo->outer) * ctx.ratio;
             create_tremolo(*mnx_tremolo, measure, cur_track_idx, start_time, ctx.elapsed);
         }
@@ -800,7 +799,7 @@ void MnxImporter::import_grace_events(const model::Sequence &sequence, const mod
                                       track_idx_t cur_track_idx, const GraceNeighborsMap &grace_neighbors) {
     const model::Grace *current_grace = nullptr;
     const auto on_item = [&](const model::SequenceItem &item, model::WalkContext &) {
-        if (const auto *grace = std::get_if<model::Grace>(&item)) {
+        if (const auto *grace = item.get_if<model::Grace>()) {
             current_grace = grace; // its events follow
         }
         return model::WalkControl::CONTINUE;

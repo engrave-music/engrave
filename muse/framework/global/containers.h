@@ -41,11 +41,6 @@ inline bool contains(const std::vector<T> &vec, const T &v) {
     return loia::find(vec.cbegin(), vec.cend(), v) != vec.cend();
 }
 
-template <typename T, typename Predicate>
-inline bool contains_if(const std::vector<T> &vec, Predicate &&pred) {
-    return loia::find_if(vec.cbegin(), vec.cend(), loia::forward<Predicate>(pred)) != vec.cend();
-}
-
 template <typename T>
 inline T value(const std::vector<T> &vec, size_t idx) {
     if (idx < vec.size()) {
@@ -92,11 +87,6 @@ inline bool remove_if(std::vector<T> &vec, Predicate p) {
 }
 
 template <typename T>
-inline void remove_first(std::vector<T> &vec) {
-    vec.erase(vec.begin());
-}
-
-template <typename T>
 inline T take_at(std::vector<T> &vec, size_t idx) {
     T v = value(vec, idx);
     vec.erase(vec.begin() + idx);
@@ -118,29 +108,6 @@ inline void swap_items_at(std::vector<T> &vec, size_t idx1, size_t idx2) {
     T v1 = vec[idx1];
     vec[idx1] = vec[idx2];
     vec[idx2] = v1;
-}
-
-template <typename T>
-inline bool move_item(std::vector<T> &vec, size_t old_idx, size_t new_idx) {
-    if (old_idx == muse::nidx || old_idx == new_idx) {
-        return false;
-    }
-
-    new_idx = loia::min(vec.size() - 1, new_idx);
-
-    T item = loia::move(vec[old_idx]);
-    if (old_idx > new_idx) {
-        for (size_t i = old_idx; i > new_idx; --i) {
-            vec[i] = loia::move(vec[i - 1]);
-        }
-    } else {
-        for (size_t i = old_idx; i < new_idx; ++i) {
-            vec[i] = loia::move(vec[i + 1]);
-        }
-    }
-    vec[new_idx] = loia::move(item);
-
-    return true;
 }
 
 template <typename T>

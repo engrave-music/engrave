@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <loia/hash_map.h>
+#include <loia/span.h>
 
 #include "dom/dummyparent.h"
 #include "dom/factory.h"
@@ -32,7 +33,7 @@ struct BoolGuard {
     ~BoolGuard() { flag = previous; }
 };
 
-bool contains_retired(std::span<const EngravingItem *const> targets, const EngravingItem *item) {
+bool contains_retired(loia::Span<const EngravingItem *const> targets, const EngravingItem *item) {
     if (!item || targets.empty()) return false;
     if (targets.size() <= 16) return std::find(targets.begin(), targets.end(), item) != targets.end();
     return std::binary_search(targets.begin(), targets.end(), item, std::less<>{});
@@ -397,7 +398,7 @@ LayoutDataStore::RetireScope LayoutDataStore::retire_for_disposal(const Engravin
     return begin_retire_scope(std::move(targets));
 }
 
-std::vector<LayoutDataStore::RetireScope> LayoutDataStore::retire_batch_for_disposal(std::span<EngravingItem *const> roots) {
+std::vector<LayoutDataStore::RetireScope> LayoutDataStore::retire_batch_for_disposal(loia::Span<EngravingItem *const> roots) {
     std::vector<const EngravingItem *> collected;
     loia::HashSet<const EngravingItem *> seen;
     for (const auto *root : roots) {
@@ -416,7 +417,7 @@ std::vector<LayoutDataStore::RetireScope> LayoutDataStore::retire_batch_for_disp
     return scopes;
 }
 
-void LayoutDataStore::prune_shape_borrowers(std::span<const EngravingItem *const> retired, const BeamBase *beam) {
+void LayoutDataStore::prune_shape_borrowers(loia::Span<const EngravingItem *const> retired, const BeamBase *beam) {
     if (!retired.empty()) {
         std::vector<const EngravingItem *> borrowed;
         std::vector<const EngravingItem *> retired_spanners;

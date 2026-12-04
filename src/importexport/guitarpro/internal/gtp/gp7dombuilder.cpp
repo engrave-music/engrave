@@ -10,7 +10,7 @@ using namespace muse;
 namespace mu::iex::guitarpro {
 std::pair<int, std::unique_ptr<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_node track_node, pugi::xml_node version_node) {
     static const auto s_unused = [] {
-        using Set = loia::HashSet<std::string_view>;
+        using Set = loia::HashSet<loia::StrView>;
         const Set::value_type entries[] = {"Color",
                                            "SystemsDefautLayout",
                                            "SystemsLayout",
@@ -34,7 +34,7 @@ std::pair<int, std::unique_ptr<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::
     String version = xml_text(version_node);
 
     while (track_child_node) {
-        std::string_view node_name = xml_node_name(track_child_node);
+        loia::StrView node_name = xml_node_name(track_child_node);
         if (node_name == "Name") {
             track->set_name(xml_text(track_child_node));
         } else if (node_name == "RSE") {

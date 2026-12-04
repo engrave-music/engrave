@@ -24,9 +24,9 @@
 #define MU_IMPORTEXPORT_GUITARPRODRUMSET_H
 
 #include <cstdint>
-#include <string_view>
 
 #include <loia/hash_map.h>
+#include <loia/str_view.h>
 
 namespace mu::engraving {
 struct Drumset;
@@ -60,13 +60,13 @@ enum class DrumSetType : uint16_t {
 };
 
 struct GpDrumSet {
-    std::string_view name;
+    loia::StrView name;
     DrumSetType idx;
     uint8_t num_lines;
 };
 
 static const auto perc_staff_lines_from_instrument = [] {
-    using Map = loia::HashMap<std::string_view, GpDrumSet>;
+    using Map = loia::HashMap<loia::StrView, GpDrumSet>;
     const Map::value_type entries[] = {
         {"Agogo", {"Agogo", DrumSetType::AGOGO, 2}},
         {"Hand Clap", {"Hand Clap", DrumSetType::HAND_CLAP, 1}},

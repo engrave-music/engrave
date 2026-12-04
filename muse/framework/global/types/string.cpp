@@ -632,8 +632,6 @@ String String::trimmed() const {
     return String(text);
 }
 
-String String::simplified() const { return *this; }
-
 String String::to_xml_escaped(Char ch) { return String(ch).to_xml_escaped(); }
 
 String String::to_xml_escaped(const String &s) {

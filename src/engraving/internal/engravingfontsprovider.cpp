@@ -24,11 +24,18 @@
 
 #include <loia/path.h>
 
-#include "global/stringutils.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 
 using namespace mu;
 using namespace mu::engraving;
+
+namespace {
+std::string to_lower_key(loia::StrView name) {
+    const loia::String lowered = muse::text_ops::to_lower_ascii(name);
+    return std::string(lowered.data(), lowered.size());
+}
+} // namespace
 
 void EngravingFontsProvider::deinit() {
     symbol_fonts_.clear();
@@ -45,7 +52,7 @@ void EngravingFontsProvider::add_internal_font(const std::string &name, const st
 
 void EngravingFontsProvider::add_external_font(const std::string &name, const std::string &family, loia::StrView file_path,
                                                loia::StrView metadata_path) {
-    external_symbol_fonts_.emplace(muse::strings::to_lower(name),
+    external_symbol_fonts_.emplace(to_lower_key(name),
                                    std::make_shared<EngravingFont>(font_provider_, *this, name, family, file_path, metadata_path));
 }
 
@@ -53,18 +60,18 @@ void EngravingFontsProvider::add_external_font(const std::string &name, const st
                                                std::shared_ptr<muse::io::IODevice> metadata) {
     std::shared_ptr<EngravingFont> f =
         std::make_shared<EngravingFont>(font_provider_, *this, name, family, std::move(font), std::move(metadata));
-    external_symbol_fonts_.emplace(muse::strings::to_lower(name), f);
+    external_symbol_fonts_.emplace(to_lower_key(name), f);
 }
 
 std::shared_ptr<EngravingFont> EngravingFontsProvider::do_font_by_name(const std::string &name) const {
     // External fonts should have higher priority than internal fonts
-    std::string name_lo = muse::strings::to_lower(name);
+    const std::string name_lo = to_lower_key(name);
     auto it = external_symbol_fonts_.find(name_lo);
     if (it != external_symbol_fonts_.end()) {
         return it->second;
     }
     for (const std::shared_ptr<EngravingFont> &f : symbol_fonts_) {
-        if (muse::strings::to_lower(f->name()) == name_lo) {
+        if (muse::text_ops::equals_ignore_case(f->name(), name_lo)) {
             return f;
         }
     }
@@ -84,7 +91,7 @@ EngravingFontPtr EngravingFontsProvider::font_by_name(const std::string &name) c
 std::vector<EngravingFontPtr> EngravingFontsProvider::fonts() const {
     std::vector<EngravingFontPtr> fs;
     for (const std::shared_ptr<EngravingFont> &f : symbol_fonts_) {
-        std::string name_lo = muse::strings::to_lower(f->name());
+        const std::string name_lo = to_lower_key(f->name());
         if (external_symbol_fonts_.find(name_lo) == external_symbol_fonts_.end()) {
             fs.push_back(f);
         }

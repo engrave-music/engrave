@@ -26,6 +26,7 @@
 
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/span.h>
 
 #include "dom/guitarbend.h"
 #include "dom/note.h"
@@ -319,7 +320,7 @@ void BendsRenderer::emit_bend(const Note *start_note, const RenderingContext &st
         pitch_offsets.emplace_back(multibend_it->second.meta.timestamp, 0);
     }
 
-    for (const BendPoint &point : std::span<const BendPoint>{collector.points}.subspan(1)) {
+    for (const BendPoint &point : loia::Span<const BendPoint>{collector.points}.subspan(1)) {
         if (point.actual_duration != 0) {
             duration = point.actual_timestamp + point.actual_duration - timestamp;
         }

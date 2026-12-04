@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <span>
+#include <loia/span.h>
 
 #include "layoutcontext.h"
 
@@ -37,7 +37,7 @@ namespace mu::engraving::rendering::score {
 struct PageLayout {
 
     static void get_next_page(LayoutContext &ctx);
-    static void collect_page(LayoutContext &ctx, std::span<System *const> *fitted_systems = nullptr);
+    static void collect_page(LayoutContext &ctx, loia::Span<System *const> *fitted_systems = nullptr);
     static void repair_shared_spanners(Score &score);
 
 private:

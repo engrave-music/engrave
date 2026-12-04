@@ -22,10 +22,10 @@
 
 #include <algorithm>
 #include <memory>
-#include <span>
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/span.h>
 
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
@@ -83,10 +83,10 @@ protected:
         renderer_.render(item, tick_offset, default_profile_, ctx, track, progress);
     }
 
-    static std::vector<std::span<const NoteRecord>> note_groups(const TrackEvents &track, bool allow_empty = false) {
+    static std::vector<loia::Span<const NoteRecord>> note_groups(const TrackEvents &track, bool allow_empty = false) {
         EXPECT_TRUE(track.empty_groups.empty());
-        std::vector<std::span<const NoteRecord>> groups;
-        std::span<const NoteRecord> notes{track.notes.data(), track.notes.size()};
+        std::vector<loia::Span<const NoteRecord>> groups;
+        loia::Span<const NoteRecord> notes{track.notes.data(), track.notes.size()};
         while (!notes.empty()) {
             const timestamp_t timestamp = notes.front().group_timestamp;
             const auto end = std::ranges::find_if(notes, [timestamp](const NoteRecord &note) { return note.group_timestamp != timestamp; });

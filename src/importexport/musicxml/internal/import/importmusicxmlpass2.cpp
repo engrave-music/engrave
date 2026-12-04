@@ -27,9 +27,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
-#include <span>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -37,6 +35,7 @@
 #include <loia/charconv.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
+#include <loia/span.h>
 
 #include "../shared/musicxmlfonthandler.h"
 #include "../shared/musicxmlsupport.h"
@@ -556,7 +555,7 @@ std::pair<String, String> process_instr_name(const String &name) {
             }
         }
     }
-    return {cleaned.simplified(), std::move(trait)};
+    return {std::move(cleaned), std::move(trait)};
 }
 
 //---------------------------------------------------------
@@ -3705,7 +3704,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
         pass2_.add_elem_offset(tt, track_, placement(), measure, tick + offset_);
         tempo_text_added = true;
     } else if (is_likely_tempo_line(track_)) {
-        String simplified_text = MScoreTextToMusicXml::to_plain_text(words_text_).simplified();
+        String simplified_text = MScoreTextToMusicXml::to_plain_text(words_text_);
         words_text_.clear();
 
         GradualTempoChangeType gtc = get_tempo_change_type_from_string(simplified_text);
@@ -4052,7 +4051,7 @@ bool MusicXmlParserDirection::is_likely_tempo_text(const track_idx_t track) cons
         return false;
     }
 
-    const String plain_text = MScoreTextToMusicXml::to_plain_text(words_text_.simplified());
+    const String plain_text = MScoreTextToMusicXml::to_plain_text(words_text_);
     static const std::array<String, 29> tempo_strs = {
         "adag",  "alleg",  "andant", "a tempo",  "ballad", "brisk",        "determination", "dolce",      "expressive", "fast",
         "free",  "gently", "grave",  "larg",     "lento",  "stesso tempo", "lively",        "maestoso",   "moderat",    "mosso",
@@ -4071,7 +4070,7 @@ void MusicXmlParserDirection::handle_fraction() {
         return;
     }
 
-    String raw_words_text = strip_formatting_tags(words_text_).simplified();
+    String raw_words_text = strip_formatting_tags(words_text_);
     static const std::array<String, 18> fracs{"1/4", "1/2", "3/4", "1/7", "1/9", "1/10", "1/3", "2/3", "1/5",
                                               "2/5", "3/5", "4/5", "1/6", "5/6", "1/8",  "3/8", "5/8", "7/8"};
 
@@ -4091,7 +4090,7 @@ bool MusicXmlParserDirection::is_likely_tempo_line(const track_idx_t track) cons
         return false;
     }
 
-    const String plain_text = MScoreTextToMusicXml::to_plain_text(words_text_.simplified());
+    const String plain_text = MScoreTextToMusicXml::to_plain_text(words_text_);
     constexpr loia::StrView keywords[] = {"accel", "faster", "mosso", "rit", "rubato", "slower", "stretto"};
     const auto text = plain_text.view();
     bool word_start = true;
@@ -4654,7 +4653,7 @@ MusicXmlInferredFingering::MusicXmlInferredFingering(double total_y, EngravingIt
                                                      String placement, Measure *measure, Fraction tick, bool need_use_default_font)
     : total_y_(total_y), element_(element), text_(text), track_(track), placement_(placement), measure_(measure), tick_(tick),
       need_use_default_font_(need_use_default_font) {
-    fingerings_ = text_.simplified().split(" ");
+    fingerings_ = text_.split(" ");
 }
 
 //---------------------------------------------------------
@@ -4743,7 +4742,7 @@ void MusicXmlParserDirection::text_to_dynamic(String &text) {
     if (!configuration()->infer_text_type()) {
         return;
     }
-    String simplified_text = MScoreTextToMusicXml::to_plain_text(text).simplified();
+    String simplified_text = MScoreTextToMusicXml::to_plain_text(text);
     // Correct finale's incorrect dynamic export
     if (pass1_.exporter_software() == MusicXmlExporterSoftware::FINALE) {
         static const auto finale_dynamic_subs = [] {
@@ -4780,7 +4779,7 @@ void MusicXmlParserDirection::text_to_cresc_line(String &text) {
     if (!configuration()->infer_text_type()) {
         return;
     }
-    String simplified_text = MScoreTextToMusicXml::to_plain_text(text).simplified();
+    String simplified_text = MScoreTextToMusicXml::to_plain_text(text);
     bool cresc = simplified_text.contains("cresc");
     bool dim = simplified_text.contains("dim");
     if (!cresc && !dim) {
@@ -4875,7 +4874,7 @@ void MusicXmlParserDirection::handle_repeats(Measure *measure, const Fraction ti
     // The explicit repeat attributes of the <sound> element are always honoured;
     // only the purely text-based fallback depends on the inferTextType preference
     String repeat;
-    const String plain_words = MScoreTextToMusicXml::to_plain_text(words_text_.to_lower().simplified());
+    const String plain_words = MScoreTextToMusicXml::to_plain_text(words_text_.to_lower());
     const String words_repeat = match_repeat(plain_words);
     if (!snd_coda_.empty()) {
         repeat = "coda";
@@ -5102,7 +5101,7 @@ void MusicXmlParserDirection::handle_chord_sym(const Fraction &tick, HarmonyMap 
         return;
     }
 
-    const String plain_words = words_text_.simplified().to_lower();
+    const String plain_words = words_text_.to_lower();
     if (!is_likely_chord_name(plain_words.view())) {
         return;
     }
@@ -5161,7 +5160,7 @@ loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const
         {"Ó", "<sym>metNoteHalfUp</sym>", DurationType::V_HALF},
     };
 
-    std::span<const TempoNote> notes;
+    loia::Span<const TempoNote> notes;
     if (sibelius) {
         notes = sibelius_notes;
     } else if (font_family == "MetTimes Plain") {
@@ -5170,7 +5169,7 @@ loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const
         return loia::nullopt;
     }
 
-    const String plain = MScoreTextToMusicXml::to_plain_text(words.simplified());
+    const String plain = MScoreTextToMusicXml::to_plain_text(words);
     const auto text = plain.view();
     const auto last_digit = text.find_last_of("0123456789");
     if (!last_digit) {
@@ -5247,7 +5246,7 @@ bool MusicXmlParserDirection::is_likely_sticking() {
         return false;
     }
 
-    String plain_words = MScoreTextToMusicXml::to_plain_text(words_text_.simplified());
+    String plain_words = MScoreTextToMusicXml::to_plain_text(words_text_);
     return is_sticking_text(plain_words.view()) && rehearsal_text_.empty() && metro_text_.empty() && tpo_sound_ < 0.1;
 }
 
@@ -5256,14 +5255,14 @@ bool MusicXmlParserDirection::is_likely_dynamic_range() const {
         return false;
     }
 
-    const String raw_words_text = strip_formatting_tags(words_text_.simplified()).simplified();
+    const String raw_words_text = strip_formatting_tags(words_text_);
 
     // If there are two dynamics and a hyphen in a single direction node, this is most likely something like "mp-f"
     return (raw_words_text == "-" || raw_words_text == "—") && dynamics_list_.size() == 2;
 }
 
 PlayingTechniqueType infer_playing_technique(const String &words_text) {
-    const String simplified = MScoreTextToMusicXml::to_plain_text(words_text.simplified()).to_lower();
+    const String simplified = MScoreTextToMusicXml::to_plain_text(words_text).to_lower();
     String plain_words;
     plain_words.reserve(simplified.size());
     for (const auto step : simplified.codepoints()) {
@@ -5344,7 +5343,7 @@ void MusicXmlParserDirection::handle_drum_instrument(bool is_perc, Fraction tick
         }
         line = end + 1;
     }
-    const String plain_words = MScoreTextToMusicXml::to_plain_text(without_parentheses.simplified());
+    const String plain_words = MScoreTextToMusicXml::to_plain_text(without_parentheses);
 
     const InstrumentTemplate *it = search_template_for_instr_name_list({plain_words}, true, false);
 
@@ -5511,7 +5510,7 @@ void MusicXmlParserDirection::dashes(const String &type, const int number, std::
         // hack: combine with a previous words element
         if (!words_text_.empty()) {
             // TextLine supports only limited formatting, remove all (compatible with 1.3)
-            String simplified_text = MScoreTextToMusicXml::to_plain_text(words_text_).simplified();
+            String simplified_text = MScoreTextToMusicXml::to_plain_text(words_text_);
             if (is_likely_tempo_line(track_)) {
                 b = Factory::create_gradual_tempo_change(score_->dummy());
                 GradualTempoChangeType gtc = get_tempo_change_type_from_string(simplified_text);
@@ -8474,7 +8473,7 @@ bool MusicXmlParserLyric::is_likely_sticking(const String &text, const LyricsSyl
     if (!configuration_.infer_text_type()) {
         return false;
     }
-    String plain_words = MScoreTextToMusicXml::to_plain_text(text.simplified());
+    String plain_words = MScoreTextToMusicXml::to_plain_text(text);
     return is_sticking_text(plain_words.view()) && syllabic == LyricsSyllabic::SINGLE && !has_extend && !is_voice_staff_;
 }
 

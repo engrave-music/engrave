@@ -3,16 +3,15 @@
 #include <array>
 #include <bit>
 #include <memory>
-#include <span>
 #include <stdexcept>
 #include <string>
-#include <tuple>
 #include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/span.h>
 #include <loia/time.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.h"
@@ -114,7 +113,7 @@ struct FlatFixture {
 
     template <class Event>
     void emit_context(const timestamp_t key, const std::vector<Event> &events) {
-        freeze_cold_events(flat.track(id), key, std::span{events}, progress);
+        freeze_cold_events(flat.track(id), key, loia::Span{events}, progress);
     }
 
     void build() {
@@ -332,7 +331,7 @@ TEST(FlatPlaybackStoreTests, FreezeLoopsPollWithinTheStride) {
         TrackEvents track;
         auto cancel = [] { throw Cancelled{}; };
         FreezeProgress progress{.checkpoint = cancel};
-        EXPECT_THROW(freeze_cold_events(track, 0, std::span{texts}, progress), Cancelled);
+        EXPECT_THROW(freeze_cold_events(track, 0, loia::Span{texts}, progress), Cancelled);
         EXPECT_EQ(track.cold.size(), stride);
     }
     {
@@ -366,7 +365,7 @@ TEST(FlatPlaybackStoreTests, FreezeLoopsPollWithinTheStride) {
         auto bump = [&polls] { ++polls; };
         FreezeProgress progress{.checkpoint = bump};
         const std::vector<SyllableEvent> one{make_syllable("a", 0)};
-        for (std::uint32_t i = 0; i < stride * 3; ++i) freeze_cold_events(track, i, std::span{one}, progress);
+        for (std::uint32_t i = 0; i < stride * 3; ++i) freeze_cold_events(track, i, loia::Span{one}, progress);
         EXPECT_EQ(polls, 3u);
     }
 }

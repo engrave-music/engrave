@@ -1850,7 +1850,7 @@ String StaveSharingLayout::format_instrument_change_lable(const InstrumentChange
     return prefix + " " + origin_change->xml_text();
 }
 
-void StaveSharingLayout::manage_voice_property_and_track_for_shared_items(std::span<EngravingItem *const> shared_items,
+void StaveSharingLayout::manage_voice_property_and_track_for_shared_items(loia::Span<EngravingItem *const> shared_items,
                                                                           track_idx_t start_origin_track, track_idx_t end_origin_track,
                                                                           const SharedTrackMap &track_map) {
     for (EngravingItem *shared_item : shared_items) {
@@ -2098,7 +2098,7 @@ void StaveSharingLayout::fill_rests_if_need(StaveSharingContext &ctx) {
     }
 }
 
-std::span<Segment *const> StaveSharingLayout::StaveSharingContext::segments_in_range(std::span<Segment *const> segments) const {
+loia::Span<Segment *const> StaveSharingLayout::StaveSharingContext::segments_in_range(loia::Span<Segment *const> segments) const {
     if (cur_shared_part->authored_states().empty()) return segments;
     const auto by_tick = [](const Segment *segment, const Fraction &tick) { return segment->tick() < tick; };
     const auto first = std::lower_bound(segments.begin(), segments.end(), s_tick, by_tick);

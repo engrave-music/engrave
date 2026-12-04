@@ -3,14 +3,12 @@
 // clang-format off
 #pragma once
 
-#include <variant>
-#include <vector>
-
 #include <loia/array.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "model_support.h"
@@ -387,8 +385,8 @@ struct Page;
 struct Score;
 struct Root;
 
-using SequenceItem = std::variant<Event, Grace, Tuplet, Space, MultiNoteTremolo>;
-using SystemLayoutItem = std::variant<StaffGroup, Staff>;
+using SequenceItem = loia::Variant<Event, Grace, Tuplet, Space, MultiNoteTremolo>;
+using SystemLayoutItem = loia::Variant<StaffGroup, Staff>;
 
 struct LyricLineMetadata {
     loia::Optional<Id> id;
@@ -522,7 +520,7 @@ struct StaffGroup {
     loia::Optional<Id> id;
     loia::Optional<StaffGroupBarlineStyle> barline_style;
     StaffGroupBarlineStyle barline_style_or_default() const { return barline_style.value_or(StaffGroupBarlineStyle::INSTRUMENT); }
-    std::vector<SystemLayoutItem> content;
+    RecursiveVec<SystemLayoutItem> content;
     loia::Optional<loia::String> label;
     loia::Optional<StaffSymbol> symbol;
     GroupTag type{};
@@ -550,7 +548,7 @@ struct Staff {
 
 struct SystemLayout {
     loia::Optional<Id> id;
-    std::vector<SystemLayoutItem> content;
+    RecursiveVec<SystemLayoutItem> content;
 };
 
 struct Support {
@@ -591,7 +589,7 @@ struct Arpeggio {
 
 struct Beam {
     loia::Optional<Id> id;
-    loia::Optional<std::vector<Beam>> beams;
+    loia::Optional<RecursiveVec<Beam>> beams;
     loia::Optional<BeamHookDirection> direction;
     loia::Vec<Id> events;
 };
@@ -894,7 +892,7 @@ struct Tuplet {
     loia::Optional<Id> id;
     loia::Optional<YesNoAuto> bracket;
     YesNoAuto bracket_or_default() const { return bracket.value_or(YesNoAuto::AUTO); }
-    std::vector<SequenceItem> content;
+    RecursiveVec<SequenceItem> content;
     NoteValueQuantity inner;
     loia::Optional<Orientation> orient;
     NoteValueQuantity outer;
@@ -930,7 +928,7 @@ struct FullMeasureRest {
 
 struct Sequence {
     loia::Optional<Id> id;
-    std::vector<SequenceItem> content;
+    RecursiveVec<SequenceItem> content;
     loia::Optional<FullMeasureRest> full_measure;
     loia::Optional<Orientation> orient;
     loia::Optional<int> staff;
@@ -941,7 +939,7 @@ struct Sequence {
 struct PartMeasure {
     loia::Optional<Id> id;
     loia::Optional<loia::Vec<Arpeggio>> arpeggios;
-    loia::Optional<std::vector<Beam>> beams;
+    loia::Optional<RecursiveVec<Beam>> beams;
     loia::Optional<loia::Vec<PositionedClef>> clefs;
     loia::Optional<loia::Vec<DynamicGroup>> dynamics;
     loia::Optional<MeasureRepeat> measure_repeat;

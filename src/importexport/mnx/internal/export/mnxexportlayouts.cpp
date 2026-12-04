@@ -182,7 +182,7 @@ static void build_group_nodes(const loia::Vec<LayoutGroupSpan> &groups, loia::Ve
     sort_child_indices(root_children, nodes);
 }
 
-static void append_layout_staff(LayoutBuildContext &ctx, std::vector<model::SystemLayoutItem> &content, loia::usize staff_idx) {
+static void append_layout_staff(LayoutBuildContext &ctx, model::RecursiveVec<model::SystemLayoutItem> &content, loia::usize staff_idx) {
     Staff *staff = (*ctx.staves)[staff_idx];
     if (!staff) {
         LOGW() << "Skipping layout staff " << staff_idx << " with null staff.";
@@ -272,8 +272,8 @@ static model::BarlineOverride calc_group_barline_override(const LayoutBuildConte
     return model::BarlineOverride::UNIFIED;
 }
 
-static void build_content(LayoutBuildContext &ctx, std::vector<model::SystemLayoutItem> &content, loia::usize start, loia::usize end,
-                          const loia::Vec<loia::usize> &children) {
+static void build_content(LayoutBuildContext &ctx, model::RecursiveVec<model::SystemLayoutItem> &content, loia::usize start,
+                          loia::usize end, const loia::Vec<loia::usize> &children) {
     loia::usize staff_idx = start;
     loia::usize child_pos = 0;
     const auto &nodes = *ctx.nodes;

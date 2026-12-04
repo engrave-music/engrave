@@ -26,10 +26,10 @@
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
-#include <string_view>
 
 #include <loia/charconv.h>
 #include <loia/optional.h>
+#include <loia/str_view.h>
 
 #include "../../dom/accidental.h"
 #include "../../dom/ambitus.h"
@@ -4275,7 +4275,7 @@ static muse::String parse_legacy_html(const muse::String &in_html) {
         text += block_text;
     }
 
-    auto replace_sym = [](std::string &str, int cc, std::string_view sym) {
+    auto replace_sym = [](std::string &str, int cc, loia::StrView sym) {
         std::string code;
         code.resize(3);
         code[2] = static_cast<char>(cc);
@@ -4283,7 +4283,7 @@ static muse::String parse_legacy_html(const muse::String &in_html) {
         code[0] = static_cast<char>(cc >> 16);
 
         for (auto pos = str.find(code); pos != std::string::npos; pos = str.find(code, pos + sym.size())) {
-            str.replace(pos, 3, sym);
+            str.replace(pos, 3, sym.data(), sym.size());
         }
     };
 

@@ -21,7 +21,6 @@
  */
 #pragma once
 
-#include <tuple>
 #include <vector>
 
 #include <loia/btree.h>
@@ -169,7 +168,10 @@ struct AutomationCurveKey {
 
     bool operator==(const AutomationCurveKey &k) const noexcept { return type == k.type && scope == k.scope; }
 
-    bool operator<(const AutomationCurveKey &k) const noexcept { return std::tie(type, scope) < std::tie(k.type, k.scope); }
+    bool operator<(const AutomationCurveKey &k) const noexcept {
+        if (type != k.type) return type < k.type;
+        return scope < k.scope;
+    }
 };
 
 using AutomationCurveMap = loia::BTreeMap<AutomationCurveKey, AutomationCurve>;

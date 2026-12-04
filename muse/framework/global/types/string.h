@@ -446,7 +446,6 @@ struct String {
     String right(size_t n) const;
 
     String trimmed() const;
-    String simplified() const;
     String to_xml_escaped() const;
     static String to_xml_escaped(const String &str);
     static String to_xml_escaped(Char c);

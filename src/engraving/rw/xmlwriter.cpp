@@ -324,7 +324,7 @@ String format_element_with_attrs(const String &name, const XmlWriter::Attributes
     stream.set_round_trip_doubles(round_trip_doubles);
     stream << name;
     for (const XmlWriter::Attribute &a : attrs) {
-        stream << ' ' << loia::StrView(a.first.data(), a.first.size()) << "=\"";
+        stream << ' ' << a.first << "=\"";
         switch (a.second.index()) {
             case 0: break;
             case 1: stream << int32_t{loia::get<int>(a.second)}; break;
@@ -340,8 +340,8 @@ String format_element_with_attrs(const String &name, const XmlWriter::Attributes
                 break;
             }
             case 9: {
-                const auto v = loia::get<std::string_view>(a.second);
-                const std::string escaped = muse::XmlStreamWriter::escape_string(loia::StrView(v.data(), v.size()), compact);
+                const auto v = loia::get<loia::StrView>(a.second);
+                const std::string escaped = muse::XmlStreamWriter::escape_string(v, compact);
                 stream << loia::StrView(escaped.data(), escaped.size());
                 break;
             }

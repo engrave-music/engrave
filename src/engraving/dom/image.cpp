@@ -70,7 +70,7 @@ static muse::SizeF svg_intrinsic_size(const muse::ByteArray &data) {
     };
     double width = length(xml.attribute("width"));
     double height = length(xml.attribute("height"));
-    const auto box = xml.attribute("viewBox").replace(",", " ").simplified().split(' ');
+    const auto box = xml.attribute("viewBox").replace(",", " ").split(' ');
     if (box.size() == 4) {
         const double box_width = length(box[2]);
         const double box_height = length(box[3]);

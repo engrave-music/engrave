@@ -1,7 +1,6 @@
 #include "sniff.h"
 
 #include <cctype>
-#include <string_view>
 
 #include <loia/algo.h>
 #include <loia/json.h>
@@ -47,7 +46,7 @@ loia::Optional<Format> sniff_zip(loia::StrView data) {
 
 loia::Optional<Format> sniff_xml(loia::StrView data) {
     if (!looks_like_xml(data)) return loia::nullopt;
-    muse::XmlStreamReader xml{std::string_view(data.data(), data.size())};
+    muse::XmlStreamReader xml{data};
     while (!xml.at_end()) {
         xml.read_next();
         if (xml.is_start_element()) {

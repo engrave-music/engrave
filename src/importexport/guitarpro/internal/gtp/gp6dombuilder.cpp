@@ -9,7 +9,7 @@ namespace mu::iex::guitarpro {
 std::pair<int, std::unique_ptr<GPTrack>> GP67DomBuilder::create_gp6_track(pugi::xml_node track_node,
                                                                           [[maybe_unused]] pugi::xml_node version_node) {
     static const auto s_unused_nodes = [] {
-        using Set = loia::HashSet<std::string_view>;
+        using Set = loia::HashSet<loia::StrView>;
         const Set::value_type entries[] = {
             "Color", // we don't use icon color for the tracks
             "SystemsDefaultLayout",
@@ -30,7 +30,7 @@ std::pair<int, std::unique_ptr<GPTrack>> GP67DomBuilder::create_gp6_track(pugi::
     pugi::xml_node track_child_node = track_node.first_child();
 
     while (track_child_node) {
-        std::string_view node_name = xml_node_name(track_child_node);
+        loia::StrView node_name = xml_node_name(track_child_node);
         if (node_name == "Name") {
             track->set_name(xml_text(track_child_node));
         } else if (node_name == "RSE") {

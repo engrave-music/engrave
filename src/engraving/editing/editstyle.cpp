@@ -110,7 +110,7 @@ static void change_style_value(Score *score, Sid idx, const PropertyValue &old_v
     }
 }
 
-void mu::engraving::apply_style_values(Score &score, std::span<const StyleValue> values) {
+void mu::engraving::apply_style_values(Score &score, loia::Span<const StyleValue> values) {
     bool changed = false;
     for (const auto &value : values) {
         const auto before = score.style().style_v(value.id);

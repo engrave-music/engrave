@@ -1717,7 +1717,6 @@ muse::String escape_file_name(const muse::String &input_fn) {
     // of trouble, this replaces some of them common in german:
     //
     String fn = input_fn;
-    fn = fn.simplified();
     fn = fn.replace(' ', '_');
     fn = fn.replace('\n', '_');
     fn = fn.replace(Char(U'\u00e4'), "ae"); // &auml;

@@ -22,9 +22,9 @@
 #pragma once
 
 #include <cstdint>
-#include <string_view>
 
 #include <loia/optional.h>
+#include <loia/str_view.h>
 
 namespace mu::iex::midi {
 // General MIDI Level 1 program numbers
@@ -185,5 +185,5 @@ constexpr loia::Optional<GM1Program> to_gm1_program(const std::uint8_t v) {
 
 constexpr std::uint8_t to_midi_data(const GM1Program p) { return static_cast<std::uint8_t>(p); }
 
-std::string_view get_midi_name(GM1Program);
+loia::StrView get_midi_name(GM1Program);
 } // namespace mu::iex::midi

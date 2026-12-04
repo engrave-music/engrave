@@ -23,7 +23,8 @@
 #include "textbase.h"
 
 #include <cmath>
-#include <stack>
+
+#include <loia/vec.h>
 
 #include "anchors.h"
 #include "draw/fontmetrics.h"
@@ -760,19 +761,22 @@ void TextBase::set_output_format(FormatId id, const FormatValue &value) {
     }
 }
 
-struct XmlNesting : std::stack<String> {
+struct XmlNesting {
 private:
 
+    loia::Vec<String> stack_;
     String *s_value;
 
 public:
-    XmlNesting(String *s) { s_value = s; }
+    XmlNesting(String *s) : s_value(s) {}
+
+    bool empty() const noexcept { return stack_.empty(); }
 
     void push_token(const String &t) {
         *s_value += "<";
         *s_value += t;
         *s_value += ">";
-        push(t);
+        stack_.push_back(t);
     }
 
     void push_b() { push_token("b"); }
@@ -784,8 +788,8 @@ public:
     void push_s() { push_token("s"); }
 
     String pop_token() {
-        String s = top();
-        pop();
+        String s = loia::move(stack_.back());
+        stack_.pop_back();
         *s_value += "</";
         *s_value += s;
         *s_value += ">";

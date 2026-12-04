@@ -131,7 +131,7 @@ void Transaction::change_property(EngravingObject *object, Pid id, const Propert
     apply_property(*object, id, value, flags, reset_path);
 }
 
-void Transaction::change_style_values(Score &score, std::span<const StyleValue> values) {
+void Transaction::change_style_values(Score &score, loia::Span<const StyleValue> values) {
     bool changed = false;
     for (const auto &entry : values) changed |= score.style().style_v(entry.id) != entry.value;
     if (!changed) return;

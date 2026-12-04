@@ -23,11 +23,11 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <utility>
 #include <vector>
 
 #include <loia/hash_map.h>
+#include <loia/span.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -101,7 +101,7 @@ struct EIDRegister {
         touched_.clear();
     }
 
-    std::span<const TouchedSlot> touched_slots() const { return touched_; }
+    loia::Span<const TouchedSlot> touched_slots() const { return touched_; }
 
     TouchedSlot id_state(uint32_t index) const;
 

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "layout.h"
 
-#include <variant>
-
 #include <loia/algo.h>
 #include <loia/str_view.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 
 namespace mu::iex::mnxio::model {
 
@@ -45,12 +44,12 @@ loia::Optional<loia::Vec<StaffKey>> staff_keys(const Staff &staff) {
 
 loia::Vec<const Staff *> flatten_staves(const SystemLayout &layout) {
     loia::Vec<const Staff *> staves;
-    const auto walk = [&](const auto &self, const std::vector<SystemLayoutItem> &content) -> void {
+    const auto walk = [&](const auto &self, const RecursiveVec<SystemLayoutItem> &content) -> void {
         for (const auto &item : content) {
-            if (const auto *group = std::get_if<StaffGroup>(&item))
+            if (const auto *group = item.get_if<StaffGroup>())
                 self(self, group->content);
             else
-                staves.push_back(&std::get<Staff>(item));
+                staves.push_back(&item.get<Staff>());
         }
     };
     walk(walk, layout.content);
@@ -60,13 +59,13 @@ loia::Vec<const Staff *> flatten_staves(const SystemLayout &layout) {
 bool is_part_group(const StaffGroup &group) {
     loia::Optional<loia::StrView> part;
     bool mixed = false;
-    const auto walk = [&](const auto &self, const std::vector<SystemLayoutItem> &content) -> void {
+    const auto walk = [&](const auto &self, const RecursiveVec<SystemLayoutItem> &content) -> void {
         for (const auto &item : content) {
-            if (const auto *inner = std::get_if<StaffGroup>(&item)) {
+            if (const auto *inner = item.get_if<StaffGroup>()) {
                 self(self, inner->content);
                 continue;
             }
-            for (const auto &source : std::get<Staff>(item).sources) {
+            for (const auto &source : item.get<Staff>().sources) {
                 if (!part)
                     part = source.part.view();
                 else if (*part != source.part)
@@ -97,12 +96,12 @@ loia::Vec<LayoutSpan> layout_spans(const SystemLayout &layout) {
     loia::Vec<Tagged> tagged;
     loia::usize staff_index = 0;
     // Returns the first and last staff index under `content`, if it has staves.
-    const auto walk = [&](const auto &self, const std::vector<SystemLayoutItem> &content,
+    const auto walk = [&](const auto &self, const RecursiveVec<SystemLayoutItem> &content,
                           loia::usize depth) -> loia::Optional<loia::Pair<loia::usize, loia::usize>> {
         loia::Optional<loia::usize> first;
         loia::Optional<loia::usize> last;
         for (const auto &item : content) {
-            if (const auto *staff = std::get_if<Staff>(&item)) {
+            if (const auto *staff = item.get_if<Staff>()) {
                 const loia::usize i = staff_index++;
                 LayoutSpan span;
                 span.kind = LayoutSpan::Kind::STAFF;
@@ -117,7 +116,7 @@ loia::Vec<LayoutSpan> layout_spans(const SystemLayout &layout) {
                 last = i;
                 continue;
             }
-            const auto &group = std::get<StaffGroup>(item);
+            const auto &group = item.get<StaffGroup>();
             const auto range = self(self, group.content, depth + 1);
             if (!range) continue; // a group without staves
             LayoutSpan span;

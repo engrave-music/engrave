@@ -21,11 +21,10 @@
  */
 #pragma once
 
-#include <span>
-
 #include <loia/fn.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
+#include <loia/span.h>
 
 #include "dom/sharedpart.h"
 #include "dom/stavesharinglabel.h"
@@ -63,7 +62,7 @@ private:
         const MStyle &style;
 
         StaveSharingContext(MeasureBase *first, MeasureBase *last, LayoutContext &ctx, bool display_measures = false);
-        std::span<Segment *const> segments_in_range(std::span<Segment *const> segments) const;
+        loia::Span<Segment *const> segments_in_range(loia::Span<Segment *const> segments) const;
         const SharedTrackMap &map_at_tick(const Fraction &tick) const;
         void collect_overlapping_spanners();
     };
@@ -120,7 +119,7 @@ private:
     static String format_instrument_change_lable(const InstrumentChange *origin_change, const InstrumentChange *shared_change,
                                                  const StaveSharingContext &ctx);
 
-    static void manage_voice_property_and_track_for_shared_items(std::span<EngravingItem *const> shared_items,
+    static void manage_voice_property_and_track_for_shared_items(loia::Span<EngravingItem *const> shared_items,
                                                                  track_idx_t start_origin_track, track_idx_t end_origin_track,
                                                                  const SharedTrackMap &track_map);
 

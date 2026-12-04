@@ -2,7 +2,6 @@
 #define MU_IMPORTEXPORT_GPTRACK_H
 
 #include <string>
-#include <tuple>
 #include <utility>
 
 #include <loia/btree.h>
@@ -103,7 +102,10 @@ struct GPTrack {
         int bar = 0;
         float pos = 0;
 
-        bool operator<(const SoundAutomationPos &other) const noexcept { return std::tie(bar, pos) < std::tie(other.bar, other.pos); }
+        bool operator<(const SoundAutomationPos &other) const noexcept {
+            if (bar != other.bar) return bar < other.bar;
+            return pos < other.pos;
+        }
     };
 
     void add_sound_automation(SoundAutomation val) { automations.emplace(SoundAutomationPos{val.bar, val.position}, val); }

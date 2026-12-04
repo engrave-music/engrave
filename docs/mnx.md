@@ -20,13 +20,14 @@ fail.
    definition of the MNX schema, with snake_case members; required string
    properties are `loia::String`, optional properties are `loia::Optional` (with
    `<name>_or_default()` accessors where the MNX specification gives a default),
-   string enums are enum structs, array properties are `loia::Vec`, the `anyOf`
-   content lists are `loia::Vec` of `std::variant` (`SequenceItem`,
-   `SystemLayoutItem`), and `patternProperties` maps are `OrderedMap` wrappers
-   over `loia::Vec<loia::Pair<loia::String, V>>`. `tools/mnx_codegen.py`
-   generates the header from `model/mnx-schema.json`; CI checks it is current.
+   string enums are enum structs, array properties are `loia::Vec` (or
+   `RecursiveVec` for cyclic `Beam` and `anyOf` content lists), the `anyOf`
+   content lists hold `loia::Variant` (`SequenceItem`, `SystemLayoutItem`), and
+   `patternProperties` maps are `OrderedMap` wrappers over
+   `loia::Vec<loia::Pair<loia::String, V>>`. `tools/mnx_codegen.py` generates
+   the header from `model/mnx-schema.json`; CI checks it is current.
    Hand-written support types (`Fraction`, `Id` and `SimpleColor` composition
-   wrappers over `loia::String`, and `OrderedMap`) and their
+   wrappers over `loia::String`, `OrderedMap`, and `RecursiveVec`) and their
    `<loia/json_reflect.h>` codecs for the generated `JsonMeta` / `JsonEnum`
    tables are in `model_support.h`.
 2. **Reading and writing** (`document.h`). `read_document(text)` runs a single

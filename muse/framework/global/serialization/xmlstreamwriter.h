@@ -23,9 +23,9 @@
 #pragma once
 
 #include <string>
-#include <string_view>
 
 #include <loia/box.h>
+#include <loia/str_view.h>
 #include <loia/variant.h>
 
 #include "global/io/iodevice.h"
@@ -48,8 +48,8 @@ struct XmlStreamWriter {
     bool round_trip_doubles() const;
 
     using Value = loia::Variant<loia::Monostate, int, unsigned int, signed long int, unsigned long int, signed long long,
-                                unsigned long long, double, const char *, std::string_view, String>;
-    using Attribute = std::pair<std::string_view, Value>;
+                                unsigned long long, double, const char *, loia::StrView, String>;
+    using Attribute = std::pair<loia::StrView, Value>;
     using Attributes = std::vector<Attribute>;
 
     void set_device(io::IODevice *dev);
@@ -58,16 +58,16 @@ struct XmlStreamWriter {
     void start_document();
     void write_doctype(const String &type);
 
-    void start_element(const std::string_view &name, const Attributes &attrs = {});
+    void start_element(loia::StrView name, const Attributes &attrs = {});
     void start_element(const String &name, const Attributes &attrs = {});
 
-    void start_element(const char *name, const Attributes &attrs = {}) { start_element(std::string_view(name), attrs); }
+    void start_element(const char *name, const Attributes &attrs = {}) { start_element(loia::StrView(name), attrs); }
 
     void end_element();
 
-    void element(const std::string_view &name, const Attributes &attrs = {});               // <element attr="value" />
-    void element(const std::string_view &name, const Value &body);                          // <element>body</element>
-    void element(const std::string_view &name, const Attributes &attrs, const Value &body); // <element attr="value" >body</element>
+    void element(loia::StrView name, const Attributes &attrs = {});               // <element attr="value" />
+    void element(loia::StrView name, const Value &body);                          // <element>body</element>
+    void element(loia::StrView name, const Attributes &attrs, const Value &body); // <element attr="value" >body</element>
 
     void comment(const String &text);
 

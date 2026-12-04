@@ -5,7 +5,7 @@ Usage: python tools/mnx_codegen.py [--check] <schema.json> <output.h>
 Every object definition becomes a struct whose members are the schema properties in
 snake_case (required ones plain, optional ones loia::Optional). String and integer enums
 become enum structs with `loia::JsonEnum` specializations; anyOf arrays become
-loia::Vec<std::variant<...>> lists whose alternatives are chosen by their "type" key via
+RecursiveVec<loia::Variant<...>> lists whose alternatives are chosen by their "type" key via
 `loia::JsonMeta` `loia::json_tag`; patternProperties objects become ordered key/value
 wrappers (`OrderedMap`, backed by `loia::Vec<loia::Pair<loia::String, V>>`) with
 `loia::JsonCodec` specializations. The `id` and `simple-color` patterns are the `Id` and
@@ -187,8 +187,8 @@ class Generator:
         d = self.defs[name]
         if name in VARIANTS:
             self.visit(name)
-            # Cyclic variant containers use std::vector because loia::Vec<T> requires complete T.
-            return f"std::vector<{VARIANTS[name]}>"
+            # Cyclic variant containers use RecursiveVec because loia::Vec<T> requires complete T.
+            return f"RecursiveVec<{VARIANTS[name]}>"
         if name in HAND_WRITTEN:
             return HAND_WRITTEN[name]
         if "const" in d:
@@ -204,7 +204,7 @@ class Generator:
         if kind == "array":
             item = d["items"]
             item_ref = self.ref_name(item) if "$ref" in item else None
-            vec = "std::vector" if item_ref == "beam" else "loia::Vec"
+            vec = "RecursiveVec" if item_ref == "beam" else "loia::Vec"
             return f"{vec}<{self.type_of(item, owner, key)}>"
         if "pattern" in d:
             raise ValueError(f"pattern {name} has no hand-written type")
@@ -252,10 +252,7 @@ class Generator:
         w("// clang-format off")
         w("#pragma once")
         w("")
-        w("#include <variant>")
-        w("#include <vector>")
-        w("")
-        for header in ("array", "optional", "str_view", "string", "utility", "vec"):
+        for header in ("array", "optional", "str_view", "string", "utility", "variant", "vec"):
             w(f"#include <loia/{header}.h>")
         w("")
         w('#include "model_support.h"')
@@ -277,7 +274,7 @@ class Generator:
                 w(f"struct {camel(name)};")
         w("")
         for list_name, alias in VARIANTS.items():
-            w(f"using {alias} = std::variant<{', '.join(camel(a) for a in self.alternatives(list_name))}>;")
+            w(f"using {alias} = loia::Variant<{', '.join(camel(a) for a in self.alternatives(list_name))}>;")
         w("")
         scalar = {"int", "bool", "double"} | set(self.enums)
         used_defaults = set()

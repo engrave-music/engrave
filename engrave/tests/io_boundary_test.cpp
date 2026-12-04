@@ -3,6 +3,7 @@
 #include <type_traits>
 
 #include <gtest/gtest.h>
+#include <loia/span.h>
 
 #include "global/io/buffer.h"
 #include "global/serialization/internal/zipcontainer.h"
@@ -38,7 +39,7 @@ TEST(ByteView, BorrowsBytesAndPreservesSeekBounds) {
 }
 
 TEST(ByteView, EmptyInput) {
-    muse::io::ByteView view(std::span<const uint8_t>{});
+    muse::io::ByteView view(loia::Span<const uint8_t>{});
     ASSERT_TRUE(view.open());
     EXPECT_TRUE(view.seek(0));
     EXPECT_FALSE(view.seek(1));

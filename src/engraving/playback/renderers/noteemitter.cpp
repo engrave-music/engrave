@@ -7,7 +7,7 @@ namespace mu::engraving {
 using namespace muse::mpe;
 
 void NoteEmitter::emit(const NoteEmitInput &input, const ArticulationMap &articulations,
-                       std::span<const CurvePoint> custom_pitch_curve) const {
+                       loia::Span<const CurvePoint> custom_pitch_curve) const {
     if (track_) {
         emit_note(*track_, group_timestamp_, input, articulations, custom_pitch_curve, *progress_);
         return;

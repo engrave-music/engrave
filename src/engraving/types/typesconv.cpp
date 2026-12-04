@@ -98,7 +98,7 @@ std::vector<int> TConv::from_xml(const String &tag, const std::vector<int> &def)
     StringList sl = tag.split(',', muse::SKIP_EMPTY_PARTS);
     for (const String &s : sl) {
         bool ok = false;
-        int i = s.simplified().to_int(&ok);
+        int i = s.to_int(&ok);
         if (!ok) {
             return def;
         }

@@ -4,6 +4,7 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/str_view.h>
 
 #include "engraving/types/constants.h"
 #include "global/log.h"
@@ -29,7 +30,7 @@ void GP67DomBuilder::build_gp_dom_model(pugi::xml_node dom_elem) {
     pugi::xml_node gpversion, encoding;
 
     auto node_map = [&] {
-        using Map = loia::HashMap<std::string_view, pugi::xml_node *>;
+        using Map = loia::HashMap<loia::StrView, pugi::xml_node *>;
         const Map::value_type entries[] = {{"GPRevision", &revision},
                                            {"Score", &score_node},
                                            {"MasterTrack", &master_track},
@@ -75,7 +76,7 @@ std::unique_ptr<GPDomModel> GP67DomBuilder::get_gp_dom_model() { return std::mov
 void GP67DomBuilder::build_gp_score(pugi::xml_node score_node) {
     // Contains list of unused info
     static const auto s_unused_nodes = [] {
-        using Set = loia::HashSet<std::string_view>;
+        using Set = loia::HashSet<loia::StrView>;
         const Set::value_type entries[] = {"FirstPageFooter",           "FirstPageHeader",    "PageFooter", "PageHeader",
                                            "ScoreSystemsDefaultLayout", "ScoreSystemsLayout", "PageSetup"};
         return Set::from_span(entries);
@@ -84,7 +85,7 @@ void GP67DomBuilder::build_gp_score(pugi::xml_node score_node) {
     std::unique_ptr<GPScore> score = std::make_unique<GPScore>();
     pugi::xml_node current_node = score_node.first_child();
     while (current_node) {
-        std::string_view node_name = xml_node_name(current_node);
+        loia::StrView node_name = xml_node_name(current_node);
         if (node_name == "Title") {
             score->set_title(xml_text(current_node));
         } else if (node_name == "Subtitle" || node_name == "SubTitle") {
@@ -123,7 +124,7 @@ void GP67DomBuilder::build_gp_master_tracks(pugi::xml_node master_track) {
 
     pugi::xml_node current_node = master_track.first_child();
     while (current_node) {
-        std::string_view node_name = xml_node_name(current_node);
+        loia::StrView node_name = xml_node_name(current_node);
         if (node_name == "Automations") {
             master_tracks->set_tempo_map(read_tempo_map(current_node));
         } else if (node_name == "RSE") {
@@ -164,7 +165,7 @@ void GP67DomBuilder::build_gp_master_bars(pugi::xml_node master_bars_node) {
     pugi::xml_node inner_node = master_bars_node.first_child();
     int master_bar_idx = 0;
     while (inner_node) {
-        std::string_view node_name = xml_node_name(inner_node);
+        loia::StrView node_name = xml_node_name(inner_node);
 
         if (node_name == "MasterBar") {
             master_bars.push_back(create_gp_master_bar(inner_node));
@@ -183,7 +184,7 @@ void GP67DomBuilder::build_gp_bars(pugi::xml_node bars_node) {
 
     pugi::xml_node inner_node = bars_node.first_child();
     while (inner_node) {
-        std::string_view node_name = xml_node_name(inner_node);
+        loia::StrView node_name = xml_node_name(inner_node);
         if (node_name == "Bar") {
             bars.insert(create_gp_bar(inner_node));
         }
@@ -199,7 +200,7 @@ void GP67DomBuilder::build_gp_voices(pugi::xml_node voices_node) {
 
     pugi::xml_node inner_node = voices_node.first_child();
     while (inner_node) {
-        std::string_view node_name = xml_node_name(inner_node);
+        loia::StrView node_name = xml_node_name(inner_node);
         if (node_name == "Voice") {
             voices.insert(create_gp_voice(inner_node));
         }
@@ -215,7 +216,7 @@ void GP67DomBuilder::build_gp_beats(pugi::xml_node beats_node) {
 
     pugi::xml_node inner_node = beats_node.first_child();
     while (inner_node) {
-        std::string_view node_name = xml_node_name(inner_node);
+        loia::StrView node_name = xml_node_name(inner_node);
         if (node_name == "Beat") {
             beats.insert(create_gp_beat(inner_node));
         }
@@ -232,7 +233,7 @@ void GP67DomBuilder::build_gp_notes(pugi::xml_node notes_node) {
     pugi::xml_node inner_node = notes_node.first_child();
 
     while (inner_node) {
-        std::string_view node_name = xml_node_name(inner_node);
+        loia::StrView node_name = xml_node_name(inner_node);
         if (node_name == "Note") {
             notes.insert(create_gp_note(inner_node));
         }
@@ -248,7 +249,7 @@ void GP67DomBuilder::build_gp_rhythms(pugi::xml_node rhythms_node) {
 
     pugi::xml_node inner_node = rhythms_node.first_child();
     while (inner_node) {
-        std::string_view node_name = xml_node_name(inner_node);
+        loia::StrView node_name = xml_node_name(inner_node);
         if (node_name == "Rhythm") {
             rhythms.insert(create_gp_rhythm(inner_node));
         }
@@ -298,7 +299,7 @@ std::unique_ptr<GPMasterTracks> GP67DomBuilder::create_gp_master_track([[maybe_u
 
 std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(pugi::xml_node master_bar_node) {
     static const auto s_unused = [] {
-        loia::HashSet<std::string_view> unused;
+        loia::HashSet<loia::StrView> unused;
         unused.insert("XProperties");
         return unused;
     }();
@@ -330,7 +331,7 @@ std::unique_ptr<GPMasterBar> GP67DomBuilder::create_gp_master_bar(pugi::xml_node
     pugi::xml_node inner_node = master_bar_node.first_child();
 
     while (inner_node) {
-        std::string_view node_name = xml_node_name(inner_node);
+        loia::StrView node_name = xml_node_name(inner_node);
 
         if (node_name == "Time") {
             master_bar->set_time_sig(read_time_sig(inner_node));
@@ -419,7 +420,7 @@ std::pair<int, std::unique_ptr<GPBar>> GP67DomBuilder::create_gp_bar(pugi::xml_n
     bar->set_id(bar_idx);
 
     while (inner_node) {
-        std::string_view node_name = xml_node_name(inner_node);
+        loia::StrView node_name = xml_node_name(inner_node);
 
         if (node_name == "Clef") {
             bar->set_clef_type(clef_type(xml_text(inner_node)));
@@ -460,7 +461,7 @@ std::pair<int, std::unique_ptr<GPVoice>> GP67DomBuilder::create_gp_voice(pugi::x
     voice->set_id(voice_idx);
 
     while (inner_node) {
-        std::string_view node_name = xml_node_name(inner_node);
+        loia::StrView node_name = xml_node_name(inner_node);
         if (node_name == "Beats") {
             String beats_element = xml_text(inner_node);
             StringList beats = beats_element.split(' ');
@@ -480,7 +481,7 @@ std::pair<int, std::unique_ptr<GPVoice>> GP67DomBuilder::create_gp_voice(pugi::x
 
 std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml_node beat_node) {
     static const auto s_unused = [] {
-        using Set = loia::HashSet<std::string_view>;
+        using Set = loia::HashSet<loia::StrView>;
         const Set::value_type entries[] = {"Bank", "StemOrientation", "ConcertPitchStemOrientation", "Ottavia"};
         return Set::from_span(entries);
     }();
@@ -590,7 +591,7 @@ std::pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml
     beat->set_id(beat_idx);
 
     while (inner_node) {
-        std::string_view node_name = xml_node_name(inner_node);
+        loia::StrView node_name = xml_node_name(inner_node);
 
         if (node_name == "Dynamic") {
             GPBeat::DynamicType dynamic = dynamic_type(xml_text(inner_node));
@@ -708,7 +709,7 @@ std::pair<int, std::shared_ptr<GPNote>> GP67DomBuilder::create_gp_note(pugi::xml
 
     pugi::xml_node inner_node = note_node.first_child();
     while (inner_node) {
-        std::string_view node_name = xml_node_name(inner_node);
+        loia::StrView node_name = xml_node_name(inner_node);
 
         if (node_name == "Accidental") {
             auto accidentals = [] {
@@ -798,7 +799,7 @@ std::pair<int, std::shared_ptr<GPRhythm>> GP67DomBuilder::create_gp_rhythm(pugi:
     pugi::xml_node inner_node = rhythm_node.first_child();
     int rhythm_idx = xml_attr(rhythm_node, "id").to_int();
     while (inner_node) {
-        std::string_view node_name = xml_node_name(inner_node);
+        loia::StrView node_name = xml_node_name(inner_node);
         if (node_name == "NoteValue") {
             auto rh_type = rhythm_type(xml_text(inner_node));
             rhythm->set_rhytm(rh_type);
@@ -819,7 +820,7 @@ std::pair<int, std::shared_ptr<GPRhythm>> GP67DomBuilder::create_gp_rhythm(pugi:
 
 GPTrack::RSE GP67DomBuilder::read_track_rse(pugi::xml_node track_child_node) const {
     pugi::xml_node inner_node = track_child_node.first_child();
-    std::string_view node_name = xml_node_name(inner_node);
+    loia::StrView node_name = xml_node_name(inner_node);
 
     if (inner_node && node_name == "ChannelStrip") {
         inner_node = inner_node.child("Parameters");
@@ -910,7 +911,7 @@ void GP67DomBuilder::read_note_properties(pugi::xml_node properties_node, GPNote
             pugi::xml_node pitch_node = property_node.first_child();
             pugi::xml_node inner_node = pitch_node.first_child();
             while (inner_node) {
-                std::string_view node_name = xml_node_name(inner_node);
+                loia::StrView node_name = xml_node_name(inner_node);
                 if (node_name == "Accidental") {
                     auto accidentals = [] {
                         using Map = loia::HashMap<String, int>;
@@ -1322,7 +1323,7 @@ std::pair<String, String> GP67DomBuilder::read_master_bar_section(pugi::xml_node
     pugi::xml_node node = section_node.first_child();
 
     while (node) {
-        std::string_view node_name = xml_node_name(node);
+        loia::StrView node_name = xml_node_name(node);
 
         if (node_name == "Letter") {
             section.first = xml_text(node);
@@ -1355,7 +1356,7 @@ std::vector<GPMasterBar::Fermata> GP67DomBuilder::read_fermatas(pugi::xml_node f
 
         pugi::xml_node fermata_property = fermata_node.first_child();
         while (fermata_property) {
-            std::string_view node_name = xml_node_name(fermata_property);
+            loia::StrView node_name = xml_node_name(fermata_property);
             if (node_name == "Type") {
                 fermata.type = fermata_type(xml_text(fermata_property));
             } else if (node_name == "Offset") {

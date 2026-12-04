@@ -112,18 +112,18 @@ private:
     void create_slur(const engraving::Slur *slur);
     void create_hairpin(const engraving::Hairpin *hairpin);
     void create_ottava(const engraving::Ottava *ottava);
-    // `Content` is a sequence or tuplet content list (std::vector<model::SequenceItem>) or the
+    // `Content` is a sequence or tuplet content list (model::RecursiveVec<model::SequenceItem>) or the
     // event list of a grace note or tremolo (loia::Vec<model::Event>).
     template <class Content>
     void append_content(Content &content, ExportContext &ctx, const loia::Vec<engraving::ChordRest *> &chord_rests, ContentContext context);
-    void append_grace(std::vector<model::SequenceItem> &content, ExportContext &ctx, engraving::GraceNotesView grace_notes);
+    void append_grace(model::RecursiveVec<model::SequenceItem> &content, ExportContext &ctx, engraving::GraceNotesView grace_notes);
     void create_beam(ExportContext &ctx, engraving::ChordRest *chord_rest);
     // These return the index of the last chord/rest they consumed, or nothing when the container
     // cannot be exported (the chord/rest is then exported on its own).
-    loia::Optional<loia::usize> append_tuplet(std::vector<model::SequenceItem> &content, ExportContext &ctx,
+    loia::Optional<loia::usize> append_tuplet(model::RecursiveVec<model::SequenceItem> &content, ExportContext &ctx,
                                               const loia::Vec<engraving::ChordRest *> &chord_rests, loia::usize idx,
                                               engraving::ChordRest *chord_rest, const engraving::Tuplet *tuplet);
-    loia::Optional<loia::usize> append_tremolo(std::vector<model::SequenceItem> &content, ExportContext &ctx,
+    loia::Optional<loia::usize> append_tremolo(model::RecursiveVec<model::SequenceItem> &content, ExportContext &ctx,
                                                const loia::Vec<engraving::ChordRest *> &chord_rests, loia::usize idx,
                                                engraving::ChordRest *chord_rest);
     template <class Content>

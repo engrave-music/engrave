@@ -19,8 +19,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <variant>
-
 #include <loia/algo.h>
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
@@ -30,6 +28,7 @@
 #include <loia/traits.h>
 #include <loia/types.h>
 #include <loia/utility.h>
+#include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/arpeggio.h"
@@ -468,7 +467,7 @@ void MnxExporter::export_spanners() {
             if constexpr (loia::is_same_v<loia::decay_t<decltype(item)>, model::Event>) {
                 if (item.id) events_by_id_.emplace(item.id->str(), &item);
             } else {
-                std::visit(
+                loia::visit(
                     [&]<class T>(T &value) {
                         if constexpr (loia::is_same_v<T, model::Event>) {
                             if (value.id) events_by_id_.emplace(value.id->str(), &value);

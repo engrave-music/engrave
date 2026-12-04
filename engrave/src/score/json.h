@@ -5,7 +5,6 @@
 #include <initializer_list>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 
 #include <loia/expected.h>
 #include <loia/json.h>
@@ -108,9 +107,6 @@ template <class T>
     } else if constexpr (loia::SameAs<T, std::string>) {
         if (const auto v = value.try_str()) return std::string(v->data(), v->size());
         throw std::runtime_error("json_as<std::string>: value is not a string");
-    } else if constexpr (loia::SameAs<T, std::string_view>) {
-        if (const auto v = value.try_str()) return std::string_view(v->data(), v->size());
-        throw std::runtime_error("json_as<std::string_view>: value is not a string");
     } else if constexpr (loia::FloatingPoint<T>) {
         if (const auto v = value.try_f64()) return static_cast<T>(*v);
         throw std::runtime_error("json_as<float>: value is not a number");

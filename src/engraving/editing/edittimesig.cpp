@@ -24,7 +24,6 @@
 
 #include <algorithm>
 #include <stdexcept>
-#include <tuple>
 #include <vector>
 
 #include <loia/hash_map.h>
@@ -138,8 +137,14 @@ bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *start
 
     bool fmr = true;
 
-    // Format: chord 1 tick, chord 2 tick, tremolo, track
-    std::vector<std::tuple<Fraction, Fraction, TremoloTwoChord *, track_idx_t>> tremolo_chord_ticks;
+    struct TremoloChordTicks {
+        Fraction chord1_tick;
+        Fraction chord2_tick;
+        TremoloTwoChord *trem = nullptr;
+        track_idx_t track = 0;
+    };
+
+    std::vector<TremoloChordTicks> tremolo_chord_ticks;
 
     track_idx_t strack, etrack;
     if (staff_idx == muse::nidx) {
@@ -179,9 +184,7 @@ bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *start
                             continue;
                         }
 
-                        std::tuple<Fraction, Fraction, TremoloTwoChord *, track_idx_t> new_p = {
-                            cr->tick(), trem->chord2()->segment()->tick(), trem, track};
-                        tremolo_chord_ticks.push_back(new_p);
+                        tremolo_chord_ticks.push_back(TremoloChordTicks{cr->tick(), trem->chord2()->segment()->tick(), trem, track});
                     }
                 }
             }
@@ -302,13 +305,8 @@ bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *start
         }
     }
     // Attempt to move tremolos to correct chords
-    for (auto trem_pair : tremolo_chord_ticks) {
-        Fraction chord1_tick = std::get<0>(trem_pair);
-        Fraction chord2_tick = std::get<1>(trem_pair);
-        TremoloTwoChord *trem = std::get<2>(trem_pair);
-        track_idx_t track = std::get<3>(trem_pair);
-
-        apply_move_tremolo(trem->score(), chord1_tick, chord2_tick, trem, track);
+    for (const TremoloChordTicks &trem_entry : tremolo_chord_ticks) {
+        apply_move_tremolo(trem_entry.trem->score(), trem_entry.chord1_tick, trem_entry.chord2_tick, trem_entry.trem, trem_entry.track);
     }
 
     return true;
