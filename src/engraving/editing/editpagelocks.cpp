@@ -53,16 +53,16 @@ static void apply_remove_page_lock(const RangeLock *lock) {
     score->remove_page_lock(lock);
 }
 
-void EditPageLocks::undo_add_page_lock(const RangeLock *lock) {
+void EditPageLocks::add_page_lock(const RangeLock *lock) {
     remove_layout_breaks_on_add_page_lock(lock);
     apply_add_page_lock(lock);
 }
 
-void EditPageLocks::undo_remove_page_lock(const RangeLock *lock) { apply_remove_page_lock(lock); }
+void EditPageLocks::remove_page_lock(const RangeLock *lock) { apply_remove_page_lock(lock); }
 
 void EditPageLocks::remove_layout_breaks_on_add_page_lock(const RangeLock *lock) {
     for (MeasureBase *mb = lock->start_mb(); mb && mb->is_before_or_equal(lock->end_mb()); mb = mb->next_mm()) {
-        mb->undo_set_break(false, LayoutBreakType::PAGE);
+        mb->change_break(false, LayoutBreakType::PAGE);
     }
 }
 
@@ -74,17 +74,17 @@ void EditPageLocks::remove_page_locks_on_remove_measures(Score *score, const Mea
         bool lock_start_is_in_range = lock_start->is_after_or_equal(m1) && lock_start->is_before_or_equal(m2);
         bool lock_end_is_in_range = lock_end->is_after_or_equal(m1) && lock_end->is_before_or_equal(m2);
         if (lock_start_is_in_range || lock_end_is_in_range) {
-            undo_remove_page_lock(lock);
+            remove_page_lock(lock);
         }
         if (lock_start_is_in_range && !lock_end_is_in_range) {
             MeasureBase *new_lock_start = m2->next_measure();
             if (new_lock_start) {
-                undo_add_page_lock(new RangeLock(new_lock_start, lock_end));
+                add_page_lock(new RangeLock(new_lock_start, lock_end));
             }
         } else if (!lock_start_is_in_range && lock_end_is_in_range) {
             MeasureBase *new_lock_end = m1->prev_measure();
             if (new_lock_end) {
-                undo_add_page_lock(new RangeLock(lock_start, new_lock_end));
+                add_page_lock(new RangeLock(lock_start, new_lock_end));
             }
         }
     }
@@ -95,12 +95,12 @@ void EditPageLocks::remove_page_locks_containing_mm_rests(Score *score) {
     for (const RangeLock *lock : all_locks) {
         if ((lock->start_mb()->is_measure() && to_measure(lock->start_mb())->is_mm_rest()) ||
             (lock->end_mb()->is_measure() && to_measure(lock->end_mb())->is_mm_rest())) {
-            undo_remove_page_lock(lock);
+            remove_page_lock(lock);
             continue;
         }
         for (MeasureBase *mb = lock->start_mb(); mb; mb = mb->next()) {
             if (mb->is_measure() && to_measure(mb)->mm_rest()) {
-                undo_remove_page_lock(lock);
+                remove_page_lock(lock);
                 break;
             }
             if (mb->is_after(lock->end_mb())) {
@@ -115,7 +115,7 @@ void EditPageLocks::update_page_locks_on_create_mm_rests(Score *score, Measure *
 
     for (const RangeLock *lock : score->page_locks()->locks_contained_in_range(first, last)) {
         // These locks are inside the range of the mmRest so remove them
-        undo_remove_page_lock(lock);
+        remove_page_lock(lock);
     }
 
     const RangeLock *lock_on_first = score->page_locks()->lock_containing(first);
@@ -136,8 +136,8 @@ void EditPageLocks::update_page_locks_on_create_mm_rests(Score *score, Measure *
         }
 
         if (start_mb != lock_on_first->start_mb() || end_mb != lock_on_first->end_mb()) {
-            undo_remove_page_lock(lock_on_first);
-            undo_add_page_lock(new RangeLock(start_mb, end_mb));
+            remove_page_lock(lock_on_first);
+            add_page_lock(new RangeLock(start_mb, end_mb));
         }
     }
 
@@ -149,7 +149,7 @@ void EditPageLocks::update_page_locks_on_create_mm_rests(Score *score, Measure *
     MeasureBase *end_mb = lock_on_last->end_mb();
     assert(start_mb->is_after(first) && end_mb->is_after(last));
 
-    undo_remove_page_lock(lock_on_last);
+    remove_page_lock(lock_on_last);
     start_mb = last->next_mm();
-    undo_add_page_lock(new RangeLock(start_mb, end_mb));
+    add_page_lock(new RangeLock(start_mb, end_mb));
 }

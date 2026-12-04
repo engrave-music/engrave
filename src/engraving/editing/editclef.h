@@ -35,7 +35,7 @@ struct Staff;
 
 struct EditClef {
 
-    static void undo_change_clef(Score *score, Staff *ostaff, EngravingItem *e, ClefType ct, bool for_instrument_change = false,
-                                 Clef *clef_to_relink = nullptr);
+    static void change_clef(Score *score, Staff *ostaff, EngravingItem *e, ClefType ct, bool for_instrument_change = false,
+                            Clef *clef_to_relink = nullptr);
 };
 } // namespace mu::engraving

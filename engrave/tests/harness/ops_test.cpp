@@ -1807,7 +1807,7 @@ engrave::Result<engrave::EditResult> chord_line_batch(engrave::Document &documen
 
 engrave::api::Step set_line(ChordLine &line, Pid pid, PropertyValue value) {
     return [&line, pid, value](engrave::api::EditContext &) -> engrave::Result<void> {
-        line.undo_change_property(pid, value);
+        line.change_property(pid, value);
         return {};
     };
 }
@@ -1822,14 +1822,14 @@ TEST(ChordLineEdit, PathAssignmentResetAndMode) {
     EXPECT_FALSE(line.has_source_offsets());
     EXPECT_TRUE(line.modified());
     ASSERT_TRUE(chord_line_batch(**document, [&line](engrave::api::EditContext &) -> engrave::Result<void> {
-        line.undo_reset_property(Pid::PATH);
+        line.reset_property_linked(Pid::PATH);
         return {};
     }));
     EXPECT_FALSE(line.modified());
     EXPECT_FALSE(line.has_source_offsets());
     seed_controls(line);
     ASSERT_TRUE(chord_line_batch(**document, [&line](engrave::api::EditContext &) -> engrave::Result<void> {
-        line.undo_reset_property(Pid::PATH);
+        line.reset_property_linked(Pid::PATH);
         return {};
     }));
     EXPECT_TRUE(line.has_source_offsets());
@@ -1869,7 +1869,7 @@ TEST(ChordLineEdit, PathEditAndOffsetResetSurviveNativeReopen) {
     }
     seed_controls(line);
     ASSERT_TRUE(chord_line_batch(**document, [&line](engrave::api::EditContext &) -> engrave::Result<void> {
-        line.undo_reset_property(Pid::PATH);
+        line.reset_property_linked(Pid::PATH);
         return {};
     }));
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
@@ -1893,7 +1893,7 @@ TEST(ChordLineEdit, StyleScalePreservesAuthoredPaths) {
     const auto before = line.appearance_state();
     const double old_spatium = score.style().spatium();
     ASSERT_TRUE(chord_line_batch(**document, [&score, old_spatium](engrave::api::EditContext &) -> engrave::Result<void> {
-        score.undo_change_style_val(mu::engraving::Sid::SPATIUM, old_spatium * 2.0);
+        score.change_style_val(mu::engraving::Sid::SPATIUM, old_spatium * 2.0);
         return {};
     }));
     for (size_t i = 0; i < 4; ++i) EXPECT_EQ(line.source_offsets()[i], before.controls[i] * 2.0);

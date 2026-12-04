@@ -44,7 +44,7 @@ void EditChord::add_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, boo
     if (notes.empty()) {
         return;
     }
-    undo_add_parentheses_to_notes(chord, notes, add_to_linked, generated);
+    add_parentheses_to_notes(chord, notes, add_to_linked, generated);
 }
 
 bool EditChord::toggle_articulation(Score *score, EngravingItem *el, Articulation *a) {
@@ -58,19 +58,19 @@ bool EditChord::toggle_articulation(Score *score, EngravingItem *el, Articulatio
     }
     Articulation *oa = c->has_articulation(a);
     if (oa) {
-        score->undo_remove_element(oa);
+        score->remove_element_linked(oa);
         return false;
     }
 
     Tapping *tap = c->tapping();
     if (tap) {
-        score->undo_remove_element(tap);
+        score->remove_element_linked(tap);
     }
 
     if (!a->is_double()) {
         a->set_ownership_parent(c);
         a->set_track(c->track());
-        score->undo_add_element(a);
+        score->add_element_linked(a);
         return true;
     }
 
@@ -83,7 +83,7 @@ bool EditChord::toggle_articulation(Score *score, EngravingItem *el, Articulatio
         if (!c->has_articulation(artic_copy)) {
             artic_copy->set_ownership_parent(c);
             artic_copy->set_track(c->track());
-            score->undo_add_element(artic_copy);
+            score->add_element_linked(artic_copy);
             continue;
         }
         delete artic_copy;
@@ -117,7 +117,7 @@ void EditChord::remove_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, 
         auto group_notes_pair = *pair_iterator;
         const NoteParenthesisInfo *paren_info = group_notes_pair.first;
         if (paren_info->notes().size() == group_notes_pair.second.size()) {
-            undo_clear_parenthesis_group(chord, paren_info->notes(), paren_info, add_to_linked);
+            clear_parenthesis_group(chord, paren_info->notes(), paren_info, add_to_linked);
             continue;
         }
 
@@ -134,24 +134,24 @@ void EditChord::remove_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, 
 
                 for (Note *note_to_remove : new_note_group) {
                     if (cur_paren_info->notes().size() == 1) {
-                        undo_clear_parenthesis_group(chord, loia::Vec<Note *>::of(note_to_remove), cur_paren_info, add_to_linked);
+                        clear_parenthesis_group(chord, loia::Vec<Note *>::of(note_to_remove), cur_paren_info, add_to_linked);
                     } else {
-                        undo_remove_parentheses_from_note(chord, note_to_remove, cur_paren_info, add_to_linked);
+                        remove_parentheses_from_note(chord, note_to_remove, cur_paren_info, add_to_linked);
                     }
                 }
 
-                undo_add_parentheses_to_notes(chord, new_note_group, add_to_linked, generated);
+                add_parentheses_to_notes(chord, new_note_group, add_to_linked, generated);
             }
             if (cur_paren_info->notes().size() == 1) {
-                undo_clear_parenthesis_group(chord, loia::Vec<Note *>::of(note), cur_paren_info, add_to_linked);
+                clear_parenthesis_group(chord, loia::Vec<Note *>::of(note), cur_paren_info, add_to_linked);
             } else {
-                undo_remove_parentheses_from_note(chord, note, cur_paren_info, add_to_linked);
+                remove_parentheses_from_note(chord, note, cur_paren_info, add_to_linked);
             }
         }
     }
 }
 
-void EditChord::undo_add_parentheses_to_notes(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked, bool generated) {
+void EditChord::add_parentheses_to_notes(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked, bool generated) {
     if (!add_to_linked) {
         apply_add_note_parenthesis_info(chord, new NoteParenthesisInfo(notes, generated));
         return;
@@ -183,7 +183,7 @@ void EditChord::undo_add_parentheses_to_notes(Chord *chord, loia::Vec<Note *> no
     }
 }
 
-void EditChord::undo_remove_parentheses_from_note(Chord *chord, Note *note, const NoteParenthesisInfo *group, bool remove_from_linked) {
+void EditChord::remove_parentheses_from_note(Chord *chord, Note *note, const NoteParenthesisInfo *group, bool remove_from_linked) {
     if (!remove_from_linked) {
         apply_remove_single_note_parentheses(chord, note, group);
         return;
@@ -198,8 +198,7 @@ void EditChord::undo_remove_parentheses_from_note(Chord *chord, Note *note, cons
     }
 }
 
-void EditChord::undo_clear_parenthesis_group(Chord *chord, loia::Vec<Note *> notes, const NoteParenthesisInfo *group,
-                                             bool remove_from_linked) {
+void EditChord::clear_parenthesis_group(Chord *chord, loia::Vec<Note *> notes, const NoteParenthesisInfo *group, bool remove_from_linked) {
     if (!remove_from_linked) {
         apply_remove_note_parenthesis_info(chord, const_cast<NoteParenthesisInfo *>(group));
         return;

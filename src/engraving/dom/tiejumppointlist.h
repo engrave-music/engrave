@@ -49,7 +49,7 @@ struct TieJumpPoint {
 
     void set_active(bool v) { active_ = v; }
 
-    void undo_set_active(bool v);
+    void change_active(bool v);
 
     // Stores the list that this end point belongs to. This is needed to find the start tie from an endpoint
     void set_jump_point_list(TieJumpPointList *jump_point_list) { jump_point_list_ = jump_point_list; }
@@ -83,8 +83,8 @@ struct TieJumpPointList {
     TieJumpPoint *find_jump_point(const loia::String &id);
     void toggle_jump_point(const loia::String &id);
 
-    void undo_add_tie_to_score(TieJumpPoint *jump_point);
-    void undo_remove_tie_from_score(TieJumpPoint *jump_point);
+    void add_tie_to_score(TieJumpPoint *jump_point);
+    void remove_tie_from_score(TieJumpPoint *jump_point);
 
     loia::Vec<TieJumpPoint *>::iterator begin() { return jump_points_.begin(); }
 

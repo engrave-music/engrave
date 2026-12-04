@@ -1271,7 +1271,7 @@ TEST(Read, ScoreRangeWriteDiscardsCrossBoundaryNoteLinesWithDisposedStart) {
         ScoreRange range;
         range.read(m2->first(), nullptr);
 
-        master.undo_remove_measures(m1, m2, true);
+        master.remove_measures(m1, m2, true);
         Measure *replacement = Factory::create_measure(&master);
         replacement->set_timesig(Fraction(4, 4));
         replacement->set_ticks(Fraction(4, 4));
@@ -1564,7 +1564,7 @@ TEST(Read, TimeSigRewritesKeepOneNoteLinePerLinkedStaff) {
         Staff *source = master.staff(0);
         Staff *linked = Factory::create_staff(source->part());
         linked->set_part(source->part());
-        master.undo_insert_staff(linked, 1, false);
+        master.insert_staff_tracked(linked, 1, false);
         Excerpt::clone_staff(source, linked);
         cmd.commit();
     }
@@ -1575,7 +1575,7 @@ TEST(Read, TimeSigRewritesKeepOneNoteLinePerLinkedStaff) {
         Note *g4 = chord_at(master, Fraction(5, 4))->up_note();
         auto *gliss = Factory::create_glissando(f4);
         gliss->set_note_span(f4, g4);
-        master.undo_add_element(gliss);
+        master.add_element_linked(gliss);
         cmd.commit();
     }
     ASSERT_EQ(live_note_lines(master).size(), 2u);
@@ -1623,7 +1623,7 @@ TEST(Read, TimeSigRewritesKeepOneNoteLinePerExcerpt) {
         Note *a4 = chord_at(master, Fraction(6, 4))->up_note();
         auto *gliss = Factory::create_glissando(g4);
         gliss->set_note_span(g4, a4);
-        master.undo_add_element(gliss);
+        master.add_element_linked(gliss);
         cmd.commit();
     }
     ASSERT_EQ(live_note_lines(master).size(), 1u);
@@ -1690,11 +1690,11 @@ TEST(Read, TimeSigRewritePreservesExcerptOnlyNoteOwnedLines) {
 
         auto *internal = Factory::create_note_line(part_c4);
         internal->set_note_span(part_c4, part_e4_cont);
-        part->undo_add_element(internal, false);
+        part->add_element_linked(internal, false);
 
         auto *crossing = Factory::create_glissando(part_a4);
         crossing->set_note_span(part_a4, part_b4);
-        part->undo_add_element(crossing, false);
+        part->add_element_linked(crossing, false);
         cmd.commit();
     }
     engrave::assign_missing_ids(master);
@@ -1752,7 +1752,7 @@ TEST(Read, TimeSigRewritePreservesNonPrimaryLinkedStaffNoteLines) {
         Staff *source = master.staff(0);
         Staff *linked = Factory::create_staff(source->part());
         linked->set_part(source->part());
-        master.undo_insert_staff(linked, 1, false);
+        master.insert_staff_tracked(linked, 1, false);
         Excerpt::clone_staff(source, linked);
         cmd.commit();
     }
@@ -1769,11 +1769,11 @@ TEST(Read, TimeSigRewritePreservesNonPrimaryLinkedStaffNoteLines) {
 
         auto *secondary_only = Factory::create_note_line(c4_secondary);
         secondary_only->set_note_span(c4_secondary, d4_secondary);
-        master.undo_add_element(secondary_only, false);
+        master.add_element_linked(secondary_only, false);
 
         auto *linked_from_secondary = Factory::create_glissando(f4_secondary);
         linked_from_secondary->set_note_span(f4_secondary, g4_secondary);
-        master.undo_add_element(linked_from_secondary, true);
+        master.add_element_linked(linked_from_secondary, true);
         cmd.commit();
     }
     engrave::assign_missing_ids(master);
@@ -1829,7 +1829,7 @@ TEST(Read, TimeSigRewriteKeepsPrimaryNoteLineUnlinked) {
         Command cmd(master);
         Staff *staff = master.staff(0);
         Staff *linked = Factory::create_staff(staff->part());
-        master.undo_insert_staff(linked, 1, false);
+        master.insert_staff_tracked(linked, 1, false);
         Excerpt::clone_staff(staff, linked);
         cmd.commit();
     }
@@ -1843,7 +1843,7 @@ TEST(Read, TimeSigRewriteKeepsPrimaryNoteLineUnlinked) {
         auto *end = chord_at(master, Fraction(1, 4))->up_note();
         auto *line = Factory::create_note_line(start);
         line->set_note_span(start, end);
-        master.undo_add_element(line, false);
+        master.add_element_linked(line, false);
         cmd.commit();
     }
     engrave::assign_missing_ids(master);
@@ -1878,7 +1878,7 @@ TEST(Read, TimeSigRewriteUsesLinkedNoteIdentityAcrossTabOrder) {
         auto *standard = master.staff(0);
         auto *tab = Factory::create_staff(standard->part());
         tab->set_staff_type(Fraction(0, 1), *StaffType::get_default_preset(StaffGroup::TAB));
-        master.undo_insert_staff(tab, 1, false);
+        master.insert_staff_tracked(tab, 1, false);
         Excerpt::clone_staff(standard, tab);
         auto *start = chord_at(master, Fraction(0, 1))->notes().front();
         auto *end = chord_at(master, Fraction(1, 4))->notes().front();
@@ -1893,7 +1893,7 @@ TEST(Read, TimeSigRewriteUsesLinkedNoteIdentityAcrossTabOrder) {
         ASSERT_EQ(tab_end->chord()->notes().back(), tab_end);
         auto *line = Factory::create_note_line(start);
         line->set_note_span(start, end);
-        master.undo_add_element(line);
+        master.add_element_linked(line);
         cmd.commit();
     }
     engrave::assign_missing_ids(master);
@@ -1942,11 +1942,11 @@ static void expect_time_sig_rewrite_preserves_excerpt_grace_ties(bool with_line)
         note->set_tpc1(21);
         note->set_tpc2(21);
         grace->add(note);
-        excerpt->undo_add_element(grace, false);
+        excerpt->add_element_linked(grace, false);
         if (with_line) {
             auto *line = Factory::create_note_line(note);
             line->set_note_span(note, chord_at(*excerpt, Fraction(1, 2))->up_note());
-            excerpt->undo_add_element(line, false);
+            excerpt->add_element_linked(line, false);
         }
         auto add_tie = [&](Note *start, Note *end) {
             auto *tie = Factory::create_tie(start);
@@ -1954,7 +1954,7 @@ static void expect_time_sig_rewrite_preserves_excerpt_grace_ties(bool with_line)
             tie->set_end_note(end);
             tie->set_track(start->track());
             tie->set_track2(end->track());
-            excerpt->do_undo_add_element(tie);
+            excerpt->add_element_tracked(tie);
         };
         add_tie(chord_at(*excerpt, Fraction(0, 1))->up_note(), note);
         add_tie(note, outside);
@@ -2017,10 +2017,10 @@ TEST(Read, TimeSigRewriteKeepsTieIntoAfterGraceOnLastFragment) {
             tie->set_end_note(after);
             tie->set_track(main->track());
             tie->set_track2(after->track());
-            master.do_undo_add_element(tie);
+            master.add_element_tracked(tie);
             auto *line = Factory::create_note_line(after);
             line->set_note_span(after, chord_at(master, Fraction(1, 1))->up_note());
-            master.undo_add_element(line, false);
+            master.add_element_linked(line, false);
             cmd.commit();
         }
         ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
@@ -2037,7 +2037,7 @@ TEST(Read, TimeSigRewriteKeepsTieIntoAfterGraceOnLastFragment) {
             tie->set_end_note(after);
             tie->set_track(main->track());
             tie->set_track2(after->track());
-            excerpt->do_undo_add_element(tie);
+            excerpt->add_element_tracked(tie);
             cmd.commit();
         }
         engrave::assign_missing_ids(master);
@@ -2111,21 +2111,21 @@ TEST(Read, TimeSigRewritePreservesExcerptUnlinkedLineOverrides) {
 
         auto *gliss = Factory::create_glissando(c4);
         gliss->set_note_span(c4, d4);
-        master.undo_add_element(gliss);
+        master.add_element_linked(gliss);
 
         auto *note_line = Factory::create_note_line(g4);
         note_line->set_note_span(g4, a4);
-        master.undo_add_element(note_line);
+        master.add_element_linked(note_line);
 
         auto *bend = Factory::create_guitar_bend(d4);
         bend->set_bend_type(GuitarBendType::BEND);
         bend->set_note_span(d4, chord_at(master, Fraction(1, 2))->up_note());
-        master.undo_add_element(bend);
+        master.add_element_linked(bend);
 
         Spanner *part_bend = to_spanner(bend->find_linked_in_score(part));
         ASSERT_NE(part_bend, nullptr);
-        part_bend->undo_change_property(Pid::COLOR, PropertyValue::from_value(part_bend_color), PropertyFlags::NOSTYLE);
-        part_bend->undo_change_property(Pid::VISIBLE, false, PropertyFlags::NOSTYLE);
+        part_bend->change_property(Pid::COLOR, PropertyValue::from_value(part_bend_color), PropertyFlags::NOSTYLE);
+        part_bend->change_property(Pid::VISIBLE, false, PropertyFlags::NOSTYLE);
         ASSERT_TRUE(set_child_override(*part_bend, seg_key, Pid::BEND_VERTEX_OFF, part_bend_vertex, PropertyFlags::UNSTYLED));
 
         Spanner *part_gliss = to_spanner(gliss->find_linked_in_score(part));
@@ -2133,13 +2133,13 @@ TEST(Read, TimeSigRewritePreservesExcerptUnlinkedLineOverrides) {
         ASSERT_TRUE(part_gliss && part_note_line);
 
         // Unlink position on part_gliss (leaving appearance linked to master), plus a segment-level override.
-        part_gliss->undo_change_property(Pid::OFFSET, part_gliss_offset, PropertyFlags::UNSTYLED);
+        part_gliss->change_property(Pid::OFFSET, part_gliss_offset, PropertyFlags::UNSTYLED);
         ASSERT_TRUE(set_child_override(*part_gliss, seg_key, Pid::OFFSET2, part_seg_off2, PropertyFlags::NOSTYLE));
 
         // Unlink appearance + PropertyFlags::UNSTYLED on part_note_line (leaving position linked to master).
-        part_note_line->undo_change_property(Pid::COLOR, PropertyValue::from_value(part_noteline_color), PropertyFlags::UNSTYLED);
-        part_note_line->undo_change_property(Pid::LINE_WIDTH, part_noteline_width, PropertyFlags::UNSTYLED);
-        part_note_line->undo_change_property(Pid::VISIBLE, false, PropertyFlags::NOSTYLE);
+        part_note_line->change_property(Pid::COLOR, PropertyValue::from_value(part_noteline_color), PropertyFlags::UNSTYLED);
+        part_note_line->change_property(Pid::LINE_WIDTH, part_noteline_width, PropertyFlags::UNSTYLED);
+        part_note_line->change_property(Pid::VISIBLE, false, PropertyFlags::NOSTYLE);
         cmd.commit();
     }
     engrave::assign_missing_ids(master);
@@ -2214,8 +2214,8 @@ TEST(Read, TimeSigRewritePreservesExcerptUnlinkedLineOverrides) {
     const PointF master_nl_offset = PointF(-0.5, 1.0) * master.style().spatium();
     {
         Command cmd(master);
-        m_gliss->undo_change_property(Pid::COLOR, PropertyValue::from_value(master_gliss_color), PropertyFlags::UNSTYLED);
-        m_nl->undo_change_property(Pid::OFFSET, master_nl_offset, PropertyFlags::UNSTYLED);
+        m_gliss->change_property(Pid::COLOR, PropertyValue::from_value(master_gliss_color), PropertyFlags::UNSTYLED);
+        m_nl->change_property(Pid::OFFSET, master_nl_offset, PropertyFlags::UNSTYLED);
         cmd.commit();
     }
     EXPECT_EQ(p_gliss->get_property(Pid::COLOR).value<Color>(), master_gliss_color);
@@ -2254,14 +2254,14 @@ bool split_tuplet_into_two_four(mu::engraving::MasterScore &master) {
     Command cmd(master);
     Measure *m1 = master.first_measure();
     Segment *old_ts = m1->find_segment(SegmentType::TIME_SIG, Fraction(0, 1));
-    if (old_ts) master.undo_remove_element(old_ts);
+    if (old_ts) master.remove_element_linked(old_ts);
     if (!EditTimeSig::rewrite_measures(&master, m1, m1, Fraction(2, 4), muse::nidx)) return false;
     Measure *new_m1 = master.first_measure();
-    Segment *ts_seg = new_m1->undo_get_segment(SegmentType::TIME_SIG, Fraction(0, 1));
+    Segment *ts_seg = new_m1->ensure_segment(SegmentType::TIME_SIG, Fraction(0, 1));
     TimeSig *ts = Factory::create_time_sig(ts_seg);
     ts->set_sig(Fraction(2, 4));
     ts->set_track(0);
-    master.undo_add_element(ts);
+    master.add_element_linked(ts);
     cmd.commit();
     engrave::assign_missing_ids(master);
     return true;
@@ -3610,7 +3610,7 @@ TEST(Read, RepeatRepairPublishesExplicitChanges) {
     slur->set_ticks(second->tick() - first->tick());
     slur->set_incoming(true);
     session->begin();
-    master.undo_add_element(slur);
+    master.add_element_linked(slur);
     session->end();
     ASSERT_TRUE(slur->is_incoming());
     session->begin();
@@ -4863,7 +4863,7 @@ TEST(Read, GetReadsProperties) {
         Command command(master);
         const auto dynamic = engrave::resolve(master, dynamic_id);
         ASSERT_TRUE(dynamic) << dynamic.error().message.c_str();
-        dynamic->object->undo_reset_property(mu::engraving::Pid::MIN_DISTANCE);
+        dynamic->object->reset_property_linked(mu::engraving::Pid::MIN_DISTANCE);
         command.commit();
     }
     auto styled = (*document)->get(dynamic_id, loia::Vec<loia::String>::of("minDistance"));
@@ -4876,8 +4876,8 @@ TEST(Read, GetReadsProperties) {
         Command command(master);
         const auto dynamic = engrave::resolve(master, dynamic_id);
         ASSERT_TRUE(dynamic) << dynamic.error().message.c_str();
-        dynamic->object->undo_change_property(mu::engraving::Pid::MIN_DISTANCE, mu::engraving::PropertyValue::from_value(2.5),
-                                              mu::engraving::PropertyFlags::UNSTYLED);
+        dynamic->object->change_property(mu::engraving::Pid::MIN_DISTANCE, mu::engraving::PropertyValue::from_value(2.5),
+                                         mu::engraving::PropertyFlags::UNSTYLED);
         command.commit();
     }
     auto changed = (*document)->get(dynamic_id, loia::Vec<loia::String>::of("minDistance"));
@@ -4890,7 +4890,7 @@ TEST(Read, GetReadsProperties) {
         Command command(master);
         const auto dynamic = engrave::resolve(master, dynamic_id);
         ASSERT_TRUE(dynamic) << dynamic.error().message.c_str();
-        dynamic->object->undo_reset_property(mu::engraving::Pid::MIN_DISTANCE);
+        dynamic->object->reset_property_linked(mu::engraving::Pid::MIN_DISTANCE);
         command.commit();
     }
     auto reset = (*document)->get(dynamic_id, loia::Vec<loia::String>::of("minDistance"));
@@ -8620,7 +8620,7 @@ TEST(Read, ChordVisibilityIncludesLayoutChildren) {
     ASSERT_NE(chord->stem_slash(), nullptr);
     {
         Command command(master);
-        chord->undo_change_property(Pid::VISIBLE, false);
+        chord->change_property(Pid::VISIBLE, false);
         command.commit();
     }
     ASSERT_TRUE((*opened)->page_count());

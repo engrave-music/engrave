@@ -415,18 +415,18 @@ void Beam::set_direction(DirectionV d) {
     const auto members = source_elements();
     for (ChordRest *e : members) {
         if (e->is_chord()) {
-            to_chord(e)->undo_change_property(Pid::STEM_DIRECTION, d);
+            to_chord(e)->change_property(Pid::STEM_DIRECTION, d);
         }
     }
 }
 
 void Beam::set_as_feathered(const bool slower) {
     if (slower) {
-        undo_change_property(Pid::GROW_LEFT, 1.0);
-        undo_change_property(Pid::GROW_RIGHT, 0.0);
+        change_property(Pid::GROW_LEFT, 1.0);
+        change_property(Pid::GROW_RIGHT, 0.0);
     } else {
-        undo_change_property(Pid::GROW_LEFT, 0.0);
-        undo_change_property(Pid::GROW_RIGHT, 1.0);
+        change_property(Pid::GROW_LEFT, 0.0);
+        change_property(Pid::GROW_RIGHT, 1.0);
     }
 }
 
@@ -436,19 +436,19 @@ void Beam::set_as_feathered(const bool slower) {
 
 void Beam::reset() {
     if (!real_is_equal(grow_left(), 1.0)) {
-        undo_change_property(Pid::GROW_LEFT, 1.0);
+        change_property(Pid::GROW_LEFT, 1.0);
     }
     if (!real_is_equal(grow_right(), 1.0)) {
-        undo_change_property(Pid::GROW_RIGHT, 1.0);
+        change_property(Pid::GROW_RIGHT, 1.0);
     }
     if (user_modified()) {
-        undo_change_property(Pid::BEAM_POS, PropertyValue::from_value(beam_pos()));
-        undo_change_property(Pid::USER_MODIFIED, false);
+        change_property(Pid::BEAM_POS, PropertyValue::from_value(beam_pos()));
+        change_property(Pid::USER_MODIFIED, false);
     }
-    undo_change_property(Pid::STEM_DIRECTION, DirectionV::AUTO);
-    undo_reset_property(Pid::BEAM_NO_SLOPE);
-    undo_reset_property(Pid::BEAM_CROSS_STAFF_MOVE);
-    undo_change_property(Pid::GENERATED, true);
+    change_property(Pid::STEM_DIRECTION, DirectionV::AUTO);
+    reset_property_linked(Pid::BEAM_NO_SLOPE);
+    reset_property_linked(Pid::BEAM_CROSS_STAFF_MOVE);
+    change_property(Pid::GENERATED, true);
 }
 
 //---------------------------------------------------------

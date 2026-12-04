@@ -82,7 +82,7 @@ void LayoutBreak::set_layout_break_type(LayoutBreakType val) {
             if (!breaks_coexist(to_layout_break(item)->layout_break_type(), val)) displaced.push_back(item);
         }
         // Excerpts may have independent appearance edits on linked siblings.
-        for (auto *item : displaced) score()->undo_remove_element(item, false);
+        for (auto *item : displaced) score()->remove_element_linked(item, false);
     }
     layout_break_type_ = val;
     if (attached) parent->sync_break_flags(section_changed);

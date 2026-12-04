@@ -170,7 +170,7 @@ void MasterScore::update_repeat_list(bool update_ties) {
     repeat_ties_dirty_ |= non_expanded_repeat_list_->update(false);
     if (update_ties && repeat_ties_dirty_) {
         repeat_ties_dirty_ = false;
-        undo_remove_stale_tie_jump_points();
+        remove_stale_tie_jump_points();
     }
 }
 
@@ -622,10 +622,10 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
                         EngravingItem *pc = ps->element(staff_idx * ::mu::engraving::voices);
                         if (pc) {
                             previous_clef_list.push_back(to_clef(pc));
-                            do_undo_remove_element(pc);
-                            pc->undo_unlink();
+                            remove_element_tracked(pc);
+                            pc->unlink_tracked();
                             if (ps->empty()) {
-                                undo_remove_element(ps);
+                                remove_element_linked(ps);
                             }
                         }
                     }
@@ -685,7 +685,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
                             if (ic) {
                                 KeySigEvent ke = ks->key_sig_event();
                                 ke.set_for_instrument_change(true);
-                                EditKeySig::undo_change_key_sig(this, ks->staff(), e->tick(), ke);
+                                EditKeySig::change_key_sig(this, ks->staff(), e->tick(), ke);
                             } else {
                                 ee = e;
                             }
@@ -708,18 +708,18 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
                             ee = e;
                         }
                         if (ee) {
-                            do_undo_remove_element(ee);
-                            ee->undo_unlink();
+                            remove_element_tracked(ee);
+                            ee->unlink_tracked();
                             if (s->empty() && s->is_time_sig_type()) {
-                                undo_remove_element(s);
+                                remove_element_linked(s);
                             }
                         }
                     }
                 }
 
                 if (master_measure && measure_insert->repeat_start()) {
-                    master_measure->undo_change_property(Pid::REPEAT_START, true);
-                    measure_insert->undo_change_property(Pid::REPEAT_START, false);
+                    master_measure->change_property(Pid::REPEAT_START, true);
+                    measure_insert->change_property(Pid::REPEAT_START, false);
                 }
             }
         } else if (!measure_insert && tick == Fraction(0, 1)) {
@@ -735,7 +735,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
                     EngravingItem *pb = pbs->element(staff_idx * ::mu::engraving::voices);
                     if (pb && !pb->generated()) {
                         previous_bar_lines_list.push_back(to_bar_line(pb));
-                        do_undo_remove_element(pb);
+                        remove_element_tracked(pb);
                         if (pbs->empty()) {
                             pbs->set_enabled(false);
                         }
@@ -743,8 +743,8 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
                 }
             }
             if (master_measure && pm->repeat_end()) {
-                master_measure->undo_change_property(Pid::REPEAT_END, true);
-                pm->undo_change_property(Pid::REPEAT_END, false);
+                master_measure->change_property(Pid::REPEAT_END, true);
+                pm->change_property(Pid::REPEAT_END, false);
             }
         }
 
@@ -753,13 +753,13 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
         //
         for (TimeSig *ts : time_sig_list) {
             TimeSig *nts = Factory::copy_time_sig(*ts);
-            Segment *s = new_measure->undo_get_segment_r(SegmentType::TIME_SIG, Fraction(0, 1));
+            Segment *s = new_measure->ensure_segment_r(SegmentType::TIME_SIG, Fraction(0, 1));
             nts->set_ownership_parent(s);
-            do_undo_add_element(nts);
+            add_element_tracked(nts);
         }
         for (KeySig *ks : key_sig_list) {
             KeySig *nks = Factory::copy_key_sig(*ks);
-            Segment *s = new_measure->undo_get_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
+            Segment *s = new_measure->ensure_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
             if (header_key_sig || new_measure->tick().is_zero()) {
                 s->set_header(true);
             }
@@ -767,43 +767,43 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
             if (!nks->is_atonal()) {
                 nks->set_key(nks->concert_key()); // to set correct (transposing) key
             }
-            do_undo_add_element(nks);
+            add_element_tracked(nks);
         }
         for (Clef *clef : init_clef_list) {
             Clef *n_clef = Factory::copy_clef(*clef);
-            Segment *s = new_measure->undo_get_segment_r(SegmentType::HEADER_CLEF, Fraction(0, 1));
+            Segment *s = new_measure->ensure_segment_r(SegmentType::HEADER_CLEF, Fraction(0, 1));
             s->set_header(true);
             n_clef->set_ownership_parent(s);
-            do_undo_add_element(n_clef);
+            add_element_tracked(n_clef);
         }
         for (Clef *clef : after_barline_clefs) {
             Clef *n_clef = Factory::copy_clef(*clef);
-            Segment *s = new_measure->undo_get_segment_r(SegmentType::CLEF, Fraction(0, 1));
+            Segment *s = new_measure->ensure_segment_r(SegmentType::CLEF, Fraction(0, 1));
             s->set_header(true);
             n_clef->set_ownership_parent(s);
-            do_undo_add_element(n_clef);
+            add_element_tracked(n_clef);
         }
         for (Clef *clef : previous_clef_list) {
             Clef *n_clef = Factory::copy_clef(*clef);
-            Segment *s = new_measure->undo_get_segment_r(SegmentType::CLEF, new_measure->ticks());
+            Segment *s = new_measure->ensure_segment_r(SegmentType::CLEF, new_measure->ticks());
             n_clef->set_ownership_parent(s);
-            do_undo_add_element(n_clef);
+            add_element_tracked(n_clef);
         }
         for (Clef *clef : special_case_clefs) {
             Clef *n_clef = Factory::copy_clef(*clef);
-            Segment *s = new_measure->undo_get_segment_r(SegmentType::CLEF, new_measure->ticks());
+            Segment *s = new_measure->ensure_segment_r(SegmentType::CLEF, new_measure->ticks());
             n_clef->set_ownership_parent(s);
-            do_undo_add_element(n_clef);
+            add_element_tracked(n_clef);
         }
         for (BarLine *bar_line : previous_bar_lines_list) {
             BarLine *n_bar_line = Factory::copy_bar_line(*bar_line);
-            Segment *s = new_measure->undo_get_segment_r(SegmentType::END_BAR_LINE, new_measure->ticks());
+            Segment *s = new_measure->ensure_segment_r(SegmentType::END_BAR_LINE, new_measure->ticks());
             n_bar_line->set_ownership_parent(s);
-            do_undo_add_element(n_bar_line);
+            add_element_tracked(n_bar_line);
         }
     }
 
-    undo_insert_time(tick, ticks);
+    insert_time_linked(tick, ticks);
 
     if (master_measure && !options.create_measure_rests) {
         //
@@ -815,7 +815,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
             Fraction time_stretch(staff(staff_idx)->time_stretch(master_measure->tick()));
             rest->set_ticks(master_measure->ticks() * time_stretch);
             rest->set_track(track);
-            undo_add_cr(rest, master_measure, tick);
+            add_cr(rest, master_measure, tick);
         }
     }
 

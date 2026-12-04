@@ -71,11 +71,11 @@ void mu::engraving::apply_move_tremolo(Score *score, Fraction chord1_tick, Fract
 
     // Tremolo would cross barline, so remove it
     if (m1 != m2) {
-        score->undo_remove_element(trem);
+        score->remove_element_linked(trem);
         return;
     }
     // One of the notes crosses a barline, so remove the tremolo
     if (c1->ticks() != c2->ticks()) {
-        score->undo_remove_element(trem);
+        score->remove_element_linked(trem);
     }
 }

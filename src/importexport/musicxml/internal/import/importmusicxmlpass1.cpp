@@ -1053,7 +1053,7 @@ static void resize_title_box(VBox *vbox) {
 
     const auto height = Spatium::from_absolute(calculated_v_box_height, vbox->spatium());
     if (height > vbox->property_default(Pid::BOX_HEIGHT).value<Spatium>()) {
-        vbox->undo_change_property(Pid::BOX_HEIGHT, height);
+        vbox->change_property(Pid::BOX_HEIGHT, height);
     }
 }
 

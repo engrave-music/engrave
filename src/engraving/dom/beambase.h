@@ -118,7 +118,7 @@ public:
 
     void set_end_anchor(const PointF &p) { end_anchor_ = p; }
 
-    void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps = PropertyFlags::NOSTYLE) override;
+    void change_property(Pid id, const PropertyValue &v, PropertyFlags ps = PropertyFlags::NOSTYLE) override;
 
     struct NotePosition {
         int line;

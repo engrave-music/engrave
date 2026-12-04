@@ -61,7 +61,7 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
         if (auto *delta = context.delta_log()) delta->record_property(context.master(), **object, pid);
         // A styled property that is given a value of its own stops following the style.
         const PropertyFlags flags = (*object)->property_flags(pid);
-        (*object)->undo_change_property(pid, value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
+        (*object)->change_property(pid, value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
         return {};
     };
 }
@@ -79,7 +79,7 @@ Result<Step> prepare(EditContext &context, const ResetProperty &op) {
         const auto object = settable_object(context, target, pid);
         if (!object) return loia::Unexpected(object.error());
         if (auto *delta = context.delta_log()) delta->record_property(context.master(), **object, pid);
-        (*object)->undo_reset_property(pid);
+        (*object)->reset_property_linked(pid);
         return {};
     };
 }
@@ -98,7 +98,7 @@ Result<Step> prepare(EditContext &context, const SetStyle &op) {
         auto score = context.score(selection);
         if (!score) return loia::Unexpected(score.error());
         if (auto *delta = context.delta_log()) delta->record_style(context.master(), **score, sid);
-        (*score)->undo_change_style_val(sid, value);
+        (*score)->change_style_val(sid, value);
         return {};
     };
 }

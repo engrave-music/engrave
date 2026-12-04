@@ -97,7 +97,7 @@ Slur *Score::add_slur(ChordRest *first_chord_rest, ChordRest *second_chord_rest,
     slur->set_start_element(first_chord_rest);
     slur->set_end_element(second_chord_rest);
 
-    first_chord_rest->score()->undo_add_element(slur);
+    first_chord_rest->score()->add_element_linked(slur);
     SlurTieSegment *ss = slur->new_slur_tie_segment();
     ss->set_spanner_segment_type(SpannerSegmentType::SINGLE);
     if (first_chord_rest == second_chord_rest && !(slur->is_outgoing() || slur->is_incoming())) {
@@ -139,13 +139,13 @@ void Score::reconnect_slurs(MeasureBase *mb_start, MeasureBase *mb_end) {
         } while (m && !(adjust1 && adjust2));
         if (adjust1 && adjust2) {
             // if both endpoints of this slur are inside this deleted range, remove the slur.
-            undo_remove_element(sp);
+            remove_element_linked(sp);
             continue;
         } else if (adjust1) {
             // endpoint 1 is in deleted range. move endpoint forward to first non-deleted CR after range
             Measure *m_next = mb_end->next() && mb_end->next()->is_measure() ? to_measure(mb_end->next()) : nullptr;
             if (!m_next) {
-                undo_remove_element(sp);
+                remove_element_linked(sp);
                 continue;
             }
             ChordRest *first_available_cr = nullptr;
@@ -163,12 +163,12 @@ void Score::reconnect_slurs(MeasureBase *mb_start, MeasureBase *mb_end) {
                 auto graces_before = to_chord(first_available_cr)->grace_notes_before();
                 if (first_available_cr->tick() > sp_end_cr_tick) {
                     // we would create a negative-length slur. remove it entirely.
-                    undo_remove_element(sp);
+                    remove_element_linked(sp);
                     break;
                 } else if (sp_end_cr == first_available_cr) {
                     // this would be a zero-length slur, but a possibility exists that this cr has grace after
                     if (graces_before.empty()) {
-                        undo_remove_element(sp);
+                        remove_element_linked(sp);
                         break;
                     }
                 }
@@ -178,14 +178,14 @@ void Score::reconnect_slurs(MeasureBase *mb_start, MeasureBase *mb_end) {
                 Spanner *new_sp = to_spanner(sp->clone());
                 new_sp->set_start_element(first_available_cr);
                 new_sp->set_tick(first_available_cr->tick());
-                undo_change_element(sp, new_sp);
+                change_element(sp, new_sp);
                 break;
             }
         } else if (adjust2) {
             // endpoint 2 is in deleted range. move endpoint backward to last non-deleted CR before range
             Measure *m_prev = mb_start->prev() && mb_start->prev()->is_measure() ? to_measure(mb_start->prev()) : nullptr;
             if (!m_prev) {
-                undo_remove_element(sp);
+                remove_element_linked(sp);
                 continue;
             }
             ChordRest *first_available_cr = nullptr;
@@ -205,12 +205,12 @@ void Score::reconnect_slurs(MeasureBase *mb_start, MeasureBase *mb_end) {
                 auto graces_after = to_chord(first_available_cr)->grace_notes_after();
                 if (first_available_cr->tick() < sp_start_cr_tick) {
                     // we would create a negative-length slur. remove it entirely.
-                    undo_remove_element(sp);
+                    remove_element_linked(sp);
                     break;
                 } else if (sp_start_cr == to_chord_rest(first_available_cr)) {
                     // this would be a zero-length slur, but a possibility exists that this cr has grace after
                     if (graces_after.empty()) {
-                        undo_remove_element(sp);
+                        remove_element_linked(sp);
                         break;
                     }
                 }
@@ -220,7 +220,7 @@ void Score::reconnect_slurs(MeasureBase *mb_start, MeasureBase *mb_end) {
                 Spanner *new_sp = to_spanner(sp->clone());
                 new_sp->set_end_element(first_available_cr);
                 new_sp->set_tick2(first_available_cr->tick());
-                undo_change_element(sp, new_sp);
+                change_element(sp, new_sp);
                 break;
             }
         } else {
@@ -241,7 +241,7 @@ void Score::delete_slurs_from_range(const Fraction &t1, const Fraction &t2, trac
 
         if (sp->track() >= track_start && sp->track() < track_end) {
             if ((sp_start_tick >= t1 && sp_start_tick < t2) || (sp_end_tick >= t1 && sp_end_tick < t2)) {
-                undo_remove_element(sp);
+                remove_element_linked(sp);
             }
         }
     }
@@ -292,7 +292,7 @@ void Score::check_spanner(const Fraction &start_tick, const Fraction &end_tick, 
     }
     if (remove_orphans) {
         for (auto s : spanners_to_remove) { // actually remove scheduled spanners
-            do_undo_remove_element(s);
+            remove_element_tracked(s);
         }
     }
     for (Spanner *s : spanners_to_shorten) { // shorten spanners that extended past end of score
@@ -301,7 +301,7 @@ void Score::check_spanner(const Fraction &start_tick, const Fraction &end_tick, 
     }
 }
 
-void Score::undo_change_spanner_elements(Spanner *spanner, EngravingItem *start_element, EngravingItem *end_element) {
+void Score::change_spanner_elements(Spanner *spanner, EngravingItem *start_element, EngravingItem *end_element) {
     EngravingItem *old_start_element = spanner->start_element();
     EngravingItem *old_end_element = spanner->end_element();
     track_idx_t start_delta_track = start_element && old_start_element ? start_element->track() - old_start_element->track() : 0;
@@ -353,15 +353,15 @@ void Score::undo_change_spanner_elements(Spanner *spanner, EngravingItem *start_
     }
 }
 
-void Score::do_undo_remove_stale_tie_jump_points(Tie *tie, bool undo) {
+void Score::remove_stale_tie_jump_point(Tie *tie, bool undo) {
     auto remove_tie = [&](Tie *tie) {
         if (undo) {
             if (mutation_session()->is_active()) {
-                undo_remove_element(tie);
+                remove_element_linked(tie);
                 return;
             }
             mutation_session()->begin();
-            undo_remove_element(tie);
+            remove_element_linked(tie);
             mutation_session()->end();
         } else {
             remove_element(tie);
@@ -405,7 +405,7 @@ void Score::do_undo_remove_stale_tie_jump_points(Tie *tie, bool undo) {
     }
 }
 
-void Score::do_undo_reset_partial_slur(Slur *slur, bool undo) {
+void Score::reset_partial_slur(Slur *slur, bool undo) {
     const bool owns_session = undo && !mutation_session()->is_active();
 
     const ChordRest *start_cr = slur ? slur->start_cr() : nullptr;
@@ -417,7 +417,7 @@ void Score::do_undo_reset_partial_slur(Slur *slur, bool undo) {
         if (should_remove) {
             if (undo) {
                 if (owns_session) mutation_session()->begin();
-                undo_remove_element(slur);
+                remove_element_linked(slur);
                 if (owns_session) mutation_session()->end();
             } else {
                 remove_element(slur);
@@ -426,7 +426,7 @@ void Score::do_undo_reset_partial_slur(Slur *slur, bool undo) {
         } else {
             if (undo) {
                 if (owns_session) mutation_session()->begin();
-                slur->undo_set_incoming(false);
+                slur->change_incoming(false);
                 if (owns_session) mutation_session()->end();
             } else {
                 slur->set_incoming(false);
@@ -440,7 +440,7 @@ void Score::do_undo_reset_partial_slur(Slur *slur, bool undo) {
         if (should_remove) {
             if (undo) {
                 if (owns_session) mutation_session()->begin();
-                undo_remove_element(slur);
+                remove_element_linked(slur);
                 if (owns_session) mutation_session()->end();
             } else {
                 remove_element(slur);
@@ -448,7 +448,7 @@ void Score::do_undo_reset_partial_slur(Slur *slur, bool undo) {
         } else {
             if (undo) {
                 if (owns_session) mutation_session()->begin();
-                slur->undo_set_outgoing(false);
+                slur->change_outgoing(false);
                 if (owns_session) mutation_session()->end();
             } else {
                 slur->set_outgoing(false);
@@ -461,7 +461,7 @@ void Score::do_undo_reset_partial_slur(Slur *slur, bool undo) {
     }
 }
 
-void Score::undo_remove_stale_tie_jump_points(bool undo) {
+void Score::remove_stale_tie_jump_points(bool undo) {
     size_t tracks = nstaves() * ::mu::engraving::voices;
     Measure *m = first_measure();
     if (!m) {
@@ -475,7 +475,7 @@ void Score::undo_remove_stale_tie_jump_points(bool undo) {
         if (!sp || !sp->is_slur()) {
             continue;
         }
-        do_undo_reset_partial_slur(to_slur(sp), undo);
+        reset_partial_slur(to_slur(sp), undo);
     }
 
     loia::BTreeSet<PartialTie *> incoming_partial_ties;
@@ -511,7 +511,7 @@ void Score::undo_remove_stale_tie_jump_points(bool undo) {
                     continue;
                 }
 
-                do_undo_remove_stale_tie_jump_points(n->tie_for(), undo);
+                remove_stale_tie_jump_point(n->tie_for(), undo);
             }
         }
     }
@@ -522,11 +522,11 @@ void Score::undo_remove_stale_tie_jump_points(bool undo) {
         }
         if (undo) {
             if (mutation_session()->is_active()) {
-                undo_remove_element(incoming_pt);
+                remove_element_linked(incoming_pt);
                 continue;
             }
             mutation_session()->begin();
-            undo_remove_element(incoming_pt);
+            remove_element_linked(incoming_pt);
             mutation_session()->end();
         } else {
             remove_element(incoming_pt);

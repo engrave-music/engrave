@@ -1120,7 +1120,7 @@ TEST(StaveSharingOutput, StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAn
     };
     check(**document, original);
     const SharedTrackMap inserted{{{16, 8}, {20, 12}}};
-    edit([](MasterScore &master) { master.undo_insert_staff(Factory::create_staff(master.parts().front()), 0); }, original, inserted);
+    edit([](MasterScore &master) { master.insert_staff_tracked(Factory::create_staff(master.parts().front()), 0); }, original, inserted);
     edit([](MasterScore &master) { master.cmd_remove_staff(0); }, inserted, original);
     edit(
         [](MasterScore &master) {

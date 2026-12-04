@@ -77,7 +77,7 @@ void EditPart::do_append_staff(Score *score, Staff *staff, Part *destination_par
     staff->set_score(score);
     staff->set_part(destination_part);
 
-    score->undo_insert_staff(staff, staff_local_index, create_rests);
+    score->insert_staff_tracked(staff, staff_local_index, create_rests);
 
     staff_idx_t staff_global_index = staff->idx();
     score->adjust_key_sigs(staff_global_index, staff_global_index + 1, key_list);

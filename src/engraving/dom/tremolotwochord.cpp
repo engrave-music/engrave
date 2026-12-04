@@ -130,9 +130,9 @@ void TremoloTwoChord::reset() {
     EngravingItem::reset();
     if (user_modified()) {
         //undoChangeProperty(Pid::BEAM_POS, PropertyValue::fromValue(beamPos()));
-        undo_change_property(Pid::USER_MODIFIED, false);
+        change_property(Pid::USER_MODIFIED, false);
     }
-    undo_change_property(Pid::STEM_DIRECTION, DirectionV::AUTO);
+    change_property(Pid::STEM_DIRECTION, DirectionV::AUTO);
     reset_property(Pid::BEAM_NO_SLOPE);
 }
 

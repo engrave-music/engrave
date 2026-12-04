@@ -143,7 +143,7 @@ public:
 
     void set_ownership_parent(DummyParentOr<Chord> ch);
 
-    void undo_unlink() override;
+    void unlink_tracked() override;
 
     double mag() const override;
     EngravingItem *element_base() const override;

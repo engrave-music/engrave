@@ -1001,16 +1001,16 @@ void Harmony::set_harmony_type(HarmonyType val) {
 //   drop
 //---------------------------------------------------------
 
-void Harmony::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void Harmony::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::FONT_STYLE || id == Pid::FONT_FACE || id == Pid::FONT_SIZE) {
-        EngravingItem::undo_change_property(id, v, ps);
+        EngravingItem::change_property(id, v, ps);
     } else if (id == Pid::EXCLUDE_VERTICAL_ALIGN) {
-        TextBase::undo_change_property(id, v, ps);
+        TextBase::change_property(id, v, ps);
 
         bool val = v.to_bool();
         FretDiagram *fd = get_parent_fret_diagram();
         if (fd && fd->exclude_vertical_align() != val) {
-            fd->undo_change_property(Pid::EXCLUDE_VERTICAL_ALIGN, val, ps);
+            fd->change_property(Pid::EXCLUDE_VERTICAL_ALIGN, val, ps);
         }
         Segment *parent_seg = get_parent_seg();
         if (!parent_seg) {
@@ -1022,13 +1022,13 @@ void Harmony::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags
             }
 
             if (item->exclude_vertical_align() != val) {
-                item->undo_change_property(Pid::EXCLUDE_VERTICAL_ALIGN, val, ps);
+                item->change_property(Pid::EXCLUDE_VERTICAL_ALIGN, val, ps);
             }
         }
         return;
     }
 
-    TextBase::undo_change_property(id, v, ps);
+    TextBase::change_property(id, v, ps);
 }
 
 //---------------------------------------------------------

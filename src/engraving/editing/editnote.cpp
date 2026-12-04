@@ -86,9 +86,9 @@ void EditNote::change_accidental2(Note *n, int pitch, int tpc) {
         //
         if (n->tie_back()) {
             if (pitch != n->pitch()) {
-                score->undo_remove_element(n->tie_back());
+                score->remove_element_linked(n->tie_back());
                 if (n->tie_for()) {
-                    score->undo_remove_element(n->tie_for());
+                    score->remove_element_linked(n->tie_for());
                 }
             }
         } else {
@@ -101,7 +101,7 @@ void EditNote::change_accidental2(Note *n, int pitch, int tpc) {
             }
         }
     }
-    undo_change_pitch(score, n, pitch, tpc1, tpc2);
+    change_pitch(score, n, pitch, tpc1, tpc2);
 }
 
 ///   Change accidental to subtype \accidental for
@@ -173,27 +173,27 @@ void EditNote::change_accidental(Score *score, Note *note, AccidentalType accide
         Accidental *a = ln->accidental();
         if (force_remove) {
             if (a) {
-                lns->undo_remove_element(a);
+                lns->remove_element_linked(a);
             }
             if (ln->tie_back()) {
                 continue;
             }
         } else if (force_add) {
             if (a) {
-                score->undo_remove_element(a);
+                score->remove_element_linked(a);
             }
             Accidental *a1 = Factory::create_accidental(ln);
             a1->set_accidental_type(accidental);
             a1->set_role(AccidentalRole::USER);
-            lns->undo_add_element(a1);
+            lns->add_element_linked(a1);
         } else if (a && Accidental::is_microtonal(a->accidental_type())) {
-            lns->undo_remove_element(a);
+            lns->remove_element_linked(a);
         }
         change_accidental2(ln, pitch, tpc);
     }
 }
 
-void EditNote::undo_change_pitch(Score *, Note *note, int pitch, int tpc1, int tpc2) {
+void EditNote::change_pitch(Score *, Note *note, int pitch, int tpc1, int tpc2) {
     for (EngravingObject *e : note->link_list()) {
         Note *n = to_note(e);
         apply_change_pitch(n, pitch, tpc1, tpc2);

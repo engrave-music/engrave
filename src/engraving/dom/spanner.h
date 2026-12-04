@@ -115,8 +115,8 @@ public:
     bool set_property_impl(Pid id, const PropertyValue &v);
     PropertyValue property_default_impl(Pid id) const;
     EngravingObject *property_delegate_impl(Pid) const;
-    void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
-    using EngravingObject::undo_change_property;
+    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
+    using EngravingObject::change_property;
 
     PointF default_pos() const override;
 
@@ -281,7 +281,7 @@ public:
     void set_color(const Color &col) override;
     void set_z(int val) override;
 
-    using EngravingObject::undo_change_property;
+    using EngravingObject::change_property;
 
     void fixup_segments(unsigned int target_number, loia::FnRef<SpannerSegment *()> create_segment);
 

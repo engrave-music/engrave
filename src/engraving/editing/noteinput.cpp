@@ -44,7 +44,7 @@ Note *NoteInput::add_note_to_chord(Score *score, Chord *chord, const NoteVal &no
     Note *note = Factory::create_note(chord);
     note->set_track(chord->track());
     note->set_nval(note_val);
-    score->undo_add_element(note);
+    score->add_element_linked(note);
     if (force_accidental) {
         int tpc = score->style().style_b(Sid::CONCERT_PITCH) ? note_val.tpc1 : note_val.tpc2;
         AccidentalVal alter = tpc2alter(tpc);
@@ -52,7 +52,7 @@ Note *NoteInput::add_note_to_chord(Score *score, Chord *chord, const NoteVal &no
         Accidental *a = Factory::create_accidental(note);
         a->set_accidental_type(at);
         a->set_role(AccidentalRole::USER);
-        score->undo_add_element(a);
+        score->add_element_linked(a);
     }
 
     if (!articulation_ids.empty()) {

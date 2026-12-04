@@ -177,7 +177,7 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
     mmr_measure->set_repeat_start(first_measure->repeat_start() || last_measure->repeat_start());
     mmr_measure->set_repeat_end(first_measure->repeat_end() || last_measure->repeat_end());
 
-    Segment *chord_rest_seg = mmr_measure->undo_get_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
+    Segment *chord_rest_seg = mmr_measure->ensure_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
     for (size_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
         track_idx_t track = staff_idx * ::mu::engraving::voices;
         EngravingItem *existing = chord_rest_seg->effective_element(track);
@@ -186,7 +186,7 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
             mmr->set_duration_type(DurationType::V_MEASURE);
             mmr->set_ticks(mmr_measure->ticks());
             mmr->set_track(track);
-            ctx.mut_dom().do_undo_add_element(mmr);
+            ctx.mut_dom().add_element_tracked(mmr);
         } else if (existing->is_mm_rest()) {
             // a reused mmrMeasure may have changed length, so keep its MM rests in sync
             to_mm_rest(existing)->set_ticks(mmr_measure->ticks());
@@ -292,7 +292,7 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
     mmr_measure->check_trailer();
 
     // check for rehearsal mark etc.
-    Segment *mmr_chord_rest_seg = mmr_measure->undo_get_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
+    Segment *mmr_chord_rest_seg = mmr_measure->ensure_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
     Segment *underlying_cr_seg = first_measure->find_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
     copy_annotations(underlying_cr_seg, mmr_chord_rest_seg, ctx, false);
 }
@@ -674,7 +674,7 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
             const MStaff *ms = m->mstaves()[staff_idx];
             MMRestRange *rr = ms->mm_range_text();
             if (rr && (m->is_mm_rest() || rr->generated())) {
-                ctx.mut_dom().do_undo_remove_element(rr);
+                ctx.mut_dom().remove_element_tracked(rr);
             }
         }
 

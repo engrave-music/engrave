@@ -232,23 +232,23 @@ public:
 
     const loia::Vec<Staff *> system_object_staves_with_top_staff() const;
 
-    void undo_add_element(EngravingItem *element, bool add_to_linked_staves = true, bool ctrl_modifier = false,
-                          EngravingItem *element_to_relink = nullptr);
-    void undo_add_cr(ChordRest *element, Measure *, const Fraction &tick);
-    void undo_remove_element(EngravingItem *element, bool remove_linked = true);
-    void undo_remove_hopo_text(HammerOnPullOffText *hopo_text);
-    void undo_change_spanner_elements(Spanner *spanner, EngravingItem *start_element, EngravingItem *end_element);
-    void undo_change_element(EngravingItem *old_element, EngravingItem *new_element);
-    void undo_change_chord_rest_len(ChordRest *cr, const TDuration &);
-    void undo_remove_part(Part *part, size_t part_idx = muse::nidx);
-    void undo_insert_part(Part *part, size_t target_part_index);
-    void undo_remove_staff(Staff *staff);
-    void undo_insert_staff(Staff *staff, staff_idx_t idx, bool create_rests = true);
+    void add_element_linked(EngravingItem *element, bool add_to_linked_staves = true, bool ctrl_modifier = false,
+                            EngravingItem *element_to_relink = nullptr);
+    void add_cr(ChordRest *element, Measure *, const Fraction &tick);
+    void remove_element_linked(EngravingItem *element, bool remove_linked = true);
+    void remove_hopo_text(HammerOnPullOffText *hopo_text);
+    void change_spanner_elements(Spanner *spanner, EngravingItem *start_element, EngravingItem *end_element);
+    void change_element(EngravingItem *old_element, EngravingItem *new_element);
+    void change_chord_rest_len(ChordRest *cr, const TDuration &);
+    void remove_part_tracked(Part *part, size_t part_idx = muse::nidx);
+    void insert_part_tracked(Part *part, size_t target_part_index);
+    void remove_staff_tracked(Staff *staff);
+    void insert_staff_tracked(Staff *staff, staff_idx_t idx, bool create_rests = true);
 
     MutationSession *mutation_session() const;
-    void undo_remove_measures(Measure *, Measure *, bool preserve_ties = false, bool move_staff_type_changes = true);
-    void undo_change_measure_repeat_count(Measure *m, int count, staff_idx_t staff_idx);
-    void undo_insert_time(const Fraction &tick, const Fraction &len);
+    void remove_measures(Measure *, Measure *, bool preserve_ties = false, bool move_staff_type_changes = true);
+    void change_measure_repeat_count(Measure *m, int count, staff_idx_t staff_idx);
+    void insert_time_linked(const Fraction &tick, const Fraction &len);
     void apply_property_change(EngravingObject *object, Pid id, const PropertyValue &value, PropertyFlags flags = PropertyFlags::NOSTYLE,
                                bool reset_path = false);
     void apply_element_add(EngravingItem *item);
@@ -272,12 +272,12 @@ public:
     void apply_measures(MeasureBase *first, MeasureBase *last, bool adding, bool move_staff_type_changes = true);
 
     void apply_measure_repeat_count(Measure *measure, int count, staff_idx_t staff);
-    void undo_change_style_val(Sid idx, const PropertyValue &v);
+    void change_style_val(Sid idx, const PropertyValue &v);
 
-    void undo_change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t input_staff, bool change_links_parents = true);
+    void change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t input_staff, bool change_links_parents = true);
 
-    void undo_update_play_count_text(Measure *m);
-    void undo_change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_staves, bool replace = false);
+    void update_play_count_text(Measure *m);
+    void change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_staves, bool replace = false);
 
     void update_instrument_change_transpositions(KeySigEvent &key, Staff *staff, const Fraction &tick);
 
@@ -313,9 +313,9 @@ public:
 
     // undo/redo ops
     void add_element(EngravingItem *);
-    void do_undo_add_element(EngravingItem *);
+    void add_element_tracked(EngravingItem *);
     void remove_element(EngravingItem *);
-    void do_undo_remove_element(EngravingItem *);
+    void remove_element_tracked(EngravingItem *);
 
     Slur *add_slur(ChordRest *first_chord_rest, ChordRest *second_chord_rest, const Slur *slur_template);
     TextBase *add_text(TextStyleType type, EngravingItem *destination_element = nullptr);
@@ -518,7 +518,7 @@ public:
     Segment *last_segment_mm() const;
 
     void connect_ties(bool silent = false);
-    void undo_remove_stale_tie_jump_points(bool undo = true);
+    void remove_stale_tie_jump_points(bool undo = true);
 
     int file_division() const { return file_division_; } ///< division of current loading *.msc file
 
@@ -763,8 +763,8 @@ private:
 
     void rebuild_time_sig_map(Measure *m);
 
-    void do_undo_remove_stale_tie_jump_points(Tie *tie, bool undo = true);
-    void do_undo_reset_partial_slur(Slur *slur, bool undo);
+    void remove_stale_tie_jump_point(Tie *tie, bool undo = true);
+    void reset_partial_slur(Slur *slur, bool undo);
 
     void delete_slurs_from_range(const Fraction &t1, const Fraction &t2, track_idx_t track_start, track_idx_t track_end);
 

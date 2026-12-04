@@ -168,9 +168,9 @@ void Lyrics::adjust_previous() {
             if (s) {
                 s = s->prev1(SegmentType::CHORD_REST);
                 if (s->tick() > prev->tick()) {
-                    prev->undo_change_property(Pid::LYRIC_TICKS, s->tick() - prev->tick());
+                    prev->change_property(Pid::LYRIC_TICKS, s->tick() - prev->tick());
                 } else {
-                    prev->undo_change_property(Pid::LYRIC_TICKS, Fraction::eps());
+                    prev->change_property(Pid::LYRIC_TICKS, Fraction::eps());
                 }
             }
         }
@@ -197,7 +197,7 @@ void Lyrics::remove_from_score() {
     if (!plain_text().empty()) {
         PartialLyricsLine *partial_dash = find_prev_partial_lyrics_line_dash(this);
         if (partial_dash) {
-            score()->undo_remove_element(partial_dash);
+            score()->remove_element_linked(partial_dash);
         }
     }
 
@@ -354,31 +354,31 @@ void Score::for_all_lyrics(loia::FnRef<void(Lyrics *)> f) {
 //   undoChangeProperty
 //---------------------------------------------------------
 
-void Lyrics::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void Lyrics::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::VERSE && verse() != v.to_int()) {
         PartialLyricsLine *prev_partial = find_prev_partial_lyrics_line_dash(this);
 
         for (Lyrics *l : chord_rest()->lyrics()) {
             if (l->verse() == v.to_int()) {
                 // verse already exists, swap
-                l->TextBase::undo_change_property(id, verse(), ps);
+                l->TextBase::change_property(id, verse(), ps);
                 const PlacementV p = l->placement();
-                l->TextBase::undo_change_property(Pid::PLACEMENT, placement(), ps);
-                TextBase::undo_change_property(Pid::PLACEMENT, p, ps);
+                l->TextBase::change_property(Pid::PLACEMENT, placement(), ps);
+                TextBase::change_property(Pid::PLACEMENT, p, ps);
                 break;
             }
         }
-        TextBase::undo_change_property(id, v, ps);
+        TextBase::change_property(id, v, ps);
         if (prev_partial && prev_partial->verse() != v.to_int()) {
             // Skip logic to update Lyrics by calling parent class
-            prev_partial->LyricsLine::undo_change_property(id, v, ps);
+            prev_partial->LyricsLine::change_property(id, v, ps);
         }
         return;
     } else if (id == Pid::VISIBLE && separator()) {
-        separator()->undo_change_property(Pid::VISIBLE, v.to_bool(), ps);
+        separator()->change_property(Pid::VISIBLE, v.to_bool(), ps);
     }
 
-    TextBase::undo_change_property(id, v, ps);
+    TextBase::change_property(id, v, ps);
 }
 
 //---------------------------------------------------------
@@ -386,7 +386,7 @@ void Lyrics::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags 
 //---------------------------------------------------------
 
 void Lyrics::reset() {
-    undo_reset_property(Pid::CENTER_BETWEEN_STAVES);
+    reset_property_linked(Pid::CENTER_BETWEEN_STAVES);
     TextBase::reset();
 }
 
@@ -410,9 +410,9 @@ void Lyrics::remove_invalid_segments() {
             separator_ = nullptr;
         }
         if (syllabic_ == LyricsSyllabic::BEGIN || syllabic_ == LyricsSyllabic::SINGLE) {
-            undo_change_property(Pid::SYLLABIC, int(LyricsSyllabic::SINGLE));
+            change_property(Pid::SYLLABIC, int(LyricsSyllabic::SINGLE));
         } else {
-            undo_change_property(Pid::SYLLABIC, int(LyricsSyllabic::END));
+            change_property(Pid::SYLLABIC, int(LyricsSyllabic::END));
         }
         set_position(property_default(Pid::POSITION).value<AlignH>());
     }

@@ -130,20 +130,20 @@ double Slur::scaling_factor() const {
     return 0.5 * (start_c->intrinsic_mag() + end_c->intrinsic_mag());
 }
 
-void Slur::undo_set_incoming(bool incoming) {
+void Slur::change_incoming(bool incoming) {
     if (incoming == is_incoming()) {
         return;
     }
 
-    undo_change_property(Pid::PARTIAL_SPANNER_DIRECTION, calc_incoming_direction(incoming), PropertyFlags::UNSTYLED);
+    change_property(Pid::PARTIAL_SPANNER_DIRECTION, calc_incoming_direction(incoming), PropertyFlags::UNSTYLED);
 }
 
-void Slur::undo_set_outgoing(bool outgoing) {
+void Slur::change_outgoing(bool outgoing) {
     if (outgoing == is_outgoing()) {
         return;
     }
 
-    undo_change_property(Pid::PARTIAL_SPANNER_DIRECTION, calc_outgoing_direction(outgoing), PropertyFlags::UNSTYLED);
+    change_property(Pid::PARTIAL_SPANNER_DIRECTION, calc_outgoing_direction(outgoing), PropertyFlags::UNSTYLED);
 }
 
 void Slur::set_incoming(bool incoming) {
@@ -204,7 +204,7 @@ bool Slur::is_outgoing() const {
            partial_spanner_direction_value == PartialSpannerDirection::OUTGOING;
 }
 
-void Slur::undo_change_start_end_elements(ChordRest *scr, ChordRest *ecr) {
+void Slur::change_start_end_elements(ChordRest *scr, ChordRest *ecr) {
     for (EngravingObject *lsp : link_list()) {
         Spanner *sp = to_spanner(lsp);
         if (sp == this) {

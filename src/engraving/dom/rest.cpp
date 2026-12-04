@@ -232,7 +232,7 @@ double Rest::center_x() const {
 bool Rest::accent() { return voice() >= 2 && is_small(); }
 
 void Rest::set_accent(bool flag) {
-    undo_change_property(Pid::SMALL, flag);
+    change_property(Pid::SMALL, flag);
     if (voice() % 2 == 0) {
         if (flag) {
             double y_offset = -(ldata()->bbox().bottom());

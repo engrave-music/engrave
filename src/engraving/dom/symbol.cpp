@@ -125,9 +125,9 @@ PropertyValue Symbol::property_default_impl(Pid property_id) const {
 }
 
 void Symbol::reset() {
-    undo_reset_property(Pid::SYMBOLS_SIZE);
-    undo_reset_property(Pid::SYMBOL_ANGLE);
-    undo_reset_property(Pid::SCORE_FONT);
+    reset_property_linked(Pid::SYMBOLS_SIZE);
+    reset_property_linked(Pid::SYMBOL_ANGLE);
+    reset_property_linked(Pid::SCORE_FONT);
     BSymbol::reset();
 }
 

@@ -36,7 +36,7 @@ struct Transpose {
     static Key transpose_key(Key old_key, const Interval &interval, PreferSharpFlat prefer = PreferSharpFlat::NONE);
     static int transpose_tpc(int tpc, Interval interval, bool use_double_sharps_flats);
 
-    static void undo_transpose_harmony(Harmony *harmony, Interval interval, bool double_sharp_flat = true);
-    static void do_undo_transpose_harmony(Harmony *harmony, Interval interval, bool double_sharp_flat = true);
+    static void transpose_harmony(Harmony *harmony, Interval interval, bool double_sharp_flat = true);
+    static void do_transpose_harmony(Harmony *harmony, Interval interval, bool double_sharp_flat = true);
 };
 } // namespace mu::engraving

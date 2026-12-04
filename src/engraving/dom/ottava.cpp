@@ -89,20 +89,20 @@ void Ottava::set_numbers_only(bool val) { numbers_only_ = val; }
 
 void Ottava::set_placement(PlacementV p) { TextLineBase::set_placement(p); }
 
-void OttavaSegment::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void OttavaSegment::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::OTTAVA_TYPE || id == Pid::NUMBERS_ONLY) {
-        EngravingObject::undo_change_property(id, v, ps);
+        EngravingObject::change_property(id, v, ps);
     } else {
-        EngravingObject::undo_change_property(id, v, ps);
+        EngravingObject::change_property(id, v, ps);
     }
 }
 
-void Ottava::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void Ottava::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::OTTAVA_TYPE || id == Pid::NUMBERS_ONLY) {
-        TextLineBase::undo_change_property(id, v, ps);
+        TextLineBase::change_property(id, v, ps);
         style_changed(); // these properties may change style settings
     } else {
-        TextLineBase::undo_change_property(id, v, ps);
+        TextLineBase::change_property(id, v, ps);
     }
 }
 

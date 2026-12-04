@@ -92,7 +92,7 @@ bool LyricsLine::set_property_impl(Pid property_id, const engraving::PropertyVal
             // if parent lyrics has a melisma, change its length too
             if (ownership_parent() && ownership_parent()->is_lyrics() && is_end_melisma()) {
                 Fraction new_ticks = to_lyrics(ownership_parent())->ticks() + v.value<Fraction>() - ticks();
-                ownership_parent()->undo_change_property(Pid::LYRIC_TICKS, new_ticks);
+                ownership_parent()->change_property(Pid::LYRIC_TICKS, new_ticks);
             }
             set_ticks(v.value<Fraction>());
         } break;
@@ -240,7 +240,7 @@ PropertyValue PartialLyricsLine::property_default_impl(Pid property_id) const {
 }
 
 void PartialLyricsLine::reset() {
-    undo_reset_property(Pid::CENTER_BETWEEN_STAVES);
+    reset_property_linked(Pid::CENTER_BETWEEN_STAVES);
     LyricsLine::reset();
 }
 
@@ -251,7 +251,7 @@ Sid PartialLyricsLine::get_property_style_impl(Pid property_id) const {
     }
 }
 
-void PartialLyricsLine::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void PartialLyricsLine::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::VERSE && verse() != v.to_int()) {
         ChordRest *end_cr = end_element() && end_element()->is_chord_rest() ? to_chord_rest(end_element()) : nullptr;
         Lyrics *end_lyrics = nullptr;
@@ -264,14 +264,14 @@ void PartialLyricsLine::undo_change_property(Pid id, const PropertyValue &v, Pro
             }
         }
 
-        LyricsLine::undo_change_property(id, v, ps);
+        LyricsLine::change_property(id, v, ps);
         if (end_lyrics && end_lyrics->verse() != v.to_int()) {
-            end_lyrics->undo_change_property(id, v, ps);
+            end_lyrics->change_property(id, v, ps);
         }
         return;
     }
 
-    LyricsLine::undo_change_property(id, v, ps);
+    LyricsLine::change_property(id, v, ps);
 }
 
 void PartialLyricsLine::do_compute_end_element() {

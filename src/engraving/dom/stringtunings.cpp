@@ -154,7 +154,7 @@ void StringTunings::set_visible_strings(const loia::Vec<string_idx_t> &visible_s
 
 void StringTunings::update_text() {
     loia::String updated_text = generate_text();
-    undo_change_property(Pid::TEXT, updated_text, PropertyFlags::STYLED);
+    change_property(Pid::TEXT, updated_text, PropertyFlags::STYLED);
 
     if (updated_text.empty()) {
         no_string_visible_ = true;

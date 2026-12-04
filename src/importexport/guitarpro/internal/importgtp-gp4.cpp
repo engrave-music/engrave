@@ -379,7 +379,7 @@ GuitarPro::ReadNoteResult GuitarPro4::read_note(int string, int staff_idx, Note 
                 slur1->set_track(cr1->track());
                 slur1->set_track2(cr2->track());
                 // this case specifies only two-note slurs, don't set a parent
-                score->undo_add_element(slur1);
+                score->add_element_linked(slur1);
             }
         }
         if (mod_mask2 & ::mu::iex::guitarpro::GuitarPro::effect_staccato) { // staccato

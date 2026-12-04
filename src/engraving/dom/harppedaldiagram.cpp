@@ -220,7 +220,7 @@ loia::String HarpPedalDiagram::create_diagram_text() {
     return diagram;
 }
 
-void HarpPedalDiagram::update_diagram_text() { undo_change_property(Pid::TEXT, create_diagram_text(), PropertyFlags::STYLED); }
+void HarpPedalDiagram::update_diagram_text() { change_property(Pid::TEXT, create_diagram_text(), PropertyFlags::STYLED); }
 
 bool HarpPedalDiagram::is_tpc_playable(int tpc) { return playable_tpcs_.find(tpc) != playable_tpcs_.cend(); }
 

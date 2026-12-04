@@ -43,11 +43,10 @@ struct EditChord {
 
 private:
 
-    static void undo_add_parentheses_to_notes(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked = true, bool generated = false);
-    static void undo_remove_parentheses_from_note(Chord *chord, Note *note, const NoteParenthesisInfo *group,
-                                                  bool remove_from_linked = true);
-    static void undo_clear_parenthesis_group(Chord *chord, loia::Vec<Note *> notes, const NoteParenthesisInfo *group,
-                                             bool remove_from_linked = true);
+    static void add_parentheses_to_notes(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked = true, bool generated = false);
+    static void remove_parentheses_from_note(Chord *chord, Note *note, const NoteParenthesisInfo *group, bool remove_from_linked = true);
+    static void clear_parenthesis_group(Chord *chord, loia::Vec<Note *> notes, const NoteParenthesisInfo *group,
+                                        bool remove_from_linked = true);
 };
 
 void apply_change_span_arpeggio(Chord *chord, Arpeggio *span_arp);

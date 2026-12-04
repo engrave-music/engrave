@@ -180,7 +180,7 @@ mu::engraving::TempoText *add_tempo_text(Score &score, Segment &segment, const l
     tempo->set_track(0);
     tempo->set_follow_text(true);
     tempo->set_xml_text(muse::text_ops::from_utf8(text));
-    score.undo_add_element(tempo);
+    score.add_element_linked(tempo);
     tempo->update_tempo();
     return tempo;
 }
@@ -217,7 +217,7 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
             if (!added) return rejected(loia::format("the engine did not add a '{}' text here", name));
             // addText creates the item but writes no text; the engine's text edit changes
             // it as a property, which also reaches its linked copies (editing/textedit.cpp:237).
-            added->undo_change_property(Pid::TEXT, PropertyValue(muse::text_ops::from_utf8(text)));
+            added->change_property(Pid::TEXT, PropertyValue(muse::text_ops::from_utf8(text)));
         }
         context.created(added);
         return {};
@@ -303,7 +303,7 @@ Result<Step> prepare(EditContext &context, const Add &op) {
         }
         Score *score = created->score();
         guard.dismiss();
-        score->undo_add_element(created);
+        score->add_element_linked(created);
         context.created(created);
         return {};
     };

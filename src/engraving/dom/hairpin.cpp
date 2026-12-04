@@ -542,8 +542,8 @@ PointF Hairpin::line_pos(Grip grip, System **system) const {
 }
 
 void Hairpin::reset() {
-    undo_reset_property(Pid::DIRECTION);
-    undo_reset_property(Pid::CENTER_BETWEEN_STAVES);
+    reset_property_linked(Pid::DIRECTION);
+    reset_property_linked(Pid::CENTER_BETWEEN_STAVES);
     TextLineBase::reset();
 }
 } // namespace mu::engraving

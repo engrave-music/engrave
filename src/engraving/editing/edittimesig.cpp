@@ -123,7 +123,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *start_measure, Measure
                         continue;
                     }
                     if (cr->is_rest() && cr->duration_type() == DurationType::V_MEASURE) {
-                        cr->undo_change_property(Pid::DURATION, new_time_sig);
+                        cr->change_property(Pid::DURATION, new_time_sig);
                     } else {
                         return false;
                     }
@@ -212,7 +212,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *start_measure, Measure
     }
 
     for (Segment *seg : end_of_measure_time_sigs_to_remove) {
-        score->do_undo_remove_element(seg);
+        score->remove_element_tracked(seg);
     }
 
     ScoreRange range;
@@ -250,13 +250,13 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *start_measure, Measure
         auto spanners = s->spanner_map().find_overlapping(tick1.ticks(), tick2.ticks());
         for (auto i : spanners) {
             if (i.value->tick() >= tick1 && i.value->tick() < tick2) {
-                score->do_undo_remove_element(i.value);
+                score->remove_element_tracked(i.value);
             } else if (i.value->tick2() >= tick1 && i.value->tick2() < tick2) {
                 // A failed rewrite still frees the old measures; discard the borrowed endpoint first.
                 apply_change_start_end_spanner(i.value, i.value->start_element(), nullptr);
             }
         }
-        s->undo_remove_measures(m1, m2, true);
+        s->remove_measures(m1, m2, true);
 
         Measure *new_first_measure = nullptr;
         Measure *new_last_measure = nullptr;
@@ -287,7 +287,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *start_measure, Measure
         }
     }
     if (!fill.is_zero()) {
-        score->undo_insert_time(end_measure->end_tick(), fill);
+        score->insert_time_linked(end_measure->end_tick(), fill);
     }
 
     if (!range.write(score->master_score(), start_measure->tick())) {
@@ -364,7 +364,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
                     for (Measure *m = fm1; m; m = m->next_measure()) {
                         ChordRest *cr = m->find_chord_rest(m->tick(), staff_idx * ::mu::engraving::voices);
                         if (cr && cr->is_rest() && cr->duration_type() == DurationType::V_MEASURE) {
-                            cr->undo_change_property(Pid::DURATION, fr);
+                            cr->change_property(Pid::DURATION, fr);
                         } else {
                             break;
                         }
@@ -375,7 +375,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
                         break;
                     }
                     Fraction fr(ns);
-                    m->undo_change_property(Pid::TIMESIG_NOMINAL, fr);
+                    m->change_property(Pid::TIMESIG_NOMINAL, fr);
                 }
                 return false;
             }
@@ -395,10 +395,10 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
                 // reinstate section break, then stop rewriting
                 if (measure && measure->prev_measure()) {
                     section_break->set_ownership_parent(measure->prev_measure());
-                    score->undo_add_element(section_break);
+                    score->add_element_linked(section_break);
                 } else if (!measure) {
                     section_break->set_ownership_parent(score->last_measure());
-                    score->undo_add_element(section_break);
+                    score->add_element_linked(section_break);
                 } else {
                     LOGD("unable to restore section break");
                     nm = nullptr;
@@ -451,7 +451,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
     if (!nm) {
         return true;
     }
-    Segment *time_sig_seg = nm->undo_get_segment(SegmentType::TIME_SIG, nm->tick());
+    Segment *time_sig_seg = nm->ensure_segment(SegmentType::TIME_SIG, nm->tick());
 
     for (size_t i = 0; i < score->nstaves(); ++i) {
         if (staff_idx != muse::nidx && i != staff_idx) {
@@ -467,7 +467,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
                     nts->set_generated(false);
                     nts->set_show_courtesy_sig(false);
                 }
-                score->undo_add_element(nts);
+                score->add_element_linked(nts);
             }
         }
     }
@@ -526,7 +526,7 @@ void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
         if (first && !tuplets_fit_rewrite(master, first, ns)) return;
     }
 
-    seg = fm->undo_get_segment(SegmentType::TIME_SIG, tick);
+    seg = fm->ensure_segment(SegmentType::TIME_SIG, tick);
 
     auto get_staff_idx_range = [score, local, staff_idx](const Score *lscore) -> loia::Pair<staff_idx_t /*start*/, staff_idx_t /*end*/> {
         staff_idx_t start_staff_idx, end_staff_idx;
@@ -564,9 +564,9 @@ void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
             Measure *lm = (lm_tick != Fraction(-1, 1)) ? lscore->tick2measure(lm_tick) : nullptr;
             for (Measure *m = mf; m != lm; m = m->next_measure()) {
                 bool change_actual = m->ticks() == m->timesig();
-                m->undo_change_property(Pid::TIMESIG_NOMINAL, ns);
+                m->change_property(Pid::TIMESIG_NOMINAL, ns);
                 if (change_actual) {
-                    m->undo_change_property(Pid::TIMESIG_ACTUAL, ns);
+                    m->change_property(Pid::TIMESIG_ACTUAL, ns);
                 }
             }
             loia::Pair<staff_idx_t, staff_idx_t> staff_idx_range = get_staff_idx_range(lscore);
@@ -575,13 +575,13 @@ void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
                 if (!nsig) {
                     continue;
                 }
-                nsig->undo_change_property(Pid::SHOW_COURTESY, ts->show_courtesy_sig());
-                nsig->undo_change_property(Pid::TIMESIG, ts->sig());
-                nsig->undo_change_property(Pid::TIMESIG_TYPE, int(ts->time_sig_type()));
-                nsig->undo_change_property(Pid::NUMERATOR_STRING, ts->numerator_string());
-                nsig->undo_change_property(Pid::DENOMINATOR_STRING, ts->denominator_string());
-                nsig->undo_change_property(Pid::TIMESIG_STRETCH, ts->stretch());
-                nsig->undo_change_property(Pid::GROUP_NODES, ts->groups().nodes());
+                nsig->change_property(Pid::SHOW_COURTESY, ts->show_courtesy_sig());
+                nsig->change_property(Pid::TIMESIG, ts->sig());
+                nsig->change_property(Pid::TIMESIG_TYPE, int(ts->time_sig_type()));
+                nsig->change_property(Pid::NUMERATOR_STRING, ts->numerator_string());
+                nsig->change_property(Pid::DENOMINATOR_STRING, ts->denominator_string());
+                nsig->change_property(Pid::TIMESIG_STRETCH, ts->stretch());
+                nsig->change_property(Pid::GROUP_NODES, ts->groups().nodes());
             }
         }
     } else {
@@ -593,7 +593,7 @@ void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
         //
         if (mf == m_score->first_measure() && mf->next_measure() && (mf->ticks() != mf->timesig())) {
             // handle upbeat
-            mf->undo_change_property(Pid::TIMESIG_NOMINAL, ns);
+            mf->change_property(Pid::TIMESIG_NOMINAL, ns);
             Measure *m = mf->next_measure();
             Segment *s = m->find_segment(SegmentType::TIME_SIG, m->tick());
             mf = s ? 0 : mf->next_measure();
@@ -626,7 +626,7 @@ void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
         loia::HashMap<track_idx_t, TimeSig *> master_time_sigs;
         for (Score *lscore : score->score_list()) {
             Measure *nfm = lscore->tick2measure(tick);
-            seg = nfm->undo_get_segment(SegmentType::TIME_SIG, nfm->tick());
+            seg = nfm->ensure_segment(SegmentType::TIME_SIG, nfm->tick());
             loia::Pair<staff_idx_t, staff_idx_t> staff_idx_range = get_staff_idx_range(lscore);
             for (staff_idx_t si = staff_idx_range.first; si < staff_idx_range.second; ++si) {
                 if (fm->is_measure_repeat_group(si)) {
@@ -639,7 +639,7 @@ void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
                     nsig->set_track(si * ::mu::engraving::voices);
                     nsig->set_ownership_parent(seg);
                     nsig->style_changed();
-                    score->undo_add_element(nsig);
+                    score->add_element_linked(nsig);
                     if (lscore->excerpt()) {
                         const track_idx_t master_track = muse::key(lscore->excerpt()->tracks_mapping(), nsig->track());
                         TimeSig *master_time_sig = master_time_sigs[master_track];
@@ -648,16 +648,16 @@ void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
                         }
                     }
                 } else {
-                    nsig->undo_change_property(Pid::SHOW_COURTESY, ts->show_courtesy_sig());
-                    nsig->undo_change_property(Pid::TIMESIG_TYPE, int(ts->time_sig_type()));
-                    nsig->undo_change_property(Pid::TIMESIG, ts->sig());
-                    nsig->undo_change_property(Pid::NUMERATOR_STRING, ts->numerator_string());
-                    nsig->undo_change_property(Pid::DENOMINATOR_STRING, ts->denominator_string());
+                    nsig->change_property(Pid::SHOW_COURTESY, ts->show_courtesy_sig());
+                    nsig->change_property(Pid::TIMESIG_TYPE, int(ts->time_sig_type()));
+                    nsig->change_property(Pid::TIMESIG, ts->sig());
+                    nsig->change_property(Pid::NUMERATOR_STRING, ts->numerator_string());
+                    nsig->change_property(Pid::DENOMINATOR_STRING, ts->denominator_string());
 
                     // HACK do it twice to accommodate undo
-                    nsig->undo_change_property(Pid::TIMESIG_TYPE, int(ts->time_sig_type()));
-                    nsig->undo_change_property(Pid::TIMESIG_STRETCH, ts->stretch());
-                    nsig->undo_change_property(Pid::GROUP_NODES, ts->groups().nodes());
+                    nsig->change_property(Pid::TIMESIG_TYPE, int(ts->time_sig_type()));
+                    nsig->change_property(Pid::TIMESIG_STRETCH, ts->stretch());
+                    nsig->change_property(Pid::GROUP_NODES, ts->groups().nodes());
                 }
 
                 if (lscore->is_master()) {
@@ -698,13 +698,13 @@ void EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
     Fraction ns(pm ? pm->timesig() : Fraction(4, 4));
     if (!tuplets_fit_rewrite(r_score, rm, ns, rs)) return;
     if (rs) {
-        r_score->undo_remove_element(rs);
+        r_score->remove_element_linked(rs);
     }
     // Measure can contain mmRest that can have its own timesig. We need to delete it too
     if (rm->mm_rest()) {
         Segment *mm_rest_timesig = rm->mm_rest()->find_segment(SegmentType::TIME_SIG, s->tick());
         if (mm_rest_timesig) {
-            r_score->undo_remove_element(mm_rest_timesig);
+            r_score->remove_element_linked(mm_rest_timesig);
         }
     }
 
@@ -729,7 +729,7 @@ void EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
                     // fix measure rest duration
                     ChordRest *cr = nm->find_chord_rest(nm->tick(), i * ::mu::engraving::voices);
                     if (cr && cr->is_rest() && cr->duration_type() == DurationType::V_MEASURE) {
-                        cr->undo_change_property(Pid::DURATION, nm->stretched_len(score->staff(i)));
+                        cr->change_property(Pid::DURATION, nm->stretched_len(score->staff(i)));
                     }
                     //cr->setTicks(nm->stretchedLen(staff(i)));
                 }

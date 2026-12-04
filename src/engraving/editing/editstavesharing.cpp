@@ -36,7 +36,7 @@ using namespace mu::engraving;
 void EditStaveSharing::disconnect_shared_part(SharedPart *shared_part, Part *origin_part) {
     Score *score = origin_part->score();
     mutate_shared_origin(shared_part, origin_part, false);
-    score->undo_remove_staff(shared_part->staves().back());
+    score->remove_staff_tracked(shared_part->staves().back());
 }
 
 void EditStaveSharing::handle_remove_part(Part *part) {

@@ -174,7 +174,7 @@ void test_unopened_excerpt_follows_master_edit(const music::EngineContext &conte
     Note *clarinet_note = first_measure_note(master, staff2track(master->parts()[1]->staff(0)->idx()));
     expect(clarinet_note->pitch() == 72, "Clarinet fixture note does not sound C5");
     master->mutation_session()->begin();
-    EditNote::undo_change_pitch(master, clarinet_note, 73, Tpc::TPC_C_S, Tpc::TPC_D_S);
+    EditNote::change_pitch(master, clarinet_note, 73, Tpc::TPC_C_S, Tpc::TPC_D_S);
     master->mutation_session()->end();
 
     music::ExportOptions clarinet_excerpt;

@@ -519,7 +519,7 @@ void TRead::read_score_spanners(Score *score, XmlReader &e, ReadContext &ctx) {
         if (Spanner *spanner = try_create_spanner(tag, ctx, /*requireNoteAnchor*/ false)) {
             TRead::read_item(spanner, e, ctx);
             if (ctx.paste_mode()) {
-                score->undo_add_element(spanner);
+                score->add_element_linked(spanner);
             } else {
                 score->add_spanner(spanner);
             }

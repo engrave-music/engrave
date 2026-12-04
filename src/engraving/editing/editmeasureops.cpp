@@ -105,7 +105,7 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
         Measure *start_measure = score->tick2measure(start_tick);
         Measure *end_measure = score->tick2measure(end_tick);
 
-        score->undo_remove_measures(start_measure, end_measure, preserve_ties);
+        score->remove_measures(start_measure, end_measure, preserve_ties);
 
         // adjust views
         Measure *focus_on = start_measure->prev_measure() ? start_measure->prev_measure() : score->first_measure();
@@ -139,20 +139,20 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
                 }
 
                 if (!s) {
-                    s = m_after_sel->undo_get_segment(SegmentType::TIME_SIG, m_after_sel->tick());
+                    s = m_after_sel->ensure_segment(SegmentType::TIME_SIG, m_after_sel->tick());
                 }
 
                 TimeSig *nts = Factory::create_time_sig(s);
                 nts->set_track(staff_idx * ::mu::engraving::voices);
                 nts->set_from(last_deleted_for_this_staff);
                 nts->set_stretch(nts->sig() / m_after_sel->timesig());
-                score->undo_add_element(nts);
+                score->add_element_linked(nts);
             }
         }
 
         // insert correct keysig if necessary
         if (m_after_sel && !m_before_sel) {
-            Segment *s = m_after_sel->undo_get_segment(SegmentType::KEY_SIG, m_after_sel->tick());
+            Segment *s = m_after_sel->ensure_segment(SegmentType::KEY_SIG, m_after_sel->tick());
 
             bool user_customized_key_sig = false;
             for (EngravingItem *e : s->elist()) {
@@ -190,7 +190,7 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
                     nks = Factory::create_key_sig(s);
                     nks->set_track(staff_idx * ::mu::engraving::voices);
                     nks->set_key_sig_event(nkse);
-                    score->undo_add_element(nks);
+                    score->add_element_linked(nks);
                 } else {
                     nks->set_generated(false);
                     nks->set_key_sig_event(nkse);
@@ -200,7 +200,7 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
         }
     }
 
-    undo_insert_time(mb_start->tick(), -(mb_end->end_tick() - mb_start->tick()));
+    insert_time_linked(mb_start->tick(), -(mb_end->end_tick() - mb_start->tick()));
 }
 
 //    if inserting Measure, act on master score
@@ -297,7 +297,7 @@ void Score::restore_initial_key_sig_and_time_sig() {
             transposed_key = Transpose::transpose_key(transposed_key, transpose, part->prefer_sharp_flat());
         }
 
-        Segment *key_segment = first_meas->undo_get_segment(SegmentType::KEY_SIG, start_tick);
+        Segment *key_segment = first_meas->ensure_segment(SegmentType::KEY_SIG, start_tick);
 
         KeySigEvent key_sig_event;
         key_sig_event.set_concert_key(concert_key);
@@ -312,23 +312,23 @@ void Score::restore_initial_key_sig_and_time_sig() {
         new_key_sig->set_track(staff->idx() * ::mu::engraving::voices);
         key_segment->add(new_key_sig);
         new_key_sig->set_key_sig_event(key_sig_event);
-        undo_add_element(new_key_sig);
+        add_element_linked(new_key_sig);
 
         staff->set_key(Fraction(0, 1), key_sig_event);
 
-        Segment *time_segment = first_meas->undo_get_segment(SegmentType::TIME_SIG, start_tick);
+        Segment *time_segment = first_meas->ensure_segment(SegmentType::TIME_SIG, start_tick);
         TimeSig *new_time_sig = Factory::create_time_sig(time_segment);
         new_time_sig->set_track(staff->idx() * ::mu::engraving::voices);
         new_time_sig->set_sig(Fraction(4, 4));
         time_segment->add(new_time_sig);
-        undo_add_element(new_time_sig);
+        add_element_linked(new_time_sig);
     }
 
     first_meas->set_timesig(Fraction(4, 4));
     first_meas->set_ticks(Fraction(4, 4));
 }
 
-void Score::undo_update_play_count_text(Measure *m) {
+void Score::update_play_count_text(Measure *m) {
     if (!m) {
         return;
     }
@@ -349,10 +349,10 @@ void Score::undo_update_play_count_text(Measure *m) {
         if (!top_play_count_text) {
             top_play_count_text = Factory::create_play_count_text(end_bar_seg);
             top_play_count_text->set_track(0);
-            undo_add_element(top_play_count_text);
+            add_element_linked(top_play_count_text);
         }
     } else {
-        undo_remove_element(top_play_count_text);
+        remove_element_linked(top_play_count_text);
         return;
     }
 }
@@ -361,7 +361,7 @@ static bool ends_authored_system(const MeasureBase &measure) {
     return measure.line_break() || measure.page_break() || measure.section_break() || (measure.next() && !measure.next()->is_measure());
 }
 
-void Score::undo_change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_staves, bool replace) {
+void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_staves, bool replace) {
     if (bar_type == bl->bar_line_type()) {
         return;
     }
@@ -385,7 +385,7 @@ void Score::undo_change_bar_line_type(BarLine *bl, BarLineType bar_type, bool al
                 for (Score *lscore : m->score()->score_list()) {
                     Measure *lmeasure = lscore->tick2measure(m->tick());
                     if (lmeasure) {
-                        lmeasure->undo_change_property(Pid::REPEAT_START, false);
+                        lmeasure->change_property(Pid::REPEAT_START, false);
                     }
                 }
             }
@@ -442,7 +442,7 @@ void Score::undo_change_bar_line_type(BarLine *bl, BarLineType bar_type, bool al
                         if (!m2) {
                             return;
                         }
-                        segment = m2->undo_get_segment(segment->segment_type(), segment->tick());
+                        segment = m2->ensure_segment(segment->segment_type(), segment->tick());
                         m2 = m2->is_mm_rest() ? m2->mm_rest_last() : m2;
                         if (!m2) {
                             return;
@@ -452,7 +452,7 @@ void Score::undo_change_bar_line_type(BarLine *bl, BarLineType bar_type, bool al
                         if (!m2) {
                             return;
                         }
-                        segment = m2->undo_get_segment(segment->segment_type(), segment->tick());
+                        segment = m2->ensure_segment(segment->segment_type(), segment->tick());
                     }
                 }
                 const loia::Vec<EngravingItem *> &elist = all_staves ? segment->elist() : loia::Vec<EngravingItem *>::of(bl);
@@ -477,13 +477,13 @@ void Score::undo_change_bar_line_type(BarLine *bl, BarLineType bar_type, bool al
                             continue;
                         }
 
-                        lmeasure->undo_change_property(Pid::REPEAT_END, false);
+                        lmeasure->change_property(Pid::REPEAT_END, false);
 
                         Measure *next_measure = lmeasure->next_measure();
                         if (next_measure && !keep_start_repeat) {
-                            next_measure->undo_change_property(Pid::REPEAT_START, false);
+                            next_measure->change_property(Pid::REPEAT_START, false);
                         }
-                        Segment *lsegment = lmeasure->undo_get_segment_r(SegmentType::END_BAR_LINE, lmeasure->ticks());
+                        Segment *lsegment = lmeasure->ensure_segment_r(SegmentType::END_BAR_LINE, lmeasure->ticks());
                         BarLine *lbl = to_bar_line(lsegment->element(ltrack));
                         if (!lbl) {
                             lbl = Factory::create_bar_line(lsegment);
@@ -510,7 +510,7 @@ void Score::undo_change_bar_line_type(BarLine *bl, BarLineType bar_type, bool al
                                 while (EngravingItem *linked_on_covering_mm_rest = sbl->find_linked_in_score(lscore)) {
                                     // Edge case: an additional link of this barline exists on the covering mmRest of lbl's measure
                                     lscore->apply_unlink(linked_on_covering_mm_rest);
-                                    lscore->do_undo_remove_element(linked_on_covering_mm_rest);
+                                    lscore->remove_element_tracked(linked_on_covering_mm_rest);
                                 }
                             }
                         }
@@ -519,7 +519,7 @@ void Score::undo_change_bar_line_type(BarLine *bl, BarLineType bar_type, bool al
             } else if (segment_type == SegmentType::BEGIN_BAR_LINE) {
                 for (Score *lscore : m2->score()->score_list()) {
                     Measure *lmeasure = lscore->tick2measure(m2->tick());
-                    Segment *segment1 = lmeasure->undo_get_segment_r(SegmentType::BEGIN_BAR_LINE, Fraction(0, 1));
+                    Segment *segment1 = lmeasure->ensure_segment_r(SegmentType::BEGIN_BAR_LINE, Fraction(0, 1));
                     for (EngravingItem *e : segment1->elist()) {
                         if (e) {
                             lscore->apply_property_change(e, Pid::GENERATED, false, PropertyFlags::NOSTYLE);
@@ -542,10 +542,10 @@ void Score::undo_change_bar_line_type(BarLine *bl, BarLineType bar_type, bool al
             for (Score *lscore : m2->score()->score_list()) {
                 Measure *lmeasure = lscore->tick2measure(m2->tick());
                 if (lmeasure) {
-                    lmeasure->undo_change_property(Pid::REPEAT_START, true);
+                    lmeasure->change_property(Pid::REPEAT_START, true);
                     lmeasure = lmeasure->prev_measure();
                     if (lmeasure && replace) {
-                        lmeasure->undo_change_property(Pid::REPEAT_END, false);
+                        lmeasure->change_property(Pid::REPEAT_END, false);
                     }
                 }
             }
@@ -560,10 +560,10 @@ void Score::undo_change_bar_line_type(BarLine *bl, BarLineType bar_type, bool al
             for (Score *lscore : m2->score()->score_list()) {
                 Measure *lmeasure = lscore->tick2measure(m2->tick());
                 if (lmeasure) {
-                    lmeasure->undo_change_property(Pid::REPEAT_END, true);
+                    lmeasure->change_property(Pid::REPEAT_END, true);
                     lmeasure = lmeasure->next_measure();
                     if (lmeasure && replace) {
-                        lmeasure->undo_change_property(Pid::REPEAT_START, false);
+                        lmeasure->change_property(Pid::REPEAT_START, false);
                     }
                 }
             }
@@ -578,22 +578,22 @@ void Score::undo_change_bar_line_type(BarLine *bl, BarLineType bar_type, bool al
             for (Score *lscore : m2->score()->score_list()) {
                 Measure *lmeasure = lscore->tick2measure(m2->tick());
                 if (lmeasure) {
-                    lmeasure->undo_change_property(Pid::REPEAT_END, true);
+                    lmeasure->change_property(Pid::REPEAT_END, true);
                     lmeasure = lmeasure->next_measure();
                     if (lmeasure) {
-                        lmeasure->undo_change_property(Pid::REPEAT_START, true);
+                        lmeasure->change_property(Pid::REPEAT_START, true);
                     }
                 }
             }
         } break;
     }
 
-    undo_update_play_count_text(m);
+    update_play_count_text(m);
 }
 
 //   acts on the linked scores as well
 
-void Score::undo_insert_time(const Fraction &tick, const Fraction &len) {
+void Score::insert_time_linked(const Fraction &tick, const Fraction &len) {
     if (len.is_zero()) {
         return;
     }
@@ -641,14 +641,14 @@ void Score::undo_insert_time(const Fraction &tick, const Fraction &len) {
     for (Spanner *s : spanners_to_adjust) {
         if (len > Fraction(0, 1)) {
             if (tick == s->tick() && s->is_volta()) {
-                s->undo_change_property(Pid::SPANNER_TICKS, s->ticks() + len);
+                s->change_property(Pid::SPANNER_TICKS, s->ticks() + len);
             } else if (tick > s->tick() && tick < s->tick2()) {
                 //
                 //  case a:
                 //  +----spanner--------+
                 //    +---add---
                 //
-                s->undo_change_property(Pid::SPANNER_TICKS, s->ticks() + len);
+                s->change_property(Pid::SPANNER_TICKS, s->ticks() + len);
             } else if (tick <= s->tick()) {
                 //
                 //  case b:
@@ -659,9 +659,9 @@ void Score::undo_insert_time(const Fraction &tick, const Fraction &len) {
                 //  +---add---+
                 EngravingItem *start_element = s->start_element();
                 EngravingItem *end_element = s->end_element();
-                undo_change_spanner_elements(s, nullptr, nullptr);
-                s->undo_change_property(Pid::SPANNER_TICK, s->tick() + len);
-                undo_change_spanner_elements(s, start_element, end_element);
+                change_spanner_elements(s, nullptr, nullptr);
+                s->change_property(Pid::SPANNER_TICK, s->tick() + len);
+                change_spanner_elements(s, start_element, end_element);
             }
         } else {
             Fraction tick2 = tick - len;
@@ -676,16 +676,16 @@ void Score::undo_insert_time(const Fraction &tick, const Fraction &len) {
                 }
                 EngravingItem *start_element = s->start_element();
                 EngravingItem *end_element = s->end_element();
-                undo_change_spanner_elements(s, nullptr, nullptr);
-                s->undo_change_property(Pid::SPANNER_TICK, t);
-                undo_change_spanner_elements(s, start_element, end_element);
+                change_spanner_elements(s, nullptr, nullptr);
+                s->change_property(Pid::SPANNER_TICK, t);
+                change_spanner_elements(s, start_element, end_element);
             } else if (s->tick() >= tick && s->tick2() <= tick2) {
                 //
                 //  case B:
                 //    +---spanner---+
                 //  +----remove--------+
                 //
-                undo_remove_element(s);
+                remove_element_linked(s);
             } else if ((s->tick() <= tick) && (s->tick2() >= tick2)) {
                 //
                 //  case C:
@@ -694,7 +694,7 @@ void Score::undo_insert_time(const Fraction &tick, const Fraction &len) {
                 //
                 Fraction t2 = s->tick2() + len;
                 if (t2 > s->tick()) {
-                    s->undo_change_property(Pid::SPANNER_TICKS, s->ticks() + len);
+                    s->change_property(Pid::SPANNER_TICKS, s->ticks() + len);
                 }
             } else if (s->tick() > tick && s->tick2() > tick2) {
                 //
@@ -706,10 +706,10 @@ void Score::undo_insert_time(const Fraction &tick, const Fraction &len) {
                 Fraction d2 = tick2 - s->tick();
                 Fraction le = s->ticks() - d2;
                 if (le.is_zero()) {
-                    undo_remove_element(s);
+                    remove_element_linked(s);
                 } else {
-                    s->undo_change_property(Pid::SPANNER_TICK, s->tick() - d1);
-                    s->undo_change_property(Pid::SPANNER_TICKS, le);
+                    s->change_property(Pid::SPANNER_TICK, s->tick() - d1);
+                    s->change_property(Pid::SPANNER_TICKS, le);
                 }
             } else if (s->tick() < tick && s->tick2() < tick2) {
                 //
@@ -720,9 +720,9 @@ void Score::undo_insert_time(const Fraction &tick, const Fraction &len) {
                 Fraction d = s->tick2() - tick;
                 Fraction le = s->ticks() - d;
                 if (le.is_zero()) {
-                    undo_remove_element(s);
+                    remove_element_linked(s);
                 } else {
-                    s->undo_change_property(Pid::SPANNER_TICKS, le);
+                    s->change_property(Pid::SPANNER_TICKS, le);
                 }
             }
         }
@@ -731,7 +731,7 @@ void Score::undo_insert_time(const Fraction &tick, const Fraction &len) {
     apply_time_insertion(this, tick, len, true);
 }
 
-void Score::undo_remove_measures(Measure *m1, Measure *m2, bool preserve_ties, bool move_staff_type_changes) {
+void Score::remove_measures(Measure *m1, Measure *m2, bool preserve_ties, bool move_staff_type_changes) {
     assert(m1 && m2);
 
     const Fraction start_tick = m1->tick();
@@ -755,12 +755,12 @@ void Score::undo_remove_measures(Measure *m1, Measure *m2, bool preserve_ties, b
                 if (preserve_ties) {
                     t->set_end_note(0);
                 } else {
-                    undo_remove_element(t);
+                    remove_element_linked(t);
                 }
             }
             t = n->tie_for_non_partial();
             if (t && t->end_note() && (t->end_note()->chord()->tick() >= end_tick)) {
-                undo_remove_element(t);
+                remove_element_linked(t);
             }
 
             // Do the same for other note-anchored spanners (e.g. glissandi).
@@ -794,7 +794,7 @@ void Score::undo_remove_measures(Measure *m1, Measure *m2, bool preserve_ties, b
             while (!s->annotations().empty()) {
                 EngravingItem *annotation = s->annotations().front();
                 IF_ASSERT_FAILED(annotation) { continue; }
-                undo_remove_element(annotation);
+                remove_element_linked(annotation);
             }
 
             for (track_idx_t track = 0; track < ntracks(); ++track) {
@@ -820,7 +820,7 @@ void Score::undo_remove_measures(Measure *m1, Measure *m2, bool preserve_ties, b
         for (const EngravingObject *link : s->link_list()) {
             removed.insert(link);
         }
-        undo_remove_element(s);
+        remove_element_linked(s);
     }
 
     // delete staffTypeChanges in removed measures
@@ -841,7 +841,7 @@ void Score::undo_remove_measures(Measure *m1, Measure *m2, bool preserve_ties, b
     apply_measures(m1, m2, false, move_staff_type_changes);
 }
 
-void Score::undo_change_measure_repeat_count(Measure *m, int new_count, staff_idx_t staff_idx) {
+void Score::change_measure_repeat_count(Measure *m, int new_count, staff_idx_t staff_idx) {
     for (Staff *st : staff(staff_idx)->staff_list()) {
         Score *linked_score = st->score();
         staff_idx_t linked_staff_idx = st->idx();

@@ -388,22 +388,22 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
                 }
                 score->apply_bracket_remove(staff, bi->column());
             }
-            staff->undo_change_property(Pid::STAFF_BARLINE_SPAN, false);
+            staff->change_property(Pid::STAFF_BARLINE_SPAN, false);
 
             // Reset template braces & barline spans
             // The number of staves could differ from the template
             // Use template spans if span doesn't cover whole set of staves (eg. organ), otherwise cover all staves
             if (part_staff_count > 1) {
                 size_t bracket_span = bracket_spans_all_staves ? part_staff_count : instr_template->bracket_span[staff_idx];
-                EditStaffBrackets::undo_add_bracket(score, staff, 0, instr_template->bracket[staff_idx], bracket_span);
+                EditStaffBrackets::add_bracket_tracked(score, staff, 0, instr_template->bracket[staff_idx], bracket_span);
 
                 int barline_span = instr_template->barline_span[barline_spans_all_staves - 1 ? 0 : staff_idx];
-                staff->undo_change_property(Pid::STAFF_BARLINE_SPAN, barline_span);
+                staff->change_property(Pid::STAFF_BARLINE_SPAN, barline_span);
             }
 
             if ((prv_section.empty() || (sg.section != prv_section)) && score->parts().size() > 1) {
                 if (thk_bracket_staff && (thk_bracket_span > 1)) {
-                    EditStaffBrackets::undo_add_bracket(score, thk_bracket_staff, 0, BracketType::NORMAL, thk_bracket_span);
+                    EditStaffBrackets::add_bracket_tracked(score, thk_bracket_staff, 0, BracketType::NORMAL, thk_bracket_span);
                 }
                 if (!staff_idx) {
                     thk_bracket_staff = sg.bracket ? staff : nullptr;
@@ -416,7 +416,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
 
             if (prv_instrument == -1 || (ii.instr_index != prv_instrument) || is_multi_staff_instrument) {
                 if (thn_bracket_staff && (thn_bracket_span > 1)) {
-                    EditStaffBrackets::undo_add_bracket(score, thn_bracket_staff, 1, BracketType::SQUARE, thn_bracket_span);
+                    EditStaffBrackets::add_bracket_tracked(score, thn_bracket_staff, 1, BracketType::SQUARE, thn_bracket_span);
                 }
                 if (ii.instr_index != prv_instrument || is_multi_staff_instrument) {
                     thn_bracket_staff = nullptr;
@@ -439,7 +439,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
                 }
                 if (prv_staff) {
                     const bool new_barline_span = prv_bar_line_span && (!prv_section.empty() && (sg.section == prv_section));
-                    prv_staff->undo_change_property(Pid::STAFF_BARLINE_SPAN, new_barline_span);
+                    prv_staff->change_property(Pid::STAFF_BARLINE_SPAN, new_barline_span);
                 }
                 prv_staff = staff;
                 ++staff_idx;
@@ -453,10 +453,10 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
     }
 
     if (thk_bracket_staff && (thk_bracket_span > 1)) {
-        EditStaffBrackets::undo_add_bracket(score, thk_bracket_staff, 0, BracketType::NORMAL, thk_bracket_span);
+        EditStaffBrackets::add_bracket_tracked(score, thk_bracket_staff, 0, BracketType::NORMAL, thk_bracket_span);
     }
     if (thn_bracket_staff && (thn_bracket_span > 1) && prv_thn_bracket) {
-        EditStaffBrackets::undo_add_bracket(score, thn_bracket_staff, 1, BracketType::SQUARE, thn_bracket_span);
+        EditStaffBrackets::add_bracket_tracked(score, thn_bracket_staff, 1, BracketType::SQUARE, thn_bracket_span);
     }
 }
 

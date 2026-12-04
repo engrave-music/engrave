@@ -131,12 +131,12 @@ void Transpose::transposition_changed(Score *score, Part *part, Interval old_v, 
                     for (Chord *gc : c->grace_notes()) {
                         for (Note *n : gc->notes()) {
                             int tpc = transpose_tpc(n->tpc1(), v, true);
-                            n->undo_change_property(Pid::TPC2, tpc);
+                            n->change_property(Pid::TPC2, tpc);
                         }
                     }
                     for (Note *n : c->notes()) {
                         int tpc = transpose_tpc(n->tpc1(), v, true);
-                        n->undo_change_property(Pid::TPC2, tpc);
+                        n->change_property(Pid::TPC2, tpc);
                     }
                 }
                 // find chord symbols
@@ -147,7 +147,7 @@ void Transpose::transposition_changed(Score *score, Part *part, Interval old_v, 
                     Harmony *h = to_harmony(element);
                     for (EngravingObject *score_element : h->link_list()) {
                         if (!score_element->style().style_b(Sid::CONCERT_PITCH)) {
-                            undo_transpose_harmony(to_harmony(score_element), diff_v, false);
+                            transpose_harmony(to_harmony(score_element), diff_v, false);
                         }
                     }
                 }
@@ -185,15 +185,15 @@ namespace {
 static void apply_transpose_harmony(Harmony *harmony, Interval interval, bool use_double_sharps_flats) {
     note_change(harmony);
 
-    Transpose::do_undo_transpose_harmony(harmony, interval, use_double_sharps_flats);
+    Transpose::do_transpose_harmony(harmony, interval, use_double_sharps_flats);
 }
 } // namespace
 
-void Transpose::undo_transpose_harmony(Harmony *harmony, Interval interval, bool double_sharp_flat) {
+void Transpose::transpose_harmony(Harmony *harmony, Interval interval, bool double_sharp_flat) {
     apply_transpose_harmony(harmony, interval, double_sharp_flat);
 }
 
-void Transpose::do_undo_transpose_harmony(Harmony *harmony, Interval interval, bool use_double_sharps_flats) {
+void Transpose::do_transpose_harmony(Harmony *harmony, Interval interval, bool use_double_sharps_flats) {
     harmony->realized_harmony().set_dirty(true); // harmony should be re-realized after transposition
 
     for (HarmonyInfo *info : harmony->chords()) {

@@ -139,7 +139,7 @@ PropertyValue Bracket::property_default_impl(Pid id) const {
 //   undoChangeProperty
 //---------------------------------------------------------
 
-void Bracket::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void Bracket::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::COLOR) {
         set_color(v.value<Color>());
     }
@@ -147,7 +147,7 @@ void Bracket::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags
     // brackets do not survive layout() and therefore cannot be on
     // the undo stack; delegate to BracketItem:
     BracketItem *bi = bracket_item();
-    bi->undo_change_property(id, v, ps);
+    bi->change_property(id, v, ps);
 }
 
 Fraction Bracket::tick() const {

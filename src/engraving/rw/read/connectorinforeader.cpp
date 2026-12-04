@@ -202,7 +202,7 @@ void ConnectorInfoReader::read_add_connector(ChordRest *item, ConnectorInfoReade
                 spanner->set_tick(start_tick);
                 spanner->set_start_element(item);
                 if (paste_mode) {
-                    item->score()->undo_add_element(spanner);
+                    item->score()->add_element_linked(spanner);
                     for (EngravingObject *linked_spanner : spanner->link_list()) {
                         if (linked_spanner == spanner) {
                             continue;
@@ -347,7 +347,7 @@ void ConnectorInfoReader::read_add_connector(Note *item, ConnectorInfoReader *in
                 // do not get cloned with the note when pasting to
                 // linked staves. So add this spanner explicitly.
                 if (paste_mode) {
-                    item->score()->undo_add_element(sp);
+                    item->score()->add_element_linked(sp);
                 }
             }
         }
@@ -393,7 +393,7 @@ void ConnectorInfoReader::read_add_connector(Score *item, ConnectorInfoReader *i
                 sp->set_tick(l.frac());
             } else if (info->is_end()) {
                 sp->set_tick2(l.frac());
-                item->undo_add_element(sp);
+                item->add_element_linked(sp);
                 if (sp->is_ottava()) {
                     sp->staff()->update_ottava();
                 }

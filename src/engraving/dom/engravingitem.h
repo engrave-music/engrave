@@ -513,7 +513,7 @@ public:
     virtual Color color() const;
     virtual Color cur_color() const;
 
-    void undo_add_element(EngravingItem *element, bool add_to_linked_staves = true);
+    void add_element_linked(EngravingItem *element, bool add_to_linked_staves = true);
 
     void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
     virtual bool collect_for_drawing() const;
@@ -561,8 +561,8 @@ public:
 
     PropertyValue get_property_impl(Pid) const;
     bool set_property_impl(Pid, const PropertyValue &);
-    void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
-    using EngravingObject::undo_change_property;
+    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
+    using EngravingObject::change_property;
     PropertyValue property_default_impl(Pid) const;
 
     bool custom(Pid) const;

@@ -33,6 +33,6 @@ struct Staff;
 void apply_change_key_sig(KeySig *k, KeySigEvent new_key_sig, bool sc, bool add_evt_to_staff = true);
 
 struct EditKeySig {
-    static void undo_change_key_sig(Score *score, Staff *ostaff, const Fraction &tick, KeySigEvent key);
+    static void change_key_sig(Score *score, Staff *ostaff, const Fraction &tick, KeySigEvent key);
 };
 } // namespace mu::engraving

@@ -2129,7 +2129,7 @@ static void cleanup_unterminated_tie(Tie *tie, const Score *score, bool fix_for_
 
     // Add Laissez Vibrer instead
     LaissezVib *lv_tie = Factory::create_laissez_vib(unterminated_tie_note);
-    unterminated_tie_note->score()->undo_add_element(lv_tie);
+    unterminated_tie_note->score()->add_element_linked(lv_tie);
 }
 
 //---------------------------------------------------------
@@ -2330,7 +2330,7 @@ void MusicXmlParserPass2::score_partwise() {
     add_error(check_at_end_element(e_, "score-partwise"));
 
     for (const auto &[_, sys_el] : sys_elements_) {
-        score_->undo_add_element(sys_el);
+        score_->add_element_linked(sys_el);
 
         // Remove potential duplicated text for text and text lines
         const bool el_is_text = (sys_el->is_text_base() || sys_el->is_text_line_base()) && !sys_el->is_marker() && !sys_el->is_jump();
@@ -6142,7 +6142,7 @@ void MusicXmlParserPass2::barline(const loia::String &part_id, Measure *measure,
             }
             measure->set_repeat_count(count);
             bool repeat_bar_tips = !e_.attribute("winged").empty() && e_.attribute("winged") != "none";
-            score_->undo_change_style_val(Sid::REPEAT_BAR_TIPS, repeat_bar_tips);
+            score_->change_style_val(Sid::REPEAT_BAR_TIPS, repeat_bar_tips);
             e_.skip_current_element();
         } else {
             skip_log_curr_elem();
@@ -8555,7 +8555,7 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
 
                 // Slur starts & ends on same chord - add lv instead
                 LaissezVib *lv_tie = Factory::create_laissez_vib(note);
-                note->score()->undo_add_element(lv_tie);
+                note->score()->add_element_linked(lv_tie);
                 return;
             }
             const Fraction tick2 = new_slur->end_element()->tick();
@@ -8611,7 +8611,7 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
 
                 // Slur starts & ends on same chord - add lv instead
                 LaissezVib *lv_tie = Factory::create_laissez_vib(note);
-                note->score()->undo_add_element(lv_tie);
+                note->score()->add_element_linked(lv_tie);
                 return;
             }
 
@@ -9344,7 +9344,7 @@ static void add_tie(const Notation &notation, Note *note, const track_idx_t trac
             lv_tie->set_style_type(SlurStyleType::SOLID);
         }
 
-        note->score()->undo_add_element(lv_tie);
+        note->score()->add_element_linked(lv_tie);
     } else {
         logger->log_error(muse::text_ops::arg("unknown tied type %1", type), xmlreader);
     }

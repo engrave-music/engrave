@@ -86,7 +86,7 @@ public:
     PropertyValue property_default_impl(Pid id) const;
     EngravingObject *property_delegate_impl(Pid) const;
     void reset() override;
-    void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
+    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     void move(const PointF &s) override;
 
     void set_slur_offset(Grip i, const PointF &val) { ups_[int(i)].off = val; }

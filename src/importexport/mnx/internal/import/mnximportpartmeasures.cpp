@@ -405,7 +405,7 @@ void MnxImporter::create_ties(const loia::Vec<model::Tie> &ties, engraving::Note
         const int jump_point_idx = static_cast<int>(jump_points->size());
         TieJumpPoint *jump_point = new TieJumpPoint(target_note, true, jump_point_idx, false);
         jump_points->add(jump_point);
-        jump_points->undo_add_tie_to_score(jump_point);
+        jump_points->add_tie_to_score(jump_point);
         if (Tie *end_tie = jump_point->end_tie()) {
             set_and_style_property(end_tie, Pid::SLUR_DIRECTION, tie_dir);
         }

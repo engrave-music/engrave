@@ -104,8 +104,8 @@ public:
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid property_id) const;
-    void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
-    using EngravingObject::undo_change_property;
+    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
+    using EngravingObject::change_property;
     EngravingObject *property_delegate_impl(Pid) const;
 
     void set_play_count(int play_count) { play_count_ = play_count; }

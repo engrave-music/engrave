@@ -321,14 +321,14 @@ public:
     void set_repeat_count(int val) { repeat_count_ = val; }
 
     Segment *find_segment_r(SegmentType st, const Fraction &) const;
-    Segment *undo_get_segment_r(SegmentType st, const Fraction &f);
+    Segment *ensure_segment_r(SegmentType st, const Fraction &f);
     Segment *get_segment_r(SegmentType st, const Fraction &f);
     Segment *find_first_r(SegmentType st, const Fraction &rtick) const;
 
     // segment routines with absolute tick values
     Segment *find_segment(SegmentType st, const Fraction &f) const { return find_segment_r(st, f - tick()); }
 
-    Segment *undo_get_segment(SegmentType st, const Fraction &f) { return undo_get_segment_r(st, f - tick()); }
+    Segment *ensure_segment(SegmentType st, const Fraction &f) { return ensure_segment_r(st, f - tick()); }
 
     Segment *get_segment(SegmentType st, const Fraction &f) { return get_segment_r(st, f - tick()); }
 
@@ -378,8 +378,8 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
 
-    void undo_change_property(Pid id, const PropertyValue &new_value);
-    void undo_change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps) override;
+    void change_property(Pid id, const PropertyValue &new_value);
+    void change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps) override;
 
     bool has_mm_rest() const { return mm_rest() != nullptr; }
 

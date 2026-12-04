@@ -192,8 +192,8 @@ void StringData::fret_chords(Chord *chord) const {
     for (const auto &p : sorted_notes) {
         Note *note = p.second;
         if (note->string() >= strings) {
-            note->undo_change_property(Pid::STRING, ::mu::engraving::invalid_string_index);
-            note->undo_change_property(Pid::FRET, ::mu::engraving::invalid_fret_index);
+            note->change_property(Pid::STRING, ::mu::engraving::invalid_string_index);
+            note->change_property(Pid::FRET, ::mu::engraving::invalid_fret_index);
         }
     }
 
@@ -249,10 +249,10 @@ void StringData::fret_chords(Chord *chord) const {
                 note->set_fret_conflict(true);
                 // store fretting change without affecting chord context
                 if (n_fret != n_new_fret) {
-                    note->undo_change_property(Pid::FRET, n_new_fret);
+                    note->change_property(Pid::FRET, n_new_fret);
                 }
                 if (n_string != n_new_string) {
-                    note->undo_change_property(Pid::STRING, n_new_string);
+                    note->change_property(Pid::STRING, n_new_string);
                 }
                 continue;
             }
@@ -284,10 +284,10 @@ void StringData::fret_chords(Chord *chord) const {
 
         // if fretting did change, store as a fret change
         if (n_fret != n_new_fret) {
-            note->undo_change_property(Pid::FRET, n_new_fret);
+            note->change_property(Pid::FRET, n_new_fret);
         }
         if (n_string != n_new_string) {
-            note->undo_change_property(Pid::STRING, n_new_string);
+            note->change_property(Pid::STRING, n_new_string);
         }
     }
 

@@ -406,7 +406,7 @@ void MeasureBase::sync_break_flags(bool section_changed) {
     if (next()) next()->trigger_layout();
 }
 
-void MeasureBase::undo_set_break(bool v, LayoutBreakType type) {
+void MeasureBase::change_break(bool v, LayoutBreakType type) {
     MeasureBase *mb = (is_measure() && to_measure(this)->is_mm_rest()) ? to_measure(this)->mm_rest_last() : this;
     loia::Vec<EngravingItem *> remove;
     bool present = false;
@@ -425,15 +425,15 @@ void MeasureBase::undo_set_break(bool v, LayoutBreakType type) {
                 if (lb->is_section_break() && lb->is_property_linked_to_master(Pid::LAYOUT_BREAK)) linked_sections.push_back(lb);
             }
             // Removal disconnects links, so collect the eligible copies first.
-            for (auto *lb : linked_sections) lb->score()->undo_remove_element(lb, false);
+            for (auto *lb : linked_sections) lb->score()->remove_element_linked(lb, false);
         }
-        score()->undo_remove_element(item, false);
+        score()->remove_element_linked(item, false);
     }
     if (v && !present) {
         auto *lb = Factory::create_layout_break(mb);
         lb->set_layout_break_type(type);
         lb->set_track(0);
-        score()->undo_add_element(lb);
+        score()->add_element_linked(lb);
     }
 }
 
@@ -453,7 +453,7 @@ void MeasureBase::cleanup_layout_breaks(bool undo) {
     }
     for (EngravingItem *e : to_delete) {
         if (undo) {
-            score()->undo_remove_element(e, false);
+            score()->remove_element_linked(e, false);
         } else {
             remove(e);
             delete e;

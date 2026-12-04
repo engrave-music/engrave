@@ -237,14 +237,14 @@ BeatsPerSecond TempoText::tempo() const {
 //   undoChangeProperty
 //---------------------------------------------------------
 
-void TempoText::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void TempoText::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::TEMPO_FOLLOW_TEXT) {
-        EngravingObject::undo_change_property(id, v, ps);
+        EngravingObject::change_property(id, v, ps);
         if (follow_text_) {
             update_tempo();
         }
     } else {
-        EngravingObject::undo_change_property(id, v, ps);
+        EngravingObject::change_property(id, v, ps);
     }
 }
 
@@ -278,7 +278,7 @@ void TempoText::update_tempo() {
             if (const auto number = tempo_number(right); !number.empty()) {
                 const BeatsPerSecond tempo(muse::text_ops::to_double(number) * left.factor);
                 if (is_relative_ || tempo != tempo_) {
-                    undo_change_property(Pid::TEMPO, PropertyValue(tempo), property_flags(Pid::TEMPO));
+                    change_property(Pid::TEMPO, PropertyValue(tempo), property_flags(Pid::TEMPO));
                     relative_ = 1.0;
                     is_relative_ = false;
                 }

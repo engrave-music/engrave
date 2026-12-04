@@ -49,11 +49,11 @@ static void reset_element_position(EngravingItem *e) {
         return;
     }
 
-    e->undo_reset_property(Pid::AUTOPLACE);
-    e->undo_reset_property(Pid::OFFSET);
-    e->undo_reset_property(Pid::LEADING_SPACE);
+    e->reset_property_linked(Pid::AUTOPLACE);
+    e->reset_property_linked(Pid::OFFSET);
+    e->reset_property_linked(Pid::LEADING_SPACE);
     if (e->is_spanner()) {
-        e->undo_reset_property(Pid::OFFSET2);
+        e->reset_property_linked(Pid::OFFSET2);
     }
     // Generic parentheses are owned source children outside handle membership.
     for (auto *child : {e->left_paren(), e->right_paren()}) {
@@ -61,7 +61,7 @@ static void reset_element_position(EngravingItem *e) {
         for (const auto pid : {Pid::AUTOPLACE, Pid::OFFSET}) {
             if (child->get_property(pid) == child->property_default(pid) && child->property_flags(pid) != PropertyFlags::UNSTYLED) continue;
             e->notify_property_change(pid);
-            child->undo_reset_property(pid);
+            child->reset_property_linked(pid);
         }
     }
 }

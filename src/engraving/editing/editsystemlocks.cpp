@@ -52,29 +52,29 @@ static void apply_remove_system_lock(const RangeLock *lock) {
     score->remove_system_lock(lock);
 }
 
-void EditSystemLocks::undo_add_system_lock(const RangeLock *lock) {
+void EditSystemLocks::add_system_lock(const RangeLock *lock) {
     update_layout_breaks_on_add_system_lock(lock);
     apply_add_system_lock(lock);
 }
 
-void EditSystemLocks::undo_remove_system_lock(const RangeLock *lock) { apply_remove_system_lock(lock); }
+void EditSystemLocks::remove_system_lock(const RangeLock *lock) { apply_remove_system_lock(lock); }
 
 void EditSystemLocks::update_layout_breaks_on_add_system_lock(const RangeLock *lock) {
     bool move_section_break = false;
     bool move_page_break = false;
     MeasureBase *page_lock_start_mb_value = nullptr;
     for (MeasureBase *mb = lock->start_mb(); mb && mb->is_before_or_equal(lock->end_mb()); mb = mb->next_mm()) {
-        mb->undo_set_break(false, LayoutBreakType::LINE);
+        mb->change_break(false, LayoutBreakType::LINE);
         if (mb != lock->end_mb()) {
             // Move existing page breaks and section breaks to the end of the new range
             move_section_break |= mb->section_break();
             move_page_break |= mb->page_break();
-            mb->undo_set_break(false, LayoutBreakType::SECTION);
-            mb->undo_set_break(false, LayoutBreakType::PAGE);
+            mb->change_break(false, LayoutBreakType::SECTION);
+            mb->change_break(false, LayoutBreakType::PAGE);
         } else {
             // End of system lock
             // System lock and no-break would conflict
-            mb->undo_set_break(false, LayoutBreakType::NOBREAK);
+            mb->change_break(false, LayoutBreakType::NOBREAK);
         }
 
         if (mb != lock->start_mb() && mb->is_start_of_page_lock()) {
@@ -85,9 +85,9 @@ void EditSystemLocks::update_layout_breaks_on_add_system_lock(const RangeLock *l
             MeasureBase *page_lock_end_mb = page_lock->end_mb();
 
             if (page_lock_end_mb->is_after(lock->end_mb()) && lock->end_mb()->next()) {
-                EditPageLocks::undo_remove_page_lock(page_lock);
+                EditPageLocks::remove_page_lock(page_lock);
                 RangeLock *new_page_lock = new RangeLock(lock->end_mb()->next(), page_lock_end_mb);
-                EditPageLocks::undo_add_page_lock(new_page_lock);
+                EditPageLocks::add_page_lock(new_page_lock);
             }
         }
 
@@ -97,19 +97,19 @@ void EditSystemLocks::update_layout_breaks_on_add_system_lock(const RangeLock *l
             if (!page_lock_start_mb_value) {
                 page_lock_start_mb_value = page_lock->start_mb();
             }
-            EditPageLocks::undo_remove_page_lock(page_lock);
+            EditPageLocks::remove_page_lock(page_lock);
         }
     }
 
     if (page_lock_start_mb_value) {
         RangeLock *new_page_lock = new RangeLock(page_lock_start_mb_value, lock->end_mb());
-        EditPageLocks::undo_add_page_lock(new_page_lock);
+        EditPageLocks::add_page_lock(new_page_lock);
     }
     if (move_section_break) {
-        lock->end_mb()->undo_set_break(true, LayoutBreakType::SECTION);
+        lock->end_mb()->change_break(true, LayoutBreakType::SECTION);
     }
     if (move_page_break) {
-        lock->end_mb()->undo_set_break(true, LayoutBreakType::PAGE);
+        lock->end_mb()->change_break(true, LayoutBreakType::PAGE);
     }
 }
 
@@ -121,17 +121,17 @@ void EditSystemLocks::remove_system_locks_on_remove_measures(Score *score, const
         bool lock_start_is_in_range = lock_start->is_after_or_equal(m1) && lock_start->is_before_or_equal(m2);
         bool lock_end_is_in_range = lock_end->is_after_or_equal(m1) && lock_end->is_before_or_equal(m2);
         if (lock_start_is_in_range || lock_end_is_in_range) {
-            undo_remove_system_lock(lock);
+            remove_system_lock(lock);
         }
         if (lock_start_is_in_range && !lock_end_is_in_range) {
             MeasureBase *new_lock_start = m2->next_measure();
             if (new_lock_start) {
-                undo_add_system_lock(new RangeLock(new_lock_start, lock_end));
+                add_system_lock(new RangeLock(new_lock_start, lock_end));
             }
         } else if (!lock_start_is_in_range && lock_end_is_in_range) {
             MeasureBase *new_lock_end = m1->prev_measure();
             if (new_lock_end) {
-                undo_add_system_lock(new RangeLock(lock_start, new_lock_end));
+                add_system_lock(new RangeLock(lock_start, new_lock_end));
             }
         }
     }
@@ -142,7 +142,7 @@ void EditSystemLocks::remove_system_locks_containing_mm_rests(Score *score) {
     for (const RangeLock *lock : all_locks) {
         for (MeasureBase *mb = lock->start_mb(); mb; mb = mb->next()) {
             if (mb->is_measure() && to_measure(mb)->mm_rest()) {
-                undo_remove_system_lock(lock);
+                remove_system_lock(lock);
                 break;
             }
             if (mb->is_after(lock->end_mb())) {
@@ -157,7 +157,7 @@ void EditSystemLocks::update_system_locks_on_create_mm_rests(Score *score, Measu
 
     for (const RangeLock *lock : score->system_locks()->locks_contained_in_range(first, last)) {
         // These locks are inside the range of the mmRest so remove them
-        undo_remove_system_lock(lock);
+        remove_system_lock(lock);
     }
 
     const RangeLock *lock_on_first = score->system_locks()->lock_containing(first);
@@ -178,8 +178,8 @@ void EditSystemLocks::update_system_locks_on_create_mm_rests(Score *score, Measu
         }
 
         if (start_mb != lock_on_first->start_mb() || end_mb != lock_on_first->end_mb()) {
-            undo_remove_system_lock(lock_on_first);
-            undo_add_system_lock(new RangeLock(start_mb, end_mb));
+            remove_system_lock(lock_on_first);
+            add_system_lock(new RangeLock(start_mb, end_mb));
         }
     }
 
@@ -191,7 +191,7 @@ void EditSystemLocks::update_system_locks_on_create_mm_rests(Score *score, Measu
     MeasureBase *end_mb = lock_on_last->end_mb();
     assert(start_mb->is_after(first) && end_mb->is_after(last));
 
-    undo_remove_system_lock(lock_on_last);
+    remove_system_lock(lock_on_last);
     start_mb = last->next_mm();
-    undo_add_system_lock(new RangeLock(start_mb, end_mb));
+    add_system_lock(new RangeLock(start_mb, end_mb));
 }

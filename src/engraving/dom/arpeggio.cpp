@@ -85,14 +85,14 @@ void Arpeggio::find_and_attach_to_chords() {
     for (track_idx_t track = strack; track <= etrack; track++) {
         EngravingItem *e = chord_value->segment()->element(track);
         if (e && e->is_chord()) {
-            to_chord(e)->undo_change_span_arpeggio(this);
+            to_chord(e)->change_span_arpeggio(this);
             last_track = track;
         }
     }
 
     if (last_track != etrack) {
         track_idx_t new_span = last_track - strack + 1;
-        undo_change_property(Pid::ARPEGGIO_SPAN, new_span);
+        change_property(Pid::ARPEGGIO_SPAN, new_span);
     }
 }
 
@@ -104,7 +104,7 @@ void Arpeggio::detach_from_chords(track_idx_t strack, track_idx_t etrack) {
     for (track_idx_t track = strack; track <= etrack; track++) {
         EngravingItem *e = chord_value->segment()->element(track);
         if (e && e->is_chord() && to_chord(e)->span_arpeggio() == this) {
-            to_chord(e)->undo_change_span_arpeggio(nullptr);
+            to_chord(e)->change_span_arpeggio(nullptr);
         }
     }
 }
@@ -122,8 +122,8 @@ void Arpeggio::rebase_start_anchor(AnchorRebaseDirection direction) {
                 if (e && e->is_chord()) {
                     track_idx_t new_span = span_ + track() - cur_track;
                     if (new_span != 0) {
-                        undo_change_property(Pid::ARPEGGIO_SPAN, new_span);
-                        score()->undo_change_parent(this, e, e->staff_idx());
+                        change_property(Pid::ARPEGGIO_SPAN, new_span);
+                        score()->change_parent(this, e, e->staff_idx());
                         break;
                     }
                 }
@@ -136,9 +136,9 @@ void Arpeggio::rebase_start_anchor(AnchorRebaseDirection direction) {
             if (e && e->is_chord()) {
                 track_idx_t new_span = span_ + track() - cur_track;
                 if (new_span != 0) {
-                    chord()->undo_change_span_arpeggio(nullptr);
-                    undo_change_property(Pid::ARPEGGIO_SPAN, new_span);
-                    score()->undo_change_parent(this, e, e->staff_idx());
+                    chord()->change_span_arpeggio(nullptr);
+                    change_property(Pid::ARPEGGIO_SPAN, new_span);
+                    score()->change_parent(this, e, e->staff_idx());
                     break;
                 }
             }
@@ -156,9 +156,9 @@ void Arpeggio::rebase_end_anchor(AnchorRebaseDirection direction) {
                 if (new_span != 0) {
                     EngravingItem *old_end_chord = chord()->segment()->element(end_track());
                     if (old_end_chord && old_end_chord->is_chord()) {
-                        to_chord(old_end_chord)->undo_change_span_arpeggio(nullptr);
+                        to_chord(old_end_chord)->change_span_arpeggio(nullptr);
                     }
-                    undo_change_property(Pid::ARPEGGIO_SPAN, new_span);
+                    change_property(Pid::ARPEGGIO_SPAN, new_span);
                 }
                 break;
             }
@@ -174,8 +174,8 @@ void Arpeggio::rebase_end_anchor(AnchorRebaseDirection direction) {
                 EngravingItem *e = chord()->segment()->element(cur_track);
                 if (e && e->is_chord()) {
                     track_idx_t new_span = cur_track - track() + 1;
-                    to_chord(e)->undo_change_span_arpeggio(this);
-                    undo_change_property(Pid::ARPEGGIO_SPAN, new_span);
+                    to_chord(e)->change_span_arpeggio(this);
+                    change_property(Pid::ARPEGGIO_SPAN, new_span);
                     break;
                 }
             }
@@ -197,8 +197,8 @@ void Arpeggio::spatium_changed(double old_value, double new_value) {
 //---------------------------------------------------------
 
 void Arpeggio::reset() {
-    undo_change_property(Pid::ARP_USER_LEN1, 0.0);
-    undo_change_property(Pid::ARP_USER_LEN2, 0.0);
+    change_property(Pid::ARP_USER_LEN1, 0.0);
+    change_property(Pid::ARP_USER_LEN2, 0.0);
     EngravingItem::reset();
 }
 

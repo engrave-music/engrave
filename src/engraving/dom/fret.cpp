@@ -712,14 +712,14 @@ void FretDiagram::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     }
 }
 
-void FretDiagram::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void FretDiagram::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::EXCLUDE_VERTICAL_ALIGN) {
-        EngravingItem::undo_change_property(id, v, ps);
+        EngravingItem::change_property(id, v, ps);
 
         bool val = v.to_bool();
         Harmony *h = harmony();
         if (h && h->exclude_vertical_align() != val) {
-            h->undo_change_property(Pid::EXCLUDE_VERTICAL_ALIGN, val, ps);
+            h->change_property(Pid::EXCLUDE_VERTICAL_ALIGN, val, ps);
         }
         Segment *parent_seg = segment();
         if (!parent_seg) {
@@ -732,13 +732,13 @@ void FretDiagram::undo_change_property(Pid id, const PropertyValue &v, PropertyF
             }
 
             if (item->exclude_vertical_align() != val) {
-                item->undo_change_property(Pid::EXCLUDE_VERTICAL_ALIGN, val, ps);
+                item->change_property(Pid::EXCLUDE_VERTICAL_ALIGN, val, ps);
             }
         }
         return;
     }
 
-    EngravingItem::undo_change_property(id, v, ps);
+    EngravingItem::change_property(id, v, ps);
 }
 
 PropertyValue FretDiagram::get_property_impl(Pid property_id) const {

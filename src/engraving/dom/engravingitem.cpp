@@ -529,11 +529,11 @@ void EngravingItem::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
 bool EngravingItem::collect_for_drawing() const { return visible(); }
 
 void EngravingItem::reset() {
-    undo_reset_property(Pid::AUTOPLACE);
-    undo_reset_property(Pid::PLACEMENT);
-    undo_reset_property(Pid::MIN_DISTANCE);
-    undo_reset_property(Pid::OFFSET);
-    undo_reset_property(Pid::LEADING_SPACE);
+    reset_property_linked(Pid::AUTOPLACE);
+    reset_property_linked(Pid::PLACEMENT);
+    reset_property_linked(Pid::MIN_DISTANCE);
+    reset_property_linked(Pid::OFFSET);
+    reset_property_linked(Pid::LEADING_SPACE);
     EngravingObject::reset();
 }
 
@@ -1067,11 +1067,11 @@ void EngravingItem::manage_exclusion_from_parts(bool exclude) {
                 continue;
             }
             EngravingItem *linked_item = to_engraving_item(linked_object);
-            linked_item->score()->undo_remove_element(linked_item, false);
-            linked_item->undo_unlink();
+            linked_item->score()->remove_element_linked(linked_item, false);
+            linked_item->unlink_tracked();
         }
     } else {
-        score()->undo_add_element(this, /*addToLinkedStaves*/ true, /*ctrlModifier*/ false, this);
+        score()->add_element_linked(this, /*addToLinkedStaves*/ true, /*ctrlModifier*/ false, this);
     }
 }
 
@@ -1456,13 +1456,13 @@ PropertyPropagation EngravingItem::property_propagation(const EngravingItem *des
     return PropertyPropagation::NONE;
 }
 
-void EngravingItem::undo_change_property(Pid pid, const PropertyValue &val, PropertyFlags ps) {
+void EngravingItem::change_property(Pid pid, const PropertyValue &val, PropertyFlags ps) {
     if (pid == Pid::PLACEMENT && has_voice_assignment_properties()) {
         // Layout places these items from DIRECTION, and the writer stores only
         // DIRECTION for them; TRead maps a <placement> onto it the same way.
         const PropertyFlags flags = property_flags(Pid::DIRECTION);
-        undo_change_property(Pid::DIRECTION, val.value<PlacementV>() == PlacementV::ABOVE ? DirectionV::UP : DirectionV::DOWN,
-                             flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
+        change_property(Pid::DIRECTION, val.value<PlacementV>() == PlacementV::ABOVE ? DirectionV::UP : DirectionV::DOWN,
+                        flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
         return;
     }
     if (pid == Pid::AUTOPLACE && (val.to_bool() == true && !autoplace())) {
@@ -1471,7 +1471,7 @@ void EngravingItem::undo_change_property(Pid pid, const PropertyValue &val, Prop
         notify_property_change(Pid::PLACEMENT);
         notify_property_change(Pid::OFFSET);
     }
-    EngravingObject::undo_change_property(pid, val, ps);
+    EngravingObject::change_property(pid, val, ps);
 }
 
 PropertyValue EngravingItem::property_default_impl(Pid pid) const {
@@ -1597,8 +1597,8 @@ const MeasureBase *EngravingItem::find_measure_base() const {
     return e->find_measure_base();
 }
 
-void EngravingItem::undo_add_element(EngravingItem *element, bool add_to_linked_staves) {
-    score()->undo_add_element(element, add_to_linked_staves);
+void EngravingItem::add_element_linked(EngravingItem *element, bool add_to_linked_staves) {
+    score()->add_element_linked(element, add_to_linked_staves);
 }
 
 void EngravingItem::draw_symbol(SymId id, Painter *p, const PointF &o, double scale) const {
@@ -1731,10 +1731,10 @@ void EngravingItem::set_has_left_parenthesis(bool v, bool add_to_linked, bool ge
             paren->set_generated(generated);
             if (!generated) paren->assign_new_eid();
 
-            score()->undo_add_element(paren, add_to_linked);
+            score()->add_element_linked(paren, add_to_linked);
         }
     } else {
-        score()->undo_remove_element(left_parenthesis_, add_to_linked);
+        score()->remove_element_linked(left_parenthesis_, add_to_linked);
         assert(left_parenthesis_ == nullptr);
     }
 }
@@ -1759,10 +1759,10 @@ void EngravingItem::set_has_right_parenthesis(bool v, bool add_to_linked, bool g
             paren->set_generated(generated);
             if (!generated) paren->assign_new_eid();
 
-            score()->undo_add_element(paren, add_to_linked);
+            score()->add_element_linked(paren, add_to_linked);
         }
     } else {
-        score()->undo_remove_element(right_parenthesis_, add_to_linked);
+        score()->remove_element_linked(right_parenthesis_, add_to_linked);
         assert(right_parenthesis_ == nullptr);
     }
 }

@@ -59,7 +59,7 @@ bool PlayCountText::set_property_impl(Pid id, const PropertyValue &v) {
                 loia::String text = muse::text_ops::arg(
                     TConv::translated_user_name(style().style_v(Sid::REPEAT_PLAY_COUNT_PRESET).value<RepeatPlayCountPreset>()),
                     repeat_count);
-                undo_change_property(Pid::PLAY_COUNT_TEXT, text);
+                change_property(Pid::PLAY_COUNT_TEXT, text);
             }
             break;
         case Pid::PLAY_COUNT_TEXT: play_count_custom_text_ = v.value<loia::String>(); break;

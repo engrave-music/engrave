@@ -485,13 +485,13 @@ TEST(EngravingArticulationPrecedenceTests, ArpeggioOverOrnamentAndTremolo) {
             t->set_tremolo_type(TremoloType::R16);
             t->set_track(chord->track());
             t->set_ownership_parent(chord);
-            score->undo_add_element(t);
+            score->add_element_linked(t);
         } else {
             Ornament *trill = Factory::create_ornament(chord);
             trill->set_sym_id(SymId::ORNAMENT_TRILL);
             trill->set_track(chord->track());
             trill->set_ownership_parent(chord);
-            score->undo_add_element(trill);
+            score->add_element_linked(trill);
         }
         score->mutation_session()->end();
         const ArticulationType other = tremolo ? ArticulationType::TREMOLO16TH : ArticulationType::TRILL;

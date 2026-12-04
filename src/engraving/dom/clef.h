@@ -133,9 +133,9 @@ public:
 
     void change_clef_to_barline_pos(ClefToBarlinePosition new_pos);
 
-    void undo_change_property(Pid id, const PropertyValue &v) { EngravingObject::undo_change_property(id, v); }
+    void change_property(Pid id, const PropertyValue &v) { EngravingObject::change_property(id, v); }
 
-    void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
+    void change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
 
     ClefToBarlinePosition clef_to_barline_position() const { return clef_to_barline_position_; }
 

@@ -37,7 +37,7 @@ struct Articulation;
 struct EditNote {
 
     static void change_accidental(Score *score, Note *note, AccidentalType accidental);
-    static void undo_change_pitch(Score *score, Note *note, int pitch, int tpc1, int tpc2);
+    static void change_pitch(Score *score, Note *note, int pitch, int tpc1, int tpc2);
 
 private:
     static void change_accidental2(Note *n, int pitch, int tpc);

@@ -120,8 +120,8 @@ public:
 
     virtual PointF line_pos(Grip grip, System **system) const;
 
-    void undo_move_start(Fraction tick_diff);
-    void undo_move_end(Fraction tick_diff);
+    void move_start(Fraction tick_diff);
+    void move_end(Fraction tick_diff);
 
     static Note *guess_final_note(Note *start_note);
 

@@ -86,7 +86,7 @@ struct EngravingSaveHiddenPartsTests : ::testing::Test {
         add_note(1, 0);
         add_note(::EngravingSaveHiddenPartsTests::num_measures, 0);
         add_note(hidden_note_measure, 1);
-        score->undo_change_style_val(Sid::CREATE_MULTI_MEASURE_RESTS, true);
+        score->change_style_val(Sid::CREATE_MULTI_MEASURE_RESTS, true);
         set_public_visibility(score->parts().back(), false);
         score->mutation_session()->end();
 

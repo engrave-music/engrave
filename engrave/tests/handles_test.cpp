@@ -228,9 +228,8 @@ TEST(Handles, H5aLinksAcrossExcerpts) {
 
         // A property set on the master propagates to the excerpt clone.
         const muse::draw::Color red(255, 0, 0);
-        commit(master, [&](MasterScore &) {
-            master_note->undo_change_property(mu::engraving::Pid::COLOR, red, mu::engraving::PropertyFlags::NOSTYLE);
-        });
+        commit(master,
+               [&](MasterScore &) { master_note->change_property(mu::engraving::Pid::COLOR, red, mu::engraving::PropertyFlags::NOSTYLE); });
         EXPECT_EQ(excerpt_note->color(), red) << "the property did not reach the linked element";
         EXPECT_TRUE(live(master, master_id)) << "a property edit lost the element's id";
 
@@ -629,7 +628,7 @@ TEST(Handles, H12Addresses) {
     Note *note = first_note(master);
     ASSERT_NE(note, nullptr);
     commit(master, [&](MasterScore &) {
-        note->undo_change_property(mu::engraving::Pid::COLOR, muse::draw::Color(0, 0, 255), mu::engraving::PropertyFlags::NOSTYLE);
+        note->change_property(mu::engraving::Pid::COLOR, muse::draw::Color(0, 0, 255), mu::engraving::PropertyFlags::NOSTYLE);
     });
     const auto second = engrave::resolve(master, *address);
     ASSERT_TRUE(second) << second.error().message.c_str();
@@ -1143,7 +1142,7 @@ TEST(Handles, RewrittenPartKeepsSlightBendIdentity) {
     bend->set_note_span(note, note);
     {
         Command command(master);
-        master.undo_add_element(bend, true);
+        master.add_element_linked(bend, true);
         command.commit();
     }
     ASSERT_FALSE(master.excerpts().empty());

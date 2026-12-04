@@ -60,7 +60,7 @@ public:
 
     void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
 
-    void undo_unlink() override;
+    void unlink_tracked() override;
 
     virtual Segment *segment() const { return (Segment *) ownership_parent(); }
 
@@ -157,7 +157,7 @@ public:
 
     void set_cross_measure_duration_type(TDuration v) { cross_measure_t_dur_ = v; }
 
-    void undo_change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps = PropertyFlags::NOSTYLE) override;
+    void change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps = PropertyFlags::NOSTYLE) override;
     void local_spatium_changed(double old_value, double new_value) override;
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

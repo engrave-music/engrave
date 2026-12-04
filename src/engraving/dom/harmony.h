@@ -338,8 +338,8 @@ public:
     void local_spatium_changed(double old_value, double new_value) override;
     void set_harmony(const loia::String &s);
 
-    void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
-    using EngravingObject::undo_change_property;
+    void change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
+    using EngravingObject::change_property;
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
     PropertyValue property_default_impl(Pid id) const;

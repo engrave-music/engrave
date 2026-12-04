@@ -45,6 +45,6 @@ MeasureRepeat *EditMeasureRepeat::add_measure_repeat(Score *score, const Fractio
     mr->set_num_measures(num_measures);
     mr->set_ticks(measure->stretched_len(score->staff(track2staff(track))));
     mr->set_track(track);
-    score->undo_add_cr(mr, measure, tick);
+    score->add_cr(mr, measure, tick);
     return mr;
 }

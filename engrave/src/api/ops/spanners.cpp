@@ -102,7 +102,7 @@ void add_at_ticks(Spanner *spanner, mu::engraving::track_idx_t track, const mu::
     spanner->set_track2(track);
     spanner->set_tick(start);
     spanner->set_tick2(end);
-    spanner->score()->undo_add_element(spanner, true);
+    spanner->score()->add_element_linked(spanner, true);
 }
 
 // The properties of an operation, checked against the catalogue's kinds.
@@ -135,7 +135,7 @@ Result<void> validate_properties(loia::StrView type, const loia::Vec<loia::Pair<
 void set_properties(EngravingItem &object, const loia::Vec<loia::Pair<Pid, PropertyValue>> &props) {
     for (const auto &[pid, value] : props) {
         const PropertyFlags flags = object.property_flags(pid);
-        object.undo_change_property(pid, value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
+        object.change_property(pid, value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
     }
 }
 
@@ -322,7 +322,7 @@ Result<Step> prepare(EditContext &context, const AddTie &op) {
         tie->set_tick(note->chord()->segment()->tick());
         tie->set_end_note(end);
         tie->set_ticks(end->chord()->segment()->tick() - note->chord()->segment()->tick());
-        score->undo_add_element(tie);
+        score->add_element_linked(tie);
         tie->add_ties_to_jump_points();
         context.created(tie);
         return {};

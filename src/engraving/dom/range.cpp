@@ -538,7 +538,7 @@ Tuplet *TrackList::write_tuplet(Tuplet *parent, Tuplet *tuplet, Measure *&measur
                 Fraction dd = std::min(rest, duration) * ratio;
                 loia::Vec<TDuration> dl = to_duration_list(dd, false);
                 for (const TDuration &k : dl) {
-                    Segment *segment = measure->undo_get_segment_r(SegmentType::CHORD_REST, measure->ticks() - rest);
+                    Segment *segment = measure->ensure_segment_r(SegmentType::CHORD_REST, measure->ticks() - rest);
                     Fraction gd = k.fraction() / ratio;
                     ChordRest *cr = to_chord_rest(e->clone());
                     if (!firstpart) {
@@ -635,7 +635,7 @@ bool TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *writt
                         return false;
                     }
                     for (const TDuration &k : dl) {
-                        segment = m->undo_get_segment_r(SegmentType::CHORD_REST, m->ticks() - remains);
+                        segment = m->ensure_segment_r(SegmentType::CHORD_REST, m->ticks() - remains);
                         ChordRest *cr = to_chord_rest(e->clone());
                         if (!firstpart) {
                             cr->remove_markings(true);
@@ -746,7 +746,7 @@ bool TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *writt
                 tie->set_end_note(nn);
                 nn->set_tie_back(tie);
             } else {
-                score->do_undo_remove_element(tie);
+                score->remove_element_tracked(tie);
             }
         }
         if (s == segment) {
@@ -975,7 +975,7 @@ void ScoreRange::backup_note_spanners(const Fraction &stick, const Fraction &eti
     }
     // The generic rewrite reconnects ties by pitch. Remove these before it
     // can attach an external endpoint to a regular chord of the same pitch.
-    for (auto *tie : ties_to_remove) tie->score()->do_undo_remove_element(tie);
+    for (auto *tie : ties_to_remove) tie->score()->remove_element_tracked(tie);
 }
 
 void ScoreRange::restore_note_spanners(Score *score, const TrackList::WrittenChordMap &written_chords) const {
@@ -1012,7 +1012,7 @@ void ScoreRange::restore_note_spanners(Score *score, const TrackList::WrittenCho
         grace->set_track(main->track());
         const size_t index = first == last ? backup.grace->grace_index() : backup.split_grace_index;
         grace->set_grace_index(std::min(index, main->grace_notes().size()));
-        staff->score()->do_undo_add_element(grace);
+        staff->score()->add_element_tracked(grace);
         restored_graces[i] = grace;
     }
 
@@ -1066,10 +1066,10 @@ void ScoreRange::restore_note_spanners(Score *score, const TrackList::WrittenCho
         tie->set_track2(end->track());
         tie->set_tick(start->tick());
         tie->set_ticks(end->tick() - start->tick());
-        start->score()->do_undo_add_element(tie);
+        start->score()->add_element_tracked(tie);
     }
 
-    // The originals went with the measures the range was read from (Score::undo_remove_measures).
+    // The originals went with the measures the range was read from (Score::remove_measures).
     for (const NoteSpannerBackup &group : note_spanners_) {
         Spanner *first_restored = nullptr;
         for (const NoteSpannerCopy &copy : group.copies) {
@@ -1087,7 +1087,7 @@ void ScoreRange::restore_note_spanners(Score *score, const TrackList::WrittenCho
             } else {
                 first_restored = nsp;
             }
-            target_score->do_undo_add_element(nsp);
+            target_score->add_element_tracked(nsp);
         }
     }
 }
@@ -1174,7 +1174,7 @@ void ScoreRange::read(Segment *first, Segment *last, bool read_spanner) {
                 continue;
             }
             start_ties_.push_back(tie->clone());
-            score->do_undo_remove_element(tie);
+            score->remove_element_tracked(tie);
         }
     }
 
@@ -1236,7 +1236,7 @@ void ScoreRange::restore_volta(Score *score, const Fraction &tick, Volta *v) con
                 v->set_ticks(volta_new_ticks);
             }
         }
-        score->undo_add_element(v);
+        score->add_element_linked(v);
     }
 }
 
@@ -1304,16 +1304,16 @@ bool ScoreRange::write(Score *score, const Fraction &tick) const {
                 s->set_tick2(end_measure_tick != start_measure_tick ? end_measure_tick : end_measure->end_tick());
             }
         }
-        score->undo_add_element(s);
+        score->add_element_linked(s);
     }
     for (const Annotation &a : annotations_) {
         Measure *tm = score->tick2measure(a.tick);
         Segment *op = to_segment(a.e->ownership_parent());
         Fraction dest_tick = a.e->is_rehearsal_mark() ? tm->tick() : a.tick; // Ensure reharsal mark can only go at measure start
-        Segment *s = tm->undo_get_segment(op->segment_type(), dest_tick);
+        Segment *s = tm->ensure_segment(op->segment_type(), dest_tick);
         if (s) {
             a.e->set_ownership_parent(s);
-            score->undo_add_element(a.e);
+            score->add_element_linked(a.e);
         }
     }
 
@@ -1325,7 +1325,7 @@ bool ScoreRange::write(Score *score, const Fraction &tick) const {
             continue;
         }
         tie->set_end_note(end_note);
-        score->do_undo_add_element(tie);
+        score->add_element_tracked(tie);
     }
 
     restore_bar_lines(score, tick);
@@ -1415,7 +1415,7 @@ bool ScoreRange::insert_bar_line(Measure *m, const BarLinesBackup &bar_line) con
     //---------------------------------------------------------
     auto add_bar_line = [&](Measure *m, BarLine *bl, SegmentType st, Fraction pos) {
         bool middle = (pos != m->tick()) && (pos != m->end_tick());
-        Segment *seg = m->undo_get_segment(st, pos);
+        Segment *seg = m->ensure_segment(st, pos);
         if (seg) {
             BarLineType blt = bl->bar_line_type();
             // get existing bar line if it does exist
@@ -1570,7 +1570,7 @@ void ScoreRange::restore_breaks(Score *score, const Fraction &tick) const {
         for (Measure *m = score->tick2measure(tick); m; m = m->next_measure()) {
             // We keep them as long as they are in the measure after the start tick
             if ((bb.s_position > m->tick()) && (bb.s_position <= m->end_tick())) {
-                m->undo_set_break(true, bb.l_break_type);
+                m->change_break(true, bb.l_break_type);
                 break;
             }
             if (m->tick() > bb.s_position) {
@@ -1605,9 +1605,9 @@ void ScoreRange::restore_repeats(Score *score, const Fraction &tick) const {
         for (Measure *m = score->tick2measure(ref_tick); m; m = m->next_measure()) {
             Fraction m_tick = m->tick();
             if (start_end_repeat.is_start_repeat && start_end_repeat.s_position == m_tick) {
-                m->undo_change_property(Pid::REPEAT_START, true);
+                m->change_property(Pid::REPEAT_START, true);
             } else if (!start_end_repeat.is_start_repeat && start_end_repeat.s_position == m->end_tick()) {
-                m->undo_change_property(Pid::REPEAT_END, true);
+                m->change_property(Pid::REPEAT_END, true);
             }
             if (m_tick > start_end_repeat.s_position) {
                 break;

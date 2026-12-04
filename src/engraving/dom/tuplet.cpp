@@ -278,8 +278,8 @@ void Tuplet::remove_duration_element(DurationElement *de) {
 }
 
 void Tuplet::reset() {
-    undo_change_property(Pid::P1, PointF());
-    undo_change_property(Pid::P2, PointF());
+    change_property(Pid::P1, PointF());
+    change_property(Pid::P2, PointF());
     EngravingItem::reset();
 }
 

@@ -287,7 +287,7 @@ void Measure::fill_gap(const Fraction &rtick_start, const Fraction &len, track_i
         rest->set_duration_type(d);
         rest->set_track(track);
         rest->set_gap(use_gap_rests);
-        score()->undo_add_cr(rest, this, cur_tick);
+        score()->add_cr(rest, this, cur_tick);
         cur_tick += rest->actual_ticks();
     }
 }

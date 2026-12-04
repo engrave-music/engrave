@@ -35,7 +35,7 @@
 
 using namespace mu::engraving;
 
-void EditStaffBrackets::undo_add_bracket(Score *score, Staff *staff, size_t level, BracketType type, size_t span) {
+void EditStaffBrackets::add_bracket_tracked(Score *score, Staff *staff, size_t level, BracketType type, size_t span) {
     staff_idx_t start_staff_idx = staff->idx();
     staff_idx_t tot_staves = score->nstaves();
 
@@ -72,14 +72,14 @@ void EditStaffBrackets::undo_add_bracket(Score *score, Staff *staff, size_t leve
                 continue;
             }
 
-            bi->undo_change_property(Pid::BRACKET_COLUMN, bi->column() + 1);
+            bi->change_property(Pid::BRACKET_COLUMN, bi->column() + 1);
         }
     }
 
     score->apply_bracket_add(staff, level, type, span);
 }
 
-void EditStaffBrackets::undo_remove_bracket(Score *score, Bracket *b) { score->apply_bracket_remove(b->staff(), b->column()); }
+void EditStaffBrackets::remove_bracket_tracked(Score *score, Bracket *b) { score->apply_bracket_remove(b->staff(), b->column()); }
 
 void EditStaffBrackets::fill_brackets(Score *score, staff_idx_t staff_idx, size_t idx) {
     // make sure index idx is valid
@@ -117,10 +117,10 @@ void EditStaffBrackets::adjust_brackets_del(Score *score, size_t sidx, size_t ei
             const bool ends_outside_deleted_range = ((staff_idx + span) >= eidx);
             if (starts_outside_deleted_range && ends_outside_deleted_range) {
                 // Shorten the bracket by the number of staves deleted
-                bi->undo_change_property(Pid::BRACKET_SPAN, int(span - (eidx - sidx)));
+                bi->change_property(Pid::BRACKET_SPAN, int(span - (eidx - sidx)));
             } else if (starts_outside_deleted_range) {
                 // Shorten the bracket by the number of staves deleted that were spanned by it
-                bi->undo_change_property(Pid::BRACKET_SPAN, int(sidx - staff_idx));
+                bi->change_property(Pid::BRACKET_SPAN, int(sidx - staff_idx));
             } else if (ends_outside_deleted_range) {
                 const size_t column = bi->column();
                 const BracketType bracket_type = bi->bracket_type();
@@ -130,7 +130,7 @@ void EditStaffBrackets::adjust_brackets_del(Score *score, size_t sidx, size_t ei
                     // Move the bracket past the end of the deleted range,
                     // and shorten it by the number of staves deleted that were spanned by it.
 
-                    EditStaffBrackets::undo_add_bracket(score, score->staves()[eidx], column, bracket_type, new_span);
+                    EditStaffBrackets::add_bracket_tracked(score, score->staves()[eidx], column, bracket_type, new_span);
                 }
             }
         }

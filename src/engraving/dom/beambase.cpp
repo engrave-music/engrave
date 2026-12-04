@@ -34,15 +34,15 @@ BeamBase::BeamBase(const BeamBase &b) : EngravingItem(b) {
     user_modified_[1] = b.user_modified_[1];
 }
 
-void BeamBase::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void BeamBase::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::BEAM_CROSS_STAFF_MOVE) {
         if (!accept_cross_staff_move(v.to_int())) {
             return;
         }
-        undo_reset_property(Pid::USER_MODIFIED);
-        undo_reset_property(Pid::BEAM_POS);
+        reset_property_linked(Pid::USER_MODIFIED);
+        reset_property_linked(Pid::BEAM_POS);
     }
-    EngravingItem::undo_change_property(id, v, ps);
+    EngravingItem::change_property(id, v, ps);
 }
 
 PropertyValue BeamBase::get_property_impl(Pid property_id) const {

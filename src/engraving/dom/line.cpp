@@ -223,25 +223,25 @@ PropertyValue SLine::property_default_impl(Pid pid) const {
     }
 }
 
-void SLine::undo_move_start(Fraction tick_diff) {
+void SLine::move_start(Fraction tick_diff) {
     Fraction new_tick = tick() + tick_diff;
     if (new_tick >= Fraction(0, 1)) {
-        undo_change_property(Pid::SPANNER_TICK, new_tick);
+        change_property(Pid::SPANNER_TICK, new_tick);
     }
     Fraction new_duration = ticks() - tick_diff;
     if (new_duration > Fraction(0, 1)) {
-        undo_change_property(Pid::SPANNER_TICKS, new_duration);
+        change_property(Pid::SPANNER_TICKS, new_duration);
     }
 }
 
-void SLine::undo_move_end(Fraction tick_diff) {
+void SLine::move_end(Fraction tick_diff) {
     Fraction new_duration = ticks() + tick_diff;
     if (new_duration > Fraction(0, 1)) {
-        undo_change_property(Pid::SPANNER_TICKS, new_duration);
+        change_property(Pid::SPANNER_TICKS, new_duration);
     } else {
         Fraction new_tick = tick() + tick_diff;
         if (new_tick >= Fraction(0, 1)) {
-            undo_change_property(Pid::SPANNER_TICK, tick() + tick_diff);
+            change_property(Pid::SPANNER_TICK, tick() + tick_diff);
         }
     }
 }

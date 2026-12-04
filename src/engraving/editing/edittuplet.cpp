@@ -167,7 +167,7 @@ void Score::cmd_create_tuplet(ChordRest *ocr, Tuplet *tuplet) {
     // undo stack has to own it, as RemoveElement does for a tuplet when the last of its elements
     // goes. The command comes first, so that an undo drops it only after the chord rests that
     // reference it are gone.
-    do_undo_add_element(tuplet);
+    add_element_tracked(tuplet);
     remove_chord_rest(ocr, false);
 
     ChordRest *cr;
@@ -193,7 +193,7 @@ void Score::cmd_create_tuplet(ChordRest *ocr, Tuplet *tuplet) {
     cr->set_duration_type(tuplet->base_len());
     cr->set_ticks(tuplet->base_len().fraction());
 
-    undo_add_cr(cr, measure, tick);
+    add_cr(cr, measure, tick);
 
     Fraction ticks = cr->actual_ticks();
 
@@ -204,7 +204,7 @@ void Score::cmd_create_tuplet(ChordRest *ocr, Tuplet *tuplet) {
         rest->set_track(track);
         rest->set_duration_type(tuplet->base_len());
         rest->set_ticks(tuplet->base_len().fraction());
-        undo_add_cr(rest, measure, tick);
+        add_cr(rest, measure, tick);
     }
 }
 

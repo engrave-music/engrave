@@ -53,7 +53,7 @@ struct OttavaSegment final : TextLineBaseSegment {
 private:
     DECLARE_CLASSOF(ElementType::OTTAVA_SEGMENT)
 
-    void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
+    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
 
 public:
     OttavaSegment(Ottava *sp);
@@ -108,7 +108,7 @@ private:
 
     void update_styled_properties();
     Sid get_property_style_impl(Pid) const;
-    void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
+    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
 
     OttavaType ottava_type_ = OttavaType::OTTAVA_8VA;
     bool numbers_only_ = false;

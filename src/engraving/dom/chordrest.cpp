@@ -104,10 +104,10 @@ ChordRest::ChordRest(ElementType type, const ChordRest &cr, bool link) : Duratio
     }
 }
 
-void ChordRest::undo_unlink() {
-    DurationElement::undo_unlink();
+void ChordRest::unlink_tracked() {
+    DurationElement::unlink_tracked();
     for (Lyrics *l : lyrics_) {
-        l->undo_unlink();
+        l->unlink_tracked();
     }
 }
 
@@ -192,7 +192,7 @@ void ChordRest::remove_delete_beam(bool /*beamed*/) {
     if (beam_) {
         Beam *b = beam_;
         beam_->remove(this);
-        if (b->empty()) score()->do_undo_remove_element(b);
+        if (b->empty()) score()->remove_element_tracked(b);
     }
     // Beam membership may be stale between edits. Stems/hooks are display
     // children and are rebuilt by layout, never by a semantic edit.
@@ -231,7 +231,7 @@ Slur *ChordRest::slur(const ChordRest *second_chord_rest) const {
     return result;
 }
 
-void ChordRest::undo_change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps) {
+void ChordRest::change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps) {
     if (id == Pid::BEAM_MODE) {
         if (is_chord() && duration_type_.hooks() == 0) {
             const StaffType *tab = staff_type();
@@ -246,7 +246,7 @@ void ChordRest::undo_change_property(Pid id, const PropertyValue &new_value, Pro
         }
     }
 
-    EngravingItem::undo_change_property(id, new_value, ps);
+    EngravingItem::change_property(id, new_value, ps);
 }
 
 void ChordRest::local_spatium_changed(double old_value, double new_value) {

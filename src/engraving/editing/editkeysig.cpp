@@ -77,7 +77,7 @@ void mu::engraving::apply_change_key_sig(KeySig *keysig, KeySigEvent ks, bool sh
 //   EditKeySig
 //---------------------------------------------------------
 
-void EditKeySig::undo_change_key_sig(Score *score, Staff *ostaff, const Fraction &tick, KeySigEvent key) {
+void EditKeySig::change_key_sig(Score *score, Staff *ostaff, const Fraction &tick, KeySigEvent key) {
     KeySig *lks = 0;
     bool needs_update = false;
 
@@ -92,7 +92,7 @@ void EditKeySig::undo_change_key_sig(Score *score, Staff *ostaff, const Fraction
             LOGW("measure for tick %d not found!", tick.ticks());
             continue;
         }
-        Segment *s = measure->undo_get_segment(SegmentType::KEY_SIG, tick);
+        Segment *s = measure->ensure_segment(SegmentType::KEY_SIG, tick);
 
         staff_idx_t staff_idx = staff->idx();
         track_idx_t track = staff_idx * ::mu::engraving::voices;
@@ -111,13 +111,13 @@ void EditKeySig::undo_change_key_sig(Score *score, Staff *ostaff, const Fraction
 
         staff_score->update_instrument_change_transpositions(key, staff, tick);
         if (ks) {
-            ks->undo_change_property(Pid::GENERATED, false);
+            ks->change_property(Pid::GENERATED, false);
             apply_change_key_sig(ks, nkey, ks->show_courtesy());
         } else {
             KeySig *nks = Factory::create_key_sig(s);
             nks->set_track(track);
             nks->set_key_sig_event(nkey);
-            staff_score->do_undo_add_element(nks);
+            staff_score->add_element_tracked(nks);
             if (lks) {
                 mutate_link_objects(lks, nks);
             } else {

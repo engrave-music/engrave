@@ -204,7 +204,7 @@ public:
 
     EngravingItem *linked_clone() override { return new Chord(*this, true); }
 
-    void undo_unlink() override;
+    void unlink_tracked() override;
 
     void set_score(Score *s) override;
     double intrinsic_mag() const override;
@@ -269,7 +269,7 @@ public:
 
     void set_span_arpeggio(Arpeggio *a) { span_arpeggio_ = a; }
 
-    void undo_change_span_arpeggio(Arpeggio *a);
+    void change_span_arpeggio(Arpeggio *a);
 
     TremoloType tremolo_type() const;
     TremoloTwoChord *tremolo_two_chord() const;
@@ -405,8 +405,8 @@ public:
 
     Note *first_grace_or_note();
 
-    void undo_change_property(Pid id, const PropertyValue &new_value);
-    void undo_change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps) override;
+    void change_property(Pid id, const PropertyValue &new_value);
+    void change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps) override;
 
     void style_changed() override;
 

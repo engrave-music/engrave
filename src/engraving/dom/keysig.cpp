@@ -224,15 +224,15 @@ bool KeySig::set_property_impl(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-void KeySig::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void KeySig::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (EngravingObject *e = property_delegate(id)) {
         /* If this is a courtesy, we must change the property of the _real_ key signature,
          * and we want to avoid EngravingObject::undoChangeProperty unsetting GENERATED
          * unless something really has changed about the courtesy itself: */
-        e->undo_change_property(id, v, ps);
+        e->change_property(id, v, ps);
         return;
     }
-    EngravingItem::undo_change_property(id, v, ps);
+    EngravingItem::change_property(id, v, ps);
 }
 
 PropertyValue KeySig::property_default_impl(Pid id) const {

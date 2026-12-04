@@ -180,8 +180,8 @@ void Box::manage_exclusion_from_parts(bool exclude) {
                 continue;
             }
             EngravingItem *linked_item = to_engraving_item(linked_object);
-            linked_item->score()->undo_remove_element(linked_item, false);
-            linked_item->undo_unlink();
+            linked_item->score()->remove_element_linked(linked_item, false);
+            linked_item->unlink_tracked();
         }
 
         // manage Layout Breaks - there are no linked boxes, so add linked Line Breaks to previous measure
@@ -195,7 +195,7 @@ void Box::manage_exclusion_from_parts(bool exclude) {
                         EngravingItem *new_section_break = section_break->linked_clone();
                         new_section_break->set_score(score);
                         new_section_break->set_ownership_parent(local_prev_measure);
-                        score->do_undo_add_element(new_section_break);
+                        score->add_element_tracked(new_section_break);
                     }
                 }
             }

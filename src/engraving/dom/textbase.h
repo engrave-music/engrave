@@ -259,7 +259,7 @@ public:
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
     PropertyValue property_default_impl(Pid id) const;
-    void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
+    void change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
     Sid get_property_style_impl(Pid) const;
     void style_changed() override;
 
@@ -299,7 +299,7 @@ public:
 
     bool has_custom_formatting() const;
 
-    using EngravingObject::undo_change_property;
+    using EngravingObject::change_property;
 
     FrameType frame_type() const { return frame_type_; }
 

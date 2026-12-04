@@ -124,7 +124,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             }
 
             text_box = Factory::create_text(frame, type);
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         case TextStyleType::FRAME: {
@@ -132,7 +132,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
                 break;
             }
             text_box = Factory::create_text(destination_element, type);
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         case TextStyleType::REHEARSAL_MARK: {
@@ -144,7 +144,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             text_box->set_track(chord_rest->track());
             RehearsalMark *r = to_rehearsal_mark(text_box);
             text_box->set_xml_text(EditRehearsalMark::create_rehearsal_mark_text(this, r));
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         case TextStyleType::STAFF: {
@@ -154,7 +154,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             }
             text_box = Factory::create_staff_text(annotation_segment(chord_rest), TextStyleType::STAFF);
             text_box->set_track(chord_rest->track());
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         case TextStyleType::SYSTEM: {
@@ -164,7 +164,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             }
             text_box = Factory::create_system_text(annotation_segment(chord_rest), TextStyleType::SYSTEM);
             text_box->set_track(chord_rest->track());
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         case TextStyleType::DYNAMICS: {
@@ -174,7 +174,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             }
             text_box = Factory::create_dynamic(annotation_segment(chord_rest));
             text_box->set_track(chord_rest->track());
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         case TextStyleType::EXPRESSION: {
@@ -184,7 +184,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             }
             text_box = Factory::create_expression(annotation_segment(chord_rest));
             text_box->set_track(chord_rest->track());
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         case TextStyleType::INSTRUMENT_CHANGE: {
@@ -194,7 +194,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             }
             text_box = Factory::create_instrument_change(annotation_segment(chord_rest));
             text_box->set_track(chord_rest->track());
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         case TextStyleType::STICKING: {
@@ -204,7 +204,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             }
             text_box = Factory::create_sticking(annotation_segment(chord_rest));
             text_box->set_track(chord_rest->track());
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         case TextStyleType::FINGERING:
@@ -224,7 +224,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
 
             text_box = Factory::create_fingering(to_note(destination_element), type);
             text_box->set_track(destination_element->track());
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         case TextStyleType::HARMONY_A:
@@ -258,7 +258,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             harmony->set_harmony_type(harmony_types.at(type));
 
             text_box = harmony;
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         case TextStyleType::LYRICS_ODD: {
@@ -297,7 +297,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             lyrics->set_property(Pid::VERSE, no);
 
             text_box = lyrics;
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         case TextStyleType::TEMPO: {
@@ -358,7 +358,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             tempo_text->update_tempo();
 
             text_box = tempo_text;
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         case TextStyleType::HARP_PEDAL_DIAGRAM:
@@ -369,7 +369,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             }
             text_box = Factory::create_harp_pedal_diagram(annotation_segment(chord_rest));
             text_box->set_track(chord_rest->track());
-            undo_add_element(text_box);
+            add_element_linked(text_box);
             break;
         }
         default: break;
@@ -431,7 +431,7 @@ void Score::delete_item(EngravingItem *el) {
             const TrackRange track_range = el->part()->track_range();
             bool ic = next_cr_seg &&
                       next_cr_seg->find_annotation(ElementType::INSTRUMENT_CHANGE, track_range.start_track, track_range.end_track - 1);
-            undo_remove_element(k);
+            remove_element_linked(k);
             if (ic) {
                 KeySigEvent ke = k->key_sig_event();
                 ke.set_for_instrument_change(true);
@@ -444,7 +444,7 @@ void Score::delete_item(EngravingItem *el) {
                 }
                 ke.set_concert_key(c_key);
                 ke.set_key(t_key);
-                EditKeySig::undo_change_key_sig(this, k->staff(), k->tick(), ke);
+                EditKeySig::change_key_sig(this, k->staff(), k->tick(), ke);
             }
             for (size_t i = 0; i < k->part()->nstaves(); i++) {
                 for (Staff *staff : k->part()->staff(i)->staff_list()) {
@@ -457,7 +457,7 @@ void Score::delete_item(EngravingItem *el) {
         case ElementType::NOTE: {
             Chord *chord = to_chord(el->ownership_parent());
             if (chord->notes().size() > 1) {
-                undo_remove_element(el);
+                remove_element_linked(el);
                 break;
             }
             // else fall through
@@ -476,7 +476,7 @@ void Score::delete_item(EngravingItem *el) {
                 rest->set_ticks(chord->ticks());
                 rest->set_track(el->track());
 
-                undo_add_cr(rest, segment->measure(), segment->tick());
+                add_cr(rest, segment->measure(), segment->tick());
 
                 Tuplet *tuplet = chord->tuplet();
                 if (tuplet) {
@@ -497,7 +497,7 @@ void Score::delete_item(EngravingItem *el) {
                 // remove segment if empty
                 Segment *seg = chord->segment();
                 if (seg->empty()) {
-                    undo_remove_element(seg);
+                    remove_element_linked(seg);
                 }
             }
         } break;
@@ -510,12 +510,12 @@ void Score::delete_item(EngravingItem *el) {
             rest->set_duration_type(DurationType::V_MEASURE);
             rest->set_ticks(mr->measure()->stretched_len(mr->staff()));
             rest->set_track(mr->track());
-            undo_add_cr(rest, segment->measure(), segment->tick());
+            add_cr(rest, segment->measure(), segment->tick());
 
             // tell measures they're not part of measure repeat group anymore
             Measure *m = mr->first_measure_of_group();
             for (int i = 1; i <= mr->num_measures(); ++i) {
-                undo_change_measure_repeat_count(m, 0, mr->staff_idx());
+                change_measure_repeat_count(m, 0, mr->staff_idx());
                 // don't remove grouping if within measure repeat group on another staff
                 bool other_staves_still_need_group = false;
                 for (size_t staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
@@ -525,7 +525,7 @@ void Score::delete_item(EngravingItem *el) {
                     }
                 }
                 if (!other_staves_still_need_group) {
-                    m->undo_set_no_break(false);
+                    m->change_no_break(false);
                 }
                 m = m->next_measure();
             }
@@ -540,15 +540,15 @@ void Score::delete_item(EngravingItem *el) {
             {
                 Rest *rest = to_rest(el);
                 if (rest->tuplet() && rest->tuplet()->elements().empty()) {
-                    undo_remove_element(rest->tuplet());
+                    remove_element_linked(rest->tuplet());
                 }
                 if ((el->voice() != 0) && !rest->tuplet()) {
-                    rest->undo_change_property(Pid::GAP, true);
-                    rest->undo_change_property(Pid::BEAM_MODE, BeamMode::AUTO);
+                    rest->change_property(Pid::GAP, true);
+                    rest->change_property(Pid::BEAM_MODE, BeamMode::AUTO);
                     for (EngravingObject *r : el->link_list()) {
                         Rest *rr = to_rest(r);
                         if (rr->track() % ::mu::engraving::voices) {
-                            rr->undo_change_property(Pid::GAP, true);
+                            rr->change_property(Pid::GAP, true);
                         }
                     }
 
@@ -563,7 +563,7 @@ void Score::delete_item(EngravingItem *el) {
                                 continue;
                             }
                             if (to_rest(del)->is_gap()) {
-                                undo_remove_element(del);
+                                remove_element_linked(del);
                             }
                         }
                         check_spanner(m->tick(), m->end_tick());
@@ -608,9 +608,9 @@ void Score::delete_item(EngravingItem *el) {
                         }
 
                         if (ticks != m->ticks() && ticks != s->ticks()) {
-                            undo_remove_element(rest);
+                            remove_element_linked(rest);
                             for (Rest *r : rests) {
-                                undo_remove_element(r);
+                                remove_element_linked(r);
                             }
 
                             Fraction f = ticks * el->staff()->time_stretch(el->tick());
@@ -627,7 +627,7 @@ void Score::delete_item(EngravingItem *el) {
                                 rr->set_duration_type(d);
                                 rr->set_track(track);
                                 rr->set_gap(true);
-                                undo_add_cr(rr, m, cur_tick);
+                                add_cr(rr, m, cur_tick);
                                 cur_tick += rr->actual_ticks();
                             }
                         }
@@ -640,7 +640,7 @@ void Score::delete_item(EngravingItem *el) {
             if (el->ownership_parent()->is_note()) {
                 EditNote::change_accidental(this, to_note(el->ownership_parent()), AccidentalType::NONE);
             } else {
-                undo_remove_element(el);
+                remove_element_linked(el);
             }
             break;
 
@@ -649,34 +649,34 @@ void Score::delete_item(EngravingItem *el) {
             Segment *s = bl->segment();
             Measure *m = s->measure();
             if (s->is_begin_bar_line_type() || s->is_bar_line_type()) {
-                undo_remove_element(el);
+                remove_element_linked(el);
             } else {
                 if (bl->bar_line_type() == BarLineType::START_REPEAT) {
                     Measure *m2 = m->is_mm_rest() ? m->mm_rest_first() : m;
                     for (Score *lscore : score()->score_list()) {
                         Measure *lmeasure = lscore->tick2measure(m2->tick());
                         if (lmeasure) {
-                            lmeasure->undo_change_property(Pid::REPEAT_START, false);
-                            lmeasure->undo_change_property(Pid::REPEAT_COUNT, 2);
+                            lmeasure->change_property(Pid::REPEAT_START, false);
+                            lmeasure->change_property(Pid::REPEAT_COUNT, 2);
                         }
                     }
                     if (!bl->generated()) {
-                        undo_remove_element(el);
+                        remove_element_linked(el);
                     }
                 } else if (bl->bar_line_type() == BarLineType::END_REPEAT) {
                     Measure *m2 = m->is_mm_rest() ? m->mm_rest_last() : m;
                     for (Score *lscore : score()->score_list()) {
                         Measure *lmeasure = lscore->tick2measure(m2->tick());
                         if (lmeasure) {
-                            lmeasure->undo_change_property(Pid::REPEAT_END, false);
-                            lmeasure->undo_change_property(Pid::REPEAT_COUNT, 2);
+                            lmeasure->change_property(Pid::REPEAT_END, false);
+                            lmeasure->change_property(Pid::REPEAT_COUNT, 2);
                         }
                     }
                     if (!bl->generated()) {
-                        undo_remove_element(el);
+                        remove_element_linked(el);
                     }
                 } else {
-                    bl->undo_change_property(Pid::BARLINE_TYPE, PropertyValue::from_value(BarLineType::NORMAL));
+                    bl->change_property(Pid::BARLINE_TYPE, PropertyValue::from_value(BarLineType::NORMAL));
                 }
             }
         } break;
@@ -685,11 +685,11 @@ void Score::delete_item(EngravingItem *el) {
 
         case ElementType::MEASURE: {
             Measure *m = to_measure(el);
-            undo_remove_measures(m, m);
-            undo_insert_time(m->tick(), -(m->end_tick() - m->tick()));
+            remove_measures(m, m);
+            insert_time_linked(m->tick(), -(m->end_tick() - m->tick()));
         } break;
 
-        case ElementType::BRACKET: EditStaffBrackets::undo_remove_bracket(this, to_bracket(el)); break;
+        case ElementType::BRACKET: EditStaffBrackets::remove_bracket_tracked(this, to_bracket(el)); break;
         case ElementType::CLEF: {
             Clef *clef = to_clef(el);
             Measure *m = clef->measure();
@@ -704,7 +704,7 @@ void Score::delete_item(EngravingItem *el) {
                     }
                 }
             }
-            undo_remove_element(clef);
+            remove_element_linked(clef);
         } break;
 
         case ElementType::MEASURE_NUMBER: {
@@ -713,7 +713,7 @@ void Score::delete_item(EngravingItem *el) {
                 // If the user tries to remove an automatically generated measure number,
                 // we should force the measure not to show any measure number
                 case MeasureNumberMode::AUTO:
-                    mea->undo_change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::HIDE));
+                    mea->change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::HIDE));
                     break;
 
                 // If the user tries to remove a measure number that he added manually,
@@ -722,9 +722,9 @@ void Score::delete_item(EngravingItem *el) {
                 // We need to force the measure to hide its measure number.
                 case MeasureNumberMode::SHOW:
                     if (mea->show_measure_number_in_auto_mode()) {
-                        mea->undo_change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::HIDE));
+                        mea->change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::HIDE));
                     } else {
-                        mea->undo_change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::AUTO));
+                        mea->change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::AUTO));
                     }
                     break;
                 case MeasureNumberMode::HIDE: break;
@@ -733,9 +733,9 @@ void Score::delete_item(EngravingItem *el) {
         case ElementType::LYRICSLINE_SEGMENT: {
             el = to_lyrics_line_segment(el)->lyrics_line();
             Lyrics *lyrics = to_lyrics_line(el)->lyrics();
-            undo_remove_element(el);
-            lyrics->undo_reset_property(Pid::LYRIC_TICKS);
-            lyrics->undo_reset_property(Pid::SYLLABIC);
+            remove_element_linked(el);
+            lyrics->reset_property_linked(Pid::LYRIC_TICKS);
+            lyrics->reset_property_linked(Pid::SYLLABIC);
 
             break;
         }
@@ -766,13 +766,13 @@ void Score::delete_item(EngravingItem *el) {
             if (el->is_tie()) {
                 Tie *tie = to_tie(el);
                 if (tie->tie_jump_points()) {
-                    tie->undo_remove_ties_from_jump_points();
+                    tie->remove_ties_from_jump_points();
                 }
                 if (tie->jump_point()) {
                     tie->update_start_tie_on_removal();
                 }
             }
-            undo_remove_element(el);
+            remove_element_linked(el);
 
             if (el->is_guitar_bend()) {
                 GuitarBend *bend = to_guitar_bend(el);
@@ -785,11 +785,11 @@ void Score::delete_item(EngravingItem *el) {
         case ElementType::TAPPING_HALF_SLUR_SEGMENT: {
             TappingHalfSlur *half_slur = to_tapping_half_slur(to_tapping_half_slur_segment(el)->spanner());
             Tapping *tapping = to_tapping(half_slur->parent());
-            undo_remove_element(tapping);
+            remove_element_linked(tapping);
             break;
         }
 
-        case ElementType::HAMMER_ON_PULL_OFF_TEXT: undo_remove_hopo_text(to_hammer_on_pull_off_text(el)); break;
+        case ElementType::HAMMER_ON_PULL_OFF_TEXT: remove_hopo_text(to_hammer_on_pull_off_text(el)); break;
 
         case ElementType::STEM_SLASH: // cannot delete this elements
         case ElementType::HOOK:
@@ -798,21 +798,21 @@ void Score::delete_item(EngravingItem *el) {
 
         case ElementType::TEXT:
             if ((el->ownership_parent() && el->ownership_parent()->is_t_box()) || el->is_t_box()) {
-                el->undo_change_property(Pid::TEXT, loia::String());
+                el->change_property(Pid::TEXT, loia::String());
             } else {
-                undo_remove_element(el);
+                remove_element_linked(el);
             }
             break;
         case ElementType::PLAY_COUNT_TEXT: {
             PlayCountText *pct = to_play_count_text(el);
-            pct->barline()->undo_change_property(Pid::PLAY_COUNT_TEXT_SETTING, AutoCustomHide::HIDE);
+            pct->barline()->change_property(Pid::PLAY_COUNT_TEXT_SETTING, AutoCustomHide::HIDE);
         } break;
         case ElementType::INSTRUMENT_CHANGE: {
             InstrumentChange *ic = static_cast<InstrumentChange *>(el);
             Fraction tick_start = ic->segment()->tick();
             Part *part = ic->part();
             Interval old_v = part->staff(0)->transpose(tick_start);
-            undo_remove_element(el);
+            remove_element_linked(el);
             if (tick_start != Fraction(0, 1)) {
                 for (KeySig *key_sig : ic->key_sigs()) {
                     delete_item(key_sig);
@@ -842,15 +842,15 @@ void Score::delete_item(EngravingItem *el) {
                     return;
                 }
                 for (Note *note : paren_info->info.notes()) {
-                    note->undo_change_property(Pid::HIDE_GENERATED_PARENTHESES, true);
-                    note->undo_change_property(Pid::HAS_PARENTHESES, ParenthesesMode::NONE);
+                    note->change_property(Pid::HIDE_GENERATED_PARENTHESES, true);
+                    note->change_property(Pid::HAS_PARENTHESES, ParenthesesMode::NONE);
                 }
                 EditChord::remove_chord_parentheses(chord, paren_info->info.notes());
             } else {
-                undo_remove_element(el);
+                remove_element_linked(el);
             }
         } break;
-        default: undo_remove_element(el); break;
+        default: remove_element_linked(el); break;
     }
 }
 

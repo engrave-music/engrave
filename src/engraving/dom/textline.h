@@ -60,7 +60,7 @@ public:
 
     ~TextLine() {}
 
-    void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
+    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
 
     Anchor anchor() const override { return Anchor::SEGMENT; }
 

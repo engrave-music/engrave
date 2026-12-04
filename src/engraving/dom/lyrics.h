@@ -94,12 +94,12 @@ private:
 public:
     bool is_melisma() const;
 
-    using EngravingObject::undo_change_property;
+    using EngravingObject::change_property;
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
-    void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
+    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     void reset() override;
     void trigger_layout() const override;
 
@@ -247,7 +247,7 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid property_id) const;
-    void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
+    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     void reset() override;
 
     Lyrics *find_lyrics_in_previous_repeat_seg() const;

@@ -283,7 +283,7 @@ DummyParent *DomAccessor::dummy_parent() const {
     return score()->dummy();
 }
 
-void DomAccessor::do_undo_add_element(EngravingItem *item) {
+void DomAccessor::add_element_tracked(EngravingItem *item) {
     IF_ASSERT_FAILED(score()) { return; }
     if (item->generated()) {
         add_element(item);
@@ -292,12 +292,12 @@ void DomAccessor::do_undo_add_element(EngravingItem *item) {
     }
 }
 
-void DomAccessor::undo_add_element(EngravingItem *item, bool add_to_linked_staves, bool ctrl_modifier) {
+void DomAccessor::add_element_linked(EngravingItem *item, bool add_to_linked_staves, bool ctrl_modifier) {
     IF_ASSERT_FAILED(score()) { return; }
-    score()->undo_add_element(item, add_to_linked_staves, ctrl_modifier);
+    score()->add_element_linked(item, add_to_linked_staves, ctrl_modifier);
 }
 
-void DomAccessor::do_undo_remove_element(EngravingItem *item) {
+void DomAccessor::remove_element_tracked(EngravingItem *item) {
     IF_ASSERT_FAILED(score()) { return; }
     if (item->generated()) {
         remove_element(item);
@@ -307,9 +307,9 @@ void DomAccessor::do_undo_remove_element(EngravingItem *item) {
     }
 }
 
-void DomAccessor::undo_remove_element(EngravingItem *item) {
+void DomAccessor::remove_element_linked(EngravingItem *item) {
     IF_ASSERT_FAILED(score()) { return; }
-    score()->undo_remove_element(item);
+    score()->remove_element_linked(item);
 }
 
 void DomAccessor::add_element(EngravingItem *item) {
@@ -339,9 +339,9 @@ void DomAccessor::update_locks_on_create_mm_rest(Measure *first, Measure *last) 
     EditSystemLocks::update_system_locks_on_create_mm_rests(score(), first, last);
 }
 
-void DomAccessor::undo_change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff, bool change_links_parents) {
+void DomAccessor::change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff, bool change_links_parents) {
     IF_ASSERT_FAILED(score()) { return; }
-    score()->undo_change_parent(element, parent, staff, change_links_parents);
+    score()->change_parent(element, parent, staff, change_links_parents);
 }
 
 void DomAccessor::add_unmanaged_spanner(Spanner *s) {

@@ -679,7 +679,7 @@ void Score::add_element(EngravingItem *element) {
     element->trigger_layout();
 }
 
-void Score::do_undo_add_element(EngravingItem *element) {
+void Score::add_element_tracked(EngravingItem *element) {
     if (element->generated()) {
         add_element(element);
     } else {
@@ -826,7 +826,7 @@ void Score::remove_element(EngravingItem *element) {
     }
 }
 
-void Score::do_undo_remove_element(EngravingItem *element) {
+void Score::remove_element_tracked(EngravingItem *element) {
     if (element->generated()) {
         remove_element(element);
         //! HACK: don't delete as it may still be used in PropertiesPanel
@@ -992,15 +992,15 @@ void Score::split_staff(staff_idx_t staff_idx, int split_point) {
 
     // convert staffIdx from score-relative to part-relative
     staff_idx_t staff_idx_part = staff_idx - p->staff(0)->idx();
-    undo_insert_staff(ns, staff_idx_part + 1, false);
+    insert_staff_tracked(ns, staff_idx_part + 1, false);
 
     Segment *seg = first_measure()->get_segment(SegmentType::HEADER_CLEF, Fraction(0, 1));
     Clef *clef = Factory::create_clef(seg);
     clef->set_clef_type(ClefType::F);
     clef->set_track((staff_idx + 1) * ::mu::engraving::voices);
-    undo_add_element(clef);
+    add_element_linked(clef);
 
-    EditKeySig::undo_change_key_sig(this, ns, Fraction(0, 1), st->key_sig_event(Fraction(0, 1)));
+    EditKeySig::change_key_sig(this, ns, Fraction(0, 1), st->key_sig_event(Fraction(0, 1)));
 
     master_score()->rebuild_midi_mapping();
     cmd_state().instruments_changed = true;
@@ -1067,7 +1067,7 @@ void Score::split_staff(staff_idx_t staff_idx, int split_point) {
                             chord->notes().clear();
                             chord->set_tuplet(tuplet_dst[voice]);
                             chord->set_track(dtrack + voice);
-                            undo_add_element(chord);
+                            add_element_linked(chord);
                         }
                         Note *nnote = Factory::copy_note(*note);
                         if (note->tie_for()) {
@@ -1091,15 +1091,15 @@ void Score::split_staff(staff_idx_t staff_idx, int split_point) {
                             tie->set_start_note(old_ties[note].nnote);
                             tie->set_end_note(nnote);
                             tie->set_track(nnote->track());
-                            undo_add_element(tie);
-                            undo_remove_element(old_ties[note].tie);
+                            add_element_linked(tie);
+                            remove_element_linked(old_ties[note].tie);
                             muse::remove(old_ties, note);
                         }
                     }
                 }
                 create_rest_src = false;
                 for (Note *note : remove_notes) {
-                    undo_remove_element(note);
+                    remove_element_linked(note);
                     Chord *chord = note->chord();
                     if (chord->notes().empty()) {
                         for (auto sp : spanner()) {
@@ -1108,14 +1108,14 @@ void Score::split_staff(staff_idx_t staff_idx, int split_point) {
                                 continue;
                             }
                             if (slur->start_cr() == chord) {
-                                slur->undo_change_property(Pid::TRACK, slur->track() + ::mu::engraving::voices);
+                                slur->change_property(Pid::TRACK, slur->track() + ::mu::engraving::voices);
                                 for (EngravingObject *ee : slur->link_list()) {
                                     Slur *lslur = to_slur(ee);
                                     lslur->set_start_element(0);
                                 }
                             }
                             if (slur->end_cr() == chord) {
-                                slur->undo_change_property(Pid::SPANNER_TRACK2, slur->track2() + ::mu::engraving::voices);
+                                slur->change_property(Pid::SPANNER_TRACK2, slur->track2() + ::mu::engraving::voices);
                                 for (EngravingObject *ee : slur->link_list()) {
                                     Slur *lslur = to_slur(ee);
                                     lslur->set_end_element(0);
@@ -1124,7 +1124,7 @@ void Score::split_staff(staff_idx_t staff_idx, int split_point) {
                         }
                         create_rest_src = true;
                         length_src = chord->actual_duration_type();
-                        undo_remove_element(chord);
+                        remove_element_linked(chord);
                     }
                 }
             }
@@ -1153,10 +1153,10 @@ void Score::cmd_remove_part(Part *part) {
         cmd_remove_staff(sidx);
     }
 
-    undo_remove_part(part, muse::index_of(parts_, part));
+    remove_part_tracked(part, muse::index_of(parts_, part));
 
     if (!has_shared_parts()) {
-        undo_change_style_val(Sid::ENABLE_STAVE_SHARING, false);
+        change_style_val(Sid::ENABLE_STAVE_SHARING, false);
     }
 }
 
@@ -1407,7 +1407,7 @@ void Score::adjust_key_sigs(track_idx_t sidx, track_idx_t eidx, KeyList km) {
             KeySig *keysig = Factory::create_key_sig(s);
             keysig->set_track(staff_idx * ::mu::engraving::voices);
             keysig->set_key_sig_event(key);
-            do_undo_add_element(keysig);
+            add_element_tracked(keysig);
         }
     }
 }
@@ -1490,7 +1490,7 @@ void Score::cmd_remove_staff(staff_idx_t staff_idx) {
     Staff *s = staff(staff_idx);
     EditStaffBrackets::adjust_brackets_del(this, staff_idx, staff_idx + 1);
 
-    undo_remove_staff(s);
+    remove_staff_tracked(s);
 }
 
 void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
@@ -1612,7 +1612,7 @@ void Score::cmd_concert_pitch_changed(bool flag) {
         return;
     }
 
-    undo_change_style_val(Sid::CONCERT_PITCH, flag); // change style flag
+    change_style_val(Sid::CONCERT_PITCH, flag); // change style flag
 
     for (Staff *staff : staves_) {
         if (staff->staff_type(Fraction(0, 1))->group() == StaffGroup::PERCUSSION) { // TODO
@@ -1648,7 +1648,7 @@ void Score::cmd_concert_pitch_changed(bool flag) {
                     // just ones resulting from mmrests
                     Harmony *he = to_harmony(se); // toHarmony() does not work as e is an ScoreElement
                     if (he->staff() == h->staff()) {
-                        Transpose::undo_transpose_harmony(he, interval);
+                        Transpose::transpose_harmony(he, interval);
                     }
                 }
                 //realized harmony should be invalid after a transpose command
@@ -1682,7 +1682,7 @@ void Score::update_braces_and_barlines(Part *part, size_t new_index) {
             no_braces_found = false;
             if (bi->bracket_type() == BracketType::BRACE) {
                 if ((index_in_part <= new_index) && (new_index <= (bi->bracket_span()))) {
-                    bi->undo_change_property(Pid::BRACKET_SPAN, bi->bracket_span() + 1);
+                    bi->change_property(Pid::BRACKET_SPAN, bi->bracket_span() + 1);
                 }
             }
         }
@@ -1691,7 +1691,7 @@ void Score::update_braces_and_barlines(Part *part, size_t new_index) {
     auto update_bracket_span = [this, part](size_t mod_index, size_t ref_index) {
         Staff *mod_staff = staff(part->staves()[mod_index]->idx());
         Staff *ref_staff = staff(part->staves()[ref_index]->idx());
-        mod_staff->undo_change_property(Pid::STAFF_BARLINE_SPAN, ref_staff->get_property(Pid::STAFF_BARLINE_SPAN));
+        mod_staff->change_property(Pid::STAFF_BARLINE_SPAN, ref_staff->get_property(Pid::STAFF_BARLINE_SPAN));
     };
 
     if (new_index >= 2) {
@@ -1703,10 +1703,10 @@ void Score::update_braces_and_barlines(Part *part, size_t new_index) {
         if (tp) {
             const bool first_staff_bar_line_span = tp->barline_span[0];
             if (first_staff_bar_line_span) {
-                staff(part->staff(0)->idx())->undo_change_property(Pid::STAFF_BARLINE_SPAN, first_staff_bar_line_span);
+                staff(part->staff(0)->idx())->change_property(Pid::STAFF_BARLINE_SPAN, first_staff_bar_line_span);
             }
             if (no_braces_found && (tp->bracket[0] != BracketType::NO_BRACKET)) {
-                EditStaffBrackets::undo_add_bracket(this, part->staves()[0], 0, tp->bracket[0], part->nstaves());
+                EditStaffBrackets::add_bracket_tracked(this, part->staves()[0], 0, tp->bracket[0], part->nstaves());
             }
         }
     } else {
@@ -1860,10 +1860,10 @@ void Score::append_part(const InstrumentTemplate *t) {
     for (staff_idx_t i = 0; i < t->staff_count; ++i) {
         Staff *staff = Factory::create_staff(part);
         StaffType *stt = staff->staff_type(Fraction(0, 1));
-        undo_insert_staff(staff, i);
+        insert_staff_tracked(staff, i);
         staff->init(t, stt, int(i));
     }
-    undo_insert_part(part, parts_.size());
+    insert_part_tracked(part, parts_.size());
     master_score()->rebuild_midi_mapping();
 }
 
@@ -2386,7 +2386,7 @@ PropertyValue Score::property_default_impl(Pid /*id*/) const { return PropertyVa
 
 void Score::reset_style_value(Sid style_to_reset) {
     const MStyle &def_style = DefaultStyle::default_style();
-    undo_change_style_val(style_to_reset, def_style.value(style_to_reset));
+    change_style_val(style_to_reset, def_style.value(style_to_reset));
 }
 
 void Score::set_style(const MStyle &s, const bool overlap) {

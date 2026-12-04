@@ -353,30 +353,30 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
     }
 }
 
-void Chord::undo_unlink() {
-    ChordRest::undo_unlink();
+void Chord::unlink_tracked() {
+    ChordRest::unlink_tracked();
     for (Note *n : notes_) {
-        n->undo_unlink();
+        n->unlink_tracked();
     }
     for (Chord *gn : grace_notes()) {
-        gn->undo_unlink();
+        gn->unlink_tracked();
     }
     for (Articulation *a : articulations_) {
-        a->undo_unlink();
+        a->unlink_tracked();
     }
     /*      if (_glissando)
             _glissando->undoUnlink(); */
     if (arpeggio_) {
-        arpeggio_->undo_unlink();
+        arpeggio_->unlink_tracked();
     }
 
     if (tremolo_single_chord()) {
-        tremolo_single_chord()->undo_unlink();
+        tremolo_single_chord()->unlink_tracked();
     }
 
     for (EngravingItem *e : el()) {
         if (e->is_chord_line()) {
-            e->undo_unlink();
+            e->unlink_tracked();
         }
     }
 }
@@ -922,7 +922,7 @@ void Chord::cmd_update_notes(AccidentalState *as, staff_idx_t staff_idx) {
                         // not courtesy
                         // TODO: remove accidental only if note is not
                         // on new system
-                        score()->undo_remove_element(note->accidental());
+                        score()->remove_element_linked(note->accidental());
                     }
                 }
                 note->update_accidental(as);
@@ -1154,19 +1154,19 @@ bool Chord::is_chord_playable() const {
 
 void Chord::set_is_chord_playable(const bool is_playable) {
     for (Note *note : notes_) {
-        note->undo_change_property(Pid::PLAY, is_playable);
+        note->change_property(Pid::PLAY, is_playable);
     }
 
     if (arpeggio_) {
-        arpeggio_->undo_change_property(Pid::PLAY, is_playable);
+        arpeggio_->change_property(Pid::PLAY, is_playable);
     }
 
     if (tremolo_two_chord()) {
-        tremolo_two_chord()->undo_change_property(Pid::PLAY, is_playable);
+        tremolo_two_chord()->change_property(Pid::PLAY, is_playable);
     }
 
     if (tremolo_single_chord()) {
-        tremolo_single_chord()->undo_change_property(Pid::PLAY, is_playable);
+        tremolo_single_chord()->change_property(Pid::PLAY, is_playable);
     }
 
     trigger_layout();
@@ -1187,7 +1187,7 @@ Note *Chord::find_note(int pitch, int skip) const {
     return 0;
 }
 
-void Chord::undo_change_span_arpeggio(Arpeggio *a) {
+void Chord::change_span_arpeggio(Arpeggio *a) {
     if (span_arpeggio_ == a) {
         return;
     }
@@ -1210,7 +1210,7 @@ void Chord::set_color(const Color &color) {
     ChordRest::set_color(color);
 
     for (Note *note : notes_) {
-        note->undo_change_property(Pid::COLOR, PropertyValue::from_value(color));
+        note->change_property(Pid::COLOR, PropertyValue::from_value(color));
     }
 }
 
@@ -1335,7 +1335,7 @@ void Chord::update_articulations(const loia::FlatSet<SymId> &new_articulation_id
             artics_to_remove.push_back(artic);
         }
         for (Articulation *artic : artics_to_remove) {
-            score()->undo_remove_element(artic);
+            score()->remove_element_linked(artic);
         }
         // now we have guaranteed no more combined artics
         // take an inventory of which articulations are already present
@@ -1366,12 +1366,12 @@ void Chord::update_articulations(const loia::FlatSet<SymId> &new_articulation_id
         if (id == SymId::ARTIC_ACCENT_ABOVE || id == SymId::ARTIC_ACCENT_BELOW) {
             if (marcato && update_mode == ArticulationsUpdateMode::INSERT) {
                 // adding an accent, which replaces marcato
-                score()->undo_remove_element(marcato);
+                score()->remove_element_linked(marcato);
             }
         } else if (id == SymId::ARTIC_MARCATO_ABOVE || id == SymId::ARTIC_MARCATO_BELOW) {
             if (accent && update_mode == ArticulationsUpdateMode::INSERT) {
                 // adding a marcato, which replaces accent
-                score()->undo_remove_element(accent);
+                score()->remove_element_linked(accent);
             }
         }
         new_artics.insert(id);
@@ -1384,22 +1384,22 @@ void Chord::update_articulations(const loia::FlatSet<SymId> &new_articulation_id
             switch (id) {
                 case SymId::ARTIC_ACCENT_ABOVE:
                 case SymId::ARTIC_ACCENT_BELOW:
-                    score()->undo_remove_element(accent);
+                    score()->remove_element_linked(accent);
                     accent = nullptr;
                     break;
                 case SymId::ARTIC_MARCATO_ABOVE:
                 case SymId::ARTIC_MARCATO_BELOW:
-                    score()->undo_remove_element(marcato);
+                    score()->remove_element_linked(marcato);
                     marcato = nullptr;
                     break;
                 case SymId::ARTIC_TENUTO_ABOVE:
                 case SymId::ARTIC_TENUTO_BELOW:
-                    score()->undo_remove_element(tenuto);
+                    score()->remove_element_linked(tenuto);
                     tenuto = nullptr;
                     break;
                 case SymId::ARTIC_STACCATO_ABOVE:
                 case SymId::ARTIC_STACCATO_BELOW:
-                    score()->undo_remove_element(staccato);
+                    score()->remove_element_linked(staccato);
                     staccato = nullptr;
                     break;
                 default: break;
@@ -1424,7 +1424,7 @@ void Chord::update_articulations(const loia::FlatSet<SymId> &new_articulation_id
 }
 
 void Chord::reset() {
-    undo_change_property(Pid::STEM_DIRECTION, DirectionV::AUTO);
+    change_property(Pid::STEM_DIRECTION, DirectionV::AUTO);
     ChordRest::reset();
 }
 
@@ -1439,22 +1439,22 @@ void Chord::set_slash(bool flag, bool stemless) {
 
     if (!flag) {
         // restore to normal
-        undo_change_property(Pid::NO_STEM, false);
-        undo_change_property(Pid::SMALL, false);
-        undo_change_property(Pid::OFFSET, PointF());
+        change_property(Pid::NO_STEM, false);
+        change_property(Pid::SMALL, false);
+        change_property(Pid::OFFSET, PointF());
         for (Note *n : notes_) {
-            n->undo_change_property(Pid::HEAD_GROUP, NoteHeadGroup::HEAD_NORMAL);
-            n->undo_change_property(Pid::FIXED, false);
-            n->undo_change_property(Pid::FIXED_LINE, 0);
-            n->undo_change_property(Pid::PLAY, true);
+            n->change_property(Pid::HEAD_GROUP, NoteHeadGroup::HEAD_NORMAL);
+            n->change_property(Pid::FIXED, false);
+            n->change_property(Pid::FIXED_LINE, 0);
+            n->change_property(Pid::PLAY, true);
             EditVisibility::change_dots_visible(n, dots(), true);
-            n->undo_change_property(Pid::VISIBLE, true);
+            n->change_property(Pid::VISIBLE, true);
             if (staff()->is_drum_staff(tick())) {
                 const Drumset *ds = origin_part()->instrument(tick())->drumset();
                 int pitch = n->pitch();
                 if (ds && ds->is_valid(pitch)) {
-                    undo_change_property(Pid::STEM_DIRECTION, ds->stem_direction(pitch));
-                    n->undo_change_property(Pid::HEAD_GROUP, ds->note_head(pitch));
+                    change_property(Pid::STEM_DIRECTION, ds->stem_direction(pitch));
+                    n->change_property(Pid::HEAD_GROUP, ds->note_head(pitch));
                 }
             }
         }
@@ -1463,8 +1463,8 @@ void Chord::set_slash(bool flag, bool stemless) {
 
     // make stemless if asked
     if (stemless) {
-        undo_change_property(Pid::NO_STEM, true);
-        undo_change_property(Pid::BEAM_MODE, BeamMode::NONE);
+        change_property(Pid::NO_STEM, true);
+        change_property(Pid::BEAM_MODE, BeamMode::NONE);
     }
 
     const StaffType *staff_type = this->staff_type();
@@ -1473,22 +1473,22 @@ void Chord::set_slash(bool flag, bool stemless) {
     if (track() % ::mu::engraving::voices < 2) {
         // use middle line
         line = staff_type->middle_line();
-        undo_change_property(Pid::STEM_DIRECTION, PropertyValue::from_value<DirectionV>(DirectionV::DOWN));
+        change_property(Pid::STEM_DIRECTION, PropertyValue::from_value<DirectionV>(DirectionV::DOWN));
     } else {
         // set small
-        undo_change_property(Pid::SMALL, true);
+        change_property(Pid::SMALL, true);
         // set outside the staff
         double y = 0.0;
         if (track() % 2) {
             line = staff_type->bottom_line() + 1;
             y = 0.5 * spatium();
-            undo_change_property(Pid::STEM_DIRECTION, PropertyValue::from_value<DirectionV>(DirectionV::DOWN));
+            change_property(Pid::STEM_DIRECTION, PropertyValue::from_value<DirectionV>(DirectionV::DOWN));
         } else {
             line = -1;
             if (!staff_type->is_drum_staff()) {
                 y = -0.5 * spatium();
             }
-            undo_change_property(Pid::STEM_DIRECTION, PropertyValue::from_value<DirectionV>(DirectionV::UP));
+            change_property(Pid::STEM_DIRECTION, PropertyValue::from_value<DirectionV>(DirectionV::UP));
         }
         // for non-drum staves, add an additional offset
         // for drum staves, no offset, but use normal head
@@ -1502,14 +1502,14 @@ void Chord::set_slash(bool flag, bool stemless) {
     size_t ns = notes_.size();
     for (size_t i = 0; i < ns; ++i) {
         Note *n = notes_[i];
-        n->undo_change_property(Pid::HEAD_GROUP, head);
-        n->undo_change_property(Pid::FIXED, true);
-        n->undo_change_property(Pid::FIXED_LINE, line);
-        n->undo_change_property(Pid::PLAY, false);
+        n->change_property(Pid::HEAD_GROUP, head);
+        n->change_property(Pid::FIXED, true);
+        n->change_property(Pid::FIXED_LINE, line);
+        n->change_property(Pid::PLAY, false);
         // hide all but first notehead
         if (i) {
             EditVisibility::change_dots_visible(n, dots(), false);
-            n->undo_change_property(Pid::VISIBLE, false);
+            n->change_property(Pid::VISIBLE, false);
         }
     }
 }
@@ -1807,16 +1807,16 @@ TremoloChordType Chord::tremolo_chord_type() const {
     return TremoloChordType::TREMOLO_NONE;
 }
 
-void Chord::undo_change_property(Pid id, const PropertyValue &new_value) { undo_change_property(id, new_value, property_flags(id)); }
+void Chord::change_property(Pid id, const PropertyValue &new_value) { change_property(id, new_value, property_flags(id)); }
 
-void Chord::undo_change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps) {
+void Chord::change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps) {
     if (id == Pid::VISIBLE) {
         for (auto role : {AuthoredChildRole::STEM, AuthoredChildRole::HOOK, AuthoredChildRole::STEM_SLASH})
             EditVisibility::change_chord_child_visible(this, role, new_value.to_bool());
-        process_siblings([=](EngravingItem *element) { element->undo_change_property(id, new_value, ps); }, false);
+        process_siblings([=](EngravingItem *element) { element->change_property(id, new_value, ps); }, false);
     }
 
-    ChordRest::undo_change_property(id, new_value, ps);
+    ChordRest::change_property(id, new_value, ps);
 }
 
 loia::FlatSet<SymId> Chord::articulation_symbol_ids() const {

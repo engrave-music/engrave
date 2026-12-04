@@ -136,7 +136,7 @@ public:
     // Outgoing ties before repeats
     void update_possible_jump_points();
     void add_ties_to_jump_points();
-    void undo_remove_ties_from_jump_points();
+    void remove_ties_from_jump_points();
     virtual bool all_jump_points_inactive() const;
     virtual TieJumpPointList *tie_jump_points();
     virtual const TieJumpPointList *tie_jump_points() const;

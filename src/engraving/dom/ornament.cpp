@@ -219,7 +219,7 @@ void Ornament::compute_notes_above_and_below(AccidentalState *acc_state) {
             note = main_note->clone();
             Tie *tie = note->tie_for();
             if (tie) {
-                score()->undo_remove_element((EngravingItem *) tie);
+                score()->remove_element_linked((EngravingItem *) tie);
             }
         } else {
             note->set_tpc1(main_note->tpc1());

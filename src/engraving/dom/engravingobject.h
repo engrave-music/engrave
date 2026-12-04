@@ -514,9 +514,9 @@ struct EngravingObject {
 
     virtual void style_changed();
 
-    virtual void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps);
-    void undo_change_property(Pid id, const PropertyValue &);
-    void undo_reset_property(Pid id);
+    virtual void change_property(Pid id, const PropertyValue &, PropertyFlags ps);
+    void change_property(Pid id, const PropertyValue &);
+    void reset_property_linked(Pid id);
 
     void notify_property_change(Pid);
 
@@ -526,7 +526,7 @@ struct EngravingObject {
     void unlink();
     bool is_linked(EngravingObject *se = nullptr) const;
 
-    virtual void undo_unlink();
+    virtual void unlink_tracked();
 
     LinkedObjects *links() const { return links_; }
 

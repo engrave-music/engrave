@@ -245,7 +245,7 @@ void Clef::change_clef_to_barline_pos(ClefToBarlinePosition new_pos) {
     }
 }
 
-void Clef::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void Clef::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::SHOW_COURTESY) {
         if (v.to_bool() != show_courtesy_) {
             score()->apply_property_change(this, id, v, ps);
@@ -258,7 +258,7 @@ void Clef::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps
             }
         }
     } else {
-        EngravingObject::undo_change_property(id, v, ps);
+        EngravingObject::change_property(id, v, ps);
     }
 }
 
@@ -274,7 +274,7 @@ void Clef::manage_exclusion_from_parts(bool exclude) {
         EngravingItem::manage_exclusion_from_parts(exclude);
     } else {
         Measure *measure = find_measure();
-        // undo_change_clef finds the destination through the measure at the anchor's tick. A clef closing a
+        // change_clef finds the destination through the measure at the anchor's tick. A clef closing a
         // measure shares its tick with the following measure, so that measure anchors it; the last measure has
         // no successor, and there only the segment keeps the clef from being moved one measure back. Every
         // other clef anchors itself: a non-clef anchor at a measure start means "before this element" and
@@ -286,7 +286,7 @@ void Clef::manage_exclusion_from_parts(bool exclude) {
                 anchor = segment();
             }
         }
-        EditClef::undo_change_clef(score(), staff(), anchor, clef_type(), false, this);
+        EditClef::change_clef(score(), staff(), anchor, clef_type(), false, this);
     }
 }
 

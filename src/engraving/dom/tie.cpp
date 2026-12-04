@@ -181,10 +181,10 @@ void Tie::add_ties_to_jump_points() {
 
     for (TieJumpPoint *jump_point : *jump_points) {
         if (jump_point->following_note()) {
-            jump_point->undo_set_active(true);
+            jump_point->change_active(true);
             continue;
         }
-        jump_points->undo_add_tie_to_score(jump_point);
+        jump_points->add_tie_to_score(jump_point);
     }
 
     // Update jump points for linked ties
@@ -196,18 +196,18 @@ void Tie::add_ties_to_jump_points() {
     }
 }
 
-void Tie::undo_remove_ties_from_jump_points() {
+void Tie::remove_ties_from_jump_points() {
     TieJumpPointList *jump_points = tie_jump_points();
     if (!jump_points) {
         return;
     }
     for (TieJumpPoint *jump_point : *jump_points) {
         if (jump_point->following_note() || !jump_point->active()) {
-            jump_point->undo_set_active(false);
+            jump_point->change_active(false);
             continue;
         }
 
-        jump_points->undo_remove_tie_from_score(jump_point);
+        jump_points->remove_tie_from_score(jump_point);
     }
 }
 
@@ -356,7 +356,7 @@ void Tie::change_tie_type(Tie *old_tie, Note *end_note) {
 
     Tie *new_tie = add_partial_tie ? Factory::create_partial_tie(start_note) : Factory::create_tie(start_note);
 
-    score->undo_remove_element(old_tie);
+    score->remove_element_linked(old_tie);
 
     new_tie->set_start_note(start_note);
     new_tie->set_tick(start_note->tick());
@@ -374,17 +374,17 @@ void Tie::change_tie_type(Tie *old_tie, Note *end_note) {
     new_tie->set_visible(old_tie->visible());
     new_tie->set_offset(old_tie->offset());
 
-    score->undo_add_element(new_tie);
+    score->add_element_linked(new_tie);
 }
 
 void Tie::update_start_tie_on_removal() {
     if (!jump_point() || !start_tie() || !start_tie_jump_points()) {
         return;
     }
-    jump_point()->undo_set_active(false);
+    jump_point()->change_active(false);
     Tie *start_tie = this->start_tie();
     if (start_tie_jump_points()->size() <= 1 || start_tie->all_jump_points_inactive()) {
-        score()->undo_remove_element(start_tie);
+        score()->remove_element_linked(start_tie);
     }
 }
 

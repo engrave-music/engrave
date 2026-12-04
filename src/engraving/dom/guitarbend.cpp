@@ -99,21 +99,21 @@ Note *GuitarBend::end_note() const {
 
 void GuitarBend::change_bend_amount(int end_bend_amount, int start_bend_amount) {
     if (end_bend_amount == ::mu::engraving::GuitarBend::slack_bend_amount) {
-        undo_change_property(Pid::GUITAR_DIVE_IS_SLACK, true);
+        change_property(Pid::GUITAR_DIVE_IS_SLACK, true);
         if (end_note()) {
-            end_note()->undo_change_property(Pid::HEAD_GROUP, NoteHeadGroup::HEAD_CROSS);
+            end_note()->change_property(Pid::HEAD_GROUP, NoteHeadGroup::HEAD_CROSS);
         }
         return;
     } else if (is_slack()) {
-        undo_reset_property(Pid::GUITAR_DIVE_IS_SLACK);
+        reset_property_linked(Pid::GUITAR_DIVE_IS_SLACK);
         if (end_note()) {
-            end_note()->undo_reset_property(Pid::HEAD_GROUP);
+            end_note()->reset_property_linked(Pid::HEAD_GROUP);
         }
     }
 
     if (bend_type() == GuitarBendType::DIP) {
         // Dips and slack have no end note so set bend amount directly
-        undo_change_property(Pid::GUITAR_BEND_AMOUNT, end_bend_amount);
+        change_property(Pid::GUITAR_BEND_AMOUNT, end_bend_amount);
         return;
     }
 
@@ -121,9 +121,9 @@ void GuitarBend::change_bend_amount(int end_bend_amount, int start_bend_amount) 
         int cur_total_bend_amount = bend_amount_in_quarter_tones() + overlapping->bend_amount_in_quarter_tones();
         int new_bend_amount_for_this = end_bend_amount - start_bend_amount;
         if (is_dive()) {
-            undo_change_property(Pid::GUITAR_BEND_AMOUNT, new_bend_amount_for_this);
+            change_property(Pid::GUITAR_BEND_AMOUNT, new_bend_amount_for_this);
         } else {
-            overlapping->undo_change_property(Pid::GUITAR_BEND_AMOUNT, cur_total_bend_amount - new_bend_amount_for_this);
+            overlapping->change_property(Pid::GUITAR_BEND_AMOUNT, cur_total_bend_amount - new_bend_amount_for_this);
         }
         return;
     }
@@ -155,10 +155,10 @@ void GuitarBend::set_end_note_pitch(int pitch, int quarter_tone_offset) {
     int target_tpc2 = Transpose::transpose_tpc(target_tpc1, interval, true);
 
     auto do_change_end_note_pitch = [&]() {
-        EditNote::undo_change_pitch(score(), note, pitch, target_tpc1, target_tpc2);
+        EditNote::change_pitch(score(), note, pitch, target_tpc1, target_tpc2);
         Note *tied_note = note->tie_for() ? note->tie_for()->end_note() : nullptr;
         while (tied_note) {
-            EditNote::undo_change_pitch(score(), tied_note, pitch, target_tpc1, target_tpc2);
+            EditNote::change_pitch(score(), tied_note, pitch, target_tpc1, target_tpc2);
             tied_note = tied_note->tie_for() ? tied_note->tie_for()->end_note() : nullptr;
         }
     };
@@ -186,7 +186,7 @@ void GuitarBend::set_end_note_pitch(int pitch, int quarter_tone_offset) {
     } else {
         // Accidental logic doesn't work on TAB, so set cents offset directly
         do_change_end_note_pitch();
-        note->undo_change_property(Pid::CENT_OFFSET, quarter_tone_offset * 50.0);
+        note->change_property(Pid::CENT_OFFSET, quarter_tone_offset * 50.0);
     }
 
     compute_bend_amount();
@@ -230,14 +230,14 @@ void GuitarBend::fix_notes_fretting_for_standard_bend(Note *start_note, Note *en
         // Bend can't start from empty string
         start_string += 1;
         start_fret = string_data->fret(start_note->pitch() + cur_staff->pitch_offset(start_note->tick()), start_string, cur_staff);
-        start_note->undo_change_property(Pid::STRING, start_string);
-        start_note->undo_change_property(Pid::FRET, start_fret);
+        start_note->change_property(Pid::STRING, start_string);
+        start_note->change_property(Pid::FRET, start_fret);
     }
 
     if (end_note->string() != start_string) {
-        end_note->undo_change_property(Pid::STRING, start_string);
+        end_note->change_property(Pid::STRING, start_string);
         int end_fret = string_data->fret(end_note->pitch() + cur_staff->pitch_offset(end_note->tick()), start_string, cur_staff);
-        end_note->undo_change_property(Pid::FRET, end_fret);
+        end_note->change_property(Pid::FRET, end_fret);
     }
 }
 
@@ -287,18 +287,18 @@ void GuitarBend::fix_notes_fretting_for_grace_bend(Note *grace, Note *main) {
     int grace_fret = string_data->fret(grace->pitch() + staff_pitch_offset, main_string, main->staff());
     if (grace_fret > 0) {
         // There is valid fretting
-        grace->undo_change_property(Pid::STRING, main_string);
-        grace->undo_change_property(Pid::FRET, grace_fret);
+        grace->change_property(Pid::STRING, main_string);
+        grace->change_property(Pid::FRET, grace_fret);
     } else {
         // No valid fretting on this string, so it must be played on the lower string
         main_string += 1;
-        main->undo_change_property(Pid::STRING, main_string);
+        main->change_property(Pid::STRING, main_string);
         int main_fret = string_data->fret(main->pitch() + staff_pitch_offset, main_string, main->staff());
-        main->undo_change_property(Pid::FRET, main_fret);
+        main->change_property(Pid::FRET, main_fret);
 
-        grace->undo_change_property(Pid::STRING, main_string);
+        grace->change_property(Pid::STRING, main_string);
         grace_fret = string_data->fret(grace->pitch() + staff_pitch_offset, main_string, main->staff());
-        grace->undo_change_property(Pid::FRET, grace_fret);
+        grace->change_property(Pid::FRET, grace_fret);
     }
 }
 
@@ -810,8 +810,8 @@ EngravingObject *GuitarBendSegment::property_delegate_impl(Pid id) const {
 }
 
 void GuitarBendSegment::reset() {
-    undo_reset_property(Pid::DIRECTION);
-    undo_reset_property(Pid::BEND_VERTEX_OFF);
+    reset_property_linked(Pid::DIRECTION);
+    reset_property_linked(Pid::BEND_VERTEX_OFF);
     LineSegment::reset();
 }
 

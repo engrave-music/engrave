@@ -106,7 +106,7 @@ public:
 
 protected:
 
-    void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
+    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
 
     TempoTextType tempo_text_type_;
     BeatsPerSecond tempo_;     // beats per second

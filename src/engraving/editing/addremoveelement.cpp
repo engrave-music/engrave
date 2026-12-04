@@ -42,20 +42,20 @@
 
 using namespace mu::engraving;
 
-static void undo_remove_tuplet(DurationElement *cr) {
+static void remove_tuplet_tracked(DurationElement *cr) {
     if (cr->tuplet()) {
         cr->tuplet()->remove(cr);
         if (cr->tuplet()->elements().empty()) {
-            undo_remove_tuplet(cr->tuplet());
+            remove_tuplet_tracked(cr->tuplet());
         }
     }
 }
 
-static void undo_add_tuplet(DurationElement *cr) {
+static void add_tuplet_tracked(DurationElement *cr) {
     if (cr->tuplet()) {
         cr->tuplet()->add(cr);
         if (cr->tuplet()->elements().size() == 1) {
-            undo_add_tuplet(cr->tuplet());
+            add_tuplet_tracked(cr->tuplet());
         }
     }
 }
@@ -71,9 +71,9 @@ void mu::engraving::validate_element_add(EngravingItem &item) {
 static void update_element_membership(EngravingItem *element, bool removing) {
     if (element->is_chord_rest()) {
         if (removing) {
-            undo_remove_tuplet(to_chord_rest(element));
+            remove_tuplet_tracked(to_chord_rest(element));
         } else {
-            undo_add_tuplet(to_chord_rest(element));
+            add_tuplet_tracked(to_chord_rest(element));
         }
     } else if (element->is_clef()) {
         element->trigger_layout();
@@ -105,7 +105,7 @@ void mu::engraving::apply_element_remove(EngravingItem &item) {
     }
 
     if (element->is_chord_rest()) {
-        undo_remove_tuplet(to_chord_rest(element));
+        remove_tuplet_tracked(to_chord_rest(element));
         if (element->is_chord()) {
             Chord *chord = to_chord(element);
             for (Note *note : chord->notes()) {
@@ -124,20 +124,20 @@ static void remove_note(const Note *note) {
     Tie *tie_for = note->tie_for();
     Tie *tie_back = note->tie_back();
     if (tie_for && tie_for->end_note()) {
-        score->do_undo_remove_element(tie_for);
+        score->remove_element_tracked(tie_for);
     }
     if (tie_back) {
         if (tie_back->tie_jump_points() && tie_back->tie_jump_points()->size() > 1) {
             Tie::change_tie_type(tie_back);
         } else {
-            score->do_undo_remove_element(tie_back);
+            score->remove_element_tracked(tie_back);
         }
     }
     for (Spanner *s : note->spanner_back()) {
-        score->do_undo_remove_element(s);
+        score->remove_element_tracked(s);
     }
     for (Spanner *s : note->spanner_for()) {
-        score->do_undo_remove_element(s);
+        score->remove_element_tracked(s);
     }
 }
 
@@ -151,14 +151,14 @@ void mu::engraving::prepare_element_removal(EngravingItem &item) {
     if (element->is_chord_rest()) {
         ChordRest *cr = to_chord_rest(element);
         if (cr->tuplet() && cr->tuplet()->elements().size() <= 1) {
-            score->do_undo_remove_element(cr->tuplet());
+            score->remove_element_tracked(cr->tuplet());
         }
         if (e->is_chord()) {
             Chord *chord = to_chord(e);
             // remove tremolo between 2 notes
             if (chord->tremolo_two_chord()) {
                 TremoloTwoChord *tremolo = chord->tremolo_two_chord();
-                score->do_undo_remove_element(tremolo);
+                score->remove_element_tracked(tremolo);
             }
             // Move arpeggio down to next available note
             if (chord->arpeggio()) {

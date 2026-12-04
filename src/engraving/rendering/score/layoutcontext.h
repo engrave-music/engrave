@@ -193,14 +193,14 @@ struct DomAccessor {
     const Score *score() const;
     Score *score();
     DummyParent *dummy_parent() const;
-    void do_undo_add_element(EngravingItem *);
-    void undo_add_element(EngravingItem *item, bool add_to_linked_staves = true, bool ctrl_modifier = false);
-    void do_undo_remove_element(EngravingItem *item);
-    void undo_remove_element(EngravingItem *item);
+    void add_element_tracked(EngravingItem *);
+    void add_element_linked(EngravingItem *item, bool add_to_linked_staves = true, bool ctrl_modifier = false);
+    void remove_element_tracked(EngravingItem *item);
+    void remove_element_linked(EngravingItem *item);
     void add_element(EngravingItem *item);
     void remove_element(EngravingItem *item);
     void update_locks_on_create_mm_rest(Measure *first, Measure *last);
-    void undo_change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff, bool change_links_parents = true);
+    void change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff, bool change_links_parents = true);
 
     void add_unmanaged_spanner(Spanner *s);
     const loia::Vec<Spanner *> &unmanaged_spanners() const;

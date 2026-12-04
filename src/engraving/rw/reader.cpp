@@ -295,7 +295,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
         static_cast<MasterScore *>(score)->update_repeat_list(false);
     }
     score->connect_ties();
-    score->undo_remove_stale_tie_jump_points(false);
+    score->remove_stale_tie_jump_points(false);
 
     for (Part *p : score->parts()) {
         p->update_harmony_channels(false);

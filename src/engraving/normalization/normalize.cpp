@@ -260,7 +260,7 @@ static void normalize_segments(Measure *measure, Score &score) {
     // No next measure, so these segments are useless
     if (!next_measure) {
         for (Segment *seg : segs_to_move_to_next_measure) {
-            score.do_undo_remove_element(seg);
+            score.remove_element_tracked(seg);
         }
         return;
     }
@@ -308,18 +308,18 @@ static void normalize_segments(Measure *measure, Score &score) {
 
     for (Segment *seg : segs_to_remove) {
         // Don't add duplicate segs to a measure
-        score.do_undo_remove_element(seg);
+        score.remove_element_tracked(seg);
     }
 
     for (Segment *seg : segs_to_move_to_next_measure) {
 
-        seg->undo_change_property(Pid::END_OF_MEASURE_CHANGE, false);
+        seg->change_property(Pid::END_OF_MEASURE_CHANGE, false);
         measure->score()->apply_segment_parent_change(seg, next_measure, Fraction(0, 1));
     }
 
     for (Segment *seg : segs_to_move_to_this_measure) {
 
-        seg->undo_change_property(Pid::END_OF_MEASURE_CHANGE, true);
+        seg->change_property(Pid::END_OF_MEASURE_CHANGE, true);
         measure->score()->apply_segment_parent_change(seg, measure, measure->ticks());
     }
 
@@ -429,12 +429,12 @@ Fraction mu::engraving::normalize_lyric_ticks(Lyrics &lyrics) {
                 if (!e || !e->is_chord() || ps->tick() > item_end_tick) {
                     // nope, nothing to do but set ticks to 0
                     // this will result in no melisma
-                    item->undo_change_property(Pid::LYRIC_TICKS, Fraction::from_ticks(0));
+                    item->change_property(Pid::LYRIC_TICKS, Fraction::from_ticks(0));
                 } else {
-                    item->undo_change_property(Pid::LYRIC_TICKS, ps->tick() - start_tick);
+                    item->change_property(Pid::LYRIC_TICKS, ps->tick() - start_tick);
                 }
             } else {
-                item->undo_change_property(Pid::LYRIC_TICKS, ps->tick() - start_tick);
+                item->change_property(Pid::LYRIC_TICKS, ps->tick() - start_tick);
             }
         }
 
@@ -464,10 +464,10 @@ static void normalize_glissando_style(Glissando &glissando) {
 
     // Preserve the source's styled/explicit choice when an instrument changes.
     if (previous.has_value() && previous != harp && glissando.is_styled(Pid::GLISS_STYLE)) {
-        glissando.undo_change_property(Pid::GLISS_STYLE, glissando.property_default(Pid::GLISS_STYLE), PropertyFlags::STYLED);
+        glissando.change_property(Pid::GLISS_STYLE, glissando.property_default(Pid::GLISS_STYLE), PropertyFlags::STYLED);
     }
     if (harp && glissando.glissando_style() != GlissandoStyle::DIATONIC && glissando.glissando_style() != GlissandoStyle::CHROMATIC) {
-        glissando.undo_change_property(Pid::GLISS_STYLE, GlissandoStyle::DIATONIC, glissando.property_flags(Pid::GLISS_STYLE));
+        glissando.change_property(Pid::GLISS_STYLE, GlissandoStyle::DIATONIC, glissando.property_flags(Pid::GLISS_STYLE));
     }
 }
 

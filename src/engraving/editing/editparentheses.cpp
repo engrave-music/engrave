@@ -102,8 +102,8 @@ void EditParentheses::add_parentheses_to_notes(const loia::Vec<Note *> &notes) {
 
         for (Note *note : note_vec) {
             // User has overriden generated parentheses
-            note->undo_change_property(Pid::HIDE_GENERATED_PARENTHESES, true);
-            note->undo_change_property(Pid::HAS_PARENTHESES, ParenthesesMode::BOTH);
+            note->change_property(Pid::HIDE_GENERATED_PARENTHESES, true);
+            note->change_property(Pid::HAS_PARENTHESES, ParenthesesMode::BOTH);
         }
 
         EditChord::remove_chord_parentheses(chord, note_vec);

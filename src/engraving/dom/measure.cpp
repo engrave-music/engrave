@@ -742,11 +742,11 @@ Segment *Measure::find_segment_r(SegmentType st, const Fraction &t) const {
     return 0;
 }
 
-Segment *Measure::undo_get_segment_r(SegmentType type, const Fraction &t) {
+Segment *Measure::ensure_segment_r(SegmentType type, const Fraction &t) {
     Segment *s = find_segment_r(type, t);
     if (s == 0) {
         s = Factory::create_segment(this, type, t);
-        score()->undo_add_element(s);
+        score()->add_element_linked(s);
     }
     return s;
 }
@@ -1102,8 +1102,8 @@ void Measure::cmd_remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
         for (int track = static_cast<int>(e_track) - 1; track >= static_cast<int>(s_track); --track) {
             EngravingItem *el = s->element(track);
             if (el) {
-                el->undo_unlink();
-                score()->do_undo_remove_element(el);
+                el->unlink_tracked();
+                score()->remove_element_tracked(el);
             }
         }
 
@@ -1111,8 +1111,8 @@ void Measure::cmd_remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
         loia::Vec<EngravingItem *> annotations = s->annotations();
         for (EngravingItem *e : annotations) {
             if (allow_remove_when_removing_staves(e, s_staff, e_staff)) {
-                e->undo_unlink();
-                score()->do_undo_remove_element(e);
+                e->unlink_tracked();
+                score()->remove_element_tracked(e);
             }
         }
     }
@@ -1123,8 +1123,8 @@ void Measure::cmd_remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
         }
 
         if (allow_remove_when_removing_staves(e, s_staff, e_staff)) {
-            e->undo_unlink();
-            score()->do_undo_remove_element(e);
+            e->unlink_tracked();
+            score()->remove_element_tracked(e);
         }
     }
 
@@ -1134,7 +1134,7 @@ void Measure::cmd_remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
         MStaff *ms = *(mstaves_.begin() + i);
         score()->apply_mstaff(this, ms, i, false);
     }
-    score()->undo_update_play_count_text(this);
+    score()->update_play_count_text(this);
 }
 
 void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool create_rest) {
@@ -1203,7 +1203,7 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
                 timesig->set_track(staff_idx * ::mu::engraving::voices);
                 timesig->set_ownership_parent(ts);
                 timesig->set_sig(ots->sig(), ots->time_sig_type());
-                score()->undo_add_element(timesig);
+                score()->add_element_linked(timesig);
                 if (constructed) {
                     delete ots;
                 }
@@ -1226,7 +1226,7 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
                 barline->set_track(staff_idx * ::mu::engraving::voices);
                 barline->set_ownership_parent(bs);
                 barline->set_generated(false);
-                score()->undo_add_element(barline);
+                score()->add_element_linked(barline);
             }
         }
     }
@@ -1496,7 +1496,7 @@ void Measure::sort_staves(loia::Vec<staff_idx_t> &dst) {
         e->set_track(idx * ::mu::engraving::voices + voice);
     }
 
-    score()->undo_update_play_count_text(this);
+    score()->update_play_count_text(this);
 }
 
 ///   Check for more than on voice in this measure and staff and
@@ -2010,7 +2010,7 @@ bool Measure::set_property_impl(Pid property_id, const PropertyValue &value) {
         case Pid::REPEAT_COUNT:
             set_repeat_count(value.to_int());
             score()->invalidate_repeat_list();
-            score()->undo_update_play_count_text(this);
+            score()->update_play_count_text(this);
             break;
         case Pid::USER_STRETCH: set_user_stretch(value.to_double()); break;
         case Pid::REPEAT_END:
@@ -2049,9 +2049,9 @@ PropertyValue Measure::property_default_impl(Pid property_id) const {
     return MeasureBase::property_default_impl(property_id);
 }
 
-void Measure::undo_change_property(Pid id, const PropertyValue &v) { undo_change_property(id, v, property_flags(id)); }
+void Measure::change_property(Pid id, const PropertyValue &v) { change_property(id, v, property_flags(id)); }
 
-void Measure::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void Measure::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if ((get_property(id) == v) && (property_flags(id) == ps)) {
         return;
     }
@@ -2059,10 +2059,10 @@ void Measure::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags
         // change also coresponding mmRestMeasure
         Measure *m = const_cast<Measure *>(to_measure(this)->covering_mm_rest_or_this());
         if (m != this) {
-            m->undo_change_property(id, v);
+            m->change_property(id, v);
         }
     }
-    EngravingObject::undo_change_property(id, v, ps);
+    EngravingObject::change_property(id, v, ps);
 }
 
 //    this is a multi measure rest
@@ -2335,7 +2335,7 @@ double Measure::ending_x_for_open_ended_lines() const {
 
 void Measure::style_changed() {
     if (end_bar_line_type() == BarLineType::END_REPEAT) {
-        score()->undo_update_play_count_text(this);
+        score()->update_play_count_text(this);
     }
     MeasureBase::style_changed();
 }
@@ -2442,7 +2442,7 @@ void Measure::trigger_layout(staff_idx_t staff_idx) const { score()->set_layout(
 //     Useful for import filters.
 
 void Measure::set_end_bar_line_type(BarLineType val, track_idx_t track, bool visible, Color color) {
-    Segment *seg = undo_get_segment(SegmentType::END_BAR_LINE, end_tick());
+    Segment *seg = ensure_segment(SegmentType::END_BAR_LINE, end_tick());
     // get existing bar line for this staff, if any
     BarLine *bl = to_bar_line(seg->element(track));
     if (!bl) {

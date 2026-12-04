@@ -180,10 +180,10 @@ Result<Step> prepare(EditContext &context, const SetRepeatBarlines &op) {
                     return refused("a repeat barline cannot split a measure repeat group");
                 }
             }
-            if (start.has_value()) linked->undo_change_property(mu::engraving::Pid::REPEAT_START, *start);
-            if (end.has_value()) linked->undo_change_property(mu::engraving::Pid::REPEAT_END, *end);
-            if (count) linked->undo_change_property(mu::engraving::Pid::REPEAT_COUNT, *count);
-            if (end.has_value()) score->undo_update_play_count_text(linked);
+            if (start.has_value()) linked->change_property(mu::engraving::Pid::REPEAT_START, *start);
+            if (end.has_value()) linked->change_property(mu::engraving::Pid::REPEAT_END, *end);
+            if (count) linked->change_property(mu::engraving::Pid::REPEAT_COUNT, *count);
+            if (end.has_value()) score->update_play_count_text(linked);
         }
         return {};
     };
@@ -238,9 +238,9 @@ Result<Step> prepare(EditContext &context, const SetKeySig &op) {
             if (!(*object)->is_staff()) return invalid(loia::format("a {} is not a staff", (*object)->type_name()));
             Staff *one = mu::engraving::to_staff(*object);
             if (one->score() != score) return invalid("the staff is not in the measure's score");
-            mu::engraving::EditKeySig::undo_change_key_sig(score, one, (*target)->tick(), event);
+            mu::engraving::EditKeySig::change_key_sig(score, one, (*target)->tick(), event);
         } else {
-            for (Staff *each : score->staves()) mu::engraving::EditKeySig::undo_change_key_sig(score, each, (*target)->tick(), event);
+            for (Staff *each : score->staves()) mu::engraving::EditKeySig::change_key_sig(score, each, (*target)->tick(), event);
         }
         return {};
     };
@@ -267,7 +267,7 @@ Result<Step> prepare(EditContext &context, const InsertClef &op) {
         if (!before) before = segment;
         const mu::engraving::Fraction tick = before->tick();
         Clef *was = clef_in_effect(score, tick, mu::engraving::staff2track(mu::engraving::staff_idx_t(staff)));
-        mu::engraving::EditClef::undo_change_clef(score, staff_of, before, clef);
+        mu::engraving::EditClef::change_clef(score, staff_of, before, clef);
         // A clef that the change put in place of nothing, or of another clef, is what
         // the operation created; a clef that changed in place was already the caller's.
         if (Clef *now = clef_in_effect(score, tick, mu::engraving::staff2track(mu::engraving::staff_idx_t(staff))); now && now != was) {
@@ -290,7 +290,7 @@ Result<Step> prepare(EditContext &context, const SetLayoutBreak &op) {
             return invalid(loia::format("a {} is not a measure or a frame", (*object)->type_name()));
         }
         auto *mb = mu::engraving::to_measure_base(*object);
-        mb->undo_set_break(on, kind);
+        mb->change_break(on, kind);
         if (auto *delta = context.delta_log(); delta && on) {
             MeasureBase *target_mb =
                 (mb->is_measure() && mu::engraving::to_measure(mb)->is_mm_rest()) ? mu::engraving::to_measure(mb)->mm_rest_last() : mb;

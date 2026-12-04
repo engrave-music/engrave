@@ -72,12 +72,12 @@ void Score::apply_property_change(EngravingObject *object, Pid id, const Propert
     mutate_property(object, id, value, flags, reset_path);
 }
 
-void Score::undo_change_style_val(Sid idx, const PropertyValue &v) {
+void Score::change_style_val(Sid idx, const PropertyValue &v) {
     const StyleValue value{idx, v};
     mutate_style_values(*this, {&value, 1});
 }
 
-void Score::undo_change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff_idx, bool change_links_parents) {
+void Score::change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff_idx, bool change_links_parents) {
     if (!element || !parent) {
         return;
     }
@@ -129,7 +129,7 @@ void Score::undo_change_parent(EngravingItem *element, EngravingItem *parent, st
         } else if (linked_origin && !linked_dest) {
             // Part - move is to a different staff
             // Remove original item
-            linked_score->undo_remove_element(item, false);
+            linked_score->remove_element_linked(item, false);
             recreate_item_needed = true;
         }
     }
@@ -157,15 +157,15 @@ void Score::undo_change_parent(EngravingItem *element, EngravingItem *parent, st
                 new_item->set_ownership_parent(linked_parent);
                 new_item->set_track(linked_score->staff_idx(linked_dest) * ::mu::engraving::voices);
                 new_item->set_offset(PointF());
-                linked_parent->undo_add_element(new_item, false);
+                linked_parent->add_element_linked(new_item, false);
             }
         }
     }
 }
 
-void Score::undo_change_element(EngravingItem *old_element, EngravingItem *new_element) {
+void Score::change_element(EngravingItem *old_element, EngravingItem *new_element) {
     if (!old_element) {
-        undo_add_element(new_element);
+        add_element_linked(new_element);
     } else {
         const auto links = old_element->link_list();
         for (EngravingObject *obj : links) {
@@ -276,13 +276,13 @@ static Chord *find_linked_chord(Chord *c, Staff *nstaff) {
     return nc;
 }
 
-void Score::undo_remove_part(Part *part, size_t part_idx) { apply_part_membership(part, part_idx, false); }
+void Score::remove_part_tracked(Part *part, size_t part_idx) { apply_part_membership(part, part_idx, false); }
 
-void Score::undo_insert_part(Part *part, size_t target_part_index) { apply_part_membership(part, target_part_index, true); }
+void Score::insert_part_tracked(Part *part, size_t target_part_index) { apply_part_membership(part, target_part_index, true); }
 
 //    idx - index of staff in part
 
-void Score::undo_remove_staff(Staff *staff) {
+void Score::remove_staff_tracked(Staff *staff) {
     const staff_idx_t staff_index = staff->idx();
     assert(staff_index != muse::nidx);
 
@@ -303,8 +303,8 @@ void Score::undo_remove_staff(Staff *staff) {
     }
 
     for (Spanner *spanner : spanners_to_remove) {
-        spanner->undo_unlink();
-        do_undo_remove_element(spanner);
+        spanner->unlink_tracked();
+        remove_element_tracked(spanner);
     }
 
     //
@@ -317,14 +317,14 @@ void Score::undo_remove_staff(Staff *staff) {
         }
     }
 
-    staff->undo_unlink();
+    staff->unlink_tracked();
 
     apply_staff_membership(staff, muse::nidx, false);
 }
 
 //    idx - index of staff in part
 
-void Score::undo_insert_staff(Staff *staff, staff_idx_t ridx, bool create_rests) {
+void Score::insert_staff_tracked(Staff *staff, staff_idx_t ridx, bool create_rests) {
     apply_staff_membership(staff, ridx, true);
     staff_idx_t idx = staff_idx(staff->part()) + ridx;
     for (Measure *m = first_measure(); m; m = m->next_measure()) {
@@ -350,14 +350,14 @@ static void propagate_section_break(LayoutBreak *lb, MeasureBase *target_mb) {
             conflicts.push_back(item);
         }
     }
-    for (auto *item : conflicts) score->undo_remove_element(item, false);
+    for (auto *item : conflicts) score->remove_element_linked(item, false);
     auto *e = lb->linked_clone();
     e->set_score(score);
     e->set_ownership_parent(target_mb);
-    score->do_undo_add_element(e);
+    score->add_element_tracked(e);
 }
 
-void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, bool ctrl_modifier, EngravingItem *element_to_relink) {
+void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves, bool ctrl_modifier, EngravingItem *element_to_relink) {
     Staff *ostaff = element->staff();
     track_idx_t strack = element->track();
 
@@ -425,32 +425,32 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
                 nsp->set_track2(nsp->track() + track_delta);
                 nsp->compute_start_element();
                 nsp->compute_end_element();
-                do_undo_add_element(nsp);
+                add_element_tracked(nsp);
             } else if (et == ElementType::MARKER || et == ElementType::JUMP) {
                 Measure *om = to_measure(element->ownership_parent());
                 Measure *m = score->tick2measure(om->tick());
                 ne->set_track(ntrack);
                 ne->set_ownership_parent(m);
-                do_undo_add_element(ne);
+                add_element_tracked(ne);
             } else if (et == ElementType::MEASURE_NUMBER) {
                 to_measure(element->ownership_parent())
-                    ->undo_change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::SHOW));
+                    ->change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::SHOW));
             } else if (et == ElementType::PLAY_COUNT_TEXT) {
                 Segment *segment = to_segment(element->ownership_parent());
                 Fraction tick = segment->tick();
                 Measure *m = score->tick2measure(tick - Fraction::eps());
-                Segment *seg = m->undo_get_segment(SegmentType::END_BAR_LINE, tick);
+                Segment *seg = m->ensure_segment(SegmentType::END_BAR_LINE, tick);
                 ne->set_track(ntrack);
                 ne->set_ownership_parent(seg);
-                do_undo_add_element(ne);
+                add_element_tracked(ne);
             } else {
                 Segment *segment = to_segment(element->ownership_parent());
                 Fraction tick = segment->tick();
                 Measure *m = score->tick2measure(tick);
-                Segment *seg = m->undo_get_segment(SegmentType::CHORD_REST, tick);
+                Segment *seg = m->ensure_segment(SegmentType::CHORD_REST, tick);
                 ne->set_track(ntrack);
                 ne->set_ownership_parent(seg);
-                do_undo_add_element(ne);
+                add_element_tracked(ne);
             }
         }
 
@@ -473,7 +473,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
             }
         }
         if (links == 0 || !add_to_linked_staves) {
-            do_undo_add_element(element);
+            add_element_tracked(element);
             return;
         }
         for (EngravingObject *ee : *links) {
@@ -507,7 +507,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
             ne->set_score(e->score());
             ne->set_ownership_parent(e);
             if (ne->is_parenthesis() && !ne->generated() && !ne->eid().is_valid()) ne->assign_new_eid();
-            do_undo_add_element(ne);
+            add_element_tracked(ne);
         }
         return;
     }
@@ -515,7 +515,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
     if (et == ElementType::LAYOUT_BREAK) {
         LayoutBreak *lb = to_layout_break(element);
         if (lb->layout_break_type() == LayoutBreakType::SECTION) {
-            do_undo_add_element(lb);
+            add_element_tracked(lb);
             MeasureBase *m = lb->measure();
             if (m->is_box()) {
                 // for frames, use linked frames
@@ -563,7 +563,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
          et != ElementType::TREMOLOBAR && et != ElementType::FRET_DIAGRAM && et != ElementType::FERMATA && et != ElementType::HARMONY &&
          et != ElementType::HARP_DIAGRAM && et != ElementType::FIGURED_BASS && et != ElementType::CLEF && et != ElementType::AMBITUS &&
          et != ElementType::PLAY_COUNT_TEXT)) {
-        do_undo_add_element(element);
+        add_element_tracked(element);
         return;
     }
 
@@ -704,7 +704,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
                 BarLine *bl = to_bar_line(seg->element(linked_track));
                 na->set_ownership_parent(bl);
             }
-            do_undo_add_element(na);
+            add_element_tracked(na);
         } else if (element->is_chord_line() || element->is_lyrics()) {
             ChordRest *cr = to_chord_rest(element->ownership_parent());
             Segment *segment = cr->segment();
@@ -729,7 +729,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
                 Note *new_note = to_chord(ncr)->find_note(old_chord_line->note()->pitch());
                 new_chord_line->set_note(new_note);
             }
-            do_undo_add_element(ne);
+            add_element_tracked(ne);
         } else if (element->is_harmony() && element->ownership_parent()->is_fret_diagram()) {
             EngravingItem *parent_fd = element->ownership_parent_item();
             if (parent_fd->score() != score) {
@@ -737,7 +737,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
                 EngravingItem *linked_fd = parent_fd->find_linked_in_score(score);
                 ne->set_ownership_parent(linked_fd);
             }
-            do_undo_add_element(ne);
+            add_element_tracked(ne);
         }
         //
         // elements with Segment as parent
@@ -756,7 +756,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
             if (m->tick() == tick && (add_clef_to_prev_measure || add_bl_to_prev_measure) && m->prev_measure()) {
                 m = m->prev_measure();
             }
-            Segment *seg = m->undo_get_segment(segment->segment_type(), tick);
+            Segment *seg = m->ensure_segment(segment->segment_type(), tick);
             ne->set_track(linked_track);
             ne->set_ownership_parent(seg);
 
@@ -771,7 +771,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
                 }
             }
 
-            do_undo_add_element(ne);
+            add_element_tracked(ne);
             // transpose harmony if necessary
             if (element->is_harmony() && ne != element) {
                 Harmony *h = to_harmony(ne);
@@ -782,7 +782,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
                         if (!score->style().style_b(Sid::CONCERT_PITCH)) {
                             interval.flip();
                         }
-                        Transpose::undo_transpose_harmony(h, interval);
+                        Transpose::transpose_harmony(h, interval);
                     }
                 }
             }
@@ -799,7 +799,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
                     break;
                 }
                 if (exclude != ne->exclude_vertical_align()) {
-                    ne->undo_change_property(Pid::EXCLUDE_VERTICAL_ALIGN, exclude);
+                    ne->change_property(Pid::EXCLUDE_VERTICAL_ALIGN, exclude);
                 }
             }
         } else if (element->is_slur() || element->is_hairpin() || element->is_ottava() || element->is_trill() || element->is_vibrato() ||
@@ -852,9 +852,9 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
                 }
             }
 
-            do_undo_add_element(nsp);
+            add_element_tracked(nsp);
         } else if (et == ElementType::GLISSANDO || et == ElementType::GUITAR_BEND || et == ElementType::NOTELINE) {
-            do_undo_add_element(to_spanner(ne));
+            add_element_tracked(to_spanner(ne));
         } else if (element->is_type(ElementType::TREMOLO_TWOCHORD)) {
             TremoloTwoChord *tremolo = item_cast<TremoloTwoChord *>(element);
             ChordRest *cr1 = to_chord_rest(tremolo->chord1());
@@ -873,12 +873,12 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
             TremoloTwoChord *ntremolo = item_cast<TremoloTwoChord *>(ne);
             ntremolo->set_chords(c1, c2);
             ntremolo->set_ownership_parent(c1);
-            do_undo_add_element(ntremolo);
+            add_element_tracked(ntremolo);
         } else if (element->is_type(ElementType::TREMOLO_SINGLECHORD)) {
             Chord *cr = to_chord(element->ownership_parent());
             Chord *c1 = find_linked_chord(cr, score->staff(staff_idx));
             ne->set_ownership_parent(c1);
-            do_undo_add_element(ne);
+            add_element_tracked(ne);
         } else if (element->is_arpeggio() || element->is_chord_bracket()) {
             ChordRest *cr = to_chord_rest(element->ownership_parent());
             Segment *s = cr->segment();
@@ -887,7 +887,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
             Segment *ns = nm->find_segment(s->segment_type(), s->tick());
             Chord *c1 = to_chord(ns->element(linked_track));
             ne->set_ownership_parent(c1);
-            do_undo_add_element(ne);
+            add_element_tracked(ne);
         } else if (element->is_tie()) {
             Tie *tie = to_tie(element);
             Note *n1 = tie->start_note();
@@ -919,7 +919,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
             ntie->set_track2(track2);
             ntie->set_start_note(nn1);
             ntie->set_end_note(nn2);
-            do_undo_add_element(ntie);
+            add_element_tracked(ntie);
         } else if (element->is_instrument_change()) {
             InstrumentChange *is = to_instrument_change(element);
             Segment *s1 = is->segment();
@@ -937,7 +937,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
             } else if (nis != is) {
                 nis->set_instrument(*is->instrument());
             }
-            do_undo_add_element(nis);
+            add_element_tracked(nis);
             // transpose root score; parts will follow
             if (score->is_master() && nis->staff()->transpose(tick_start) != old_v) {
                 auto i = part->instruments().upper_bound(tick_start.ticks());
@@ -952,12 +952,12 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
             if (m->tick() == tick) {
                 m = m->prev_measure();
             }
-            Segment *seg = m->undo_get_segment(SegmentType::BREATH, tick);
+            Segment *seg = m->ensure_segment(SegmentType::BREATH, tick);
             Breath *nbreath = to_breath(ne);
             nbreath->set_score(score);
             nbreath->set_track(linked_track);
             nbreath->set_ownership_parent(seg);
-            do_undo_add_element(nbreath);
+            add_element_tracked(nbreath);
         } else {
             LOGW("undoAddElement: unhandled: <%s>", element->type_name());
         }
@@ -975,16 +975,16 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
     }
 }
 
-void Score::undo_add_cr(ChordRest *cr, Measure *measure, const Fraction &tick) {
+void Score::add_cr(ChordRest *cr, Measure *measure, const Fraction &tick) {
     assert(!cr->is_chord() || !(to_chord(cr)->notes()).empty());
     if (!cr->lyrics().empty()) {
         // Add chordrest and lyrics separately for correct
         // handling of adding lyrics to linked staves.
         loia::Vec<Lyrics *> lyrics;
         std::swap(lyrics, cr->lyrics());
-        undo_add_cr(cr, measure, tick);
+        add_cr(cr, measure, tick);
         for (Lyrics *l : lyrics) {
-            undo_add_element(l);
+            add_element_linked(l);
         }
         return;
     }
@@ -1012,7 +1012,7 @@ void Score::undo_add_cr(ChordRest *cr, Measure *measure, const Fraction &tick) {
             LOGD("measure not found");
             break;
         }
-        Segment *seg = m->undo_get_segment(segment_type, tick);
+        Segment *seg = m->ensure_segment(segment_type, tick);
 
         assert(seg->segment_type() == segment_type);
 
@@ -1057,11 +1057,11 @@ void Score::undo_add_cr(ChordRest *cr, Measure *measure, const Fraction &tick) {
             to_rest(newcr)->set_gap(false);
         }
 
-        do_undo_add_element(newcr);
+        add_element_tracked(newcr);
     }
 }
 
-void Score::undo_remove_element(EngravingItem *element, bool remove_linked) {
+void Score::remove_element_linked(EngravingItem *element, bool remove_linked) {
     if (!element) {
         return;
     }
@@ -1069,7 +1069,7 @@ void Score::undo_remove_element(EngravingItem *element, bool remove_linked) {
     for (EngravingObject *ee : element->link_list()) {
         EngravingItem *e = static_cast<EngravingItem *>(ee);
         if (e == element || remove_linked) {
-            do_undo_remove_element(e);
+            remove_element_tracked(e);
 
             if (e->ownership_parent() && (e->ownership_parent()->is_segment())) {
                 Segment *s = to_segment(e->ownership_parent());
@@ -1090,7 +1090,7 @@ void Score::undo_remove_element(EngravingItem *element, bool remove_linked) {
 
         if (measure) {
             for (int i = 0; i < repeat->num_measures(); ++i) {
-                undo_change_measure_repeat_count(measure, 0, staff_idx);
+                change_measure_repeat_count(measure, 0, staff_idx);
                 measure = measure->next_measure();
             }
         }
@@ -1098,12 +1098,12 @@ void Score::undo_remove_element(EngravingItem *element, bool remove_linked) {
 
     for (Segment *s : segments) {
         if (s->empty()) {
-            do_undo_remove_element(s);
+            remove_element_tracked(s);
         }
     }
 }
 
-void Score::undo_remove_hopo_text(HammerOnPullOffText *hopo_text) {
+void Score::remove_hopo_text(HammerOnPullOffText *hopo_text) {
     Chord *start_chord = hopo_text->start_chord();
     Chord *end_chord = hopo_text->end_chord();
     IF_ASSERT_FAILED(start_chord && end_chord) { return; }
@@ -1117,7 +1117,7 @@ void Score::undo_remove_hopo_text(HammerOnPullOffText *hopo_text) {
     IF_ASSERT_FAILED(hopo_start_chord && hopo_end_chord) { return; }
 
     if (start_chord == hopo_start_chord && end_chord == hopo_end_chord) {
-        undo_remove_element(hopo);
+        remove_element_linked(hopo);
         return;
     }
 
@@ -1130,9 +1130,9 @@ void Score::undo_remove_hopo_text(HammerOnPullOffText *hopo_text) {
     if (shorten_from_start) {
         Fraction new_start_tick = hopo_text_end_tick;
         Fraction new_ticks = hopo_end_tick - new_start_tick;
-        hopo->undo_change_property(Pid::SPANNER_TICK, new_start_tick);
-        hopo->undo_change_property(Pid::SPANNER_TICKS, new_ticks);
-        hopo->undo_change_start_end_elements(end_chord, hopo_end_chord);
+        hopo->change_property(Pid::SPANNER_TICK, new_start_tick);
+        hopo->change_property(Pid::SPANNER_TICKS, new_ticks);
+        hopo->change_start_end_elements(end_chord, hopo_end_chord);
         if (start_chord != hopo_start_chord) {
             HammerOnPullOff *new_hopo = Factory::create_hammer_on_pull_off(score()->dummy());
             new_hopo->set_track(hopo->track());
@@ -1140,13 +1140,13 @@ void Score::undo_remove_hopo_text(HammerOnPullOffText *hopo_text) {
             new_hopo->set_tick2(hopo_text_start_tick);
             new_hopo->set_start_element(hopo_start_chord);
             new_hopo->set_end_element(start_chord);
-            score()->undo_add_element(new_hopo);
+            score()->add_element_linked(new_hopo);
         }
     } else {
         Fraction new_end_tick = hopo_text_start_tick;
         Fraction new_ticks = new_end_tick - hopo_start_tick;
-        hopo->undo_change_property(Pid::SPANNER_TICKS, new_ticks);
-        hopo->undo_change_start_end_elements(hopo_start_chord, start_chord);
+        hopo->change_property(Pid::SPANNER_TICKS, new_ticks);
+        hopo->change_start_end_elements(hopo_start_chord, start_chord);
         if (end_chord != hopo_end_chord) {
             HammerOnPullOff *new_hopo = new HammerOnPullOff(score()->dummy());
             new_hopo->set_track(hopo->track());
@@ -1154,7 +1154,7 @@ void Score::undo_remove_hopo_text(HammerOnPullOffText *hopo_text) {
             new_hopo->set_tick2(hopo_end_tick);
             new_hopo->set_start_element(end_chord);
             new_hopo->set_end_element(hopo_end_chord);
-            score()->undo_add_element(new_hopo);
+            score()->add_element_linked(new_hopo);
         }
     }
 }

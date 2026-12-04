@@ -154,13 +154,13 @@ void TextLineBase::reset() {
 
     SLine::reset();
     if (!begin_styled) {
-        undo_change_property(Pid::BEGIN_TEXT, begin_text, PropertyFlags::UNSTYLED);
+        change_property(Pid::BEGIN_TEXT, begin_text, PropertyFlags::UNSTYLED);
     }
     if (!cont_styled) {
-        undo_change_property(Pid::CONTINUE_TEXT, cont_text, PropertyFlags::UNSTYLED);
+        change_property(Pid::CONTINUE_TEXT, cont_text, PropertyFlags::UNSTYLED);
     }
     if (!end_styled) {
-        undo_change_property(Pid::END_TEXT, end_text, PropertyFlags::UNSTYLED);
+        change_property(Pid::END_TEXT, end_text, PropertyFlags::UNSTYLED);
     }
 }
 

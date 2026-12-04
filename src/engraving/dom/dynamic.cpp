@@ -273,8 +273,8 @@ HairpinSegment *Dynamic::find_snap_before_hairpin_across_system_break() const {
 int Dynamic::dynamic_velocity(DynamicType t) { return ::mu::engraving::Dynamic::dyn_list[int(t)].velocity; }
 
 void Dynamic::reset() {
-    undo_reset_property(Pid::DIRECTION);
-    undo_reset_property(Pid::CENTER_BETWEEN_STAVES);
+    reset_property_linked(Pid::DIRECTION);
+    reset_property_linked(Pid::CENTER_BETWEEN_STAVES);
     TextBase::reset();
     Expression *snapped_exp = snapped_expression();
     if (snapped_exp && !snapped_exp->offset().is_null()) {

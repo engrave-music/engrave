@@ -123,14 +123,14 @@ PropertyValue SlurTieSegment::property_default_impl(Pid id) const {
 
 void SlurTieSegment::reset() {
     EngravingItem::reset();
-    undo_reset_property(Pid::SLUR_UOFF1);
-    undo_reset_property(Pid::SLUR_UOFF2);
-    undo_reset_property(Pid::SLUR_UOFF3);
-    undo_reset_property(Pid::SLUR_UOFF4);
+    reset_property_linked(Pid::SLUR_UOFF1);
+    reset_property_linked(Pid::SLUR_UOFF2);
+    reset_property_linked(Pid::SLUR_UOFF3);
+    reset_property_linked(Pid::SLUR_UOFF4);
     slur_tie()->reset();
 }
 
-void SlurTieSegment::undo_change_property(Pid pid, const PropertyValue &val, PropertyFlags ps) {
+void SlurTieSegment::change_property(Pid pid, const PropertyValue &val, PropertyFlags ps) {
     if (pid == Pid::AUTOPLACE && (val.to_bool() == true && !autoplace())) {
         // Switching autoplacement on. Save user-defined
         // placement properties to undo stack.
@@ -140,7 +140,7 @@ void SlurTieSegment::undo_change_property(Pid pid, const PropertyValue &val, Pro
         notify_property_change(Pid::SLUR_UOFF4);
         // other will be saved in base classes.
     }
-    SpannerSegment::undo_change_property(pid, val, ps);
+    SpannerSegment::change_property(pid, val, ps);
 }
 
 SlurTie::SlurTie(const ElementType &type, EngravingObject *parent) : Spanner(type, parent) {
@@ -194,8 +194,8 @@ void SlurTie::fixup_segments(unsigned nsegs) {
 
 void SlurTie::reset() {
     EngravingItem::reset();
-    undo_reset_property(Pid::SLUR_DIRECTION);
-    undo_reset_property(Pid::SLUR_STYLE_TYPE);
-    undo_reset_property(Pid::MASK_SLURTIE);
+    reset_property_linked(Pid::SLUR_DIRECTION);
+    reset_property_linked(Pid::SLUR_STYLE_TYPE);
+    reset_property_linked(Pid::MASK_SLURTIE);
 }
 } // namespace mu::engraving

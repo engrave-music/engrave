@@ -1543,16 +1543,16 @@ loia::String TextBase::strip_text(bool remove_style, bool remove_size, bool remo
     return txt;
 }
 
-void TextBase::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void TextBase::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (ps == PropertyFlags::STYLED && v == property_default(id)) {
         // this is a reset
         // remove some custom formatting
         if (id == Pid::FONT_STYLE) {
-            undo_change_property(Pid::TEXT, strip_text(true, false, false), property_flags(id));
+            change_property(Pid::TEXT, strip_text(true, false, false), property_flags(id));
         } else if (id == Pid::FONT_SIZE) {
-            undo_change_property(Pid::TEXT, strip_text(false, true, false), property_flags(id));
+            change_property(Pid::TEXT, strip_text(false, true, false), property_flags(id));
         } else if (id == Pid::FONT_FACE) {
-            undo_change_property(Pid::TEXT, strip_text(false, false, true), property_flags(id));
+            change_property(Pid::TEXT, strip_text(false, false, true), property_flags(id));
         }
     }
 
@@ -1560,7 +1560,7 @@ void TextBase::undo_change_property(Pid id, const PropertyValue &v, PropertyFlag
     static const PropertyIdSet character_specific_properties = PropertyIdSet::from_span(character_specific_property_vals);
 
     if (!muse::contains(character_specific_properties, id)) {
-        EngravingItem::undo_change_property(id, v, ps);
+        EngravingItem::change_property(id, v, ps);
         return;
     }
 

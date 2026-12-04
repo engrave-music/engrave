@@ -91,7 +91,7 @@ void EngravingPartsTests::create_linked_staff(MasterScore *master_score) {
     ASSERT_TRUE(source_staff);
     Staff *linked_staff = Factory::create_staff(source_staff->part());
     linked_staff->set_part(source_staff->part());
-    master_score->undo_insert_staff(linked_staff, 1, false);
+    master_score->insert_staff_tracked(linked_staff, 1, false);
     Excerpt::clone_staff(source_staff, linked_staff);
     master_score->mutation_session()->end();
     ASSERT_TRUE(master_score->staff(1));
@@ -298,8 +298,8 @@ MasterScore *EngravingPartsTests::do_add_breath() {
         b->set_track(note->track());
         b->set_pos(PointF());
         b->set_placement(b->track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE);
-        b->set_ownership_parent(m->undo_get_segment(SegmentType::BREATH, chord->end_tick()));
-        score->undo_add_element(b);
+        b->set_ownership_parent(m->ensure_segment(SegmentType::BREATH, chord->end_tick()));
+        score->add_element_linked(b);
     }); // does layout
 
     return score;
@@ -356,7 +356,7 @@ MasterScore *EngravingPartsTests::do_add_fingering() {
     score->mutation_session()->run([&] {
         b->set_track(note->track());
         b->set_ownership_parent(note);
-        score->undo_add_element(b);
+        score->add_element_linked(b);
     }); // does layout
     return score;
 }
@@ -420,7 +420,7 @@ MasterScore *EngravingPartsTests::do_add_symbol() {
     score->mutation_session()->run([&] {
         b->set_track(note->track());
         b->set_ownership_parent(note);
-        score->undo_add_element(b);
+        score->add_element_linked(b);
     }); // does layout
     return score;
 }
@@ -485,7 +485,7 @@ MasterScore *EngravingPartsTests::do_add_chordline() {
         b->set_track(note->track());
         b->set_note(note);
         b->set_ownership_parent(chord);
-        score->undo_add_element(b);
+        score->add_element_linked(b);
     }); // does layout
     return score;
 }
@@ -598,7 +598,7 @@ TEST_F(EngravingPartsTests, partExclusion) {
     // Invert exclusion property
     for (EngravingItem *item : items_to_exclude) {
         bool exclude = item->get_property(Pid::EXCLUDE_FROM_OTHER_PARTS).to_bool();
-        item->undo_change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, !exclude);
+        item->change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, !exclude);
     }
 
     // Excluded items are not in the part anymore and viceversa
@@ -607,7 +607,7 @@ TEST_F(EngravingPartsTests, partExclusion) {
     // Revert again and check it is equal to the initial file again
     for (EngravingItem *item : items_to_exclude) {
         bool exclude = item->get_property(Pid::EXCLUDE_FROM_OTHER_PARTS).to_bool();
-        item->undo_change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, !exclude);
+        item->change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, !exclude);
     }
 
     // Not applicable anymore because creating new elements creates new EIDs too
@@ -653,11 +653,11 @@ TEST_F(EngravingPartsTests, reincluded_measure_start_clef_leaves_previous_measur
     ASSERT_NE(clef_at(part_second, Fraction(0, 1)), nullptr);
     ASSERT_EQ(clef_at(part_second, Fraction(0, 1)), start_clef->find_linked_in_score(part_score));
 
-    start_clef->undo_change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, true);
+    start_clef->change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, true);
     ASSERT_EQ(clef_at(part_second, Fraction(0, 1)), nullptr);
     ASSERT_EQ(start_clef->find_linked_in_score(part_score), nullptr);
 
-    start_clef->undo_change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, false);
+    start_clef->change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, false);
 
     EXPECT_EQ(clef_at(first, first->ticks()), end_clef);
     EXPECT_EQ(end_clef->clef_type(), ClefType::F);
@@ -692,10 +692,10 @@ TEST_F(EngravingPartsTests, reincluded_clef_closing_last_measure_stays_in_last_m
     ASSERT_NE(part_last, part_first);
     ASSERT_NE(clef_at(part_last, part_last->ticks()), nullptr);
 
-    clef->undo_change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, true);
+    clef->change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, true);
     ASSERT_EQ(clef_at(part_last, part_last->ticks()), nullptr);
 
-    clef->undo_change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, false);
+    clef->change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, false);
 
     EXPECT_EQ(clef_at(last, last->ticks()), clef);
     Clef *part_clef = clef_at(part_last, part_last->ticks());
@@ -731,16 +731,16 @@ TEST_F(EngravingPartsTests, partPropertyLinking) {
     Dynamic *test_item = to_dynamic(dynamic->find_linked_in_score(part_score));
     ASSERT_TRUE(test_item);
 
-    test_item->undo_change_property(Pid::PLACEMENT, PropertyValue::from_value(PlacementV::ABOVE), PropertyFlags::NOSTYLE);
-    test_item->undo_change_property(Pid::MUSICAL_SYMBOLS_SCALE, PropertyValue::from_value(1.2), PropertyFlags::NOSTYLE);
+    test_item->change_property(Pid::PLACEMENT, PropertyValue::from_value(PlacementV::ABOVE), PropertyFlags::NOSTYLE);
+    test_item->change_property(Pid::MUSICAL_SYMBOLS_SCALE, PropertyValue::from_value(1.2), PropertyFlags::NOSTYLE);
     EXPECT_FALSE(test_item->is_position_linked_to_master());
     EXPECT_FALSE(test_item->is_appearance_linked_to_master());
 
     EXPECT_TRUE(
         ScoreComp::save_compare_score(part_score, "partPropertyLinking-part-1.mscx", ::parts_data_dir + "partPropertyLinking-part-1.mscx"));
 
-    test_item->undo_change_property(Pid::POSITION_LINKED_TO_MASTER, true, PropertyFlags::NOSTYLE);
-    test_item->undo_change_property(Pid::APPEARANCE_LINKED_TO_MASTER, true, PropertyFlags::NOSTYLE);
+    test_item->change_property(Pid::POSITION_LINKED_TO_MASTER, true, PropertyFlags::NOSTYLE);
+    test_item->change_property(Pid::APPEARANCE_LINKED_TO_MASTER, true, PropertyFlags::NOSTYLE);
     EXPECT_TRUE(
         ScoreComp::save_compare_score(part_score, "partPropertyLinking-part-0.mscx", ::parts_data_dir + "partPropertyLinking-part-0.mscx"));
     delete master_score;

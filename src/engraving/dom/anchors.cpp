@@ -155,15 +155,15 @@ void MoveElementAnchors::do_move_segment(EngravingItem *element, Segment *new_se
         if (linked_parent_measure_is_m_mrest != parent_measure_is_mm_rest) {
             for (EngravingObject *child : linked_element->children()) {
                 // e.g. fret diagram should also remove the harmony
-                child->undo_unlink();
-                score->undo_remove_element(to_engraving_item(child));
+                child->unlink_tracked();
+                score->remove_element_linked(to_engraving_item(child));
             }
-            linked_element->undo_unlink();
-            score->undo_remove_element(static_cast<EngravingItem *>(linked_element));
+            linked_element->unlink_tracked();
+            score->remove_element_linked(static_cast<EngravingItem *>(linked_element));
         }
     }
 
-    score->undo_change_parent(element, new_seg, element->staff_idx());
+    score->change_parent(element, new_seg, element->staff_idx());
     move_snapped_items(element, new_seg, tick_diff);
 }
 
@@ -213,7 +213,7 @@ void MoveElementAnchors::do_move_harmony_or_fret_diagram_segment(EngravingItem *
     for (EngravingObject *item : element->link_list()) {
         Score *score = item->score();
         Measure *measure = score->tick2measure(new_seg->tick());
-        Segment *chord_rest_seg = measure->undo_get_segment(SegmentType::CHORD_REST, new_seg->tick());
+        Segment *chord_rest_seg = measure->ensure_segment(SegmentType::CHORD_REST, new_seg->tick());
         if (item == element) {
             new_seg = chord_rest_seg;
         }
@@ -229,7 +229,7 @@ void MoveElementAnchors::do_move_harmony_or_fret_diagram_segment(EngravingItem *
         if (old_segment) {
             old_segment->check_empty();
             if (old_segment->empty()) {
-                score->undo_remove_element(old_segment);
+                score->remove_element_linked(old_segment);
             }
         }
     }
@@ -238,24 +238,24 @@ void MoveElementAnchors::do_move_harmony_or_fret_diagram_segment(EngravingItem *
 void MoveElementAnchors::move_snapped_items(EngravingItem *element, Segment *new_seg, Fraction tick_diff) {
     if (EngravingItem *item_after = element->mutldata()->item_snapped_after()) {
         if (item_after->is_text_base() && item_after->parent() != new_seg) {
-            element->score()->undo_change_parent(item_after, new_seg, item_after->staff_idx());
+            element->score()->change_parent(item_after, new_seg, item_after->staff_idx());
             move_snapped_items(item_after, new_seg, tick_diff);
         } else if (item_after->is_text_line_base_segment()) {
             TextLineBase *text_line = ((TextLineBaseSegment *) item_after)->text_line_base();
             if (text_line->tick() != new_seg->tick()) {
-                text_line->undo_move_start(tick_diff);
+                text_line->move_start(tick_diff);
             }
         }
     }
 
     if (EngravingItem *item_before = element->mutldata()->item_snapped_before()) {
         if (item_before->is_text_base() && item_before->parent() != new_seg) {
-            element->score()->undo_change_parent(item_before, new_seg, item_before->staff_idx());
+            element->score()->change_parent(item_before, new_seg, item_before->staff_idx());
             move_snapped_items(item_before, new_seg, tick_diff);
         } else if (item_before->is_text_line_base_segment()) {
             TextLineBase *text_line = ((TextLineBaseSegment *) item_before)->text_line_base();
             if (text_line->tick2() != new_seg->tick()) {
-                text_line->undo_move_end(tick_diff);
+                text_line->move_end(tick_diff);
             }
         }
     }

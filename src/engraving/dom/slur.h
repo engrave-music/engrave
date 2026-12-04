@@ -115,14 +115,14 @@ public:
 
     double scaling_factor() const override;
 
-    void undo_set_incoming(bool incoming);
-    void undo_set_outgoing(bool outgoing);
+    void change_incoming(bool incoming);
+    void change_outgoing(bool outgoing);
     void set_incoming(bool incoming);
     void set_outgoing(bool outgoing);
     bool is_incoming() const;
     bool is_outgoing() const;
 
-    void undo_change_start_end_elements(ChordRest *scr, ChordRest *ecr);
+    void change_start_end_elements(ChordRest *scr, ChordRest *ecr);
 
 protected:
     Slur(ElementType type, const Slur &);

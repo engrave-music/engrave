@@ -961,15 +961,15 @@ void Note::update_head_group(const NoteHeadGroup head_group) {
 
     if (links()) {
         for (EngravingObject *score_element : *links()) {
-            score_element->undo_change_property(Pid::HEAD_GROUP, group);
+            score_element->change_property(Pid::HEAD_GROUP, group);
             Note *note = to_note(score_element);
 
             if (note->staff() && !note->staff()->is_drum_staff(chord()->tick()) && group == NoteHeadGroup::HEAD_CROSS) {
-                score_element->undo_change_property(Pid::DEAD, true);
+                score_element->change_property(Pid::DEAD, true);
             }
         }
     } else {
-        undo_change_property(Pid::HEAD_GROUP, group);
+        change_property(Pid::HEAD_GROUP, group);
     }
 }
 
@@ -1425,7 +1425,7 @@ static bool has_altered_unison(Note *note) {
 void Note::update_accidental(AccidentalState *as) {
     if (dead_note() && configuration()->keep_dead_notes_unchanged_on_transpose()) {
         if (accidental_) {
-            score()->undo_remove_element(accidental_);
+            score()->remove_element_linked(accidental_);
         }
         int e_abs_line = abs_step(tpc(), epitch());
         as->set_accidental_val(e_abs_line, tpc2alter(tpc()), false);
@@ -1438,13 +1438,13 @@ void Note::update_accidental(AccidentalState *as) {
     // Ensure centOffset_ and microtonal accidental match (they can mismatch when switching from TAB)
     if (muse::real_is_null(cent_offset_)) {
         if (accidental_ && !muse::real_is_null(Accidental::subtype2cent_offset(accidental_->accidental_type()))) {
-            score()->undo_remove_element(accidental_);
+            score()->remove_element_linked(accidental_);
         }
     } else {
         if (accidental_) {
             bool correct = muse::real_is_equal(Accidental::subtype2cent_offset(accidental_->accidental_type()), cent_offset_);
             if (!correct) {
-                accidental_->undo_change_property(Pid::ACCIDENTAL_TYPE, static_cast<int>(Accidental::cent_offset2_subtype(cent_offset_)));
+                accidental_->change_property(Pid::ACCIDENTAL_TYPE, static_cast<int>(Accidental::cent_offset2_subtype(cent_offset_)));
             }
         } else {
             AccidentalType acc_type = Accidental::value2_microtonal_subtype(tpc2alter(tpc()), quarter_tone_offset());
@@ -1486,18 +1486,18 @@ void Note::update_accidental(AccidentalState *as) {
                 Accidental *a = Factory::create_accidental(this);
                 a->set_accidental_type(acci);
                 a->set_visible(visible());
-                score()->undo_add_element(a);
+                score()->add_element_linked(a);
             } else if (accidental_->accidental_type() != acci) {
                 Accidental *a = accidental_->clone();
                 a->set_ownership_parent(this);
                 a->set_accidental_type(acci);
-                score()->undo_change_element(accidental_, a);
+                score()->change_element(accidental_, a);
             }
         } else {
             if (accidental_) {
                 // remove this if it was AUTO:
                 if (accidental_->role() == AccidentalRole::AUTO) {
-                    score()->undo_remove_element(accidental_);
+                    score()->remove_element_linked(accidental_);
                 } else {
                     // keep it, but update type if needed
                     acci = Accidental::value2subtype(acc_val);
@@ -1508,7 +1508,7 @@ void Note::update_accidental(AccidentalState *as) {
                         Accidental *a = accidental_->clone();
                         a->set_ownership_parent(this);
                         a->set_accidental_type(acci);
-                        score()->undo_change_element(accidental_, a);
+                        score()->change_element(accidental_, a);
                     }
                 }
             }
@@ -1593,10 +1593,10 @@ void Note::set_track(track_idx_t val) {
 }
 
 void Note::reset() {
-    undo_change_property(Pid::OFFSET, PointF());
-    undo_reset_property(Pid::LEADING_SPACE);
-    chord()->undo_change_property(Pid::OFFSET, PropertyValue::from_value(PointF()));
-    chord()->undo_change_property(Pid::STEM_DIRECTION, PropertyValue::from_value<DirectionV>(DirectionV::AUTO));
+    change_property(Pid::OFFSET, PointF());
+    reset_property_linked(Pid::LEADING_SPACE);
+    chord()->change_property(Pid::OFFSET, PropertyValue::from_value(PointF()));
+    chord()->change_property(Pid::STEM_DIRECTION, PropertyValue::from_value<DirectionV>(DirectionV::AUTO));
     set_override_bend_visibility_rules(false);
     set_hide_generated_parens(false);
 }
@@ -1869,7 +1869,7 @@ void Note::update_rel_line(int abs_line, bool undoable) {
     int line = rel_step(abs_line, clef);
 
     if (undoable && (line_ != ::mu::engraving::invalid_line) && (line != line_)) {
-        undo_change_property(Pid::LINE, line);
+        change_property(Pid::LINE, line);
     } else {
         set_line(line);
     }
@@ -2253,16 +2253,16 @@ void Note::set_accidental_type(AccidentalType type) {
     }
 }
 
-void Note::undo_unlink() {
-    EngravingItem::undo_unlink();
+void Note::unlink_tracked() {
+    EngravingItem::unlink_tracked();
     for (EngravingItem *e : el_) {
-        e->undo_unlink();
+        e->unlink_tracked();
     }
     for (Spanner *s : spanner_for_) {
-        s->undo_unlink();
+        s->unlink_tracked();
     }
     if (tie_for_) {
-        tie_for_->undo_unlink();
+        tie_for_->unlink_tracked();
     }
 }
 
@@ -2467,7 +2467,7 @@ bool Note::transpose_diatonic(int interval, bool keep_alterations, bool use_doub
     new_pitch = clamp_pitch_octaved(new_pitch);
 
     // store new data
-    EditNote::undo_change_pitch(score(), this, new_pitch, new_tpc1, new_tpc2);
+    EditNote::change_pitch(score(), this, new_pitch, new_tpc1, new_tpc2);
     return true;
 }
 
@@ -2487,7 +2487,7 @@ bool Note::transpose(Interval interval, bool use_double_sharps_flats) {
             ntpc2 = Transpose::transpose_tpc(tpc2(), interval, use_double_sharps_flats);
         }
     }
-    EditNote::undo_change_pitch(score(), this, npitch, ntpc1, ntpc2);
+    EditNote::change_pitch(score(), this, npitch, ntpc1, ntpc2);
     return true;
 }
 

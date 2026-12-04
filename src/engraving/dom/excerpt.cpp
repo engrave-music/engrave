@@ -175,7 +175,7 @@ void Excerpt::remove_part(const ID &id) {
         return;
     }
 
-    excerpt_score()->undo_remove_part(excerpt_score()->parts()[index], index);
+    excerpt_score()->remove_part_tracked(excerpt_score()->parts()[index], index);
 }
 
 size_t Excerpt::nstaves() const {
@@ -288,8 +288,8 @@ void Excerpt::set_voice_visible(Staff *staff, voice_idx_t voice_index, bool visi
     // remove old staff, insert new
     staff_idx_t staff_index = staff->idx();
     staff_idx_t part_staff_index = staff_index - excerpt_score()->staff_idx(staff->part());
-    excerpt_score()->undo_remove_staff(staff);
-    excerpt_score()->undo_insert_staff(new_staff, part_staff_index);
+    excerpt_score()->remove_staff_tracked(staff);
+    excerpt_score()->insert_staff_tracked(new_staff, part_staff_index);
 
     // clone master staff to new staff with mapped tracks
     Fraction start_tick = staff->score()->first_measure()->tick();
@@ -420,7 +420,7 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
                         if (hh->staff() != h->staff()) {
                             continue;
                         }
-                        Transpose::undo_transpose_harmony(hh, interval);
+                        Transpose::transpose_harmony(hh, interval);
                     }
                 }
             }
@@ -470,7 +470,7 @@ void MasterScore::delete_excerpt(Excerpt *excerpt) {
             for (auto i = part_score->spanner().begin(); i != part_score->spanner().cend(); ++i) {
                 Spanner *sp = i->second;
                 if (sp->staff_idx() == staff_idx) {
-                    sp->undo_unlink();
+                    sp->unlink_tracked();
                 }
             }
             track_idx_t s_track = staff_idx * ::mu::engraving::voices;
@@ -480,12 +480,12 @@ void MasterScore::delete_excerpt(Excerpt *excerpt) {
                 for (int track = static_cast<int>(e_track) - 1; track >= static_cast<int>(s_track); --track) {
                     EngravingItem *el = s->element(track);
                     if (el) {
-                        el->undo_unlink();
+                        el->unlink_tracked();
                     }
                 }
                 for (EngravingItem *e : s->annotations()) {
                     if (e->staff_idx() == staff_idx) {
-                        e->undo_unlink();
+                        e->unlink_tracked();
                     }
                 }
             }
@@ -673,7 +673,7 @@ void Excerpt::clone_spanner(Spanner *s, Score *score, track_idx_t dst_track, tra
         return;
     }
 
-    score->do_undo_add_element(ns);
+    score->add_element_tracked(ns);
     ns->style_changed();
 }
 
@@ -828,7 +828,7 @@ static void transpose_harmony(Harmony *harmony, const Staff *src_staff, bool sco
     if (!score_concert_pitch) {
         interval.flip();
     }
-    Transpose::do_undo_transpose_harmony(harmony, interval);
+    Transpose::do_transpose_harmony(harmony, interval);
 }
 
 static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *oscore, const loia::Vec<staff_idx_t> &source_staves_indexes,
@@ -1112,7 +1112,7 @@ void Excerpt::clone_staves(Score *source_score, Score *dst_score, const loia::Ve
                     EngravingItem *new_section_break = section_break->linked_clone();
                     new_section_break->set_score(dst_score);
                     new_section_break->set_ownership_parent(prev_mb);
-                    dst_score->do_undo_add_element(new_section_break);
+                    dst_score->add_element_tracked(new_section_break);
                 }
             }
             continue;
@@ -1257,7 +1257,7 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
                             ncr->set_tuplet(0); //TODO nested tuplets
                         }
                     }
-                    score->undo_add_element(ne);
+                    score->add_element_linked(ne);
                 }
                 if (oe->is_chord_rest()) {
                     ChordRest *ocr = to_chord_rest(oe);
@@ -1319,7 +1319,7 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
                                 ne1->set_track(dst_track);
                                 ne1->set_ownership_parent(seg);
                                 ne1->set_score(score);
-                                score->do_undo_add_element(ne1);
+                                score->add_element_tracked(ne1);
                                 continue;
                             }
                             default:
@@ -1327,7 +1327,7 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
                                 ne1->set_track(dst_track);
                                 ne1->set_ownership_parent(seg);
                                 ne1->set_score(score);
-                                score->undo_add_element(ne1);
+                                score->add_element_linked(ne1);
                         }
                     }
                     if (oe->is_chord()) {
@@ -1468,7 +1468,7 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
     const bool score_concert_pitch = score->style().style_b(Sid::CONCERT_PITCH);
     const bool needs_transposition = oscore_concert_pitch != score_concert_pitch;
 
-    auto add_element = [score](EngravingItem *element) { score->undo_add_element(element, false /*addToLinkedStaves*/); };
+    auto add_element = [score](EngravingItem *element) { score->add_element_linked(element, false /*addToLinkedStaves*/); };
 
     for (Measure *m = m1; m && (m != m2); m = m->next_measure()) {
         Measure *nm = score->tick2measure(m->tick());

@@ -405,16 +405,16 @@ void EngravingObject::reset_property(Pid pid) {
 
 static void change_properties(EngravingObject *, Pid, const PropertyValue &, PropertyFlags, bool reset_path = false);
 
-void EngravingObject::undo_reset_property(Pid id) {
+void EngravingObject::reset_property_linked(Pid id) {
     PropertyFlags f = property_flags(id);
     if (f == PropertyFlags::UNSTYLED) {
         f = PropertyFlags::STYLED;
     }
     if (id == Pid::PLACEMENT && is_engraving_item() && to_engraving_item(this)->has_voice_assignment_properties()) {
-        // An edit of their placement sets DIRECTION (EngravingItem::undo_change_property),
+        // An edit of their placement sets DIRECTION (EngravingItem::change_property),
         // so resetting it must return DIRECTION to automatic placement.
-        undo_reset_property(Pid::DIRECTION);
-        EngravingObject::undo_change_property(id, property_default(id), f);
+        reset_property_linked(Pid::DIRECTION);
+        EngravingObject::change_property(id, property_default(id), f);
         return;
     }
     if (id == Pid::BEAM_POS && (is_beam() || type() == ElementType::TREMOLO_TWOCHORD)) {
@@ -432,7 +432,7 @@ void EngravingObject::undo_reset_property(Pid id) {
         change_properties(this, Pid::GENERATED, false, PropertyFlags::NOSTYLE);
         return;
     }
-    undo_change_property(id, property_default(id), f);
+    change_property(id, property_default(id), f);
 }
 
 //---------------------------------------------------------
@@ -534,9 +534,9 @@ static void change_properties(EngravingObject *object, Pid property_id, const Pr
 //   undoChangeProperty
 //---------------------------------------------------------
 
-void EngravingObject::undo_change_property(Pid id, const PropertyValue &v) { undo_change_property(id, v, property_flags(id)); }
+void EngravingObject::change_property(Pid id, const PropertyValue &v) { change_property(id, v, property_flags(id)); }
 
-void EngravingObject::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void EngravingObject::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     const bool changes_chord_line_path_source = is_chord_line() && id == Pid::PATH && to_chord_line(this)->has_source_offsets();
     const bool new_authored_entry = missing_beam_position_override(*this, id);
     if ((stored_property(*this, id) == v) && (property_flags(id) == ps) && !changes_chord_line_path_source && !new_authored_entry &&
@@ -593,7 +593,7 @@ void EngravingObject::notify_property_change(Pid id) {
 
 void EngravingObject::reset() {
     for (const StyledProperty &spp : *styled_properties()) {
-        undo_reset_property(spp.pid);
+        reset_property_linked(spp.pid);
     }
 }
 
@@ -661,7 +661,7 @@ bool EngravingObject::is_linked(EngravingObject *se) const {
 //   undoUnlink
 //---------------------------------------------------------
 
-void EngravingObject::undo_unlink() {
+void EngravingObject::unlink_tracked() {
     if (links_) {
         score()->apply_unlink(this);
     }

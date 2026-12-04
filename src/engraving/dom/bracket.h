@@ -87,8 +87,8 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
 
-    void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
-    using EngravingObject::undo_change_property;
+    void change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
+    using EngravingObject::change_property;
 
     Fraction tick() const override;
 

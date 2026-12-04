@@ -281,7 +281,7 @@ void BarLine::set_show_tips(bool val) {
         return;
     }
 
-    score()->undo_change_style_val(Sid::REPEAT_BAR_TIPS, val);
+    score()->change_style_val(Sid::REPEAT_BAR_TIPS, val);
 }
 
 bool BarLine::show_tips() const {
@@ -294,7 +294,7 @@ bool BarLine::show_tips() const {
 
 void BarLine::style_changed() {
     if (ownership_parent() && display_bar_line_type() == BarLineType::END_REPEAT) {
-        score()->undo_update_play_count_text(measure());
+        score()->update_play_count_text(measure());
     }
     EngravingItem::style_changed();
 }
@@ -378,16 +378,16 @@ bool BarLine::set_property_impl(Pid id, const PropertyValue &v) {
     return true;
 }
 
-void BarLine::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void BarLine::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (EngravingObject *e = property_delegate(id)) {
-        e->undo_change_property(id, v, ps);
+        e->change_property(id, v, ps);
         return;
     }
 
     if (id == Pid::BARLINE_TYPE && segment() && segment()->segment_type() != SegmentType::BAR_LINE) {
-        score()->undo_change_bar_line_type(this, v.value<BarLineType>(), true, true);
+        score()->change_bar_line_type(this, v.value<BarLineType>(), true, true);
     } else {
-        EngravingObject::undo_change_property(id, v, ps);
+        EngravingObject::change_property(id, v, ps);
     }
 }
 

@@ -87,8 +87,7 @@ void mu::engraving::apply_change_clef_type(Clef *clef, ClefType concert_clef, Cl
 //    change clef if e is a clef
 //    create a clef before element e
 
-void EditClef::undo_change_clef(Score *score, Staff *ostaff, EngravingItem *e, ClefType ct, bool for_instrument_change,
-                                Clef *clef_to_relink) {
+void EditClef::change_clef(Score *score, Staff *ostaff, EngravingItem *e, ClefType ct, bool for_instrument_change, Clef *clef_to_relink) {
     IF_ASSERT_FAILED(ostaff && e) { return; }
 
     bool move_clef = false;
@@ -144,7 +143,7 @@ void EditClef::undo_change_clef(Score *score, Staff *ostaff, EngravingItem *e, C
         } else {
             rt = rtick;
         }
-        dest_seg = measure->undo_get_segment_r(st, rt);
+        dest_seg = measure->ensure_segment_r(st, rt);
 
         staff_idx_t staff_idx = staff->idx();
         track_idx_t track = staff_idx * ::mu::engraving::voices;
@@ -206,7 +205,7 @@ void EditClef::undo_change_clef(Score *score, Staff *ostaff, EngravingItem *e, C
                 gclef = clef;
             }
             clef->set_track(track);
-            staff_score->do_undo_add_element(clef);
+            staff_score->add_element_tracked(clef);
         }
         if (for_instrument_change) {
             clef->set_for_instrument_change(true);

@@ -55,7 +55,7 @@ TieJumpPoint::TieJumpPoint(Note *note, bool active, int idx, bool following_note
 
 Tie *TieJumpPoint::end_tie() const { return note_ ? note_->tie_back() : nullptr; }
 
-void TieJumpPoint::undo_set_active(bool v) {
+void TieJumpPoint::change_active(bool v) {
     Score *score = note_ ? note_->score() : nullptr;
     if (!score || active_ == v) {
         return;
@@ -118,14 +118,14 @@ void TieJumpPointList::toggle_jump_point(const loia::String &id) {
     score->mutation_session()->begin();
     const bool checked = end->active();
     if (checked) {
-        undo_remove_tie_from_score(end);
+        remove_tie_from_score(end);
     } else {
-        undo_add_tie_to_score(end);
+        add_tie_to_score(end);
     }
     score->mutation_session()->end();
 }
 
-void TieJumpPointList::undo_add_tie_to_score(TieJumpPoint *jump_point) {
+void TieJumpPointList::add_tie_to_score(TieJumpPoint *jump_point) {
     Note *note = jump_point->note();
     Score *score = note ? note->score() : nullptr;
     Tie *tie = start_tie();
@@ -138,12 +138,12 @@ void TieJumpPointList::undo_add_tie_to_score(TieJumpPoint *jump_point) {
         if (!tie->is_partial_tie() || !to_partial_tie(tie)->is_outgoing()) {
             return;
         }
-        jump_point->undo_set_active(true);
+        jump_point->change_active(true);
         Tie::change_tie_type(tie, note);
         return;
     }
 
-    jump_point->undo_set_active(true);
+    jump_point->change_active(true);
 
     // Check if there is already a tie.  If so, add partial tie info to it
     Tie *tie_back = note->tie_back();
@@ -155,10 +155,10 @@ void TieJumpPointList::undo_add_tie_to_score(TieJumpPoint *jump_point) {
     PartialTie *pt = Factory::create_partial_tie(note);
     pt->set_end_note(note);
     pt->set_jump_point(jump_point);
-    score->undo_add_element(pt);
+    score->add_element_linked(pt);
 }
 
-void TieJumpPointList::undo_remove_tie_from_score(TieJumpPoint *jump_point) {
+void TieJumpPointList::remove_tie_from_score(TieJumpPoint *jump_point) {
     Note *note = jump_point->note();
     Score *score = note ? note->score() : nullptr;
     Tie *tie = start_tie();
@@ -171,13 +171,13 @@ void TieJumpPointList::undo_remove_tie_from_score(TieJumpPoint *jump_point) {
         if (tie->is_partial_tie()) {
             return;
         }
-        jump_point->undo_set_active(false);
+        jump_point->change_active(false);
 
         Tie::change_tie_type(tie);
         return;
     }
 
-    jump_point->undo_set_active(false);
+    jump_point->change_active(false);
 
     // Check if there is a full tie. If so, remove partial tie info from it
     Tie *tie_back = note->tie_back();
@@ -190,5 +190,5 @@ void TieJumpPointList::undo_remove_tie_from_score(TieJumpPoint *jump_point) {
     if (!pt) {
         return;
     }
-    score->undo_remove_element(pt);
+    score->remove_element_linked(pt);
 }

@@ -263,7 +263,7 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<NoteVal> va
             // make_gap visits only the chord/rests at and after its start.
             const auto visible = covering ? covering->get_property(mu::engraving::Pid::VISIBLE) : mu::engraving::PropertyValue{};
             const auto color = covering ? covering->get_property(mu::engraving::Pid::COLOR) : mu::engraving::PropertyValue{};
-            if (covering) score->undo_remove_element(covering);
+            if (covering) score->remove_element_linked(covering);
             const auto left = score->set_rests(begin, track, *leading, true, tuplet);
             if (left.empty()) return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine could not enter the leading rest"});
             const auto right = score->set_rests(tick, track, *trailing, true, tuplet);
@@ -274,8 +274,8 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<NoteVal> va
             if (covering) {
                 for (const auto *side : {&left, &right}) {
                     for (auto *rest : *side) {
-                        rest->undo_change_property(mu::engraving::Pid::VISIBLE, visible);
-                        rest->undo_change_property(mu::engraving::Pid::COLOR, color);
+                        rest->change_property(mu::engraving::Pid::VISIBLE, visible);
+                        rest->change_property(mu::engraving::Pid::COLOR, color);
                     }
                 }
             }
@@ -318,7 +318,7 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<NoteVal> va
                     if (previous[i]) {
                         auto *tie = mu::engraving::Factory::create_tie(previous[i]);
                         tie->set_note_span(previous[i], note);
-                        score->undo_add_element(tie);
+                        score->add_element_linked(tie);
                     }
                     context.created(note);
                     previous[i] = note;
@@ -410,7 +410,7 @@ Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
         auto *chord = note->chord();
         const auto [tpc1, tpc2] =
             spell(*note, first.pitch, first.tpc1 == mu::engraving::TPC_INVALID ? loia::nullopt : loia::Optional<int>{first.tpc1});
-        mu::engraving::EditNote::undo_change_pitch(score, note, first.pitch, tpc1, tpc2);
+        mu::engraving::EditNote::change_pitch(score, note, first.pitch, tpc1, tpc2);
         context.created(chord);
         context.created(note);
         for (loia::usize i = 1; i < values.size(); ++i) {
@@ -445,7 +445,7 @@ Result<Step> prepare(EditContext &context, const SetPitch &op) {
             if (!linked || !linked->is_note() || linked == note) continue;
             record_if_changed(mu::engraving::to_note(linked));
         }
-        mu::engraving::EditNote::undo_change_pitch(note->score(), note, pitch, tpc1, tpc2);
+        mu::engraving::EditNote::change_pitch(note->score(), note, pitch, tpc1, tpc2);
         for (Note *changed : changed_notes) context.repitched(*changed);
         return {};
     };
@@ -482,7 +482,7 @@ Result<Step> prepare(EditContext &context, const Remove &op) {
             Note *note = mu::engraving::to_note(target_item);
             Chord *chord = note->chord();
             if (chord && chord->notes().size() > 1) {
-                score->undo_remove_element(note);
+                score->remove_element_linked(note);
                 return {};
             }
             score->delete_item(chord);

@@ -261,7 +261,7 @@ void Score::expand_voice(Segment *s, track_idx_t track) {
             // so we can fill any gap that might exist
             // but don't move ps if previous cr is a rest
             // this will be combined with any new rests needed to fill up to s->tick() below
-            ps = ps->measure()->undo_get_segment(SegmentType::CHORD_REST, tick);
+            ps = ps->measure()->ensure_segment(SegmentType::CHORD_REST, tick);
         }
     }
     //
@@ -333,7 +333,7 @@ Note *Score::set_grace_note(Chord *ch, int pitch, NoteType type, const TDuration
     chord->set_show_stem_slash_in_advance();
     chord->mutldata()->set_mag(ch->staff()->staff_mag(chord->tick()) * style().style_d(Sid::GRACE_NOTE_MAG));
 
-    undo_add_element(chord);
+    add_element_linked(chord);
     return note;
 }
 
@@ -467,14 +467,14 @@ GuitarBend *Score::add_guitar_bend(GuitarBendType type, Note *note, Note *end_no
         }
     }
 
-    score()->undo_add_element(bend);
+    score()->add_element_linked(bend);
 
     if (GuitarBend *overlapping = bend->overlapping_bend_or_dive()) {
         int half_bend_amount = std::floor(overlapping->bend_amount_in_quarter_tones() / 2);
         if (bend->is_dive()) {
-            bend->undo_change_property(Pid::GUITAR_BEND_AMOUNT, half_bend_amount);
+            bend->change_property(Pid::GUITAR_BEND_AMOUNT, half_bend_amount);
         } else {
-            overlapping->undo_change_property(Pid::GUITAR_BEND_AMOUNT, half_bend_amount);
+            overlapping->change_property(Pid::GUITAR_BEND_AMOUNT, half_bend_amount);
         }
     }
 
@@ -512,7 +512,7 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
             expand_voice(segment, track);
         }
         if (target_is_rest && !cr->is_rest()) {
-            undo_remove_element(cr);
+            remove_element_linked(cr);
             segment = add_rest(segment, track, cr->ticks(), cr->tuplet())->segment();
         }
         // the returned gap ends at the measure boundary or at tuplet end
@@ -560,7 +560,7 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
                 if (cr && cr->is_chord()) {
                     loia::Vec<Chord *> grace_notes = to_chord(cr)->grace_notes();
                     for (Chord *grace : grace_notes) {
-                        undo_change_parent(grace, chord, chord->staff_idx());
+                        change_parent(grace, chord, chord->staff_idx());
                     }
                 }
                 note->set_nval(nval, tick);
@@ -586,19 +586,19 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
             if (tuplet) {
                 ncr->set_tuplet(tuplet);
             }
-            undo_add_cr(ncr, measure, tick);
+            add_cr(ncr, measure, tick);
 
             if (should_preserve_lyrics && !lyrics_preserved) {
                 // reattach the preserved lyrics to the first replacement ChordRest
                 // to ensure they are not duplicated during subsequent operations
                 lyrics_preserved = true;
                 for (Lyrics *lyric : lyrics_to_preserve) {
-                    undo_change_parent(lyric, ncr, ncr->staff_idx());
+                    change_parent(lyric, ncr, ncr->staff_idx());
                 }
             }
 
             if (add_tie) {
-                undo_add_element(add_tie);
+                add_element_linked(add_tie);
             }
             segment = ncr->segment();
             tick += ncr->actual_ticks();
@@ -751,7 +751,7 @@ Fraction Score::make_gap(Segment *segment, track_idx_t track, const Fraction &in
         if (cr->is_chord()) {
             Chord *c = to_chord(cr);
             if (c->tremolo_two_chord()) {
-                undo_remove_element(c->tremolo_two_chord());
+                remove_element_linked(c->tremolo_two_chord());
             }
         }
         Tuplet *ltuplet = cr->tuplet();
@@ -777,7 +777,7 @@ Fraction Score::make_gap(Segment *segment, track_idx_t track, const Fraction &in
             cmd_delete_tuplet(ltuplet, false);
         } else {
             if (seg != first_segment || !keep_chord) {
-                undo_remove_element(cr);
+                remove_element_linked(cr);
             }
             // even if there was a tuplet, we didn't remove it
             ltuplet = 0;
@@ -910,7 +910,7 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
     Fraction src_f(cr->ticks());
     if (src_f == dst_f) {
         if (cr->is_full_measure_rest()) {
-            undo_change_chord_rest_len(cr, dst_f);
+            change_chord_rest_len(cr, dst_f);
         }
         return;
     }
@@ -928,18 +928,18 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
             //
             Chord *c = to_chord(cr);
             if (c->tremolo_two_chord()) {
-                undo_remove_element(c->tremolo_two_chord());
+                remove_element_linked(c->tremolo_two_chord());
             }
             for (Note *n : c->notes()) {
                 if (Tie *tie = n->tie_for()) {
                     if (tie->tie_jump_points()) {
-                        tie->undo_remove_ties_from_jump_points();
+                        tie->remove_ties_from_jump_points();
                     }
-                    undo_remove_element(tie);
+                    remove_element_linked(tie);
                 }
                 for (Spanner *sp : n->spanner_for()) {
                     if (sp->is_glissando() || sp->is_guitar_bend()) {
-                        undo_remove_element(sp);
+                        remove_element_linked(sp);
                     }
                 }
             }
@@ -950,7 +950,7 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
             LOGD("Could not make durations for: %d/%d", dst_f.numerator(), dst_f.denominator());
             return;
         }
-        undo_change_chord_rest_len(cr, d_list[0]);
+        change_chord_rest_len(cr, d_list[0]);
         Fraction tick2 = cr->tick();
         for (unsigned i = 1; i < d_list.size(); ++i) {
             tick2 += actual_ticks(d_list[i - 1].ticks(), tuplet, time_stretch);
@@ -993,7 +993,7 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
             Fraction time_stretch = cr1->staff()->time_stretch(cr1->tick());
             if (first) {
                 loia::Vec<TDuration> d_list = to_duration_list(f2, true);
-                undo_change_chord_rest_len(cr, d_list[0]);
+                change_chord_rest_len(cr, d_list[0]);
                 Fraction tick2 = cr->tick();
                 for (unsigned i = 1; i < d_list.size(); ++i) {
                     tick2 += actual_ticks(d_list[i - 1].ticks(), tuplet, time_stretch);
@@ -1020,7 +1020,7 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
                         oc = add_chord(tick, du, cc, true, tuplet);
                     } else {
                         cc = to_chord(cr);
-                        undo_change_chord_rest_len(cr, du);
+                        change_chord_rest_len(cr, du);
                         oc = cc;
                     }
                     if (oc && first) {
@@ -1038,7 +1038,7 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
                         oc = add_chord(tick, d_list[i - 1], cc, true, tuplet);
                     } else {
                         cc = to_chord(cr);
-                        undo_change_chord_rest_len(cr, d_list[i - 1]);
+                        change_chord_rest_len(cr, d_list[i - 1]);
                         oc = cc;
                     }
                     if (first) {

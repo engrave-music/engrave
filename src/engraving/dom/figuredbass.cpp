@@ -555,7 +555,7 @@ void FiguredBass::regenerate_text() {
     }
     // if all items parsed and text is styled, replaced entered text with normalized text
     if (items_.size()) {
-        undo_change_property(Pid::TEXT, normalized_text);
+        change_property(Pid::TEXT, normalized_text);
     }
 
     // TODO: this mutation session begin call is possibly invalid
@@ -673,7 +673,7 @@ void FiguredBass::add_item_to_linked(FiguredBassItem *item) {
             item->set_track(track());
             item->set_ownership_parent(this);
             items_.push_back(item);
-            score()->do_undo_add_element(item);
+            score()->add_element_tracked(item);
         } else {
             bool is_this_text_linked = get_property(Pid::TEXT_LINKED_TO_MASTER).to_bool();
             bool is_other_text_linked = linked_object->get_property(Pid::TEXT_LINKED_TO_MASTER).to_bool();
@@ -688,7 +688,7 @@ void FiguredBass::add_item_to_linked(FiguredBassItem *item) {
             item_clone->set_ownership_parent(linked_fb);
             item_clone->set_score(linked_fb->score());
             linked_fb->append_item(item_clone);
-            linked_score->do_undo_add_element(item_clone);
+            linked_score->add_element_tracked(item_clone);
         }
     }
 }

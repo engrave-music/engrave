@@ -28,8 +28,8 @@ namespace mu::engraving {
 struct Score;
 
 struct EditStaffBrackets {
-    static void undo_add_bracket(Score *score, Staff *staff, size_t level, BracketType type, size_t span);
-    static void undo_remove_bracket(Score *score, Bracket *bracket);
+    static void add_bracket_tracked(Score *score, Staff *staff, size_t level, BracketType type, size_t span);
+    static void remove_bracket_tracked(Score *score, Bracket *bracket);
 
     static void fill_brackets(Score *score, staff_idx_t staff_idx, size_t idx);
     static void clean_brackets(Score *score, staff_idx_t staff_idx);

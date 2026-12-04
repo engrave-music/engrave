@@ -55,7 +55,7 @@ Rest *Score::add_rest(const Fraction &tick, track_idx_t track, TDuration d, Tupl
     }
     rest->set_track(track);
     rest->set_tuplet(tuplet);
-    undo_add_cr(rest, measure, tick);
+    add_cr(rest, measure, tick);
     return rest;
 }
 
@@ -68,7 +68,7 @@ Rest *Score::add_rest(Segment *s, track_idx_t track, TDuration d, Tuplet *tuplet
     }
     rest->set_track(track);
     rest->set_tuplet(tuplet);
-    undo_add_cr(rest, tick2measure(s->tick()), s->tick());
+    add_cr(rest, tick2measure(s->tick()), s->tick());
     return rest;
 }
 
@@ -98,7 +98,7 @@ Chord *Score::add_chord(const Fraction &tick, TDuration d, Chord *oc, bool gen_t
         nn->set_tpc2(n->tpc2());
         chord->add(nn);
     }
-    undo_add_cr(chord, measure, tick);
+    add_cr(chord, measure, tick);
 
     //
     // now as both chords are in place
@@ -115,7 +115,7 @@ Chord *Score::add_chord(const Fraction &tick, TDuration d, Chord *oc, bool gen_t
             tie->set_tick(tie->start_note()->tick());
             tie->set_tick2(tie->end_note()->tick());
             tie->set_track(n1->track());
-            undo_add_element(tie);
+            add_element_linked(tie);
         }
     }
 
@@ -139,7 +139,7 @@ ChordRest *Score::add_clone(ChordRest *cr, const Fraction &tick, const TDuration
         to_chord(newcr)->remove_all_grace_notes();
     }
 
-    undo_add_cr(newcr, cr->measure(), tick);
+    add_cr(newcr, cr->measure(), tick);
     return newcr;
 }
 
@@ -262,11 +262,11 @@ void Score::remove_chord_rest(ChordRest *cr, bool clear_segment) {
             auto starting_spanners = to_chord(e)->starting_spanners();
             for (Spanner *spanner : starting_spanners) {
                 if (spanner->is_trill() || spanner->is_slur()) {
-                    do_undo_remove_element(spanner);
+                    remove_element_tracked(spanner);
                 }
             }
         }
-        do_undo_remove_element(static_cast<EngravingItem *>(e));
+        remove_element_tracked(static_cast<EngravingItem *>(e));
         if (clear_segment) {
             Segment *s = to_chord_rest(e)->segment();
             if (segments.find(s) == segments.end()) {
@@ -276,7 +276,7 @@ void Score::remove_chord_rest(ChordRest *cr, bool clear_segment) {
     }
     for (Segment *s : segments) {
         if (s->empty()) {
-            do_undo_remove_element(s);
+            remove_element_tracked(s);
         }
     }
     if (cr->beam()) {
@@ -285,14 +285,14 @@ void Score::remove_chord_rest(ChordRest *cr, bool clear_segment) {
             remove_element(beam);
             delete beam;
         } else {
-            undo_remove_element(beam);
+            remove_element_linked(beam);
         }
     }
 }
 
-void Score::undo_change_chord_rest_len(ChordRest *cr, const TDuration &d) {
-    cr->undo_change_property(Pid::DURATION_TYPE_WITH_DOTS, d.type_with_dots());
-    cr->undo_change_property(Pid::DURATION, d.fraction());
+void Score::change_chord_rest_len(ChordRest *cr, const TDuration &d) {
+    cr->change_property(Pid::DURATION_TYPE_WITH_DOTS, d.type_with_dots());
+    cr->change_property(Pid::DURATION, d.fraction());
 }
 
 } // namespace mu::engraving
