@@ -39,8 +39,6 @@ private:
 public:
     PickScrapeSegment(PickScrape *sp);
 
-    PickScrapeSegment *clone() const override { return new PickScrapeSegment(*this); }
-
     PickScrape *pick_scrape() const { return (PickScrape *) spanner(); }
 
     friend struct PickScrape;
@@ -57,14 +55,12 @@ private:
 public:
     PickScrape(DummyParentOr<EngravingItem> parent);
 
-    PickScrape *clone() const override { return new PickScrape(*this); }
-
     Anchor anchor() const override { return Anchor::SEGMENT; }
 
     LineSegment *create_line_segment() override;
 
-    PropertyValue property_default(Pid property_id) const override;
-    Sid get_property_style(Pid) const override;
+    PropertyValue property_default_impl(Pid property_id) const;
+    Sid get_property_style_impl(Pid) const;
 };
 } // namespace mu::engraving
 #endif

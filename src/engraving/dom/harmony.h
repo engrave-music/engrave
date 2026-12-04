@@ -271,8 +271,6 @@ public:
     Harmony(const Harmony &);
     ~Harmony();
 
-    Harmony *clone() const override { return new Harmony(*this); }
-
     int id() const; // WILL BE DEPRECATED AFTER RelaizedHarmony IS UPDATED
 
     bool play() const { return play_; }
@@ -343,9 +341,9 @@ public:
 
     void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
     using EngravingObject::undo_change_property;
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
+    PropertyValue property_default_impl(Pid id) const;
 
     double mag() const override;
 
@@ -383,12 +381,14 @@ public:
     DECLARE_LAYOUTDATA_METHODS(Harmony)
 
 private:
+    friend struct PropertyDispatch;
+
     loia::Vec<HarmonyInfo *> chords_;
 
     const loia::Vec<const ChordDescription *> parse_harmony(const loia::String &s, bool syntax_only = false);
     const ChordDescription *parse_single_harmony(const loia::String &s, HarmonyInfo *info, bool syntax_only = false);
 
-    Sid get_property_style(Pid) const override;
+    Sid get_property_style_impl(Pid) const;
 
     Harmony *find_in_seg(Segment *seg) const;
 

@@ -45,8 +45,6 @@ private:
 
 public:
 
-    Spacer *clone() const override { return new Spacer(*this); }
-
     Measure *measure() const { return to_measure(ownership_parent()); }
 
     SpacerType spacer_type() const { return spacer_type_; }
@@ -59,9 +57,9 @@ public:
 
     double absolute_gap() const { return absolute_from_spatium(gap_); }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
     void trigger_layout() const override;
 
     struct LayoutData : public EngravingItem::LayoutData {
@@ -71,6 +69,7 @@ public:
 
 private:
 
+    friend struct CloneDispatch;
     friend struct Factory;
     Spacer(DummyParentOr<Measure> parent);
     Spacer(const Spacer &);

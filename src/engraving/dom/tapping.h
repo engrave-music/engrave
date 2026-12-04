@@ -37,8 +37,6 @@ private:
 public:
     Tapping(const Tapping &);
 
-    Tapping *clone() const override { return new Tapping(*this); }
-
     AuthoredOverrideTable authored_overrides;
 
     bool is_user_modified() const override { return !authored_overrides.entries.empty(); }
@@ -89,8 +87,6 @@ public:
     TappingHalfSlurSegment(TappingHalfSlur *sp);
     TappingHalfSlurSegment(const TappingHalfSlurSegment &other);
 
-    TappingHalfSlurSegment *clone() const override { return new TappingHalfSlurSegment(*this); }
-
     TappingHalfSlur *tapping_half_slur() const { return to_tapping_half_slur(spanner()); }
 };
 
@@ -106,8 +102,6 @@ public:
 public:
     TappingHalfSlur(EngravingItem *parent);
     TappingHalfSlur(const TappingHalfSlur &);
-
-    TappingHalfSlur *clone() const override { return new TappingHalfSlur(*this); }
 
     TappingHalfSlurSegment *new_slur_tie_segment() override { return new TappingHalfSlurSegment(this); }
 
@@ -127,8 +121,6 @@ private:
 public:
     TappingText(Tapping *parent = nullptr);
     TappingText(const TappingText &t);
-
-    TappingText *clone() const override { return new TappingText(*this); }
 
     Tapping *tapping() const { return to_tapping(ownership_parent()); }
 

@@ -31,26 +31,26 @@ Parenthesis::Parenthesis(DummyParentOr<EngravingItem> parent) : EngravingItem(El
 
 Parenthesis::Parenthesis(const Parenthesis &p) : EngravingItem(p) { direction_value = p.direction_value; }
 
-PropertyValue Parenthesis::get_property(Pid pid) const {
+PropertyValue Parenthesis::get_property_impl(Pid pid) const {
     switch (pid) {
         case Pid::HORIZONTAL_DIRECTION: return direction();
-        default: return EngravingItem::get_property(pid);
+        default: return EngravingItem::get_property_impl(pid);
     }
 }
 
-bool Parenthesis::set_property(Pid pid, const PropertyValue &v) {
+bool Parenthesis::set_property_impl(Pid pid, const PropertyValue &v) {
     switch (pid) {
         case Pid::HORIZONTAL_DIRECTION: set_direction(v.value<DirectionH>()); break;
-        default: return EngravingItem::set_property(pid, v);
+        default: return EngravingItem::set_property_impl(pid, v);
     }
 
     return true;
 }
 
-PropertyValue Parenthesis::property_default(Pid pid) const {
+PropertyValue Parenthesis::property_default_impl(Pid pid) const {
     switch (pid) {
         case Pid::HORIZONTAL_DIRECTION: return DirectionH::LEFT;
-        default: return EngravingItem::property_default(pid);
+        default: return EngravingItem::property_default_impl(pid);
     }
 }
 

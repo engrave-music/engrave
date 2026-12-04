@@ -54,8 +54,6 @@ public:
 
     ~Lyrics();
 
-    Lyrics *clone() const override { return new Lyrics(*this); }
-
     Segment *segment() const { return to_segment(ownership_parent()->ownership_parent()); }
 
     Measure *measure() const { return to_measure(ownership_parent()->ownership_parent()->ownership_parent()); }
@@ -100,9 +98,9 @@ public:
 
     using EngravingObject::undo_change_property;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
     void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     void reset() override;
     void trigger_layout() const override;
@@ -117,6 +115,7 @@ public:
 private:
 
     friend struct Factory;
+    friend struct CloneDispatch;
     Lyrics(DummyParentOr<ChordRest> parent);
     Lyrics(const Lyrics &);
 
@@ -141,8 +140,6 @@ public:
     LyricsLine(DummyParentOr<EngravingItem> parent);
     LyricsLine(const LyricsLine &);
 
-    LyricsLine *clone() const override { return new LyricsLine(*this); }
-
     Anchor anchor() const override { return Anchor::SEGMENT; }
 
     LineSegment *create_line_segment() override;
@@ -158,9 +155,9 @@ public:
 
     bool is_dash() const { return !is_end_melisma(); }
 
-    bool set_property(Pid property_id, const PropertyValue &v) override;
-    PropertyValue property_default(Pid id) const override;
-    Sid get_property_style(Pid) const override;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
+    PropertyValue property_default_impl(Pid id) const;
+    Sid get_property_style_impl(Pid) const;
 
 protected:
     LyricsLine(const ElementType &type, DummyParentOr<EngravingItem> parent, ElementFlags = ElementFlag::NOTHING);
@@ -186,8 +183,6 @@ public:
     LyricsLineSegment(LyricsLine *);
     LyricsLineSegment(const LyricsLineSegment &);
 
-    LyricsLineSegment *clone() const override { return new LyricsLineSegment(*this); }
-
     LyricsLine *lyrics_line() const { return to_lyrics_line(spanner()); }
 
     virtual Lyrics *lyrics() const { return lyrics_line()->lyrics(); }
@@ -204,10 +199,10 @@ public:
 
     Color color() const override { return lyrics()->color(); }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid property_id) const override;
-    EngravingObject *property_delegate(Pid property_id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid property_id) const;
+    EngravingObject *property_delegate_impl(Pid property_id) const;
 
     struct LayoutData : public LineSegment::LayoutData {
     public:
@@ -234,8 +229,6 @@ public:
     PartialLyricsLine(DummyParentOr<EngravingItem> parent);
     PartialLyricsLine(const PartialLyricsLine &);
 
-    PartialLyricsLine *clone() const override { return new PartialLyricsLine(*this); }
-
     LineSegment *create_line_segment() override;
 
     Lyrics *lyrics() const override { return nullptr; }
@@ -252,10 +245,10 @@ public:
 
     AutoOnOff center_between_staves() const { return center_between_staves_; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid property_id) const override;
-    Sid get_property_style(Pid property_id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid property_id) const;
+    Sid get_property_style_impl(Pid property_id) const;
     void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     void reset() override;
 
@@ -281,8 +274,6 @@ public:
     PartialLyricsLineSegment(PartialLyricsLine *);
     PartialLyricsLineSegment(const PartialLyricsLineSegment &);
 
-    LyricsLineSegment *clone() const override { return new PartialLyricsLineSegment(*this); }
-
     PartialLyricsLine *lyrics_line() const { return to_partial_lyrics_line(spanner()); }
 
     Lyrics *lyrics() const override { return nullptr; }
@@ -299,6 +290,6 @@ public:
 
     double base_line_shift() const override;
 
-    EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate_impl(Pid) const;
 };
 } // namespace mu::engraving

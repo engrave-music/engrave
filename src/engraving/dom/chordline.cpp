@@ -233,7 +233,7 @@ SymId ChordLine::wave_sym() const {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue ChordLine::get_property(Pid property_id) const {
+PropertyValue ChordLine::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::PATH: return PropertyValue::from_value(legacy_absolute_path());
         case Pid::CHORD_LINE_TYPE: return int(chord_line_type_);
@@ -242,7 +242,7 @@ PropertyValue ChordLine::get_property(Pid property_id) const {
         case Pid::PLAY: return play_chord_line_;
         default: break;
     }
-    return EngravingItem::get_property(property_id);
+    return EngravingItem::get_property_impl(property_id);
 }
 
 //---------------------------------------------------------
@@ -282,7 +282,7 @@ void ChordLine::restore_appearance(const AppearanceState &state) {
     trigger_layout();
 }
 
-bool ChordLine::set_property(Pid property_id, const PropertyValue &val) {
+bool ChordLine::set_property_impl(Pid property_id, const PropertyValue &val) {
     switch (property_id) {
         case Pid::APPEARANCE_LINKED_TO_MASTER:
             if (val.to_bool() && !is_appearance_linked_to_master()) {
@@ -301,7 +301,7 @@ bool ChordLine::set_property(Pid property_id, const PropertyValue &val) {
         case Pid::CHORD_LINE_STRAIGHT: set_straight(val.to_bool()); break;
         case Pid::CHORD_LINE_WAVY: set_wavy(val.to_bool()); break;
         case Pid::PLAY: set_play_chord_line(val.to_bool()); break;
-        default: return EngravingItem::set_property(property_id, val);
+        default: return EngravingItem::set_property_impl(property_id, val);
     }
     trigger_layout();
     return true;
@@ -324,7 +324,7 @@ void ChordLine::reset_property(Pid pid) {
     trigger_layout();
 }
 
-PropertyValue ChordLine::property_default(Pid pid) const {
+PropertyValue ChordLine::property_default_impl(Pid pid) const {
     switch (pid) {
         case Pid::PATH: return PropertyValue::from_value(PainterPath());
         case Pid::CHORD_LINE_STRAIGHT: return false;
@@ -332,6 +332,6 @@ PropertyValue ChordLine::property_default(Pid pid) const {
         case Pid::PLAY: return true;
         default: break;
     }
-    return EngravingItem::property_default(pid);
+    return EngravingItem::property_default_impl(pid);
 }
 } // namespace mu::engraving

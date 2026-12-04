@@ -149,7 +149,7 @@ void Bend::update_points_by_bend_type(const BendType bend_type) {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Bend::get_property(Pid id) const {
+PropertyValue Bend::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::FONT_FACE: return font_face_;
         case Pid::FONT_SIZE: return font_size_;
@@ -158,7 +158,7 @@ PropertyValue Bend::get_property(Pid id) const {
         case Pid::LINE_WIDTH: return line_width_;
         case Pid::BEND_TYPE: return static_cast<int>(parse_bend_type_from_curve());
         case Pid::BEND_CURVE: return points_;
-        default: return EngravingItem::get_property(id);
+        default: return EngravingItem::get_property_impl(id);
     }
 }
 
@@ -166,7 +166,7 @@ PropertyValue Bend::get_property(Pid id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool Bend::set_property(Pid id, const PropertyValue &v) {
+bool Bend::set_property_impl(Pid id, const PropertyValue &v) {
     switch (id) {
         case Pid::FONT_FACE: font_face_ = v.value<loia::String>(); break;
         case Pid::FONT_SIZE: font_size_ = v.to_real(); break;
@@ -175,7 +175,7 @@ bool Bend::set_property(Pid id, const PropertyValue &v) {
         case Pid::LINE_WIDTH: line_width_ = v.value<Spatium>(); break;
         case Pid::BEND_TYPE: update_points_by_bend_type(static_cast<BendType>(v.to_int())); break;
         case Pid::BEND_CURVE: set_points(v.value<PitchValues>()); break;
-        default: return EngravingItem::set_property(id, v);
+        default: return EngravingItem::set_property_impl(id, v);
     }
     trigger_layout();
     return true;
@@ -185,11 +185,11 @@ bool Bend::set_property(Pid id, const PropertyValue &v) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Bend::property_default(Pid id) const {
+PropertyValue Bend::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::PLAY: return true;
         case Pid::BEND_TYPE: return static_cast<int>(BendType::BEND);
         case Pid::BEND_CURVE: return ::bend_curve;
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }

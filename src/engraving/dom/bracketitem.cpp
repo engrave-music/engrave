@@ -35,11 +35,9 @@ BracketItem::BracketItem(DummyParentOr<EngravingItem> parent) : EngravingItem(El
 BracketItem::BracketItem(DummyParentOr<EngravingItem> parent, BracketType bracket_type, size_t span)
     : EngravingItem(ElementType::BRACKET_ITEM, parent), bracket_type_(bracket_type), bracket_span_(span) {}
 
-EngravingItem *BracketItem::clone() const { return new BracketItem(*this); }
-
 Staff *BracketItem::start_staff() const { return score() ? score()->staff(start_staff_idx_) : nullptr; }
 
-PropertyValue BracketItem::get_property(Pid id) const {
+PropertyValue BracketItem::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::SYSTEM_BRACKET: return int(bracket_type_);
         case Pid::BRACKET_COLUMN: return column_;
@@ -48,11 +46,11 @@ PropertyValue BracketItem::get_property(Pid id) const {
         case Pid::STAFF_SHORT_NAME: return short_name();
         case Pid::GROUP_BRACKET_SHOW_TEXT: return show_text_;
         case Pid::GROUP_BRACKET_SHOW_BRACKET: return show_bracket_;
-        default: return EngravingItem::get_property(id);
+        default: return EngravingItem::get_property_impl(id);
     }
 }
 
-bool BracketItem::set_property(Pid id, const PropertyValue &v) {
+bool BracketItem::set_property_impl(Pid id, const PropertyValue &v) {
     auto *source_score = score();
     switch (id) {
         case Pid::SYSTEM_BRACKET:
@@ -68,13 +66,13 @@ bool BracketItem::set_property(Pid id, const PropertyValue &v) {
         case Pid::STAFF_SHORT_NAME: name_.set_short_name(v.value<loia::String>()); break;
         case Pid::GROUP_BRACKET_SHOW_TEXT: show_text_ = v.to_bool(); break;
         case Pid::GROUP_BRACKET_SHOW_BRACKET: show_bracket_ = v.to_bool(); break;
-        default: return EngravingItem::set_property(id, v);
+        default: return EngravingItem::set_property_impl(id, v);
     }
     source_score->set_layout_all();
     return true;
 }
 
-PropertyValue BracketItem::property_default(Pid id) const {
+PropertyValue BracketItem::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::SYSTEM_BRACKET: return int(BracketType::NORMAL);
         case Pid::BRACKET_COLUMN: return size_t(0);
@@ -82,7 +80,7 @@ PropertyValue BracketItem::property_default(Pid id) const {
         case Pid::STAFF_SHORT_NAME: return muse::mtrc("systemBrackets", "GR.", "Short for GROUP");
         case Pid::GROUP_BRACKET_SHOW_TEXT:
         case Pid::GROUP_BRACKET_SHOW_BRACKET: return true;
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }
 

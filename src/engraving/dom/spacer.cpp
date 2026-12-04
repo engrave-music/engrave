@@ -44,18 +44,18 @@ Spacer::Spacer(const Spacer &s) : EngravingItem(s) {
 
 void Spacer::set_gap(Spatium sp) { gap_ = sp; }
 
-PropertyValue Spacer::get_property(Pid property_id) const {
+PropertyValue Spacer::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SPACE: return gap();
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
-bool Spacer::set_property(Pid property_id, const PropertyValue &v) {
+bool Spacer::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::SPACE: set_gap(v.value<Spatium>()); break;
         default:
-            if (!EngravingItem::set_property(property_id, v)) {
+            if (!EngravingItem::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -65,10 +65,10 @@ bool Spacer::set_property(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-PropertyValue Spacer::property_default(Pid id) const {
+PropertyValue Spacer::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::SPACE: return 0.0_sp;
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }
 

@@ -108,7 +108,7 @@ void TimeSig::set_s_sig(const loia::String &s) {
     }
 }
 
-PropertyValue TimeSig::get_property(Pid property_id) const {
+PropertyValue TimeSig::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SHOW_COURTESY: return show_courtesy_sig();
         case Pid::NUMERATOR_STRING: return numerator_string();
@@ -120,11 +120,11 @@ PropertyValue TimeSig::get_property(Pid property_id) const {
         case Pid::SCALE: return scale_;
         case Pid::IS_COURTESY: return is_courtesy_value;
 
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
-bool TimeSig::set_property(Pid property_id, const PropertyValue &v) {
+bool TimeSig::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::SYSTEM_FLAG: return false;
         case Pid::SHOW_COURTESY:
@@ -142,7 +142,7 @@ bool TimeSig::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::SCALE: scale_ = v.value<ScaleF>(); break;
         case Pid::IS_COURTESY: is_courtesy_value = v.to_bool(); break;
         default:
-            if (!EngravingItem::set_property(property_id, v)) {
+            if (!EngravingItem::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -152,7 +152,7 @@ bool TimeSig::set_property(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-PropertyValue TimeSig::property_default(Pid id) const {
+PropertyValue TimeSig::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::SHOW_COURTESY: return true;
         case Pid::NUMERATOR_STRING: return loia::String();
@@ -161,7 +161,7 @@ PropertyValue TimeSig::property_default(Pid id) const {
         case Pid::TIMESIG_TYPE: return int(TimeSigType::NORMAL);
         case Pid::PLACEMENT: return PlacementV::ABOVE;
         case Pid::IS_COURTESY: return false;
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }
 
@@ -187,7 +187,7 @@ void TimeSig::style_changed() {
     EngravingItem::style_changed();
 }
 
-Sid TimeSig::get_property_style(Pid id) const {
+Sid TimeSig::get_property_style_impl(Pid id) const {
     if (id == Pid::SCALE) {
         switch (time_sig_placement()) {
             case TimeSigPlacement::NORMAL: return Sid::TIME_SIG_NORMAL_SCALE;
@@ -197,7 +197,7 @@ Sid TimeSig::get_property_style(Pid id) const {
         }
     }
 
-    return EngravingItem::get_property_style(id);
+    return EngravingItem::get_property_style_impl(id);
 }
 
 TimeSigPlacement TimeSig::time_sig_placement() const { return style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>(); }

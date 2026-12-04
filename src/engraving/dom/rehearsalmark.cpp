@@ -86,11 +86,11 @@ void RehearsalMark::style_changed() {
 //   propertyDefault
 //---------------------------------------------------------
 
-engraving::PropertyValue RehearsalMark::property_default(Pid id) const {
+engraving::PropertyValue RehearsalMark::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::REHEARSAL_MARK;
         case Pid::PLACEMENT: return style().style_v(Sid::REHEARSAL_MARK_PLACEMENT);
-        default: return TextBase::property_default(id);
+        default: return TextBase::property_default_impl(id);
     }
 }
 } // namespace mu::engraving

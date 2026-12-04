@@ -217,13 +217,13 @@ void Lyrics::remove_from_score() {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Lyrics::get_property(Pid property_id) const {
+PropertyValue Lyrics::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SYLLABIC: return int(syllabic_);
         case Pid::LYRIC_TICKS: return ticks_;
         case Pid::VERSE: return verse_;
         case Pid::AVOID_BARLINES: return avoid_barlines_;
-        default: return TextBase::get_property(property_id);
+        default: return TextBase::get_property_impl(property_id);
     }
 }
 
@@ -231,7 +231,7 @@ PropertyValue Lyrics::get_property(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool Lyrics::set_property(Pid property_id, const PropertyValue &v) {
+bool Lyrics::set_property_impl(Pid property_id, const PropertyValue &v) {
     ChordRest *scr = nullptr;
     ChordRest *ecr = nullptr;
 
@@ -284,7 +284,7 @@ bool Lyrics::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::AVOID_BARLINES: avoid_barlines_ = v.to_bool(); break;
         case Pid::VISIBLE: set_visible(v.to_bool()); break;
         default:
-            if (!TextBase::set_property(property_id, v)) {
+            if (!TextBase::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -297,7 +297,7 @@ bool Lyrics::set_property(Pid property_id, const PropertyValue &v) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Lyrics::property_default(Pid id) const {
+PropertyValue Lyrics::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::TEXT_STYLE: return is_even() ? TextStyleType::LYRICS_EVEN : TextStyleType::LYRICS_ODD;
         case Pid::PLACEMENT: return style().style_v(Sid::LYRICS_PLACEMENT);
@@ -310,7 +310,7 @@ PropertyValue Lyrics::property_default(Pid id) const {
                 return style().style_v(Sid::LYRICS_MELISMA_ALIGN).value<Align>().horizontal;
             }
         // fall through
-        default: return TextBase::property_default(id);
+        default: return TextBase::property_default_impl(id);
     }
 }
 

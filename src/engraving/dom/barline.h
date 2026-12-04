@@ -63,8 +63,6 @@ public:
 
     void set_ownership_parent(DummyParentOr<Segment> parent);
 
-    BarLine *clone() const override { return new BarLine(*this); }
-
     PointF canvas_pos() const override; ///< position in canvas coordinates
     PointF page_pos() const override;   ///< position in page coordinates
 
@@ -104,12 +102,12 @@ public:
     bool is_top() const;
     bool is_bottom() const;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid property_id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid property_id) const;
     void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     using EngravingObject::undo_change_property;
-    EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate_impl(Pid) const;
 
     void set_play_count(int play_count) { play_count_ = play_count; }
 
@@ -132,6 +130,7 @@ public:
 private:
 
     friend struct Factory;
+    friend struct CloneDispatch;
     BarLine(DummyParentOr<Segment> parent);
     BarLine(const BarLine &);
 

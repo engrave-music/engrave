@@ -36,17 +36,15 @@ private:
 public:
     Ornament(DummyParentOr<ChordRest> parent);
 
-    Ornament *clone() const override { return new Ornament(*this); }
-
     Ornament(const Ornament &o);
     ~Ornament();
 
     static SymId from_trill_type(TrillType trill_type);
 
-    PropertyValue get_property(Pid property_id) const override;
-    Sid get_property_style(Pid property_id) const override;
-    PropertyValue property_default(Pid id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    Sid get_property_style_impl(Pid property_id) const;
+    PropertyValue property_default_impl(Pid id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
 
     bool has_interval_above() const;
     bool has_interval_below() const;

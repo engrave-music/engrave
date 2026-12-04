@@ -38,24 +38,24 @@ LaissezVib::LaissezVib(DummyParentOr<Note> parent) : Tie(ElementType::LAISSEZ_VI
 
 LaissezVib::LaissezVib(const LaissezVib &lv) : Tie(ElementType::LAISSEZ_VIB, lv), min_length_(lv.min_length_) {}
 
-PropertyValue LaissezVib::get_property(Pid property_id) const {
+PropertyValue LaissezVib::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::MIN_LENGTH: return min_length();
-        default: return Tie::get_property(property_id);
+        default: return Tie::get_property_impl(property_id);
     }
 }
 
-PropertyValue LaissezVib::property_default(Pid property_id) const {
+PropertyValue LaissezVib::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::MIN_LENGTH: return 2.0_sp;
-        default: return Tie::property_default(property_id);
+        default: return Tie::property_default_impl(property_id);
     }
 }
 
-bool LaissezVib::set_property(Pid property_id, const PropertyValue &v) {
+bool LaissezVib::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::MIN_LENGTH: set_min_length(v.value<Spatium>()); break;
-        default: return Tie::set_property(property_id, v);
+        default: return Tie::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;

@@ -47,8 +47,6 @@ public:
     Fermata(const Fermata &) = default;
     Fermata &operator=(const Fermata &) = delete;
 
-    Fermata *clone() const override { return new Fermata(*this); }
-
     double mag() const override;
 
     SymId sym_id() const { return sym_id_; }
@@ -58,9 +56,9 @@ public:
     void set_sym_id_and_time_stretch(SymId id);
     FermataType fermata_type() const;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
     void reset_property(Pid id) override;
 
     Segment *segment() const { return to_segment(ownership_parent()); }

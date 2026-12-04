@@ -186,7 +186,7 @@ def parse_properties(sources):
     """
     properties = {}
     definition = re.compile(
-        r"^[ \t]*[\w][\w:<>,*&\s]*?\b(\w+)::(get_property|set_property)\s*\([^)]*\)\s*"
+        r"^[ \t]*[\w][\w:<>,*&\s]*?\b(\w+)::(get_property_impl|set_property_impl)\s*\([^)]*\)\s*"
         r"(?:const\s*)?(?:noexcept\s*)?(?:override\s*)?\{",
         re.M,
     )
@@ -194,7 +194,7 @@ def parse_properties(sources):
         for match in definition.finditer(text):
             start, end = blocks(text, match.end() - 1)
             body = text[start:end]
-            kind = "get" if match.group(2) == "get_property" else "set"
+            kind = "get" if match.group(2) == "get_property_impl" else "set"
             entry = properties.setdefault(
                 match.group(1), {"get": set(), "set": set(), "get_forwards": True, "set_forwards": True}
             )

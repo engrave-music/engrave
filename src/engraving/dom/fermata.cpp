@@ -89,12 +89,12 @@ Page *Fermata::page() const {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Fermata::get_property(Pid property_id) const {
+PropertyValue Fermata::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SYMBOL: return PropertyValue::from_value(sym_id_);
         case Pid::TIME_STRETCH: return time_stretch();
         case Pid::PLAY: return play();
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
@@ -102,7 +102,7 @@ PropertyValue Fermata::get_property(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool Fermata::set_property(Pid property_id, const PropertyValue &v) {
+bool Fermata::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::SYMBOL: set_sym_id_and_time_stretch(v.value<SymId>()); break;
         case Pid::PLACEMENT: {
@@ -119,7 +119,7 @@ bool Fermata::set_property(Pid property_id, const PropertyValue &v) {
         } break;
         case Pid::PLAY: set_play(v.to_bool()); break;
         case Pid::TIME_STRETCH: set_time_stretch(v.to_double()); break;
-        default: return EngravingItem::set_property(property_id, v);
+        default: return EngravingItem::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
@@ -129,7 +129,7 @@ bool Fermata::set_property(Pid property_id, const PropertyValue &v) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Fermata::property_default(Pid property_id) const {
+PropertyValue Fermata::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::PLACEMENT: return track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE;
         case Pid::TIME_STRETCH:
@@ -147,7 +147,7 @@ PropertyValue Fermata::property_default(Pid property_id) const {
         case Pid::PLAY: return true;
         default: break;
     }
-    return EngravingItem::property_default(property_id);
+    return EngravingItem::property_default_impl(property_id);
 }
 
 //---------------------------------------------------------

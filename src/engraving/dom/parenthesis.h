@@ -36,13 +36,11 @@ public:
     Parenthesis(DummyParentOr<EngravingItem> parent);
     Parenthesis(const Parenthesis &p);
 
-    Parenthesis *clone() const override { return new Parenthesis(*this); }
-
     Segment *segment() const { return ownership_parent() && ownership_parent()->is_segment() ? to_segment(ownership_parent()) : nullptr; }
 
-    PropertyValue get_property(Pid) const override;
-    bool set_property(Pid, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid) const;
+    bool set_property_impl(Pid, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     bool follow_parent_cur_color() const;
     void set_follow_parent_color(bool val);

@@ -35,11 +35,9 @@ private:
 public:
     explicit SoundFlag(DummyParentOr<EngravingItem> parent);
 
-    SoundFlag *clone() const override;
-
-    PropertyValue get_property(Pid id) const override;
-    bool set_property(Pid id, const PropertyValue &value) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid id) const;
+    bool set_property_impl(Pid id, const PropertyValue &value);
+    PropertyValue property_default_impl(Pid id) const;
 
     bool can_be_excluded_from_other_parts() const override { return false; }
 

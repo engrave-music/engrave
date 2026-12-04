@@ -268,7 +268,7 @@ void Ambitus::remove(EngravingItem *e) {
     EngravingItem::remove(e);
 }
 
-PropertyValue Ambitus::get_property(Pid property_id) const {
+PropertyValue Ambitus::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::HEAD_GROUP: return note_head_group();
         case Pid::HEAD_TYPE: return note_head_type();
@@ -286,11 +286,11 @@ PropertyValue Ambitus::get_property(Pid property_id) const {
             return top_octave();
         case Pid::FBPARENTHESIS4: // recycled property = octave of _bottomPitch
             return bottom_octave();
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
-bool Ambitus::set_property(Pid property_id, const PropertyValue &v) {
+bool Ambitus::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::HEAD_GROUP: set_note_head_group(v.value<NoteHeadGroup>()); break;
         case Pid::HEAD_TYPE: set_note_head_type(v.value<NoteHeadType>()); break;
@@ -317,15 +317,15 @@ bool Ambitus::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::VISIBLE:
             top_accidental_->set_property(property_id, v);
             bottom_accidental_->set_property(property_id, v);
-            EngravingItem::set_property(property_id, v);
+            EngravingItem::set_property_impl(property_id, v);
             break;
-        default: return EngravingItem::set_property(property_id, v);
+        default: return EngravingItem::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue Ambitus::property_default(Pid id) const {
+PropertyValue Ambitus::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::HEAD_GROUP: return ::mu::engraving::Ambitus::noteheadgroup_default;
         case Pid::HEAD_TYPE: return ::mu::engraving::Ambitus::noteheadtype_default;
@@ -338,7 +338,7 @@ PropertyValue Ambitus::property_default(Pid id) const {
         case Pid::FBPARENTHESIS2: return estimate_ranges().bottom_pitch;
         case Pid::FBPARENTHESIS3: return int(estimate_ranges().top_pitch / ::mu::engraving::pitch_delta_octave) - 1;
         case Pid::FBPARENTHESIS4: return int(estimate_ranges().bottom_pitch / ::mu::engraving::pitch_delta_octave) - 1;
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }
 

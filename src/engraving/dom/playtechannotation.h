@@ -42,13 +42,11 @@ public:
 
     void set_play_play_tech_annotation(bool play) { play_play_tech_annotation_ = play; }
 
-    PlayTechAnnotation *clone() const override;
-
     bool is_handbells_symbol() const;
 
-    PropertyValue get_property(Pid id) const override;
-    bool set_property(Pid property_id, const PropertyValue &val) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &val);
+    PropertyValue property_default_impl(Pid id) const;
 
 private:
     PlayingTechniqueType technique_type_ = PlayingTechniqueType::UNDEFINED;

@@ -45,22 +45,22 @@ void BeamBase::undo_change_property(Pid id, const PropertyValue &v, PropertyFlag
     EngravingItem::undo_change_property(id, v, ps);
 }
 
-PropertyValue BeamBase::get_property(Pid property_id) const {
+PropertyValue BeamBase::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::BEAM_CROSS_STAFF_MOVE: return cross_staff_move();
         case Pid::STEM_DIRECTION: return direction();
         case Pid::USER_MODIFIED: return user_modified();
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
-bool BeamBase::set_property(Pid property_id, const PropertyValue &v) {
+bool BeamBase::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::BEAM_CROSS_STAFF_MOVE: set_cross_staff_move(v.to_int()); break;
         case Pid::STEM_DIRECTION: set_direction(v.value<DirectionV>()); break;
         case Pid::USER_MODIFIED: set_user_modified(v.to_bool()); break;
         default:
-            if (!EngravingItem::set_property(property_id, v)) {
+            if (!EngravingItem::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -71,12 +71,12 @@ bool BeamBase::set_property(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-PropertyValue BeamBase::property_default(Pid property_id) const {
+PropertyValue BeamBase::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::BEAM_CROSS_STAFF_MOVE: return 0;
         case Pid::STEM_DIRECTION: return DirectionV::AUTO;
         case Pid::USER_MODIFIED: return false;
-        default: return EngravingItem::property_default(property_id);
+        default: return EngravingItem::property_default_impl(property_id);
     }
 }
 

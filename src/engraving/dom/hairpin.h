@@ -44,8 +44,6 @@ private:
 public:
     HairpinSegment(Hairpin *sp);
 
-    HairpinSegment *clone() const override { return new HairpinSegment(*this); }
-
     Hairpin *hairpin() const { return (Hairpin *) spanner(); }
 
     bool draw_circled_tip() const { return draw_circled_tip_; }
@@ -60,7 +58,7 @@ public:
 
     void set_circled_tip(const PointF &p) { circled_tip_ = p; }
 
-    EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate_impl(Pid) const;
 
     bool has_voice_assignment_properties() const override { return spanner()->has_voice_assignment_properties(); }
 
@@ -68,10 +66,12 @@ public:
     EngravingItem *find_element_to_snap_after(bool ignore_invisible = true, bool require_playable = false) const;
 
 private:
+    friend struct PropertyDispatch;
+
     TextBase *find_start_dynamic_or_expression(bool ignore_invisible = true) const;
     TextBase *find_end_dynamic_or_expression(bool ignore_invisible = true, bool require_playable = false) const;
 
-    Sid get_property_style(Pid) const override;
+    Sid get_property_style_impl(Pid) const;
 
     void set_property_flags(Pid id, PropertyFlags f) override;
 
@@ -102,8 +102,6 @@ public:
         const auto *ld = ldata();
         return is_layout_data_current() && ld->voice_placement ? *ld->voice_placement : directed_placement();
     }
-
-    Hairpin *clone() const override { return new Hairpin(*this); }
 
     Anchor anchor() const override { return Anchor::SEGMENT; }
 
@@ -149,9 +147,9 @@ public:
 
     bool is_decrescendo() const { return hairpin_type_ == HairpinType::DIM_HAIRPIN || hairpin_type_ == HairpinType::DIM_LINE; }
 
-    PropertyValue get_property(Pid id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
 
     bool is_line_type() const { return hairpin_type_ == HairpinType::CRESC_LINE || hairpin_type_ == HairpinType::DIM_LINE; }
 
@@ -182,8 +180,9 @@ public:
     void set_snap_to_item_after(bool v) { snap_to_item_after_ = v; }
 
 private:
+    friend struct PropertyDispatch;
 
-    Sid get_property_style(Pid) const override;
+    Sid get_property_style_impl(Pid) const;
 
     HairpinType hairpin_type_ = HairpinType::INVALID;
     int velo_change_ = 0;

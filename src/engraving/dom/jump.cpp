@@ -77,7 +77,7 @@ JumpType Jump::jump_type() const {
     return JumpType::USER;
 }
 
-PropertyValue Jump::get_property(Pid property_id) const {
+PropertyValue Jump::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::JUMP_TO: return jump_to();
         case Pid::PLAY_UNTIL: return play_until();
@@ -85,17 +85,17 @@ PropertyValue Jump::get_property(Pid property_id) const {
         case Pid::PLAY_REPEATS: return play_repeats();
         default: break;
     }
-    return TextBase::get_property(property_id);
+    return TextBase::get_property_impl(property_id);
 }
 
-bool Jump::set_property(Pid property_id, const PropertyValue &v) {
+bool Jump::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::JUMP_TO: set_jump_to(v.value<loia::String>()); break;
         case Pid::PLAY_UNTIL: set_play_until(v.value<loia::String>()); break;
         case Pid::CONTINUE_AT: set_continue_at(v.value<loia::String>()); break;
         case Pid::PLAY_REPEATS: set_play_repeats(v.to_bool()); break;
         default:
-            if (!TextBase::set_property(property_id, v)) {
+            if (!TextBase::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -105,7 +105,7 @@ bool Jump::set_property(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-PropertyValue Jump::property_default(Pid property_id) const {
+PropertyValue Jump::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::JUMP_TO:
         case Pid::PLAY_UNTIL:
@@ -114,6 +114,6 @@ PropertyValue Jump::property_default(Pid property_id) const {
         case Pid::PLACEMENT: return PlacementV::ABOVE;
         default: break;
     }
-    return TextBase::property_default(property_id);
+    return TextBase::property_default_impl(property_id);
 }
 } // namespace mu::engraving

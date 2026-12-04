@@ -49,8 +49,6 @@ private:
     DECLARE_CLASSOF(ElementType::BEND)
 
 public:
-    Bend *clone() const override { return new Bend(*this); }
-
     Note *note() const { return to_note(ownership_parent()); }
 
     static const char *label[13];
@@ -87,9 +85,9 @@ public:
     muse::draw::Font font(double) const;
 
     // property methods
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     struct LayoutData : public EngravingItem::LayoutData {
         // cache

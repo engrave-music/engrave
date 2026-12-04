@@ -38,8 +38,6 @@ public:
     MeasureNumber(DummyParentOr<Measure> parent, TextStyleType tid = TextStyleType::MEASURE_NUMBER);
     MeasureNumber(const MeasureNumber &other);
 
-    MeasureNumber *clone() const override { return new MeasureNumber(*this); }
-
     bool is_system_object_below_bottom_staff() const override;
 };
 } // namespace mu::engraving

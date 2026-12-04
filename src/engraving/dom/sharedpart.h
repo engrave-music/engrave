@@ -57,9 +57,9 @@ public:
 
     loia::String part_name() const override;
 
-    PropertyValue get_property(Pid pid) const override;
-    PropertyValue property_default(Pid pid) const override;
-    bool set_property(Pid pid, const PropertyValue &v) override;
+    PropertyValue get_property_impl(Pid pid) const;
+    PropertyValue property_default_impl(Pid pid) const;
+    bool set_property_impl(Pid pid, const PropertyValue &v);
 
     bool enabled() const;
     bool show() const override;

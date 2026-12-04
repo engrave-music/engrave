@@ -61,12 +61,12 @@ void LineSegment::local_spatium_changed(double ov, double nv) {
     offset2_ *= nv / ov;
 }
 
-EngravingObject *LineSegment::property_delegate(Pid pid) const {
+EngravingObject *LineSegment::property_delegate_impl(Pid pid) const {
     if (pid == Pid::DIAGONAL || pid == Pid::COLOR || pid == Pid::LINE_WIDTH || pid == Pid::LINE_STYLE || pid == Pid::DASH_LINE_LEN ||
         pid == Pid::DASH_GAP_LEN) {
         return spanner();
     }
-    return SpannerSegment::property_delegate(pid);
+    return SpannerSegment::property_delegate_impl(pid);
 }
 
 Spatium LineSegment::line_width() const {
@@ -167,7 +167,7 @@ void SLine::set_len(double l) {
     s->set_pos2(PointF(l, 0));
 }
 
-PropertyValue SLine::get_property(Pid id) const {
+PropertyValue SLine::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::DIAGONAL: return diagonal_;
         case Pid::COLOR: return PropertyValue::from_value(line_color_);
@@ -175,11 +175,11 @@ PropertyValue SLine::get_property(Pid id) const {
         case Pid::LINE_STYLE: return line_style_;
         case Pid::DASH_LINE_LEN: return dash_line_len();
         case Pid::DASH_GAP_LEN: return dash_gap_len();
-        default: return Spanner::get_property(id);
+        default: return Spanner::get_property_impl(id);
     }
 }
 
-bool SLine::set_property(Pid id, const PropertyValue &v) {
+bool SLine::set_property_impl(Pid id, const PropertyValue &v) {
     switch (id) {
         case Pid::DIAGONAL: diagonal_ = v.to_bool(); break;
         case Pid::COLOR: set_line_color(v.value<Color>()); break;
@@ -193,33 +193,33 @@ bool SLine::set_property(Pid id, const PropertyValue &v) {
         case Pid::LINE_STYLE: line_style_ = v.value<LineType>(); break;
         case Pid::DASH_LINE_LEN: set_dash_line_len(v.to_double()); break;
         case Pid::DASH_GAP_LEN: set_dash_gap_len(v.to_double()); break;
-        default: return Spanner::set_property(id, v);
+        default: return Spanner::set_property_impl(id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue SLine::property_default(Pid pid) const {
+PropertyValue SLine::property_default_impl(Pid pid) const {
     switch (pid) {
         case Pid::DIAGONAL: return false;
         case Pid::COLOR: return PropertyValue::from_value(configuration()->default_color());
         case Pid::LINE_WIDTH:
             if (property_flags(pid) != PropertyFlags::NOSTYLE) {
-                return Spanner::property_default(pid);
+                return Spanner::property_default_impl(pid);
             }
             return 0.15_sp;
         case Pid::LINE_STYLE:
             if (property_flags(pid) != PropertyFlags::NOSTYLE) {
-                return Spanner::property_default(pid);
+                return Spanner::property_default_impl(pid);
             }
             return LineType::SOLID;
         case Pid::DASH_LINE_LEN:
         case Pid::DASH_GAP_LEN:
             if (property_flags(pid) != PropertyFlags::NOSTYLE) {
-                return Spanner::property_default(pid);
+                return Spanner::property_default_impl(pid);
             }
             return 5.0;
-        default: return Spanner::property_default(pid);
+        default: return Spanner::property_default_impl(pid);
     }
 }
 

@@ -52,10 +52,10 @@ SystemText::SystemText(ElementType type, const SystemText &st) : StaffTextBase(t
 //   propertyDefault
 //---------------------------------------------------------
 
-engraving::PropertyValue SystemText::property_default(Pid id) const {
+engraving::PropertyValue SystemText::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::SYSTEM;
-        default: return TextBase::property_default(id);
+        default: return TextBase::property_default_impl(id);
     }
 }
 } // namespace mu::engraving

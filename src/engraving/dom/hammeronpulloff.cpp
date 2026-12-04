@@ -252,10 +252,10 @@ bool HammerOnPullOffText::is_user_modified() const {
     return TextBase::is_user_modified();
 }
 
-PropertyValue HammerOnPullOffText::property_default(Pid id) const {
+PropertyValue HammerOnPullOffText::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::PLACEMENT: return PlacementV::ABOVE;
-        default: return TextBase::property_default(id);
+        default: return TextBase::property_default_impl(id);
     }
 }
 } // namespace mu::engraving

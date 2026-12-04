@@ -44,8 +44,6 @@ public:
 
     void set_ownership_parent(DummyParentOr<MeasureBase> parent);
 
-    LayoutBreak *clone() const override { return new LayoutBreak(*this); }
-
     void set_layout_break_type(LayoutBreakType);
 
     LayoutBreakType layout_break_type() const { return layout_break_type_; }
@@ -80,13 +78,14 @@ public:
 
     bool is_no_break() const { return layout_break_type_ == LayoutBreakType::NOBREAK; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
 private:
 
     friend struct Factory;
+    friend struct CloneDispatch;
     LayoutBreak(DummyParentOr<MeasureBase> parent);
     LayoutBreak(const LayoutBreak &);
 

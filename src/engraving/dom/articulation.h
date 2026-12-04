@@ -103,8 +103,6 @@ public:
     Articulation(const Articulation &);
     Articulation &operator=(const Articulation &) = delete;
 
-    Articulation *clone() const override { return new Articulation(*this); }
-
     double mag() const override;
 
     SymId sym_id() const { return sym_id_; }
@@ -129,11 +127,11 @@ public:
 
     bool is_hidden_on_tab_staff() const;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
     void reset_property(Pid id) override;
-    Sid get_property_style(Pid id) const override;
+    Sid get_property_style_impl(Pid id) const;
 
     void set_direction(DirectionV d) { direction_ = d; }
 

@@ -77,8 +77,6 @@ Staff::Staff(const Staff &staff) : EngravingItem(staff) {
     part_ = staff.part_;
 }
 
-Staff *Staff::clone() const { return new Staff(*this); }
-
 staff_idx_t Staff::idx() const { return muse::index_of(score()->staves(), (Staff *) this); }
 
 Part *Staff::origin_part(const Fraction &tick) const {
@@ -1039,7 +1037,7 @@ bool Staff::is_top() const {
     return part_->staves().front() == this;
 }
 
-PropertyValue Staff::get_property(Pid id) const {
+PropertyValue Staff::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::SMALL: return staff_type(Fraction(0, 1))->is_small();
         case Pid::MAG: return staff_type(Fraction(0, 1))->user_mag();
@@ -1067,7 +1065,7 @@ PropertyValue Staff::get_property(Pid id) const {
     }
 }
 
-bool Staff::set_property(Pid id, const PropertyValue &v) {
+bool Staff::set_property_impl(Pid id, const PropertyValue &v) {
     switch (id) {
         case Pid::SMALL: {
             double spatium_value = spatium(Fraction(0, 1));
@@ -1137,7 +1135,7 @@ bool Staff::set_property(Pid id, const PropertyValue &v) {
     return true;
 }
 
-PropertyValue Staff::property_default(Pid id) const {
+PropertyValue Staff::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::SMALL: return false;
         case Pid::MAG: return 1.0;

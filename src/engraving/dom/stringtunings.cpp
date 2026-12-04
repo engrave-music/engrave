@@ -55,9 +55,7 @@ StringTunings::StringTunings(const StringTunings &s) : StaffTextBase(s) {
     strings_number_ = s.strings_number_;
 }
 
-StringTunings *StringTunings::clone() const { return new StringTunings(*this); }
-
-PropertyValue StringTunings::get_property(Pid id) const {
+PropertyValue StringTunings::get_property_impl(Pid id) const {
     if (id == Pid::STRINGTUNINGS_STRINGS_COUNT) {
         Fraction tick = this->tick();
         if (staff()->is_tab_staff(tick)) {
@@ -90,10 +88,10 @@ PropertyValue StringTunings::get_property(Pid id) const {
         return visible_strings;
     }
 
-    return StaffTextBase::get_property(id);
+    return StaffTextBase::get_property_impl(id);
 }
 
-PropertyValue StringTunings::property_default(Pid id) const {
+PropertyValue StringTunings::property_default_impl(Pid id) const {
     if (id == Pid::STRINGTUNINGS_STRINGS_COUNT) {
         return string_data()->strings();
     } else if (id == Pid::STRINGTUNINGS_PRESET) {
@@ -102,10 +100,10 @@ PropertyValue StringTunings::property_default(Pid id) const {
         return {};
     }
 
-    return StaffTextBase::property_default(id);
+    return StaffTextBase::property_default_impl(id);
 }
 
-bool StringTunings::set_property(Pid id, const PropertyValue &val) {
+bool StringTunings::set_property_impl(Pid id, const PropertyValue &val) {
     if (id == Pid::STRINGTUNINGS_STRINGS_COUNT) {
         Fraction tick = this->tick();
         if (staff()->is_tab_staff(tick)) {
@@ -132,7 +130,7 @@ bool StringTunings::set_property(Pid id, const PropertyValue &val) {
             visible_strings_.emplace_back(static_cast<string_idx_t>(string));
         }
     } else {
-        return StaffTextBase::set_property(id, val);
+        return StaffTextBase::set_property_impl(id, val);
     }
 
     trigger_layout();

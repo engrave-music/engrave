@@ -261,24 +261,24 @@ bool Slur::has_cross_beams() {
     return (start_cr() && start_cr()->beam() && start_cr()->beam()->cross()) || (end_cr() && end_cr()->beam() && end_cr()->beam()->cross());
 }
 
-PropertyValue Slur::get_property(Pid property_id) const {
+PropertyValue Slur::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::PARTIAL_SPANNER_DIRECTION: return partial_spanner_direction();
-        default: return SlurTie::get_property(property_id);
+        default: return SlurTie::get_property_impl(property_id);
     }
 }
 
-PropertyValue Slur::property_default(Pid id) const {
+PropertyValue Slur::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::PARTIAL_SPANNER_DIRECTION: return PartialSpannerDirection::NONE;
-        default: return SlurTie::property_default(id);
+        default: return SlurTie::property_default_impl(id);
     }
 }
 
-bool Slur::set_property(Pid property_id, const PropertyValue &v) {
+bool Slur::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::PARTIAL_SPANNER_DIRECTION: set_partial_spanner_direction(v.value<PartialSpannerDirection>()); break;
-        default: return SlurTie::set_property(property_id, v);
+        default: return SlurTie::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;

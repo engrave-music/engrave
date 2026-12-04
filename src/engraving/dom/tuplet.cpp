@@ -350,7 +350,7 @@ Fraction Tuplet::elements_duration() {
     return f;
 }
 
-PropertyValue Tuplet::get_property(Pid property_id) const {
+PropertyValue Tuplet::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::FONT_FACE: return number_style_.font_face;
         case Pid::FONT_SIZE: return number_style_.font_size;
@@ -368,10 +368,10 @@ PropertyValue Tuplet::get_property(Pid property_id) const {
         case Pid::P2: return user_p2_;
         default: break;
     }
-    return DurationElement::get_property(property_id);
+    return DurationElement::get_property_impl(property_id);
 }
 
-bool Tuplet::set_property(Pid property_id, const PropertyValue &v) {
+bool Tuplet::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::FONT_FACE: number_style_.font_face = v.value<loia::String>(); break;
         case Pid::FONT_SIZE: number_style_.font_size = v.to_double(); break;
@@ -397,7 +397,7 @@ bool Tuplet::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::P1: user_p1_ = v.value<PointF>(); break;
         case Pid::P2: user_p2_ = v.value<PointF>(); break;
         case Pid::TICK: set_tick(v.value<Fraction>()); break;
-        default: return DurationElement::set_property(property_id, v);
+        default: return DurationElement::set_property_impl(property_id, v);
     }
     if (!current_elements_.empty()) {
         current_elements_.front()->trigger_layout();
@@ -406,7 +406,7 @@ bool Tuplet::set_property(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-PropertyValue Tuplet::property_default(Pid id) const {
+PropertyValue Tuplet::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::TUPLET;
         case Pid::SYSTEM_FLAG: return false;
@@ -431,7 +431,7 @@ PropertyValue Tuplet::property_default(Pid id) const {
         }
     }
 
-    return DurationElement::property_default(id);
+    return DurationElement::property_default_impl(id);
 }
 
 ///    Check validity of tuplets and coherence between duration

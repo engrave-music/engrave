@@ -161,13 +161,13 @@ void TripletFeel::set_triplet_property() {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue TripletFeel::property_default(Pid property_id) const {
+PropertyValue TripletFeel::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::FONT_SIZE: return style().style_v(Sid::SUB_TITLE_FONT_SIZE);
 
         case Pid::FONT_STYLE: return style().style_v(Sid::TEMPO_FONT_STYLE);
 
-        default: return SystemText::property_default(property_id);
+        default: return SystemText::property_default_impl(property_id);
     }
 }
 
@@ -175,7 +175,7 @@ PropertyValue TripletFeel::property_default(Pid property_id) const {
 //   getPropertyStyle
 //---------------------------------------------------------
 
-Sid TripletFeel::get_property_style(Pid id) const {
+Sid TripletFeel::get_property_style_impl(Pid id) const {
     switch (id) {
         case Pid::FONT_SIZE: return Sid::SUB_TITLE_FONT_SIZE;
 
@@ -183,7 +183,7 @@ Sid TripletFeel::get_property_style(Pid id) const {
         default: break;
     }
 
-    return SystemText::get_property_style(id);
+    return SystemText::get_property_style_impl(id);
 }
 
 } // namespace mu::engraving

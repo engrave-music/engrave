@@ -43,8 +43,6 @@ public:
     Fingering(DummyParentOr<Note> parent, TextStyleType tid, ElementFlags ef = ElementFlag::ON_STAFF);
     Fingering(DummyParentOr<Note> parent, ElementFlags ef = ElementFlag::ON_STAFF);
 
-    Fingering *clone() const override { return new Fingering(*this); }
-
     Note *note() const { return to_note(ownership_parent()); }
 
     ElementType layout_type() const;
@@ -60,7 +58,7 @@ public:
         return is_styled(Pid::PLACEMENT) && is_layout_data_current() && ld->placed ? *ld->placed : EngravingItem::placement();
     }
 
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue property_default_impl(Pid id) const;
 
     bool is_on_cross_beam_side() const;
 };

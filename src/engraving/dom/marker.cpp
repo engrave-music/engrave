@@ -77,23 +77,23 @@ void Marker::set_marker_type(MarkerType t) {
     }
 }
 
-PropertyValue Marker::get_property(Pid property_id) const {
+PropertyValue Marker::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::LABEL: return label();
         case Pid::MARKER_TYPE: return marker_type();
         case Pid::MARKER_CENTER_ON_SYMBOL: return center_on_symbol();
         default: break;
     }
-    return TextBase::get_property(property_id);
+    return TextBase::get_property_impl(property_id);
 }
 
-bool Marker::set_property(Pid property_id, const PropertyValue &v) {
+bool Marker::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::LABEL: set_label(v.value<loia::String>()); break;
         case Pid::MARKER_TYPE: set_marker_type(v.value<MarkerType>()); break;
         case Pid::MARKER_CENTER_ON_SYMBOL: set_center_on_symbol(v.to_bool()); break;
         default:
-            if (!TextBase::set_property(property_id, v)) {
+            if (!TextBase::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -102,7 +102,7 @@ bool Marker::set_property(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-PropertyValue Marker::property_default(Pid property_id) const {
+PropertyValue Marker::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::LABEL:
             for (const MarkerTypeTableItem &p : ::mu::engraving::marker_type_table) {
@@ -117,7 +117,7 @@ PropertyValue Marker::property_default(Pid property_id) const {
         case Pid::MUSIC_SYMBOL_SIZE: return 18.0;
         default: break;
     }
-    return TextBase::property_default(property_id);
+    return TextBase::property_default_impl(property_id);
 }
 
 loia::String Marker::symbol_string() const {

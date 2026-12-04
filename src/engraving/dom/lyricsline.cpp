@@ -86,7 +86,7 @@ void LyricsLine::remove_unmanaged() {
 //   setProperty
 //---------------------------------------------------------
 
-bool LyricsLine::set_property(Pid property_id, const engraving::PropertyValue &v) {
+bool LyricsLine::set_property_impl(Pid property_id, const engraving::PropertyValue &v) {
     switch (property_id) {
         case Pid::SPANNER_TICKS: {
             // if parent lyrics has a melisma, change its length too
@@ -97,7 +97,7 @@ bool LyricsLine::set_property(Pid property_id, const engraving::PropertyValue &v
             set_ticks(v.value<Fraction>());
         } break;
         default:
-            if (!SLine::set_property(property_id, v)) {
+            if (!SLine::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -106,19 +106,19 @@ bool LyricsLine::set_property(Pid property_id, const engraving::PropertyValue &v
     return true;
 }
 
-PropertyValue LyricsLine::property_default(Pid id) const {
+PropertyValue LyricsLine::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::LINE_WIDTH: return style_value(Pid::LINE_WIDTH, get_property_style(Pid::LINE_WIDTH));
-        default: return SLine::property_default(id);
+        default: return SLine::property_default_impl(id);
     }
 }
 
-Sid LyricsLine::get_property_style(Pid property_id) const {
+Sid LyricsLine::get_property_style_impl(Pid property_id) const {
     if (property_id == Pid::LINE_WIDTH) {
         return is_end_melisma() ? Sid::LYRICS_LINE_THICKNESS : Sid::LYRICS_DASH_LINE_THICKNESS;
     }
 
-    return SLine::get_property_style(property_id);
+    return SLine::get_property_style_impl(property_id);
 }
 
 void LyricsLine::do_compute_end_element() {
@@ -155,36 +155,36 @@ double LyricsLineSegment::base_line_shift() const {
     return -style().style_d(Sid::LYRICS_DASH_YPOS_RATIO) * seg_lyrics->font_metrics().x_height();
 }
 
-PropertyValue LyricsLineSegment::get_property(Pid property_id) const {
+PropertyValue LyricsLineSegment::get_property_impl(Pid property_id) const {
     if (EngravingObject *delegate = property_delegate(property_id)) {
         return delegate->get_property(property_id);
     }
 
-    return LineSegment::get_property(property_id);
+    return LineSegment::get_property_impl(property_id);
 }
 
-bool LyricsLineSegment::set_property(Pid property_id, const PropertyValue &val) {
+bool LyricsLineSegment::set_property_impl(Pid property_id, const PropertyValue &val) {
     if (EngravingObject *delegate = property_delegate(property_id)) {
         return delegate->set_property(property_id, val);
     }
 
-    return LineSegment::set_property(property_id, val);
+    return LineSegment::set_property_impl(property_id, val);
 }
 
-PropertyValue LyricsLineSegment::property_default(Pid property_id) const {
+PropertyValue LyricsLineSegment::property_default_impl(Pid property_id) const {
     if (EngravingObject *delegate = property_delegate(property_id)) {
         return delegate->property_default(property_id);
     }
 
-    return LineSegment::property_default(property_id);
+    return LineSegment::property_default_impl(property_id);
 }
 
-EngravingObject *LyricsLineSegment::property_delegate(Pid property_id) const {
+EngravingObject *LyricsLineSegment::property_delegate_impl(Pid property_id) const {
     if (property_id == Pid::GENERATED) {
         return lyrics_line();
     }
 
-    return LineSegment::property_delegate(property_id);
+    return LineSegment::property_delegate_impl(property_id);
 }
 
 //=========================================================
@@ -211,19 +211,19 @@ LineSegment *PartialLyricsLine::create_line_segment() {
     return seg;
 }
 
-PropertyValue PartialLyricsLine::get_property(Pid property_id) const {
+PropertyValue PartialLyricsLine::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::VERSE: return verse_;
         case Pid::CENTER_BETWEEN_STAVES: return center_between_staves();
-        default: return LyricsLine::get_property(property_id);
+        default: return LyricsLine::get_property_impl(property_id);
     }
 }
 
-bool PartialLyricsLine::set_property(Pid property_id, const PropertyValue &val) {
+bool PartialLyricsLine::set_property_impl(Pid property_id, const PropertyValue &val) {
     switch (property_id) {
         case Pid::VERSE: set_verse(val.to_int()); break;
         case Pid::CENTER_BETWEEN_STAVES: set_center_between_staves(val.value<AutoOnOff>()); break;
-        default: return LyricsLine::set_property(property_id, val);
+        default: return LyricsLine::set_property_impl(property_id, val);
     }
 
     trigger_layout();
@@ -231,11 +231,11 @@ bool PartialLyricsLine::set_property(Pid property_id, const PropertyValue &val) 
     return true;
 }
 
-PropertyValue PartialLyricsLine::property_default(Pid property_id) const {
+PropertyValue PartialLyricsLine::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::VERSE: return 0;
         case Pid::CENTER_BETWEEN_STAVES: return AutoOnOff::AUTO;
-        default: return LyricsLine::property_default(property_id);
+        default: return LyricsLine::property_default_impl(property_id);
     }
 }
 
@@ -244,10 +244,10 @@ void PartialLyricsLine::reset() {
     LyricsLine::reset();
 }
 
-Sid PartialLyricsLine::get_property_style(Pid property_id) const {
+Sid PartialLyricsLine::get_property_style_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::PLACEMENT: return Sid::LYRICS_PLACEMENT;
-        default: return LyricsLine::get_property_style(property_id);
+        default: return LyricsLine::get_property_style_impl(property_id);
     }
 }
 
@@ -321,11 +321,11 @@ double PartialLyricsLineSegment::base_line_shift() const {
     return -style().style_d(Sid::LYRICS_DASH_YPOS_RATIO) * lyrics->font_metrics().x_height();
 }
 
-EngravingObject *PartialLyricsLineSegment::property_delegate(Pid pid) const {
+EngravingObject *PartialLyricsLineSegment::property_delegate_impl(Pid pid) const {
     switch (pid) {
         case Pid::VERSE:
         case Pid::CENTER_BETWEEN_STAVES: return lyrics_line();
-        default: return LyricsLineSegment::property_delegate(pid);
+        default: return LyricsLineSegment::property_delegate_impl(pid);
     }
 }
 

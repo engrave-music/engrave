@@ -36,8 +36,6 @@ public:
     HammerOnPullOffText(HammerOnPullOffSegment *parent = nullptr);
     HammerOnPullOffText(const HammerOnPullOffText &h);
 
-    HammerOnPullOffText *clone() const override { return new HammerOnPullOffText(*this); }
-
     HammerOnPullOffSegment *hopo_segment() const { return to_hammer_on_pull_off_segment(ownership_parent()); }
 
     Chord *start_chord() const { return start_chord_; }
@@ -58,7 +56,7 @@ public:
 
     void set_is_hammer_on(bool v) { is_hammer_on_ = v; }
 
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue property_default_impl(Pid id) const;
 
 private:
     Chord *start_chord_ = nullptr;
@@ -74,8 +72,6 @@ private:
 public:
     HammerOnPullOffSegment(HammerOnPullOff *sp);
     HammerOnPullOffSegment(const HammerOnPullOffSegment &other);
-
-    HammerOnPullOffSegment *clone() const override { return new HammerOnPullOffSegment(*this); }
 
     HammerOnPullOff *hammer_on_pull_off() const { return to_hammer_on_pull_off(spanner()); }
 
@@ -113,8 +109,6 @@ private:
     DECLARE_CLASSOF(ElementType::HAMMER_ON_PULL_OFF)
 
 public:
-    HammerOnPullOff *clone() const override { return new HammerOnPullOff(*this); }
-
     SlurTieSegment *new_slur_tie_segment() override { return new HammerOnPullOffSegment(this); }
 
     friend struct Factory;

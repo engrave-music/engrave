@@ -39,8 +39,6 @@ private:
 public:
     HarmonicMarkSegment(HarmonicMark *sp);
 
-    HarmonicMarkSegment *clone() const override { return new HarmonicMarkSegment(*this); }
-
     HarmonicMark *harmonic_mark() const { return (HarmonicMark *) spanner(); }
 
     friend struct HarmonicMark;
@@ -57,15 +55,13 @@ private:
 public:
     HarmonicMark(DummyParentOr<EngravingItem> parent);
 
-    HarmonicMark *clone() const override { return new HarmonicMark(*this); }
-
     Anchor anchor() const override { return Anchor::SEGMENT; }
 
     LineSegment *create_line_segment() override;
 
-    PropertyValue property_default(Pid property_id) const override;
-    Sid get_property_style(Pid) const override;
-    bool set_property(Pid property_id, const PropertyValue &value) override;
+    PropertyValue property_default_impl(Pid property_id) const;
+    Sid get_property_style_impl(Pid) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &value);
 
 private:
 

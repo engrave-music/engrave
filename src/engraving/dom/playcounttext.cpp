@@ -40,15 +40,15 @@ PlayCountText::PlayCountText(DummyParentOr<Segment> parent, TextStyleType tid)
     init_element_style(&play_count_style);
 }
 
-PropertyValue PlayCountText::get_property(Pid id) const {
+PropertyValue PlayCountText::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::PLAY_COUNT_TEXT_SETTING: return play_count_text_setting_;
         case Pid::PLAY_COUNT_TEXT: return play_count_custom_text_;
-        default: return TextBase::get_property(id);
+        default: return TextBase::get_property_impl(id);
     }
 }
 
-bool PlayCountText::set_property(Pid id, const PropertyValue &v) {
+bool PlayCountText::set_property_impl(Pid id, const PropertyValue &v) {
     Segment *s = segment();
     Measure *m = s ? s->measure() : nullptr;
 
@@ -64,13 +64,13 @@ bool PlayCountText::set_property(Pid id, const PropertyValue &v) {
             }
             break;
         case Pid::PLAY_COUNT_TEXT: play_count_custom_text_ = v.value<loia::String>(); break;
-        default: return TextBase::set_property(id, v);
+        default: return TextBase::set_property_impl(id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue PlayCountText::property_default(Pid property_id) const {
+PropertyValue PlayCountText::property_default_impl(Pid property_id) const {
     Segment *s = segment();
     Measure *m = s ? s->measure() : nullptr;
 
@@ -81,7 +81,7 @@ PropertyValue PlayCountText::property_default(Pid property_id) const {
             return muse::text_ops::arg(
                 TConv::translated_user_name(style().style_v(Sid::REPEAT_PLAY_COUNT_PRESET).value<RepeatPlayCountPreset>()), repeat_count);
         }
-        default: return TextBase::property_default(property_id);
+        default: return TextBase::property_default_impl(property_id);
     }
 }
 

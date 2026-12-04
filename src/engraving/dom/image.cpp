@@ -280,7 +280,7 @@ SizeF Image::size2pixel(const SizeF &s) const { return s * (size_is_spatium_ ? s
 
 void Image::init() {}
 
-PropertyValue Image::get_property(Pid property_id) const {
+PropertyValue Image::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::AUTOSCALE: return auto_scale();
         case Pid::SIZE: return PropertyValue::from_value(size());
@@ -289,11 +289,11 @@ PropertyValue Image::get_property(Pid property_id) const {
         case Pid::IMAGE_FRAMED: return is_image_framed();
         case Pid::LOCK_ASPECT_RATIO: return lock_aspect_ratio();
         case Pid::SIZE_IS_SPATIUM: return size_is_spatium();
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
-bool Image::set_property(Pid property_id, const PropertyValue &v) {
+bool Image::set_property_impl(Pid property_id, const PropertyValue &v) {
     bool rv = true;
     switch (property_id) {
         case Pid::AUTOSCALE: set_auto_scale(v.to_bool()); break;
@@ -307,7 +307,7 @@ bool Image::set_property(Pid property_id, const PropertyValue &v) {
             set_size_is_spatium(v.to_bool());
             size_ = pixel2size(s);
         } break;
-        default: rv = EngravingItem::set_property(property_id, v); break;
+        default: rv = EngravingItem::set_property_impl(property_id, v); break;
     }
     set_generated(false);
     dirty_ = true;
@@ -315,7 +315,7 @@ bool Image::set_property(Pid property_id, const PropertyValue &v) {
     return rv;
 }
 
-PropertyValue Image::property_default(Pid id) const {
+PropertyValue Image::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::AUTOSCALE: return default_auto_scale;
         case Pid::SIZE: return PropertyValue::from_value(pixel2size(image_size()));
@@ -324,7 +324,7 @@ PropertyValue Image::property_default(Pid id) const {
         case Pid::IMAGE_FRAMED: return is_image_framed();
         case Pid::LOCK_ASPECT_RATIO: return default_lock_aspect_ratio;
         case Pid::SIZE_IS_SPATIUM: return default_size_is_spatium;
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }
 } // namespace mu::engraving

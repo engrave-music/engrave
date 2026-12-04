@@ -12,24 +12,24 @@ PartialTie::PartialTie(DummyParentOr<Note> parent) : Tie(ElementType::PARTIAL_TI
 PartialTie::PartialTie(const PartialTie &pt)
     : Tie(ElementType::PARTIAL_TIE, pt), partial_spanner_direction_value(pt.partial_spanner_direction_value) {}
 
-mu::engraving::PropertyValue mu::engraving::PartialTie::get_property(Pid property_id) const {
+mu::engraving::PropertyValue mu::engraving::PartialTie::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::PARTIAL_SPANNER_DIRECTION: return partial_spanner_direction();
-        default: return Tie::get_property(property_id);
+        default: return Tie::get_property_impl(property_id);
     }
 }
 
-PropertyValue PartialTie::property_default(Pid property_id) const {
+PropertyValue PartialTie::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::PARTIAL_SPANNER_DIRECTION: return PartialSpannerDirection::OUTGOING;
-        default: return Tie::property_default(property_id);
+        default: return Tie::property_default_impl(property_id);
     }
 }
 
-bool PartialTie::set_property(Pid property_id, const PropertyValue &v) {
+bool PartialTie::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::PARTIAL_SPANNER_DIRECTION: set_partial_spanner_direction(v.value<PartialSpannerDirection>()); break;
-        default: return Tie::set_property(property_id, v);
+        default: return Tie::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;

@@ -74,12 +74,12 @@ PedalSegment::PedalSegment(Pedal *sp) : TextLineBaseSegment(ElementType::PEDAL_S
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
 }
 
-Sid Pedal::get_property_style(Pid pid) const {
+Sid Pedal::get_property_style_impl(Pid pid) const {
     switch (pid) {
         case Pid::END_TEXT: return line_visible() ? Sid::PEDAL_END_TEXT : Sid::PEDAL_ROSETTE_END_TEXT;
         case Pid::BEGIN_TEXT: return begin_hook_type() == HookType::NONE ? Sid::PEDAL_TEXT : Sid::PEDAL_HOOK_TEXT;
         case Pid::CONTINUE_TEXT: return begin_hook_type() == HookType::NONE ? Sid::PEDAL_CONTINUE_TEXT : Sid::PEDAL_CONTINUE_HOOK_TEXT;
-        default: return TextLineBase::get_property_style(pid);
+        default: return TextLineBase::get_property_style_impl(pid);
     }
 }
 
@@ -119,7 +119,7 @@ LineSegment *Pedal::create_line_segment() {
 //   propertyDefault
 //---------------------------------------------------------
 
-engraving::PropertyValue Pedal::property_default(Pid property_id) const {
+engraving::PropertyValue Pedal::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::LINE_WIDTH: return style().style_s(Sid::PEDAL_LINE_WIDTH); // return point, not spatium
 
@@ -146,11 +146,11 @@ engraving::PropertyValue Pedal::property_default(Pid property_id) const {
 
         case Pid::TEXT_STYLE: return TextStyleType::PEDAL;
 
-        default: return TextLineBase::property_default(property_id);
+        default: return TextLineBase::property_default_impl(property_id);
     }
 }
 
-bool Pedal::set_property(Pid property_id, const PropertyValue &v) {
+bool Pedal::set_property_impl(Pid property_id, const PropertyValue &v) {
     // Update style flag for text
     if (property_id == Pid::BEGIN_HOOK_TYPE) {
         set_begin_hook_type(v.value<HookType>());
@@ -167,7 +167,7 @@ bool Pedal::set_property(Pid property_id, const PropertyValue &v) {
             end_text() == property_default(Pid::END_TEXT).value<loia::String>() ? PropertyFlags::STYLED : PropertyFlags::UNSTYLED;
         set_property_flags(Pid::END_TEXT, end_text_style_flag);
     } else {
-        return TextLineBase::set_property(property_id, v);
+        return TextLineBase::set_property_impl(property_id, v);
     }
 
     trigger_layout();

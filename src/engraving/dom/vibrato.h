@@ -39,11 +39,9 @@ private:
 public:
     VibratoSegment(Vibrato *sp);
 
-    VibratoSegment *clone() const override { return new VibratoSegment(*this); }
-
     Vibrato *vibrato() const { return to_vibrato(spanner()); }
 
-    EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate_impl(Pid) const;
 
     const SymIdList &symbols() const { return symbols_; }
 
@@ -68,8 +66,6 @@ public:
     Vibrato(DummyParentOr<EngravingItem> parent);
     ~Vibrato();
 
-    Vibrato *clone() const override { return new Vibrato(*this); }
-
     Anchor anchor() const override { return Anchor::SEGMENT; }
 
     LineSegment *create_line_segment() override;
@@ -81,9 +77,9 @@ public:
 
     Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
 private:
     VibratoType vibrato_type_ = VibratoType::GUITAR_VIBRATO;

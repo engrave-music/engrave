@@ -59,17 +59,15 @@ public:
 
     inline bool is_right_marker() const { return muse::contains(Marker::right_markers, marker_type_); }
 
-    Marker *clone() const override { return new Marker(*this); }
-
     Measure *measure() const { return (Measure *) ownership_parent(); }
 
     loia::String label() const { return label_; }
 
     void set_label(const loia::String &s) { label_ = s; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     bool center_on_symbol() const { return center_on_symbol_; }
 

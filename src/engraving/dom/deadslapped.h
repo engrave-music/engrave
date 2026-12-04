@@ -39,8 +39,6 @@ public:
 
     ~DeadSlapped() {}
 
-    DeadSlapped *clone() const override { return new DeadSlapped(*this); }
-
     struct LayoutData : public EngravingItem::LayoutData {
         muse::draw::PainterPath path1;
         muse::draw::PainterPath path2;

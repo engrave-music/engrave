@@ -39,11 +39,9 @@ struct Factory;
 struct BracketItem final : EngravingItem {
 
 public:
-    EngravingItem *clone() const override;
-
-    PropertyValue get_property(Pid) const override;
-    bool set_property(Pid, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid) const;
+    bool set_property_impl(Pid, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
 
     size_t bracket_span() const { return bracket_span_; }
 

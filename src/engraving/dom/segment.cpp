@@ -1219,23 +1219,23 @@ void Segment::swap_elements(track_idx_t i1, track_idx_t i2) {
     trigger_layout();
 }
 
-PropertyValue Segment::get_property(Pid property_id) const {
+PropertyValue Segment::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::TICK: return tick_;
         case Pid::LEADING_SPACE: return extra_leading_space();
         case Pid::END_OF_MEASURE_CHANGE: return end_of_measure_change();
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
-PropertyValue Segment::property_default(Pid property_id) const {
+PropertyValue Segment::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::LEADING_SPACE: return 0.0_sp;
-        default: return EngravingItem::property_default(property_id);
+        default: return EngravingItem::property_default_impl(property_id);
     }
 }
 
-bool Segment::set_property(Pid property_id, const PropertyValue &v) {
+bool Segment::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::TICK: set_rtick(v.value<Fraction>()); break;
         case Pid::LEADING_SPACE:
@@ -1247,7 +1247,7 @@ bool Segment::set_property(Pid property_id, const PropertyValue &v) {
             }
             break;
         case Pid::END_OF_MEASURE_CHANGE: set_end_of_measure_change(v.to_bool()); break;
-        default: return EngravingItem::set_property(property_id, v);
+        default: return EngravingItem::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;

@@ -35,12 +35,11 @@ struct Sticking final : TextBase {
 private:
     DECLARE_CLASSOF(ElementType::STICKING)
 
-    PropertyValue property_default(Pid id) const override;
+    friend struct PropertyDispatch;
+    PropertyValue property_default_impl(Pid id) const;
 
 public:
     Sticking(DummyParentOr<Segment> parent);
-
-    Sticking *clone() const override { return new Sticking(*this); }
 
     Segment *segment() const { return (Segment *) ownership_parent(); }
 

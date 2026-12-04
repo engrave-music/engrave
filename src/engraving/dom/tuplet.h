@@ -68,8 +68,6 @@ public:
 
     void set_ownership_parent(DummyParentOr<Measure> parent);
 
-    Tuplet *clone() const override { return new Tuplet(*this); }
-
     void set_track(track_idx_t val) override;
 
     void add(EngravingItem *) override;
@@ -156,9 +154,9 @@ public:
     void set_visible(bool f) override;
     void set_color(const Color &col) override;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
+    PropertyValue property_default_impl(Pid id) const;
 
     void sanitize_tuplet();
     void add_missing_elements();

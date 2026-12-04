@@ -73,8 +73,6 @@ public:
 
     Rest &operator=(const Rest &) = delete;
 
-    Rest *clone() const override { return new Rest(*this, false); }
-
     EngravingItem *linked_clone() override { return new Rest(*this, true); }
 
     Measure *measure() const override { return ownership_parent() ? to_measure(ownership_parent()->ownership_parent()) : 0; }
@@ -114,10 +112,10 @@ public:
     void set_align_with_other_rests(bool v) { align_with_other_rests_ = v; }
 
     void local_spatium_changed(double old_value, double new_value) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue property_default_impl(Pid) const;
     void reset_property(Pid id) override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
-    PropertyValue get_property(Pid property_id) const override;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
+    PropertyValue get_property_impl(Pid property_id) const;
 
     bool should_not_be_drawn() const;
 
@@ -139,12 +137,15 @@ public:
     double sym_width_no_ledger_lines(LayoutData *ldata) const;
 
 protected:
+    friend struct CloneDispatch;
+    friend struct PropertyDispatch;
+
     Rest(const ElementType &type, DummyParentOr<Segment> parent);
     Rest(const ElementType &type, DummyParentOr<Segment> parent, const TDuration &);
     Rest(const Rest &, bool link = false);
     Rest(ElementType type, const Rest &, bool link = false);
 
-    Sid get_property_style(Pid pid) const override;
+    Sid get_property_style_impl(Pid pid) const;
 
     virtual RectF number_rect() const { return RectF(); } // TODO: add style to show number over 1-measure rests
 

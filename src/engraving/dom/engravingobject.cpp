@@ -36,6 +36,7 @@
 #include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
+#include "propertydispatch.h"
 #include "score.h"
 #include "staff.h"
 #include "style/textstyle.h"
@@ -353,11 +354,17 @@ bool EngravingObject::on_same_score(const EngravingObject *other) const { return
 
 const MStyle &EngravingObject::style() const { return score()->style(); }
 
-//---------------------------------------------------------
-//   propertyDefault
-//---------------------------------------------------------
+EngravingObject *EngravingObject::property_delegate(Pid id) const { return PropertyDispatch::property_delegate(*this, id); }
 
-PropertyValue EngravingObject::property_default(Pid pid) const {
+PropertyValue EngravingObject::get_property(Pid id) const { return PropertyDispatch::get_property(*this, id); }
+
+bool EngravingObject::set_property(Pid id, const PropertyValue &v) { return PropertyDispatch::set_property(*this, id, v); }
+
+PropertyValue EngravingObject::property_default(Pid id) const { return PropertyDispatch::property_default(*this, id); }
+
+Sid EngravingObject::get_property_style(Pid id) const { return PropertyDispatch::get_property_style(*this, id); }
+
+PropertyValue EngravingObject::property_default_impl(Pid pid) const {
     Sid sid = get_property_style(pid);
     if (sid != Sid::NOSTYLE) {
         return style_value(pid, sid);
@@ -723,11 +730,7 @@ void EngravingObject::set_property_flags(Pid id, PropertyFlags f) {
     set_property_flags_at(static_cast<loia::usize>(i), f);
 }
 
-//---------------------------------------------------------
-//   getPropertyStyle
-//---------------------------------------------------------
-
-Sid EngravingObject::get_property_style(Pid id) const {
+Sid EngravingObject::get_property_style_impl(Pid id) const {
     for (const StyledProperty &p : *styled_properties()) {
         if (p.pid == id) {
             return p.sid;

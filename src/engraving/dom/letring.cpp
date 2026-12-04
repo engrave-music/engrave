@@ -91,7 +91,7 @@ LineSegment *LetRing::create_line_segment() {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue LetRing::property_default(Pid property_id) const {
+PropertyValue LetRing::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::LINE_WIDTH: return style().style_v(Sid::LET_RING_LINE_WIDTH);
 
@@ -127,7 +127,7 @@ PropertyValue LetRing::property_default(Pid property_id) const {
         case Pid::END_LINE_ARROW_HEIGHT:
         case Pid::END_LINE_ARROW_WIDTH: return 0.0;
 
-        default: return TextLineBase::property_default(property_id);
+        default: return TextLineBase::property_default_impl(property_id);
     }
 }
 
@@ -135,7 +135,7 @@ PropertyValue LetRing::property_default(Pid property_id) const {
 //   getPropertyStyle
 //---------------------------------------------------------
 
-Sid LetRing::get_property_style(Pid id) const {
+Sid LetRing::get_property_style_impl(Pid id) const {
     switch (id) {
         case Pid::PLACEMENT: return Sid::LET_RING_PLACEMENT;
         case Pid::BEGIN_FONT_FACE: return Sid::LET_RING_FONT_FACE;
@@ -153,6 +153,6 @@ Sid LetRing::get_property_style(Pid id) const {
         case Pid::BEGIN_TEXT: return Sid::LET_RING_TEXT;
         default: break;
     }
-    return TextLineBase::get_property_style(id);
+    return TextLineBase::get_property_style_impl(id);
 }
 } // namespace mu::engraving

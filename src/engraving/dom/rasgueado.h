@@ -39,8 +39,6 @@ private:
 public:
     RasgueadoSegment(Rasgueado *sp);
 
-    RasgueadoSegment *clone() const override { return new RasgueadoSegment(*this); }
-
     Rasgueado *rasgueado() const { return (Rasgueado *) spanner(); }
 
     friend struct Rasgueado;
@@ -57,14 +55,12 @@ private:
 public:
     Rasgueado(DummyParentOr<EngravingItem> parent);
 
-    Rasgueado *clone() const override { return new Rasgueado(*this); }
-
     Anchor anchor() const override { return Anchor::SEGMENT; }
 
     LineSegment *create_line_segment() override;
 
-    PropertyValue property_default(Pid property_id) const override;
-    Sid get_property_style(Pid) const override;
+    PropertyValue property_default_impl(Pid property_id) const;
+    Sid get_property_style_impl(Pid) const;
 };
 } // namespace mu::engraving
 #endif

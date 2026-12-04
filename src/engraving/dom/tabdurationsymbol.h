@@ -43,8 +43,6 @@ public:
     TabDurationSymbol(DummyParentOr<ChordRest> parent, const StaffType *tab, DurationType type, int dots);
     TabDurationSymbol(const TabDurationSymbol &);
 
-    TabDurationSymbol *clone() const override { return new TabDurationSymbol(*this); }
-
     const StaffType *tab() const { return tab_; }
 
     const loia::String &text() const { return text_; }

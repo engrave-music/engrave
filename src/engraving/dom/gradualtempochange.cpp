@@ -109,8 +109,6 @@ GradualTempoChange::GradualTempoChange(DummyParentOr<EngravingItem> parent)
     reset_property(Pid::END_TEXT);
 }
 
-GradualTempoChange *GradualTempoChange::clone() const { return new GradualTempoChange(*this); }
-
 LineSegment *GradualTempoChange::create_line_segment() {
     GradualTempoChangeSegment *line_segment = new GradualTempoChangeSegment(this);
     line_segment->set_track(track());
@@ -131,18 +129,18 @@ double GradualTempoChange::tempo_change_factor() const {
     return muse::value(::default_factors_map, tempo_change_type_, 1.0);
 }
 
-PropertyValue GradualTempoChange::get_property(Pid id) const {
+PropertyValue GradualTempoChange::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::TEMPO_CHANGE_TYPE: return tempo_change_type_;
         case Pid::TEMPO_EASING_METHOD: return tempo_easing_method_;
         case Pid::TEMPO_CHANGE_FACTOR: return tempo_change_factor();
         case Pid::SNAP_AFTER: return snap_to_item_after();
         case Pid::TEMPO_ALIGN_RIGHT_OF_REHEARSAL_MARK: return align_right_of_rehearsal_mark_;
-        default: return TextLineBase::get_property(id);
+        default: return TextLineBase::get_property_impl(id);
     }
 }
 
-bool GradualTempoChange::set_property(Pid id, const PropertyValue &val) {
+bool GradualTempoChange::set_property_impl(Pid id, const PropertyValue &val) {
     switch (id) {
         case Pid::TEMPO_CHANGE_TYPE: tempo_change_type_ = val.value<GradualTempoChangeType>(); break;
         case Pid::TEMPO_EASING_METHOD: tempo_easing_method_ = val.value<ChangeMethod>(); break;
@@ -150,7 +148,7 @@ bool GradualTempoChange::set_property(Pid id, const PropertyValue &val) {
         case Pid::SNAP_AFTER: set_snap_to_item_after(val.to_bool()); break;
         case Pid::TEMPO_ALIGN_RIGHT_OF_REHEARSAL_MARK: align_right_of_rehearsal_mark_ = val.to_bool(); break;
         default:
-            if (!TextLineBase::set_property(id, val)) {
+            if (!TextLineBase::set_property_impl(id, val)) {
                 return false;
             }
             break;
@@ -160,7 +158,7 @@ bool GradualTempoChange::set_property(Pid id, const PropertyValue &val) {
     return true;
 }
 
-PropertyValue GradualTempoChange::property_default(Pid property_id) const {
+PropertyValue GradualTempoChange::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::ALIGN: return style().style_v(Sid::TEMPO_CHANGE_ALIGN);
 
@@ -193,11 +191,11 @@ PropertyValue GradualTempoChange::property_default(Pid property_id) const {
 
         case Pid::TEXT_STYLE: return TextStyleType::TEMPO_CHANGE;
 
-        default: return TextLineBase::property_default(property_id);
+        default: return TextLineBase::property_default_impl(property_id);
     }
 }
 
-Sid GradualTempoChange::get_property_style(Pid id) const {
+Sid GradualTempoChange::get_property_style_impl(Pid id) const {
     switch (id) {
         case Pid::PLACEMENT: return Sid::TEMPO_CHANGE_PLACEMENT;
         case Pid::BEGIN_FONT_FACE:
@@ -215,7 +213,7 @@ Sid GradualTempoChange::get_property_style(Pid id) const {
         case Pid::BEGIN_TEXT: return Sid::LET_RING_TEXT;
         default: break;
     }
-    return TextLineBase::get_property_style(id);
+    return TextLineBase::get_property_style_impl(id);
 }
 
 bool GradualTempoChange::adjust_for_rehearsal_mark(bool start) const {
@@ -281,8 +279,6 @@ GradualTempoChangeSegment::GradualTempoChangeSegment(GradualTempoChange *annotat
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
 }
-
-GradualTempoChangeSegment *GradualTempoChangeSegment::clone() const { return new GradualTempoChangeSegment(*this); }
 
 GradualTempoChange *GradualTempoChangeSegment::tempo_change() const { return static_cast<GradualTempoChange *>(spanner()); }
 

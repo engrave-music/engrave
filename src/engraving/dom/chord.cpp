@@ -1239,7 +1239,7 @@ void Chord::local_spatium_changed(double old_value, double new_value) {
     }
 }
 
-PropertyValue Chord::get_property(Pid property_id) const {
+PropertyValue Chord::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::NO_STEM: return no_stem();
         case Pid::SHOW_STEM_SLASH: return show_stem_slash();
@@ -1247,18 +1247,18 @@ PropertyValue Chord::get_property(Pid property_id) const {
         case Pid::PLAY: return is_chord_playable();
         case Pid::COMBINE_VOICE: return PropertyValue::from_value<AutoOnOff>(combine_voice());
         case Pid::VISIBLE: return true; // Chord cannot be set invisible, only its elements can
-        default: return ChordRest::get_property(property_id);
+        default: return ChordRest::get_property_impl(property_id);
     }
 }
 
-PropertyValue Chord::property_default(Pid property_id) const {
+PropertyValue Chord::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::NO_STEM: return false;
         case Pid::SHOW_STEM_SLASH: return note_type() == NoteType::ACCIACCATURA;
         case Pid::STEM_DIRECTION: return PropertyValue::from_value<DirectionV>(DirectionV::AUTO);
         case Pid::PLAY: return true;
         case Pid::COMBINE_VOICE: return AutoOnOff::AUTO;
-        default: return ChordRest::property_default(property_id);
+        default: return ChordRest::property_default_impl(property_id);
     }
 }
 
@@ -1270,14 +1270,14 @@ bool Chord::is_user_modified() const {
     return EngravingItem::is_user_modified();
 }
 
-bool Chord::set_property(Pid property_id, const PropertyValue &v) {
+bool Chord::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::NO_STEM: set_no_stem(v.to_bool()); break;
         case Pid::SHOW_STEM_SLASH: request_show_stem_slash(v.to_bool()); break;
         case Pid::STEM_DIRECTION: set_stem_direction(v.value<DirectionV>()); break;
         case Pid::PLAY: set_is_chord_playable(v.to_bool()); break;
         case Pid::COMBINE_VOICE: set_combine_voice(v.value<AutoOnOff>()); break;
-        default: return ChordRest::set_property(property_id, v);
+        default: return ChordRest::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;

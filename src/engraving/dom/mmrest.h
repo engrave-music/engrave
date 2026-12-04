@@ -35,16 +35,14 @@ public:
     MMRest(DummyParentOr<Segment> s);
     MMRest(const MMRest &, bool link = false);
 
-    MMRest *clone() const override { return new MMRest(*this, false); }
-
     EngravingItem *linked_clone() override { return new MMRest(*this, true); }
 
     bool should_show_number_by_default() const;
     bool show_number() const;
 
-    PropertyValue property_default(Pid) const override;
-    bool set_property(Pid, const PropertyValue &) override;
-    PropertyValue get_property(Pid) const override;
+    PropertyValue property_default_impl(Pid) const;
+    bool set_property_impl(Pid, const PropertyValue &);
+    PropertyValue get_property_impl(Pid) const;
 
     RectF number_rect() const override;
     PointF number_pos() const;

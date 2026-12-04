@@ -303,7 +303,7 @@ void GuitarBend::fix_notes_fretting_for_grace_bend(Note *grace, Note *main) {
     }
 }
 
-PropertyValue GuitarBend::get_property(Pid id) const {
+PropertyValue GuitarBend::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::DIRECTION: return direction();
         case Pid::BEND_SHOW_HOLD_LINE: return static_cast<int>(show_hold_line());
@@ -314,11 +314,11 @@ PropertyValue GuitarBend::get_property(Pid id) const {
         case Pid::GUITAR_BEND_AMOUNT: return bend_amount_in_quarter_tones();
         case Pid::VIBRATO_LINE_TYPE: return dip_vibrato_type();
         case Pid::GUITAR_DIVE_IS_SLACK: return is_slack();
-        default: return SLine::get_property(id);
+        default: return SLine::get_property_impl(id);
     }
 }
 
-bool GuitarBend::set_property(Pid property_id, const PropertyValue &v) {
+bool GuitarBend::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::DIRECTION: set_direction(v.value<DirectionV>()); break;
         case Pid::BEND_SHOW_HOLD_LINE: set_show_hold_line(static_cast<GuitarBendShowHoldLine>(v.to_int())); break;
@@ -347,13 +347,13 @@ bool GuitarBend::set_property(Pid property_id, const PropertyValue &v) {
             break;
         }
         case Pid::GUITAR_DIVE_IS_SLACK: set_is_slack(v.to_bool()); break;
-        default: return SLine::set_property(property_id, v);
+        default: return SLine::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue GuitarBend::property_default(Pid id) const {
+PropertyValue GuitarBend::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::DIRECTION: return DirectionV::AUTO;
         case Pid::BEND_SHOW_HOLD_LINE: return static_cast<int>(GuitarBendShowHoldLine::AUTO);
@@ -378,7 +378,7 @@ PropertyValue GuitarBend::property_default(Pid id) const {
         case Pid::GUITAR_BEND_AMOUNT: return bend_type_ == GuitarBendType::DIP ? -2 : 0;
         case Pid::VIBRATO_LINE_TYPE: return VibratoType::NONE;
         case Pid::GUITAR_DIVE_IS_SLACK: return false;
-        default: return SLine::property_default(id);
+        default: return SLine::property_default_impl(id);
     }
 }
 
@@ -775,30 +775,30 @@ GuitarBendSegment::GuitarBendSegment(const GuitarBendSegment &s) : LineSegment(s
 
 GuitarBendSegment::~GuitarBendSegment() { delete text_; }
 
-PropertyValue GuitarBendSegment::get_property(Pid id) const {
+PropertyValue GuitarBendSegment::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::BEND_VERTEX_OFF: return vertex_point_off();
-        default: return LineSegment::get_property(id);
+        default: return LineSegment::get_property_impl(id);
     }
 }
 
-bool GuitarBendSegment::set_property(Pid property_id, const PropertyValue &v) {
+bool GuitarBendSegment::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::BEND_VERTEX_OFF: set_vertex_point_off(v.value<PointF>()); break;
-        default: return LineSegment::set_property(property_id, v);
+        default: return LineSegment::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue GuitarBendSegment::property_default(Pid id) const {
+PropertyValue GuitarBendSegment::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::BEND_VERTEX_OFF: return PointF();
-        default: return LineSegment::property_default(id);
+        default: return LineSegment::property_default_impl(id);
     }
 }
 
-EngravingObject *GuitarBendSegment::property_delegate(Pid id) const {
+EngravingObject *GuitarBendSegment::property_delegate_impl(Pid id) const {
     switch (id) {
         case Pid::DIRECTION:
         case Pid::BEND_SHOW_HOLD_LINE:
@@ -806,7 +806,7 @@ EngravingObject *GuitarBendSegment::property_delegate(Pid id) const {
         case Pid::APPEARANCE_LINKED_TO_MASTER:
         case Pid::GUITAR_DIVE_TAB_POS:
         case Pid::VIBRATO_LINE_TYPE: return guitar_bend();
-        default: return LineSegment::property_delegate(id);
+        default: return LineSegment::property_delegate_impl(id);
     }
 }
 
@@ -900,14 +900,14 @@ LineSegment *GuitarBendHold::create_line_segment() {
     return seg;
 }
 
-PropertyValue GuitarBendHold::property_default(Pid id) const {
+PropertyValue GuitarBendHold::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::LINE_STYLE: return LineType::DASHED;
         case Pid::LINE_WIDTH:
             return Spatium::from_absolute(
                 style().style_absolute(guitar_bend()->is_dive() ? Sid::GUITAR_DIVE_LINE_WIDTH_TAB : Sid::GUITAR_BEND_LINE_WIDTH_TAB),
                 spatium());
-        default: return SLine::property_default(id);
+        default: return SLine::property_default_impl(id);
     }
 }
 

@@ -55,8 +55,6 @@ private:
 public:
     ~Page() override;
 
-    Page *clone() const override { return new Page(*this); }
-
     //! A page is owned by its score. This overload hides EngravingItem::setOwnershipParent,
     //! so that no other parent can be set by accident.
     void set_ownership_parent(Score *score);

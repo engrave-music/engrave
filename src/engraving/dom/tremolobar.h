@@ -42,17 +42,15 @@ private:
 
 public:
 
-    TremoloBar *clone() const override { return new TremoloBar(*this); }
-
     PitchValues &points() { return points_; }
 
     const PitchValues &points() const { return points_; }
 
     void set_points(const PitchValues &p) { points_ = p; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     double user_mag() const { return user_mag_; }
 

@@ -39,11 +39,9 @@ private:
 public:
     TextLineSegment(TextLine *sp, bool system = false);
 
-    TextLineSegment *clone() const override { return new TextLineSegment(*this); }
-
     void init_style();
 
-    EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate_impl(Pid) const;
 
     TextLine *text_line() const { return to_text_line(spanner()); }
 };
@@ -64,8 +62,6 @@ public:
 
     void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
 
-    TextLine *clone() const override { return new TextLine(*this); }
-
     Anchor anchor() const override { return Anchor::SEGMENT; }
 
     void init_style();
@@ -73,9 +69,9 @@ public:
     LineSegment *create_line_segment() override;
     static const ElementStyle &style_for_system(bool system);
 
-    PropertyValue property_default(Pid) const override;
-    bool set_property(Pid id, const PropertyValue &) override;
-    PropertyValue get_property(Pid id) const override;
+    PropertyValue property_default_impl(Pid) const;
+    bool set_property_impl(Pid id, const PropertyValue &);
+    PropertyValue get_property_impl(Pid id) const;
 };
 } // namespace mu::engraving
 #endif

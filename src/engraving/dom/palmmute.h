@@ -39,8 +39,6 @@ private:
 public:
     PalmMuteSegment(PalmMute *sp);
 
-    PalmMuteSegment *clone() const override { return new PalmMuteSegment(*this); }
-
     PalmMute *palm_mute() const { return (PalmMute *) spanner(); }
 
     friend struct PalmMute;
@@ -57,12 +55,10 @@ private:
 public:
     PalmMute(DummyParentOr<EngravingItem> parent);
 
-    PalmMute *clone() const override { return new PalmMute(*this); }
-
     //      virtual void write(XmlWriter& xml) const override;
 
     LineSegment *create_line_segment() override;
-    PropertyValue property_default(Pid property_id) const override;
+    PropertyValue property_default_impl(Pid property_id) const;
 
     void set_channel();
 

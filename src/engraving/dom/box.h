@@ -84,9 +84,9 @@ public:
     void copy_values(Box *origin);
     bool is_title_frame() const;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     // TODO: add a grip for moving the entire box
     // overridden in descendants
@@ -121,17 +121,15 @@ private:
 public:
     HBox(Score *parent);
 
-    HBox *clone() const override { return new HBox(*this); }
-
     void compute_min_width() override;
 
     bool create_system_header() const { return create_system_header_; }
 
     void set_create_system_header(bool val) { create_system_header_ = val; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
 private:
     bool create_system_header_ = true;
@@ -147,16 +145,14 @@ public:
     VBox(Score *parent);
     VBox(const VBox &);
 
-    VBox *clone() const override { return new VBox(*this); }
-
     void add(EngravingItem *e) override;
 
     double min_height() const;
     double max_height() const;
 
-    PropertyValue get_property(Pid property_id) const override;
-    PropertyValue property_default(Pid) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    PropertyValue property_default_impl(Pid) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
 
     Spatium padding_to_notation_above() const { return padding_to_notation_above_; }
 
@@ -181,8 +177,6 @@ public:
     FBox(Score *parent);
     FBox(const FBox &);
 
-    FBox *clone() const override { return new FBox(*this); }
-
     void init();
 
     void add(EngravingItem *) override;
@@ -200,9 +194,9 @@ public:
 
     AlignH content_horizontal_alignment() const { return content_alignment_h_; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &val) override;
-    PropertyValue property_default(Pid property_id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &val);
+    PropertyValue property_default_impl(Pid property_id) const;
 
     void reorder_elements(const loia::Vec<loia::String> &new_order);
     loia::Vec<loia::String> diagrams_order() const;
@@ -246,12 +240,10 @@ public:
 
     void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
 
-    TBox *clone() const override { return new TBox(*this); }
-
     void add(EngravingItem *e) override;
     void remove(EngravingItem *el) override;
 
-    PropertyValue property_default(Pid) const override;
+    PropertyValue property_default_impl(Pid) const;
 
 private:
     Text *text_ = nullptr;

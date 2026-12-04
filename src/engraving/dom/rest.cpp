@@ -283,11 +283,11 @@ void Rest::local_spatium_changed(double old_value, double new_value) {
     }
 }
 
-PropertyValue Rest::property_default(Pid property_id) const {
+PropertyValue Rest::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::GAP: return false;
         case Pid::ALIGN_WITH_OTHER_RESTS: return true;
-        default: return ChordRest::property_default(property_id);
+        default: return ChordRest::property_default_impl(property_id);
     }
 }
 
@@ -296,15 +296,15 @@ void Rest::reset_property(Pid id) {
     return;
 }
 
-PropertyValue Rest::get_property(Pid property_id) const {
+PropertyValue Rest::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::GAP: return gap_;
         case Pid::ALIGN_WITH_OTHER_RESTS: return align_with_other_rests();
-        default: return ChordRest::get_property(property_id);
+        default: return ChordRest::get_property_impl(property_id);
     }
 }
 
-bool Rest::set_property(Pid property_id, const PropertyValue &v) {
+bool Rest::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::GAP: gap_ = v.to_bool(); break;
         case Pid::VISIBLE: set_visible(v.to_bool()); break;
@@ -315,7 +315,7 @@ bool Rest::set_property(Pid property_id, const PropertyValue &v) {
             }
             break;
         case Pid::ALIGN_WITH_OTHER_RESTS: set_align_with_other_rests(v.to_bool()); break;
-        default: return ChordRest::set_property(property_id, v);
+        default: return ChordRest::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
@@ -343,5 +343,5 @@ bool Rest::should_not_be_drawn() const {
     return false;
 }
 
-Sid Rest::get_property_style(Pid pid) const { return ChordRest::get_property_style(pid); }
+Sid Rest::get_property_style_impl(Pid pid) const { return ChordRest::get_property_style_impl(pid); }
 } // namespace mu::engraving

@@ -84,11 +84,11 @@ void VibratoSegment::symbol_line(SymId start, SymId fill, SymId end) {
 //   propertyDelegate
 //---------------------------------------------------------
 
-EngravingObject *VibratoSegment::property_delegate(Pid pid) const {
+EngravingObject *VibratoSegment::property_delegate_impl(Pid pid) const {
     if (pid == Pid::VIBRATO_TYPE || pid == Pid::PLACEMENT) {
         return spanner();
     }
-    return LineSegment::property_delegate(pid);
+    return LineSegment::property_delegate_impl(pid);
 }
 
 //---------------------------------------------------------
@@ -128,26 +128,26 @@ PointF Vibrato::line_pos(Grip grip, System **system) const { return Trill::trill
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Vibrato::get_property(Pid property_id) const {
+PropertyValue Vibrato::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::VIBRATO_TYPE: return int(vibrato_type());
         default: break;
     }
-    return SLine::get_property(property_id);
+    return SLine::get_property_impl(property_id);
 }
 
 //---------------------------------------------------------
 //   setProperty
 //---------------------------------------------------------
 
-bool Vibrato::set_property(Pid property_id, const PropertyValue &val) {
+bool Vibrato::set_property_impl(Pid property_id, const PropertyValue &val) {
     switch (property_id) {
         case Pid::VIBRATO_TYPE: set_vibrato_type(VibratoType(val.to_int())); break;
         case Pid::COLOR:
             set_color(val.value<Color>());
             set_line_color(val.value<Color>());
             break;
-        default: return SLine::set_property(property_id, val);
+        default: return SLine::set_property_impl(property_id, val);
     }
     trigger_layout();
     return true;
@@ -157,11 +157,11 @@ bool Vibrato::set_property(Pid property_id, const PropertyValue &val) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Vibrato::property_default(Pid property_id) const {
+PropertyValue Vibrato::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::VIBRATO_TYPE: return static_cast<int>(VibratoType::GUITAR_VIBRATO);
         case Pid::PLACEMENT: return style().style_v(Sid::VIBRATO_PLACEMENT);
-        default: return SLine::property_default(property_id);
+        default: return SLine::property_default_impl(property_id);
     }
 }
 

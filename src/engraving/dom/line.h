@@ -52,7 +52,7 @@ public:
 
     friend struct SLine;
 
-    EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate_impl(Pid) const;
 
     Spatium line_width() const;
 
@@ -114,9 +114,9 @@ public:
 
     const LineSegment *segment_at(int n) const { return to_line_segment(Spanner::segment_at(n)); }
 
-    PropertyValue get_property(Pid id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
 
     virtual PointF line_pos(Grip grip, System **system) const;
 

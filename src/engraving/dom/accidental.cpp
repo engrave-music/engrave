@@ -381,14 +381,14 @@ AccidentalType Accidental::value2subtype(AccidentalVal v) {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Accidental::get_property(Pid property_id) const {
+PropertyValue Accidental::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::ACCIDENTAL_TYPE: return int(accidental_type_);
         case Pid::SMALL: return is_small_;
         case Pid::ACCIDENTAL_BRACKET: return int(bracket());
         case Pid::ACCIDENTAL_ROLE: return role();
         case Pid::ACCIDENTAL_STACKING_ORDER_OFFSET: return stacking_order_offset();
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
@@ -396,14 +396,14 @@ PropertyValue Accidental::get_property(Pid property_id) const {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Accidental::property_default(Pid property_id) const {
+PropertyValue Accidental::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::ACCIDENTAL_TYPE: return int(AccidentalType::NONE);
         case Pid::SMALL: return false;
         case Pid::ACCIDENTAL_BRACKET: return int(AccidentalBracket::NONE);
         case Pid::ACCIDENTAL_ROLE: return AccidentalRole::AUTO;
         case Pid::ACCIDENTAL_STACKING_ORDER_OFFSET: return 0;
-        default: return EngravingItem::property_default(property_id);
+        default: return EngravingItem::property_default_impl(property_id);
     }
 }
 
@@ -411,14 +411,14 @@ PropertyValue Accidental::property_default(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool Accidental::set_property(Pid property_id, const PropertyValue &v) {
+bool Accidental::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::ACCIDENTAL_TYPE: set_accidental_type(AccidentalType(v.to_int())); break;
         case Pid::SMALL: is_small_ = v.to_bool(); break;
         case Pid::ACCIDENTAL_BRACKET: bracket_ = AccidentalBracket(v.to_int()); break;
         case Pid::ACCIDENTAL_ROLE: role_ = v.value<AccidentalRole>(); break;
         case Pid::ACCIDENTAL_STACKING_ORDER_OFFSET: set_stacking_order_offset(v.to_int()); break;
-        default: return EngravingItem::set_property(property_id, v);
+        default: return EngravingItem::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;

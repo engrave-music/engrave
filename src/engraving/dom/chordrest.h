@@ -160,9 +160,9 @@ public:
 
     void undo_change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps = PropertyFlags::NOSTYLE) override;
     void local_spatium_changed(double old_value, double new_value) override;
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
     bool is_grace() const;
     bool is_grace_before() const;
     bool is_grace_after() const;

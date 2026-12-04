@@ -236,8 +236,6 @@ private:
 
 public:
 
-    Accidental *clone() const override { return new Accidental(*this); }
-
     Note *note() const;
 
     void set_subtype(loia::StrView s);
@@ -262,9 +260,9 @@ public:
 
     SymId sym_id() const;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid property_id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid property_id) const;
 
     static AccidentalVal subtype2value(AccidentalType); // return effective pitch offset
     static SymId subtype2symbol(AccidentalType);

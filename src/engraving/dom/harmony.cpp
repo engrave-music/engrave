@@ -1036,7 +1036,7 @@ void Harmony::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Harmony::get_property(Pid pid) const {
+PropertyValue Harmony::get_property_impl(Pid pid) const {
     switch (pid) {
         case Pid::PLAY: return PropertyValue(play_);
         case Pid::HARMONY_TYPE: return PropertyValue(int(harmony_type_));
@@ -1048,7 +1048,7 @@ PropertyValue Harmony::get_property(Pid pid) const {
         case Pid::FONT_SIZE: return font_size_;
         case Pid::FONT_STYLE: return static_cast<int>(font_style_);
         case Pid::FONT_FACE: return font_family_;
-        default: return TextBase::get_property(pid);
+        default: return TextBase::get_property_impl(pid);
     }
 }
 
@@ -1056,7 +1056,7 @@ PropertyValue Harmony::get_property(Pid pid) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool Harmony::set_property(Pid pid, const PropertyValue &v) {
+bool Harmony::set_property_impl(Pid pid, const PropertyValue &v) {
     switch (pid) {
         case Pid::PLAY: play_ = v.to_bool(); break;
         case Pid::HARMONY_TYPE: set_harmony_type(HarmonyType(v.to_int())); break;
@@ -1071,7 +1071,7 @@ bool Harmony::set_property(Pid pid, const PropertyValue &v) {
         case Pid::HARMONY_DO_NOT_STACK_MODIFIERS: do_not_stack_modifiers_ = v.to_bool(); break;
         case Pid::TEXT: {
             loia::String cur_text = xml_text();
-            TextBase::set_property(pid, v);
+            TextBase::set_property_impl(pid, v);
             set_harmony(v.value<loia::String>());
             loia::String new_text = xml_text();
             if (new_text != cur_text) {
@@ -1083,7 +1083,7 @@ bool Harmony::set_property(Pid pid, const PropertyValue &v) {
             }
             break;
         }
-        default: return TextBase::set_property(pid, v);
+        default: return TextBase::set_property_impl(pid, v);
     }
     trigger_layout();
     return true;
@@ -1093,7 +1093,7 @@ bool Harmony::set_property(Pid pid, const PropertyValue &v) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Harmony::property_default(Pid id) const {
+PropertyValue Harmony::property_default_impl(Pid id) const {
     PropertyValue v;
     switch (id) {
         case Pid::HARMONY_TYPE: v = int(HarmonyType::STANDARD); break;
@@ -1108,7 +1108,7 @@ PropertyValue Harmony::property_default(Pid id) const {
         case Pid::HARMONY_DO_NOT_STACK_MODIFIERS: return false;
         case Pid::PLAY: v = true; break;
         // fall-through
-        default: v = TextBase::property_default(id); break;
+        default: v = TextBase::property_default_impl(id); break;
     }
     return v;
 }
@@ -1117,7 +1117,7 @@ PropertyValue Harmony::property_default(Pid id) const {
 //   getPropertyStyle
 //---------------------------------------------------------
 
-Sid Harmony::get_property_style(Pid pid) const {
+Sid Harmony::get_property_style_impl(Pid pid) const {
     if (pid == Pid::PLACEMENT) {
         switch (harmony_type_) {
             case HarmonyType::STANDARD: return Sid::HARMONY_PLACEMENT;
@@ -1125,7 +1125,7 @@ Sid Harmony::get_property_style(Pid pid) const {
             case HarmonyType::NASHVILLE: return Sid::NASHVILLE_NUMBER_PLACEMENT;
         }
     }
-    return TextBase::get_property_style(pid);
+    return TextBase::get_property_style_impl(pid);
 }
 
 double Harmony::mag() const { return EngravingItem::mag(); }

@@ -32,8 +32,6 @@ private:
     DECLARE_CLASSOF(ElementType::PLAY_COUNT_TEXT)
 
 public:
-    PlayCountText *clone() const override { return new PlayCountText(*this); }
-
     Segment *segment() const { return to_segment(ownership_parent()); }
 
     BarLine *barline() const;
@@ -46,9 +44,9 @@ public:
 
     AutoCustomHide play_count_text_setting() const { return play_count_text_setting_; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid property_id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid property_id) const;
 
 private:
     friend struct Factory;

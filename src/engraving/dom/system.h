@@ -110,8 +110,6 @@ private:
 public:
     ~System();
 
-    System *clone() const override { return new System(*this); }
-
     void add(EngravingItem *) override;
     void remove(EngravingItem *) override;
     void change(EngravingItem *o, EngravingItem *n) override;

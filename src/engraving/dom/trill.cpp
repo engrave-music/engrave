@@ -126,11 +126,11 @@ void TrillSegment::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
 //   propertyDelegate
 //---------------------------------------------------------
 
-EngravingObject *TrillSegment::property_delegate(Pid pid) const {
+EngravingObject *TrillSegment::property_delegate_impl(Pid pid) const {
     if (pid == Pid::TRILL_TYPE || pid == Pid::ORNAMENT_STYLE || pid == Pid::PLACEMENT) {
         return spanner();
     }
-    return LineSegment::property_delegate(pid);
+    return LineSegment::property_delegate_impl(pid);
 }
 
 //---------------------------------------------------------
@@ -328,20 +328,20 @@ LineSegment *Trill::create_line_segment() {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Trill::get_property(Pid property_id) const {
+PropertyValue Trill::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::TRILL_TYPE: return int(trill_type());
         case Pid::ORNAMENT_STYLE: return ornament_style();
         default: break;
     }
-    return SLine::get_property(property_id);
+    return SLine::get_property_impl(property_id);
 }
 
 //---------------------------------------------------------
 //   setProperty
 //---------------------------------------------------------
 
-bool Trill::set_property(Pid property_id, const PropertyValue &val) {
+bool Trill::set_property_impl(Pid property_id, const PropertyValue &val) {
     switch (property_id) {
         case Pid::TRILL_TYPE: set_trill_type(TrillType(val.to_int())); break;
         case Pid::ORNAMENT_STYLE: set_ornament_style(val.value<OrnamentStyle>()); break;
@@ -349,7 +349,7 @@ bool Trill::set_property(Pid property_id, const PropertyValue &val) {
             set_color(val.value<Color>());
             set_line_color(val.value<Color>());
             break;
-        default: return SLine::set_property(property_id, val);
+        default: return SLine::set_property_impl(property_id, val);
     }
     trigger_layout();
     return true;
@@ -359,13 +359,13 @@ bool Trill::set_property(Pid property_id, const PropertyValue &val) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Trill::property_default(Pid property_id) const {
+PropertyValue Trill::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::TRILL_TYPE: return static_cast<int>(TrillType::TRILL_LINE);
         case Pid::ORNAMENT_STYLE: return OrnamentStyle::DEFAULT;
         case Pid::PLACEMENT: return style().style_v(Sid::TRILL_PLACEMENT);
 
-        default: return SLine::property_default(property_id);
+        default: return SLine::property_default_impl(property_id);
     }
 }
 

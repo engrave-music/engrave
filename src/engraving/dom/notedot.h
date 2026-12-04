@@ -40,8 +40,6 @@ private:
 
 public:
 
-    NoteDot *clone() const override { return new NoteDot(*this); }
-
     double mag() const override;
 
     Note *note() const { return ownership_parent()->is_note() ? to_note(ownership_parent()) : 0; }

@@ -42,8 +42,6 @@ public:
 
     TremoloSingleChord &operator=(const TremoloSingleChord &) = delete;
 
-    TremoloSingleChord *clone() const override { return new TremoloSingleChord(*this); }
-
     ~TremoloSingleChord() override;
 
     Chord *chord() const { return to_chord(ownership_parent()); }
@@ -76,9 +74,9 @@ public:
 
     void set_play_tremolo(bool v) { play_tremolo_ = v; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid property_id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid property_id) const;
 
     muse::draw::PainterPath base_path(double stretch = 0) const;
 
@@ -90,6 +88,7 @@ public:
 
 private:
     friend struct Factory;
+    friend struct CloneDispatch;
 
     TremoloSingleChord(DummyParentOr<Chord> parent);
     TremoloSingleChord(const TremoloSingleChord &);

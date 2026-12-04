@@ -39,8 +39,6 @@ private:
 public:
     WhammyBarSegment(WhammyBar *sp);
 
-    WhammyBarSegment *clone() const override { return new WhammyBarSegment(*this); }
-
     WhammyBar *whammy_bar() const { return (WhammyBar *) spanner(); }
 
     friend struct WhammyBar;
@@ -57,14 +55,12 @@ private:
 public:
     WhammyBar(DummyParentOr<EngravingItem> parent);
 
-    WhammyBar *clone() const override { return new WhammyBar(*this); }
-
     Anchor anchor() const override { return Anchor::SEGMENT; }
 
     LineSegment *create_line_segment() override;
 
-    PropertyValue property_default(Pid property_id) const override;
-    Sid get_property_style(Pid) const override;
+    PropertyValue property_default_impl(Pid property_id) const;
+    Sid get_property_style_impl(Pid) const;
 };
 } // namespace mu::engraving
 #endif

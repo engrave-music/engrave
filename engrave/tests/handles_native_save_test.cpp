@@ -2,6 +2,7 @@
 #include <loia/flat_set.h>
 
 #include "engraving/dom/guitarbend.h"
+#include "engraving/dom/symbol.h"
 #include "handles_test_fixture.h"
 
 using namespace handles_test;
@@ -553,10 +554,8 @@ TEST(NativeSave, PropertyUnitsNeverAskForLayoutParent) {
     auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
     ASSERT_TRUE(document);
 
-    struct Probe : EngravingItem {
-        explicit Probe(Score *score) : EngravingItem(ElementType::SYMBOL, score) {}
-
-        Probe *clone() const override { return new Probe(*this); }
+    struct Probe : Symbol {
+        explicit Probe(Score *score) : Symbol(score) {}
 
         EngravingItem *layout_parent() const override {
             ADD_FAILURE() << "native property units read layout";

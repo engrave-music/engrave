@@ -2376,18 +2376,18 @@ loia::FlatSet<staff_idx_t> Score::staff_idx_set_from_range(const track_idx_t tra
     return result;
 }
 
-PropertyValue Score::get_property(Pid /*id*/) const {
+PropertyValue Score::get_property_impl(Pid /*id*/) const {
     LOGD("Score::getProperty: unhandled id");
     return PropertyValue();
 }
 
-bool Score::set_property(Pid /*id*/, const PropertyValue & /*v*/) {
+bool Score::set_property_impl(Pid /*id*/, const PropertyValue & /*v*/) {
     LOGD("Score::setProperty: unhandled id");
     set_layout_all();
     return true;
 }
 
-PropertyValue Score::property_default(Pid /*id*/) const { return PropertyValue(); }
+PropertyValue Score::property_default_impl(Pid /*id*/) const { return PropertyValue(); }
 
 void Score::reset_style_value(Sid style_to_reset) {
     const MStyle &def_style = DefaultStyle::default_style();

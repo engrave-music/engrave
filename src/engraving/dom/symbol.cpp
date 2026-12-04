@@ -72,7 +72,7 @@ loia::StrView Symbol::sym_name() const { return SymNames::name_for_sym_id(sym_);
 //---------------------------------------------------------
 //   Symbol::getProperty
 //---------------------------------------------------------
-PropertyValue Symbol::get_property(Pid property_id) const {
+PropertyValue Symbol::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SYMBOL: return PropertyValue::from_value(sym_);
         case Pid::SCORE_FONT:
@@ -85,14 +85,14 @@ PropertyValue Symbol::get_property(Pid property_id) const {
         case Pid::SYMBOL_ANGLE: return PropertyValue::from_value(sym_angle_);
         default: break;
     }
-    return BSymbol::get_property(property_id);
+    return BSymbol::get_property_impl(property_id);
 }
 
 //---------------------------------------------------------
 //   Symbol::setProperty
 //---------------------------------------------------------
 
-bool Symbol::set_property(Pid property_id, const PropertyValue &v) {
+bool Symbol::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::SYMBOL: sym_ = v.value<SymId>(); break;
         case Pid::SCORE_FONT: score_font_ = score()->engraving_fonts()->font_by_name(v.value<loia::String>()); break;
@@ -101,14 +101,14 @@ bool Symbol::set_property(Pid property_id, const PropertyValue &v) {
         default: break;
     }
     trigger_layout();
-    return BSymbol::set_property(property_id, v);
+    return BSymbol::set_property_impl(property_id, v);
 }
 
 //---------------------------------------------------------
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Symbol::property_default(Pid property_id) const {
+PropertyValue Symbol::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SYMBOL: return SymId::ACCIDENTAL_SHARP;
         case Pid::SYMBOL_ANGLE: return 0.0;
@@ -121,7 +121,7 @@ PropertyValue Symbol::property_default(Pid property_id) const {
             }
         default: break;
     }
-    return EngravingItem::property_default(property_id);
+    return EngravingItem::property_default_impl(property_id);
 }
 
 void Symbol::reset() {

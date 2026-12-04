@@ -209,24 +209,24 @@ loia::String mu::engraving::SharedPart::part_name() const {
     return full_name;
 }
 
-PropertyValue SharedPart::get_property(Pid pid) const {
+PropertyValue SharedPart::get_property_impl(Pid pid) const {
     switch (pid) {
         case Pid::SHARED_PART_ENABLED: return enabled_;
-        default: return Part::get_property(pid);
+        default: return Part::get_property_impl(pid);
     }
 }
 
-PropertyValue SharedPart::property_default(Pid pid) const {
+PropertyValue SharedPart::property_default_impl(Pid pid) const {
     switch (pid) {
         case Pid::SHARED_PART_ENABLED: return true;
-        default: return Part::property_default(pid);
+        default: return Part::property_default_impl(pid);
     }
 }
 
-bool SharedPart::set_property(Pid pid, const PropertyValue &v) {
+bool SharedPart::set_property_impl(Pid pid, const PropertyValue &v) {
     switch (pid) {
         case Pid::SHARED_PART_ENABLED: enabled_ = v.to_bool(); break;
-        default: return Part::set_property(pid, v);
+        default: return Part::set_property_impl(pid, v);
     }
 
     score()->set_layout_all();

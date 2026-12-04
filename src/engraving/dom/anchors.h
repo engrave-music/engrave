@@ -58,8 +58,6 @@ private:
 public:
     Segment *segment() const { return to_segment(ownership_parent_item()); }
 
-    TimeTickAnchor *clone() const override { return new TimeTickAnchor(*this); }
-
     struct LayoutData : public EngravingItem::LayoutData {
         bool darker() const { return darker_; }
 

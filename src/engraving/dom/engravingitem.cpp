@@ -34,6 +34,7 @@
 #include "../editing/addremoveelement.h"
 #include "../editing/transaction/transaction.h"
 #include "chord.h"
+#include "clonedispatch.h"
 #include "containers.h"
 #include "dummyparent.h"
 #include "engraving/internal/engravingconfiguration.h"
@@ -498,6 +499,8 @@ PlacementV EngravingItem::placement() const {
 }
 
 double EngravingItem::mag_s() const { return mag() * (style().spatium() / default_spatium()); }
+
+EngravingItem *EngravingItem::clone_item() const { return CloneDispatch::clone(*this); }
 
 EngravingItem *EngravingItem::linked_clone() {
     EngravingItem *e = clone();
@@ -980,7 +983,7 @@ bool EngravingItem::autoplace() const {
     return !flag(ElementFlag::NO_AUTOPLACE);
 }
 
-PropertyValue EngravingItem::get_property(Pid property_id) const {
+PropertyValue EngravingItem::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::TICK: return tick();
         case Pid::TRACK: return track();
@@ -1009,7 +1012,7 @@ PropertyValue EngravingItem::get_property(Pid property_id) const {
     }
 }
 
-bool EngravingItem::set_property(Pid property_id, const PropertyValue &v) {
+bool EngravingItem::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::TRACK: set_track(v.value<track_idx_t>()); break;
         case Pid::VOICE: set_voice(v.value<voice_idx_t>()); break;
@@ -1472,13 +1475,13 @@ void EngravingItem::undo_change_property(Pid pid, const PropertyValue &val, Prop
     EngravingObject::undo_change_property(pid, val, ps);
 }
 
-PropertyValue EngravingItem::property_default(Pid pid) const {
+PropertyValue EngravingItem::property_default_impl(Pid pid) const {
     switch (pid) {
         case Pid::GENERATED: return false;
         case Pid::VISIBLE: return true;
         case Pid::COLOR: return PropertyValue::from_value(configuration()->default_color());
         case Pid::PLACEMENT: {
-            PropertyValue v = EngravingObject::property_default(pid);
+            PropertyValue v = EngravingObject::property_default_impl(pid);
             if (v.is_valid()) { // if it's a styled property
                 return v;
             }
@@ -1488,7 +1491,7 @@ PropertyValue EngravingItem::property_default(Pid pid) const {
             return PropertyValue::from_value(PointF());
         }
         case Pid::MIN_DISTANCE: {
-            PropertyValue v = EngravingObject::property_default(pid);
+            PropertyValue v = EngravingObject::property_default_impl(pid);
             if (v.is_valid()) {
                 return v;
             }
@@ -1502,7 +1505,7 @@ PropertyValue EngravingItem::property_default(Pid pid) const {
         case Pid::EXCLUDE_VERTICAL_ALIGN: return false;
         case Pid::HAS_PARENTHESES: return ParenthesesMode::NONE;
         default: {
-            PropertyValue v = EngravingObject::property_default(pid);
+            PropertyValue v = EngravingObject::property_default_impl(pid);
 
             if (v.is_valid()) {
                 return v;

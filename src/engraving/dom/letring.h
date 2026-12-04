@@ -39,8 +39,6 @@ private:
 public:
     LetRingSegment(LetRing *sp);
 
-    LetRingSegment *clone() const override { return new LetRingSegment(*this); }
-
     LetRing *let_ring() const { return (LetRing *) spanner(); }
 
     friend struct LetRing;
@@ -57,14 +55,12 @@ private:
 public:
     LetRing(DummyParentOr<EngravingItem> parent);
 
-    LetRing *clone() const override { return new LetRing(*this); }
-
     Anchor anchor() const override { return Anchor::SEGMENT; }
 
     LineSegment *create_line_segment() override;
 
-    PropertyValue property_default(Pid property_id) const override;
-    Sid get_property_style(Pid) const override;
+    PropertyValue property_default_impl(Pid property_id) const;
+    Sid get_property_style_impl(Pid) const;
 };
 } // namespace mu::engraving
 #endif

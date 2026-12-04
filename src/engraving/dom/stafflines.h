@@ -40,8 +40,6 @@ private:
 
 public:
 
-    StaffLines *clone() const override { return new StaffLines(*this); }
-
     PointF page_pos() const override;   ///< position in page coordinates
     PointF canvas_pos() const override; ///< position in page coordinates
 

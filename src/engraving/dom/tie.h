@@ -42,8 +42,6 @@ public:
     TieSegment(Tie *sp);
     TieSegment(const TieSegment &s);
 
-    TieSegment *clone() const override { return new TieSegment(*this); }
-
     void add_adjustment_offset(const PointF &offset, Grip grip) { adjustment_offsets_[static_cast<size_t>(grip)] += offset; }
 
     void reset_adjustment_offset() { adjustment_offsets_.fill(PointF()); }
@@ -93,8 +91,6 @@ public:
     Tie(EngravingObject *parent = 0);
     Tie(const Tie &t);
 
-    Tie *clone() const override { return new Tie(*this); }
-
     Anchor anchor() const override { return Anchor::NOTE; }
 
     ~Tie() override = default;
@@ -113,9 +109,9 @@ public:
     bool has_tied_second_inside() const;
     bool is_cross_staff() const;
 
-    PropertyValue get_property(Pid property_id) const override;
-    PropertyValue property_default(Pid id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    PropertyValue property_default_impl(Pid id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
 
     TieSegment *front_segment() { return to_tie_segment(Spanner::front_segment()); }
 

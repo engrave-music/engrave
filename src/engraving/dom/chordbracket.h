@@ -33,11 +33,9 @@ private:
 public:
     ChordBracket(const ChordBracket &cb);
 
-    ChordBracket *clone() const override { return new ChordBracket(*this); }
-
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid property_id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid property_id) const;
 
     void reset() override;
 

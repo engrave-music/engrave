@@ -260,17 +260,17 @@ void ChordRest::local_spatium_changed(double old_value, double new_value) {
     }
 }
 
-PropertyValue ChordRest::get_property(Pid property_id) const {
+PropertyValue ChordRest::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SMALL: return PropertyValue::from_value(is_small());
         case Pid::BEAM_MODE: return beam_mode();
         case Pid::STAFF_MOVE: return staff_move();
         case Pid::DURATION_TYPE_WITH_DOTS: return actual_duration_type().type_with_dots();
-        default: return DurationElement::get_property(property_id);
+        default: return DurationElement::get_property_impl(property_id);
     }
 }
 
-bool ChordRest::set_property(Pid property_id, const PropertyValue &v) {
+bool ChordRest::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::SMALL: set_small(v.to_bool()); break;
         case Pid::BEAM_MODE: set_beam_mode(v.value<BeamMode>()); break;
@@ -280,18 +280,18 @@ bool ChordRest::set_property(Pid property_id, const PropertyValue &v) {
             measure()->check_multi_voices(staff_idx());
             break;
         case Pid::DURATION_TYPE_WITH_DOTS: set_duration_type(v.value<DurationTypeWithDots>()); break;
-        default: return DurationElement::set_property(property_id, v);
+        default: return DurationElement::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue ChordRest::property_default(Pid property_id) const {
+PropertyValue ChordRest::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SMALL: return false;
         case Pid::BEAM_MODE: return BeamMode::AUTO;
         case Pid::STAFF_MOVE: return 0;
-        default: return DurationElement::property_default(property_id);
+        default: return DurationElement::property_default_impl(property_id);
     }
     // Prevent unreachable code warning
     // triggerLayout();

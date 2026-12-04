@@ -1932,7 +1932,7 @@ void Note::local_spatium_changed(double old_value, double new_value) {
     }
 }
 
-PropertyValue Note::get_property(Pid property_id) const {
+PropertyValue Note::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::PITCH: return pitch();
         case Pid::CENT_OFFSET: return cent_offset();
@@ -1960,14 +1960,14 @@ PropertyValue Note::get_property(Pid property_id) const {
         case Pid::POSITION_LINKED_TO_MASTER:
         case Pid::APPEARANCE_LINKED_TO_MASTER:
             if (chord()) {
-                return EngravingItem::get_property(property_id).to_bool() && chord()->get_property(property_id).to_bool();
+                return EngravingItem::get_property_impl(property_id).to_bool() && chord()->get_property(property_id).to_bool();
             }
         default: break;
     }
-    return EngravingItem::get_property(property_id);
+    return EngravingItem::get_property_impl(property_id);
 }
 
-bool Note::set_property(Pid property_id, const PropertyValue &v) {
+bool Note::set_property_impl(Pid property_id, const PropertyValue &v) {
     Measure *m = chord() ? chord()->measure() : nullptr;
     switch (property_id) {
         case Pid::PITCH: set_pitch(v.to_int()); break;
@@ -2032,7 +2032,7 @@ bool Note::set_property(Pid property_id, const PropertyValue &v) {
             }
         // fall through
         default:
-            if (!EngravingItem::set_property(property_id, v)) {
+            if (!EngravingItem::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -2041,7 +2041,7 @@ bool Note::set_property(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-PropertyValue Note::property_default(Pid property_id) const {
+PropertyValue Note::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::CENT_OFFSET: return 0.0;
         case Pid::GHOST:
@@ -2070,18 +2070,18 @@ PropertyValue Note::property_default(Pid property_id) const {
                     return false;
                 }
             }
-            return EngravingItem::property_default(property_id);
+            return EngravingItem::property_default_impl(property_id);
         case Pid::COLOR: {
             const StaffType *st = staff_type();
             if (st && st->is_tab_staff() && st->fret_use_text_style()) {
                 return style().style_v(Sid::TAB_FRET_NUMBER_COLOR);
             }
-            return EngravingItem::property_default(property_id);
+            return EngravingItem::property_default_impl(property_id);
         }
         case Pid::HIDE_GENERATED_PARENTHESES: return false;
         default: break;
     }
-    return EngravingItem::property_default(property_id);
+    return EngravingItem::property_default_impl(property_id);
 }
 
 void Note::style_changed() {

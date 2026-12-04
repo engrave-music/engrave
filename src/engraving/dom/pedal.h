@@ -41,8 +41,6 @@ private:
 public:
     PedalSegment(Pedal *sp);
 
-    PedalSegment *clone() const override { return new PedalSegment(*this); }
-
     Pedal *pedal() const { return to_pedal(spanner()); }
 
     friend struct Pedal;
@@ -56,7 +54,9 @@ struct Pedal final : TextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::PEDAL)
 
-    Sid get_property_style(Pid) const override;
+    friend struct PropertyDispatch;
+
+    Sid get_property_style_impl(Pid) const;
 
 protected:
     PointF line_pos(Grip, System **) const override;
@@ -67,13 +67,11 @@ public:
 
     Pedal(DummyParentOr<EngravingItem> parent);
 
-    Pedal *clone() const override { return new Pedal(*this); }
-
     Anchor anchor() const override { return Anchor::SEGMENT; }
 
     LineSegment *create_line_segment() override;
-    PropertyValue property_default(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
+    PropertyValue property_default_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
 
     Pedal *find_next_in_staff() const;
     bool connect45_hook_to_next() const;

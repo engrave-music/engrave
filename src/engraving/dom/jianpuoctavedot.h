@@ -38,8 +38,6 @@ struct JianpuOctaveDot final : EngravingItem {
     explicit JianpuOctaveDot(DummyParentOr<Note> parent);
     JianpuOctaveDot &operator=(const JianpuOctaveDot &) = delete;
 
-    JianpuOctaveDot *clone() const override { return new JianpuOctaveDot(*this); }
-
     Note *note() const;
 
     struct LayoutData : public EngravingItem::LayoutData {

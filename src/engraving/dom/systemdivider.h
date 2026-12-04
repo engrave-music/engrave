@@ -42,8 +42,6 @@ public:
     SystemDivider(const SystemDivider &);
     ~SystemDivider() override;
 
-    SystemDivider *clone() const override { return new SystemDivider(*this); }
-
     SystemDividerType divider_type() const { return divider_type_; }
 
     void set_divider_type(SystemDividerType v);
@@ -62,10 +60,10 @@ public:
         set_sym(sym);
     }
 
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue property_default_impl(Pid id) const;
 
     void style_changed() override;
-    Sid get_property_style(Pid id) const override;
+    Sid get_property_style_impl(Pid id) const;
 
     void reset() override;
 

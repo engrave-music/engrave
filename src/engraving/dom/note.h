@@ -86,8 +86,6 @@ public:
 
     NoteHead &operator=(const NoteHead &) = delete;
 
-    NoteHead *clone() const override { return new NoteHead(*this); }
-
     NoteHeadGroup head_group() const;
 };
 
@@ -141,8 +139,6 @@ public:
     loia::Vec<Note *> compound_notes() const;
 
     Note &operator=(const Note &) = delete;
-
-    Note *clone() const override { return new Note(*this, false); }
 
     Chord *chord() const { return (Chord *) ownership_parent(); }
 
@@ -417,9 +413,9 @@ public:
     bool transpose(Interval interval, bool use_double_sharps_flats);
 
     void local_spatium_changed(double old_value, double new_value) override;
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
     void style_changed() override;
 
     void set_score(Score *s) override;
@@ -536,6 +532,7 @@ public:
 
 private:
 
+    friend struct CloneDispatch;
     friend struct Factory;
     Note(DummyParentOr<Chord> ch);
     Note(const Note &, bool link = false);

@@ -38,8 +38,6 @@ struct JianpuDurationLine final : EngravingItem {
     explicit JianpuDurationLine(DummyParentOr<ChordRest> parent);
     JianpuDurationLine &operator=(const JianpuDurationLine &) = delete;
 
-    JianpuDurationLine *clone() const override { return new JianpuDurationLine(*this); }
-
     PointF page_pos() const override;
     ChordRest *chord_rest() const;
     double mag() const override;

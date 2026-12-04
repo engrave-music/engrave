@@ -40,8 +40,6 @@ private:
 
 public:
 
-    KeySig *clone() const override { return new KeySig(*this); }
-
     double mag() const override;
 
     void set_key(Key concert_key, Key transposed_key);
@@ -104,12 +102,12 @@ public:
 
     bool for_instrument_change() const { return sig_.for_instrument_change(); }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
     using EngravingItem::undo_change_property;
     void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
-    PropertyValue property_default(Pid id) const override;
-    EngravingObject *property_delegate(Pid) const override;
+    PropertyValue property_default_impl(Pid id) const;
+    EngravingObject *property_delegate_impl(Pid) const;
 
     struct LayoutData : public EngravingItem::LayoutData {
         loia::Vec<KeySym> key_symbols;
@@ -119,6 +117,7 @@ public:
 
 private:
     friend struct Factory;
+    friend struct CloneDispatch;
 
     KeySig(DummyParentOr<Segment>);
     KeySig(const KeySig &);

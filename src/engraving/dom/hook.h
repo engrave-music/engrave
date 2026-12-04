@@ -36,8 +36,6 @@ public:
     Hook(DummyParentOr<Chord> parent);
     Hook(const Hook &h);
 
-    Hook *clone() const override { return new Hook(*this); }
-
     double mag() const override { return layout_parent()->mag(); }
 
     EngravingItem *element_base() const override;

@@ -104,7 +104,7 @@ LineSegment *PalmMute::create_line_segment() {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue PalmMute::property_default(Pid property_id) const {
+PropertyValue PalmMute::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::LINE_WIDTH: return style().style_v(Sid::PALM_MUTE_LINE_WIDTH);
 
@@ -130,7 +130,7 @@ PropertyValue PalmMute::property_default(Pid property_id) const {
 
         case Pid::TEXT_STYLE: return TextStyleType::PALM_MUTE;
 
-        default: return TextLineBase::property_default(property_id);
+        default: return TextLineBase::property_default_impl(property_id);
     }
 }
 

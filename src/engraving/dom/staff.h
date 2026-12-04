@@ -56,8 +56,6 @@ enum class Key : signed char;
 struct Staff final : EngravingItem {
 
 public:
-    Staff *clone() const override;
-
     void init(const InstrumentTemplate *, const StaffType *staff_type, staff_idx_t template_staff_idx);
     void init_from_staff_type(const StaffType *staff_type);
     void init(const Staff *);
@@ -241,9 +239,9 @@ public:
     void set_color(const Fraction &, const Color &val);
     void insert_time(const Fraction &, const Fraction &len);
 
-    PropertyValue get_property(Pid) const override;
-    bool set_property(Pid, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid) const;
+    bool set_property_impl(Pid, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     bool playback_voice(int voice) const;
     void set_playback_voice(int voice, bool val);
@@ -286,6 +284,7 @@ public:
 
 private:
 
+    friend struct CloneDispatch;
     friend struct Factory;
     Staff(Part *parent);
     Staff(const Staff &staff);

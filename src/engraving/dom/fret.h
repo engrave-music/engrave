@@ -132,8 +132,6 @@ public:
 
     EngravingItem *linked_clone() override;
 
-    FretDiagram *clone() const override { return new FretDiagram(*this); }
-
     Segment *segment() const;
 
     loia::String pattern_from_diagram() const;
@@ -216,9 +214,9 @@ public:
 
     void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
     using EngravingObject::undo_change_property;
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     void set_track(track_idx_t val) override;
 
@@ -264,6 +262,7 @@ public:
     DECLARE_LAYOUTDATA_METHODS(FretDiagram)
 
 private:
+    friend struct CloneDispatch;
     friend struct Factory;
 
     FretDiagram(DummyParentOr<Segment> parent);

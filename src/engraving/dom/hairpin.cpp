@@ -97,20 +97,20 @@ void HairpinSegment::set_property_flags(Pid id, PropertyFlags f) {
 //   propertyDelegate
 //---------------------------------------------------------
 
-EngravingObject *HairpinSegment::property_delegate(Pid pid) const {
+EngravingObject *HairpinSegment::property_delegate_impl(Pid pid) const {
     if (pid == Pid::HAIRPIN_TYPE || pid == Pid::VELO_CHANGE || pid == Pid::VELO_CHANGE_METHOD || pid == Pid::SINGLE_NOTE_DYNAMICS ||
         pid == Pid::HAIRPIN_CIRCLEDTIP || pid == Pid::HAIRPIN_HEIGHT || pid == Pid::HAIRPIN_CONT_HEIGHT || pid == Pid::LINE_STYLE ||
         pid == Pid::VOICE_ASSIGNMENT || pid == Pid::DIRECTION || pid == Pid::CENTER_BETWEEN_STAVES) {
         return spanner();
     }
-    return TextLineBaseSegment::property_delegate(pid);
+    return TextLineBaseSegment::property_delegate_impl(pid);
 }
 
 //---------------------------------------------------------
 //   getPropertyStyle
 //---------------------------------------------------------
 
-Sid HairpinSegment::get_property_style(Pid pid) const {
+Sid HairpinSegment::get_property_style_impl(Pid pid) const {
     switch (pid) {
         case Pid::BEGIN_TEXT:
             switch (hairpin()->hairpin_type()) {
@@ -131,7 +131,7 @@ Sid HairpinSegment::get_property_style(Pid pid) const {
         case Pid::DASH_GAP_LEN: return hairpin()->is_line_type() ? Sid::HAIRPIN_LINE_DASH_GAP_LEN : Sid::HAIRPIN_DASH_GAP_LEN;
         default: break;
     }
-    return TextLineBaseSegment::get_property_style(pid);
+    return TextLineBaseSegment::get_property_style_impl(pid);
 }
 
 EngravingItem *HairpinSegment::find_element_to_snap_before(bool ignore_invisible) const {
@@ -285,7 +285,7 @@ TextBase *Hairpin::find_end_dynamic_or_expression(PlacementV placement_value, bo
     return dynamics_and_expr.front();
 }
 
-Sid Hairpin::get_property_style(Pid pid) const {
+Sid Hairpin::get_property_style_impl(Pid pid) const {
     switch (pid) {
         case Pid::BEGIN_TEXT:
             switch (hairpin_type()) {
@@ -307,7 +307,7 @@ Sid Hairpin::get_property_style(Pid pid) const {
         case Pid::PLACEMENT: return Sid::HAIRPIN_PLACEMENT;
         default: break;
     }
-    return TextLineBase::get_property_style(pid);
+    return TextLineBase::get_property_style_impl(pid);
 }
 
 //---------------------------------------------------------
@@ -404,7 +404,7 @@ LineSegment *Hairpin::create_line_segment() {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Hairpin::get_property(Pid id) const {
+PropertyValue Hairpin::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::HAIRPIN_CIRCLEDTIP: return hairpin_circled_tip_;
         case Pid::HAIRPIN_TYPE: return int(hairpin_type_);
@@ -419,7 +419,7 @@ PropertyValue Hairpin::get_property(Pid id) const {
         case Pid::SNAP_BEFORE: return snap_to_item_before();
         case Pid::SNAP_AFTER: return snap_to_item_after();
 
-        default: return TextLineBase::get_property(id);
+        default: return TextLineBase::get_property_impl(id);
     }
 }
 
@@ -427,7 +427,7 @@ PropertyValue Hairpin::get_property(Pid id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool Hairpin::set_property(Pid id, const PropertyValue &v) {
+bool Hairpin::set_property_impl(Pid id, const PropertyValue &v) {
     switch (id) {
         case Pid::HAIRPIN_CIRCLEDTIP: hairpin_circled_tip_ = v.to_bool(); break;
         case Pid::HAIRPIN_TYPE: set_hairpin_type(HairpinType(v.to_int())); break;
@@ -441,7 +441,7 @@ bool Hairpin::set_property(Pid id, const PropertyValue &v) {
         case Pid::DIRECTION: set_direction(v.value<DirectionV>()); break;
         case Pid::SNAP_BEFORE: set_snap_to_item_before(v.to_bool()); break;
         case Pid::SNAP_AFTER: set_snap_to_item_after(v.to_bool()); break;
-        default: return TextLineBase::set_property(id, v);
+        default: return TextLineBase::set_property_impl(id, v);
     }
     trigger_layout();
     return true;
@@ -451,7 +451,7 @@ bool Hairpin::set_property(Pid id, const PropertyValue &v) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Hairpin::property_default(Pid id) const {
+PropertyValue Hairpin::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::HAIRPIN_CIRCLEDTIP: return false;
 
@@ -512,7 +512,7 @@ PropertyValue Hairpin::property_default(Pid id) const {
 
         case Pid::TEXT_STYLE: return TextStyleType::HAIRPIN;
 
-        default: return TextLineBase::property_default(id);
+        default: return TextLineBase::property_default_impl(id);
     }
 }
 

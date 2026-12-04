@@ -98,11 +98,11 @@ bool Fingering::is_on_cross_beam_side() const {
            place_above() == chord->up();
 }
 
-engraving::PropertyValue Fingering::property_default(Pid id) const {
+engraving::PropertyValue Fingering::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::PLACEMENT: return style().style_v(Sid::FINGERING_PLACEMENT);
         case Pid::TEXT_STYLE: return TextStyleType::FINGERING;
-        default: return TextBase::property_default(id);
+        default: return TextBase::property_default_impl(id);
     }
 }
 } // namespace mu::engraving

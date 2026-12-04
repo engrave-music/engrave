@@ -340,7 +340,13 @@ public:
 
     EngravingItem &operator=(const EngravingItem &) = delete;
 
-    virtual EngravingItem *clone() const = 0;
+    EngravingItem *clone_item() const;
+
+    template <typename Self>
+    auto clone(this const Self &self) -> loia::remove_cvref_t<Self> * {
+        return static_cast<loia::remove_cvref_t<Self> *>(self.clone_item());
+    }
+
     virtual EngravingItem *linked_clone();
 
     void delete_later();
@@ -555,11 +561,11 @@ public:
 
     void set_exclude_vertical_align(bool v) { exclude_vertical_align_ = v; }
 
-    PropertyValue get_property(Pid) const override;
-    bool set_property(Pid, const PropertyValue &) override;
+    PropertyValue get_property_impl(Pid) const;
+    bool set_property_impl(Pid, const PropertyValue &);
     void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     using EngravingObject::undo_change_property;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue property_default_impl(Pid) const;
 
     bool custom(Pid) const;
     virtual bool is_user_modified() const;

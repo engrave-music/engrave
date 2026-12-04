@@ -103,10 +103,10 @@ loia::Vec<Clef *> InstrumentChange::clefs() const {
     return clefs;
 }
 
-engraving::PropertyValue InstrumentChange::property_default(Pid property_id) const {
+engraving::PropertyValue InstrumentChange::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::TEXT_STYLE: return TextStyleType::INSTRUMENT_CHANGE;
-        default: return TextBase::property_default(property_id);
+        default: return TextBase::property_default_impl(property_id);
     }
 }
 } // namespace mu::engraving

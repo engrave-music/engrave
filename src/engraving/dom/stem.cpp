@@ -55,17 +55,17 @@ double Stem::line_width_mag() const { return absolute_from_spatium(line_width_) 
 //! In chord coordinates
 PointF Stem::flag_position() const { return pos() + PointF(ldata()->bbox().left(), up() ? -length() : length()); }
 
-PropertyValue Stem::get_property(Pid property_id) const {
+PropertyValue Stem::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::LINE_WIDTH: return line_width();
         case Pid::USER_LEN: return user_length();
         case Pid::STEM_DIRECTION: return PropertyValue::from_value<DirectionV>(chord()->stem_direction());
         case Pid::APPEARANCE_LINKED_TO_MASTER: return chord() ? chord()->is_property_linked_to_master(Pid::STEM_DIRECTION) : true;
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
-bool Stem::set_property(Pid property_id, const PropertyValue &v) {
+bool Stem::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::LINE_WIDTH: set_line_width(v.value<Spatium>()); break;
         case Pid::STEM_DIRECTION: chord()->set_stem_direction(v.value<DirectionV>()); break;
@@ -75,16 +75,16 @@ bool Stem::set_property(Pid property_id, const PropertyValue &v) {
                 break;
             }
         // fall through
-        default: return EngravingItem::set_property(property_id, v);
+        default: return EngravingItem::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue Stem::property_default(Pid id) const {
+PropertyValue Stem::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::USER_LEN: return 0.0_sp;
         case Pid::STEM_DIRECTION: return PropertyValue::from_value<DirectionV>(DirectionV::AUTO);
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }

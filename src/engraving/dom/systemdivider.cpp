@@ -98,12 +98,12 @@ void SystemDivider::style_changed() {
     Symbol::style_changed();
 }
 
-Sid SystemDivider::get_property_style(Pid id) const {
+Sid SystemDivider::get_property_style_impl(Pid id) const {
     if (id == Pid::SYMBOLS_SIZE) {
         return divider_type_ == SystemDividerType::LEFT ? Sid::DIVIDER_LEFT_SIZE : Sid::DIVIDER_RIGHT_SIZE;
     }
 
-    return Symbol::get_property_style(id);
+    return Symbol::get_property_style_impl(id);
 }
 
 void SystemDivider::reset() {
@@ -115,11 +115,11 @@ void SystemDivider::reset() {
 //   drag
 //---------------------------------------------------------
 
-PropertyValue SystemDivider::property_default(Pid id) const {
+PropertyValue SystemDivider::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::SYMBOLS_SIZE:
             return style().style_d(divider_type_ == SystemDividerType::LEFT ? Sid::DIVIDER_LEFT_SIZE : Sid::DIVIDER_RIGHT_SIZE);
-        default: return Symbol::property_default(id);
+        default: return Symbol::property_default_impl(id);
     }
 }
 } // namespace mu::engraving

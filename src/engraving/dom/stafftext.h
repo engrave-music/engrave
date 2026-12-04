@@ -36,8 +36,6 @@ public:
     StaffText(DummyParentOr<Segment> parent, TextStyleType = TextStyleType::STAFF);
     StaffText(const StaffText &);
 
-    StaffText *clone() const override { return new StaffText(*this); }
-
     EngravingItem *linked_clone() override;
 
     void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
@@ -52,7 +50,8 @@ public:
     void set_sound_flag(SoundFlag *flag);
 
 private:
-    PropertyValue property_default(Pid id) const override;
+    friend struct PropertyDispatch;
+    PropertyValue property_default_impl(Pid id) const;
 
     SoundFlag *sound_flag_ = nullptr;
 };

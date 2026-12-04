@@ -243,24 +243,24 @@ Tie::Tie(ElementType type, const Tie &t) : SlurTie(type, t) {
     jump_point_ = nullptr;
 }
 
-PropertyValue Tie::get_property(Pid property_id) const {
+PropertyValue Tie::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::TIE_PLACEMENT: return tie_placement();
-        default: return SlurTie::get_property(property_id);
+        default: return SlurTie::get_property_impl(property_id);
     }
 }
 
-PropertyValue Tie::property_default(Pid id) const {
+PropertyValue Tie::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::TIE_PLACEMENT: return TiePlacement::AUTO;
-        default: return SlurTie::property_default(id);
+        default: return SlurTie::property_default_impl(id);
     }
 }
 
-bool Tie::set_property(Pid property_id, const PropertyValue &v) {
+bool Tie::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::TIE_PLACEMENT: set_tie_placement(v.value<TiePlacement>()); break;
-        default: return SlurTie::set_property(property_id, v);
+        default: return SlurTie::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;

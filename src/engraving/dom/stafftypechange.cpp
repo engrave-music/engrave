@@ -73,7 +73,7 @@ void StaffTypeChange::spatium_changed(double, double) { lw_ = spatium() * 0.3; }
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue StaffTypeChange::get_property(Pid property_id) const {
+PropertyValue StaffTypeChange::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::STEP_OFFSET: return staff_type_->step_offset();
         case Pid::STAFF_LINES: return staff_type_->lines();
@@ -93,7 +93,7 @@ PropertyValue StaffTypeChange::get_property(Pid property_id) const {
         case Pid::STAFF_YOFFSET: return staff_type_->yoffset();
         case Pid::STAFF_LONG_NAME: return staff_type_->long_name();
         case Pid::STAFF_SHORT_NAME: return staff_type_->short_name();
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
@@ -101,7 +101,7 @@ PropertyValue StaffTypeChange::get_property(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool StaffTypeChange::set_property(Pid property_id, const PropertyValue &v) {
+bool StaffTypeChange::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::STEP_OFFSET: staff_type_->set_step_offset(v.to_int()); break;
         case Pid::STAFF_LINES: staff_type_->set_lines(v.to_int()); break;
@@ -138,7 +138,7 @@ bool StaffTypeChange::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::STAFF_LONG_NAME: staff_type_->set_long_name(v.value<loia::String>()); break;
         case Pid::STAFF_SHORT_NAME: staff_type_->set_short_name(v.value<loia::String>()); break;
         default:
-            if (!EngravingItem::set_property(property_id, v)) {
+            if (!EngravingItem::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -154,7 +154,7 @@ bool StaffTypeChange::set_property(Pid property_id, const PropertyValue &v) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue StaffTypeChange::property_default(Pid id) const {
+PropertyValue StaffTypeChange::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::STEP_OFFSET: return 0;
         case Pid::STAFF_LINES: return 5;
@@ -174,6 +174,6 @@ PropertyValue StaffTypeChange::property_default(Pid id) const {
         case Pid::STAFF_YOFFSET: return 0.0_sp;
         case Pid::STAFF_LONG_NAME: return loia::String();
         case Pid::STAFF_SHORT_NAME: return loia::String();
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }

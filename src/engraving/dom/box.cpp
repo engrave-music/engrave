@@ -92,7 +92,7 @@ RectF Box::content_rect() const {
     return result;
 }
 
-PropertyValue Box::get_property(Pid property_id) const {
+PropertyValue Box::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::BOX_HEIGHT: return box_height_;
         case Pid::BOX_WIDTH: return box_width_;
@@ -103,11 +103,11 @@ PropertyValue Box::get_property(Pid property_id) const {
         case Pid::TOP_MARGIN: return top_margin_;
         case Pid::BOTTOM_MARGIN: return bottom_margin_;
         case Pid::BOX_AUTOSIZE: return (score()->msc_version() >= 302) ? is_auto_size_enabled_ : false;
-        default: return MeasureBase::get_property(property_id);
+        default: return MeasureBase::get_property_impl(property_id);
     }
 }
 
-bool Box::set_property(Pid property_id, const PropertyValue &v) {
+bool Box::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::BOX_HEIGHT: box_height_ = v.value<Spatium>(); break;
         case Pid::BOX_WIDTH: box_width_ = v.value<Spatium>(); break;
@@ -118,13 +118,13 @@ bool Box::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::TOP_MARGIN: top_margin_ = v.to_double(); break;
         case Pid::BOTTOM_MARGIN: bottom_margin_ = v.to_double(); break;
         case Pid::BOX_AUTOSIZE: is_auto_size_enabled_ = v.to_bool(); break;
-        default: return MeasureBase::set_property(property_id, v);
+        default: return MeasureBase::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue Box::property_default(Pid id) const {
+PropertyValue Box::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::BOX_HEIGHT:
         case Pid::BOX_WIDTH: return 0.0_sp;
@@ -138,7 +138,7 @@ PropertyValue Box::property_default(Pid id) const {
         case Pid::BOTTOM_MARGIN: return 0.0;
         case Pid::BOX_AUTOSIZE: return true;
         case Pid::SIZE_SPATIUM_DEPENDENT: return !is_title_frame();
-        default: return MeasureBase::property_default(id);
+        default: return MeasureBase::property_default_impl(id);
     }
 }
 
@@ -246,29 +246,29 @@ void Box::manage_exclusion_from_parts(bool exclude) {
     }
 }
 
-PropertyValue HBox::get_property(Pid property_id) const {
+PropertyValue HBox::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::CREATE_SYSTEM_HEADER: return create_system_header();
-        default: return Box::get_property(property_id);
+        default: return Box::get_property_impl(property_id);
     }
 }
 
-bool HBox::set_property(Pid property_id, const PropertyValue &v) {
+bool HBox::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::CREATE_SYSTEM_HEADER:
             set_create_system_header(v.to_bool());
             trigger_layout();
             break;
-        default: return Box::set_property(property_id, v);
+        default: return Box::set_property_impl(property_id, v);
     }
     return true;
 }
 
-PropertyValue HBox::property_default(Pid id) const {
+PropertyValue HBox::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::CREATE_SYSTEM_HEADER: return true;
         case Pid::BOX_WIDTH: return 5.0_sp;
-        default: return Box::property_default(id);
+        default: return Box::property_default_impl(id);
     }
 }
 
@@ -304,27 +304,27 @@ double VBox::min_height() const { return absolute_from_spatium(10_sp); }
 
 double VBox::max_height() const { return absolute_from_spatium(30_sp); }
 
-PropertyValue VBox::get_property(Pid property_id) const {
+PropertyValue VBox::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::BOX_AUTOSIZE: return is_auto_size_enabled();
         case Pid::PADDING_TO_NOTATION_ABOVE: return padding_to_notation_above_;
         case Pid::PADDING_TO_NOTATION_BELOW: return padding_to_notation_below_;
-        default: return Box::get_property(property_id);
+        default: return Box::get_property_impl(property_id);
     }
 }
 
-PropertyValue VBox::property_default(Pid id) const {
+PropertyValue VBox::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::BOX_HEIGHT: return 10.0_sp;
-        default: return Box::property_default(id);
+        default: return Box::property_default_impl(id);
     }
 }
 
-bool VBox::set_property(Pid property_id, const PropertyValue &v) {
+bool VBox::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::PADDING_TO_NOTATION_ABOVE: padding_to_notation_above_ = v.value<Spatium>(); break;
         case Pid::PADDING_TO_NOTATION_BELOW: padding_to_notation_below_ = v.value<Spatium>(); break;
-        default: return Box::set_property(property_id, v);
+        default: return Box::set_property_impl(property_id, v);
     }
 
     trigger_layout();
@@ -466,7 +466,7 @@ size_t FBox::compute_insertion_idx(const loia::String &name_of_diagram_before_th
     return muse::nidx;
 }
 
-PropertyValue FBox::get_property(Pid property_id) const {
+PropertyValue FBox::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::FRET_FRAME_TEXT_SCALE: return text_scale_;
         case Pid::FRET_FRAME_DIAGRAM_SCALE: return diagram_scale_;
@@ -474,14 +474,14 @@ PropertyValue FBox::get_property(Pid property_id) const {
         case Pid::FRET_FRAME_ROW_GAP: return row_gap_;
         case Pid::FRET_FRAME_CHORDS_PER_ROW: return chords_per_row_;
         case Pid::FRET_FRAME_H_ALIGN: return static_cast<int>(content_alignment_h_);
-        case Pid::LEFT_MARGIN: return content_alignment_h_ == AlignH::LEFT ? VBox::get_property(property_id) : PropertyValue();
-        case Pid::RIGHT_MARGIN: return content_alignment_h_ == AlignH::RIGHT ? VBox::get_property(property_id) : PropertyValue();
+        case Pid::LEFT_MARGIN: return content_alignment_h_ == AlignH::LEFT ? VBox::get_property_impl(property_id) : PropertyValue();
+        case Pid::RIGHT_MARGIN: return content_alignment_h_ == AlignH::RIGHT ? VBox::get_property_impl(property_id) : PropertyValue();
         case Pid::FRET_FRAME_DIAGRAMS_ORDER: return muse::text_ops::join(diagrams_order(), ::mu::engraving::fret_box_diagrams_separator);
-        default: return VBox::get_property(property_id);
+        default: return VBox::get_property_impl(property_id);
     }
 }
 
-bool FBox::set_property(Pid property_id, const PropertyValue &val) {
+bool FBox::set_property_impl(Pid property_id, const PropertyValue &val) {
     switch (property_id) {
         case Pid::FRET_FRAME_TEXT_SCALE: text_scale_ = val.to_double(); break;
         case Pid::FRET_FRAME_DIAGRAM_SCALE: diagram_scale_ = val.to_double(); break;
@@ -496,14 +496,14 @@ bool FBox::set_property(Pid property_id, const PropertyValue &val) {
         case Pid::FRET_FRAME_DIAGRAMS_ORDER:
             reorder_elements(muse::text_ops::split_strings(val.value<loia::String>(), ::mu::engraving::fret_box_diagrams_separator));
             break;
-        default: return VBox::set_property(property_id, val);
+        default: return VBox::set_property_impl(property_id, val);
     }
 
     trigger_layout();
     return true;
 }
 
-PropertyValue FBox::property_default(Pid property_id) const {
+PropertyValue FBox::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::FRET_FRAME_TEXT_SCALE:
         case Pid::FRET_FRAME_DIAGRAM_SCALE: return 1.0;
@@ -516,7 +516,7 @@ PropertyValue FBox::property_default(Pid property_id) const {
         case Pid::EXCLUDE_FROM_OTHER_PARTS: return true;
         case Pid::APPEARANCE_LINKED_TO_MASTER:
         case Pid::POSITION_LINKED_TO_MASTER: return false;
-        default: return VBox::property_default(property_id);
+        default: return VBox::property_default_impl(property_id);
     }
 }
 
@@ -592,10 +592,10 @@ void TBox::remove(EngravingItem *el) {
     }
 }
 
-PropertyValue TBox::property_default(Pid id) const {
+PropertyValue TBox::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::BOX_HEIGHT: return 1_sp;
-        default: return VBox::property_default(id);
+        default: return VBox::property_default_impl(id);
     }
 }
 

@@ -72,7 +72,7 @@ GlissandoSegment::GlissandoSegment(Glissando *sp) : LineSegment(ElementType::GLI
 //   propertyDelegate
 //---------------------------------------------------------
 
-EngravingObject *GlissandoSegment::property_delegate(Pid pid) const {
+EngravingObject *GlissandoSegment::property_delegate_impl(Pid pid) const {
     switch (pid) {
         case Pid::GLISS_TYPE:
         case Pid::GLISS_TEXT:
@@ -85,7 +85,7 @@ EngravingObject *GlissandoSegment::property_delegate(Pid pid) const {
         case Pid::FONT_SIZE:
         case Pid::FONT_STYLE:
         case Pid::LINE_WIDTH: return glissando();
-        default: return LineSegment::property_delegate(pid);
+        default: return LineSegment::property_delegate_impl(pid);
     }
 }
 
@@ -128,12 +128,12 @@ LineSegment *Glissando::create_line_segment() {
     return seg;
 }
 
-Sid Glissando::get_property_style(Pid id) const {
+Sid Glissando::get_property_style_impl(Pid id) const {
     if (id == Pid::GLISS_STYLE) {
         return is_harp_gliss().value_or(false) ? Sid::GLISSANDO_STYLE_HARP : Sid::GLISSANDO_STYLE;
     }
 
-    return SLine::get_property_style(id);
+    return SLine::get_property_style_impl(id);
 }
 
 bool Glissando::pitch_steps(const Spanner *spanner, loia::Vec<int> &pitch_offsets) {
@@ -326,7 +326,7 @@ Note *Glissando::guess_initial_note(Chord *chord) {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Glissando::get_property(Pid property_id) const {
+PropertyValue Glissando::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::GLISS_TYPE: return glissando_type();
         case Pid::GLISS_TEXT: return text();
@@ -340,14 +340,14 @@ PropertyValue Glissando::get_property(Pid property_id) const {
         case Pid::FONT_STYLE: return int(font_style_value);
         default: break;
     }
-    return SLine::get_property(property_id);
+    return SLine::get_property_impl(property_id);
 }
 
 //---------------------------------------------------------
 //   setProperty
 //---------------------------------------------------------
 
-bool Glissando::set_property(Pid property_id, const PropertyValue &v) {
+bool Glissando::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::GLISS_TYPE: set_glissando_type(v.value<GlissandoType>()); break;
         case Pid::GLISS_TEXT: set_text(v.value<loia::String>()); break;
@@ -364,7 +364,7 @@ bool Glissando::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::FONT_SIZE: set_font_size(v.to_real()); break;
         case Pid::FONT_STYLE: set_font_style(FontStyle(v.to_int())); break;
         default:
-            if (!SLine::set_property(property_id, v)) {
+            if (!SLine::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -377,7 +377,7 @@ bool Glissando::set_property(Pid property_id, const PropertyValue &v) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Glissando::property_default(Pid property_id) const {
+PropertyValue Glissando::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::GLISS_TYPE: return style().style_v(Sid::GLISSANDO_TYPE);
         case Pid::GLISS_SHOW_TEXT: return true;
@@ -389,6 +389,6 @@ PropertyValue Glissando::property_default(Pid property_id) const {
         case Pid::DIAGONAL: return true;
         default: break;
     }
-    return SLine::property_default(property_id);
+    return SLine::property_default_impl(property_id);
 }
 } // namespace mu::engraving

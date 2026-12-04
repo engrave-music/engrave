@@ -1112,7 +1112,7 @@ bool TextBase::is_unlinked_from_master() const {
     return !get_property(Pid::TEXT_LINKED_TO_MASTER).to_bool() || EngravingItem::is_unlinked_from_master();
 }
 
-PropertyValue TextBase::get_property(Pid property_id) const {
+PropertyValue TextBase::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::TEXT_STYLE: return text_style_type();
         case Pid::FONT_FACE: return fragments_format().font_family();
@@ -1135,11 +1135,11 @@ PropertyValue TextBase::get_property(Pid property_id) const {
         case Pid::VOICE_ASSIGNMENT: return voice_assignment();
         case Pid::MUSIC_SYMBOL_SIZE: return symbol_size();
         case Pid::MUSICAL_SYMBOLS_SCALE: return symbol_scale();
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
-bool TextBase::set_property(Pid pid, const PropertyValue &v) {
+bool TextBase::set_property_impl(Pid pid, const PropertyValue &v) {
     if (text_invalid_ && ldata() && ldata()->is_valid()) {
         gen_text();
     }
@@ -1150,7 +1150,7 @@ bool TextBase::set_property(Pid pid, const PropertyValue &v) {
             if (color() == frame_color()) {
                 set_frame_color(v.value<Color>());
             }
-            EngravingItem::set_property(pid, v);
+            EngravingItem::set_property_impl(pid, v);
             break;
         case Pid::TEXT_STYLE: init_text_style_type(v.value<TextStyleType>()); break;
         case Pid::FONT_FACE: set_family(v.value<loia::String>()); break;
@@ -1181,7 +1181,7 @@ bool TextBase::set_property(Pid pid, const PropertyValue &v) {
         case Pid::VOICE_ASSIGNMENT: set_voice_assignment(v.value<VoiceAssignment>()); break;
         case Pid::MUSIC_SYMBOL_SIZE: set_symbol_size(v.to_double()); break;
         case Pid::MUSICAL_SYMBOLS_SCALE: set_symbol_scale(v.to_double()); break;
-        default: rv = EngravingItem::set_property(pid, v); break;
+        default: rv = EngravingItem::set_property_impl(pid, v); break;
     }
 
     trigger_layout();
@@ -1189,9 +1189,9 @@ bool TextBase::set_property(Pid pid, const PropertyValue &v) {
     return rv;
 }
 
-PropertyValue TextBase::property_default(Pid id) const {
+PropertyValue TextBase::property_default_impl(Pid id) const {
     if (id == Pid::Z) {
-        return EngravingItem::property_default(id);
+        return EngravingItem::property_default_impl(id);
     }
 
     if (composition()) {
@@ -1222,7 +1222,7 @@ PropertyValue TextBase::property_default(Pid id) const {
             }
     }
 
-    return EngravingItem::property_default(id);
+    return EngravingItem::property_default_impl(id);
 }
 
 int TextBase::get_property_flags_idx(Pid id) const {
@@ -1278,7 +1278,7 @@ PointF TextBase::default_pos() const {
     return EngravingItem::default_pos();
 }
 
-Sid TextBase::get_property_style(Pid id) const {
+Sid TextBase::get_property_style_impl(Pid id) const {
     for (const StyledProperty &p : *styled_properties()) {
         if (p.pid == id) {
             return p.sid;

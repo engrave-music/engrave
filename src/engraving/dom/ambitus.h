@@ -45,8 +45,6 @@ public:
     static constexpr Spatium linewidth_default = 0.12_sp;
     static constexpr Spatium lineoffset_default = 0.8_sp; // the distance between notehead and line
 
-    Ambitus *clone() const override { return new Ambitus(*this); }
-
     double mag() const override;
 
     void init_from(Ambitus *a);
@@ -106,9 +104,9 @@ public:
     void remove(EngravingItem *) override;
 
     // properties
-    PropertyValue get_property(Pid) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
 
     static AccidentalType accidental_type(int tpc, Key key);
     static int staff_line(int tpc, int pitch, ClefType clf);
@@ -123,6 +121,7 @@ public:
 private:
 
     friend struct Factory;
+    friend struct CloneDispatch;
     Ambitus(DummyParentOr<Segment> parent);
     Ambitus(const Ambitus &a);
 

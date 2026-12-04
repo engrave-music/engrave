@@ -56,20 +56,20 @@ bool Breath::is_caesura() const {
 
 double Breath::mag() const { return staff() ? staff()->staff_mag(tick()) : 1.0; }
 
-PropertyValue Breath::get_property(Pid property_id) const {
+PropertyValue Breath::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SYMBOL: return PropertyValue::from_value(sym_id_);
         case Pid::PAUSE: return pause_;
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
-bool Breath::set_property(Pid property_id, const PropertyValue &v) {
+bool Breath::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::SYMBOL: set_sym_id(v.value<SymId>()); break;
         case Pid::PAUSE: set_pause(v.to_double()); break;
         default:
-            if (!EngravingItem::set_property(property_id, v)) {
+            if (!EngravingItem::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -79,11 +79,11 @@ bool Breath::set_property(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-PropertyValue Breath::property_default(Pid id) const {
+PropertyValue Breath::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::PAUSE: return 0.0;
         case Pid::PLACEMENT: return track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE;
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }
 } // namespace mu::engraving

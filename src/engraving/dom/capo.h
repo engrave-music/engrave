@@ -34,11 +34,9 @@ private:
 public:
     Capo(DummyParentOr<Segment> parent, TextStyleType text_style_type = TextStyleType::STAFF);
 
-    Capo *clone() const override;
-
-    PropertyValue get_property(Pid id) const override;
-    PropertyValue property_default(Pid id) const override;
-    bool set_property(Pid id, const PropertyValue &val) override;
+    PropertyValue get_property_impl(Pid id) const;
+    PropertyValue property_default_impl(Pid id) const;
+    bool set_property_impl(Pid id, const PropertyValue &val);
 
     const CapoParams &params() const;
     void set_params(const CapoParams &params);

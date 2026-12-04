@@ -49,9 +49,7 @@ public:
 
     Glissando *glissando() const { return to_glissando(spanner()); }
 
-    GlissandoSegment *clone() const override { return new GlissandoSegment(*this); }
-
-    EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate_impl(Pid) const;
 };
 
 //---------------------------------------------------------
@@ -89,15 +87,13 @@ public:
     void set_is_harp_gliss(loia::Optional<bool> v) { is_harp_gliss_ = v; }
 
     // overridden inherited methods
-    Glissando *clone() const override { return new Glissando(*this); }
-
     LineSegment *create_line_segment() override;
 
     // property/style methods
-    Sid get_property_style(Pid id) const override;
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    Sid get_property_style_impl(Pid id) const;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     static bool pitch_steps(const Spanner *spanner, loia::Vec<int> &pitch_offsets);
 

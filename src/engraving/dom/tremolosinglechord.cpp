@@ -191,24 +191,24 @@ Fraction TremoloSingleChord::tremolo_len() const {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue TremoloSingleChord::get_property(Pid property_id) const {
+PropertyValue TremoloSingleChord::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::TREMOLO_TYPE: return int(tremolo_type_);
         case Pid::PLAY: return play_tremolo_;
         default: break;
     }
-    return EngravingItem::get_property(property_id);
+    return EngravingItem::get_property_impl(property_id);
 }
 
 //---------------------------------------------------------
 //   setProperty
 //---------------------------------------------------------
 
-bool TremoloSingleChord::set_property(Pid property_id, const PropertyValue &val) {
+bool TremoloSingleChord::set_property_impl(Pid property_id, const PropertyValue &val) {
     switch (property_id) {
         case Pid::TREMOLO_TYPE: set_tremolo_type(TremoloType(val.to_int())); break;
         case Pid::PLAY: set_play_tremolo(val.to_bool()); break;
-        default: return EngravingItem::set_property(property_id, val);
+        default: return EngravingItem::set_property_impl(property_id, val);
     }
     trigger_layout();
     return true;
@@ -218,10 +218,10 @@ bool TremoloSingleChord::set_property(Pid property_id, const PropertyValue &val)
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue TremoloSingleChord::property_default(Pid property_id) const {
+PropertyValue TremoloSingleChord::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::PLAY: return true;
-        default: return EngravingItem::property_default(property_id);
+        default: return EngravingItem::property_default_impl(property_id);
     }
 }
 

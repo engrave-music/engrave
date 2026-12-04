@@ -44,8 +44,6 @@ public:
 
     TremoloTwoChord &operator=(const TremoloTwoChord &) = delete;
 
-    TremoloTwoChord *clone() const override { return new TremoloTwoChord(*this); }
-
     ~TremoloTwoChord() override;
 
     Chord *chord() const { return to_chord(ownership_parent()); }
@@ -107,9 +105,9 @@ public:
 
     bool custom_style_applicable() const;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid property_id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid property_id) const;
 
     struct LayoutData : BeamBase::LayoutData {
         BeamFragment beam_fragment{};
@@ -133,6 +131,7 @@ public:
 
 private:
     friend struct Factory;
+    friend struct CloneDispatch;
 
     TremoloTwoChord(DummyParentOr<Chord> parent);
     TremoloTwoChord(const TremoloTwoChord &);

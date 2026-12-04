@@ -66,8 +66,6 @@ public:
     BagpipeEmbellishment(DummyParentOr<EngravingItem> parent)
         : EngravingItem(ElementType::BAGPIPE_EMBELLISHMENT, parent), embel_type_(EmbellishmentType(0)) {}
 
-    BagpipeEmbellishment *clone() const override { return new BagpipeEmbellishment(*this); }
-
     EmbellishmentType embel_type() const { return embel_type_; }
 
     void set_embel_type(EmbellishmentType val) { embel_type_ = val; }

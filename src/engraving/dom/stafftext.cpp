@@ -56,10 +56,10 @@ EngravingItem *StaffText::linked_clone() {
     return clone;
 }
 
-PropertyValue StaffText::property_default(Pid id) const {
+PropertyValue StaffText::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::STAFF;
-        default: return StaffTextBase::property_default(id);
+        default: return StaffTextBase::property_default_impl(id);
     }
 }
 

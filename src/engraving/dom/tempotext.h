@@ -50,8 +50,6 @@ private:
 public:
     TempoText(DummyParentOr<Segment> parent);
 
-    TempoText *clone() const override { return new TempoText(*this); }
-
     Segment *segment() const { return to_segment(ownership_parent()); }
 
     Measure *measure() const { return to_measure(ownership_parent()->ownership_parent()); }
@@ -100,9 +98,9 @@ public:
     static int find_tempo_duration(loia::StrView text, int &len, TDuration &dur);
     static loia::String duration2tempo_text_string(const TDuration dur);
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
 
     static constexpr double default_sym_size_ratio = 5.0 / 3.0;
 

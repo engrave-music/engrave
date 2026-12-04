@@ -38,8 +38,6 @@ private:
 public:
     GradualTempoChange(DummyParentOr<EngravingItem> parent);
 
-    GradualTempoChange *clone() const override;
-
     Anchor anchor() const override { return Anchor::SEGMENT; }
 
     LineSegment *create_line_segment() override;
@@ -50,10 +48,10 @@ public:
 
     double tempo_change_factor() const;
 
-    PropertyValue get_property(Pid id) const override;
-    bool set_property(Pid id, const PropertyValue &val) override;
-    PropertyValue property_default(Pid property_id) const override;
-    Sid get_property_style(Pid id) const override;
+    PropertyValue get_property_impl(Pid id) const;
+    bool set_property_impl(Pid id, const PropertyValue &val);
+    PropertyValue property_default_impl(Pid property_id) const;
+    Sid get_property_style_impl(Pid id) const;
 
     bool snap_to_item_after() const { return snap_to_item_after_; }
 
@@ -80,8 +78,6 @@ private:
 
 public:
     GradualTempoChangeSegment(GradualTempoChange *annotation);
-
-    GradualTempoChangeSegment *clone() const override;
 
     GradualTempoChange *tempo_change() const;
 

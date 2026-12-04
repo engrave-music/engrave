@@ -108,10 +108,10 @@ RectF MeasureRepeat::number_rect() const {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue MeasureRepeat::property_default(Pid property_id) const {
+PropertyValue MeasureRepeat::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::MEASURE_REPEAT_NUMBER_OFFSET: return 0.0_sp;
-        default: return Rest::property_default(property_id);
+        default: return Rest::property_default_impl(property_id);
     }
 }
 
@@ -119,11 +119,11 @@ PropertyValue MeasureRepeat::property_default(Pid property_id) const {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue MeasureRepeat::get_property(Pid property_id) const {
+PropertyValue MeasureRepeat::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SUBTYPE: return num_measures();
         case Pid::MEASURE_REPEAT_NUMBER_OFFSET: return number_offset_;
-        default: return Rest::get_property(property_id);
+        default: return Rest::get_property_impl(property_id);
     }
 }
 
@@ -131,14 +131,14 @@ PropertyValue MeasureRepeat::get_property(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool MeasureRepeat::set_property(Pid property_id, const PropertyValue &v) {
+bool MeasureRepeat::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::SUBTYPE: set_num_measures(v.to_int()); break;
         case Pid::MEASURE_REPEAT_NUMBER_OFFSET:
             set_number_offset(v.value<Spatium>());
             trigger_layout();
             break;
-        default: return Rest::set_property(property_id, v);
+        default: return Rest::set_property_impl(property_id, v);
     }
     return true;
 }

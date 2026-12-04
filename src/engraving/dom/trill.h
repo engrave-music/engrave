@@ -44,11 +44,9 @@ public:
 
     Trill *trill() const { return (Trill *) spanner(); }
 
-    TrillSegment *clone() const override { return new TrillSegment(*this); }
-
     void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
 
-    EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate_impl(Pid) const;
 
     void remove(EngravingItem *) override;
 
@@ -77,8 +75,6 @@ private:
 public:
     Trill(DummyParentOr<EngravingItem> parent);
     Trill(const Trill &t);
-
-    Trill *clone() const override { return new Trill(*this); }
 
     EngravingItem *linked_clone() override;
 
@@ -111,9 +107,9 @@ public:
 
     Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     Ornament *ornament() const { return ornament_; }
 

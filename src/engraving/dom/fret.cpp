@@ -741,7 +741,7 @@ void FretDiagram::undo_change_property(Pid id, const PropertyValue &v, PropertyF
     EngravingItem::undo_change_property(id, v, ps);
 }
 
-PropertyValue FretDiagram::get_property(Pid property_id) const {
+PropertyValue FretDiagram::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::MAG: return user_mag();
         case Pid::FRET_STRINGS: return strings();
@@ -751,11 +751,11 @@ PropertyValue FretDiagram::get_property(Pid property_id) const {
         case Pid::ORIENTATION: return orientation_;
         case Pid::FRET_SHOW_FINGERINGS: return show_fingering_;
         case Pid::FRET_FINGERING: return fingering_;
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
-bool FretDiagram::set_property(Pid property_id, const PropertyValue &v) {
+bool FretDiagram::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::MAG: set_user_mag(v.to_double()); break;
         case Pid::FRET_STRINGS: set_strings(v.to_int()); break;
@@ -769,13 +769,13 @@ bool FretDiagram::set_property(Pid property_id, const PropertyValue &v) {
             set_exclude_vertical_align(v.to_bool());
             break;
         }
-        default: return EngravingItem::set_property(property_id, v);
+        default: return EngravingItem::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue FretDiagram::property_default(Pid pid) const {
+PropertyValue FretDiagram::property_default_impl(Pid pid) const {
     // We shouldn't style the fret offset
     if (pid == Pid::FRET_OFFSET) {
         return PropertyValue(0);
@@ -791,7 +791,7 @@ PropertyValue FretDiagram::property_default(Pid pid) const {
             return style().style_v(p.sid);
         }
     }
-    return EngravingItem::property_default(pid);
+    return EngravingItem::property_default_impl(pid);
 }
 
 void FretDiagram::set_track(track_idx_t val) {

@@ -114,7 +114,7 @@ PointF KeySig::staff_offset() const {
     return PointF(0.0, 0.0);
 }
 
-EngravingObject *KeySig::property_delegate(Pid property_id) const {
+EngravingObject *KeySig::property_delegate_impl(Pid property_id) const {
     if (!is_courtesy_value) {
         return nullptr;
     }
@@ -139,7 +139,7 @@ EngravingObject *KeySig::property_delegate(Pid property_id) const {
     return nullptr;
 }
 
-PropertyValue KeySig::get_property(Pid property_id) const {
+PropertyValue KeySig::get_property_impl(Pid property_id) const {
     if (EngravingObject *e = property_delegate(property_id)) {
         return e->get_property(property_id);
     }
@@ -152,11 +152,11 @@ PropertyValue KeySig::get_property(Pid property_id) const {
         case Pid::JIANPU_TONIC_KEY: return jianpu_tonic_key();
         case Pid::JIANPU_TONIC_MODE: return jianpu_tonic_mode();
         case Pid::IS_COURTESY: return is_courtesy_value;
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
-bool KeySig::set_property(Pid property_id, const PropertyValue &v) {
+bool KeySig::set_property_impl(Pid property_id, const PropertyValue &v) {
     if (EngravingObject *e = property_delegate(property_id)) {
         return e->set_property(property_id, v);
     }
@@ -215,7 +215,7 @@ bool KeySig::set_property(Pid property_id, const PropertyValue &v) {
             break;
         case Pid::IS_COURTESY: is_courtesy_value = v.to_bool(); break;
         default:
-            if (!EngravingItem::set_property(property_id, v)) {
+            if (!EngravingItem::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -236,7 +236,7 @@ void KeySig::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags 
     EngravingItem::undo_change_property(id, v, ps);
 }
 
-PropertyValue KeySig::property_default(Pid id) const {
+PropertyValue KeySig::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::KEY: return int(Key::INVALID);
         case Pid::KEY_CONCERT: return int(Key::INVALID);
@@ -246,7 +246,7 @@ PropertyValue KeySig::property_default(Pid id) const {
         case Pid::JIANPU_TONIC_KEY: return Key::C;
         case Pid::JIANPU_TONIC_MODE: return KeyMode::MAJOR;
         case Pid::IS_COURTESY: return false;
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }
 } // namespace mu::engraving

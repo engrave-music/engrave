@@ -33,8 +33,6 @@ public:
     PartialTieSegment(PartialTie *sp);
     PartialTieSegment(const PartialTieSegment &s);
 
-    PartialTieSegment *clone() const override { return new PartialTieSegment(*this); }
-
     PartialTie *partial_tie() const { return (PartialTie *) spanner(); }
 };
 
@@ -50,13 +48,11 @@ public:
 
     Note *parent_note() const { return parent() ? to_note(parent()) : nullptr; }
 
-    PartialTie *clone() const override { return new PartialTie(*this); }
-
     inline bool is_outgoing() const { return partial_spanner_direction_value == PartialSpannerDirection::OUTGOING; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    PropertyValue property_default(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    PropertyValue property_default_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
 
     SlurTieSegment *new_slur_tie_segment() override;
 

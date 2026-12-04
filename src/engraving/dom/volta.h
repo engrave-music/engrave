@@ -45,11 +45,9 @@ private:
 public:
     VoltaSegment(Volta *);
 
-    VoltaSegment *clone() const override { return new VoltaSegment(*this); }
-
     Volta *volta() const { return (Volta *) spanner(); }
 
-    EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate_impl(Pid) const;
 };
 
 //---------------------------------------------------------
@@ -65,8 +63,6 @@ public:
     enum class Type : char { OPEN, CLOSED };
 
     Volta(DummyParentOr<EngravingItem> parent);
-
-    Volta *clone() const override { return new Volta(*this); }
 
     Anchor anchor() const override { return Anchor::MEASURE; }
 
@@ -90,9 +86,9 @@ public:
 
     bool is_first_volta() const { return endings_.size() == 1 && has_ending(1); }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     PointF line_pos(Grip grip, System **system) const override;
 

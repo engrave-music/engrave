@@ -41,8 +41,6 @@ public:
 
     double mag() const override { return layout_parent()->mag(); }
 
-    StemSlash *clone() const override { return new StemSlash(*this); }
-
     Chord *chord() const { return (Chord *) ownership_parent(); }
 
     struct LayoutData : public EngravingItem::LayoutData {

@@ -515,7 +515,7 @@ void Part::set_plain_short_name_all(const loia::String &s) { set_short_name_all(
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Part::get_property(Pid id) const {
+PropertyValue Part::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::VISIBLE: return PropertyValue(show_);
         case Pid::HIDE_WHEN_EMPTY: return PropertyValue(hide_when_empty_);
@@ -530,7 +530,7 @@ PropertyValue Part::get_property(Pid id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool Part::set_property(Pid id, const PropertyValue &property) {
+bool Part::set_property_impl(Pid id, const PropertyValue &property) {
     switch (id) {
         case Pid::VISIBLE:
             if (show() != property.to_bool()) touch_source_subtree(*score());

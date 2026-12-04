@@ -65,8 +65,6 @@ public:
     GuitarBend(const GuitarBend &);
     ~GuitarBend() override;
 
-    GuitarBend *clone() const override { return new GuitarBend(*this); }
-
     LineSegment *create_line_segment() override;
 
     Anchor anchor() const override { return Anchor::NOTE; }
@@ -88,9 +86,9 @@ public:
     static void fix_notes_fretting_for_standard_bend(Note *start_note, Note *end_note);
     static Note *create_end_note(Note *start_note, GuitarBendType bend_type = GuitarBendType::BEND);
 
-    PropertyValue get_property(Pid id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
+    PropertyValue property_default_impl(Pid id) const;
 
     static constexpr int slack_bend_amount = -33;
     // Semantic normalization suppresses the display text/geometry refresh.
@@ -199,12 +197,10 @@ public:
 
     GuitarBend *guitar_bend() const { return to_guitar_bend(spanner()); }
 
-    GuitarBendSegment *clone() const override { return new GuitarBendSegment(*this); }
-
-    PropertyValue get_property(Pid id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
-    PropertyValue property_default(Pid id) const override;
-    EngravingObject *property_delegate(Pid id) const override;
+    PropertyValue get_property_impl(Pid id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
+    PropertyValue property_default_impl(Pid id) const;
+    EngravingObject *property_delegate_impl(Pid id) const;
 
     PointF vertex_point_off() const { return vertex_point_off_; }
 
@@ -261,13 +257,11 @@ public:
     GuitarBendHold(GuitarBend *parent);
     GuitarBendHold(const GuitarBendHold &);
 
-    GuitarBendHold *clone() const override { return new GuitarBendHold(*this); }
-
     Anchor anchor() const override { return Anchor::NOTE; }
 
     LineSegment *create_line_segment() override;
 
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue property_default_impl(Pid id) const;
 
     Note *start_note() const;
     Note *end_note() const;
@@ -288,8 +282,6 @@ public:
     GuitarBendHoldSegment(GuitarBendHold *sp);
 
     GuitarBendHold *guitar_bend_hold() const { return to_guitar_bend_hold(spanner()); }
-
-    GuitarBendHoldSegment *clone() const override { return new GuitarBendHoldSegment(*this); }
 
     GuitarBendSegment *start_bend_seg() const { return start_bend_seg_; }
 
@@ -328,7 +320,5 @@ private:
 
 public:
     GuitarBendText(GuitarBendSegment *parent);
-
-    GuitarBendText *clone() const override { return new GuitarBendText(*this); }
 };
 } // namespace mu::engraving

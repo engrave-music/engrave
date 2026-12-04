@@ -115,25 +115,25 @@ void Ornament::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     }
 }
 
-PropertyValue Ornament::get_property(Pid property_id) const {
+PropertyValue Ornament::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::INTERVAL_ABOVE: return interval_above_value;
         case Pid::INTERVAL_BELOW: return interval_below_value;
         case Pid::ORNAMENT_SHOW_ACCIDENTAL: return show_accidental_value;
         case Pid::ORNAMENT_SHOW_CUE_NOTE: return show_cue_note_;
         case Pid::START_ON_UPPER_NOTE: return start_on_upper_note_value;
-        default: return Articulation::get_property(property_id);
+        default: return Articulation::get_property_impl(property_id);
     }
 }
 
-Sid Ornament::get_property_style(Pid property_id) const {
+Sid Ornament::get_property_style_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::ARTICULATION_ANCHOR: return Sid::ARTICULATION_ANCHOR_DEFAULT;
-        default: return Articulation::get_property_style(property_id);
+        default: return Articulation::get_property_style_impl(property_id);
     }
 }
 
-PropertyValue Ornament::property_default(Pid id) const {
+PropertyValue Ornament::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::INTERVAL_ABOVE:
         case Pid::INTERVAL_BELOW: return ::mu::engraving::default_ornament_interval;
@@ -141,18 +141,18 @@ PropertyValue Ornament::property_default(Pid id) const {
         case Pid::ORNAMENT_SHOW_CUE_NOTE: return AutoOnOff::AUTO;
         case Pid::START_ON_UPPER_NOTE: return false;
         case Pid::ARTICULATION_ANCHOR: return static_cast<int>(ArticulationAnchor::AUTO);
-        default: return Articulation::property_default(id);
+        default: return Articulation::property_default_impl(id);
     }
 }
 
-bool Ornament::set_property(Pid property_id, const PropertyValue &v) {
+bool Ornament::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::INTERVAL_ABOVE: set_interval_above(v.value<OrnamentInterval>()); break;
         case Pid::INTERVAL_BELOW: set_interval_below(v.value<OrnamentInterval>()); break;
         case Pid::ORNAMENT_SHOW_ACCIDENTAL: set_show_accidental(v.value<OrnamentShowAccidental>()); break;
         case Pid::ORNAMENT_SHOW_CUE_NOTE: set_show_cue_note(v.value<AutoOnOff>()); break;
         case Pid::START_ON_UPPER_NOTE: set_start_on_upper_note(v.to_bool()); break;
-        default: return Articulation::set_property(property_id, v);
+        default: return Articulation::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;

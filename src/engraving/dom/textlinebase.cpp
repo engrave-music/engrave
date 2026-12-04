@@ -68,7 +68,7 @@ RectF TextLineBaseSegment::bounding_box_of_line(const PointF &p1, const PointF &
     return RectF(p1 - b, p1 + b).normalized().united(RectF(p2 - b, p2 + b).normalized());
 }
 
-bool TextLineBaseSegment::set_property(Pid id, const PropertyValue &v) {
+bool TextLineBaseSegment::set_property_impl(Pid id, const PropertyValue &v) {
     if (id == Pid::COLOR) {
         Color color = v.value<Color>();
 
@@ -81,7 +81,7 @@ bool TextLineBaseSegment::set_property(Pid id, const PropertyValue &v) {
         }
     }
 
-    return LineSegment::set_property(id, v);
+    return LineSegment::set_property_impl(id, v);
 }
 
 //---------------------------------------------------------
@@ -168,7 +168,7 @@ void TextLineBase::reset() {
 //   propertyDelegate
 //---------------------------------------------------------
 
-EngravingObject *TextLineBaseSegment::property_delegate(Pid pid) const {
+EngravingObject *TextLineBaseSegment::property_delegate_impl(Pid pid) const {
     if (pid == Pid::TEXT_STYLE) {
         return spanner();
     }
@@ -178,7 +178,7 @@ EngravingObject *TextLineBaseSegment::property_delegate(Pid pid) const {
             return spanner();
         }
     }
-    return LineSegment::property_delegate(pid);
+    return LineSegment::property_delegate_impl(pid);
 }
 
 //---------------------------------------------------------
@@ -201,7 +201,7 @@ void TextLineBase::spatium_changed(double /*ov*/, double /*nv*/) {}
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue TextLineBase::get_property(Pid id) const {
+PropertyValue TextLineBase::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::BEGIN_TEXT: return begin_text();
         case Pid::ALIGN: // Redirect to begin text...
@@ -255,7 +255,7 @@ PropertyValue TextLineBase::get_property(Pid id) const {
         case Pid::END_TEXT_OFFSET: return end_text_offset_value;
         case Pid::LINE_VISIBLE: return line_visible();
         case Pid::TEXT_SIZE_SPATIUM_DEPENDENT: return text_size_spatium_dependent();
-        default: return SLine::get_property(id);
+        default: return SLine::get_property_impl(id);
     }
 }
 
@@ -263,7 +263,7 @@ PropertyValue TextLineBase::get_property(Pid id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool TextLineBase::set_property(Pid id, const PropertyValue &v) {
+bool TextLineBase::set_property_impl(Pid id, const PropertyValue &v) {
     switch (id) {
         case Pid::BEGIN_TEXT_PLACE: begin_text_place_value = v.value<TextPlace>(); break;
         case Pid::BEGIN_TEXT_ALIGN: begin_text_align_value = v.value<Align>(); break;
@@ -376,13 +376,13 @@ bool TextLineBase::set_property(Pid id, const PropertyValue &v) {
             break;
         }
 
-        default: return SLine::set_property(id, v);
+        default: return SLine::set_property_impl(id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue TextLineBase::property_default(Pid property_id) const {
+PropertyValue TextLineBase::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::GAP_BETWEEN_TEXT_AND_LINE: return 0.5_sp;
 
@@ -395,7 +395,7 @@ PropertyValue TextLineBase::property_default(Pid property_id) const {
         case Pid::MUSICAL_SYMBOLS_SCALE: return property_default(Pid::BEGIN_TEXT_MUSICAL_SYMBOLS_SCALE);
         case Pid::MUSIC_SYMBOL_SIZE: return property_default(Pid::BEGIN_TEXT_MUSIC_SYMBOLS_SIZE);
 
-        default: return SLine::property_default(property_id);
+        default: return SLine::property_default_impl(property_id);
     }
 }
 

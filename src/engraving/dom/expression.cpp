@@ -41,10 +41,10 @@ Expression::Expression(DummyParentOr<Segment> parent)
 
 Expression::Expression(const Expression &expression) : TextBase(expression) { snap_to_dynamics_value = expression.snap_to_dynamics_value; }
 
-PropertyValue Expression::property_default(Pid id) const {
+PropertyValue Expression::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::EXPRESSION;
-        default: return TextBase::property_default(id);
+        default: return TextBase::property_default_impl(id);
     }
 }
 
@@ -59,14 +59,14 @@ double Expression::compute_dynamic_expression_distance(const Dynamic *snapped_dy
     return distance;
 }
 
-PropertyValue Expression::get_property(Pid property_id) const {
+PropertyValue Expression::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SNAP_TO_DYNAMICS: return snap_to_dynamics_value;
-        default: return TextBase::get_property(property_id);
+        default: return TextBase::get_property_impl(property_id);
     }
 }
 
-bool Expression::set_property(Pid property_id, const PropertyValue &v) {
+bool Expression::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::SNAP_TO_DYNAMICS:
             if (snap_to_dynamics_value == false && v.to_bool() == true) {
@@ -75,7 +75,7 @@ bool Expression::set_property(Pid property_id, const PropertyValue &v) {
             set_snap_to_dynamics(v.to_bool());
             break;
         default:
-            if (!TextBase::set_property(property_id, v)) {
+            if (!TextBase::set_property_impl(property_id, v)) {
                 return false;
             }
             break;

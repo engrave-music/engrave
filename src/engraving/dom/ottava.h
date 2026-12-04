@@ -58,11 +58,9 @@ private:
 public:
     OttavaSegment(Ottava *sp);
 
-    OttavaSegment *clone() const override { return new OttavaSegment(*this); }
-
     Ottava *ottava() const { return (Ottava *) spanner(); }
 
-    EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate_impl(Pid) const;
 
     bool can_be_excluded_from_other_parts() const override { return true; }
 };
@@ -76,8 +74,6 @@ private:
 public:
     Ottava(DummyParentOr<EngravingItem> parent);
     Ottava(const Ottava &);
-
-    Ottava *clone() const override { return new Ottava(*this); }
 
     Anchor anchor() const override { return Anchor::SEGMENT; }
 
@@ -94,9 +90,9 @@ public:
     LineSegment *create_line_segment() override;
     int pitch_shift() const;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     static const char *ottava_type_name(OttavaType type);
 
@@ -108,9 +104,10 @@ protected:
 private:
 
     friend struct OttavaSegment;
+    friend struct PropertyDispatch;
 
     void update_styled_properties();
-    Sid get_property_style(Pid) const override;
+    Sid get_property_style_impl(Pid) const;
     void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
 
     OttavaType ottava_type_ = OttavaType::OTTAVA_8VA;

@@ -474,11 +474,20 @@ struct EngravingObject {
     bool on_same_score(const EngravingObject *other) const;
     const MStyle &style() const;
 
-    virtual EngravingObject *property_delegate(Pid) const { return nullptr; }
+    EngravingObject *property_delegate(Pid id) const;
+    PropertyValue get_property(Pid id) const;
+    bool set_property(Pid id, const PropertyValue &v);
+    PropertyValue property_default(Pid id) const;
 
-    virtual PropertyValue get_property(Pid) const = 0;
-    virtual bool set_property(Pid, const PropertyValue &) = 0;
-    virtual PropertyValue property_default(Pid) const;
+    EngravingObject *property_delegate_impl(Pid) const { return nullptr; }
+
+    PropertyValue get_property_impl(Pid) const { return PropertyValue(); }
+
+    bool set_property_impl(Pid, const PropertyValue &) { return false; }
+
+    PropertyValue property_default_impl(Pid) const;
+    Sid get_property_style_impl(Pid) const;
+
     virtual void reset_property(Pid id);
 
     virtual bool size_is_spatium_dependent() const { return true; }
@@ -501,7 +510,7 @@ struct EngravingObject {
 
     virtual void set_property_flags(Pid, PropertyFlags);
 
-    virtual Sid get_property_style(Pid) const;
+    Sid get_property_style(Pid id) const;
 
     virtual void style_changed();
 

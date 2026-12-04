@@ -116,8 +116,6 @@ public:
 
     void set_ownership_parent(DummyParentOr<Measure> parent);
 
-    Segment *clone() const override { return new Segment(*this); }
-
     void set_score(Score *) override;
 
     inline bool is_active() const { return !is_time_tick_type() && enabled() && visible(); }
@@ -340,9 +338,9 @@ public:
 
     void set_extra_leading_space(Spatium v) { extra_leading_space_ = v; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     bool operator<(const Segment &) const;
     bool operator>(const Segment &) const;
@@ -480,6 +478,7 @@ private:
 
     void add_articulations_to_shape(const Chord *chord, Shape &shape);
 
+    friend struct CloneDispatch;
     friend struct Factory;
     Segment(DummyParentOr<Measure> m);
     Segment(DummyParentOr<Measure>, SegmentType, const Fraction &);

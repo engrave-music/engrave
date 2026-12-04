@@ -224,28 +224,28 @@ void HarpPedalDiagram::update_diagram_text() { undo_change_property(Pid::TEXT, c
 
 bool HarpPedalDiagram::is_tpc_playable(int tpc) { return playable_tpcs_.find(tpc) != playable_tpcs_.cend(); }
 
-PropertyValue HarpPedalDiagram::get_property(Pid property_id) const {
+PropertyValue HarpPedalDiagram::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::HARP_IS_DIAGRAM: return is_diagram_;
-        default: return TextBase::get_property(property_id);
+        default: return TextBase::get_property_impl(property_id);
     }
 }
 
-bool HarpPedalDiagram::set_property(Pid property_id, const PropertyValue &v) {
+bool HarpPedalDiagram::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::HARP_IS_DIAGRAM: set_is_diagram(v.to_bool()); break;
         default:
-            if (!TextBase::set_property(property_id, v)) {
+            if (!TextBase::set_property_impl(property_id, v)) {
                 return false;
             }
     }
     return true;
 }
 
-PropertyValue HarpPedalDiagram::property_default(Pid id) const {
+PropertyValue HarpPedalDiagram::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::HARP_PEDAL_DIAGRAM;
         case Pid::HARP_IS_DIAGRAM: return true;
-        default: return TextBase::property_default(id);
+        default: return TextBase::property_default_impl(id);
     }
 }

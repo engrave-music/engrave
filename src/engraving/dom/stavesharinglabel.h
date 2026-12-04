@@ -30,7 +30,5 @@ private:
 
 public:
     StaveSharingLabel(DummyParentOr<Segment> parent, TextStyleType tid = TextStyleType::STAVE_SHARING);
-
-    StaveSharingLabel *clone() const override { return new StaveSharingLabel(*this); }
 };
 } // namespace mu::engraving

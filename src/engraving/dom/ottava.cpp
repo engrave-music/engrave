@@ -70,11 +70,11 @@ OttavaSegment::OttavaSegment(Ottava *sp) : TextLineBaseSegment(ElementType::OTTA
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
 }
 
-EngravingObject *OttavaSegment::property_delegate(Pid pid) const {
+EngravingObject *OttavaSegment::property_delegate_impl(Pid pid) const {
     if (pid == Pid::OTTAVA_TYPE || pid == Pid::NUMBERS_ONLY) {
         return spanner();
     }
-    return TextLineBaseSegment::property_delegate(pid);
+    return TextLineBaseSegment::property_delegate_impl(pid);
 }
 
 void Ottava::set_ottava_type(OttavaType val) {
@@ -106,7 +106,7 @@ void Ottava::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags 
     }
 }
 
-Sid Ottava::get_property_style(Pid pid) const {
+Sid Ottava::get_property_style_impl(Pid pid) const {
     static_assert(int(OttavaType::OTTAVA_22MB) - int(OttavaType::OTTAVA_8VA) == 5);
 
     static constexpr loia::Array<Sid, 36> ss = {
@@ -139,7 +139,7 @@ Sid Ottava::get_property_style(Pid pid) const {
         case Pid::BEGIN_TEXT_ALIGN:
         case Pid::CONTINUE_TEXT_ALIGN:
         case Pid::END_TEXT_ALIGN: return place_above() ? Sid::OTTAVA_TEXT_ALIGN_ABOVE : Sid::OTTAVA_TEXT_ALIGN_BELOW;
-        default: return TextLineBase::get_property_style(pid);
+        default: return TextLineBase::get_property_style_impl(pid);
     }
 }
 
@@ -172,7 +172,7 @@ LineSegment *Ottava::create_line_segment() {
     return os;
 }
 
-PropertyValue Ottava::get_property(Pid property_id) const {
+PropertyValue Ottava::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::OTTAVA_TYPE: return int(ottava_type());
 
@@ -183,10 +183,10 @@ PropertyValue Ottava::get_property(Pid property_id) const {
 
         default: break;
     }
-    return TextLineBase::get_property(property_id);
+    return TextLineBase::get_property_impl(property_id);
 }
 
-bool Ottava::set_property(Pid property_id, const PropertyValue &val) {
+bool Ottava::set_property_impl(Pid property_id, const PropertyValue &val) {
     switch (property_id) {
         case Pid::PLAY:
             set_play_spanner(val.to_bool());
@@ -208,7 +208,7 @@ bool Ottava::set_property(Pid property_id, const PropertyValue &val) {
             break;
 
         default:
-            if (!TextLineBase::set_property(property_id, val)) {
+            if (!TextLineBase::set_property_impl(property_id, val)) {
                 return false;
             }
             break;
@@ -217,7 +217,7 @@ bool Ottava::set_property(Pid property_id, const PropertyValue &val) {
     return true;
 }
 
-PropertyValue Ottava::property_default(Pid pid) const {
+PropertyValue Ottava::property_default_impl(Pid pid) const {
     switch (pid) {
         case Pid::OTTAVA_TYPE: return PropertyValue();
         case Pid::END_HOOK_TYPE: return HookType::HOOK_90;
@@ -234,7 +234,7 @@ PropertyValue Ottava::property_default(Pid pid) const {
         case Pid::PLACEMENT: return style_value(Pid::PLACEMENT, get_property_style(Pid::PLACEMENT));
         case Pid::TEXT_STYLE: return TextStyleType::OTTAVA;
 
-        default: return TextLineBase::property_default(pid);
+        default: return TextLineBase::property_default_impl(pid);
     }
 }
 

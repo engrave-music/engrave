@@ -36,9 +36,7 @@ public:
 
     NoteLine *note_line() const { return to_note_line(spanner()); }
 
-    NoteLineSegment *clone() const override { return new NoteLineSegment(*this); }
-
-    EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate_impl(Pid) const;
 };
 
 struct NoteLine final : TextLineBase {
@@ -51,15 +49,13 @@ public:
 
     ~NoteLine() {}
 
-    NoteLine *clone() const override { return new NoteLine(*this); }
-
     Anchor anchor() const override { return Anchor::NOTE; }
 
     LineSegment *create_line_segment() override;
 
-    PropertyValue property_default(Pid) const override;
-    PropertyValue get_property(Pid) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
+    PropertyValue property_default_impl(Pid) const;
+    PropertyValue get_property_impl(Pid) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
 
     NoteLineEndPlacement line_end_placement() { return line_end_placement_; }
 

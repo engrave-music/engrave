@@ -85,8 +85,6 @@ private:
 
 public:
 
-    Clef *clone() const override { return new Clef(*this); }
-
     double mag() const override;
 
     Segment *segment() const { return (Segment *) ownership_parent(); }
@@ -128,9 +126,9 @@ public:
 
     void spatium_changed(double old_value, double new_value) override;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
 
     void clear();
 

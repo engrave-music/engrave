@@ -61,12 +61,12 @@ NoteLineSegment::NoteLineSegment(NoteLine *sp) : TextLineBaseSegment(ElementType
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
 }
 
-EngravingObject *NoteLineSegment::property_delegate(Pid pid) const {
+EngravingObject *NoteLineSegment::property_delegate_impl(Pid pid) const {
     if (pid == Pid::NOTELINE_PLACEMENT) {
         return note_line();
     }
 
-    return TextLineBaseSegment::property_delegate(pid);
+    return TextLineBaseSegment::property_delegate_impl(pid);
 }
 
 NoteLine::NoteLine(EngravingObject *parent) : TextLineBase(ElementType::NOTELINE, parent, ElementFlag::NOTHING) {
@@ -104,7 +104,7 @@ LineSegment *NoteLine::create_line_segment() {
     return seg;
 }
 
-PropertyValue NoteLine::property_default(Pid property_id) const {
+PropertyValue NoteLine::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::BEGIN_TEXT:
         case Pid::CONTINUE_TEXT:
@@ -126,24 +126,24 @@ PropertyValue NoteLine::property_default(Pid property_id) const {
         case Pid::GAP_BETWEEN_TEXT_AND_LINE: return 0.5_sp;
         case Pid::SYSTEM_FLAG: return false;
         case Pid::TEXT_STYLE: return TextStyleType::NOTELINE;
-        default: return TextLineBase::property_default(property_id);
+        default: return TextLineBase::property_default_impl(property_id);
     }
 }
 
-PropertyValue NoteLine::get_property(Pid property_id) const {
+PropertyValue NoteLine::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::PLAY: return PropertyValue();
         case Pid::PLACEMENT: return PlacementV::ABOVE;
         case Pid::NOTELINE_PLACEMENT: return line_end_placement_;
-        default: return TextLineBase::get_property(property_id);
+        default: return TextLineBase::get_property_impl(property_id);
     }
 }
 
-bool NoteLine::set_property(Pid property_id, const PropertyValue &val) {
+bool NoteLine::set_property_impl(Pid property_id, const PropertyValue &val) {
     switch (property_id) {
         case Pid::PLAY: break;
         case Pid::NOTELINE_PLACEMENT: set_line_end_placement(val.value<NoteLineEndPlacement>()); break;
-        default: return TextLineBase::set_property(property_id, val);
+        default: return TextLineBase::set_property_impl(property_id, val);
     }
 
     return true;

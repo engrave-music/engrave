@@ -61,14 +61,14 @@ TremoloBar::TremoloBar(DummyParentOr<EngravingItem> parent) : EngravingItem(Elem
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue TremoloBar::get_property(Pid property_id) const {
+PropertyValue TremoloBar::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::LINE_WIDTH: return line_width();
         case Pid::MAG: return user_mag();
         case Pid::PLAY: return play();
         case Pid::TREMOLOBAR_TYPE: return static_cast<int>(parse_tremolo_bar_type_from_curve(points_));
         case Pid::TREMOLOBAR_CURVE: return points_;
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
@@ -76,14 +76,14 @@ PropertyValue TremoloBar::get_property(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool TremoloBar::set_property(Pid property_id, const PropertyValue &v) {
+bool TremoloBar::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::LINE_WIDTH: set_line_width(v.value<Spatium>()); break;
         case Pid::MAG: set_user_mag(v.to_double()); break;
         case Pid::PLAY: set_play(v.to_bool()); break;
         case Pid::TREMOLOBAR_TYPE: update_points_by_tremolo_bar_type(static_cast<TremoloBarType>(v.to_int())); break;
         case Pid::TREMOLOBAR_CURVE: set_points(v.value<PitchValues>()); break;
-        default: return EngravingItem::set_property(property_id, v);
+        default: return EngravingItem::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
@@ -93,7 +93,7 @@ bool TremoloBar::set_property(Pid property_id, const PropertyValue &v) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue TremoloBar::property_default(Pid pid) const {
+PropertyValue TremoloBar::property_default_impl(Pid pid) const {
     switch (pid) {
         case Pid::MAG: return 1.0;
         case Pid::PLAY: return true;
@@ -108,7 +108,7 @@ PropertyValue TremoloBar::property_default(Pid pid) const {
                     return style().style_v(p.sid);
                 }
             }
-            return EngravingItem::property_default(pid);
+            return EngravingItem::property_default_impl(pid);
     }
 }
 

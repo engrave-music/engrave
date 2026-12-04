@@ -53,8 +53,6 @@ public:
     Image(const Image &);
     ~Image();
 
-    Image *clone() const override { return new Image(*this); }
-
     bool load_from_store(loia::StrView store_path);
     bool load_from_file(loia::StrView path);
     bool load_from_data(loia::StrView suffix, loia::Span<const loia::u8>);
@@ -93,9 +91,9 @@ public:
 
     void set_store_path(loia::StrView p) { store_path_ = p; }
 
-    PropertyValue get_property(Pid) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
 
     SizeF image_size() const;
 

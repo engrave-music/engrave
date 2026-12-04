@@ -39,11 +39,9 @@ public:
 
     RehearsalMark(DummyParentOr<Segment> parent);
 
-    RehearsalMark *clone() const override { return new RehearsalMark(*this); }
-
     Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue property_default_impl(Pid id) const;
 
     void set_type(Type type);
 

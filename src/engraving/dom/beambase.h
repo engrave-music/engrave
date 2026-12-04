@@ -74,9 +74,9 @@ public:
     virtual int max_cr_move() const = 0;
     virtual int min_cr_move() const = 0;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid property_id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid property_id) const;
 
     int cross_staff_idx() const;
     int default_cross_staff_idx() const;

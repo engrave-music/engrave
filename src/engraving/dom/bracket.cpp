@@ -106,8 +106,8 @@ void Bracket::set_staff_span(size_t a, size_t b) {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Bracket::get_property(Pid id) const {
-    PropertyValue v = EngravingItem::get_property(id);
+PropertyValue Bracket::get_property_impl(Pid id) const {
+    PropertyValue v = EngravingItem::get_property_impl(id);
     if (!v.is_valid()) {
         v = bi_->get_property(id);
     }
@@ -118,17 +118,17 @@ PropertyValue Bracket::get_property(Pid id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool Bracket::set_property(Pid id, const PropertyValue &v) { return bi_->set_property(id, v); }
+bool Bracket::set_property_impl(Pid id, const PropertyValue &v) { return bi_->set_property(id, v); }
 
 //---------------------------------------------------------
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Bracket::property_default(Pid id) const {
+PropertyValue Bracket::property_default_impl(Pid id) const {
     if (id == Pid::BRACKET_COLUMN) {
         return size_t(0);
     }
-    PropertyValue v = EngravingItem::property_default(id);
+    PropertyValue v = EngravingItem::property_default_impl(id);
     if (!v.is_valid()) {
         v = bi_->property_default(id);
     }

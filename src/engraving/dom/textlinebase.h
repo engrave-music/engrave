@@ -50,9 +50,9 @@ public:
 
     void spatium_changed(double /*oldValue*/, double /*newValue*/) override;
 
-    EngravingObject *property_delegate(Pid) const override;
+    EngravingObject *property_delegate_impl(Pid) const;
 
-    bool set_property(Pid id, const PropertyValue &v) override;
+    bool set_property_impl(Pid id, const PropertyValue &v);
 
     bool two_lines() const { return two_lines_; }
 
@@ -143,9 +143,9 @@ public:
 
     void spatium_changed(double /*oldValue*/, double /*newValue*/) override;
 
-    PropertyValue get_property(Pid id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
     PropertyFlags property_flags(Pid) const override;
     void set_property_flags(Pid, PropertyFlags) override;
 

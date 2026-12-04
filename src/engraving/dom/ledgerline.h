@@ -46,8 +46,6 @@ public:
     ~LedgerLine();
     LedgerLine &operator=(const LedgerLine &) = delete;
 
-    LedgerLine *clone() const override { return new LedgerLine(*this); }
-
     Chord *chord() const { return to_chord(ownership_parent()); }
 
     double len() const { return len_; }

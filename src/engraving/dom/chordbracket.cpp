@@ -15,27 +15,27 @@ ChordBracket::ChordBracket(DummyParentOr<Chord> parent) : Arpeggio(parent, Eleme
 ChordBracket::ChordBracket(const ChordBracket &cb)
     : Arpeggio(ElementType::CHORD_BRACKET, cb), hook_length_(cb.hook_length_), hook_pos_(cb.hook_pos_), right_side_(cb.right_side_) {}
 
-PropertyValue ChordBracket::get_property(Pid property_id) const {
+PropertyValue ChordBracket::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::BRACKET_HOOK_LEN: return hook_length_;
         case Pid::BRACKET_HOOK_POS: return hook_pos_;
         case Pid::BRACKET_RIGHT_SIDE: return right_side_;
         default: break;
     }
-    return Arpeggio::get_property(property_id);
+    return Arpeggio::get_property_impl(property_id);
 }
 
 //---------------------------------------------------------
 //   setProperty
 //---------------------------------------------------------
 
-bool ChordBracket::set_property(Pid property_id, const PropertyValue &val) {
+bool ChordBracket::set_property_impl(Pid property_id, const PropertyValue &val) {
     switch (property_id) {
         case Pid::BRACKET_HOOK_LEN: hook_length_ = val.value<Spatium>(); break;
         case Pid::BRACKET_HOOK_POS: hook_pos_ = val.value<DirectionV>(); break;
         case Pid::BRACKET_RIGHT_SIDE: right_side_ = val.to_bool(); break;
         default:
-            if (!Arpeggio::set_property(property_id, val)) {
+            if (!Arpeggio::set_property_impl(property_id, val)) {
                 return false;
             }
             break;
@@ -48,14 +48,14 @@ bool ChordBracket::set_property(Pid property_id, const PropertyValue &val) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue ChordBracket::property_default(Pid property_id) const {
+PropertyValue ChordBracket::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::BRACKET_HOOK_LEN: return style().style_s(Sid::CHORD_BRACKET_HOOK_LEN);
         case Pid::BRACKET_HOOK_POS: return DirectionV::AUTO; // Both
         case Pid::BRACKET_RIGHT_SIDE: return false;
         default: break;
     }
-    return Arpeggio::property_default(property_id);
+    return Arpeggio::property_default_impl(property_id);
 }
 
 void ChordBracket::reset() {

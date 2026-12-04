@@ -81,10 +81,10 @@ public:
 
     SlurTie *slur_tie() const { return (SlurTie *) spanner(); }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
-    EngravingObject *property_delegate(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
+    EngravingObject *property_delegate_impl(Pid) const;
     void reset() override;
     void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     void move(const PointF &s) override;
@@ -159,9 +159,9 @@ public:
 
     virtual SlurTieSegment *new_slur_tie_segment() = 0;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
 
     void fixup_segments(unsigned nsegs);
 

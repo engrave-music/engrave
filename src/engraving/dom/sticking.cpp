@@ -49,10 +49,10 @@ Sticking::Sticking(DummyParentOr<Segment> parent)
 //   propertyDefault
 //---------------------------------------------------------
 
-engraving::PropertyValue Sticking::property_default(Pid id) const {
+engraving::PropertyValue Sticking::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::STICKING;
-        default: return TextBase::property_default(id);
+        default: return TextBase::property_default_impl(id);
     }
 }
 } // namespace mu::engraving

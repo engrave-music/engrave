@@ -41,8 +41,6 @@ public:
     InstrumentChange(const InstrumentChange &);
     ~InstrumentChange();
 
-    InstrumentChange *clone() const override { return new InstrumentChange(*this); }
-
     Instrument *instrument() const { return instrument_; }
 
     void set_instrument(Instrument *i) { instrument_ = i; }
@@ -60,7 +58,7 @@ public:
 
     Segment *segment() const { return to_segment(ownership_parent()); }
 
-    PropertyValue property_default(Pid) const override;
+    PropertyValue property_default_impl(Pid) const;
 
     bool place_multiple() const override { return false; }
 

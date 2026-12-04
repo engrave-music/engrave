@@ -169,8 +169,8 @@ public:
 
     bool is_visible() const;
 
-    PropertyValue get_property(Pid) const override;
-    bool set_property(Pid, const PropertyValue &) override;
+    PropertyValue get_property_impl(Pid) const;
+    bool set_property_impl(Pid, const PropertyValue &);
 
     int lyric_count() const;
     int harmony_count() const;

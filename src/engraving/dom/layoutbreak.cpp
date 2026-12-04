@@ -92,7 +92,7 @@ void LayoutBreak::set_layout_break_type(LayoutBreakType val) {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue LayoutBreak::get_property(Pid property_id) const {
+PropertyValue LayoutBreak::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::LAYOUT_BREAK: return layout_break_type_;
         case Pid::PAUSE: return pause_;
@@ -100,7 +100,7 @@ PropertyValue LayoutBreak::get_property(Pid property_id) const {
         case Pid::START_WITH_MEASURE_ONE: return start_with_measure_one_;
         case Pid::FIRST_SYSTEM_INDENTATION: return first_system_indentation_;
         case Pid::SHOW_COURTESY: return show_courtesy_;
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
@@ -108,7 +108,7 @@ PropertyValue LayoutBreak::get_property(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool LayoutBreak::set_property(Pid property_id, const PropertyValue &v) {
+bool LayoutBreak::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::LAYOUT_BREAK: set_layout_break_type(v.value<LayoutBreakType>()); break;
         case Pid::PAUSE: set_pause(v.to_double()); break;
@@ -117,7 +117,7 @@ bool LayoutBreak::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::FIRST_SYSTEM_INDENTATION: set_first_system_indentation(v.to_bool()); break;
         case Pid::SHOW_COURTESY: set_show_courtesy(v.to_bool()); break;
         default:
-            if (!EngravingItem::set_property(property_id, v)) {
+            if (!EngravingItem::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -140,7 +140,7 @@ bool LayoutBreak::set_property(Pid property_id, const PropertyValue &v) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue LayoutBreak::property_default(Pid id) const {
+PropertyValue LayoutBreak::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::LAYOUT_BREAK: return PropertyValue(); // LAYOUT_BREAK_LINE;
         case Pid::PAUSE: return style().style_d(Sid::SECTION_PAUSE);
@@ -148,7 +148,7 @@ PropertyValue LayoutBreak::property_default(Pid id) const {
         case Pid::START_WITH_MEASURE_ONE: return true;
         case Pid::FIRST_SYSTEM_INDENTATION: return true;
         case Pid::SHOW_COURTESY: return false;
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }
 } // namespace mu::engraving

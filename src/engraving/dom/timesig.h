@@ -56,8 +56,6 @@ public:
     loia::String ssig() const;
     void set_s_sig(const loia::String &);
 
-    TimeSig *clone() const override { return new TimeSig(*this); }
-
     TimeSigType time_sig_type() const { return time_sig_type_; }
 
     bool operator==(const TimeSig &) const;
@@ -104,9 +102,9 @@ public:
 
     void set_from(const TimeSig *);
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
 
     const Groups &groups() const { return groups_; }
 
@@ -118,7 +116,7 @@ public:
 
     void init_element_style(const ElementStyle *) override;
     void style_changed() override;
-    Sid get_property_style(Pid id) const override;
+    Sid get_property_style_impl(Pid id) const;
 
     bool show_on_this_staff() const;
     bool is_above_staves() const;

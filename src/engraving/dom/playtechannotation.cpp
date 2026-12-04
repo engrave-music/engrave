@@ -44,27 +44,25 @@ void PlayTechAnnotation::set_technique_type(const PlayingTechniqueType technique
     reset_property(Pid::TEXT_STYLE);
 }
 
-PlayTechAnnotation *PlayTechAnnotation::clone() const { return new PlayTechAnnotation(*this); }
-
 bool PlayTechAnnotation::is_handbells_symbol() const {
     return static_cast<int>(technique_type_) >= static_cast<int>(PlayingTechniqueType::HANDBELLS_SWING) &&
            static_cast<int>(technique_type_) <= static_cast<int>(PlayingTechniqueType::HANDBELLS_R);
 }
 
-PropertyValue PlayTechAnnotation::get_property(Pid id) const {
+PropertyValue PlayTechAnnotation::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::PLAY_TECH_TYPE: return technique_type_;
         case Pid::PLAY: return play_play_tech_annotation_;
-        default: return StaffTextBase::get_property(id);
+        default: return StaffTextBase::get_property_impl(id);
     }
 }
 
-bool PlayTechAnnotation::set_property(Pid property_id, const PropertyValue &val) {
+bool PlayTechAnnotation::set_property_impl(Pid property_id, const PropertyValue &val) {
     switch (property_id) {
         case Pid::PLAY_TECH_TYPE: set_technique_type(PlayingTechniqueType(val.to_int())); break;
         case Pid::PLAY: set_play_play_tech_annotation(val.to_bool()); break;
         default:
-            if (!StaffTextBase::set_property(property_id, val)) {
+            if (!StaffTextBase::set_property_impl(property_id, val)) {
                 return false;
             }
             break;
@@ -74,11 +72,11 @@ bool PlayTechAnnotation::set_property(Pid property_id, const PropertyValue &val)
     return true;
 }
 
-PropertyValue PlayTechAnnotation::property_default(Pid id) const {
+PropertyValue PlayTechAnnotation::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::TEXT_STYLE: return is_handbells_symbol() ? TextStyleType::ARTICULATION : TextStyleType::STAFF;
         case Pid::PLAY_TECH_TYPE: return PlayingTechniqueType::NATURAL;
         case Pid::PLAY: return true;
-        default: return StaffTextBase::property_default(id);
+        default: return StaffTextBase::property_default_impl(id);
     }
 }

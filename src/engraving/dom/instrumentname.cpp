@@ -92,13 +92,13 @@ void InstrumentName::set_instrument_name_type(InstrumentNameType st) {
     }
 }
 
-bool InstrumentName::set_property(Pid id, const PropertyValue &v) {
+bool InstrumentName::set_property_impl(Pid id, const PropertyValue &v) {
     bool rv = true;
     switch (id) {
         case Pid::VISIBLE:
             // not supported
             break;
-        default: rv = TextBase::set_property(id, v); break;
+        default: rv = TextBase::set_property_impl(id, v); break;
     }
     return rv;
 }

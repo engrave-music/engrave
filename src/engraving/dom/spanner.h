@@ -111,16 +111,16 @@ public:
 
     void spatium_changed(double ov, double nv) override;
 
-    PropertyValue get_property(Pid id) const override;
-    bool set_property(Pid id, const PropertyValue &v) override;
-    PropertyValue property_default(Pid id) const override;
-    EngravingObject *property_delegate(Pid) const override;
+    PropertyValue get_property_impl(Pid id) const;
+    bool set_property_impl(Pid id, const PropertyValue &v);
+    PropertyValue property_default_impl(Pid id) const;
+    EngravingObject *property_delegate_impl(Pid) const;
     void undo_change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     using EngravingObject::undo_change_property;
 
     PointF default_pos() const override;
 
-    Sid get_property_style(Pid id) const override;
+    Sid get_property_style_impl(Pid id) const;
     void reset_property(Pid id) override;
     void style_changed() override;
     void reset() override;
@@ -235,9 +235,9 @@ public:
     virtual void remove_unmanaged();
     void insert_time_unmanaged(const Fraction &tick, const Fraction &len);
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
-    PropertyValue property_default(Pid property_id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
+    PropertyValue property_default_impl(Pid property_id) const;
 
     virtual void compute_start_element();
     void compute_end_element();

@@ -43,8 +43,6 @@ public:
     Arpeggio(const Arpeggio &a);
     ~Arpeggio() override;
 
-    Arpeggio *clone() const override { return new Arpeggio(*this); }
-
     ArpeggioType arpeggio_type() const { return arpeggio_type_; }
 
     void set_arpeggio_type(ArpeggioType v) { arpeggio_type_ = v; }
@@ -85,9 +83,9 @@ public:
 
     void set_stretch(double val) { stretch_ = val; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid property_id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid property_id) const;
 
     struct LayoutData : public EngravingItem::LayoutData {
         // cache

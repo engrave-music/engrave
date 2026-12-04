@@ -53,15 +53,13 @@ public:
     HarpPedalDiagram(DummyParentOr<Segment> parent);
     HarpPedalDiagram(const HarpPedalDiagram &h);
 
-    HarpPedalDiagram *clone() const override { return new HarpPedalDiagram(*this); }
-
     Segment *segment() const { return (Segment *) ownership_parent(); }
 
     Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
+    PropertyValue property_default_impl(Pid id) const;
 
     void set_is_diagram(bool diagram);
 

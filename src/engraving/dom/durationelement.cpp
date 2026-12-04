@@ -132,10 +132,10 @@ void DurationElement::set_tuplet(Tuplet *t) {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue DurationElement::get_property(Pid property_id) const {
+PropertyValue DurationElement::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::DURATION: return PropertyValue::from_value(duration_);
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
@@ -143,14 +143,14 @@ PropertyValue DurationElement::get_property(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool DurationElement::set_property(Pid property_id, const PropertyValue &v) {
+bool DurationElement::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::DURATION: {
             Fraction f(v.value<Fraction>());
             set_ticks(f);
             trigger_layout();
         } break;
-        default: return EngravingItem::set_property(property_id, v);
+        default: return EngravingItem::set_property_impl(property_id, v);
     }
     return true;
 }

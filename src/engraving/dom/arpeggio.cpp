@@ -210,7 +210,7 @@ staff_idx_t Arpeggio::v_staff_idx() const { return chord() ? chord()->v_staff_id
 //   getProperty
 //---------------------------------------------------------
 
-engraving::PropertyValue Arpeggio::get_property(Pid property_id) const {
+engraving::PropertyValue Arpeggio::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::ARPEGGIO_TYPE: return int(arpeggio_type_);
         case Pid::TIME_STRETCH: return stretch();
@@ -220,14 +220,14 @@ engraving::PropertyValue Arpeggio::get_property(Pid property_id) const {
         case Pid::ARPEGGIO_SPAN: return span_;
         default: break;
     }
-    return EngravingItem::get_property(property_id);
+    return EngravingItem::get_property_impl(property_id);
 }
 
 //---------------------------------------------------------
 //   setProperty
 //---------------------------------------------------------
 
-bool Arpeggio::set_property(Pid property_id, const engraving::PropertyValue &val) {
+bool Arpeggio::set_property_impl(Pid property_id, const engraving::PropertyValue &val) {
     switch (property_id) {
         case Pid::ARPEGGIO_TYPE: set_arpeggio_type(ArpeggioType(val.to_int())); break;
         case Pid::TIME_STRETCH: set_stretch(val.to_double()); break;
@@ -236,7 +236,7 @@ bool Arpeggio::set_property(Pid property_id, const engraving::PropertyValue &val
         case Pid::PLAY: set_play_arpeggio(val.to_bool()); break;
         case Pid::ARPEGGIO_SPAN: set_span(val.to_int()); break;
         default:
-            if (!EngravingItem::set_property(property_id, val)) {
+            if (!EngravingItem::set_property_impl(property_id, val)) {
                 return false;
             }
             break;
@@ -249,7 +249,7 @@ bool Arpeggio::set_property(Pid property_id, const engraving::PropertyValue &val
 //   propertyDefault
 //---------------------------------------------------------
 
-engraving::PropertyValue Arpeggio::property_default(Pid property_id) const {
+engraving::PropertyValue Arpeggio::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::ARP_USER_LEN1: return 0.0;
         case Pid::ARP_USER_LEN2: return 0.0;
@@ -258,5 +258,5 @@ engraving::PropertyValue Arpeggio::property_default(Pid property_id) const {
         case Pid::ARPEGGIO_SPAN: return 1;
         default: break;
     }
-    return EngravingItem::property_default(property_id);
+    return EngravingItem::property_default_impl(property_id);
 }

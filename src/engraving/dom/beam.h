@@ -59,8 +59,6 @@ public:
 
     ~Beam();
 
-    Beam *clone() const override { return new Beam(*this); }
-
     Fraction tick() const override;
     Fraction rtick() const override;
     Fraction ticks() const;
@@ -139,9 +137,9 @@ public:
 
     void set_slope(double val) { slope_ = val; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
 
     void set_is_grace(bool val) { is_grace_ = val; }
 
@@ -208,6 +206,7 @@ public:
 private:
 
     friend struct Factory;
+    friend struct CloneDispatch;
     friend struct BeamSegment;
     Beam(Score *parent);
     Beam(const Beam &);

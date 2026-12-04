@@ -75,12 +75,12 @@ HarmonicMark::HarmonicMark(DummyParentOr<EngravingItem> parent) : ChordTextLineB
     reset_property(Pid::END_TEXT);
 }
 
-bool HarmonicMark::set_property(Pid property_id, const PropertyValue &value) {
+bool HarmonicMark::set_property_impl(Pid property_id, const PropertyValue &value) {
     if (property_id == Pid::BEGIN_TEXT || property_id == Pid::CONTINUE_TEXT) {
         text_ = value.value<loia::String>();
     }
 
-    return TextLineBase::set_property(property_id, value);
+    return TextLineBase::set_property_impl(property_id, value);
 }
 
 static const ElementStyle harmonic_mark_segment_style = ElementStyle::of(StyledProperty{Sid::LET_RING_MIN_DISTANCE, Pid::MIN_DISTANCE});
@@ -100,7 +100,7 @@ LineSegment *HarmonicMark::create_line_segment() {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue HarmonicMark::property_default(Pid property_id) const {
+PropertyValue HarmonicMark::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::LINE_WIDTH: return style().style_v(Sid::LET_RING_LINE_WIDTH);
 
@@ -136,7 +136,7 @@ PropertyValue HarmonicMark::property_default(Pid property_id) const {
         case Pid::END_LINE_ARROW_HEIGHT:
         case Pid::END_LINE_ARROW_WIDTH: return 0.0;
 
-        default: return TextLineBase::property_default(property_id);
+        default: return TextLineBase::property_default_impl(property_id);
     }
 }
 
@@ -144,7 +144,7 @@ PropertyValue HarmonicMark::property_default(Pid property_id) const {
 //   getPropertyStyle
 //---------------------------------------------------------
 
-Sid HarmonicMark::get_property_style(Pid id) const {
+Sid HarmonicMark::get_property_style_impl(Pid id) const {
     switch (id) {
         case Pid::PLACEMENT: return Sid::OTTAVA8_VA_PLACEMENT;
         case Pid::BEGIN_FONT_FACE: return Sid::LET_RING_FONT_FACE;
@@ -161,6 +161,6 @@ Sid HarmonicMark::get_property_style(Pid id) const {
         case Pid::END_HOOK_HEIGHT: return Sid::LET_RING_HOOK_HEIGHT;
         default: break;
     }
-    return TextLineBase::get_property_style(id);
+    return TextLineBase::get_property_style_impl(id);
 }
 } // namespace mu::engraving

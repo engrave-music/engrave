@@ -76,8 +76,6 @@ public:
         return is_layout_data_current() && ld->voice_placement ? *ld->voice_placement : directed_placement();
     }
 
-    Dynamic *clone() const override { return new Dynamic(*this); }
-
     Segment *segment() const { return (Segment *) ownership_parent(); }
 
     Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
@@ -103,10 +101,10 @@ public:
 
     void set_vel_change_speed(DynamicSpeed val) { vel_change_speed_ = val; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid id) const override;
-    Sid get_property_style(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid id) const;
+    Sid get_property_style_impl(Pid) const;
 
     static loia::String dynamic_text(DynamicType t);
 

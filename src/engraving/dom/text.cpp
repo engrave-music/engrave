@@ -43,7 +43,7 @@ Text::Text(DummyParentOr<EngravingItem> parent, TextStyleType tid) : TextBase(El
     init_element_style(&::mu::engraving::default_style);
 }
 
-EngravingObject *Text::property_delegate(Pid id) const {
+EngravingObject *Text::property_delegate_impl(Pid id) const {
     if (id == Pid::TEXT_STYLE && parent() && parent()->is_text_line_base_segment()) {
         return parent();
     }
@@ -55,25 +55,25 @@ EngravingObject *Text::property_delegate(Pid id) const {
 //   propertyDefault
 //---------------------------------------------------------
 
-engraving::PropertyValue Text::property_default(Pid id) const {
+engraving::PropertyValue Text::property_default_impl(Pid id) const {
     if (EngravingObject *item = property_delegate(id)) {
         return item->property_default(id);
     }
 
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::DEFAULT;
-        default: return TextBase::property_default(id);
+        default: return TextBase::property_default_impl(id);
     }
 }
 
-PropertyValue Text::get_property(Pid id) const {
+PropertyValue Text::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::VOICE_ASSIGNMENT:
             if (has_voice_assignment_properties()) {
                 return ownership_parent()->get_property(id);
             }
         // fallthrough
-        default: return TextBase::get_property(id);
+        default: return TextBase::get_property_impl(id);
     }
 }
 

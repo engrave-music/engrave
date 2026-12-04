@@ -54,8 +54,6 @@ public:
 
     Symbol &operator=(const Symbol &) = delete;
 
-    Symbol *clone() const override { return new Symbol(*this); }
-
     void set_sym(SymId s, const std::shared_ptr<EngravingFont> &sf = nullptr);
 
     void set_score_font(const std::shared_ptr<EngravingFont> &font) { score_font_ = font; }
@@ -74,9 +72,9 @@ public:
 
     loia::StrView sym_name() const;
 
-    PropertyValue get_property(Pid) const override;
-    bool set_property(Pid, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid) const;
+    bool set_property_impl(Pid, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     double base_line() const override { return 0.0; }
 
@@ -105,8 +103,6 @@ private:
 public:
     FSymbol(DummyParentOr<EngravingItem> parent);
     FSymbol(const FSymbol &);
-
-    FSymbol *clone() const override { return new FSymbol(*this); }
 
     loia::String to_string() const;
 

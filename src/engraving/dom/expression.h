@@ -48,16 +48,14 @@ public:
         return is_layout_data_current() && ld->voice_placement ? *ld->voice_placement : directed_placement();
     }
 
-    Expression *clone() const override { return new Expression(*this); }
-
     Segment *segment() const { return to_segment(ownership_parent()); }
 
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue property_default_impl(Pid id) const;
 
     double compute_dynamic_expression_distance(const Dynamic *snapped_dyn) const;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
     void map_properties_from_old_expressions(StaffText *staff_text);
 
     Dynamic *snapped_dynamic() const;

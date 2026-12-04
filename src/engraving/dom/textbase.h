@@ -257,11 +257,11 @@ public:
 
     bool is_property_linked_to_master(Pid id) const override;
     bool is_unlinked_from_master() const override;
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
-    PropertyValue property_default(Pid id) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
+    PropertyValue property_default_impl(Pid id) const;
     void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
-    Sid get_property_style(Pid) const override;
+    Sid get_property_style_impl(Pid) const;
     void style_changed() override;
 
     // helper functions

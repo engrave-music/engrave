@@ -283,7 +283,7 @@ void Dynamic::reset() {
     }
 }
 
-PropertyValue Dynamic::get_property(Pid property_id) const {
+PropertyValue Dynamic::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::DYNAMIC_TYPE: return dynamic_type_;
         case Pid::VELOCITY: return velocity();
@@ -298,11 +298,11 @@ PropertyValue Dynamic::get_property(Pid property_id) const {
         case Pid::CENTER_ON_NOTEHEAD: return center_on_notehead_value;
         case Pid::PLAY: return play_dynamic();
         case Pid::ANCHOR_TO_END_OF_PREVIOUS: return anchor_to_end_of_previous();
-        default: return TextBase::get_property(property_id);
+        default: return TextBase::get_property_impl(property_id);
     }
 }
 
-bool Dynamic::set_property(Pid property_id, const PropertyValue &v) {
+bool Dynamic::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::DYNAMIC_TYPE:
             if (v.type() == PType::DYNAMIC_TYPE) {
@@ -323,7 +323,7 @@ bool Dynamic::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::PLAY: set_play_dynamic(v.to_bool()); break;
         case Pid::ANCHOR_TO_END_OF_PREVIOUS: set_anchor_to_end_of_previous(v.to_bool()); break;
         default:
-            if (!TextBase::set_property(property_id, v)) {
+            if (!TextBase::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -332,7 +332,7 @@ bool Dynamic::set_property(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-PropertyValue Dynamic::property_default(Pid id) const {
+PropertyValue Dynamic::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::DYNAMICS;
         case Pid::VELOCITY: return -1;
@@ -345,14 +345,14 @@ PropertyValue Dynamic::property_default(Pid id) const {
         case Pid::VELO_CHANGE_SPEED: return DynamicSpeed::NORMAL;
         case Pid::PLAY: return true;
         case Pid::ANCHOR_TO_END_OF_PREVIOUS: return false;
-        default: return TextBase::property_default(id);
+        default: return TextBase::property_default_impl(id);
     }
 }
 
-Sid Dynamic::get_property_style(Pid pid) const {
+Sid Dynamic::get_property_style_impl(Pid pid) const {
     switch (pid) {
         case Pid::PLACEMENT: return Sid::DYNAMICS_PLACEMENT;
-        default: return TextBase::get_property_style(pid);
+        default: return TextBase::get_property_style_impl(pid);
     }
 }
 

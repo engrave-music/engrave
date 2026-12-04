@@ -75,11 +75,11 @@ double MMRest::y_number_pos() const { return ldata()->y_number_pos + absolute_fr
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue MMRest::property_default(Pid property_id) const {
+PropertyValue MMRest::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::MMREST_NUMBER_OFFSET: return 0.0_sp;
         case Pid::MMREST_NUMBER_VISIBLE: return true;
-        default: return Rest::property_default(property_id);
+        default: return Rest::property_default_impl(property_id);
     }
 }
 
@@ -87,11 +87,11 @@ PropertyValue MMRest::property_default(Pid property_id) const {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue MMRest::get_property(Pid property_id) const {
+PropertyValue MMRest::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::MMREST_NUMBER_OFFSET: return number_offset_;
         case Pid::MMREST_NUMBER_VISIBLE: return number_visible_;
-        default: return Rest::get_property(property_id);
+        default: return Rest::get_property_impl(property_id);
     }
 }
 
@@ -99,7 +99,7 @@ PropertyValue MMRest::get_property(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool MMRest::set_property(Pid property_id, const PropertyValue &v) {
+bool MMRest::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::MMREST_NUMBER_OFFSET:
             number_offset_ = v.value<Spatium>();
@@ -109,7 +109,7 @@ bool MMRest::set_property(Pid property_id, const PropertyValue &v) {
             number_visible_ = v.to_bool();
             trigger_layout();
             break;
-        default: return Rest::set_property(property_id, v);
+        default: return Rest::set_property_impl(property_id, v);
     }
     return true;
 }

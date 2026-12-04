@@ -123,11 +123,11 @@ TextLineSegment::TextLineSegment(TextLine *sp, bool system)
 //   propertyDelegate
 //---------------------------------------------------------
 
-EngravingObject *TextLineSegment::property_delegate(Pid pid) const {
+EngravingObject *TextLineSegment::property_delegate_impl(Pid pid) const {
     if (pid == Pid::SYSTEM_FLAG) {
         return static_cast<TextLine *>(spanner());
     }
-    return TextLineBaseSegment::property_delegate(pid);
+    return TextLineBaseSegment::property_delegate_impl(pid);
 }
 
 //---------------------------------------------------------
@@ -208,7 +208,7 @@ LineSegment *TextLine::create_line_segment() {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue TextLine::property_default(Pid property_id) const {
+PropertyValue TextLine::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::BEGIN_TEXT:
         case Pid::CONTINUE_TEXT:
@@ -223,7 +223,7 @@ PropertyValue TextLine::property_default(Pid property_id) const {
         case Pid::CONTINUE_TEXT_PLACE:
         case Pid::END_TEXT_PLACE: return TextPlace::LEFT;
         case Pid::TEXT_STYLE: return system_flag() ? TextStyleType::SYSTEM_TEXTLINE : TextStyleType::TEXTLINE;
-        default: return TextLineBase::property_default(property_id);
+        default: return TextLineBase::property_default_impl(property_id);
     }
 }
 
@@ -231,11 +231,11 @@ PropertyValue TextLine::property_default(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool TextLine::set_property(Pid id, const engraving::PropertyValue &v) {
+bool TextLine::set_property_impl(Pid id, const engraving::PropertyValue &v) {
     switch (id) {
         case Pid::PLAY: break;
         case Pid::PLACEMENT: set_placement(v.value<PlacementV>()); break;
-        default: return TextLineBase::set_property(id, v);
+        default: return TextLineBase::set_property_impl(id, v);
     }
     trigger_layout();
     return true;
@@ -245,12 +245,12 @@ bool TextLine::set_property(Pid id, const engraving::PropertyValue &v) {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue TextLine::get_property(Pid id) const {
+PropertyValue TextLine::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::PLAY: return PropertyValue();
         default: break;
     }
-    return TextLineBase::get_property(id);
+    return TextLineBase::get_property_impl(id);
 }
 
 //---------------------------------------------------------

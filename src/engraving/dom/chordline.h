@@ -47,8 +47,6 @@ private:
 
 public:
 
-    ChordLine *clone() const override { return new ChordLine(*this); }
-
     Chord *chord() const { return (Chord *) (ownership_parent()); }
 
     void set_chord_line_type(ChordLineType);
@@ -75,9 +73,9 @@ public:
 
     bool modified() const { return modified_; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
     void reset_property(Pid) override;
 
     bool is_to_the_left() const { return chord_line_type_ == ChordLineType::PLOP || chord_line_type_ == ChordLineType::SCOOP; }
@@ -141,6 +139,7 @@ public:
 private:
 
     friend struct Factory;
+    friend struct CloneDispatch;
 
     ChordLine(DummyParentOr<Chord> parent);
     ChordLine(const ChordLine &);

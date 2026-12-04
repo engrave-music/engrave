@@ -698,9 +698,9 @@ public:
 
     void switch_to_page_mode();
 
-    PropertyValue get_property(Pid) const override;
-    bool set_property(Pid, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid) const;
+    bool set_property_impl(Pid, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     /// For MasterScores: returns the filename without extension
     /// For Scores: returns the excerpt name

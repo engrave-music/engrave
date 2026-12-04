@@ -318,13 +318,13 @@ void TempoText::set_tempo(BeatsPerSecond v) {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue TempoText::get_property(Pid property_id) const {
+PropertyValue TempoText::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::PLAY: return play_tempo_text_;
         case Pid::TEMPO: return tempo_;
         case Pid::TEMPO_FOLLOW_TEXT: return follow_text_;
         case Pid::TEMPO_ALIGN_RIGHT_OF_REHEARSAL_MARK: return align_right_of_rehearsal_mark_;
-        default: return TextBase::get_property(property_id);
+        default: return TextBase::get_property_impl(property_id);
     }
 }
 
@@ -332,14 +332,14 @@ PropertyValue TempoText::get_property(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool TempoText::set_property(Pid property_id, const PropertyValue &v) {
+bool TempoText::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::PLAY: set_play_tempo_text(v.to_bool()); break;
         case Pid::TEMPO: set_tempo(v.value<BeatsPerSecond>()); break;
         case Pid::TEMPO_FOLLOW_TEXT: set_follow_text(v.to_bool()); break;
         case Pid::TEMPO_ALIGN_RIGHT_OF_REHEARSAL_MARK: align_right_of_rehearsal_mark_ = v.to_bool(); break;
         default:
-            if (!TextBase::set_property(property_id, v)) {
+            if (!TextBase::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -352,14 +352,14 @@ bool TempoText::set_property(Pid property_id, const PropertyValue &v) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue TempoText::property_default(Pid id) const {
+PropertyValue TempoText::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::PLAY: return true;
         case Pid::TEXT_STYLE: return TextStyleType::TEMPO;
         case Pid::TEMPO: return BeatsPerSecond(2.0);
         case Pid::TEMPO_FOLLOW_TEXT: return false;
         case Pid::TEMPO_ALIGN_RIGHT_OF_REHEARSAL_MARK: return true;
-        default: return TextBase::property_default(id);
+        default: return TextBase::property_default_impl(id);
     }
 }
 

@@ -52,21 +52,21 @@ MMRestRange::MMRestRange(DummyParentOr<Measure> parent)
 
 MMRestRange::MMRestRange(const MMRestRange &other) : MeasureNumberBase(other) { init_element_style(&::mu::engraving::mm_rest_range_style); }
 
-PropertyValue MMRestRange::get_property(Pid id) const {
+PropertyValue MMRestRange::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::MMREST_RANGE_BRACKET_TYPE: return int(bracket_type());
-        default: return MeasureNumberBase::get_property(id);
+        default: return MeasureNumberBase::get_property_impl(id);
     }
 }
 
-bool MMRestRange::set_property(Pid id, const PropertyValue &val) {
+bool MMRestRange::set_property_impl(Pid id, const PropertyValue &val) {
     switch (id) {
         case Pid::MMREST_RANGE_BRACKET_TYPE:
             set_bracket_type(MMRestRangeBracketType(val.to_int()));
             mutldata()->layout_invalid = true;
             trigger_layout();
             return true;
-        default: return MeasureNumberBase::set_property(id, val);
+        default: return MeasureNumberBase::set_property_impl(id, val);
     }
 }
 

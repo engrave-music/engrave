@@ -42,8 +42,6 @@ public:
     SlurSegment(Slur *sp, ElementType type = ElementType::SLUR_SEGMENT);
     SlurSegment(const SlurSegment &ss);
 
-    SlurSegment *clone() const override { return new SlurSegment(*this); }
-
     bool is_edited() const;
     bool is_end_points_edited() const;
 
@@ -88,13 +86,11 @@ public:
 
     ~Slur() {}
 
-    Slur *clone() const override { return new Slur(*this); }
-
     void set_track(track_idx_t val) override;
 
-    PropertyValue get_property(Pid property_id) const override;
-    PropertyValue property_default(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    PropertyValue property_default_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
 
     SlurSegment *front_segment() { return to_slur_segment(Spanner::front_segment()); }
 

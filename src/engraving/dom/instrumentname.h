@@ -43,8 +43,6 @@ private:
 public:
     InstrumentName(DummyParentOr<System>);
 
-    InstrumentName *clone() const override { return new InstrumentName(*this); }
-
     InstrumentNameType instrument_name_type() const { return instrument_name_type_; }
 
     void set_instrument_name_type(InstrumentNameType v);
@@ -61,7 +59,7 @@ public:
 
     double largest_staff_spatium() const;
 
-    bool set_property(Pid property_id, const PropertyValue &) override;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
 
     staff_idx_t effective_staff_idx() const override;
 

@@ -50,8 +50,6 @@ public:
     void set_jump_type(JumpType t);
     JumpType jump_type() const;
 
-    Jump *clone() const override { return new Jump(*this); }
-
     Measure *measure() const { return to_measure(ownership_parent()); }
 
     loia::String jump_to() const { return jump_to_; }
@@ -70,9 +68,9 @@ public:
 
     void set_play_repeats(bool val) { play_repeats_ = val; }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
 private:
     loia::String jump_to_;

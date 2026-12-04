@@ -44,8 +44,6 @@ private:
 
 public:
 
-    Breath *clone() const override { return new Breath(*this); }
-
     double mag() const override;
 
     void set_sym_id(SymId id) { sym_id_ = id; }
@@ -58,9 +56,9 @@ public:
 
     Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     bool is_caesura() const;
 

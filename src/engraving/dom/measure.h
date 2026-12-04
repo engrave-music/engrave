@@ -150,8 +150,6 @@ public:
 
     ~Measure();
 
-    Measure *clone() const override { return new Measure(*this); }
-
     void set_score(Score *s) override;
     Measure *clone_measure(Score *, const Fraction &tick, TieMap *);
 
@@ -379,9 +377,9 @@ public:
 
     RectF staff_page_bounding_rect(staff_idx_t staff_idx) const;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     void undo_change_property(Pid id, const PropertyValue &new_value);
     void undo_change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps) override;
@@ -479,6 +477,7 @@ public:
 private:
 
     friend struct Factory;
+    friend struct CloneDispatch;
 
     Measure(Score *parent);
     Measure(const Measure &);

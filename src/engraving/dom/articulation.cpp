@@ -223,14 +223,14 @@ bool Articulation::layout_close_to_note() const {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Articulation::get_property(Pid property_id) const {
+PropertyValue Articulation::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SYMBOL: return PropertyValue::from_value(sym_id_);
         case Pid::DIRECTION: return PropertyValue::from_value<DirectionV>(direction());
         case Pid::ARTICULATION_ANCHOR: return int(anchor());
         case Pid::ORNAMENT_STYLE: return ornament_style();
         case Pid::PLAY: return play_articulation();
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
@@ -238,14 +238,14 @@ PropertyValue Articulation::get_property(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool Articulation::set_property(Pid property_id, const PropertyValue &v) {
+bool Articulation::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::SYMBOL: set_sym_id(v.value<SymId>()); break;
         case Pid::DIRECTION: set_direction(v.value<DirectionV>()); break;
         case Pid::ARTICULATION_ANCHOR: set_anchor(ArticulationAnchor(v.to_int())); break;
         case Pid::PLAY: set_play_articulation(v.to_bool()); break;
         case Pid::ORNAMENT_STYLE: set_ornament_style(v.value<OrnamentStyle>()); break;
-        default: return EngravingItem::set_property(property_id, v);
+        default: return EngravingItem::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
@@ -255,7 +255,7 @@ bool Articulation::set_property(Pid property_id, const PropertyValue &v) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Articulation::property_default(Pid property_id) const {
+PropertyValue Articulation::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::DIRECTION: return DirectionV::AUTO;
 
@@ -265,7 +265,7 @@ PropertyValue Articulation::property_default(Pid property_id) const {
 
         default: break;
     }
-    return EngravingItem::property_default(property_id);
+    return EngravingItem::property_default_impl(property_id);
 }
 
 //---------------------------------------------------------
@@ -404,9 +404,9 @@ loia::String Articulation::articulation_name() const { return sym_id2_articulati
 //   getPropertyStyle
 //---------------------------------------------------------
 
-Sid Articulation::get_property_style(Pid id) const {
+Sid Articulation::get_property_style_impl(Pid id) const {
     switch (id) {
-        case Pid::MIN_DISTANCE: return EngravingItem::get_property_style(id);
+        case Pid::MIN_DISTANCE: return EngravingItem::get_property_style_impl(id);
 
         case Pid::ARTICULATION_ANCHOR: {
             if (is_handbells_articulation()) {

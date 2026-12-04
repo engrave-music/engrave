@@ -39,11 +39,9 @@ private:
 public:
     Text(DummyParentOr<EngravingItem> parent, TextStyleType tid = TextStyleType::DEFAULT);
 
-    Text *clone() const override { return new Text(*this); }
-
-    EngravingObject *property_delegate(Pid) const override;
-    PropertyValue property_default(Pid id) const override;
-    PropertyValue get_property(Pid id) const override;
+    EngravingObject *property_delegate_impl(Pid) const;
+    PropertyValue property_default_impl(Pid id) const;
+    PropertyValue get_property_impl(Pid id) const;
 
     static loia::String read_xml_text(XmlReader &r, Score *score);
 

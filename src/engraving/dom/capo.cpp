@@ -42,9 +42,7 @@ Capo::Capo(DummyParentOr<Segment> parent, TextStyleType text_style_type)
     params_.fret_position = 1;
 }
 
-Capo *Capo::clone() const { return new Capo(*this); }
-
-PropertyValue Capo::get_property(Pid id) const {
+PropertyValue Capo::get_property_impl(Pid id) const {
     if (id == Pid::ACTIVE) {
         return params_.active;
     } else if (id == Pid::CAPO_FRET_POSITION) {
@@ -62,10 +60,10 @@ PropertyValue Capo::get_property(Pid id) const {
         return params_.transpose_mode;
     }
 
-    return StaffTextBase::get_property(id);
+    return StaffTextBase::get_property_impl(id);
 }
 
-PropertyValue Capo::property_default(Pid id) const {
+PropertyValue Capo::property_default_impl(Pid id) const {
     if (id == Pid::ACTIVE) {
         return true;
     } else if (id == Pid::CAPO_FRET_POSITION) {
@@ -78,10 +76,10 @@ PropertyValue Capo::property_default(Pid id) const {
         return CapoParams::TransposeMode::PLAYBACK_ONLY;
     }
 
-    return StaffTextBase::property_default(id);
+    return StaffTextBase::property_default_impl(id);
 }
 
-bool Capo::set_property(Pid id, const PropertyValue &val) {
+bool Capo::set_property_impl(Pid id, const PropertyValue &val) {
     if (id == Pid::ACTIVE) {
         params_.active = val.to_bool();
     } else if (id == Pid::CAPO_FRET_POSITION) {
@@ -98,7 +96,7 @@ bool Capo::set_property(Pid id, const PropertyValue &val) {
     } else if (id == Pid::CAPO_TRANSPOSE_MODE) {
         params_.transpose_mode = val.value<CapoParams::TransposeMode>();
     } else {
-        return StaffTextBase::set_property(id, val);
+        return StaffTextBase::set_property_impl(id, val);
     }
 
     trigger_layout();

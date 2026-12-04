@@ -1977,7 +1977,7 @@ Segment *Measure::search_segment(double x, SegmentType st, track_idx_t strack, t
     return nullptr;
 }
 
-PropertyValue Measure::get_property(Pid property_id) const {
+PropertyValue Measure::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::TIMESIG_NOMINAL: return PropertyValue::from_value(timesig_);
         case Pid::TIMESIG_ACTUAL: return PropertyValue::from_value(len_);
@@ -1990,11 +1990,11 @@ PropertyValue Measure::get_property(Pid property_id) const {
         case Pid::REPEAT_END: return repeat_end();
         case Pid::REPEAT_START: return repeat_start();
         case Pid::REPEAT_JUMP: return repeat_jump();
-        default: return MeasureBase::get_property(property_id);
+        default: return MeasureBase::get_property_impl(property_id);
     }
 }
 
-bool Measure::set_property(Pid property_id, const PropertyValue &value) {
+bool Measure::set_property_impl(Pid property_id, const PropertyValue &value) {
     switch (property_id) {
         case Pid::TIMESIG_NOMINAL: timesig_ = value.value<Fraction>(); break;
         case Pid::TIMESIG_ACTUAL: len_ = value.value<Fraction>(); break;
@@ -2026,13 +2026,13 @@ bool Measure::set_property(Pid property_id, const PropertyValue &value) {
             set_repeat_jump(value.to_bool());
             score()->invalidate_repeat_list();
             break;
-        default: return MeasureBase::set_property(property_id, value);
+        default: return MeasureBase::set_property_impl(property_id, value);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue Measure::property_default(Pid property_id) const {
+PropertyValue Measure::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::TIMESIG_NOMINAL:
         case Pid::TIMESIG_ACTUAL: return PropertyValue();
@@ -2047,7 +2047,7 @@ PropertyValue Measure::property_default(Pid property_id) const {
         case Pid::REPEAT_JUMP: return false;
         default: break;
     }
-    return MeasureBase::property_default(property_id);
+    return MeasureBase::property_default_impl(property_id);
 }
 
 void Measure::undo_change_property(Pid id, const PropertyValue &v) { undo_change_property(id, v, property_flags(id)); }

@@ -72,11 +72,11 @@ VoltaSegment::VoltaSegment(Volta *sp) : TextLineBaseSegment(ElementType::VOLTA_S
 //   propertyDelegate
 //---------------------------------------------------------
 
-EngravingObject *VoltaSegment::property_delegate(Pid pid) const {
+EngravingObject *VoltaSegment::property_delegate_impl(Pid pid) const {
     if (pid == Pid::BEGIN_HOOK_TYPE || pid == Pid::END_HOOK_TYPE || pid == Pid::VOLTA_ENDING) {
         return spanner();
     }
-    return TextLineBaseSegment::property_delegate(pid);
+    return TextLineBaseSegment::property_delegate_impl(pid);
 }
 
 //---------------------------------------------------------
@@ -172,25 +172,25 @@ int Volta::last_ending() const {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Volta::get_property(Pid property_id) const {
+PropertyValue Volta::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::VOLTA_ENDING: return PropertyValue::from_value(endings());
         default: break;
     }
-    return TextLineBase::get_property(property_id);
+    return TextLineBase::get_property_impl(property_id);
 }
 
 //---------------------------------------------------------
 //   setProperty
 //---------------------------------------------------------
 
-bool Volta::set_property(Pid property_id, const PropertyValue &val) {
+bool Volta::set_property_impl(Pid property_id, const PropertyValue &val) {
     switch (property_id) {
         case Pid::VOLTA_ENDING: {
             set_endings(val.value<loia::Vec<int>>());
         } break;
         default:
-            if (!TextLineBase::set_property(property_id, val)) {
+            if (!TextLineBase::set_property_impl(property_id, val)) {
                 return false;
             }
             break;
@@ -203,7 +203,7 @@ bool Volta::set_property(Pid property_id, const PropertyValue &val) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Volta::property_default(Pid property_id) const {
+PropertyValue Volta::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::VOLTA_ENDING: return PropertyValue::from_value(loia::Vec<int>());
         case Pid::BEGIN_HOOK_TYPE: return HookType::HOOK_90;
@@ -229,7 +229,7 @@ PropertyValue Volta::property_default(Pid property_id) const {
         case Pid::END_LINE_ARROW_HEIGHT:
         case Pid::END_LINE_ARROW_WIDTH: return 0.0;
 
-        default: return TextLineBase::property_default(property_id);
+        default: return TextLineBase::property_default_impl(property_id);
     }
 }
 

@@ -46,8 +46,6 @@ public:
 
     ~Bracket();
 
-    Bracket *clone() const override { return new Bracket(*this); }
-
     void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
 
     void set_bracket_item(BracketItem *i) { bi_ = i; }
@@ -86,9 +84,9 @@ public:
 
     Color color() const override { return bi_->color(); }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
     using EngravingObject::undo_change_property;

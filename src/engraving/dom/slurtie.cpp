@@ -68,16 +68,16 @@ bool SlurTieSegment::is_user_modified() const {
              ups(Grip::END).off.is_null());
 }
 
-EngravingObject *SlurTieSegment::property_delegate(Pid pid) const {
+EngravingObject *SlurTieSegment::property_delegate_impl(Pid pid) const {
     switch (pid) {
         case Pid::SLUR_STYLE_TYPE:
         case Pid::SLUR_DIRECTION:
         case Pid::MASK_SLURTIE: return slur_tie();
-        default: return SpannerSegment::property_delegate(pid);
+        default: return SpannerSegment::property_delegate_impl(pid);
     }
 }
 
-PropertyValue SlurTieSegment::get_property(Pid property_id) const {
+PropertyValue SlurTieSegment::get_property_impl(Pid property_id) const {
     if (EngravingObject *e = const_cast<SlurTieSegment *>(this)->property_delegate(property_id)) {
         return e->get_property(property_id);
     }
@@ -87,11 +87,11 @@ PropertyValue SlurTieSegment::get_property(Pid property_id) const {
         case Pid::SLUR_UOFF2: return ups(Grip::BEZIER1).off;
         case Pid::SLUR_UOFF3: return ups(Grip::BEZIER2).off;
         case Pid::SLUR_UOFF4: return ups(Grip::END).off;
-        default: return SpannerSegment::get_property(property_id);
+        default: return SpannerSegment::get_property_impl(property_id);
     }
 }
 
-bool SlurTieSegment::set_property(Pid property_id, const PropertyValue &v) {
+bool SlurTieSegment::set_property_impl(Pid property_id, const PropertyValue &v) {
     if (EngravingObject *e = const_cast<SlurTieSegment *>(this)->property_delegate(property_id)) {
         return e->set_property(property_id, v);
     }
@@ -101,13 +101,13 @@ bool SlurTieSegment::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::SLUR_UOFF2: ups(Grip::BEZIER1).off = v.value<PointF>(); break;
         case Pid::SLUR_UOFF3: ups(Grip::BEZIER2).off = v.value<PointF>(); break;
         case Pid::SLUR_UOFF4: ups(Grip::END).off = v.value<PointF>(); break;
-        default: return SpannerSegment::set_property(property_id, v);
+        default: return SpannerSegment::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue SlurTieSegment::property_default(Pid id) const {
+PropertyValue SlurTieSegment::property_default_impl(Pid id) const {
     if (EngravingObject *e = const_cast<SlurTieSegment *>(this)->property_delegate(id)) {
         return e->property_default(id);
     }
@@ -117,7 +117,7 @@ PropertyValue SlurTieSegment::property_default(Pid id) const {
         case Pid::SLUR_UOFF2:
         case Pid::SLUR_UOFF3:
         case Pid::SLUR_UOFF4: return PointF();
-        default: return SpannerSegment::property_default(id);
+        default: return SpannerSegment::property_default_impl(id);
     }
 }
 
@@ -159,32 +159,32 @@ SlurTie::SlurTie(ElementType type, const SlurTie &t) : Spanner(type, t) {
 
 SlurTie::~SlurTie() {}
 
-PropertyValue SlurTie::get_property(Pid property_id) const {
+PropertyValue SlurTie::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::SLUR_STYLE_TYPE: return style_type();
         case Pid::SLUR_DIRECTION: return PropertyValue::from_value<DirectionV>(slur_direction());
         case Pid::MASK_SLURTIE: return mask_slur_tie();
-        default: return Spanner::get_property(property_id);
+        default: return Spanner::get_property_impl(property_id);
     }
 }
 
-bool SlurTie::set_property(Pid property_id, const PropertyValue &v) {
+bool SlurTie::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::SLUR_STYLE_TYPE: set_style_type(v.value<SlurStyleType>()); break;
         case Pid::SLUR_DIRECTION: set_slur_direction(v.value<DirectionV>()); break;
         case Pid::MASK_SLURTIE: set_mask_slur_tie(v.value<AutoOnOff>()); break;
-        default: return Spanner::set_property(property_id, v);
+        default: return Spanner::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue SlurTie::property_default(Pid id) const {
+PropertyValue SlurTie::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::SLUR_STYLE_TYPE: return SlurStyleType::SOLID;
         case Pid::SLUR_DIRECTION: return PropertyValue::from_value<DirectionV>(DirectionV::AUTO);
         case Pid::MASK_SLURTIE: return AutoOnOff::AUTO;
-        default: return Spanner::property_default(id);
+        default: return Spanner::property_default_impl(id);
     }
 }
 

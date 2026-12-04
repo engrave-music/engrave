@@ -143,8 +143,6 @@ struct GraceNotesView {
 
 struct GraceNotesGroup final : loia::Vec<Chord *>, EngravingItem {
 public:
-    GraceNotesGroup *clone() const override { return new GraceNotesGroup(*this); }
-
     GraceNotesGroup(DummyParentOr<Chord> c);
 
     Chord *parent() const { return parent_value; }
@@ -204,8 +202,6 @@ public:
     Chord &operator=(const Chord &) = delete;
 
     void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
-
-    Chord *clone() const override { return new Chord(*this, false); }
 
     EngravingItem *linked_clone() override { return new Chord(*this, true); }
 
@@ -392,9 +388,9 @@ public:
                               ArticulationsUpdateMode replace_mode = ArticulationsUpdateMode::INSERT);
 
     void local_spatium_changed(double old_value, double new_value) override;
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
     bool is_user_modified() const override;
 
     void reset() override;
@@ -498,6 +494,7 @@ public:
 private:
 
     friend struct Factory;
+    friend struct CloneDispatch;
 
     Chord(DummyParentOr<Segment> parent);
     Chord(const Chord &, bool link = false);

@@ -39,8 +39,6 @@ private:
 public:
     ~StaffTypeChange() override;
 
-    StaffTypeChange *clone() const override { return new StaffTypeChange(*this); }
-
     const StaffType *staff_type() const { return staff_type_; }
 
     void set_staff_type(StaffType *st, bool owned);
@@ -49,12 +47,13 @@ public:
 
     Measure *measure() const { return to_measure(ownership_parent()); }
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
 private:
 
+    friend struct CloneDispatch;
     friend struct Factory;
     StaffTypeChange(DummyParentOr<MeasureBase> parent);
     StaffTypeChange(const StaffTypeChange &);

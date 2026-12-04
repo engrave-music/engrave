@@ -33,8 +33,6 @@ public:
     LaissezVibSegment(LaissezVib *sp);
     LaissezVibSegment(const LaissezVibSegment &s);
 
-    LaissezVibSegment *clone() const override { return new LaissezVibSegment(*this); }
-
     LaissezVib *laissez_vib() const { return (LaissezVib *) spanner(); }
 
     struct LayoutData : public TieSegment::LayoutData {
@@ -52,11 +50,9 @@ public:
     LaissezVib(DummyParentOr<Note> parent);
     LaissezVib(const LaissezVib &);
 
-    LaissezVib *clone() const override { return new LaissezVib(*this); }
-
-    PropertyValue get_property(Pid property_id) const override;
-    PropertyValue property_default(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &v) override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    PropertyValue property_default_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &v);
 
     Spatium min_length() const { return min_length_; }
 

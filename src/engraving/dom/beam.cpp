@@ -518,7 +518,7 @@ void Beam::compute_and_set_slope() {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue Beam::get_property(Pid property_id) const {
+PropertyValue Beam::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::GROW_LEFT: return grow_left();
         case Pid::GROW_RIGHT: return grow_right();
@@ -533,7 +533,7 @@ PropertyValue Beam::get_property(Pid property_id) const {
                 }
             }
             return true;
-        default: return BeamBase::get_property(property_id);
+        default: return BeamBase::get_property_impl(property_id);
     }
 }
 
@@ -541,8 +541,8 @@ PropertyValue Beam::get_property(Pid property_id) const {
 //   setProperty
 //---------------------------------------------------------
 
-bool Beam::set_property(Pid property_id, const PropertyValue &v) {
-    if (property_id == Pid::GENERATED) return EngravingItem::set_property(property_id, v);
+bool Beam::set_property_impl(Pid property_id, const PropertyValue &v) {
+    if (property_id == Pid::GENERATED) return EngravingItem::set_property_impl(property_id, v);
     switch (property_id) {
         case Pid::GROW_LEFT: set_grow_left(v.to_double()); break;
         case Pid::GROW_RIGHT: set_grow_right(v.to_double()); break;
@@ -561,7 +561,7 @@ bool Beam::set_property(Pid property_id, const PropertyValue &v) {
             }
         // fall through
         default:
-            if (!BeamBase::set_property(property_id, v)) {
+            if (!BeamBase::set_property_impl(property_id, v)) {
                 return false;
             }
             break;
@@ -575,12 +575,12 @@ bool Beam::set_property(Pid property_id, const PropertyValue &v) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue Beam::property_default(Pid id) const {
+PropertyValue Beam::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::GROW_LEFT: return 1.0;
         case Pid::GROW_RIGHT: return 1.0;
         case Pid::BEAM_POS: return PropertyValue::from_value(beam_pos());
-        default: return BeamBase::property_default(id);
+        default: return BeamBase::property_default_impl(id);
     }
 }
 

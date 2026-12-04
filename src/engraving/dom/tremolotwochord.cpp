@@ -241,7 +241,7 @@ bool TremoloTwoChord::custom_style_applicable() const {
 //   getProperty
 //---------------------------------------------------------
 
-PropertyValue TremoloTwoChord::get_property(Pid property_id) const {
+PropertyValue TremoloTwoChord::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::BEAM_POS: return PropertyValue::from_value(beam_pos());
         case Pid::TREMOLO_TYPE: return int(tremolo_type_);
@@ -249,15 +249,15 @@ PropertyValue TremoloTwoChord::get_property(Pid property_id) const {
         case Pid::PLAY: return play_tremolo_;
         default: break;
     }
-    return BeamBase::get_property(property_id);
+    return BeamBase::get_property_impl(property_id);
 }
 
 //---------------------------------------------------------
 //   setProperty
 //---------------------------------------------------------
 
-bool TremoloTwoChord::set_property(Pid property_id, const PropertyValue &val) {
-    if (property_id == Pid::GENERATED) return EngravingItem::set_property(property_id, val);
+bool TremoloTwoChord::set_property_impl(Pid property_id, const PropertyValue &val) {
+    if (property_id == Pid::GENERATED) return EngravingItem::set_property_impl(property_id, val);
     switch (property_id) {
         case Pid::TREMOLO_TYPE: set_tremolo_type(TremoloType(val.to_int())); break;
         case Pid::TREMOLO_STYLE:
@@ -268,7 +268,7 @@ bool TremoloTwoChord::set_property(Pid property_id, const PropertyValue &val) {
         case Pid::BEAM_POS: set_beam_pos(val.value<PairF>()); break;
         case Pid::USER_MODIFIED: set_user_modified(val.to_bool()); break;
         case Pid::PLAY: set_play_tremolo(val.to_bool()); break;
-        default: return BeamBase::set_property(property_id, val);
+        default: return BeamBase::set_property_impl(property_id, val);
     }
     trigger_layout();
     return true;
@@ -278,12 +278,12 @@ bool TremoloTwoChord::set_property(Pid property_id, const PropertyValue &val) {
 //   propertyDefault
 //---------------------------------------------------------
 
-PropertyValue TremoloTwoChord::property_default(Pid property_id) const {
+PropertyValue TremoloTwoChord::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::BEAM_POS: return PropertyValue::from_value(PairF(0.0, 0.0));
         case Pid::TREMOLO_STYLE: return style().style_i(Sid::TREMOLO_STYLE);
         case Pid::PLAY: return true;
-        default: return BeamBase::property_default(property_id);
+        default: return BeamBase::property_default_impl(property_id);
     }
 }
 

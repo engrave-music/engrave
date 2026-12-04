@@ -344,7 +344,7 @@ void BarLine::remove(EngravingItem *e) {
     }
 }
 
-PropertyValue BarLine::get_property(Pid id) const {
+PropertyValue BarLine::get_property_impl(Pid id) const {
     if (EngravingObject *e = const_cast<BarLine *>(this)->property_delegate(id)) {
         return e->get_property(id);
     }
@@ -357,10 +357,10 @@ PropertyValue BarLine::get_property(Pid id) const {
         case Pid::BARLINE_SHOW_TIPS: return show_tips();
         default: break;
     }
-    return EngravingItem::get_property(id);
+    return EngravingItem::get_property_impl(id);
 }
 
-bool BarLine::set_property(Pid id, const PropertyValue &v) {
+bool BarLine::set_property_impl(Pid id, const PropertyValue &v) {
     if (EngravingObject *e = property_delegate(id)) {
         return e->set_property(id, v);
     }
@@ -371,7 +371,7 @@ bool BarLine::set_property(Pid id, const PropertyValue &v) {
         case Pid::BARLINE_SPAN_FROM: set_span_from(v.to_int()); break;
         case Pid::BARLINE_SPAN_TO: set_span_to(v.to_int()); break;
         case Pid::BARLINE_SHOW_TIPS: set_show_tips(v.to_bool()); break;
-        default: return EngravingItem::set_property(id, v);
+        default: return EngravingItem::set_property_impl(id, v);
     }
     set_generated(false);
     trigger_layout();
@@ -391,14 +391,14 @@ void BarLine::undo_change_property(Pid id, const PropertyValue &v, PropertyFlags
     }
 }
 
-EngravingObject *BarLine::property_delegate(Pid pid) const {
+EngravingObject *BarLine::property_delegate_impl(Pid pid) const {
     if (pid == Pid::REPEAT_COUNT) {
         return measure();
     } else if (pid == Pid::PLAY_COUNT_TEXT || pid == Pid::PLAY_COUNT_TEXT_SETTING) {
         return play_count_text();
     }
 
-    return EngravingItem::property_delegate(pid);
+    return EngravingItem::property_delegate_impl(pid);
 }
 
 PlayCountText *BarLine::play_count_text() const {
@@ -411,7 +411,7 @@ PlayCountText *BarLine::play_count_text() const {
     return play_count_text;
 }
 
-PropertyValue BarLine::property_default(Pid property_id) const {
+PropertyValue BarLine::property_default_impl(Pid property_id) const {
     if (EngravingObject *e = const_cast<BarLine *>(this)->property_delegate(property_id)) {
         return e->property_default(property_id);
     }
@@ -432,5 +432,5 @@ PropertyValue BarLine::property_default(Pid property_id) const {
 
         default: break;
     }
-    return EngravingItem::property_default(property_id);
+    return EngravingItem::property_default_impl(property_id);
 }

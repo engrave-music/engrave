@@ -40,12 +40,10 @@ public:
     TripletFeel(const TripletFeel &tf);
     void set_triplet_property();
 
-    TripletFeel *clone() const override { return new TripletFeel(*this); }
-
     TripletFeelType get_triplet_feel_type() const { return triplet_feel_type_; }
 
-    PropertyValue property_default(Pid property_id) const override;
-    Sid get_property_style(Pid id) const override;
+    PropertyValue property_default_impl(Pid property_id) const;
+    Sid get_property_style_impl(Pid id) const;
 
 private:
 

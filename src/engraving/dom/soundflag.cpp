@@ -26,38 +26,36 @@ using namespace mu::engraving;
 
 SoundFlag::SoundFlag(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::SOUND_FLAG, parent) {}
 
-SoundFlag *SoundFlag::clone() const { return new SoundFlag(*this); }
-
-PropertyValue SoundFlag::get_property(Pid id) const {
+PropertyValue SoundFlag::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::PLAY: return play_;
         case Pid::VISIBLE:
         case Pid::AUTOPLACE:
         case Pid::SMALL: return PropertyValue();
         case Pid::APPLY_TO_ALL_STAVES: return apply_to_all_staves_;
-        default: return EngravingItem::get_property(id);
+        default: return EngravingItem::get_property_impl(id);
     }
 }
 
-bool SoundFlag::set_property(Pid id, const PropertyValue &value) {
+bool SoundFlag::set_property_impl(Pid id, const PropertyValue &value) {
     switch (id) {
         case Pid::PLAY: play_ = value.to_bool(); return true;
         case Pid::VISIBLE:
         case Pid::AUTOPLACE:
         case Pid::SMALL: return false;
         case Pid::APPLY_TO_ALL_STAVES: apply_to_all_staves_ = value.to_bool(); return true;
-        default: return EngravingItem::set_property(id, value);
+        default: return EngravingItem::set_property_impl(id, value);
     }
 }
 
-PropertyValue SoundFlag::property_default(Pid id) const {
+PropertyValue SoundFlag::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::PLAY: return true;
         case Pid::VISIBLE:
         case Pid::AUTOPLACE:
         case Pid::SMALL: return PropertyValue();
         case Pid::APPLY_TO_ALL_STAVES: return true;
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }
 

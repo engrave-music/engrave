@@ -108,9 +108,6 @@ public:
 
     FiguredBassItem &operator=(const FiguredBassItem &) = delete;
 
-    // standard re-implemented virtual functions
-    FiguredBassItem *clone() const override { return new FiguredBassItem(*this); }
-
     bool starts_with_parenthesis() const;
 
     // specific API
@@ -159,9 +156,9 @@ public:
 
     loia::String normalized_text() const;
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     struct LayoutData : public EngravingItem::LayoutData {
         loia::String display_text; // the constructed display text (read-only)
@@ -171,6 +168,7 @@ public:
 
 private:
 
+    friend struct CloneDispatch;
     friend struct FiguredBass;
 
     FiguredBassItem(FiguredBass *parent, int line = 0);
@@ -233,9 +231,6 @@ public:
     static loia::Vec<loia::String> font_names();
     static bool font_data(int n_idx, loia::String *p_family, loia::String *p_display_name, double *p_size, double *p_line_height);
 
-    // standard re-implemented virtual functions
-    FiguredBass *clone() const override { return new FiguredBass(*this); }
-
     FiguredBassItem *create_item(int line) { return new FiguredBassItem(this, line); }
 
     void set_visible(bool f) override;
@@ -254,9 +249,9 @@ public:
     double additional_cont_line_x(double page_pos_y) const; // returns the X coord (in page coord) of cont. line at pagePosY, if any
     FiguredBass *next_figured_bass() const;                 // returns next *adjacent* f.b. item, if any
 
-    PropertyValue get_property(Pid property_id) const override;
-    bool set_property(Pid property_id, const PropertyValue &) override;
-    PropertyValue property_default(Pid) const override;
+    PropertyValue get_property_impl(Pid property_id) const;
+    bool set_property_impl(Pid property_id, const PropertyValue &);
+    PropertyValue property_default_impl(Pid) const;
 
     size_t items_count() const { return items_.size(); }
 
@@ -287,11 +282,13 @@ public:
 
 private:
 
+    friend struct CloneDispatch;
     friend struct Factory;
+    friend struct PropertyDispatch;
     FiguredBass(DummyParentOr<Segment> parent);
     FiguredBass(const FiguredBass &);
 
-    Sid get_property_style(Pid) const override;
+    Sid get_property_style_impl(Pid) const;
 
     loia::Vec<FiguredBassItem *> items_; // the individual lines of the F.B.
 

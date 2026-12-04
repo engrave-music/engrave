@@ -195,7 +195,7 @@ Clef *Clef::other_clef() {
     return to_clef(other_segm->element(track()));
 }
 
-PropertyValue Clef::get_property(Pid property_id) const {
+PropertyValue Clef::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::CLEF_TYPE_CONCERT: return clef_types_.concert_clef;
         case Pid::CLEF_TYPE_TRANSPOSING: return clef_types_.transposing_clef;
@@ -203,11 +203,11 @@ PropertyValue Clef::get_property(Pid property_id) const {
         case Pid::SMALL: return is_small();
         case Pid::CLEF_TO_BARLINE_POS: return clef_to_barline_position_;
         case Pid::IS_COURTESY: return is_courtesy_;
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
-bool Clef::set_property(Pid property_id, const PropertyValue &v) {
+bool Clef::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::CLEF_TYPE_CONCERT: set_concert_clef(v.value<ClefType>()); break;
         case Pid::CLEF_TYPE_TRANSPOSING: set_transposing_clef(v.value<ClefType>()); break;
@@ -222,7 +222,7 @@ bool Clef::set_property(Pid property_id, const PropertyValue &v) {
             break;
         }
         case Pid::IS_COURTESY: is_courtesy_ = v.to_bool(); break;
-        default: return EngravingItem::set_property(property_id, v);
+        default: return EngravingItem::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
@@ -292,7 +292,7 @@ void Clef::manage_exclusion_from_parts(bool exclude) {
     }
 }
 
-PropertyValue Clef::property_default(Pid id) const {
+PropertyValue Clef::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::CLEF_TYPE_CONCERT: return ClefType::INVALID;
         case Pid::CLEF_TYPE_TRANSPOSING: return ClefType::INVALID;
@@ -300,7 +300,7 @@ PropertyValue Clef::property_default(Pid id) const {
         case Pid::SMALL: return false;
         case Pid::CLEF_TO_BARLINE_POS: return ClefToBarlinePosition::AUTO;
         case Pid::IS_COURTESY: return false;
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }
 

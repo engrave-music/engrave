@@ -111,7 +111,7 @@ void SpannerSegment::spatium_changed(double ov, double nv) {
     }
 }
 
-EngravingObject *SpannerSegment::property_delegate(Pid pid) const {
+EngravingObject *SpannerSegment::property_delegate_impl(Pid pid) const {
     switch (pid) {
         case Pid::PLAY:
         case Pid::EXCLUDE_FROM_OTHER_PARTS:
@@ -124,17 +124,17 @@ EngravingObject *SpannerSegment::property_delegate(Pid pid) const {
     return nullptr;
 }
 
-engraving::PropertyValue SpannerSegment::get_property(Pid pid) const {
+engraving::PropertyValue SpannerSegment::get_property_impl(Pid pid) const {
     if (EngravingObject *e = const_cast<SpannerSegment *>(this)->property_delegate(pid)) {
         return e->get_property(pid);
     }
     switch (pid) {
         case Pid::OFFSET2: return offset2_;
-        default: return EngravingItem::get_property(pid);
+        default: return EngravingItem::get_property_impl(pid);
     }
 }
 
-bool SpannerSegment::set_property(Pid pid, const PropertyValue &v) {
+bool SpannerSegment::set_property_impl(Pid pid, const PropertyValue &v) {
     if (EngravingObject *e = property_delegate(pid)) {
         return e->set_property(pid, v);
     }
@@ -143,28 +143,28 @@ bool SpannerSegment::set_property(Pid pid, const PropertyValue &v) {
             offset2_ = v.value<PointF>();
             trigger_layout();
             break;
-        default: return EngravingItem::set_property(pid, v);
+        default: return EngravingItem::set_property_impl(pid, v);
     }
     return true;
 }
 
-PropertyValue SpannerSegment::property_default(Pid pid) const {
+PropertyValue SpannerSegment::property_default_impl(Pid pid) const {
     if (EngravingObject *e = const_cast<SpannerSegment *>(this)->property_delegate(pid)) {
         return e->property_default(pid);
     }
     switch (pid) {
         case Pid::OFFSET2: return PointF();
-        default: return EngravingItem::property_default(pid);
+        default: return EngravingItem::property_default_impl(pid);
     }
 }
 
 PointF SpannerSegment::default_pos() const { return spanner() ? spanner()->default_pos() : PointF(); }
 
-Sid SpannerSegment::get_property_style(Pid pid) const {
+Sid SpannerSegment::get_property_style_impl(Pid pid) const {
     if (EngravingObject *e = const_cast<SpannerSegment *>(this)->property_delegate(pid)) {
         return e->get_property_style(pid);
     }
-    return EngravingItem::get_property_style(pid);
+    return EngravingItem::get_property_style_impl(pid);
 }
 
 void SpannerSegment::reset_property(Pid pid) {
@@ -381,7 +381,7 @@ void Spanner::set_score(Score *s) {
     }
 }
 
-PropertyValue Spanner::get_property(Pid property_id) const {
+PropertyValue Spanner::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::PLAY: return play_spanner_;
         case Pid::SPANNER_TICK: return tick_;
@@ -395,10 +395,10 @@ PropertyValue Spanner::get_property(Pid property_id) const {
         case Pid::LOCATION_NOTE: return Location::get_location_property(property_id, start_element(), end_element());
         default: break;
     }
-    return EngravingItem::get_property(property_id);
+    return EngravingItem::get_property_impl(property_id);
 }
 
-bool Spanner::set_property(Pid property_id, const PropertyValue &v) {
+bool Spanner::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::PLAY: set_play_spanner(v.to_bool()); break;
         case Pid::SPANNER_TICK:
@@ -435,18 +435,18 @@ bool Spanner::set_property(Pid property_id, const PropertyValue &v) {
                 relink_properties_to_master(PropertyGroup::APPEARANCE);
             }
             break;
-        default: return EngravingItem::set_property(property_id, v);
+        default: return EngravingItem::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue Spanner::property_default(Pid property_id) const {
+PropertyValue Spanner::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::PLAY: return true;
         default: break;
     }
-    return EngravingItem::property_default(property_id);
+    return EngravingItem::property_default_impl(property_id);
 }
 
 void Spanner::compute_start_element() {

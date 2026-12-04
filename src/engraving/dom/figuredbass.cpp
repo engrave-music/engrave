@@ -370,7 +370,7 @@ loia::String FiguredBassItem::normalized_text() const {
 
 //   PROPERTY METHODS
 
-PropertyValue FiguredBassItem::get_property(Pid property_id) const {
+PropertyValue FiguredBassItem::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::FBPREFIX: return int(prefix_);
         case Pid::FBDIGIT: return digit_;
@@ -381,11 +381,11 @@ PropertyValue FiguredBassItem::get_property(Pid property_id) const {
         case Pid::FBPARENTHESIS3: return int(parenth_[2]);
         case Pid::FBPARENTHESIS4: return int(parenth_[3]);
         case Pid::FBPARENTHESIS5: return int(parenth_[4]);
-        default: return EngravingItem::get_property(property_id);
+        default: return EngravingItem::get_property_impl(property_id);
     }
 }
 
-bool FiguredBassItem::set_property(Pid property_id, const PropertyValue &v) {
+bool FiguredBassItem::set_property_impl(Pid property_id, const PropertyValue &v) {
     int val = v.to_int();
     switch (property_id) {
         case Pid::FBPREFIX:
@@ -437,19 +437,19 @@ bool FiguredBassItem::set_property(Pid property_id, const PropertyValue &v) {
             }
             parenth_[4] = (Parenthesis) val;
             break;
-        default: return EngravingItem::set_property(property_id, v);
+        default: return EngravingItem::set_property_impl(property_id, v);
     }
     trigger_layout();
     return true;
 }
 
-PropertyValue FiguredBassItem::property_default(Pid id) const {
+PropertyValue FiguredBassItem::property_default_impl(Pid id) const {
     switch (id) {
         case Pid::FBPREFIX:
         case Pid::FBSUFFIX: return int(Modifier::NONE);
         case Pid::FBDIGIT: return ::mu::engraving::fbi_digit_none;
         case Pid::FBCONTINUATIONLINE: return static_cast<int>(ContLine::NONE);
-        default: return EngravingItem::property_default(id);
+        default: return EngravingItem::property_default_impl(id);
     }
 }
 
@@ -509,7 +509,7 @@ FiguredBass::~FiguredBass() {
     }
 }
 
-Sid FiguredBass::get_property_style(Pid id) const {
+Sid FiguredBass::get_property_style_impl(Pid id) const {
     // do not use TextBase::getPropertyStyle
     // as most text style properties do not apply
     for (const StyledProperty &p : ::mu::engraving::figured_bass_text_style) {
@@ -517,7 +517,7 @@ Sid FiguredBass::get_property_style(Pid id) const {
             return p.sid;
         }
     }
-    return EngravingItem::get_property_style(id);
+    return EngravingItem::get_property_style_impl(id);
 }
 
 void FiguredBass::regenerate_text() {
@@ -624,20 +624,20 @@ double FiguredBass::additional_cont_line_x(double page_pos_y) const {
 
 //   PROPERTY METHODS
 
-PropertyValue FiguredBass::get_property(Pid property_id) const { return TextBase::get_property(property_id); }
+PropertyValue FiguredBass::get_property_impl(Pid property_id) const { return TextBase::get_property_impl(property_id); }
 
-bool FiguredBass::set_property(Pid property_id, const PropertyValue &v) {
+bool FiguredBass::set_property_impl(Pid property_id, const PropertyValue &v) {
     if (property_id == Pid::TEXT_LINKED_TO_MASTER) {
-        if (TextBase::set_property(property_id, v)) {
+        if (TextBase::set_property_impl(property_id, v)) {
             regenerate_text();
             return true;
         }
         return false;
     }
-    return TextBase::set_property(property_id, v);
+    return TextBase::set_property_impl(property_id, v);
 }
 
-PropertyValue FiguredBass::property_default(Pid id) const { return TextBase::property_default(id); }
+PropertyValue FiguredBass::property_default_impl(Pid id) const { return TextBase::property_default_impl(id); }
 
 void FiguredBass::clear_items() {
     const auto links = link_list();

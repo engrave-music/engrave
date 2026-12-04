@@ -41,8 +41,6 @@ public:
     MeasureRepeat(const MeasureRepeat &);
     MeasureRepeat &operator=(const MeasureRepeat &) = delete;
 
-    MeasureRepeat *clone() const override { return new MeasureRepeat(*this); }
-
     EngravingItem *linked_clone() override { return EngravingItem::linked_clone(); }
 
     static constexpr int max_num_measures = 4;
@@ -62,9 +60,9 @@ public:
 
     Fraction actual_ticks() const { return Rest::ticks(); }
 
-    PropertyValue property_default(Pid) const override;
-    bool set_property(Pid, const PropertyValue &) override;
-    PropertyValue get_property(Pid) const override;
+    PropertyValue property_default_impl(Pid) const;
+    bool set_property_impl(Pid, const PropertyValue &);
+    PropertyValue get_property_impl(Pid) const;
 
     bool place_multiple() const override { return num_measures() == 1; } // prevent overlapping additions with range selection
 

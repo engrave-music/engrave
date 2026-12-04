@@ -46,8 +46,6 @@ public:
 
     ~StaffState();
 
-    StaffState *clone() const override { return new StaffState(*this); }
-
     void set_staff_state_type(const loia::String &);
 
     void set_staff_state_type(StaffStateType st) { staff_state_type_ = st; }
@@ -72,6 +70,7 @@ public:
 
 private:
 
+    friend struct CloneDispatch;
     friend struct Factory;
     StaffState(DummyParentOr<EngravingItem> parent);
     StaffState(const StaffState &);
