@@ -350,7 +350,7 @@ PropertyValue Glissando::get_property(Pid property_id) const {
 bool Glissando::set_property(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::GLISS_TYPE: set_glissando_type(v.value<GlissandoType>()); break;
-        case Pid::GLISS_TEXT: set_text(v.value<String>()); break;
+        case Pid::GLISS_TEXT: set_text(v.value<loia::String>()); break;
         case Pid::GLISS_SHOW_TEXT: set_show_text(v.to_bool()); break;
         case Pid::GLISS_STYLE:
             // Normalize instrument constraints after source inputs are complete,
@@ -360,7 +360,7 @@ bool Glissando::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::GLISS_SHIFT: set_glissando_shift(v.to_bool()); break;
         case Pid::GLISS_EASEIN: set_ease_in(v.to_int()); break;
         case Pid::GLISS_EASEOUT: set_ease_out(v.to_int()); break;
-        case Pid::FONT_FACE: set_font_face(v.value<String>()); break;
+        case Pid::FONT_FACE: set_font_face(v.value<loia::String>()); break;
         case Pid::FONT_SIZE: set_font_size(v.to_real()); break;
         case Pid::FONT_STYLE: set_font_style(FontStyle(v.to_int())); break;
         default:

@@ -56,7 +56,7 @@ const loia::String &EngravingProject::file_path() const { return master_score_->
 
 void EngravingProject::set_file_path(loia::StrView path) { master_score_->set_file_path(path); }
 
-String EngravingProject::app_version() const { return master_score_->mscore_version(); }
+loia::String EngravingProject::app_version() const { return master_score_->mscore_version(); }
 
 int EngravingProject::msc_version() const { return master_score_->msc_version(); }
 

@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/optional.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -83,7 +84,7 @@ public:
 
     void set_dynamic_type(DynamicType val) { dynamic_type_ = val; }
 
-    void set_dynamic_type(const String &);
+    void set_dynamic_type(const loia::String &);
 
     DynamicType dynamic_type() const { return dynamic_type_; }
 
@@ -107,7 +108,7 @@ public:
     PropertyValue property_default(Pid id) const override;
     Sid get_property_style(Pid) const override;
 
-    static String dynamic_text(DynamicType t);
+    static loia::String dynamic_text(DynamicType t);
 
     bool has_custom_text() const { return dynamic_text(dynamic_type_) != xml_text(); }
 
@@ -154,7 +155,7 @@ private:
     M_PROPERTY(bool, avoid_bar_lines, set_avoid_bar_lines)
     M_PROPERTY(bool, center_on_notehead, set_center_on_notehead)
 
-    loia::Pair<DynamicType, String> parse_dynamic_text(const String &) const;
+    loia::Pair<DynamicType, loia::String> parse_dynamic_text(const loia::String &) const;
     DynamicType dynamic_type_ = DynamicType::OTHER;
     bool play_dynamic_ = true;
 

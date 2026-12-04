@@ -38,8 +38,8 @@ struct FontsDatabase {
     FontsDatabase() = default;
 
     void set_default_font(Font::Type type, const FontDataKey &key);
-    void insert_substitution(const String &f1, const String &substitute_name);
-    void remove_substitutions(const String &f1, loia::Span<const String> substitute_names);
+    void insert_substitution(loia::StrView f1, loia::StrView substitute_name);
+    void remove_substitutions(loia::StrView f1, loia::Span<const loia::String> substitute_names);
 
     int add_font(const FontDataKey &key, loia::StrView path);
     int add_font(const FontDataKey &key, std::shared_ptr<io::IODevice> device);

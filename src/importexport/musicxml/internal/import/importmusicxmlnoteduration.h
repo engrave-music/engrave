@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/string.h>
+
 #include "engraving/dom/durationtype.h"
 #include "engraving/types/fraction.h"
 #include "serialization/xmlstreamreader.h"
@@ -42,7 +44,7 @@ struct MusicXmlNoteDuration {
     MusicXmlNoteDuration(int divs, MusicXmlLogger *logger, MusicXmlParserPass1 *pass1)
         : divs_(divs), pass1_(pass1), logger_(logger) { /* nothing so far */ }
 
-    muse::String check_timing(const muse::String &type, const bool rest, const bool grace);
+    loia::String check_timing(const loia::String &type, const bool rest, const bool grace);
 
     engraving::Fraction duration() const { return dura_; } // duration to use
 

@@ -36,6 +36,7 @@
 #include "engraving/dom/dummyparent.h"
 #include "engraving/style/styletypes.h"
 #include "factory.h"
+#include "global/types/text_ops.h"
 #include "harmony.h"
 #include "log.h"
 #include "measure.h"
@@ -86,7 +87,7 @@ struct HarmonyMapKey {
 };
 
 static loia::BTreeMap<HarmonyMapKey /*key*/, loia::Vec<DiagramInfo>> s_harmony_to_diagram_map;
-static loia::HashMap<String /*pattern*/, loia::Vec<String /*harmonyName*/>> s_diagram_pattern_to_harmonies_map;
+static loia::HashMap<loia::String /*pattern*/, loia::Vec<loia::String /*harmonyName*/>> s_diagram_pattern_to_harmonies_map;
 
 void FretDiagram::clear_harmony_caches() {
     s_harmony_to_diagram_map.clear();
@@ -101,17 +102,16 @@ static int canonical_enharmonic_tpc(int tpc) {
     return Tpc::TPC_G_B + (mod < 0 ? mod + ::mu::engraving::tpc_delta_enharmonic : mod);
 }
 
-static HarmonyMapKey create_harmony_map_key(const String &harmony, const NoteSpellingType &spelling_type, const ChordList *cl) {
-    String s = harmony;
+static HarmonyMapKey create_harmony_map_key(const loia::String &harmony, const NoteSpellingType &spelling_type, const ChordList *cl) {
+    loia::String s = harmony;
     NoteCaseType note_case;
     size_t idx;
     int root_tpc = convert_note(s, spelling_type, note_case, idx);
 
     int bass_tpc = Tpc::TPC_INVALID;
-    size_t slash = s.last_index_of('/');
-    if (slash != muse::nidx) {
-        String bs = s.mid(slash + 1);
-        s = s.mid(idx, slash - idx);
+    if (const auto slash = s.rfind('/')) {
+        loia::String bs(muse::text_ops::mid(s, *slash + 1));
+        s = loia::String(muse::text_ops::mid(s, idx, *slash - idx));
         size_t idx2 = 0;
         bass_tpc = convert_note(bs, spelling_type, note_case, idx2);
 
@@ -121,7 +121,7 @@ static HarmonyMapKey create_harmony_map_key(const String &harmony, const NoteSpe
             s = s + "/" + bs;
         }
     } else {
-        s = s.mid(idx);
+        s = loia::String(muse::text_ops::mid(s, idx));
     }
 
     ParsedChord chord;
@@ -134,7 +134,7 @@ static HarmonyMapKey create_harmony_map_key(const String &harmony, const NoteSpe
     return HarmonyMapKey(keys, root_tpc, bass_tpc);
 }
 
-static bool is_simpler_harmony_name(const String &a, const String &b) {
+static bool is_simpler_harmony_name(const loia::String &a, const loia::String &b) {
     if (a.size() != b.size()) {
         return a.size() < b.size();
     }
@@ -219,13 +219,13 @@ Segment *FretDiagram::segment() const {
     return to_segment(ownership_parent());
 }
 
-void FretDiagram::update_diagram(const String &harmony_name) {
+void FretDiagram::update_diagram(const loia::String &harmony_name) {
     loia::Vec<DiagramInfo> available_diagrams = patterns_from_harmony(harmony_name);
     if (available_diagrams.empty()) {
         return;
     }
 
-    String diagram_xml = resolve_diagram(available_diagrams).diagram_xml;
+    loia::String diagram_xml = resolve_diagram(available_diagrams).diagram_xml;
 
     if (diagram_xml.empty()) {
         return;
@@ -475,11 +475,11 @@ void FretDiagram::remove_dots_markers(int ss, int es, int fret) {
     }
 }
 
-String FretDiagram::pattern_from_diagram() const {
+loia::String FretDiagram::pattern_from_diagram() const {
     const int diagram_strings = strings();
     const int offset = fret_offset();
 
-    loia::Vec<String> pattern_parts;
+    loia::Vec<loia::String> pattern_parts;
     const DotMap &dots_map = dots();
 
     for (int i = 0; i < diagram_strings; ++i) {
@@ -506,14 +506,14 @@ String FretDiagram::pattern_from_diagram() const {
 
         if (!dot_list.empty()) {
             const auto &dot_list2 = it->second;
-            loia::Vec<String> dot_descriptions;
+            loia::Vec<loia::String> dot_descriptions;
             for (const auto &dot : dot_list2) {
                 if (dot.is_part_of_slur_barre) {
                     continue;
                 }
 
                 int actual_fret = dot.fret + offset;
-                Char type_char = 'O';
+                char type_char = 'O';
 
                 switch (dot.dtype) {
                     case FretDotType::NORMAL: type_char = 'O'; break;
@@ -523,19 +523,19 @@ String FretDiagram::pattern_from_diagram() const {
                     default: break;
                 }
 
-                dot_descriptions.push_back(String::number(actual_fret) + '-' + type_char);
+                dot_descriptions.push_back(muse::text_ops::number(actual_fret) + '-' + type_char);
             }
 
-            pattern_parts.push_back('[' + muse::join_strings(dot_descriptions, loia::StrView(",")) + ']');
+            pattern_parts.push_back('[' + muse::text_ops::join(dot_descriptions, loia::StrView(",")) + ']');
         } else {
             pattern_parts.push_back("-");
         }
     }
 
-    String pattern = muse::join_strings(pattern_parts, loia::StrView(""));
+    loia::String pattern = muse::text_ops::join(pattern_parts, loia::StrView(""));
 
     const BarreMap &barres_value = barres();
-    loia::Vec<String> barre_parts;
+    loia::Vec<loia::String> barre_parts;
     for (const auto &[fret, b] : barres_value) {
         if (!b.exists()) {
             continue;
@@ -545,24 +545,25 @@ String FretDiagram::pattern_from_diagram() const {
         int start = b.start_string;
         int end = (b.end_string != -1) ? b.end_string : diagram_strings - 1;
 
-        barre_parts.push_back('B' + String::number(adjusted_fret) + '[' + String::number(start) + '-' + String::number(end) + ']');
+        barre_parts.push_back('B' + muse::text_ops::number(adjusted_fret) + '[' + muse::text_ops::number(start) + '-' +
+                              muse::text_ops::number(end) + ']');
     }
 
     if (!barre_parts.empty()) {
-        pattern += ';' + muse::join_strings(barre_parts, loia::StrView(";"));
+        pattern += ';' + muse::text_ops::join(barre_parts, loia::StrView(";"));
     }
 
     return pattern;
 }
 
-loia::Vec<String> FretDiagram::harmonies_from_pattern(const String &pattern) const {
+loia::Vec<loia::String> FretDiagram::harmonies_from_pattern(const loia::String &pattern) const {
     if (s_diagram_pattern_to_harmonies_map.empty()) {
         read_harmony_to_diagram_file(::mu::engraving::harmony_to_diagram_file_path);
     }
     return muse::value(s_diagram_pattern_to_harmonies_map, pattern);
 }
 
-loia::Vec<DiagramInfo> FretDiagram::patterns_from_harmony(const String &harmony_name) {
+loia::Vec<DiagramInfo> FretDiagram::patterns_from_harmony(const loia::String &harmony_name) {
     if (s_harmony_to_diagram_map.empty()) {
         read_harmony_to_diagram_file(::mu::engraving::harmony_to_diagram_file_path);
     }
@@ -646,13 +647,13 @@ Font FretDiagram::fingering_font() const {
     return f;
 }
 
-String FretDiagram::harmony_plain_text() const { return harmony_ ? harmony_->plain_text() : String(); }
+loia::String FretDiagram::harmony_plain_text() const { return harmony_ ? harmony_->plain_text() : loia::String(); }
 
-String FretDiagram::harmony_display_text() const { return harmony_ ? harmony_->display_name() : String(); }
+loia::String FretDiagram::harmony_display_text() const { return harmony_ ? harmony_->display_name() : loia::String(); }
 
 ///   if this is being done by the user, use undoSetHarmony instead
 
-void FretDiagram::set_harmony(String harmony_text) {
+void FretDiagram::set_harmony(loia::String harmony_text) {
     if (!harmony_) {
         Harmony *h = new Harmony(this);
         add(h);
@@ -675,9 +676,9 @@ void FretDiagram::add(EngravingItem *e) {
                 read_harmony_to_diagram_file(::mu::engraving::harmony_to_diagram_file_path);
             }
 
-            String pattern = pattern_from_diagram();
+            loia::String pattern = pattern_from_diagram();
             if (!pattern.empty()) {
-                loia::Vec<String> matched_harmonies = muse::value(s_diagram_pattern_to_harmonies_map, pattern);
+                loia::Vec<loia::String> matched_harmonies = muse::value(s_diagram_pattern_to_harmonies_map, pattern);
                 if (!matched_harmonies.empty()) {
                     harmony_->set_harmony(matched_harmonies.front());
                 }
@@ -841,7 +842,7 @@ bool FretDiagram::is_in_fret_box() const {
     return parent ? parent->is_f_box() : false;
 }
 
-bool FretDiagram::is_custom(const String &harmony_name_for_compare) const {
+bool FretDiagram::is_custom(const loia::String &harmony_name_for_compare) const {
     if (harmony_name_for_compare.empty()) {
         return false;
     }
@@ -877,7 +878,7 @@ bool FretDiagram::is_custom(const String &harmony_name_for_compare) const {
         return true;
     }
 
-    String current_pattern = pattern_from_diagram();
+    loia::String current_pattern = pattern_from_diagram();
 
     for (const DiagramInfo &diagram : available_diagrams) {
         if (diagram.diagram_pattern == current_pattern) {
@@ -922,12 +923,12 @@ void FretDiagram::read_harmony_to_diagram_file(loia::StrView file_path) const {
     }
 }
 
-Char FretItem::marker_to_char(FretMarkerType t) {
+char32_t FretItem::marker_to_char(FretMarkerType t) {
     switch (t) {
-        case FretMarkerType::CIRCLE: return Char('O');
-        case FretMarkerType::CROSS: return Char('X');
+        case FretMarkerType::CIRCLE: return U'O';
+        case FretMarkerType::CROSS: return U'X';
         case FretMarkerType::NONE:
-        default: return Char();
+        default: return 0;
     }
 }
 
@@ -935,20 +936,20 @@ const loia::Vec<FretItem::MarkerTypeNameItem> FretItem::marker_type_name_map = l
     FretItem::MarkerTypeNameItem{FretMarkerType::CIRCLE, "circle"}, FretItem::MarkerTypeNameItem{FretMarkerType::CROSS, "cross"},
     FretItem::MarkerTypeNameItem{FretMarkerType::NONE, "none"});
 
-String FretItem::marker_type_to_name(FretMarkerType t) {
+loia::String FretItem::marker_type_to_name(FretMarkerType t) {
     for (auto i : FretItem::marker_type_name_map) {
         if (i.mtype == t) {
-            return String::from_ascii(i.name);
+            return muse::text_ops::from_ascii(i.name);
         }
     }
 
     ASSERT_X("Unrecognised FretMarkerType!");
-    return String(); // prevent compiler warnings
+    return loia::String(); // prevent compiler warnings
 }
 
-FretMarkerType FretItem::name_to_marker_type(String n) {
+FretMarkerType FretItem::name_to_marker_type(loia::String n) {
     for (auto i : FretItem::marker_type_name_map) {
-        if (String::from_ascii(i.name) == n) {
+        if (n == i.name) {
             return i.mtype;
         }
     }
@@ -960,20 +961,20 @@ const loia::Vec<FretItem::DotTypeNameItem> FretItem::dot_type_name_map = loia::V
     FretItem::DotTypeNameItem{FretDotType::NORMAL, "normal"}, FretItem::DotTypeNameItem{FretDotType::CROSS, "cross"},
     FretItem::DotTypeNameItem{FretDotType::SQUARE, "square"}, FretItem::DotTypeNameItem{FretDotType::TRIANGLE, "triangle"});
 
-String FretItem::dot_type_to_name(FretDotType t) {
+loia::String FretItem::dot_type_to_name(FretDotType t) {
     for (auto i : FretItem::dot_type_name_map) {
         if (i.dtype == t) {
-            return String::from_ascii(i.name);
+            return muse::text_ops::from_ascii(i.name);
         }
     }
 
     ASSERT_X("Unrecognised FretDotType!");
-    return String(); // prevent compiler warnings
+    return loia::String(); // prevent compiler warnings
 }
 
-FretDotType FretItem::name_to_dot_type(String n) {
+FretDotType FretItem::name_to_dot_type(loia::String n) {
     for (auto i : FretItem::dot_type_name_map) {
-        if (String::from_ascii(i.name) == n) {
+        if (n == i.name) {
             return i.dtype;
         }
     }

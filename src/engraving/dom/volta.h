@@ -23,6 +23,7 @@
 #ifndef MU_ENGRAVING_VOLTA_H
 #define MU_ENGRAVING_VOLTA_H
 
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "textlinebase.h"
@@ -80,8 +81,8 @@ public:
     loia::Vec<int> &endings() { return endings_; }
 
     void set_endings(const loia::Vec<int> &l);
-    void set_text(const String &s);
-    String text() const;
+    void set_text(const loia::String &s);
+    loia::String text() const;
 
     bool has_ending(int repeat) const;
     int first_ending() const;

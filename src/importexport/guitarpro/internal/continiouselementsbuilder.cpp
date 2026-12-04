@@ -22,6 +22,7 @@
 #include "continiouselementsbuilder.h"
 
 #include <loia/hash_map.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 
 #include "engraving/dom/chord.h"
@@ -78,9 +79,9 @@ static mu::engraving::ElementType mu_type_from_import_type(ContiniousElementsBui
     return ElementType::INVALID;
 }
 
-static String harmonic_text(ContiniousElementsBuilder::ImportType type) {
+static loia::String harmonic_text(ContiniousElementsBuilder::ImportType type) {
     static const auto names = [] {
-        using Map = loia::HashMap<ContiniousElementsBuilder::ImportType, String>;
+        using Map = loia::HashMap<ContiniousElementsBuilder::ImportType, loia::String>;
         const Map::value_type entries[] = {
             {ContiniousElementsBuilder::ImportType::HARMONIC_ARTIFICIAL, "AH"},
             {ContiniousElementsBuilder::ImportType::HARMONIC_PINCH, "PH"},
@@ -97,7 +98,7 @@ static String harmonic_text(ContiniousElementsBuilder::ImportType type) {
     }
 
     LOGE() << "wrong harmonic type";
-    return String();
+    return loia::String();
 }
 
 static mu::engraving::VibratoType vibrato_type_from_import_type(ContiniousElementsBuilder::ImportType type) {
@@ -373,7 +374,7 @@ void ContiniousElementsBuilder::setup_added_element(track_idx_t track_idx, Impor
         }
         case ElementType::HARMONIC_MARK: {
             if (line_elem->is_text_line_base()) {
-                const String &text = harmonic_text(import_type);
+                const loia::String text = harmonic_text(import_type);
                 to_text_line_base(line_elem)->set_begin_text(text);
                 to_text_line_base(line_elem)->set_continue_text(text);
             }

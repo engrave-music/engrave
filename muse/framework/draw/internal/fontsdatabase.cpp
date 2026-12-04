@@ -36,7 +36,7 @@ void FontsDatabase::set_default_font(Font::Type type, const FontDataKey &key) {
     ++revision_;
 }
 
-void FontsDatabase::insert_substitution(const String &family_name, const String &substitute_name) {
+void FontsDatabase::insert_substitution(loia::StrView family_name, loia::StrView substitute_name) {
     FontDataKey family_key(family_name);
     FontDataKey substitute_key(substitute_name);
     family_substitutions_[family_key].push_back(substitute_key);
@@ -44,7 +44,7 @@ void FontsDatabase::insert_substitution(const String &family_name, const String 
     ++revision_;
 }
 
-void FontsDatabase::remove_substitutions(const String &family_name, const loia::Span<const String> substitute_names) {
+void FontsDatabase::remove_substitutions(loia::StrView family_name, const loia::Span<const loia::String> substitute_names) {
     auto it = family_substitutions_.find(FontDataKey(family_name));
     if (it == family_substitutions_.end()) {
         return;
@@ -52,7 +52,7 @@ void FontsDatabase::remove_substitutions(const String &family_name, const loia::
 
     loia::Vec<FontDataKey> &substitutes = it->second;
     size_t removed = 0;
-    for (const String &substitute_name : substitute_names) {
+    for (const loia::String &substitute_name : substitute_names) {
         const FontDataKey target(substitute_name);
         removed += substitutes.erase_if([&target](const FontDataKey &k) noexcept { return k == target; });
     }

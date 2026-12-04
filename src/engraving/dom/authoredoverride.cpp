@@ -536,13 +536,13 @@ void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue
             if (symbol) symbol->set_sym_angle(value.to_double());
             break;
         case Pid::SCORE_FONT:
-            if (symbol) symbol->set_score_font(item.score()->engraving_fonts()->font_by_name(value.value<String>().to_loia_string()));
+            if (symbol) symbol->set_score_font(item.score()->engraving_fonts()->font_by_name(value.value<loia::String>()));
             break;
         case Pid::TEXT_STYLE:
             if (text) text->set_text_style_type(value.value<TextStyleType>());
             break;
         case Pid::FONT_FACE:
-            if (text) text->set_output_format(FormatId::FONT_FAMILY, value.value<String>());
+            if (text) text->set_output_format(FormatId::FONT_FAMILY, value.value<loia::String>());
             break;
         case Pid::FONT_SIZE:
             if (text) text->set_output_format(FormatId::FONT_SIZE, value.to_double());
@@ -557,7 +557,7 @@ void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue
             }
             break;
         case Pid::TEXT:
-            if (text) text->set_xml_text(value.value<String>());
+            if (text) text->set_xml_text(value.value<loia::String>());
             break;
         case Pid::ALIGN:
             if (text) text->set_align(value.value<Align>());

@@ -33,6 +33,7 @@
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/text.h"
 #include "engraving/engravingproject.h"
+#include "global/types/text_ops.h"
 #include <engrave/fs.h>
 
 namespace engrave {
@@ -83,8 +84,8 @@ void apply_metadata(mu::engraving::MasterScore *score, const CreateOptions &opti
     mu::engraving::ScoreLoad load;
     for (const Field &field : fields) {
         if (field.value.empty()) continue;
-        const muse::String text = muse::String::from_utf8(field.value);
-        score->set_meta_tag(muse::String::from_utf8(field.tag), text);
+        const loia::String text = muse::text_ops::from_utf8(field.value);
+        score->set_meta_tag(muse::text_ops::from_utf8(field.tag), text);
         mu::engraving::TextBase *item = score->get_text(field.style);
         if (!item) item = score->add_text(field.style);
         if (item) item->set_plain_text(text);
@@ -247,13 +248,13 @@ loia::Vec<InstrumentInfo> Engine::instruments() const {
     loia::HashSet<loia::String> seen;
     for (const auto *group : mu::engraving::instrument_catalog().groups) {
         for (const auto *entry : group->instrument_templates) {
-            loia::String id = entry->id.to_loia_string();
+            loia::String id = entry->id;
             if (!seen.insert(id).second) continue;
 
             InstrumentInfo info{
                 .id = loia::move(id),
-                .name = entry->track_name.to_loia_string(),
-                .group_id = group->id.to_loia_string(),
+                .name = entry->track_name,
+                .group_id = group->id,
                 .staff_count = static_cast<int>(entry->staff_count),
                 .transpose = {entry->transpose.diatonic, entry->transpose.chromatic},
                 .uses_drumset = entry->use_drumset,
@@ -262,7 +263,7 @@ loia::Vec<InstrumentInfo> Engine::instruments() const {
                 const auto instrument = mu::engraving::Instrument::from_template(entry);
                 const auto &kit = *instrument.drumset();
                 for (int key = 0; key < mu::engraving::drum_instruments; ++key) {
-                    if (kit.is_valid(key)) info.drums.push_back({key, kit.line(key), kit.voice(key), kit.name(key).to_loia_string()});
+                    if (kit.is_valid(key)) info.drums.push_back({key, kit.line(key), kit.voice(key), kit.name(key)});
                 }
             }
             result.push_back(loia::move(info));

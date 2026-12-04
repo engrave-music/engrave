@@ -6,12 +6,13 @@
 #include <loia/box.h>
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 #include <pugixml.hpp>
 
+#include "global/types/text_ops.h"
 #include "gpdommodel.h"
 #include "gptrack.h"
-#include "types/string.h"
 
 namespace mu::iex::guitarpro {
 
@@ -33,26 +34,26 @@ inline loia::StrView xml_node_name(pugi::xml_node node) {
     }
 }
 
-inline muse::String xml_text(pugi::xml_node node) {
+inline loia::String xml_text(pugi::xml_node node) {
     if (!node || node.type() != pugi::node_element) {
         return {};
     }
-    muse::String result;
+    loia::String result;
     for (pugi::xml_node child = node.first_child(); child; child = child.next_sibling()) {
         const pugi::xml_node_type type = child.type();
         if (type == pugi::node_pcdata || type == pugi::node_cdata) {
-            result += muse::String::from_utf8(child.value());
+            result += muse::text_ops::from_utf8(child.value());
         }
     }
     return result;
 }
 
-inline muse::String xml_attr(pugi::xml_node node, const char *name) {
+inline loia::String xml_attr(pugi::xml_node node, const char *name) {
     if (!node || node.type() != pugi::node_element) {
         return {};
     }
     const pugi::xml_attribute attr = node.attribute(name);
-    return attr ? muse::String::from_utf8(attr.value()) : muse::String();
+    return attr ? muse::text_ops::from_utf8(attr.value()) : loia::String();
 }
 
 struct GP67DomBuilder {
@@ -107,7 +108,7 @@ protected:
     void read_lyrics(pugi::xml_node items, GPTrack *track) const;
     loia::Vec<GPMasterBar::Fermata> read_fermatas(pugi::xml_node fermatas_node) const;
     loia::Vec<GPMasterBar::Direction> read_repeats_jumps(pugi::xml_node repeats_jumps_node) const;
-    loia::Pair<muse::String, muse::String> read_master_bar_section(pugi::xml_node section_node) const;
+    loia::Pair<loia::String, loia::String> read_master_bar_section(pugi::xml_node section_node) const;
     GPMasterBar::Repeat read_repeat(pugi::xml_node repeat_node) const;
     loia::Vec<int> read_ending(pugi::xml_node end_node) const;
 

@@ -67,6 +67,7 @@
 #include "engraving/dom/volta.h"
 #include "engraving/editing/editmeasurerepeat.h"
 #include "engraving/editing/transaction/transaction.h"
+#include "global/types/text_ops.h"
 #include "internal/shared/mnxtypesconv.h"
 #include "log.h"
 #include "mnximporter.h"
@@ -249,7 +250,7 @@ void MnxImporter::create_lyrics(const model::Event &mnx_event, engraving::ChordR
             Lyrics *lyric = Factory::create_lyrics(cr);
             lyric->set_track(cr->track());
             lyric->set_verse(verse);
-            lyric->set_xml_text(String::from_utf8(line->text));
+            lyric->set_xml_text(muse::text_ops::from_utf8(line->text));
             lyric->set_syllabic(to_muse_score_lyrics_syllabic(line->type_or_default()));
             /// @todo styled text when supported by MNX.
             /// @todo word extension span, if mnx ever provides it
@@ -272,7 +273,7 @@ void MnxImporter::create_lyrics(const model::Event &mnx_event, engraving::ChordR
             }
         }
         lyric->set_verse(verse);
-        lyric->set_xml_text(String::from_utf8(line.text));
+        lyric->set_xml_text(muse::text_ops::from_utf8(line.text));
         lyric->set_syllabic(to_muse_score_lyrics_syllabic(line.type_or_default()));
         /// @todo import word extension span, if mnx ever provides it
         cr->add(lyric);
@@ -979,10 +980,12 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
     const bool is_accent = mnx_dynamic.type == model::DynamicGroupType::ACCENT;
     const loia::Optional<model::DynamicValue> residual_value = is_accent ? mnx_dynamic.residual_value : loia::nullopt;
 
-    String dynamic_text = mnx_dynamic.prefix ? String::from_utf8(*mnx_dynamic.prefix) : String();
+    loia::String dynamic_text = mnx_dynamic.prefix ? muse::text_ops::from_utf8(*mnx_dynamic.prefix) : loia::String();
     auto append_glyph = [&](loia::StrView glyph_name) {
         if (!glyph_name.empty()) {
-            dynamic_text += "<sym>" + String::from_utf8(glyph_name) + "</sym>";
+            dynamic_text.append("<sym>");
+            dynamic_text.append(muse::text_ops::from_utf8(glyph_name).view());
+            dynamic_text.append("</sym>");
         }
     };
     // Prefer glyphs over value. MNX can now spell out every dynamic MuseScore has a type for,
@@ -1024,7 +1027,7 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
         if (!dynamic_text.empty()) {
             dynamic_text += " ";
         }
-        dynamic_text += String::from_utf8(*mnx_dynamic.suffix);
+        dynamic_text += muse::text_ops::from_utf8(*mnx_dynamic.suffix);
     }
 
     dyn->set_dynamic_type(dynamic_text);

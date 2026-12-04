@@ -338,7 +338,7 @@ PropertyValue TRead::read_property_value(Pid id, XmlReader &e, ReadContext &ctx)
             return PropertyValue::from_value(g.nodes());
         }
         case PType::DURATION_TYPE_WITH_DOTS:
-        case PType::INT_VEC: return PropertyValue(TConv::from_xml(String(e.read_text()), loia::Vec<int>()));
+        case PType::INT_VEC: return PropertyValue(TConv::from_xml(e.read_text(), loia::Vec<int>()));
 
         case PType::PLAYTECH_TYPE: return PropertyValue(TConv::from_xml(e.read_ascii_text(), PlayingTechniqueType::NATURAL));
         case PType::TEMPOCHANGE_TYPE: return PropertyValue(TConv::from_xml(e.read_ascii_text(), GradualTempoChangeType::UNDEFINED));
@@ -617,8 +617,8 @@ void TRead::read(TempoText *t, XmlReader &e, ReadContext &ctx) {
         }
     }
     // check sanity
-    if (t->xml_text().is_empty()) {
-        t->set_xml_text(String("<sym>metNoteQuarterUp</sym> = %1").arg(int(lrint(t->tempo().to_bpm().val))));
+    if (t->xml_text().empty()) {
+        t->set_xml_text(muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", int(lrint(t->tempo().to_bpm().val))));
         t->set_visible(false);
     }
 
@@ -683,7 +683,7 @@ bool TRead::read_properties(StaffTextBase *t, XmlReader &e, ReadContext &ctx) {
 
     if (tag == "MidiAction") {
         int channel = e.int_attribute("channel", 0);
-        String name = e.attribute("name");
+        loia::String name = e.attribute("name");
         bool found = false;
         size_t n = t->channel_actions().size();
         for (size_t i = 0; i < n; ++i) {
@@ -927,7 +927,7 @@ void TRead::read(Instrument *item, XmlReader &e, ReadContext &ctx, Part *part) {
 
     if (item->channel().empty()) { // for backward compatibility
         auto fallback_channel = loia::make_box<InstrChannel>();
-        fallback_channel->set_name(String::from_utf8(InstrChannel::default_name));
+        fallback_channel->set_name(muse::text_ops::from_utf8(InstrChannel::default_name));
         fallback_channel->set_program(item->recognize_midi_program());
         item->append_channel(loia::move(fallback_channel));
     } else if (item->channel(0)->program() == -1) {
@@ -1037,7 +1037,7 @@ void TRead::read(InstrChannel *item, XmlReader &e, Part *part) {
     // synti = 0;
     item->set_name(e.attribute("name"));
     if (item->name() == "") {
-        item->set_name(String::from_utf8(InstrChannel::default_name));
+        item->set_name(muse::text_ops::from_utf8(InstrChannel::default_name));
     }
 
     int midi_port = -1;
@@ -1111,17 +1111,17 @@ void TRead::read(MidiArticulation *item, XmlReader &e) {
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "velocity") {
-            String text(e.read_text());
+            loia::String text(e.read_text());
             if (text.ends_with("%")) {
-                text = text.left(text.size() - 1);
+                muse::text_ops::chop(text, 1);
             }
-            item->velocity = text.to_int();
+            item->velocity = muse::text_ops::to_int(text);
         } else if (tag == "gateTime") {
-            String text(e.read_text());
+            loia::String text(e.read_text());
             if (text.ends_with("%")) {
-                text = text.left(text.size() - 1);
+                muse::text_ops::chop(text, 1);
             }
-            item->gate_time = text.to_int();
+            item->gate_time = muse::text_ops::to_int(text);
         } else if (tag == "descr") {
             item->descr = e.read_text();
         } else {
@@ -1301,7 +1301,7 @@ void TRead::read(StaffState *s, XmlReader &e, ReadContext &ctx) {
 }
 
 void TRead::read(FiguredBass *b, XmlReader &e, ReadContext &ctx) {
-    String normalized_text;
+    loia::String normalized_text;
     int idx = 0;
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
@@ -1316,8 +1316,8 @@ void TRead::read(FiguredBass *b, XmlReader &e, ReadContext &ctx) {
             TRead::read(p_item, e, ctx);
             b->append_item(p_item);
             // add item normalized text
-            if (!normalized_text.is_empty()) {
-                normalized_text.append('\n');
+            if (!normalized_text.empty()) {
+                normalized_text.push_back('\n');
             }
             normalized_text.append(p_item->normalized_text());
         }
@@ -1364,7 +1364,7 @@ void TRead::read(Excerpt *item, XmlReader &e, ReadContext &) {
     while (e.read_next_start_element()) {
         const loia::StrView tag = e.name();
         if (tag == "name" || tag == "title") {
-            item->set_name(e.read_text().trimmed(), /*saveAndNotify=*/false);
+            item->set_name(loia::String(muse::text_ops::trim_unicode(e.read_text())), /*saveAndNotify=*/false);
         } else if (tag == "part") {
             size_t part_idx = static_cast<size_t>(e.read_int());
             if (part_idx >= pl.size()) {
@@ -1427,7 +1427,7 @@ void TRead::read(Image *img, XmlReader &e, ReadContext &ctx) {
             loaded = img->load_from_store(e.read_text().view());
         } else if (tag == "linkPath") {
             if (img->configuration()->allow_reading_images_from_outside_mscz() && !loaded) {
-                loaded = img->load_from_file(e.read_text().to_loia_string());
+                loaded = img->load_from_file(e.read_text());
             } else {
                 e.skip_current_element();
             }
@@ -1646,7 +1646,7 @@ void TRead::read(Marker *m, XmlReader &e, ReadContext &ctx) {
         const loia::StrView tag(e.name());
         if (tag == "label") {
             loia::StrView s(e.read_ascii_text());
-            m->set_label(String::from_ascii(s));
+            m->set_label(muse::text_ops::from_ascii(s));
         } else if (read_property(m, tag, e, ctx, Pid::MARKER_TYPE)) {
         } else if (read_property(m, tag, e, ctx, Pid::MARKER_CENTER_ON_SYMBOL)) {
         } else if (tag == "musicSymbolSize") {
@@ -2168,14 +2168,14 @@ bool TRead::read_properties(BSymbol *sym, XmlReader &e, ReadContext &ctx) {
 
 void TRead::read(Symbol *sym, XmlReader &e, ReadContext &ctx) {
     SymId sym_id = SymId::NO_SYM;
-    String font_name;
+    loia::String font_name;
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "name") {
-            String val(e.read_text());
+            loia::String val(e.read_text());
             sym_id = SymNames::sym_id_by_name(val);
             if (val != "noSym" && sym_id == SymId::NO_SYM) {
-                LOGD("unknown symbol <%s>, falling back to no symbol", muPrintable(val));
+                LOGD("unknown symbol <%s>, falling back to no symbol", val.c_str());
             }
             sym->set_sym(sym_id);
             read_child_property(*sym, Pid::SYMBOL, PropertyValue::from_value(sym_id), PropertyFlags::NOSTYLE, ctx);
@@ -2212,7 +2212,7 @@ void TRead::read(SoundFlag *item, XmlReader &xml, ReadContext &) {
         if (tag == "play") {
             item->set_play(xml.read_bool());
         } else if (tag == "presets") {
-            item->set_sound_presets(xml.read_text().split(","));
+            item->set_sound_presets(muse::text_ops::split_strings(xml.read_text(), ","));
         } else if (tag == "playingTechnique") {
             item->set_playing_technique(xml.read_text());
         } else if (tag == "applyToAllStaves") {
@@ -2409,7 +2409,7 @@ bool TRead::read_properties(ChordRest *ch, XmlReader &e, ReadContext &ctx) {
     return true;
 }
 
-static bool chord_line_number(const String &text, double &value) {
+static bool chord_line_number(const loia::String &text, double &value) {
     const loia::StrView bytes = text.view();
     if (bytes.empty() || bytes.size() > 128) {
         return false;
@@ -2565,11 +2565,11 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
         return;
     }
     if (invalid_offsets) {
-        e.raise_error(String::from_utf8("ChordLine offsets require complete finite numeric coordinates (no underflow)"));
+        e.raise_error(muse::text_ops::from_utf8("ChordLine offsets require complete finite numeric coordinates (no underflow)"));
         return;
     }
     if (has_offsets && has_path) {
-        e.raise_error(String::from_utf8("ChordLine cannot mix legacy Path and o1-o4 offsets"));
+        e.raise_error(muse::text_ops::from_utf8("ChordLine cannot mix legacy Path and o1-o4 offsets"));
         return;
     }
     const double point_unit = ctx.transaction_snapshot ? 1.0 : (l->offset_is_spatium_dependent() ? ctx.spatium() : ::mu::engraving::dpmm);
@@ -2577,7 +2577,7 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
         const PointF physical = position * point_unit;
         if (!std::isfinite(physical.x()) || !std::isfinite(physical.y()) || std::abs(physical.x()) > 1000000.0 ||
             std::abs(physical.y()) > 1000000.0) {
-            e.raise_error(String::from_utf8("ChordLine position exceeds supported geometry range"));
+            e.raise_error(muse::text_ops::from_utf8("ChordLine position exceeds supported geometry range"));
             return;
         }
         l->set_property(Pid::OFFSET, physical);
@@ -2591,7 +2591,7 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
         try {
             l->read_source_offsets(offsets, point_unit);
         } catch (const std::runtime_error &error) {
-            e.raise_error(String::from_utf8(error.what()));
+            e.raise_error(muse::text_ops::from_utf8(error.what()));
         }
     }
 }
@@ -2677,7 +2677,7 @@ void TRead::read(Glissando *g, XmlReader &e, ReadContext &ctx) {
     staff_idx_t staff_idx = track2staff(ctx.track());
     Staff *staff = ctx.score()->staff(staff_idx);
     if (staff) {
-        String instr_id = staff->part()->instrument_id(g->tick());
+        loia::String instr_id = staff->part()->instrument_id(g->tick());
         g->set_is_harp_gliss(instr_id == "harp");
     }
     g->reset_property(Pid::GLISS_STYLE);
@@ -2877,7 +2877,7 @@ void TRead::read(Harmony *h, XmlReader &e, ReadContext &ctx) {
         } else if (tag == "degree") {
             int degree_value = 0;
             int degree_alter = 0;
-            String degree_type;
+            loia::String degree_type;
             while (e.read_next_start_element()) {
                 const loia::StrView t(e.name());
                 if (t == "degree-value") {
@@ -2892,7 +2892,7 @@ void TRead::read(Harmony *h, XmlReader &e, ReadContext &ctx) {
             }
             if (degree_value <= 0 || degree_value > 13 || degree_alter < -2 || degree_alter > 2 ||
                 (degree_type != "add" && degree_type != "alter" && degree_type != "subtract")) {
-                LOGD("incorrect degree: degreeValue=%d degreeAlter=%d degreeType=%s", degree_value, degree_alter, muPrintable(degree_type));
+                LOGD("incorrect degree: degreeValue=%d degreeAlter=%d degreeType=%s", degree_value, degree_alter, degree_type.c_str());
             } else {
                 if (degree_type == "add") {
                     h->add_degree(HDegree(degree_value, degree_alter, HDegreeType::ADD));
@@ -3356,9 +3356,9 @@ void TRead::read(Ottava *o, XmlReader &e, ReadContext &ctx) {
 bool TRead::read_properties(Ottava *o, XmlReader &e, ReadContext &ctx) {
     const loia::StrView tag(e.name());
     if (tag == "subtype") {
-        String s = e.read_text();
+        loia::String s = e.read_text();
         bool ok;
-        int idx = s.to_int(&ok);
+        int idx = muse::text_ops::to_int(s, &ok);
         if (!ok) {
             o->set_ottava_type(OttavaType::OTTAVA_8VA);
             for (OttavaDefault d : ::mu::engraving::ottava_default) {
@@ -3549,7 +3549,7 @@ bool TRead::read_properties(Part *p, XmlReader &e, ReadContext &ctx) {
     } else if (tag == "hideStavesWhenIndividuallyEmpty") {
         p->set_hide_staves_when_individually_empty(e.read_bool());
     } else if (tag == "preferSharpFlat") {
-        String val = e.read_text();
+        loia::String val = e.read_text();
         if (val == "sharps") {
             p->set_prefer_sharp_flat(PreferSharpFlat::SHARPS);
         } else if (val == "flats") {
@@ -3581,8 +3581,8 @@ void TRead::read(Pedal *p, XmlReader &e, ReadContext &ctx) {
             p->reset_property(Pid::END_TEXT);
         } else if (TRead::read_property(p, tag, e, ctx, Pid::BEGIN_HOOK_TYPE)) {
             if (p->begin_hook_type() != HookType::NONE) {
-                p->set_begin_text(String());
-                p->set_continue_text(String());
+                p->set_begin_text(loia::String());
+                p->set_continue_text(loia::String());
             }
         } else if (!read_properties(to_text_line_base(p), e, ctx)) {
             e.unknown();
@@ -3772,10 +3772,9 @@ void TRead::read_hopo_text(HammerOnPullOffSegment *hopo_seg, XmlReader &xml, Rea
     hopo_seg->add_hopo_text(hopo_text);
 }
 
-String TRead::line_break_from_tag(const String &str) {
+loia::String TRead::line_break_from_tag(const loia::String &str) {
     // Raw newlines appearing next to tags (<font size="10> or <sym>...) get eaten by XML readers.
-    String s = str;
-    return s.replace("<br/>", "\n");
+    return muse::text_ops::replace_all(str, "<br/>", "\n");
 }
 
 void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
@@ -4197,8 +4196,8 @@ void TRead::read(BracketItem *b, XmlReader &xml, ReadContext &ctx) {
     }
 }
 
-static muse::String parse_legacy_html(const muse::String &in_html) {
-    if (in_html.is_empty()) {
+static loia::String parse_legacy_html(const loia::String &in_html) {
+    if (in_html.empty()) {
         return in_html;
     }
 
@@ -4314,11 +4313,11 @@ static muse::String parse_legacy_html(const muse::String &in_html) {
     replace_sym(text, 0xee85a8, "<sym>coda</sym>");
     replace_sym(text, 0xee85a9, "<sym>codaSquare</sym>");
 
-    return muse::String(loia::move(text));
+    return text;
 }
 
-String TRead::read_legacy_staff_name(XmlReader &xml) {
-    String name = line_break_from_tag(xml.read_xml());
+loia::String TRead::read_legacy_staff_name(XmlReader &xml) {
+    loia::String name = line_break_from_tag(xml.read_xml());
     if (name.starts_with("<html>")) {
         name = parse_legacy_html(name);
     }
@@ -4534,8 +4533,8 @@ void TRead::read(TimeSig *s, XmlReader &e, ReadContext &ctx) {
     TimeSigType time_sig_type = TimeSigType::NORMAL;
     Fraction sig;
     Fraction stretch(1, 1);
-    String numerator_string;
-    String denominator_string;
+    loia::String numerator_string;
+    loia::String denominator_string;
 
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
@@ -4724,7 +4723,7 @@ bool TRead::read_properties(TextBase *t, XmlReader &e, ReadContext &ctx) {
     }
 
     if (tag == "text") {
-        String str = line_break_from_tag(e.read_xml());
+        loia::String str = line_break_from_tag(e.read_xml());
         t->set_xml_text(str);
         read_child_property(*t, Pid::TEXT, str, t->property_flags(Pid::TEXT), ctx);
         // Checkpoints already carry authored property flags; inline text must not override them.

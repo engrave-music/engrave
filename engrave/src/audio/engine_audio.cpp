@@ -46,7 +46,7 @@
 #include "global/flatmap.h"
 #include "global/io/iodevice.h"
 #include "global/io/streamfile.h"
-#include "global/types/string.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "mpe/internal/articulationprofilesrepository.h"
 #include "score_audio.h"
@@ -246,7 +246,7 @@ loia::String track_name(const MasterScore *master, const InstrumentTrackId &id) 
 
     const Part *part = master->part_by_id(id.part_id);
     if (!part) {
-        return id.instrument_id.to_loia_string();
+        return id.instrument_id;
     }
 
     if (is_playback_chord_symbols_track(id)) {
@@ -255,14 +255,14 @@ loia::String track_name(const MasterScore *master, const InstrumentTrackId &id) 
 
     const Instrument *primary = part->instrument();
     if (primary && primary->id() == id.instrument_id) {
-        return part->part_name().to_loia_string();
+        return part->part_name();
     }
 
     if (const Instrument *instrument = part->instrument_by_id(id.instrument_id)) {
-        return "(" + instrument->track_name().to_loia_string() + ")";
+        return "(" + instrument->track_name() + ")";
     }
 
-    return id.instrument_id.to_loia_string();
+    return id.instrument_id;
 }
 
 // 4.7.6 filled AudioOutputParams. 5.0 splits it: ControlParams carries only

@@ -24,6 +24,7 @@
 #include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 
 #include "engravingitem.h"
 #include "line.h"
@@ -151,9 +152,9 @@ public:
 
         void set_is_inside(bool v) { is_inside_ = v; }
 
-        const String &bend_digit() const { return bend_digit_; }
+        const loia::String &bend_digit() const { return bend_digit_; }
 
-        void set_bend_digit(const String &s) { bend_digit_ = s; }
+        void set_bend_digit(const loia::String &s) { bend_digit_ = s; }
 
         const loia::FlatSet<int> &dive_levels() const { return dive_levels_; }
 
@@ -168,7 +169,7 @@ public:
     private:
         bool up_ = true;
         bool is_inside_ = false;
-        String bend_digit_;
+        loia::String bend_digit_;
         loia::FlatSet<int> dive_levels_;
         bool above_staff_ = false;
     };

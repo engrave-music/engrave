@@ -34,6 +34,7 @@
 #include "engraving/internal/engravingfontsprovider.h"
 #include "engraving/style/styletypes.h"
 #include "global/io/writebudget.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "rw/compat/compatutils.h"
 #include "rw/compat/readchordlisthook.h"
@@ -155,20 +156,20 @@ bool MStyle::read_properties(XmlReader &e) {
                     set(idx, c);
                     e.read_text();
                 } break;
-                case PType::PLACEMENT_V: set(idx, PlacementV(e.read_text().to_int())); break;
-                case PType::PLACEMENT_H: set(idx, PlacementH(e.read_text().to_int())); break;
-                case PType::DIRECTION_H: set(idx, DirectionH(e.read_text().to_int())); break;
+                case PType::PLACEMENT_V: set(idx, PlacementV(muse::text_ops::to_int(e.read_text()))); break;
+                case PType::PLACEMENT_H: set(idx, PlacementH(muse::text_ops::to_int(e.read_text()))); break;
+                case PType::DIRECTION_H: set(idx, DirectionH(muse::text_ops::to_int(e.read_text()))); break;
                 case PType::ORIENTATION: set(idx, TConv::from_xml(e.read_ascii_text(), Orientation::HORIZONTAL)); break;
                 case PType::SHARED_LABEL_ORIENTATION:
                     set(idx, TConv::from_xml(e.read_ascii_text(), SharedLabelOrientation::HORIZONTAL));
                     break;
-                case PType::HOOK_TYPE: set(idx, HookType(e.read_text().to_int())); break;
+                case PType::HOOK_TYPE: set(idx, HookType(muse::text_ops::to_int(e.read_text()))); break;
                 case PType::LINE_TYPE: set(idx, TConv::from_xml(e.read_ascii_text(), LineType::SOLID)); break;
                 case PType::CLEF_TO_BARLINE_POS: set(idx, ClefToBarlinePosition(e.read_int())); break;
                 case PType::TIE_PLACEMENT: set(idx, TConv::from_xml(e.read_ascii_text(), TiePlacement::AUTO)); break;
                 case PType::TIE_DOTS_PLACEMENT: set(idx, TConv::from_xml(e.read_ascii_text(), TieDotsPlacement::AUTO)); break;
-                case PType::GLISS_STYLE: set(idx, GlissandoStyle(e.read_text().to_int())); break;
-                case PType::GLISS_TYPE: set(idx, GlissandoType(e.read_text().to_int())); break;
+                case PType::GLISS_STYLE: set(idx, GlissandoStyle(muse::text_ops::to_int(e.read_text()))); break;
+                case PType::GLISS_TYPE: set(idx, GlissandoType(muse::text_ops::to_int(e.read_text()))); break;
                 case PType::TIMESIG_PLACEMENT: set(idx, TConv::from_xml(e.read_ascii_text(), TimeSigPlacement::NORMAL)); break;
                 case PType::TIMESIG_STYLE: set(idx, TConv::from_xml(e.read_ascii_text(), TimeSigStyle::NORMAL)); break;
                 case PType::TIMESIG_MARGIN: set(idx, TConv::from_xml(e.read_ascii_text(), TimeSigVSMargin::RIGHT_ALIGN_TO_BARLINE)); break;
@@ -189,7 +190,7 @@ bool MStyle::read_properties(XmlReader &e) {
                     set(idx, TConv::from_xml(e.read_ascii_text(), InstrumentNamesFormat::NAME_IN_TRANSP_NUM));
                     break;
                 case PType::AUTO_ON_OFF: set(idx, TConv::from_xml(e.read_ascii_text(), AutoOnOff::AUTO)); break;
-                default: ASSERT_X("unhandled type " + String::number(int(type)));
+                default: ASSERT_X("unhandled type " + muse::text_ops::number(int(type)));
             }
             return true;
         }
@@ -231,18 +232,18 @@ bool MStyle::read_style_val_compat(XmlReader &e) {
 //---------------------------------------------------------
 
 bool MStyle::read_text_style_val_compat(XmlReader &e) {
-    static const loia::Array<loia::Pair<String, FontStyle>, 4> style_names_endings{{{"FontBold", FontStyle::BOLD},
-                                                                                    {"FontItalic", FontStyle::ITALIC},
-                                                                                    {"FontUnderline", FontStyle::UNDERLINE},
-                                                                                    {"FontStrike", FontStyle::STRIKE}}};
+    static constexpr loia::Array<loia::Pair<loia::StrView, FontStyle>, 4> style_names_endings{{{"FontBold", FontStyle::BOLD},
+                                                                                               {"FontItalic", FontStyle::ITALIC},
+                                                                                               {"FontUnderline", FontStyle::UNDERLINE},
+                                                                                               {"FontStrike", FontStyle::STRIKE}}};
 
-    const String tag = String::from_ascii(e.name());
+    const loia::String tag = muse::text_ops::from_ascii(e.name());
     FontStyle read_font_style = FontStyle::NORMAL;
-    String type_name;
-    for (auto &font_style : style_names_endings) {
+    loia::StrView type_name;
+    for (const auto &font_style : style_names_endings) {
         if (tag.ends_with(font_style.first)) {
             read_font_style = font_style.second;
-            type_name = tag.mid(0, tag.size() - font_style.first.size());
+            type_name = muse::text_ops::mid(tag, 0, tag.size() - font_style.first.size());
             break;
         }
     }
@@ -250,14 +251,14 @@ bool MStyle::read_text_style_val_compat(XmlReader &e) {
         return false;
     }
 
-    const String new_font_style_name = type_name + "FontStyle";
+    const loia::String new_font_style_name = loia::String(type_name) + "FontStyle";
     const Sid sid = MStyle::style_idx(new_font_style_name);
     if (sid == Sid::NOSTYLE) {
         LOGW() << "readFontStyleValCompat: couldn't read text readFontStyle value:" << tag;
         return false;
     }
 
-    const bool read_val = bool(e.read_text().to_int());
+    const bool read_val = bool(muse::text_ops::to_int(e.read_text()));
     const PropertyValue &val = value(sid);
     FontStyle new_font_style = val.is_valid() ? FontStyle(val.to_int()) : FontStyle::NORMAL;
     if (read_val) {
@@ -350,8 +351,9 @@ bool MStyle::read(IODevice *device, [[maybe_unused]] bool ign) {
     XmlReader e(device);
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
-            const String version_tag = e.attribute("version").remove('.');
-            const int msc_version = version_tag.to_int();
+            loia::String version_tag = e.attribute("version");
+            muse::text_ops::remove_first_char(version_tag, U'.');
+            const int msc_version = muse::text_ops::to_int(version_tag);
             while (e.read_next_start_element()) {
                 if (e.name() == "Style") {
                     read(e, nullptr, msc_version);
@@ -429,13 +431,13 @@ void MStyle::read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook,
             e.skip_current_element();
         } else if (tag == "pedalText" && msc_version < 420) {
             // Ignore old default
-            String ped_text = e.read_text();
+            loia::String ped_text = e.read_text();
             if (!ped_text.empty()) {
                 set(Sid::PEDAL_TEXT, ped_text);
             }
         } else if (tag == "pedalContinueText" && msc_version < 420) {
             // Ignore old default
-            String ped_cont_text = e.read_text();
+            loia::String ped_cont_text = e.read_text();
             if (!ped_cont_text.empty()) {
                 set(Sid::PEDAL_TEXT, ped_cont_text);
             }
@@ -493,7 +495,7 @@ void MStyle::read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook,
         } else if (tag == "systemOffsetType") { // pre-4.4 typo
             set(Sid::SYSTEM_TEXT_OFFSET_TYPE, e.read_int());
         } else if (tag == "systemPlacement") { // pre-4.4 typo
-            set(Sid::SYSTEM_TEXT_PLACEMENT, PlacementV(e.read_text().to_int()));
+            set(Sid::SYSTEM_TEXT_PLACEMENT, PlacementV(muse::text_ops::to_int(e.read_text())));
         } else if (tag == "systemPosAbove") { // pre-4.4 typo
             set(Sid::SYSTEM_TEXT_POS_ABOVE, PointF(e.read_point()));
         } else if (tag == "systemPosBelow") { // pre-4.4 typo
@@ -525,7 +527,7 @@ void MStyle::read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook,
         } else if (tag == "staffOffsetType") { // pre-4.4 typo
             set(Sid::STAFF_TEXT_OFFSET_TYPE, e.read_int());
         } else if (tag == "staffPlacement") { // pre-4.4 typo
-            set(Sid::STAFF_TEXT_PLACEMENT, PlacementV(e.read_text().to_int()));
+            set(Sid::STAFF_TEXT_PLACEMENT, PlacementV(muse::text_ops::to_int(e.read_text())));
         } else if (tag == "staffTextPosAbove" // pre-4.4 typo, certainly before 3.6, even before 3.5
                    && msc_version <= 410) {   // so we might test for < 302, however version_ seems set to 410 here?!?
             double staff_text_pos_above_y = e.read_double();
@@ -593,9 +595,9 @@ void MStyle::read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook,
         } else if (tag == "chordDescriptionFile" && msc_version < 460) {
             const loia::StrView val = e.read_ascii_text();
             if (val == "chords_std.xml") {
-                set(Sid::CHORD_DESCRIPTION_FILE, String("chords_legacy.xml"));
+                set(Sid::CHORD_DESCRIPTION_FILE, loia::String("chords_legacy.xml"));
             } else {
-                set(Sid::CHORD_DESCRIPTION_FILE, String::from_ascii(val));
+                set(Sid::CHORD_DESCRIPTION_FILE, muse::text_ops::from_ascii(val));
             }
         } else if (tag == "chordStyle" && msc_version < 460) {
             const loia::StrView val = e.read_ascii_text();
@@ -900,10 +902,9 @@ const char *MStyle::value_name(const Sid i) {
     return name.empty() ? "" : name.data();
 }
 
-Sid MStyle::style_idx(const String &name) {
-    const loia::StrView sv = name.view();
+Sid MStyle::style_idx(loia::StrView name) {
     for (const StyleDef::StyleValue &st : StyleDef::style_values) {
-        if (st.xml_name == sv) {
+        if (st.xml_name == name) {
             return st.sid;
         }
     }

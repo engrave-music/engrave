@@ -141,6 +141,7 @@
 #include "engraving/style/styletypes.h"
 #include "global/realfn.h"
 #include "global/types/number.h"
+#include "global/types/text_ops.h"
 #include "guitarbendlayout.h"
 #include "harmonylayout.h"
 #include "horizontalspacing.h"
@@ -1229,7 +1230,7 @@ void TLayout::layout_bracket(const Bracket *item, Bracket::LayoutData *ldata, co
 
     switch (item->bracket_type()) {
         case BracketType::BRACE: {
-            String musical_symbol_font = conf.style_st(Sid::MUSICAL_SYMBOL_FONT);
+            loia::String musical_symbol_font = conf.style_st(Sid::MUSICAL_SYMBOL_FONT);
             if (musical_symbol_font == "Emmentaler" || musical_symbol_font == "Gonville") {
                 ldata->brace_symbol = SymId::NO_SYM;
                 double w = conf.style_absolute(Sid::AKKOLADE_WIDTH);
@@ -1798,14 +1799,14 @@ void TLayout::layout_fermata(const Fermata *item, Fermata::LayoutData *ldata) {
     }
 
     ldata->sym_id = item->sym_id();
-    String name = String::from_ascii(SymNames::name_for_sym_id(item->sym_id()));
+    loia::String name = muse::text_ops::from_ascii(SymNames::name_for_sym_id(item->sym_id()));
     if (item->place_above()) {
         if (name.ends_with("Below")) {
-            ldata->sym_id = SymNames::sym_id_by_name(name.left(name.size() - 5) + "Above");
+            ldata->sym_id = SymNames::sym_id_by_name(loia::String(muse::text_ops::left(name, name.size() - 5)) + "Above");
         }
     } else {
         if (name.ends_with("Above")) {
-            ldata->sym_id = SymNames::sym_id_by_name(name.left(name.size() - 5) + "Below");
+            ldata->sym_id = SymNames::sym_id_by_name(loia::String(muse::text_ops::left(name, name.size() - 5)) + "Below");
         }
     }
 
@@ -1845,7 +1846,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
     f.set_point_size_f(m);
     FontMetrics fm(f);
 
-    String str;
+    loia::String str;
     double x = item->sym_width(SymId::NOTEHEAD_BLACK) * .5;
     double x1 = 0.0;
     double x2 = 0.0;
@@ -1855,7 +1856,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
     int style = ctx.conf().style_i(Sid::FIGURED_BASS_STYLE);
 
     if (item->parenth1() != FiguredBassItem::Parenthesis::NONE) {
-        str.append(FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth1())]);
+        muse::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth1())]);
     }
 
     // prefix
@@ -1864,7 +1865,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
         if (item->digit() == ::mu::engraving::fbi_digit_none) {
             x1 = fm.width(str);
         }
-        str.append(FiguredBass::fb_fonts()[font].display_accidental[int(item->prefix())]);
+        muse::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_accidental[int(item->prefix())]);
         // if no digit, the string from here onward 'hangs' to the right of the note
         if (item->digit() == ::mu::engraving::fbi_digit_none) {
             x2 = fm.width(str);
@@ -1872,7 +1873,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
     }
 
     if (item->parenth2() != FiguredBassItem::Parenthesis::NONE) {
-        str.append(FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth2())]);
+        muse::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth2())]);
     }
 
     // digit
@@ -1885,15 +1886,16 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
             (item->suffix() == FiguredBassItem::Modifier::CROSS || item->suffix() == FiguredBassItem::Modifier::BACKSLASH ||
              item->suffix() == FiguredBassItem::Modifier::SLASH) &&
             item->parenth3() == FiguredBassItem::Parenthesis::NONE) {
-            str.append(FiguredBass::fb_fonts()[font]
-                           .display_digit[style][item->digit()][int(item->suffix()) - (int(FiguredBassItem::Modifier::CROSS) - 1)]);
+            muse::text_ops::append_char(
+                str, FiguredBass::fb_fonts()[font]
+                         .display_digit[style][item->digit()][int(item->suffix()) - (int(FiguredBassItem::Modifier::CROSS) - 1)]);
         }
         // if several digits or no shape combination, convert _digit to font styled chars
         else {
-            String digits;
+            loia::String digits;
             int digit = item->digit();
             while (true) {
-                digits.prepend(FiguredBass::fb_fonts()[font].display_digit[style][(digit % 10)][0]);
+                muse::text_ops::prepend_char(digits, FiguredBass::fb_fonts()[font].display_digit[style][(digit % 10)][0]);
                 digit /= 10;
                 if (digit == 0) {
                     break;
@@ -1906,7 +1908,7 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
     }
 
     if (item->parenth3() != FiguredBassItem::Parenthesis::NONE) {
-        str.append(FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth3())]);
+        muse::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth3())]);
     }
 
     // suffix
@@ -1915,11 +1917,11 @@ void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassI
         ((item->suffix() != FiguredBassItem::Modifier::CROSS && item->suffix() != FiguredBassItem::Modifier::BACKSLASH &&
           item->suffix() != FiguredBassItem::Modifier::SLASH) ||
          item->digit() == ::mu::engraving::fbi_digit_none || item->parenth3() != FiguredBassItem::Parenthesis::NONE)) {
-        str.append(FiguredBass::fb_fonts()[font].display_accidental[int(item->suffix())]);
+        muse::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_accidental[int(item->suffix())]);
     }
 
     if (item->parenth4() != FiguredBassItem::Parenthesis::NONE) {
-        str.append(FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth4())]);
+        muse::text_ops::append_char(str, FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth4())]);
     }
 
     //! NOTE Look like, this text not layout data (not depends by position)
@@ -2275,7 +2277,7 @@ void TLayout::layout_fret_diagram(const FretDiagram *item, FretDiagram::LayoutDa
         }
         Font scaled_font(item->fret_num_font());
         FontMetrics fm2(scaled_font);
-        String fret_text = String::number(item->fret_offset() + 1);
+        loia::String fret_text = muse::text_ops::number(item->fret_offset() + 1);
         if (ctx.conf().style_b(Sid::FRET_USE_CUSTOM_SUFFIX)) {
             fret_text += ctx.conf().style_st(Sid::FRET_CUSTOM_SUFFIX);
         }
@@ -2312,7 +2314,7 @@ void TLayout::layout_fret_diagram(const FretDiagram *item, FretDiagram::LayoutDa
             if (finger == 0) {
                 continue;
             }
-            String finger_s = String::number(finger);
+            loia::String finger_s = muse::text_ops::number(finger);
             double width = font_metrics.width(finger_s);
             double digit_height = font_metrics.tight_bounding_rect(finger_s).height();
             double x_off = -0.5 * width;
@@ -3157,7 +3159,7 @@ void TLayout::layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, cons
 
     ldata->set_bbox(RectF());
     ldata->key_symbols.clear();
-    ldata->jianpu_label = String();
+    ldata->jianpu_label = loia::String();
 
     const Staff *staff = item->staff();
     const StaffType *st_visibility = staff ? staff->staff_type(item->tick()) : nullptr;
@@ -3175,7 +3177,7 @@ void TLayout::layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, cons
         // The Jianpu font and box are in default-spatium units, as for the note digits.
         const double height = st ? st->jianpu_box_h() * item->mag_s() : spatium;
         double width = 0.0;
-        if (!ldata->jianpu_label.is_empty()) {
+        if (!ldata->jianpu_label.empty()) {
             Font font(st ? st->jianpu_font() : Font());
             font.set_point_size_f(font.point_size_f() * item->mag_s());
             width = FontMetrics(font).width(ldata->jianpu_label);
@@ -3513,7 +3515,7 @@ void TLayout::layout_measure_repeat(const MeasureRepeat *item, MeasureRepeat::La
                 }
                 if (place_in_series % ctx.conf().style_i(Sid::MR_NUMBER_EVERY_X_MEASURES) == 0) {
                     if (ctx.conf().style_b(Sid::MR_NUMBER_SERIES_WITH_PARENTHESES)) {
-                        ldata->set_number_sym(String("(%1)").arg(place_in_series));
+                        ldata->set_number_sym(muse::text_ops::arg("(%1)", place_in_series));
                     } else {
                         ldata->set_number_sym(place_in_series);
                     }
@@ -3720,9 +3722,9 @@ void TLayout::layout_note(const Note *item, Note::LayoutData *ldata) {
             }
 
             if (item->display_fret() == Note::DisplayFretOption::ARTIFICIAL_HARMONIC) {
-                ldata->fret_string = String("%1 <%2>").arg(item->fret_string(), String::number(item->harmonic_fret()));
+                ldata->fret_string = muse::text_ops::arg("%1 <%2>", item->fret_string(), muse::text_ops::number(item->harmonic_fret()));
             } else if (item->display_fret() == Note::DisplayFretOption::NATURAL_HARMONIC) {
-                ldata->fret_string = String("<%1>").arg(String::number(item->harmonic_fret()));
+                ldata->fret_string = muse::text_ops::arg("<%1>", muse::text_ops::number(item->harmonic_fret()));
             }
         }
 
@@ -3742,7 +3744,7 @@ void TLayout::layout_note(const Note *item, Note::LayoutData *ldata) {
         // A shared tie whose start note has no shared copy has no start note.
         if (tie_back && tie_back->start_note() && tie_back->start_note()->tpc() == item->tpc()) {
             // A tied continuation shows no accidental: the tied-from digit already does.
-            spelling.accidental = String();
+            spelling.accidental = loia::String();
         }
         ldata->jianpu_digit = spelling.step_name;
         ldata->jianpu_accidental = jianpu_accidental_mark(spelling.accidental);
@@ -3761,7 +3763,7 @@ void TLayout::layout_note(const Note *item, Note::LayoutData *ldata) {
         // The accidental is smaller, above and left of the digit, so that the digit stays
         // on the beams and dots.
         ldata->jianpu_accidental_box = RectF();
-        if (!ldata->jianpu_accidental.is_empty()) {
+        if (!ldata->jianpu_accidental.empty()) {
             Font acc_font(digit_font);
             acc_font.set_point_size_f(digit_font.point_size_f() * Note::LayoutData::jianpu_accidental_mag);
             const FontMetrics acc_fm(acc_font);
@@ -5654,13 +5656,14 @@ void TLayout::layout_time_sig(const TimeSig *item, TimeSig::LayoutData *ldata, c
         ldata->ns.push_back(sym);
         ldata->ds.clear();
     } else {
-        if (item->numerator_string().is_empty()) {
-            ldata->ns = time_sig_sym_ids_from_string(
-                item->numerator_string().is_empty() ? String::number(item->sig().numerator()) : item->numerator_string(), time_sig_style);
-
-            ldata->ds = time_sig_sym_ids_from_string(item->denominator_string().is_empty() ? String::number(item->sig().denominator()) :
-                                                                                             item->denominator_string(),
+        if (item->numerator_string().empty()) {
+            ldata->ns = time_sig_sym_ids_from_string(item->numerator_string().empty() ? muse::text_ops::number(item->sig().numerator()) :
+                                                                                        item->numerator_string(),
                                                      time_sig_style);
+
+            ldata->ds = time_sig_sym_ids_from_string(
+                item->denominator_string().empty() ? muse::text_ops::number(item->sig().denominator()) : item->denominator_string(),
+                time_sig_style);
         } else {
             ldata->ns = time_sig_sym_ids_from_string(item->numerator_string(), time_sig_style);
             ldata->ds = time_sig_sym_ids_from_string(item->denominator_string(), time_sig_style);

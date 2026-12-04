@@ -72,7 +72,7 @@ protected:
 
 private:
 
-    String text_;
+    loia::String text_;
 };
 } // namespace mu::engraving
 #endif

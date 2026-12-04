@@ -24,6 +24,7 @@
 #define MU_ENGRAVING_ARTICULATION_H
 
 #include <loia/flat_set.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 
 #include "chordrest.h"
@@ -121,8 +122,8 @@ public:
 
     void set_visible(bool f) override;
 
-    String articulation_name() const; // type-name of articulation; used for midi rendering
-    static String sym_id2_articulation_name(SymId sym_id);
+    loia::String articulation_name() const; // type-name of articulation; used for midi rendering
+    static loia::String sym_id2_articulation_name(SymId sym_id);
 
     bool layout_close_to_note() const;
 
@@ -156,9 +157,9 @@ public:
 
     void set_play_articulation(bool val) { play_articulation_ = val; }
 
-    String channel_name() const { return channel_name_; }
+    loia::String channel_name() const { return channel_name_; }
 
-    void set_channel_name(const String &s) { channel_name_ = s; }
+    void set_channel_name(const loia::String &s) { channel_name_ = s; }
 
     bool is_double() const { return categories_ & ArticulationCategory::DOUBLE; }
 
@@ -220,7 +221,7 @@ private:
 
     SymId sym_id_ = SymId::NO_SYM;
     DirectionV direction_ = DirectionV::AUTO;
-    String channel_name_;
+    loia::String channel_name_;
 
     ArticulationTextType text_type_ = ArticulationTextType::NO_TEXT;
     Text *text_ = nullptr;

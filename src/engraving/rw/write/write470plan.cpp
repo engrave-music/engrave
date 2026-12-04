@@ -34,6 +34,7 @@
 #include "engraving/types/typesconv.h"
 #include "global/io/writebudget.h"
 #include "global/serialization/xmlstreamreader.h"
+#include "global/types/text_ops.h"
 #include "global/types/translatablestring.h"
 #include "write470diagnostics.h"
 
@@ -155,7 +156,7 @@ ExportWarning instrument_group_warning(loia::String part_eid) {
 }
 
 void warn_active_instrument_groups(const Score &score, loia::Vec<ExportWarning> &warnings) {
-    const auto enabled = [&](const String &group) {
+    const auto enabled = [&](const loia::String &group) {
         const Sid sid = (group == "woodwinds" || group == "brass") ? Sid::WINDS_NAME_BY_GROUP :
                         group == "vocals"                          ? Sid::VOCALS_NAME_BY_GROUP :
                         group == "strings"                         ? Sid::STRINGS_NAME_BY_GROUP :
@@ -359,43 +360,44 @@ bool is_valid_xml_fragment(loia::StrView fragment) {
     return reader.read_next() == muse::XmlStreamReader::END_DOCUMENT && !reader.is_error();
 }
 
-String &resolve_instrument_name_tokens(String &str, const String &name, const String &transposition, const String &number) {
-    static const String name_value = "$name";
-    static const String transp = "$transposition";
-    static const String number_value = "$number";
+loia::String &resolve_instrument_name_tokens(loia::String &str, const loia::String &name, const loia::String &transposition,
+                                             const loia::String &number) {
+    static constexpr loia::StrView name_value = "$name";
+    static constexpr loia::StrView transp = "$transposition";
+    static constexpr loia::StrView number_value = "$number";
 
-    str.replace(name_value, name);
-    str.replace(transp, transposition);
+    muse::text_ops::replace_in_place(str, name_value, name);
+    muse::text_ops::replace_in_place(str, transp, transposition);
 
     if (!number.empty()) {
-        str.replace(number_value, number);
+        muse::text_ops::replace_in_place(str, number_value, number);
     } else if (str.contains(" $number")) {
-        str.remove(" $number");
+        muse::text_ops::remove_all(str, " $number");
     } else if (str.contains("$number ")) {
-        str.remove("$number ");
+        muse::text_ops::remove_all(str, "$number ");
     } else if (str.contains("$number")) {
-        str.remove("$number");
+        muse::text_ops::remove_all(str, "$number");
     }
 
     return str;
 }
 
-String formatted_instrument_name_470(const Instrument &instrument, const MStyle &style, bool long_names) {
+loia::String formatted_instrument_name_470(const Instrument &instrument, const MStyle &style, bool long_names) {
     const auto &label = instrument.instrument_label();
     const bool trailing_dot = style.style_b(Sid::INSTRUMENT_NUMERALS_TRAILING_DOT_SINGLE);
     if (label.use_custom_name()) {
         return long_names ? label.custom_name_long() : label.custom_name_short();
     }
 
-    const String instr_name = long_names ? instrument.long_name() : instrument.short_name();
+    const loia::String instr_name = long_names ? instrument.long_name() : instrument.short_name();
 
     bool show_transpo = long_names ? label.show_transposition_long() : label.show_transposition_short();
     show_transpo &=
         style.style_b(long_names ? Sid::INSTRUMENT_NAMES_SHOW_TRANSPOSITION_LONG : Sid::INSTRUMENT_NAMES_SHOW_TRANSPOSITION_SHORT);
-    const String transposition = show_transpo ? instrument.transposition() : String();
+    const loia::String transposition = show_transpo ? instrument.transposition() : loia::String();
 
     const bool show_number = long_names ? label.show_number_long() : label.show_number_short();
-    String number = instrument.number() > 0 && show_number ? String::number(instrument.number()) : String();
+    loia::String number = instrument.number() > 0 && show_number ? muse::text_ops::number(instrument.number()) : loia::String();
 
     const InstrumentNamesFormat name_format =
         style.style_v(long_names ? Sid::INSTRUMENT_NAMES_FORMAT_LONG : Sid::INSTRUMENT_NAMES_FORMAT_SHORT).value<InstrumentNamesFormat>();
@@ -407,26 +409,26 @@ String formatted_instrument_name_470(const Instrument &instrument, const MStyle 
     }
 
     if (transposition.empty()) {
-        String result = instr_name;
+        loia::String result = instr_name;
         if (!number.empty()) {
             result += " " + number;
         }
         return result;
     }
 
-    const String in = muse::TranslatableString("notation", "in").translated().to_xml_escaped();
+    const loia::String in = muse::text_ops::xml_escape(muse::TranslatableString("notation", "in").translated());
 
     switch (name_format) {
         case InstrumentNamesFormat::NAME_IN_TRANSP_NUM:
-            return instr_name + " " + in + " " + transposition + (number.empty() ? String() : " " + number);
+            return instr_name + " " + in + " " + transposition + (number.empty() ? loia::String() : " " + number);
         case InstrumentNamesFormat::NAME_NUM_IN_TRANSP:
-            return instr_name + (number.empty() ? String() : " " + number) + " " + in + " " + transposition;
-        case InstrumentNamesFormat::TRANSP_NAME_NUM: return transposition + " " + instr_name + (number.empty() ? String() : " " + number);
+            return instr_name + (number.empty() ? loia::String() : " " + number) + " " + in + " " + transposition;
+        case InstrumentNamesFormat::TRANSP_NAME_NUM:
+            return transposition + " " + instr_name + (number.empty() ? loia::String() : " " + number);
         default: {
             // Style custom format strings are stored as plain text; escape literals before substituting XML-escaped label tokens.
-            String result =
-                style.style_st(long_names ? Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_LONG : Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_SHORT)
-                    .to_xml_escaped();
+            loia::String result = muse::text_ops::xml_escape(
+                style.style_st(long_names ? Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_LONG : Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_SHORT));
             return resolve_instrument_name_tokens(result, instr_name, transposition, number);
         }
     }
@@ -634,15 +636,14 @@ struct ScorePlanner {
                 hide_auto |= policy == InstrumentLabelVisibility::LONG || policy == InstrumentLabelVisibility::SHORT;
             }
         }
-        auto add = [&](bool long_name, int pos, muse::String value) {
+        auto add = [&](bool long_name, int pos, loia::String value) {
             if (value.empty()) return;
-            value.replace("\n", "<br/>");
-            auto xml_text = value.to_loia_string();
-            if (!is_valid_xml_fragment(xml_text.view())) {
+            muse::text_ops::replace_in_place(value, "\n", "<br/>");
+            if (!is_valid_xml_fragment(value.view())) {
                 reject(owner, "invalid instrument label XML");
                 return;
             }
-            out.push_back({long_name, pos, loia::move(xml_text)});
+            out.push_back({long_name, pos, loia::move(value)});
         };
         for (bool long_name : {true, false}) {
             const auto visible = [&](InstrumentLabelVisibility v) {

@@ -21,6 +21,7 @@
  */
 #include "importmidi_swing.h"
 
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/chordrest.h"
@@ -188,8 +189,8 @@ bool SwingDetector::are_all_non_tuplets() const {
 
 // ---------------------------------------------------------------
 
-muse::String swing_caption(MidiOperations::Swing swing_type) {
-    muse::String caption;
+loia::String swing_caption(MidiOperations::Swing swing_type) {
+    loia::String caption;
     switch (swing_type) {
         case MidiOperations::Swing::SWING: caption = "Swing"; break;
         case MidiOperations::Swing::SHUFFLE: caption = "Shuffle"; break;

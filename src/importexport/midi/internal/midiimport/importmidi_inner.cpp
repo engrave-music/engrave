@@ -28,7 +28,6 @@
 
 #include "engraving/dom/durationtype.h"
 #include "engraving/dom/sig.h"
-#include "global/types/string.h"
 #include "importmidi_chord.h"
 #include "importmidi_operations.h"
 #include "importmidi_timeline.h"
@@ -203,13 +202,13 @@ char32_t decode_windows1252_byte(unsigned char byte) {
     return static_cast<char32_t>(byte);
 }
 
-muse::String from_single_byte(loia::StrView text, bool windows1252) {
-    muse::String result;
+loia::String from_single_byte(loia::StrView text, bool windows1252) {
+    loia::String result;
     result.reserve(text.size());
     for (const char ch : text) {
         const auto byte = static_cast<unsigned char>(ch);
         const char32_t cp = windows1252 ? decode_windows1252_byte(byte) : static_cast<char32_t>(byte);
-        result.append(muse::Char(cp));
+        loia::utf8::append(result, cp);
     }
     return result;
 }
@@ -226,12 +225,12 @@ loia::String normalized_charset_name(loia::StrView charset) {
     return normalized;
 }
 
-muse::String decode_with_fallback(loia::StrView text, loia::StrView charset) {
+loia::String decode_with_fallback(loia::StrView text, loia::StrView charset) {
     const loia::String normalized = normalized_charset_name(charset);
 
     if (normalized.empty() || normalized == "utf-8" || normalized == "utf8") {
         if (loia::utf8::is_valid(text)) {
-            return muse::String::from_utf8(text);
+            return loia::String(text);
         }
         // MIDI meta events have no encoding marker.  UTF-8 is the declared
         // default, but a byte sequence that is not valid UTF-8 is far more
@@ -251,13 +250,13 @@ muse::String decode_with_fallback(loia::StrView text, loia::StrView charset) {
     // a byte-wise Windows-1252 decoding.
     LOGW() << "MIDI import: unsupported charset" << charset << "in the build; using UTF-8/Windows-1252 fallback";
     if (loia::utf8::is_valid(text)) {
-        return muse::String::from_utf8(text);
+        return loia::String(text);
     }
     return from_single_byte(text, true);
 }
 } // namespace
 
-muse::String convert_to_charset(loia::StrView text) {
+loia::String convert_to_charset(loia::StrView text) {
     const auto *data = midi_import_operations.data();
     return decode_with_fallback(text, data ? data->charset : default_charset());
 }

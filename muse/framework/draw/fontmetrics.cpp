@@ -21,6 +21,8 @@
  */
 #include "fontmetrics.h"
 
+#include "global/types/text_ops.h"
+
 using namespace muse;
 using namespace muse::draw;
 
@@ -52,31 +54,31 @@ double FontMetrics::line_width() const { return font_provider()->line_width(font
 
 double FontMetrics::strike_out_pos() const { return font_provider()->strike_out_pos(font_); }
 
-double FontMetrics::width(const String &string) const { return horizontal_advance(string); }
+double FontMetrics::width(loia::StrView string) const { return horizontal_advance(string); }
 
-double FontMetrics::width(const Char &ch) const { return horizontal_advance(String(ch)); }
+double FontMetrics::width(char32_t ch) const { return horizontal_advance(text_ops::from_ucs4(ch)); }
 
-double FontMetrics::horizontal_advance(const String &string) const { return font_provider()->horizontal_advance(font_, string); }
+double FontMetrics::horizontal_advance(loia::StrView string) const { return font_provider()->horizontal_advance(font_, string); }
 
 double FontMetrics::horizontal_advance(char32_t ucs4) const { return font_provider()->horizontal_advance(font_, ucs4); }
 
-RectF FontMetrics::bounding_rect(const String &string) const { return font_provider()->bounding_rect(font_, string); }
+RectF FontMetrics::bounding_rect(loia::StrView string) const { return font_provider()->bounding_rect(font_, string); }
 
 RectF FontMetrics::bounding_rect(char32_t ucs4) const { return font_provider()->bounding_rect(font_, ucs4); }
 
-RectF FontMetrics::tight_bounding_rect(const String &string) const { return font_provider()->tight_bounding_rect(font_, string); }
+RectF FontMetrics::tight_bounding_rect(loia::StrView string) const { return font_provider()->tight_bounding_rect(font_, string); }
 
-RectF FontMetrics::tight_bounding_rect(const Char &ch) const { return font_provider()->tight_bounding_rect(font_, String(ch)); }
+RectF FontMetrics::tight_bounding_rect(char32_t ch) const { return font_provider()->tight_bounding_rect(font_, text_ops::from_ucs4(ch)); }
 
 bool FontMetrics::in_font(char32_t ucs4) const { return font_provider()->in_font(font_, ucs4); }
 
 // Static
 
-double FontMetrics::width(const Font &f, const String &string) { return FontMetrics(f).width(string); }
+double FontMetrics::width(const Font &f, loia::StrView string) { return FontMetrics(f).width(string); }
 
-RectF FontMetrics::bounding_rect(const Font &f, const String &string) { return FontMetrics(f).bounding_rect(string); }
+RectF FontMetrics::bounding_rect(const Font &f, loia::StrView string) { return FontMetrics(f).bounding_rect(string); }
 
-RectF FontMetrics::tight_bounding_rect(const Font &f, const String &string) { return FontMetrics(f).tight_bounding_rect(string); }
+RectF FontMetrics::tight_bounding_rect(const Font &f, loia::StrView string) { return FontMetrics(f).tight_bounding_rect(string); }
 
 double FontMetrics::ascent(const Font &f) { return FontMetrics(f).ascent(); }
 

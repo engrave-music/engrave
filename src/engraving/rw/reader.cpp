@@ -39,6 +39,7 @@
 #include "dom/text.h"
 #include "dom/utils.h"
 #include "engravingerrors.h"
+#include "global/types/text_ops.h"
 #include "inoutdata.h"
 #include "log.h"
 #include "read/staffread.h"
@@ -63,7 +64,7 @@ EngravingResult<void> Reader::read_score_file(Score *score, XmlReader &e, ReadIn
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "programVersion") {
-            String ver = e.read_text();
+            loia::String ver = e.read_text();
             if (score->is_master()) {
                 score->set_mscore_version(ver);
             }
@@ -146,7 +147,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
         } else if (tag == "source") {
             score->set_meta_tag("source", e.read_text());
         } else if (tag == "metaTag") {
-            String name = e.attribute("name");
+            loia::String name = e.attribute("name");
             score->set_meta_tag(name, e.read_text());
         } else if (tag == "Order") {
             ScoreOrder order;
@@ -158,7 +159,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
             score->clear_system_object_staves();
             while (e.read_next_start_element()) {
                 if (e.name() == "Instance") {
-                    int staff_idx = e.attribute("staffId").to_int() - 1;
+                    int staff_idx = muse::text_ops::to_int(e.attribute("staffId")) - 1;
                     if (staff_idx > 0) {
                         sys_staves.push_back(staff_idx);
                     }
@@ -228,19 +229,19 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
             ex->set_tracks_mapping(ctx.tracks());
             m->add_excerpt(ex);
         } else if (tag == "name") {
-            String n = e.read_text();
+            loia::String n = e.read_text();
             if (!score->is_master()) { //ignore the name if it's not a child score
                 score->excerpt()->set_name(n, /*saveAndNotify=*/false);
             }
         } else if (tag == "layoutMode") {
 
-            String s = e.read_text();
+            loia::String s = e.read_text();
             if (s == "line") {
                 score->set_layout_mode(LayoutMode::LINE);
             } else if (s == "system") {
                 score->set_layout_mode(LayoutMode::SYSTEM);
             } else {
-                LOGD("layoutMode: %s", muPrintable(s));
+                LOGD("layoutMode: %s", s.c_str());
             }
         } else {
             e.unknown();
@@ -256,7 +257,7 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
         if (e.error() == muse::XmlStreamReader::CUSTOM_ERROR) {
             LOGE() << e.error_string();
         } else {
-            LOGE() << String("XML read error at byte offset %1: %2").arg(e.byte_offset()).arg(String::from_ascii(e.name()));
+            LOGE() << muse::text_ops::arg("XML read error at byte offset %1: %2", e.byte_offset(), muse::text_ops::from_ascii(e.name()));
         }
         return false;
     }

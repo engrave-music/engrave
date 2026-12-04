@@ -224,7 +224,7 @@ TEST(Checkpoint, StopsBeforeCompletingAnOversizedCapture) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
     auto &master = engrave::harness::master_of(**document);
-    master.meta_tags()["large metadata"] = muse::String::from_std_string(std::string(48 * 1024, '&'));
+    master.meta_tags()["large metadata"] = loia::String::repeated('&', 48 * 1024);
     auto &state = engrave::DocumentAccess::impl(**document);
     const auto revision = (*document)->revision();
     state.checkpoint_byte_limit = 64 * 1024;
@@ -259,7 +259,7 @@ TEST(Checkpoint, LargeTextCaptureStopsOnLimitAndCancellation) {
     ASSERT_TRUE(item && item->object->is_text_base());
     loia::String text = loia::String::repeated('a', 2 * 1024 * 1024);
     for (std::size_t i = 1023; i < text.size(); i += 1024) text[i] = '\n';
-    mu::engraving::to_text_base(item->object)->set_xml_text(muse::String(loia::move(text)));
+    mu::engraving::to_text_base(item->object)->set_xml_text(loia::move(text));
 
     auto &state = engrave::DocumentAccess::impl(**document);
     state.checkpoint_byte_limit = 64 * 1024;
@@ -432,12 +432,12 @@ TEST(Checkpoint, RestoresSnapshotAbovePublicImportLimit) {
         value = alphabet[random & 63];
     }
     auto &master = engrave::harness::master_of(**document);
-    master.meta_tags()["large metadata"] = muse::String::from_std_string(payload);
+    master.meta_tags()["large metadata"] = loia::String(payload.data(), payload.size());
     ASSERT_TRUE((*document)->checkpoint("large"));
     ASSERT_GT(engrave::DocumentAccess::impl(**document).checkpoints.front().snapshot.bytes.size(), 8u * 1024 * 1024);
     master.meta_tags()["large metadata"] = "changed";
     ASSERT_TRUE((*document)->restore_checkpoint("large"));
-    EXPECT_TRUE(engrave::harness::master_of(**document).meta_tags().at("large metadata").to_std_string() == payload);
+    EXPECT_TRUE(engrave::harness::to_std(engrave::harness::master_of(**document).meta_tags().at("large metadata")) == payload);
 }
 
 TEST(Edit, RepeatedKeySignatureKeepsRevisionAndSource) {
@@ -658,9 +658,9 @@ TEST(EditAtomic, LateRejectionRestoresLinkedIdsRevisionsVersionsAndCheckpoints) 
     EXPECT_EQ(engrave::from_engine(restored_excerpt.eid()), excerpt_id);
     EXPECT_EQ(restored.source_revision(), 9u);
     EXPECT_EQ(restored.saved_revision(), 4u);
-    EXPECT_EQ(restored.mscore_version().to_std_string(), "4.6.3");
+    EXPECT_EQ(restored.mscore_version(), "4.6.3");
     EXPECT_EQ(restored.mscore_revision(), 170);
-    EXPECT_EQ(restored_excerpt.mscore_version().to_std_string(), "4.7.0");
+    EXPECT_EQ(restored_excerpt.mscore_version(), "4.7.0");
     EXPECT_EQ(restored_excerpt.mscore_revision(), 195);
     EXPECT_DOUBLE_EQ(restored.tempo_timeline().utick2utime(1920), 8.0 / 9.0);
     ASSERT_EQ(state.checkpoints.size(), 1u);
@@ -768,7 +768,7 @@ TEST(EditAtomic, RejectsSnapshotLargerThanZipEntryLimitBeforeWriting) {
     ASSERT_TRUE(outline);
     const auto measure_count = outline->measures.size();
     // The writer serializes each ampersand as five bytes of XML.
-    master.meta_tags()["large metadata"] = muse::String::from_std_string(std::string(14 * 1024 * 1024, '&'));
+    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     const auto revision = (*document)->revision();
     const auto source_revision = master.source_revision();
     const auto result = (*document)->edit(batch_of(engrave::InsertMeasures{outline->measures.front().id, 1}), engrave::EditOptions{});
@@ -829,7 +829,7 @@ TEST(EditAtomic, DeltaRollbackRestoresLinkedPropertiesStyleAndBreakWithoutSnapsh
     }
 
     // Leaf delta edits succeed and roll back even when XML metadata exceeds the 64 MiB snapshot entry limit.
-    master.meta_tags()["large metadata"] = muse::String::from_std_string(std::string(14 * 1024 * 1024, '&'));
+    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     const auto committed = (*document)->edit(
         batch_of(SetProperty{note_id, "color", Color{0, 0, 255}}, SetStyle{loia::nullopt, "staffDistance", 12.0}), engrave::EditOptions{});
     ASSERT_TRUE(committed) << committed.error().message.c_str();
@@ -1044,7 +1044,7 @@ TEST(EditAtomic, DeltaEligiblePidSweepRestoresExactSourceWithoutSnapshot) {
     }
 
     // Exceeding the 64 MiB snapshot entry limit confirms every case uses EditDeltaLog, not RollbackSnapshot.
-    master.meta_tags()["large metadata"] = muse::String::from_std_string(std::string(14 * 1024 * 1024, '&'));
+    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     for (const auto &c : cases) {
         const auto rejected =
             document.edit(batch_of(SetProperty{c.target, c.prop, c.value}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}),
@@ -1636,7 +1636,7 @@ TEST(Edit, InstrumentCatalogMatchesAddedParts) {
         const auto &part = *master.parts().back();
         EXPECT_EQ(part.nstaves(), expected.staves);
         const auto &instrument = *part.instrument();
-        EXPECT_EQ(instrument.id().to_std_string(), expected.id);
+        EXPECT_EQ(engrave::harness::to_std(instrument.id()), expected.id);
         EXPECT_EQ(instrument.transpose().diatonic, expected.diatonic);
         EXPECT_EQ(instrument.transpose().chromatic, expected.chromatic);
         if (!expected.drums) {
@@ -1659,7 +1659,7 @@ TEST(Edit, InstrumentCatalogMatchesAddedParts) {
             EXPECT_EQ(drum.key, key);
             EXPECT_EQ(drum.line, kit->line(key));
             EXPECT_EQ(drum.default_voice, kit->voice(key));
-            EXPECT_EQ(engrave::harness::to_std(drum.name), kit->name(key).to_std_string());
+            EXPECT_EQ(drum.name, kit->name(key));
         }
         EXPECT_EQ(entry->drums.size(), count);
     }

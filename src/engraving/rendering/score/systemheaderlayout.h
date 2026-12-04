@@ -21,6 +21,7 @@
  */
 #pragma once
 
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "dom/instrumentname.h"
@@ -52,10 +53,10 @@ struct SystemHeaderLayout {
     static void set_instrument_names_horizontal_pos(System *system);
     static void set_group_brackets_horizontal_pos(System *system);
     static void set_instrument_names(System *system, LayoutContext &ctx);
-    static String formatted_instrument_name(const Instrument &instrument, const MStyle &style, bool long_names);
+    static loia::String formatted_instrument_name(const Instrument &instrument, const MStyle &style, bool long_names);
 
-    static String format_shared_voice_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single,
-                                            bool trailing_dot_multiple, int hyphen_limit);
+    static loia::String format_shared_voice_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single,
+                                                  bool trailing_dot_multiple, int hyphen_limit);
 
 private:
     static Bracket *create_bracket(System *system, LayoutContext &ctx, BracketItem *bi, size_t column, staff_idx_t staff_idx,
@@ -68,21 +69,22 @@ private:
                                       const Fraction &tick = {0, 1});
 
     static void update_group_names(System *system, LayoutContext &ctx, const Fraction &tick);
-    static bool use_group_names(const String &instrument_group, LayoutContext &ctx);
-    static InstrumentName *update_name(System *system, staff_idx_t staff_idx, LayoutContext &ctx, const String &name,
+    static bool use_group_names(const loia::String &instrument_group, LayoutContext &ctx);
+    static InstrumentName *update_name(System *system, staff_idx_t staff_idx, LayoutContext &ctx, const loia::String &name,
                                        InstrumentNameType type, InstrumentNameRole role);
-    static String formatted_instrument_name(System *system, Part *part, const Fraction &tick, bool long_names);
-    static String formatted_group_name(System *system, Part *part, const Fraction &tick, bool long_names);
+    static loia::String formatted_instrument_name(System *system, Part *part, const Fraction &tick, bool long_names);
+    static loia::String formatted_group_name(System *system, Part *part, const Fraction &tick, bool long_names);
 
     static InstrumentLabelVisibility resolve_instrument_label_visibility(const Staff *staff, const Fraction &tick, LayoutContext &ctx,
                                                                          bool first_system);
     static InstrumentNameType resolve_instrument_name_type(InstrumentLabelVisibility visibility);
 
-    static String formatted_shared_staff_label(staff_idx_t staff_idx, const SharedTrackMap &track_map,
-                                               const loia::Vec<Part *> &origin_parts);
-    static String format_vertical_shared_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single);
+    static loia::String formatted_shared_staff_label(staff_idx_t staff_idx, const SharedTrackMap &track_map,
+                                                     const loia::Vec<Part *> &origin_parts);
+    static loia::String format_vertical_shared_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single);
 
-    static String &resolve_tokens(String &str, const String &name, const String &transposition, const String &number);
+    static loia::String &resolve_tokens(loia::String &str, const loia::String &name, const loia::String &transposition,
+                                        const loia::String &number);
     static double name_width_including_group_brackets(InstrumentName *name, System *system);
 
     static bool stack_labels_vertically(System *system);

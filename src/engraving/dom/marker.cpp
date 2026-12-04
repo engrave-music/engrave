@@ -62,10 +62,10 @@ void Marker::set_marker_type(MarkerType t) {
     for (const MarkerTypeTableItem &p : ::mu::engraving::marker_type_table) {
         if (p.type == t) {
             if (empty()) {
-                set_xml_text(String::from_ascii(p.text));
+                set_xml_text(loia::String(p.text));
             }
             if (change_label) {
-                set_label(String::from_ascii(p.label));
+                set_label(loia::String(p.label));
             }
             TextStyleType ts = p.right_aligned ? TextStyleType::REPEAT_RIGHT : TextStyleType::REPEAT_LEFT;
             if (text_style_type() != ts) {
@@ -89,7 +89,7 @@ PropertyValue Marker::get_property(Pid property_id) const {
 
 bool Marker::set_property(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
-        case Pid::LABEL: set_label(v.value<String>()); break;
+        case Pid::LABEL: set_label(v.value<loia::String>()); break;
         case Pid::MARKER_TYPE: set_marker_type(v.value<MarkerType>()); break;
         case Pid::MARKER_CENTER_ON_SYMBOL: set_center_on_symbol(v.to_bool()); break;
         default:
@@ -107,10 +107,10 @@ PropertyValue Marker::property_default(Pid property_id) const {
         case Pid::LABEL:
             for (const MarkerTypeTableItem &p : ::mu::engraving::marker_type_table) {
                 if (marker_type_ == p.type) {
-                    return String::from_ascii(p.label);
+                    return loia::String(p.label);
                 }
             }
-            return String();
+            return loia::String();
         case Pid::MARKER_TYPE: return MarkerType::FINE;
         case Pid::PLACEMENT: return PlacementV::ABOVE;
         case Pid::MARKER_CENTER_ON_SYMBOL: return true;
@@ -120,20 +120,19 @@ PropertyValue Marker::property_default(Pid property_id) const {
     return TextBase::property_default(property_id);
 }
 
-String Marker::symbol_string() const {
+loia::String Marker::symbol_string() const {
     // Returns the coda/segno symbol if present
-    const static loia::Array repeat_symbol_names{
-        String("<sym>coda</sym>"),          String("<sym>codaSquare</sym>"),    String("<sym>codaJapanes</sym>"),
-        String("<sym>segno</sym>"),         String("<sym>segnoSerpent1</sym>"), String("<sym>segnoSerpent2</sym>"),
-        String("<sym>segnoJapanese</sym>"),
+    static constexpr loia::Array<loia::StrView, 7> repeat_symbol_names{
+        "<sym>coda</sym>",          "<sym>codaSquare</sym>",    "<sym>codaJapanes</sym>",   "<sym>segno</sym>",
+        "<sym>segnoSerpent1</sym>", "<sym>segnoSerpent2</sym>", "<sym>segnoJapanese</sym>",
     };
 
-    for (const String &sym : repeat_symbol_names) {
+    for (const loia::StrView sym : repeat_symbol_names) {
         if (xml_text().contains(sym)) {
-            return sym;
+            return loia::String(sym);
         }
     }
 
-    return String();
+    return loia::String();
 }
 } // namespace mu::engraving

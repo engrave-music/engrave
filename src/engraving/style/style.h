@@ -62,9 +62,9 @@ struct MStyle {
         return value_absolute(idx);
     }
 
-    String style_st(Sid idx) const {
+    loia::String style_st(Sid idx) const {
         assert(MStyle::value_type(idx) == PType::STRING);
-        return value(idx).value<String>();
+        return value(idx).value<loia::String>();
     }
 
     bool style_b(Sid idx) const {
@@ -110,7 +110,7 @@ struct MStyle {
 
     static PType value_type(const Sid);
     static const char *value_name(const Sid);
-    static Sid style_idx(const String &name);
+    static Sid style_idx(loia::StrView name);
 
 private:
     bool read_properties(XmlReader &);

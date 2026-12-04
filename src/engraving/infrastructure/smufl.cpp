@@ -27,8 +27,8 @@
 
 #include "dom/mscore.h"
 #include "engrave/src/runtime/resource_filesystem.h"
+#include "global/types/text_ops.h"
 #include "log.h"
-#include "types/string.h"
 #include "types/symnames.h"
 
 using namespace mu;
@@ -90,7 +90,7 @@ bool Smufl::load_glyph_names_json() {
 
         bool ok;
         const loia::StrView cp = glyph["codepoint"].str_or();
-        char32_t code = String::from_utf8(cp).mid(2).to_u_int(&ok, 16);
+        char32_t code = text_ops::to_u_int(text_ops::mid(text_ops::from_utf8(cp), 2), &ok, 16);
         if (ok) {
             s_sym_id_codes[i].smufl_code = code;
         } else if (MScore::debug_mode) {
@@ -98,7 +98,7 @@ bool Smufl::load_glyph_names_json() {
         }
 
         const loia::StrView alt_cp = glyph["alternateCodepoint"].str_or();
-        char32_t alternate_code = String::from_utf8(alt_cp).mid(2).to_u_int(&ok, 16);
+        char32_t alternate_code = text_ops::to_u_int(text_ops::mid(text_ops::from_utf8(alt_cp), 2), &ok, 16);
         if (ok) {
             s_sym_id_codes[i].music_sym_block_code = alternate_code;
         } else if (MScore::debug_mode) {

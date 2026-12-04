@@ -37,7 +37,7 @@ using namespace mu::engraving;
 using namespace muse::mpe;
 using namespace muse;
 
-static const muse::String playback_context_test_files_dir("playback/playbackcontext_data/");
+static const loia::String playback_context_test_files_dir("playback/playbackcontext_data/");
 
 static constexpr int ticks_step = 480;
 
@@ -803,7 +803,7 @@ TEST_F(EngravingPlaybackContextTests, Lyrics_Multiverses) {
     ctx.update(track_range.start_track, track_range.end_track, 0, last_tick);
 
     // [THEN] Lyrics have been parsed correctly
-    auto make_syllable = [](const String &text, bool hyphened_to_next = false) {
+    auto make_syllable = [](const loia::String &text, bool hyphened_to_next = false) {
         SyllableEvent e;
         e.text = text;
         e.flags.set_flag(SyllableEvent::HYPHENED_TO_NEXT, hyphened_to_next);

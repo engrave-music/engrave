@@ -57,6 +57,7 @@
 #include "engraving/editing/editstaffbrackets.h"
 #include "engraving/editing/transaction/transaction.h"
 #include "engraving/types/symnames.h"
+#include "global/types/text_ops.h"
 #include "internal/shared/mnxtypesconv.h"
 #include "log.h"
 #include "model/layout.h"
@@ -103,7 +104,7 @@ static loia::Optional<loia::Box<Drumset>> create_drumset(const model::Root &root
     auto drumset = loia::make_box<Drumset>();
     Drumset *default_drumset = mu::engraving::sm_drumset;
     for (int i = 0; i < ::mu::engraving::drum_instruments; ++i) {
-        drumset->drum(i) = DrumInstrument(String(), NoteHeadGroup::HEAD_INVALID, 0, DirectionV::AUTO);
+        drumset->drum(i) = DrumInstrument(loia::String(), NoteHeadGroup::HEAD_INVALID, 0, DirectionV::AUTO);
     }
 
     const StaffType *perc_staff_type = StaffType::preset(StaffTypes::PERC_DEFAULT);
@@ -172,20 +173,20 @@ static loia::Optional<loia::Box<Drumset>> create_drumset(const model::Root &root
         NoteHeadGroup notehead = has_default ? default_drumset->note_head(entry.midi_pitch) : NoteHeadGroup::HEAD_NORMAL;
         DirectionV stem_direction = has_default ? default_drumset->stem_direction(entry.midi_pitch) : DirectionV::AUTO;
         int voice = has_default ? default_drumset->voice(entry.midi_pitch) : 0;
-        String shortcut = has_default ? default_drumset->shortcut(entry.midi_pitch) : String();
+        loia::String shortcut = has_default ? default_drumset->shortcut(entry.midi_pitch) : loia::String();
 
-        String name;
+        loia::String name;
         if (entry.component->name) {
-            name = String::from_utf8(*entry.component->name);
+            name = muse::text_ops::from_utf8(*entry.component->name);
         }
-        if (name.is_empty() && entry.component->sound) {
+        if (name.empty() && entry.component->sound) {
             if (const model::Sound *sound = find_sound(root, *entry.component->sound); sound && sound->name) {
-                name = String::from_utf8(*sound->name);
+                name = muse::text_ops::from_utf8(*sound->name);
             }
         }
-        if (name.is_empty()) {
+        if (name.empty()) {
             // MuseScore requires a note name
-            name = String("Percussion note");
+            name = loia::String("Percussion note");
         }
 
         int line = middle_line - entry.component->staff_position;
@@ -271,8 +272,7 @@ Measure *MnxImporter::mnx_measure_to_measure(const loia::usize mnx_meas_idx) {
     }
     Measure *measure = score_->tick2measure(meas_tick);
     IF_ASSERT_FAILED(measure) {
-        throw std::logic_error(
-            loia::format("MNX measure index {} has invalid tick {}", mnx_meas_idx, meas_tick.to_string().to_loia_string()).c_str());
+        throw std::logic_error(loia::format("MNX measure index {} has invalid tick {}", mnx_meas_idx, meas_tick.to_string()).c_str());
     }
     return measure;
 }
@@ -350,8 +350,8 @@ void MnxImporter::import_parts() {
         if (it) {
             part->init_from_instr_template(it);
         }
-        part->set_long_name(mnx_part.name ? String::from_utf8(*mnx_part.name) : String());
-        part->set_short_name(mnx_part.short_name ? String::from_utf8(*mnx_part.short_name) : String());
+        part->set_long_name(mnx_part.name ? muse::text_ops::from_utf8(*mnx_part.name) : loia::String());
+        part->set_short_name(mnx_part.short_name ? muse::text_ops::from_utf8(*mnx_part.short_name) : loia::String());
         part_transpositions_.push_back(load_instrument(root(), part_index, part, part->instrument(), mnx_kit_component_to_midi_));
         for (int staff_num = 1; staff_num <= mnx_part.staves_or_default(); staff_num++) {
             create_staff(part, part_index, staff_num);
@@ -584,12 +584,12 @@ void MnxImporter::create_volta(engraving::Measure *measure, const model::Ending 
     if (const auto &numbers = ending.numbers) {
         volta->set_endings(*numbers);
         // use default MuseScore ending text format, based on observed defaults in 4.6.x
-        String text;
+        loia::String text;
         for (int number : *numbers) {
             if (!text.empty()) {
                 text += ", ";
             }
-            text += String("%1").arg(number);
+            text += muse::text_ops::number(number);
         }
         text += ".";
         volta->set_text(text);
@@ -632,7 +632,7 @@ void MnxImporter::create_jump_or_marker(engraving::Measure *measure, loia::Varia
 
     if (glyph_name.has_value()) {
         if (SymNames::sym_id_by_name(loia::StrView(glyph_name->data(), glyph_name->size())) != SymId::NO_SYM) {
-            item->set_xml_text(String("<sym>%1</sym>").arg(String::from_utf8(*glyph_name)));
+            item->set_xml_text(muse::text_ops::arg("<sym>%1</sym>", muse::text_ops::from_utf8(*glyph_name)));
         }
     }
 
@@ -656,8 +656,8 @@ void MnxImporter::create_tempo_mark(engraving::Measure *measure, const model::Te
     const double bps = (note_value_in_quarters.to_double() * tempo.bpm) / 60.0;
     item->set_tempo(bps);
 
-    String tempo_text = TempoText::duration2tempo_text_string(to_muse_score_duration(tempo.value));
-    tempo_text += String(" = %1").arg(tempo.bpm);
+    loia::String tempo_text = TempoText::duration2tempo_text_string(to_muse_score_duration(tempo.value));
+    tempo_text += muse::text_ops::arg(" = %1", tempo.bpm);
     item->set_xml_text(tempo_text);
 
     s->add(item);

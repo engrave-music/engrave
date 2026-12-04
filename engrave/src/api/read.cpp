@@ -86,7 +86,7 @@ Fraction musical_time(mu::engraving::Fraction value) {
     return fraction_of(value);
 }
 
-loia::String plain_text(const muse::String &text) { return text.to_loia_string(); }
+loia::String plain_text(const loia::String &text) { return text; }
 
 PropertyRead read_property(const EngravingObject &object, Pid pid) {
     const mu::engraving::PType type = mu::engraving::property_type(pid);
@@ -280,7 +280,7 @@ void fill_parts(Outline &outline, Score &score) {
         PartInfo info;
         if (part->eid().is_valid()) info.id = from_engine(part->eid());
         info.name = plain_text(part->long_name());
-        info.instrument_id = part->instrument_id().to_loia_string();
+        info.instrument_id = part->instrument_id();
         for (Staff *staff : part->staves()) {
             StaffInfo row;
             if (staff->eid().is_valid()) row.id = from_engine(staff->eid());

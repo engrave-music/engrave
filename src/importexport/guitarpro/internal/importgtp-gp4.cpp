@@ -262,7 +262,7 @@ GuitarPro::ReadNoteResult GuitarPro4::read_note(int string, int staff_idx, Note 
         int left_finger = read_u_int8();
         int right_finger = read_u_int8();
         Fingering *fi = Factory::create_fingering(note);
-        String finger;
+        loia::String finger;
         // if there is a valid left hand fingering
         if (left_finger < 5) {
             if (left_finger == 0) {
@@ -581,8 +581,8 @@ void GuitarPro4::read_info() {
     artist = read_delphi_string();
     album = read_delphi_string();
     composer = read_delphi_string();
-    String copyright = read_delphi_string();
-    if (!copyright.is_empty()) {
+    loia::String copyright = read_delphi_string();
+    if (!copyright.empty()) {
         score->set_meta_tag("copyright", copyright);
     }
 
@@ -718,7 +718,7 @@ bool GuitarPro4::read(IODevice *io) {
         }
         if (c & 0x4) { // banjo track
         }
-        String name = read_pascal_string(40);
+        loia::String name = read_pascal_string(40);
         int strings = read_int();
         if (strings <= 0 || strings > ::mu::iex::guitarpro::gp_max_string_number) {
             return false;
@@ -840,10 +840,10 @@ bool GuitarPro4::read(IODevice *io) {
     bool last_slur_add = false;
     for (size_t bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
         const GpBar &gpbar = bars[bar];
-        if (!gpbar.marker.is_empty()) {
+        if (!gpbar.marker.empty()) {
             Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
             RehearsalMark *s = new RehearsalMark(segment);
-            s->set_plain_text(gpbar.marker.trimmed());
+            s->set_plain_text(loia::String(muse::text_ops::trim_unicode(gpbar.marker)));
             s->set_track(0);
             segment->add(s);
         }
@@ -880,7 +880,7 @@ bool GuitarPro4::read(IODevice *io) {
                 if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_chord) {
                     size_t num_strings = score->staff(staff_idx)->part()->instrument()->string_data()->strings();
                     int header = read_u_int8();
-                    String name;
+                    loia::String name;
                     if ((header & 1) == 0) {
                         name = read_delphi_string();
                         read_chord(segment, static_cast<int>(staff_idx * ::mu::engraving::voices), static_cast<int>(num_strings), name,

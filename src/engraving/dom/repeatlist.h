@@ -25,10 +25,9 @@
 
 #include <loia/box.h>
 #include <loia/btree.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
-
-#include "types/string.h"
 
 namespace mu::engraving {
 struct Score;
@@ -113,7 +112,7 @@ private:
     void clear_segments();
     void collect_repeat_list_elements();
     loia::Pair<loia::Vec<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator>
-    find_marker(muse::String label, loia::Vec<RepeatListElementList>::const_iterator reference_section_it,
+    find_marker(loia::String label, loia::Vec<RepeatListElementList>::const_iterator reference_section_it,
                 RepeatListElementList::const_iterator reference_repeat_list_element_it) const;
 
     void perform_jump(loia::Vec<RepeatListElementList>::const_iterator section_it,

@@ -663,7 +663,8 @@ TEST(GuitarProImport, GP5LyricsWithCrLfAndDoubleSpacesPreserveBeatAlignment) {
         ChordRest *cr = seg->cr(0);
         if (!cr || !cr->is_chord()) continue;
         for (const Lyrics *lyric : cr->lyrics()) {
-            placed.emplace_back(seg->tick().ticks(), lyric->plain_text().to_std_string());
+            const loia::String text = lyric->plain_text();
+            placed.emplace_back(seg->tick().ticks(), std::string(text.data(), text.size()));
         }
     }
 

@@ -31,6 +31,7 @@
 #include "engraving/automation/internal/automationrw.h"
 #include "global/io/buffer.h"
 #include "global/io/writebudget.h"
+#include "global/types/text_ops.h"
 #include "inoutdata.h"
 #include "log.h"
 #include "write/writer.h"
@@ -90,7 +91,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
             const loia::Vec<Excerpt *> &excerpts = score->excerpts();
 
             struct ExcerptData {
-                String file_name;
+                loia::String file_name;
                 loia::Vec<loia::u8> style_data;
                 loia::Vec<loia::u8> score_data;
             };
@@ -101,7 +102,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
                 IF_ASSERT_FAILED(part_score && part_score != score) { return ExcerptData(); }
 
                 ExcerptData data;
-                data.file_name = String("%1_%2").arg(String::number(excerpt_index), escape_file_name(excerpt->name()));
+                data.file_name = muse::text_ops::arg("%1_%2", muse::text_ops::number(excerpt_index), escape_file_name(excerpt->name()));
 
                 EntryBuffer style_buf(IODevice::WRITE_ONLY, data.style_data);
                 part_score->style().write(&style_buf, transaction_snapshot);
@@ -140,7 +141,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
             if (!ip->is_used(score)) {
                 continue;
             }
-            msc_writer.add_image_file(String(ip->hash_name()), ip->buffer());
+            msc_writer.add_image_file(loia::String(ip->hash_name()), ip->buffer());
         }
     }
 

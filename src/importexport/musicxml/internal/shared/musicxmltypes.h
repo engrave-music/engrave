@@ -23,10 +23,10 @@
 #pragma once
 
 #include <loia/btree.h>
+#include <loia/string.h>
 
 #include "engraving/dom/interval.h"
 #include "engraving/types/types.h"
-#include "global/types/string.h"
 
 namespace mu::engraving {
 struct Arpeggio;
@@ -63,10 +63,10 @@ typedef loia::BTreeMultiMap<int, MusicXmlArpeggioDesc> ArpeggioMap;
 
 struct MusicXmlInstrument {
     int unpitched;                     // midi-unpitched read from MusicXML
-    muse::String name;                 // instrument-name read from MusicXML
-    muse::String sound;                // instrument-sound read from MusicXML
-    muse::String virt_lib;             // virtual-library read from MusicXML
-    muse::String virt_name;            // virtual-name read from MusicXML
+    loia::String name;                 // instrument-name read from MusicXML
+    loia::String sound;                // instrument-sound read from MusicXML
+    loia::String virt_lib;             // virtual-library read from MusicXML
+    loia::String virt_name;            // virtual-name read from MusicXML
     int midi_channel;                  // midi-channel read from MusicXML
     int midi_port;                     // port read from MusicXML
     int midi_program;                  // midi-program read from MusicXML
@@ -76,24 +76,18 @@ struct MusicXmlInstrument {
     int line = 0;                      // place notehead onto this line
     engraving::DirectionV stem_direction;
 
-    muse::String to_string() const;
+    loia::String to_string() const;
 
     MusicXmlInstrument()
         : unpitched(-1), name(), midi_channel(-1), midi_port(-1), midi_program(-1), midi_volume(100), midi_pan(63),
           notehead(engraving::NoteHeadGroup::HEAD_INVALID), line(0), stem_direction(engraving::DirectionV::AUTO) {}
 
-    MusicXmlInstrument(muse::String s)
+    MusicXmlInstrument(loia::String s)
         : unpitched(-1), name(s), midi_channel(-1), midi_port(-1), midi_program(-1), midi_volume(100), midi_pan(63),
           notehead(engraving::NoteHeadGroup::HEAD_NORMAL), line(0), stem_direction(engraving::DirectionV::AUTO) {}
-
-    /*
-    MusicXmlInstrument(int p, String s, NoteHead::Group nh, int l, Direction d)
-          : unpitched(p), name(s), midiChannel(-1), midiPort(-1), midiProgram(-1), midiVolume(100), midiPan(63),
-          notehead(nh), line(l), stemDirection(d) {}
-     */
 };
 
-typedef loia::BTreeMap<muse::String, MusicXmlInstrument> MusicXmlInstruments;
+typedef loia::BTreeMap<loia::String, MusicXmlInstrument> MusicXmlInstruments;
 
 struct MusicXmlIntervalList : loia::BTreeMap<engraving::Fraction, engraving::Interval> {
     MusicXmlIntervalList() {}
@@ -101,21 +95,21 @@ struct MusicXmlIntervalList : loia::BTreeMap<engraving::Fraction, engraving::Int
     engraving::Interval interval(const engraving::Fraction f) const;
 };
 
-struct MusicXmlInstrList : loia::BTreeMap<engraving::Fraction, muse::String> {
+struct MusicXmlInstrList : loia::BTreeMap<engraving::Fraction, loia::String> {
     MusicXmlInstrList() {}
 
-    const muse::String instrument(const engraving::Fraction f) const;
-    void set_instrument(const muse::String instr, const engraving::Fraction f);
+    const loia::String instrument(const engraving::Fraction f) const;
+    void set_instrument(const loia::String instr, const engraving::Fraction f);
 };
 
 struct LyricNumberHandler {
     LyricNumberHandler() {}
 
-    void add_number(const muse::String &number);
-    muse::String to_string() const;
-    int get_lyric_no(const muse::String &number) const;
+    void add_number(const loia::String &number);
+    loia::String to_string() const;
+    int get_lyric_no(const loia::String &number) const;
     void determine_lyric_nos();
 private:
-    loia::BTreeMap<muse::String, int> number_to_no_;
+    loia::BTreeMap<loia::String, int> number_to_no_;
 };
 } // namespace mu::iex::musicxml

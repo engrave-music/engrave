@@ -54,6 +54,7 @@
 #include "engraving/engravingproject.h"
 #include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
+#include "global/types/text_ops.h"
 #include <engrave/music.h>
 
 namespace engrave {
@@ -289,11 +290,11 @@ Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRea
         case ElementType::DYNAMIC: {
             const auto &dynamic = static_cast<const mu::engraving::Dynamic &>(item);
             if (dynamic.dynamic_type() == mu::engraving::DynamicType::OTHER) {
-                mark.payload = DynamicMark{dynamic.plain_text().to_loia_string()};
+                mark.payload = DynamicMark{dynamic.plain_text()};
             } else {
                 DynamicMark value{token(TConv::to_xml(dynamic.dynamic_type()))};
                 if (dynamic.has_custom_text()) {
-                    loia::String text = dynamic.plain_text().to_loia_string();
+                    loia::String text = dynamic.plain_text();
                     if (text != value.value) value.custom_text = loia::move(text);
                 }
                 mark.payload = loia::move(value);
@@ -301,7 +302,7 @@ Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRea
             break;
         }
         case ElementType::FERMATA: mark.payload = FermataMark{symbol_token(mu::engraving::to_fermata(&item)->sym_id())}; break;
-        case ElementType::HARMONY: mark.payload = HarmonyMark{mu::engraving::to_harmony(&item)->harmony_name().to_loia_string()}; break;
+        case ElementType::HARMONY: mark.payload = HarmonyMark{mu::engraving::to_harmony(&item)->harmony_name()}; break;
         case ElementType::EXPRESSION:
         case ElementType::STAFF_TEXT:
         case ElementType::SYSTEM_TEXT:
@@ -310,7 +311,7 @@ Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRea
             if (type == ElementType::STAFF_TEXT) kind = TextMark::Kind::STAFF;
             if (type == ElementType::SYSTEM_TEXT) kind = TextMark::Kind::SYSTEM;
             if (type == ElementType::REHEARSAL_MARK) kind = TextMark::Kind::REHEARSAL;
-            mark.payload = TextMark{kind, static_cast<const TextBase &>(item).plain_text().to_loia_string()};
+            mark.payload = TextMark{kind, static_cast<const TextBase &>(item).plain_text()};
             break;
         }
         default: return {};
@@ -361,7 +362,7 @@ Result<void> read_event_marks(const ChordRest &source, MarkMusic mark, MarkRead 
     for (const auto *lyric : source.lyrics()) {
         if (!charge(read.work, 1)) return music_limit();
         if (lyric->generated()) continue;
-        LyricMark value{lyric->verse(), lyric->plain_text().to_loia_string(), token(TConv::to_xml(lyric->syllabic()))};
+        LyricMark value{lyric->verse(), lyric->plain_text(), token(TConv::to_xml(lyric->syllabic()))};
         if (lyric->ticks() > Tick(0, 1)) value.melisma_ticks = reduced(lyric->ticks());
         mark.payload = loia::move(value);
         if (auto result = append_mark(*lyric, mark, read); !result) return result;
@@ -452,7 +453,7 @@ Result<loia::Vec<NoteMusic>> read_notes(const Chord &chord, const Staff &staff, 
         if (drums) {
             DrumNote drum{pitch};
             if (kit && mu::engraving::pitch_is_valid(pitch) && kit->is_valid(pitch)) {
-                loia::String name = kit->name(pitch).to_loia_string();
+                loia::String name = kit->name(pitch);
                 if (!charge_text(budget, name)) return music_limit();
                 drum.kit_name = loia::move(name);
             }
@@ -569,7 +570,7 @@ Result<void> read_segment_marks(const Segment &segment, MarkRead &read) {
         if (item->is_tempo_text()) {
             if (!charge(read.budget.rows, 1)) return music_limit();
             const auto *tempo = mu::engraving::to_tempo_text(item);
-            loia::String text = tempo->plain_text().to_loia_string();
+            loia::String text = tempo->plain_text();
             if (!charge_text(read.budget, text)) return music_limit();
             read.bar.signature_changes.push_back(
                 {"Tempo", tick, -1, {}, 0, loia::round(tempo->tempo().val * 60.0 * 1e4) / 1e4, loia::move(text), persisted_id(*tempo)});
@@ -648,16 +649,16 @@ loia::Optional<loia::String> hook_token(mu::engraving::HookType hook) {
     return loia::nullopt;
 }
 
-loia::Optional<loia::String> line_text(const Spanner &source, muse::String text) {
+loia::Optional<loia::String> line_text(const Spanner &source, loia::String text) {
     if (text.empty()) return loia::nullopt;
-    if (!text.contains('<')) return TextBase::un_escape(loia::move(text)).to_loia_string();
+    if (!text.contains('<')) return TextBase::un_escape(loia::move(text));
     // The engine's text parser handles formatting and escapes. Spell out the
     // pedal glyphs so they also read correctly without the engraving font.
-    text.replace("<sym>keyboardPedalPed</sym>", "Ped.");
-    text.replace("<sym>keyboardPedalUp</sym>", "*");
+    muse::text_ops::replace_in_place(text, "<sym>keyboardPedalPed</sym>", "Ped.");
+    muse::text_ops::replace_in_place(text, "<sym>keyboardPedalUp</sym>", "*");
     mu::engraving::Text formatted(source.score()->dummy());
     formatted.set_xml_text(text);
-    loia::String plain = formatted.plain_text().to_loia_string();
+    loia::String plain = formatted.plain_text();
     if (plain.empty()) return loia::nullopt;
     return plain;
 }
@@ -853,8 +854,8 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
         const auto *meter = staff.time_sig(begin);
         const auto transpose = staff.transpose(begin);
         const auto key = staff.concert_key(begin);
-        loia::String part_name = staff.part()->part_name().to_loia_string();
-        loia::String instrument_id = staff.origin_part(begin)->instrument_id(begin).to_loia_string();
+        loia::String part_name = staff.part()->part_name();
+        loia::String instrument_id = staff.origin_part(begin)->instrument_id(begin);
         loia::String clef = token(TConv::to_xml(staff.clef(begin)));
         if (!charge_text(budget, part_name) || !charge_text(budget, instrument_id) || !charge_text(budget, clef)) return music_limit();
         window.staves.push_back({staff_index,

@@ -28,8 +28,6 @@
 #include <loia/types.h>
 #include <loia/vec.h>
 
-#include "types/string.h"
-
 namespace mu::engraving {
 struct Image;
 struct Score;

@@ -23,6 +23,7 @@
 
 #include <memory>
 
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "chordlist.h"
@@ -159,9 +160,9 @@ struct TextSegment : HarmonyRenderItem {
     RectF bounding_rect() const override;
     RectF tight_bounding_rect() const override;
 
-    void set_text(const String &t) { text_ = t; }
+    void set_text(const loia::String &t) { text_ = t; }
 
-    String text() const { return text_; }
+    loia::String text() const { return text_; }
 
     muse::draw::Font font() const { return font_; }
 
@@ -175,7 +176,7 @@ struct TextSegment : HarmonyRenderItem {
 
     HarmonyRenderItemType type() const override { return HarmonyRenderItemType::TEXT; }
 
-    TextSegment(const String &s, const muse::draw::Font &f, double input_x, double input_y, bool align)
+    TextSegment(const loia::String &s, const muse::draw::Font &f, double input_x, double input_y, bool align)
         : HarmonyRenderItem(align, input_x, input_y) {
         set_text(s);
         set_font(f);
@@ -183,7 +184,7 @@ struct TextSegment : HarmonyRenderItem {
 
 private:
     muse::draw::Font font_;
-    String text_;
+    loia::String text_;
 };
 
 struct HDegree;
@@ -201,7 +202,7 @@ struct HDegree;
 //---------------------------------------------------------
 
 struct HarmonyInfo {
-    HarmonyInfo(int id, int root_tpc, int bass_tpc, String text_name, ParsedChord *pc, Score *score)
+    HarmonyInfo(int id, int root_tpc, int bass_tpc, loia::String text_name, ParsedChord *pc, Score *score)
         : id_(id), root_tpc_(root_tpc), bass_tpc_(bass_tpc), text_name_(text_name), parsed_chord_(pc), score_(score) {}
 
     HarmonyInfo(Score *score) : score_(score) {}
@@ -221,16 +222,16 @@ struct HarmonyInfo {
 
     void set_bass_tpc(int v) { bass_tpc_ = v; }
 
-    String text_name() const { return text_name_; }
+    loia::String text_name() const { return text_name_; }
 
-    void set_text_name(const String &v) { text_name_ = v; }
+    void set_text_name(const loia::String &v) { text_name_ = v; }
 
     ChordList *chord_list() const { return score_ ? score_->chord_list() : nullptr; }
 
     const ChordDescription *descr() const;
-    const ChordDescription *descr(const String &, const ParsedChord *pc = 0) const;
+    const ChordDescription *descr(const loia::String &, const ParsedChord *pc = 0) const;
     const ChordDescription *get_description();
-    const ChordDescription *get_description(const String &, const ParsedChord *pc = 0);
+    const ChordDescription *get_description(const loia::String &, const ParsedChord *pc = 0);
     const ChordDescription *generate_description();
 
     void set_parsed_chord(ParsedChord *v) { parsed_chord_ = v; }
@@ -249,7 +250,7 @@ private:
     int bass_tpc_ = Tpc::TPC_INVALID; // bass note or chord bass; used for "slash" chords
                                       // or notation of bass note in chord
 
-    String text_name_;                    // name recognized from chord list, read from score file, or constructed from imported source
+    loia::String text_name_;              // name recognized from chord list, read from score file, or constructed from imported source
                                           // Also stores the whole RNA string to be rendered
     ParsedChord *parsed_chord_ = nullptr; // parsed form of chord
     Score *score_ = nullptr;
@@ -324,21 +325,21 @@ public:
         enum class Kind { TEXT, SET, COMMAND, RESET, NOMINAL_ADJUST, PAREN };
         Kind kind = Kind::TEXT;
         RenderActionPtr command;
-        String text;
+        loia::String text;
         int font_idx = 0;
         double scale = 1.0;
         bool literal = false;
     };
 
     // Retain positioning commands for layout while deriving all text from source.
-    String display_name(loia::Vec<loia::Vec<DisplayAction>> *chords = nullptr) const;
-    String display_text() const;
-    String harmony_name() const;
+    loia::String display_name(loia::Vec<loia::Vec<DisplayAction>> *chords = nullptr) const;
+    loia::String display_text() const;
+    loia::String harmony_name() const;
 
     double base_line() const override;
     void spatium_changed(double old_value, double new_value) override;
     void local_spatium_changed(double old_value, double new_value) override;
-    void set_harmony(const String &s);
+    void set_harmony(const loia::String &s);
 
     void undo_change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
     using EngravingObject::undo_change_property;
@@ -363,13 +364,13 @@ public:
 
     FontStyle font_style() const override { return font_style_; }
 
-    String family() const override { return font_family_; }
+    loia::String family() const override { return font_family_; }
 
     double size() const override { return font_size_; }
 
     void set_font_style(const FontStyle &val) override { font_style_ = val; }
 
-    void set_family(const String &val) override { font_family_ = val; }
+    void set_family(const loia::String &val) override { font_family_ = val; }
 
     void set_size(const double &val) override { font_size_ = val; }
 
@@ -386,8 +387,8 @@ public:
 private:
     loia::Vec<HarmonyInfo *> chords_;
 
-    const loia::Vec<const ChordDescription *> parse_harmony(const String &s, bool syntax_only = false);
-    const ChordDescription *parse_single_harmony(const String &s, HarmonyInfo *info, bool syntax_only = false);
+    const loia::Vec<const ChordDescription *> parse_harmony(const loia::String &s, bool syntax_only = false);
+    const ChordDescription *parse_single_harmony(const loia::String &s, HarmonyInfo *info, bool syntax_only = false);
 
     Sid get_property_style(Pid) const override;
 
@@ -410,7 +411,7 @@ private:
 
     // Overridden textbase properties to apply to whole item
     double font_size_ = 10.0;
-    String font_family_ = "";
+    loia::String font_family_ = "";
     FontStyle font_style_;
 };
 } // namespace mu::engraving

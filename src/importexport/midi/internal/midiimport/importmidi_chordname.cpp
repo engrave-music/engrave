@@ -24,6 +24,7 @@
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../midishared/midifile.h"
@@ -33,7 +34,6 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/staff.h"
-#include "global/types/string.h"
 #include "importmidi_chord.h"
 #include "importmidi_fraction.h"
 #include "importmidi_inner.h"
@@ -48,26 +48,26 @@ int read_first_half(uchar byte) { return (byte >> 4) & 0xf; }
 
 int read_second_half(uchar byte) { return byte & 0xf; }
 
-muse::String read_chord_root(uchar byte) {
+loia::String read_chord_root(uchar byte) {
     static constexpr loia::Array<loia::StrView, 7> inversions = {"bbb", "bb", "b", "", "#", "##", "###"};
     static constexpr loia::Array<loia::StrView, 8> notes = {"", "C", "D", "E", "F", "G", "A", "B"};
 
-    muse::String chord_root;
+    loia::String chord_root;
 
     const size_t note_index = read_second_half(byte);
     if (note_index < notes.size()) {
-        chord_root += muse::String::from_utf8(notes[note_index]);
+        chord_root += notes[note_index];
     }
 
     const size_t inversion_index = read_first_half(byte);
     if (inversion_index < inversions.size()) {
-        chord_root += muse::String::from_utf8(inversions[inversion_index]);
+        chord_root += inversions[inversion_index];
     }
 
     return chord_root;
 }
 
-muse::String read_chord_type(uchar chord_type_index) {
+loia::String read_chord_type(uchar chord_type_index) {
     static constexpr loia::Array<loia::StrView, 35> chord_types = {
         "",  // Maj
         "6", // Maj6
@@ -105,25 +105,25 @@ muse::String read_chord_type(uchar chord_type_index) {
     };
 
     if (chord_type_index < chord_types.size()) {
-        return muse::String::from_utf8(chord_types[chord_type_index]);
+        return loia::String(chord_types[chord_type_index]);
     }
-    return muse::String();
+    return loia::String();
 }
 
-muse::String read_chord_name(const MidiEvent &e) {
+loia::String read_chord_name(const MidiEvent &e) {
     if (e.type() != ME_META || e.meta_type() != META_SPECIFIC) {
-        return muse::String();
+        return loia::String();
     }
     if (e.len() < 4) {
-        return muse::String();
+        return loia::String();
     }
 
     const uchar *data = e.edata();
     if (data[0] != 0x43 || data[1] != 0x7B || data[2] != 0x01) {
-        return muse::String();
+        return loia::String();
     }
 
-    muse::String chord_name;
+    loia::String chord_name;
 
     if (e.len() >= 4) {
         chord_name += read_chord_root(data[3]);
@@ -133,9 +133,9 @@ muse::String read_chord_name(const MidiEvent &e) {
     }
 
     if (e.len() >= 6) {
-        const muse::String chord_root = read_chord_root(data[5]);
-        if (!chord_root.is_empty()) {
-            muse::String chord_type;
+        const loia::String chord_root = read_chord_root(data[5]);
+        if (!chord_root.empty()) {
+            loia::String chord_type;
             if (e.len() >= 7) {
                 chord_type = read_chord_type(data[6]);
             }
@@ -150,14 +150,14 @@ muse::String read_chord_name(const MidiEvent &e) {
     return chord_name;
 }
 
-muse::String find_chord_name(const loia::Vec<MidiNote> &notes, const loia::BTreeMultiMap<ReducedFraction, muse::String> &chord_names) {
+loia::String find_chord_name(const loia::Vec<MidiNote> &notes, const loia::BTreeMultiMap<ReducedFraction, loia::String> &chord_names) {
     for (const MidiNote &note : notes) {
         const auto range = chord_names.equal_range(note.orig_on_time);
         if (range.second == range.first) {
             continue;
         }
         // found chord names (usually only one)
-        muse::String chord_name;
+        loia::String chord_name;
         for (auto it = range.first; it != range.second; ++it) {
             if (it != range.first) {
                 chord_name += "\n" + it->second;
@@ -167,7 +167,7 @@ muse::String find_chord_name(const loia::Vec<MidiNote> &notes, const loia::BTree
         }
         return chord_name;
     }
-    return muse::String();
+    return loia::String();
 }
 
 void find_chord_names(const loia::BTreeMultiMap<int, MTrack> &tracks) {
@@ -176,8 +176,8 @@ void find_chord_names(const loia::BTreeMultiMap<int, MTrack> &tracks) {
     for (const auto &track : tracks) {
         for (const auto &event : track.second.mtrack->events()) {
             const MidiEvent &e = event.second;
-            const muse::String chord_name = read_chord_name(e);
-            if (!chord_name.is_empty()) {
+            const loia::String chord_name = read_chord_name(e);
+            if (!chord_name.empty()) {
                 const auto time = ReducedFraction::from_ticks(event.first);
                 data.chord_names.emplace(time, chord_name);
             }
@@ -206,9 +206,9 @@ void set_chord_names(loia::Vec<MTrack> &tracks) {
             }
 
             const MidiChord &c = entry.event;
-            const muse::String chord_name = find_chord_name(c.notes, data.chord_names);
+            const loia::String chord_name = find_chord_name(c.notes, data.chord_names);
 
-            if (chord_name.is_empty()) {
+            if (chord_name.empty()) {
                 continue;
             }
 

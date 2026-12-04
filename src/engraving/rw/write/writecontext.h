@@ -24,6 +24,7 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 
 #include "containers.h"
 #include "engraving/dom/score.h"
@@ -56,7 +57,7 @@ struct WriteContext {
     EID first_emitted_spanner_link(const LinkedObjects *links, ElementType type, EID eid);
 
     loia::HashSet<const Segment *> written_segments;
-    const loia::BTreeMap<muse::String, muse::String> *metadata_override = nullptr;
+    const loia::BTreeMap<loia::String, loia::String> *metadata_override = nullptr;
 
     EngravingConfiguration *configuration() const;
 

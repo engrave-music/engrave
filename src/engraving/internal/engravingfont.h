@@ -30,7 +30,6 @@
 #include "draw/types/geometry.h"
 #include "engraving/types/propertyvalue.h"
 #include "global/flatmap.h"
-#include "global/types/string.h"
 #include "infrastructure/shape.h"
 #include "infrastructure/smufl.h"
 #include "io/iodevice.h"
@@ -64,7 +63,7 @@ struct EngravingFont {
 
     char32_t sym_code(SymId id) const;
     SymId from_code(char32_t code) const;
-    String to_string(SymId id) const;
+    loia::String to_string(SymId id) const;
 
     bool is_valid(SymId id) const;
 

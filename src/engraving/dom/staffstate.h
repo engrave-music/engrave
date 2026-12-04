@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_STAFFSTATE_H
 #define MU_ENGRAVING_STAFFSTATE_H
 
+#include <loia/string.h>
+
 #include "draw/types/painterpath.h"
 #include "engravingitem.h"
 #include "instrument.h"
@@ -46,13 +48,13 @@ public:
 
     StaffState *clone() const override { return new StaffState(*this); }
 
-    void set_staff_state_type(const String &);
+    void set_staff_state_type(const loia::String &);
 
     void set_staff_state_type(StaffStateType st) { staff_state_type_ = st; }
 
     StaffStateType staff_state_type() const { return staff_state_type_; }
 
-    String staff_state_type_name() const;
+    loia::String staff_state_type_name() const;
 
     Instrument *instrument() const { return instrument_; }
 

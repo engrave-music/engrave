@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/string.h>
+
 #include "engravingitem.h"
 #include "groups.h"
 
@@ -51,8 +53,8 @@ public:
 
     bool system_flag() const override;
 
-    String ssig() const;
-    void set_s_sig(const String &);
+    loia::String ssig() const;
+    void set_s_sig(const loia::String &);
 
     TimeSig *clone() const override { return new TimeSig(*this); }
 
@@ -88,13 +90,13 @@ public:
 
     void set_show_courtesy_sig(bool v) { show_courtesy_sig_ = v; }
 
-    const String &numerator_string() const { return numerator_string_; }
+    const loia::String &numerator_string() const { return numerator_string_; }
 
-    void set_numerator_string(const String &);
+    void set_numerator_string(const loia::String &);
 
-    const String &denominator_string() const { return denominator_string_; }
+    const loia::String &denominator_string() const { return denominator_string_; }
 
-    void set_denominator_string(const String &);
+    void set_denominator_string(const loia::String &);
 
     bool large_parentheses() const { return large_parentheses_; }
 
@@ -149,8 +151,8 @@ private:
     friend struct Factory;
     TimeSig(DummyParentOr<Segment> parent);
 
-    String numerator_string_; // calculated from actualSig() if !customText
-    String denominator_string_;
+    loia::String numerator_string_; // calculated from actualSig() if !customText
+    loia::String denominator_string_;
 
     Fraction sig_;
     Fraction stretch_; // localSig / globalSig

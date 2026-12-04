@@ -38,17 +38,17 @@ using namespace mu::engraving;
 // Position of separator character in diagram
 static constexpr size_t separator_idx = 3;
 
-static const String harp_string_type_to_string(HarpStringType type) {
+static loia::String harp_string_type_to_string(HarpStringType type) {
     switch (type) {
-        case HarpStringType::A: return String("A");
-        case HarpStringType::B: return String("B");
-        case HarpStringType::C: return String("C");
-        case HarpStringType::D: return String("D");
-        case HarpStringType::E: return String("E");
-        case HarpStringType::F: return String("F");
-        case HarpStringType::G: return String("G");
+        case HarpStringType::A: return loia::String("A");
+        case HarpStringType::B: return loia::String("B");
+        case HarpStringType::C: return loia::String("C");
+        case HarpStringType::D: return loia::String("D");
+        case HarpStringType::E: return loia::String("E");
+        case HarpStringType::F: return loia::String("F");
+        case HarpStringType::G: return loia::String("G");
     }
-    return String();
+    return loia::String();
 }
 
 static const ElementStyle harp_pedal_diagram_style =
@@ -139,8 +139,8 @@ void HarpPedalDiagram::set_pedal(HarpStringType harp_string, PedalPosition pedal
     set_playable_tpcs();
 }
 
-String HarpPedalDiagram::create_diagram_text() {
-    String diagram;
+loia::String HarpPedalDiagram::create_diagram_text() {
+    loia::String diagram;
     if (is_diagram_) {
         for (size_t idx = 0; idx < pedal_state_.size(); idx++) {
             if (idx == ::separator_idx) {
@@ -191,11 +191,11 @@ String HarpPedalDiagram::create_diagram_text() {
             prev_state = init_state;
         }
 
-        String top_line, bottom_line;
+        loia::String top_line, bottom_line;
 
         for (size_t idx = 0; idx < pedal_state_.size(); idx++) {
             if (pedal_state_[idx] != prev_state[idx]) {
-                String str_name = harp_string_type_to_string(HarpStringType(idx));
+                loia::String str_name = harp_string_type_to_string(HarpStringType(idx));
                 switch (pedal_state_[idx]) {
                     case PedalPosition::FLAT: str_name.append("<sym>csymAccidentalFlat</sym> "); break;
                     case PedalPosition::NATURAL: str_name.append("<sym>csymAccidentalNatural</sym> "); break;

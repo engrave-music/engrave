@@ -191,7 +191,7 @@ static_assert(::mu::iex::midi::MidiInstr::g_m1_sound_data.size() == 128);
 
 const InstrumentTemplate *get_preferred_instrument(const GM1Program sound) {
     const loia::StrView id = ::mu::iex::midi::MidiInstr::g_m1_sound_data[static_cast<std::uint8_t>(sound)].preferred_instrument_id;
-    InstrumentIndex idx = search_template_index_for_id(String::from_utf8(id));
+    InstrumentIndex idx = search_template_index_for_id(loia::String(id));
     if (idx.group_index == -1) {
         return nullptr;
     }
@@ -200,12 +200,12 @@ const InstrumentTemplate *get_preferred_instrument(const GM1Program sound) {
 }
 } // namespace
 
-muse::String instrument_name(GM1Program program, bool is_drum_track) {
+loia::String instrument_name(GM1Program program, bool is_drum_track) {
     if (is_drum_track) {
-        return muse::String::from_utf8("Percussion");
+        return loia::String("Percussion");
     }
 
-    return muse::String::from_utf8(get_midi_name(program));
+    return loia::String(get_midi_name(program));
 }
 
 bool is_grand_staff(const MTrack &t1, const MTrack &t2) {
@@ -236,11 +236,11 @@ bool are_next3_organ_staff(int current_track, const loia::Vec<MTrack> &tracks) {
            is_same_channel(tracks[current_track + 1], tracks[current_track + 2]);
 }
 
-muse::String concatenate_with_comma(const muse::String &left, const muse::String &right) {
-    if (left.is_empty()) {
+loia::String concatenate_with_comma(const loia::String &left, const loia::String &right) {
+    if (left.empty()) {
         return right;
     }
-    if (right.is_empty()) {
+    if (right.empty()) {
         return left;
     }
     return left + ", " + right;
@@ -257,16 +257,16 @@ void set_grand_staff_program(loia::Vec<MTrack> &tracks) {
             tracks[i + 1].program = mt.program;
             tracks[i + 2].program = mt.program;
 
-            mt.name = concatenate_with_comma(mt.name, muse::String::from_utf8("Manual"));
-            tracks[i + 1].name = muse::String();
-            tracks[i + 2].name = concatenate_with_comma(tracks[i + 2].name, muse::String::from_utf8("Pedal"));
+            mt.name = concatenate_with_comma(mt.name, loia::String("Manual"));
+            tracks[i + 1].name = loia::String();
+            tracks[i + 2].name = concatenate_with_comma(tracks[i + 2].name, loia::String("Pedal"));
 
             i += 2;
         } else if (are_next2_grand_staff(i, tracks)) {
             tracks[i + 1].program = mt.program;
             if (mt.name != tracks[i + 1].name) {
-                mt.name = muse::String();            // only one name place near bracket is available
-                tracks[i + 1].name = muse::String(); // so instrument name will be used instead
+                mt.name = loia::String();            // only one name place near bracket is available
+                tracks[i + 1].name = loia::String(); // so instrument name will be used instead
             }
             i += 1;
         }
@@ -304,7 +304,7 @@ static bool has_not_defined_drum_pitch(const loia::BTreeSet<int> &track_pitches,
     return false;
 }
 
-static const InstrumentTemplate *find_instrument(const String &group_id, const String &instr_id) {
+static const InstrumentTemplate *find_instrument(const loia::String &group_id, const loia::String &instr_id) {
     const InstrumentTemplate *instr = nullptr;
 
     for (const InstrumentGroup *group : instrument_catalog().groups) {
@@ -660,14 +660,14 @@ void create_instruments(Score *score, loia::Vec<MTrack> &tracks) {
     }
 }
 
-muse::String ms_instr_name(int track_index) {
+loia::String ms_instr_name(int track_index) {
     const auto &opers = midi_import_operations.data()->track_opers;
 
     const int instr_index = opers.ms_instr_index.value(track_index);
     const auto &track_instr_list = opers.ms_instr_list.value(track_index);
     const InstrumentTemplate *instr = (track_instr_list.empty()) ? nullptr : track_instr_list[instr_index];
     if (!instr) {
-        return muse::String();
+        return loia::String();
     }
 
     if (!instr->instrument_name.long_name().empty()) {

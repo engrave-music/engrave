@@ -43,6 +43,7 @@
 #include "engraving/rendering/score/scorerenderer.h"
 #include "engraving/style/styletypes.h"
 #include "factory.h"
+#include "global/types/text_ops.h"
 #include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
@@ -823,8 +824,8 @@ void EngravingItem::remove(EngravingItem *e) {
             break;
         }
         default:
-            ASSERT_X(
-                String("EngravingItem: cannot remove %1 from %2").arg(String::from_ascii(e->type_name()), String::from_ascii(type_name())));
+            ASSERT_X(muse::text_ops::arg("EngravingItem: cannot remove %1 from %2", muse::text_ops::from_ascii(e->type_name()),
+                                         muse::text_ops::from_ascii(type_name())));
     }
 }
 
@@ -924,7 +925,7 @@ bool EngravingItem::set_property(Pid property_id, const PropertyValue &v) {
             }
 
             LOG_PROP() << type_name() << " unknown <" << property_name(property_id) << ">(" << int(property_id)
-                       << "), data: " << v.value<String>();
+                       << "), data: " << v.value<loia::String>();
             return false;
     }
     trigger_layout();

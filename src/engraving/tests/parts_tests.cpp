@@ -55,7 +55,7 @@
 
 using namespace mu::engraving;
 
-static const String parts_data_dir("parts_data/");
+static const loia::String parts_data_dir("parts_data/");
 
 static void remove_public_item(EngravingItem *item) {
     ASSERT_NE(item, nullptr);
@@ -69,7 +69,7 @@ static void remove_public_item(EngravingItem *item) {
 }
 
 struct EngravingPartsTests : ::testing::Test {
-    void test_part_creation(const String &test);
+    void test_part_creation(const loia::String &test);
     void create_linked_staff(MasterScore *score);
 
     MasterScore *do_add_breath();
@@ -172,11 +172,11 @@ TEST_F(EngravingPartsTests, voicesExcerpt) {
     delete master_score;
 }
 
-void EngravingPartsTests::test_part_creation(const String &test) {
+void EngravingPartsTests::test_part_creation(const loia::String &test) {
     MasterScore *score = ScoreRW::read_score(::parts_data_dir + test + ".mscx");
     ASSERT_TRUE(score);
 
-    if (loia::fs::exists((ScoreRW::root_path() + "/" + ::parts_data_dir + test + "-ref.mscx").to_loia_string())) {
+    if (loia::fs::exists(ScoreRW::root_path() + "/" + ::parts_data_dir + test + "-ref.mscx")) {
         EXPECT_TRUE(ScoreComp::save_compare_score(score, test + "-1.mscx", ::parts_data_dir + test + "-ref.mscx"));
     } else {
         EXPECT_TRUE(ScoreComp::save_compare_score(score, test + "-1.mscx", ::parts_data_dir + test + ".mscx"));
@@ -184,7 +184,7 @@ void EngravingPartsTests::test_part_creation(const String &test) {
 
     TestUtils::create_parts(score, 2);
 
-    if (loia::fs::exists((ScoreRW::root_path() + "/" + ::parts_data_dir + test + "-parts-ref.mscx").to_loia_string())) {
+    if (loia::fs::exists(ScoreRW::root_path() + "/" + ::parts_data_dir + test + "-parts-ref.mscx")) {
         EXPECT_TRUE(ScoreComp::save_compare_score(score, test + "-parts.mscx", ::parts_data_dir + test + "-parts-ref.mscx"));
     } else {
         EXPECT_TRUE(ScoreComp::save_compare_score(score, test + "-parts.mscx", ::parts_data_dir + test + "-parts.mscx"));
@@ -248,7 +248,7 @@ TEST_F(EngravingPartsTests, styleScoreReload) {
 TEST_F(EngravingPartsTests, createPart1) { test_part_creation("part-empty"); }
 
 TEST_F(EngravingPartsTests, create_empty_part) {
-    String source_file_name = "part-empty";
+    loia::String source_file_name = "part-empty";
     MasterScore *score = ScoreRW::read_score(::parts_data_dir + source_file_name + ".mscx");
     ASSERT_TRUE(score);
     EXPECT_TRUE(ScoreComp::save_compare_score(score, source_file_name + "-1.mscx", ::parts_data_dir + source_file_name + ".mscx"));
@@ -749,7 +749,7 @@ TEST_F(EngravingPartsTests, partPropertyLinking) {
 TEST_F(EngravingPartsTests, partSpanners) { test_part_creation("part-spanners"); }
 
 TEST_F(EngravingPartsTests, partTies) {
-    const String test = "linked-ties";
+    const loia::String test = "linked-ties";
     MasterScore *score = ScoreRW::read_score(::parts_data_dir + test + ".mscx");
     ASSERT_TRUE(score);
     create_linked_staff(score);
@@ -774,7 +774,7 @@ TEST_F(EngravingPartsTests, inputFromParts) {
     Score *clarinet_part = nullptr;
     Score *bassoon_part = nullptr;
     for (Score *part : score->score_list()) {
-        String part_name = part->name();
+        loia::String part_name = part->name();
         if (part_name == "Flute") {
             flute_part = part;
         } else if (part_name == "Oboe") {

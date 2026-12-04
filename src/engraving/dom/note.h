@@ -24,6 +24,7 @@
 
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "containers.h"
@@ -264,7 +265,7 @@ public:
 
     void set_display_fret(DisplayFretOption val) { display_fret_ = val; }
 
-    String fret_string() const { return ldata()->fret_string; }
+    loia::String fret_string() const { return ldata()->fret_string; }
 
     bool negative_fret_used() const;
 
@@ -381,9 +382,9 @@ public:
 
     const loia::Vec<JianpuOctaveDot *> &jianpu_octave_dots() const;
 
-    String jianpu_digit() const { return has_layout_data() ? ldata()->jianpu_digit : String(); }
+    loia::String jianpu_digit() const { return has_layout_data() ? ldata()->jianpu_digit : loia::String(); }
 
-    String jianpu_accidental() const { return has_layout_data() ? ldata()->jianpu_accidental : String(); }
+    loia::String jianpu_accidental() const { return has_layout_data() ? ldata()->jianpu_accidental : loia::String(); }
 
     void update_accidental(AccidentalState *);
     void update_line();
@@ -503,14 +504,14 @@ public:
 
     struct LayoutData : public EngravingItem::LayoutData {
         bool dots_hidden = false;
-        String fret_string;
+        loia::String fret_string;
         loia::Vec<LineAttachPoint> line_attach_points;
         DirectionV dot_position = DirectionV::AUTO;
         ~LayoutData();
         loia::Vec<NoteDot *> dots;
         // Jianpu display derived from pitch and key during layout; the note itself stays unchanged.
-        String jianpu_digit;
-        String jianpu_accidental;
+        loia::String jianpu_digit;
+        loia::String jianpu_accidental;
         // Measured with the fonts that draw them, in note coordinates. Drawing, beams,
         // dots and chord stacking anchor on the digit box; the ink box, which is the bbox,
         // adds the drawn digit and accidental, which a large font or an accidental can

@@ -17,6 +17,7 @@
 #include "engraving/types/spatium.h"
 #include "engraving/types/types.h"
 #include "engraving/types/typesconv.h"
+#include "global/types/text_ops.h"
 
 using namespace mu::engraving;
 
@@ -25,7 +26,7 @@ namespace {
 
 loia::String token_of(loia::StrView text) { return loia::String(text); }
 
-loia::String token_of(const muse::String &text) { return text.to_loia_string(); }
+loia::String token_of(const loia::String &text) { return text; }
 
 // The name of a property value type whose value is opaque to the API.
 loia::StrView opaque_name(PType type) {
@@ -78,10 +79,10 @@ Result<PropertyValue> enum_value(loia::StrView token, T fallback) {
     return PropertyValue(parsed);
 }
 
-// Align and OrnamentInterval take their token as a String.
+// Align and OrnamentInterval take their token as a StrView.
 template <typename T>
 Result<PropertyValue> enum_value_text(loia::StrView token, T fallback) {
-    const T parsed = TConv::from_xml(muse::String::from_utf8(token), fallback);
+    const T parsed = TConv::from_xml(muse::text_ops::from_utf8(token), fallback);
     if (token_of(TConv::to_xml(parsed)) != token) {
         return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::format("unknown token '{}'", token)});
     }
@@ -615,7 +616,7 @@ Value to_value(PType type, const PropertyValue &value) {
         case PType::SPATIUM: return value.value<Spatium>().val();
         case PType::ABSOLUTE: return value.to_double();
         case PType::TEMPO: return value.value<BeatsPerSecond>().val;
-        case PType::STRING: return value.value<String>().to_loia_string();
+        case PType::STRING: return value.value<loia::String>();
         case PType::POINT: {
             const PointF point = value.value<PointF>();
             return Point{point.x(), point.y()};
@@ -754,7 +755,7 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             return fail(ValueKind::REAL);
         case PType::STRING:
             if (const auto *v = loia::get_if<loia::String>(&value)) {
-                return PropertyValue(muse::String::from_utf8(*v));
+                return PropertyValue(muse::text_ops::from_utf8(*v));
             }
             return fail(ValueKind::STRING);
         case PType::POINT:

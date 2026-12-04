@@ -24,6 +24,8 @@
 
 #include <cassert>
 
+#include <loia/string.h>
+
 #include "../types/types.h"
 #include "global/flatmap.h"
 
@@ -127,7 +129,7 @@ struct SigEvent {
 
     bool valid() const { return timesig_.is_valid(); }
 
-    String print() const { return timesig_.to_string(); }
+    loia::String print() const { return timesig_.to_string(); }
 
     TimeSigFrac timesig() const { return timesig_; }
 
@@ -174,7 +176,7 @@ public:
 
     void tick_values(int t, int *bar, int *beat, int *tick) const;
     int bar2tick(int bar, int beat) const;
-    String pos(int t) const;
+    loia::String pos(int t) const;
 
     unsigned raster(unsigned tick, int raster) const;
     unsigned raster1(unsigned tick, int raster) const; // round down

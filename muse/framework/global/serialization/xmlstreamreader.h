@@ -23,12 +23,13 @@
 
 #include <loia/box.h>
 #include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
 #include "global/flatmap.h"
 #include "io/iodevice.h"
-#include "types/string.h"
 
 namespace muse {
 struct XmlStreamReader {
@@ -39,7 +40,7 @@ struct XmlStreamReader {
 
     struct Attribute {
         loia::StrView name;
-        String value;
+        loia::String value;
     };
 
     XmlStreamReader();
@@ -76,8 +77,8 @@ struct XmlStreamReader {
     loia::StrView name() const;
 
     bool has_attribute(loia::StrView name) const;
-    String attribute(loia::StrView name) const;
-    String attribute(loia::StrView name, const String &def) const;
+    loia::String attribute(loia::StrView name) const;
+    loia::String attribute(loia::StrView name, const loia::String &def) const;
     loia::StrView ascii_attribute(loia::StrView name) const;
     loia::StrView ascii_attribute(loia::StrView name, loia::StrView def) const;
     int int_attribute(loia::StrView name) const;
@@ -88,11 +89,11 @@ struct XmlStreamReader {
 
     bool no_children() const;
 
-    String read_body() const;
+    loia::String read_body() const;
 
-    String text() const;
+    loia::String text() const;
     loia::StrView ascii_text() const;
-    String read_text();
+    loia::String read_text();
     loia::StrView read_ascii_text();
     int read_int(bool *ok = nullptr, int base = 10);
     double read_double(bool *ok = nullptr);
@@ -100,18 +101,18 @@ struct XmlStreamReader {
     int64_t byte_offset() const;
     Error error() const;
     bool is_error() const;
-    String error_string() const;
-    void raise_error(const String &message);
+    loia::String error_string() const;
+    void raise_error(const loia::String &message);
 
 private:
     struct Xml;
 
     void try_parse_entity(Xml *xml);
-    String node_value(const Xml *xml) const;
+    loia::String node_value(const Xml *xml) const;
 
     loia::Box<Xml> xml_;
     TokenType token_ = TokenType::NO_TOKEN;
 
-    muse::FlatMap<String, String> entities_;
+    muse::FlatMap<loia::String, loia::String> entities_;
 };
 } // namespace muse

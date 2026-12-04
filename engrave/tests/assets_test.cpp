@@ -6,6 +6,7 @@
 #include <loia/box.h>
 #include <loia/math.h>
 #include <loia/optional.h>
+#include <loia/span.h>
 #include <loia/string.h>
 #include <loia/thread.h>
 #include <loia/utility.h>
@@ -23,6 +24,7 @@
 #include "engrave/src/runtime/fonts_engine_proxy.h"
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "engrave/src/runtime/runtime_assets.h"
+#include "global/types/text_ops.h"
 #include <engrave/engine.h>
 
 namespace {
@@ -105,7 +107,8 @@ int main(int argc, char **argv) {
         music::RuntimeFontsEngine *engine = &assets.fonts_engine();
         muse::draw::Font font(muse::draw::Font::FontFamily(family), muse::draw::Font::Type::TEXT);
         font.set_point_size_f(12);
-        const std::u32string sample = U"MMMWWWiii012345";
+        const std::u32string sample_str = U"MMMWWWiii012345";
+        const loia::Span<const char32_t> sample(sample_str.data(), sample_str.size());
         const auto before = engine->horizontal_advance(font, sample); // Cache its missing-family fallback.
         const auto initial_count = assets.fonts().size();
         const auto added_info = assets.add_font(input);
@@ -165,7 +168,8 @@ int main(int argc, char **argv) {
         const auto again = assets.add_font(input);
         expect(bool(again) && again->id == info.id && again->path == info.path, "Identical font was not deduplicated");
         expect(assets.fonts().size() == initial_count + 1, "Deduplication added a font");
-        muse::draw::Font folded(muse::draw::Font::FontFamily(muse::String::from_utf8(family).to_lower()), muse::draw::Font::Type::TEXT);
+        muse::draw::Font folded(muse::draw::Font::FontFamily(muse::text_ops::to_lower(muse::text_ops::from_utf8(family))),
+                                muse::draw::Font::Type::TEXT);
         folded.set_point_size_f(12);
         expect(loia::abs(engine->horizontal_advance(folded, sample) - after) < 0.0001, "Family lookup lost case-insensitivity");
         expect(bool(engrave::fs::write_file_string(input, "invalid-font")), "Cannot overwrite test font");

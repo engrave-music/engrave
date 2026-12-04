@@ -27,6 +27,7 @@
 #include "chord.h"
 #include "engraving/dom/dummyparent.h"
 #include "factory.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "marker.h"
 #include "measure.h"
@@ -45,7 +46,7 @@ using namespace mu::engraving;
 
 TieJumpPoint::TieJumpPoint(Note *note, bool active, int idx, bool following_note)
     : note_(note), active_(active), following_note_(following_note) {
-    id_ = "jumpPoint" + String::number(idx);
+    id_ = "jumpPoint" + muse::text_ops::number(idx);
     if (active && end_tie()) {
         end_tie()->set_jump_point(this);
     }
@@ -89,7 +90,7 @@ void TieJumpPointList::clear() {
 
 Tie *TieJumpPointList::start_tie() const { return note_ ? note_->tie_for() : nullptr; }
 
-TieJumpPoint *TieJumpPointList::find_jump_point(const String &id) {
+TieJumpPoint *TieJumpPointList::find_jump_point(const loia::String &id) {
     for (TieJumpPoint *jump_point : jump_points_) {
         if (jump_point->id() != id) {
             continue;
@@ -100,7 +101,7 @@ TieJumpPoint *TieJumpPointList::find_jump_point(const String &id) {
     return nullptr;
 }
 
-void TieJumpPointList::toggle_jump_point(const String &id) {
+void TieJumpPointList::toggle_jump_point(const loia::String &id) {
     TieJumpPoint *end = find_jump_point(id);
 
     if (!end) {

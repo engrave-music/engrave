@@ -22,7 +22,7 @@
 #ifndef MU_ENGRAVING_READCHORDLISTHOOK_H
 #define MU_ENGRAVING_READCHORDLISTHOOK_H
 
-#include "types/string.h"
+#include <loia/string.h>
 
 namespace mu::engraving {
 struct XmlReader;
@@ -39,7 +39,7 @@ struct ReadChordListHook {
 private:
     Score *score_ = nullptr;
     bool chord_list_tag_ = false;
-    muse::String old_chord_description_file_;
+    loia::String old_chord_description_file_;
 };
 } // namespace mu::engraving::compat
 

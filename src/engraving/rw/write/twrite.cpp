@@ -28,6 +28,7 @@
 #include <loia/hash_map.h>
 #include <loia/span.h>
 #include <loia/string.h>
+#include <loia/utf8.h>
 #include <loia/vec.h>
 
 #include "../../infrastructure/rtti.h"
@@ -154,6 +155,7 @@
 #include "engraving/internal/engravingfont.h"
 #include "engraving/style/styletypes.h"
 #include "global/serialization/textstream.h"
+#include "global/types/text_ops.h"
 #include "infrastructure/eidregister.h"
 #include "log.h"
 #include "types/types.h"
@@ -575,7 +577,7 @@ void write_authored_child(const EngravingItem *owner, AuthoredChildKey child, co
     }
     if (child.role == AuthoredChildRole::HOOK) {
         if (const auto *entry = table.find(child, Pid::SYMBOL)) xml.tag("name", SymNames::name_for_sym_id(entry->value.value<SymId>()));
-        if (const auto *entry = table.find(child, Pid::SCORE_FONT)) xml.tag("font", entry->value.value<String>());
+        if (const auto *entry = table.find(child, Pid::SCORE_FONT)) xml.tag("font", entry->value.value<loia::String>());
     }
     write_authored_common(owner, child, xml, ctx);
     if (child.role == AuthoredChildRole::STEM) {
@@ -717,7 +719,7 @@ void write_authored_segment_text(const EngravingItem *owner, const AuthoredOverr
         if (const auto *value = text->value.string_value())
             xml.write_xml("text", *value, true);
         else
-            xml.write_xml("text", text->value.value<String>(), true);
+            xml.write_xml("text", text->value.value<loia::String>(), true);
     }
     xml.end_element();
 }
@@ -1118,7 +1120,7 @@ void TWrite::write(const Articulation *item, XmlWriter &xml, WriteContext &ctx) 
 }
 
 void TWrite::write_properties(const Articulation *item, XmlWriter &xml, WriteContext &ctx) {
-    if (!item->channel_name().is_empty()) {
+    if (!item->channel_name().empty()) {
         xml.tag("channe", {{"name", item->channel_name()}});
     }
 
@@ -1535,13 +1537,13 @@ void TWrite::write_tuplet_end(DurationElement *item, XmlWriter &xml, WriteContex
     }
 }
 
-static muse::String chord_line_number_text(double value) {
+static loia::String chord_line_number_text(double value) {
     char buffer[64];
     const auto written = loia::to_chars(loia::Span<char>(buffer), value, loia::FloatFormat::General, 17);
     if (!written) {
         throw std::runtime_error("Native coordinate serialization failed");
     }
-    return muse::String::from_ascii(written->data(), written->size());
+    return muse::text_ops::from_ascii(written->data(), written->size());
 }
 
 void TWrite::write(const ChordLine *item, XmlWriter &xml, WriteContext &ctx) {
@@ -1660,13 +1662,13 @@ void TWrite::write_properties(const TextBase *item, XmlWriter &xml, WriteContext
     for (const auto &spp : *text_style(item->text_style_type())) {
         if (item->is_styled(spp.pid) ||
             (spp.pid == Pid::FONT_SIZE && item->get_property(spp.pid).to_double() == TextBase::undefined_font_size) ||
-            (spp.pid == Pid::FONT_FACE && item->get_property(spp.pid).value<String>() == TextBase::undefined_font_family)) {
+            (spp.pid == Pid::FONT_FACE && item->get_property(spp.pid).value<loia::String>() == TextBase::undefined_font_family)) {
             continue;
         }
         write_property(item, xml, spp.pid);
     }
     if (write_text) {
-        String generated;
+        loia::String generated;
         const auto &text = item->xml_text(generated);
         if (!item->is_dynamic() || Dynamic::dynamic_text(to_dynamic(item)->dynamic_type()) != text) xml.write_xml("text", text, true);
     }
@@ -1981,11 +1983,11 @@ static void write_harmony_info(const HarmonyInfo *item, const Harmony *h, XmlWri
         }
         // parser uses leading "=" as a hidden specifier for minor
         // this may or may not currently be incorporated into _textName
-        String write_name = item->text_name();
+        loia::String write_name = item->text_name();
         if (item->parsed_chord() && item->parsed_chord()->name().starts_with('=') && !write_name.starts_with('=')) {
             write_name = "=" + write_name;
         }
-        if (!write_name.is_empty()) {
+        if (!write_name.empty()) {
             xml.tag("name", write_name);
         }
         if (r_root_tpc != Tpc::TPC_INVALID) {
@@ -2117,7 +2119,7 @@ void TWrite::write(const Image *item, XmlWriter &xml, WriteContext &ctx) {
 }
 
 void TWrite::write(const Instrument *item, XmlWriter &xml, WriteContext &ctx, const Part *part, const EngravingObject *owner) {
-    if (item->id().is_empty()) {
+    if (item->id().empty()) {
         xml.start_element("Instrument");
     } else {
         xml.start_element("Instrument", {{"id", item->id()}});
@@ -2133,7 +2135,7 @@ void TWrite::write(const Instrument *item, XmlWriter &xml, WriteContext &ctx, co
             if (const auto it = sp->legacy_instrument_names.find(name_owner); it != sp->legacy_instrument_names.end()) {
                 for (const Write470InstrumentName &name : it->second) {
                     const char *tag = name.long_name ? "longName" : "shortName";
-                    const String text(name.xml_text.view());
+                    const loia::String text(name.xml_text.view());
                     if (name.position) {
                         xml.write_xml(tag, {{"pos", name.position}}, text);
                     } else {
@@ -2166,7 +2168,7 @@ void TWrite::write(const Instrument *item, XmlWriter &xml, WriteContext &ctx, co
     if (item->transpose().chromatic) {
         xml.tag("transposeChromatic", item->transpose().chromatic);
     }
-    if (!item->music_xml_id().is_empty()) {
+    if (!item->music_xml_id().empty()) {
         xml.tag("instrumentId", item->music_xml_id());
     }
     if (item->use_drumset()) {
@@ -2244,7 +2246,7 @@ static void midi_event_write(const MidiCoreEvent &e, XmlWriter &xml) {
 }
 
 void TWrite::write(const InstrChannel *item, XmlWriter &xml, const Part *part) {
-    if (item->name().is_empty() || item->name() == InstrChannel::default_name) {
+    if (item->name().empty() || item->name() == InstrChannel::default_name) {
         xml.start_element("Channel");
     } else {
         xml.start_element("Channel", {{"name", item->name()}});
@@ -2300,12 +2302,12 @@ void TWrite::write(const InstrChannel *item, XmlWriter &xml, const Part *part) {
 }
 
 void TWrite::write(const MidiArticulation *item, XmlWriter &xml) {
-    if (item->name.is_empty()) {
+    if (item->name.empty()) {
         xml.start_element("Articulation");
     } else {
         xml.start_element("Articulation", {{"name", item->name}});
     }
-    if (!item->descr.is_empty()) {
+    if (!item->descr.empty()) {
         xml.tag("descr", item->descr);
     }
     xml.tag("velocity", item->velocity);
@@ -2320,12 +2322,12 @@ void TWrite::write(const StaffLabel &item, XmlWriter &xml) {
 }
 
 void TWrite::write_properties(const StaffLabel &item, XmlWriter &xml) {
-    String long_name = item.long_name();
+    loia::String long_name = item.long_name();
     if (!long_name.empty()) {
         xml.write_xml("longName", long_name, true);
     }
 
-    String short_name = item.short_name();
+    loia::String short_name = item.short_name();
     if (!short_name.empty()) {
         xml.write_xml("shortName", short_name, true);
     }
@@ -2340,7 +2342,7 @@ void TWrite::write(const InstrumentLabel &item, XmlWriter &xml) {
 void TWrite::write_properties(const InstrumentLabel &item, XmlWriter &xml) {
     write_properties(static_cast<StaffLabel>(item), xml);
 
-    String transposition = item.transposition();
+    loia::String transposition = item.transposition();
     if (!transposition.empty()) {
         xml.write_xml("transposition", transposition, true);
     }
@@ -3040,7 +3042,7 @@ void TWrite::write(const BracketItem *item, XmlWriter &xml, WriteContext &ctx) {
         };
         if (const auto *sp = score_plan_470(item->score(), ctx)) {
             if (const auto it = sp->bracket_colors.find(item); it != sp->bracket_colors.end()) {
-                attrs.push_back({"color", String(it->second.view())});
+                attrs.push_back({"color", loia::String(it->second.view())});
             }
         }
         xml.tag("bracket", attrs);
@@ -3105,12 +3107,12 @@ void TWrite::write(const StaffTextBase *item, XmlWriter &xml, WriteContext &ctx)
 void TWrite::write_properties(const StaffTextBase *item, XmlWriter &xml, WriteContext &ctx) {
     for (const ChannelActions &s : item->channel_actions()) {
         int channel = s.channel;
-        for (const String &name : s.midi_action_names) {
+        for (const loia::String &name : s.midi_action_names) {
             xml.tag("MidiAction", {{"channel", channel}, {"name", name}});
         }
     }
     for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
-        if (!item->channel_name(voice).is_empty()) {
+        if (!item->channel_name(voice).empty()) {
             xml.tag("channelSwitch", {{"voice", voice}, {"name", item->channel_name(voice)}});
         }
     }
@@ -3137,7 +3139,7 @@ void TWrite::write_properties(const StaffTextBase *item, XmlWriter &xml, WriteCo
 
 void TWrite::write(const StaffType *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element("StaffType", {{"group", TConv::to_xml(item->group())}});
-    if (!item->xml_name().is_empty()) {
+    if (!item->xml_name().empty()) {
         xml.tag("name", item->xml_name());
     }
     if (!ctx.is_470() && !item->staff_label().empty()) {
@@ -3348,7 +3350,7 @@ void TWrite::write(const SoundFlag *item, XmlWriter &xml, WriteContext &) {
     write_property(item, xml, Pid::PLAY);
 
     if (!item->sound_presets().empty()) {
-        xml.tag("presets", muse::join_strings(item->sound_presets(), ","));
+        xml.tag("presets", muse::text_ops::join(item->sound_presets(), ","));
     }
 
     if (!item->playing_technique().empty()) {
@@ -3533,17 +3535,17 @@ void TWrite::write(const Tuplet *item, XmlWriter &xml, WriteContext &ctx) {
         if (overrides.find(number_key, Pid::TEXT)) {
             write_authored_property(item, number_key, xml, ctx, Pid::TEXT);
         } else {
-            String text = item->number_type() == TupletNumberType::SHOW_NUMBER ?
-                              String("%1").arg(item->ratio().numerator()) :
-                              String("%1:%2").arg(item->ratio().numerator(), item->ratio().denominator());
+            loia::String text = item->number_type() == TupletNumberType::SHOW_NUMBER ?
+                                    muse::text_ops::arg("%1", item->ratio().numerator()) :
+                                    muse::text_ops::arg("%1:%2", item->ratio().numerator(), item->ratio().denominator());
             if (item->style().style_b(Sid::TUPLET_USE_SYMBOLS)) {
-                String symbols;
-                for (const muse::CodePointStep step : text.codepoints()) {
+                loia::String symbols;
+                for (const auto step : loia::utf8::codepoints(text.view())) {
                     symbols.append("<sym>tuplet");
-                    symbols.append(Char(step.cp));
+                    muse::text_ops::append_char(symbols, step.cp);
                     symbols.append("</sym>");
                 }
-                text = symbols.replace(String(":"), String("Colon"));
+                text = muse::text_ops::replace_all(symbols, ":", "Colon");
             }
             xml.tag_property(Pid::TEXT, text, PropertyValue());
         }

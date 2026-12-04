@@ -24,6 +24,7 @@
 
 #include <loia/box.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../types/midicoreevent.h"
@@ -49,8 +50,8 @@ struct Synthesizer;
 //---------------------------------------------------------
 
 struct NamedEventList {
-    String name;
-    String descr;
+    loia::String name;
+    loia::String descr;
     loia::Vec<MidiCoreEvent> events;
 
     bool operator==(const NamedEventList &i) const noexcept { return i.name == name && i.events == events; }
@@ -61,14 +62,14 @@ struct NamedEventList {
 //---------------------------------------------------------
 
 struct MidiArticulation {
-    String name;
-    String descr;
+    loia::String name;
+    loia::String descr;
     int velocity = 0;  // velocity change: -100% - +100%
     int gate_time = 0; // gate time change: -100% - +100%
 
     MidiArticulation() {}
 
-    MidiArticulation(const String &n, const String &d, int v, int g) : name(n), descr(d), velocity(v), gate_time(g) {}
+    MidiArticulation(const loia::String &n, const loia::String &d, int v, int g) : name(n), descr(d), velocity(v), gate_time(g) {}
 
     bool operator==(const MidiArticulation &i) const noexcept;
 };
@@ -90,13 +91,13 @@ struct InstrChannel {
 
     loia::Vec<MidiCoreEvent> &init_list() const;
 
-    String name() const { return name_; }
+    loia::String name() const { return name_; }
 
-    void set_name(const String &value);
+    void set_name(const loia::String &value);
 
-    String synti() const { return synti_; }
+    loia::String synti() const { return synti_; }
 
-    void set_synti(const String &value);
+    void set_synti(const loia::String &value);
 
     int color() const { return color_; }
 
@@ -139,7 +140,7 @@ struct InstrChannel {
 
     void set_user_bank_controller(bool val);
 
-    bool is_harmony_channel() const { return name_ == String::from_utf8(InstrChannel::harmony_name); }
+    bool is_harmony_channel() const { return name_ == InstrChannel::harmony_name; }
 
     loia::Vec<NamedEventList> midi_actions;
     loia::Vec<MidiArticulation> articulation;
@@ -171,11 +172,11 @@ private:
 
     // this are the indexes of controllers which are always present in
     // Channel init EventList (maybe zero)
-    String name_;
+    loia::String name_;
 
     int color_ = 0; //rgb
 
-    String synti_;
+    loia::String synti_;
 
     char volume_ = 0;
     char pan_ = 0;
@@ -254,14 +255,14 @@ private:
 enum class TraitType : unsigned char { UNKNOWN, TUNING, TRANSPOSITION, COURSE };
 
 struct Trait {
-    String name;
+    loia::String name;
 
     TraitType type = TraitType::UNKNOWN;
 
     bool is_default = false;
     bool is_hidden_on_score = false;
 
-    bool is_valid() const { return !name.is_empty(); }
+    bool is_valid() const { return !name.empty(); }
 };
 
 //---------------------------------------------------------
@@ -269,17 +270,17 @@ struct Trait {
 //---------------------------------------------------------
 
 struct Instrument {
-    Instrument(String id = String());
+    Instrument(loia::String id = loia::String());
     Instrument(const Instrument &);
     ~Instrument();
 
-    NamedEventList *midi_action(const String &s, int channel) const;
-    int channel_idx(const String &s) const;
-    double get_velocity_multiplier(const String &name) const;
-    void update_gate_time(int *gate_time, const String &name) const;
+    NamedEventList *midi_action(const loia::String &s, int channel) const;
+    int channel_idx(const loia::String &s) const;
+    double get_velocity_multiplier(const loia::String &name) const;
+    void update_gate_time(int *gate_time, const loia::String &name) const;
 
-    String recognize_music_xml_id() const;
-    String recognize_id() const;
+    loia::String recognize_music_xml_id() const;
+    loia::String recognize_id() const;
     int recognize_midi_program() const;
 
     void operator=(const Instrument &);
@@ -288,16 +289,16 @@ struct Instrument {
 
     bool is_different_instrument(const Instrument &i) const;
 
-    const String &id() const { return id_; }
+    const loia::String &id() const { return id_; }
 
-    const String &sound_id() const { return sound_id_; }
+    const loia::String &sound_id() const { return sound_id_; }
 
-    void set_sound_id(const String &id) { sound_id_ = id; }
+    void set_sound_id(const loia::String &id) { sound_id_ = id; }
 
-    String family() const;
-    String group() const;
+    loia::String family() const;
+    loia::String group() const;
 
-    void set_id(const String &id) { id_ = id; }
+    void set_id(const loia::String &id) { id_ = id; }
 
     void set_min_pitch_p(int v) { min_pitch_p_ = v; }
 
@@ -311,7 +312,7 @@ struct Instrument {
 
     void set_transpose(const Interval &v) { transpose_ = v; }
 
-    void set_music_xml_id(const String &music_xml_id) { music_xml_id_ = music_xml_id; }
+    void set_music_xml_id(const loia::String &music_xml_id) { music_xml_id_ = music_xml_id; }
 
     void set_drumset(const Drumset *ds);
 
@@ -369,15 +370,15 @@ struct Instrument {
 
     bool has_strings() const { return string_data_.strings() > 0; }
 
-    void set_long_name(const String &f) { instrument_label_.set_long_name(f); }
+    void set_long_name(const loia::String &f) { instrument_label_.set_long_name(f); }
 
-    void set_short_name(const String &f) { instrument_label_.set_short_name(f); }
+    void set_short_name(const loia::String &f) { instrument_label_.set_short_name(f); }
 
     void set_instrument_name(const InstrumentLabel &n) { instrument_label_ = n; }
 
-    const String &long_name() const { return instrument_label_.long_name(); }
+    const loia::String &long_name() const { return instrument_label_.long_name(); }
 
-    const String &short_name() const { return instrument_label_.short_name(); }
+    const loia::String &short_name() const { return instrument_label_.short_name(); }
 
     const InstrumentLabel &instrument_label() const { return instrument_label_; }
 
@@ -387,22 +388,22 @@ struct Instrument {
 
     void set_number(int v) { return instrument_label_.set_number(v); }
 
-    const String &transposition() const { return instrument_label_.transposition(); }
+    const loia::String &transposition() const { return instrument_label_.transposition(); }
 
-    void set_transposition(const String &s) { instrument_label_.set_transposition(s); }
+    void set_transposition(const loia::String &s) { instrument_label_.set_transposition(s); }
 
     int min_pitch_p() const;
     int max_pitch_p() const;
     int min_pitch_a() const;
     int max_pitch_a() const;
-    String music_xml_id() const;
+    loia::String music_xml_id() const;
 
-    String track_name() const;
-    void set_track_name(const String &s);
-    String name_as_xml_text() const;
-    String name_as_plain_text() const;
-    String abbreviature_as_xml_text() const;
-    String abbreviature_as_plain_text() const;
+    loia::String track_name() const;
+    void set_track_name(const loia::String &s);
+    loia::String name_as_xml_text() const;
+    loia::String name_as_plain_text() const;
+    loia::String abbreviature_as_xml_text() const;
+    loia::String abbreviature_as_plain_text() const;
     static Instrument from_template(const InstrumentTemplate *t);
 
     Trait trait() const;
@@ -431,16 +432,16 @@ private:
 
     InstrumentLabel instrument_label_;
 
-    String track_name_;
-    String id_;
-    String sound_id_;
+    loia::String track_name_;
+    loia::String id_;
+    loia::String sound_id_;
 
     int min_pitch_a_ = 0;
     int max_pitch_a_ = 0;
     int min_pitch_p_ = 0;
     int max_pitch_p_ = 0;
     Interval transpose_;
-    String music_xml_id_;
+    loia::String music_xml_id_;
 
     bool use_drumset_ = false;
     loia::Optional<loia::Box<Drumset>> drumset_;
@@ -456,8 +457,8 @@ private:
     Trait trait_;
     bool is_primary_ = false;
 
-    mutable String family_cache_;
-    mutable String group_cache_;
+    mutable loia::String family_cache_;
+    mutable loia::String group_cache_;
 
     GlissandoStyle glissando_style_ = GlissandoStyle::CHROMATIC;
 };
@@ -474,7 +475,7 @@ public:
     const Instrument *instrument(int tick) const;
     Instrument *instrument(int tick);
     void set_instrument(Instrument *, int tick);
-    bool contains(const String &instrument_id) const;
+    bool contains(const loia::String &instrument_id) const;
 
 private:
 

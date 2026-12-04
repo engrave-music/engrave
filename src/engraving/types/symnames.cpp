@@ -1018,8 +1018,6 @@ SymId SymNames::sym_id_by_name(loia::StrView name, SymId def) {
     return it != canonical_index.end() && symbol_names[*it] == name ? static_cast<SymId>(*it) : def;
 }
 
-SymId SymNames::sym_id_by_name(const String &name, SymId def) { return sym_id_by_name(name.view(), def); }
-
 SymId SymNames::sym_id_by_old_name(loia::StrView old_name) {
     const auto it =
         std::lower_bound(legacy_aliases.begin(), legacy_aliases.end(), old_name,

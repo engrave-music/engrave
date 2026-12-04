@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <gtest/gtest.h>
+#include <loia/string.h>
 
 #include "log.h"
 #include "logger.h"
-#include "types/string.h"
 
 TEST(Diagnostics, DisabledMessagesDoNotEvaluateOperands) {
     auto *logger = muse::logger::Logger::instance();
@@ -18,7 +18,7 @@ TEST(Diagnostics, DisabledMessagesDoNotEvaluateOperands) {
 
 TEST(Diagnostics, UsesStderrAndPreservesUnicode) {
     testing::internal::CaptureStderr();
-    LOGE("%s", "UTF-8: ") << muse::String("\u97f3\u697d");
+    LOGE("%s", "UTF-8: ") << loia::String("\u97f3\u697d");
     EXPECT_EQ(testing::internal::GetCapturedStderr(), "ERROR: UTF-8: \xe9\x9f\xb3\xe6\xa5\xbd\n");
 }
 

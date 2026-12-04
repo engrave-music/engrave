@@ -104,8 +104,8 @@ private:
     void add_bend(const GPNote *gpnote, Note *note);
     void set_pitch(Note *note, const GPNote::MidiPitch &midi_pitch);
     void set_tpc(Note *note, int accidental);
-    int calculate_drum_pitch(int element, int variation, const muse::String &instrument_name);
-    void add_text_to_note(muse::String string, Note *note);
+    int calculate_drum_pitch(int element, int variation, const loia::String &instrument_name);
+    void add_text_to_note(loia::String string, Note *note);
 
     void add_legato(const GPBeat *beat, ChordRest *cr);
     void add_ottava(const GPBeat *gpb, ChordRest *cr);

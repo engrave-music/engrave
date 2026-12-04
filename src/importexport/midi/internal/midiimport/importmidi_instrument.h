@@ -21,9 +21,9 @@
  */
 #pragma once
 
+#include <loia/string.h>
 #include <loia/vec.h>
 
-#include "global/types/string.h"
 #include "internal/midishared/generalmidi.h"
 
 namespace mu::engraving {
@@ -34,9 +34,9 @@ namespace mu::iex::midi {
 struct MTrack;
 
 namespace MidiInstr {
-muse::String instrument_name(GM1Program, bool is_drum_track);
-muse::String ms_instr_name(int track_index);
-muse::String concatenate_with_comma(const muse::String &left, const muse::String &right);
+loia::String instrument_name(GM1Program, bool is_drum_track);
+loia::String ms_instr_name(int track_index);
+loia::String concatenate_with_comma(const loia::String &left, const loia::String &right);
 bool is_grand_staff(const MTrack &t1, const MTrack &t2);
 void set_grand_staff_program(loia::Vec<MTrack> &tracks);
 void find_instruments_for_all_tracks(const loia::Vec<MTrack> &tracks, bool force_reload = false);

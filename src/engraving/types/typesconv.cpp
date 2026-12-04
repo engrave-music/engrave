@@ -78,15 +78,6 @@ static loia::StrView find_xml_tag_by_type(const C &cont, const T &v) {
 }
 
 template <typename T, typename C>
-static T find_type_by_xml_tag(const C &cont, const String &tag, T def) {
-    const loia::StrView sv = tag.view();
-    auto it = std::find_if(cont.begin(), cont.end(), [sv](const auto &i) { return i.xml == sv; });
-
-    IF_ASSERT_FAILED(it != cont.end()) { return def; }
-    return it->type;
-}
-
-template <typename T, typename C>
 static T find_type_by_xml_tag(const C &cont, loia::StrView tag, T def, bool silent = false) {
     auto it = std::find_if(cont.begin(), cont.end(), [tag](const auto &i) { return i.xml == tag; });
 
@@ -102,21 +93,21 @@ static T find_type_by_xml_tag(const C &cont, loia::StrView tag, T def, bool sile
 }
 
 // ==========================================================
-String TConv::to_xml(const loia::Vec<int> &v) {
-    loia::Vec<String> sl;
+loia::String TConv::to_xml(const loia::Vec<int> &v) {
+    loia::Vec<loia::String> sl;
     sl.reserve(v.size());
     for (int i : v) {
-        sl.push_back(String::number(i));
+        sl.push_back(muse::text_ops::number(i));
     }
-    return muse::join_strings(sl, ",");
+    return muse::text_ops::join(sl.span(), ",");
 }
 
-loia::Vec<int> TConv::from_xml(const String &tag, const loia::Vec<int> &def) {
+loia::Vec<int> TConv::from_xml(loia::StrView tag, const loia::Vec<int> &def) {
     loia::Vec<int> list;
-    loia::Vec<String> sl = tag.split(',', muse::SKIP_EMPTY_PARTS);
-    for (const String &s : sl) {
+    loia::Vec<loia::StrView> sl = muse::text_ops::split(tag, ',', true);
+    for (loia::StrView s : sl) {
         bool ok = false;
-        int i = s.to_int(&ok);
+        int i = muse::text_ops::to_int(s, &ok);
         if (!ok) {
             return def;
         }
@@ -125,7 +116,7 @@ loia::Vec<int> TConv::from_xml(const String &tag, const loia::Vec<int> &def) {
     return list;
 }
 
-String TConv::to_xml(const loia::Vec<string_idx_t> &v) {
+loia::String TConv::to_xml(const loia::Vec<string_idx_t> &v) {
     loia::Vec<int> v_value;
     v_value.reserve(v.size());
     for (string_idx_t string : v) {
@@ -135,7 +126,7 @@ String TConv::to_xml(const loia::Vec<string_idx_t> &v) {
     return to_xml(v_value);
 }
 
-loia::Vec<string_idx_t> TConv::from_xml(const String &tag, const loia::Vec<string_idx_t> &def) {
+loia::Vec<string_idx_t> TConv::from_xml(loia::StrView tag, const loia::Vec<string_idx_t> &def) {
     loia::Vec<int> def_value;
     def_value.reserve(def.size());
     for (string_idx_t string : def) {
@@ -348,19 +339,19 @@ AlignH TConv::from_xml(loia::StrView tag, AlignH def) { return find_type_by_xml_
 
 AlignV TConv::from_xml(loia::StrView tag, AlignV def) { return find_type_by_xml_tag<AlignV>(::align_v, tag, def); }
 
-String TConv::to_xml(AlignH v) { return String::from_ascii(find_xml_tag_by_type<AlignH>(::align_h, v)); }
+loia::String TConv::to_xml(AlignH v) { return muse::text_ops::from_ascii(find_xml_tag_by_type<AlignH>(::align_h, v)); }
 
-String TConv::to_xml(AlignV v) { return String::from_ascii(find_xml_tag_by_type<AlignV>(::align_v, v)); }
+loia::String TConv::to_xml(AlignV v) { return muse::text_ops::from_ascii(find_xml_tag_by_type<AlignV>(::align_v, v)); }
 
-String TConv::to_xml(Align v) {
-    loia::Vec<String> sl;
+loia::String TConv::to_xml(Align v) {
+    loia::Vec<loia::String> sl;
     sl.push_back(to_xml(v.horizontal));
     sl.push_back(to_xml(v.vertical));
-    return muse::join_strings(sl, ",");
+    return muse::text_ops::join(sl.span(), ",");
 }
 
-Align TConv::from_xml(const String &str, Align def) {
-    loia::Vec<String> sl = str.split(',');
+Align TConv::from_xml(loia::StrView str, Align def) {
+    loia::Vec<loia::StrView> sl = muse::text_ops::split(str, ',');
     if (sl.size() != 2) {
         LOGD() << "bad align value: " << str;
         return def;
@@ -392,15 +383,15 @@ static constexpr auto interval_type = to_loia_array<XmlItem<IntervalType>>({
     {IntervalType::AUGMENTED, "augmented"},
 });
 
-String TConv::to_xml(OrnamentInterval interval) {
-    loia::Vec<String> sl;
-    sl.push_back(String::from_ascii(find_xml_tag_by_type<IntervalStep>(::interval_step, interval.step)));
-    sl.push_back(String::from_ascii(find_xml_tag_by_type<IntervalType>(::interval_type, interval.type)));
-    return muse::join_strings(sl, ",");
+loia::String TConv::to_xml(OrnamentInterval interval) {
+    loia::Vec<loia::String> sl;
+    sl.push_back(muse::text_ops::from_ascii(find_xml_tag_by_type<IntervalStep>(::interval_step, interval.step)));
+    sl.push_back(muse::text_ops::from_ascii(find_xml_tag_by_type<IntervalType>(::interval_type, interval.type)));
+    return muse::text_ops::join(sl.span(), ",");
 }
 
-OrnamentInterval TConv::from_xml(const String &str, OrnamentInterval def) {
-    loia::Vec<String> sl = str.split(',');
+OrnamentInterval TConv::from_xml(loia::StrView str, OrnamentInterval def) {
+    loia::Vec<loia::StrView> sl = muse::text_ops::split(str, ',');
     if (sl.size() != 2) {
         LOGD() << "bad ornament interval value: " << str;
         return def;
@@ -563,7 +554,7 @@ static constexpr auto repeat_count_preset = to_loia_array<LabeledItem<RepeatPlay
     {RepeatPlayCountPreset::N_REPEATS, "nrepeats", "engraving", "%1 repeats"},
 });
 
-String TConv::translated_user_name(RepeatPlayCountPreset v) { return find_label_by_type(::repeat_count_preset, v).translated(); }
+loia::String TConv::translated_user_name(RepeatPlayCountPreset v) { return find_label_by_type(::repeat_count_preset, v).translated(); }
 
 loia::StrView TConv::to_xml(RepeatPlayCountPreset repeat_preset) {
     return find_xml_tag_by_type<RepeatPlayCountPreset>(::repeat_count_preset, repeat_preset);
@@ -1041,7 +1032,7 @@ loia::StrView TConv::to_xml(DynamicSpeed v) { return find_xml_tag_by_type<Dynami
 
 DynamicSpeed TConv::from_xml(loia::StrView tag, DynamicSpeed def) { return find_type_by_xml_tag<DynamicSpeed>(::dynamic_speeds, tag, def); }
 
-String TConv::to_xml(HookType v) { return String::number(static_cast<int>(v)); }
+loia::String TConv::to_xml(HookType v) { return muse::text_ops::number(static_cast<int>(v)); }
 
 HookType TConv::from_xml(loia::StrView tag, HookType def) {
     const auto v = muse::text_ops::parse_int<int>(tag);
@@ -1370,11 +1361,11 @@ loia::StrView TConv::to_xml(ChangeMethod v) { return find_xml_tag_by_type<Change
 
 ChangeMethod TConv::from_xml(loia::StrView tag, ChangeMethod def) { return find_type_by_xml_tag<ChangeMethod>(::change_methods, tag, def); }
 
-String TConv::to_xml(const PitchValue &v) {
-    return String("point time=\"%1\" pitch=\"%2\" vibrato=\"%3\"").arg(v.time).arg(v.pitch).arg(v.vibrato);
+loia::String TConv::to_xml(const PitchValue &v) {
+    return muse::text_ops::arg("point time=\"%1\" pitch=\"%2\" vibrato=\"%3\"", v.time, v.pitch, v.vibrato);
 }
 
-String TConv::to_xml(AccidentalRole v) { return String::number(static_cast<int>(v)); }
+loia::String TConv::to_xml(AccidentalRole v) { return muse::text_ops::number(static_cast<int>(v)); }
 
 AccidentalRole TConv::from_xml(loia::StrView tag, AccidentalRole def) {
     const auto r = muse::text_ops::parse_int<int>(tag);
@@ -1407,7 +1398,7 @@ loia::StrView TConv::to_xml(NoteCaseType v) { return find_xml_tag_by_type(::note
 
 NoteCaseType TConv::from_xml(loia::StrView tag, NoteCaseType def) { return find_type_by_xml_tag(::note_case_types, tag, def); }
 
-String TConv::to_xml(BeatsPerSecond v, int precision) { return String::number(v.val, precision); }
+loia::String TConv::to_xml(BeatsPerSecond v, int precision) { return muse::text_ops::number(v.val, precision); }
 
 BeatsPerSecond TConv::from_xml(loia::StrView tag, BeatsPerSecond def) {
     const auto v = muse::text_ops::parse_double(tag);
@@ -2068,7 +2059,7 @@ static constexpr auto embellishment_types = to_loia_array<loia::StrView>({
     "HA HG F HG F HG F",
 });
 
-String TConv::to_xml(EmbellishmentType v) { return String::number(static_cast<size_t>(v)); }
+loia::String TConv::to_xml(EmbellishmentType v) { return muse::text_ops::number(static_cast<size_t>(v)); }
 
 EmbellishmentType TConv::from_xml(loia::StrView tag, EmbellishmentType def) {
     if (const auto v = muse::text_ops::parse_int<int>(tag)) {
@@ -2077,12 +2068,12 @@ EmbellishmentType TConv::from_xml(loia::StrView tag, EmbellishmentType def) {
     return def;
 }
 
-loia::Vec<String> TConv::embellishment_notes(EmbellishmentType v) {
+loia::Vec<loia::String> TConv::embellishment_notes(EmbellishmentType v) {
     const auto idx = static_cast<loia::usize>(v);
     if (idx >= ::embellishment_types.size()) {
         throw std::out_of_range("EmbellishmentType out of range");
     }
-    return String::from_ascii(::embellishment_types[idx]).split(' ');
+    return muse::text_ops::split_strings(::embellishment_types[idx], ' ');
 }
 
 size_t TConv::embellishments_count() { return ::embellishment_types.size(); }
@@ -2104,7 +2095,7 @@ ChordLineType TConv::from_xml(loia::StrView tag, ChordLineType def) {
 
 struct DrumPitchItem {
     DrumNum num = DrumNum(0);
-    String user_name;
+    loia::String user_name;
 };
 
 // TODO: Can't use TranslatableString, because Drumset uses these strings and doesn't support TranslatableString
@@ -2186,11 +2177,11 @@ static const auto drumpitchs = to_loia_array<DrumPitchItem>({
     {DrumNum(102), MUSE_TRANSLATE_NOOP("engraving/drumset", "Cowbell High")},
 });
 
-const String &TConv::user_name(DrumNum v) {
+const loia::String &TConv::user_name(DrumNum v) {
     auto it = std::find_if(::drumpitchs.begin(), ::drumpitchs.end(), [v](const DrumPitchItem &i) { return i.num == v; });
 
     IF_ASSERT_FAILED(it != ::drumpitchs.end()) {
-        static const String dummy;
+        static const loia::String dummy;
         return dummy;
     }
     return it->user_name;
@@ -2314,28 +2305,28 @@ VibratoType TConv::from_xml(loia::StrView tag, VibratoType def) { return find_ty
 struct ArticulationTextTypeItem {
     ArticulationTextType type;
     loia::StrView xml;
-    String text;
+    loia::String text;
 };
 
 const loia::Array<ArticulationTextTypeItem, 9> articulationtext_types = {{
     // Guitar
-    {ArticulationTextType::SLAP, "Slap", String("S")},
-    {ArticulationTextType::POP, "Pop", String("P")},
+    {ArticulationTextType::SLAP, "Slap", loia::String("S")},
+    {ArticulationTextType::POP, "Pop", loia::String("P")},
     // Handbells
-    {ArticulationTextType::TD, "TD", String("TD")},
-    {ArticulationTextType::BD, "BD", String("BD")},
-    {ArticulationTextType::RT, "RT", String("RT")},
-    {ArticulationTextType::PL, "PL", String("Pl")},
-    {ArticulationTextType::SB, "SB", String("SB")},
-    {ArticulationTextType::VIB, "VIB", String("vib.")},
+    {ArticulationTextType::TD, "TD", loia::String("TD")},
+    {ArticulationTextType::BD, "BD", loia::String("BD")},
+    {ArticulationTextType::RT, "RT", loia::String("RT")},
+    {ArticulationTextType::PL, "PL", loia::String("Pl")},
+    {ArticulationTextType::SB, "SB", loia::String("SB")},
+    {ArticulationTextType::VIB, "VIB", loia::String("vib.")},
 }};
 
-String TConv::text(ArticulationTextType v) {
+loia::String TConv::text(ArticulationTextType v) {
     auto it = std::find_if(::articulationtext_types.begin(), ::articulationtext_types.end(),
                            [v](const ArticulationTextTypeItem &i) { return i.type == v; });
 
     IF_ASSERT_FAILED(it != ::articulationtext_types.end()) {
-        static String dummy;
+        static loia::String dummy;
         return dummy;
     }
     return it->text;

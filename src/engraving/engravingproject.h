@@ -64,7 +64,7 @@ struct EngravingProject : std::enable_shared_from_this<EngravingProject> {
     const loia::String &file_path() const;
     void set_file_path(loia::StrView path);
 
-    String app_version() const;
+    loia::String app_version() const;
     int msc_version() const;
 
     bool read_only() const;

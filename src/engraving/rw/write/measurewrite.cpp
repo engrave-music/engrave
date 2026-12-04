@@ -28,6 +28,7 @@
 #include "dom/mmrestrange.h"
 #include "dom/spacer.h"
 #include "dom/textlinebase.h"
+#include "global/types/text_ops.h"
 #include "twrite.h"
 #include "types/typesconv.h"
 
@@ -38,7 +39,7 @@ void MeasureWrite::write_measure(const Measure *measure, XmlWriter &xml, WriteCo
                                  bool force_time_sig) {
     if (MScore::debug_mode) {
         const int mno = measure->measure_number() + 1;
-        xml.comment(String("Measure %1").arg(mno));
+        xml.comment(muse::text_ops::arg("Measure %1", mno));
     }
     if (measure->ticks() != measure->timesig()) {
         // this is an irregular measure

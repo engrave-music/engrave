@@ -23,6 +23,7 @@
 
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/engravingerrors.h"
+#include "global/types/text_ops.h"
 #include "io/buffer.h"
 #include "log.h"
 #include "serialization/xmlstreamreader.h"
@@ -87,9 +88,9 @@ MscReader::Reader *MscReader::reader() const {
     return reader_;
 }
 
-bool MscReader::file_exists(const String &file_name) const { return reader()->file_exists(file_name); }
+bool MscReader::file_exists(const loia::String &file_name) const { return reader()->file_exists(file_name); }
 
-loia::Vec<loia::u8> MscReader::file_data(const String &file_name) const { return reader()->file_data(file_name); }
+loia::Vec<loia::u8> MscReader::file_data(const loia::String &file_name) const { return reader()->file_data(file_name); }
 
 loia::Vec<loia::u8> MscReader::read_style_file() const {
     if (!file_exists("score_style.mss")) {
@@ -98,18 +99,18 @@ loia::Vec<loia::u8> MscReader::read_style_file() const {
     return file_data("score_style.mss");
 }
 
-String MscReader::main_file_name() const {
-    if (!params_.main_file_name.is_empty()) {
+loia::String MscReader::main_file_name() const {
+    if (!params_.main_file_name.empty()) {
         return params_.main_file_name;
     }
 
-    String name = "score.mscx";
+    loia::String name = "score.mscx";
     if (params_.file_path.empty()) {
         return name;
     }
 
-    String complete_base_name = String::from_utf8(loia::path::stem(params_.file_path));
-    if (complete_base_name.is_empty()) {
+    loia::String complete_base_name = text_ops::from_utf8(loia::path::stem(params_.file_path));
+    if (complete_base_name.empty()) {
         return name;
     }
 
@@ -117,13 +118,13 @@ String MscReader::main_file_name() const {
 }
 
 loia::Vec<loia::u8> MscReader::read_score_file() const {
-    const String mscx_file_name = main_file_name();
+    const loia::String mscx_file_name = main_file_name();
     loia::Vec<loia::u8> data = file_data(mscx_file_name);
     if (data.empty() && !has_error() && reader()->is_container()) {
-        loia::Vec<String> files = reader()->file_list();
-        for (const String &name : files) {
+        loia::Vec<loia::String> files = reader()->file_list();
+        for (const loia::String &name : files) {
             // mscx file in the root dir
-            if (!name.contains('/') && name.ends_with(".mscx", muse::CASE_INSENSITIVE)) {
+            if (!name.contains('/') && text_ops::ends_with_ignore_case(name, ".mscx")) {
                 if (name != mscx_file_name) return file_data(name);
                 break;
             }
@@ -133,29 +134,29 @@ loia::Vec<loia::u8> MscReader::read_score_file() const {
     return data;
 }
 
-loia::Vec<String> MscReader::excerpt_file_names() const {
+loia::Vec<loia::String> MscReader::excerpt_file_names() const {
     if (!reader()->is_container()) {
         MUSE_NOT_SUPPORTED << " not container";
         return {};
     }
 
-    loia::Vec<String> names;
-    loia::Vec<String> files = reader()->file_list();
-    for (const String &file_path : files) {
-        if (file_path.starts_with("Excerpts/") && file_path.ends_with(".mscx", muse::CASE_INSENSITIVE)) {
-            names.push_back(String::from_utf8(loia::path::stem(file_path.to_loia_string())));
+    loia::Vec<loia::String> names;
+    loia::Vec<loia::String> files = reader()->file_list();
+    for (const loia::String &file_path : files) {
+        if (file_path.starts_with("Excerpts/") && text_ops::ends_with_ignore_case(file_path, ".mscx")) {
+            names.push_back(text_ops::from_utf8(loia::path::stem(file_path)));
         }
     }
     return names;
 }
 
-loia::Vec<loia::u8> MscReader::read_excerpt_style_file(const String &excerpt_file_name) const {
-    String file_name = excerpt_file_name + ".mss";
+loia::Vec<loia::u8> MscReader::read_excerpt_style_file(const loia::String &excerpt_file_name) const {
+    loia::String file_name = excerpt_file_name + ".mss";
     return file_data("Excerpts/" + excerpt_file_name + "/" + file_name);
 }
 
-loia::Vec<loia::u8> MscReader::read_excerpt_file(const String &excerpt_file_name) const {
-    String file_name = excerpt_file_name + ".mscx";
+loia::Vec<loia::u8> MscReader::read_excerpt_file(const loia::String &excerpt_file_name) const {
+    loia::String file_name = excerpt_file_name + ".mscx";
     return file_data("Excerpts/" + excerpt_file_name + "/" + file_name);
 }
 
@@ -166,19 +167,19 @@ loia::Vec<loia::u8> MscReader::read_chord_list_file() const {
     return file_data("chordlist.xml");
 }
 
-loia::Vec<loia::u8> MscReader::read_image_file(const String &file_name) const { return file_data("Pictures/" + file_name); }
+loia::Vec<loia::u8> MscReader::read_image_file(const loia::String &file_name) const { return file_data("Pictures/" + file_name); }
 
-loia::Vec<String> MscReader::image_file_names() const {
+loia::Vec<loia::String> MscReader::image_file_names() const {
     if (!reader()->is_container()) {
         // NOT_SUPPORTED << " not container";
         return {};
     }
 
-    loia::Vec<String> names;
-    loia::Vec<String> files = reader()->file_list();
-    for (const String &file_path : files) {
+    loia::Vec<loia::String> names;
+    loia::Vec<loia::String> files = reader()->file_list();
+    for (const loia::String &file_path : files) {
         if (file_path.starts_with("Pictures/")) {
-            names.push_back(String::from_utf8(loia::path::filename(file_path.to_loia_string())));
+            names.push_back(text_ops::from_utf8(loia::path::filename(file_path)));
         }
     }
     return names;
@@ -234,10 +235,10 @@ bool MscReader::ZipFileReader::is_container() const { return true; }
 
 bool MscReader::ZipFileReader::has_error() const { return zip_ && zip_->has_error(); }
 
-loia::Vec<String> MscReader::ZipFileReader::file_list() const {
+loia::Vec<loia::String> MscReader::ZipFileReader::file_list() const {
     IF_ASSERT_FAILED(zip_) { return {}; }
 
-    loia::Vec<String> files;
+    loia::Vec<loia::String> files;
     loia::Vec<ZipReader::FileInfo> file_info_list = zip_->file_info_list();
     if (zip_->has_error()) {
         LOGE() << "failed read meta";
@@ -245,20 +246,20 @@ loia::Vec<String> MscReader::ZipFileReader::file_list() const {
 
     for (const ZipReader::FileInfo &fi : file_info_list) {
         if (fi.is_file) {
-            files.push_back(String::from_utf8(fi.file_path));
+            files.push_back(text_ops::from_utf8(fi.file_path));
         }
     }
 
     return files;
 }
 
-bool MscReader::ZipFileReader::file_exists(const String &file_name) const {
+bool MscReader::ZipFileReader::file_exists(const loia::String &file_name) const {
     IF_ASSERT_FAILED(zip_) { return false; }
 
     return zip_->file_exists(file_name.view());
 }
 
-loia::Vec<loia::u8> MscReader::ZipFileReader::file_data(const String &file_name) const {
+loia::Vec<loia::u8> MscReader::ZipFileReader::file_data(const loia::String &file_name) const {
     IF_ASSERT_FAILED(zip_) { return {}; }
 
     loia::Vec<loia::u8> data = zip_->file_data(file_name.view());
@@ -298,25 +299,25 @@ bool MscReader::DirReader::is_container() const {
     return muse::io::file_system()->exists(loia::path::join(root_path_, "META-INF/container.xml"));
 }
 
-loia::Vec<String> MscReader::DirReader::file_list() const {
+loia::Vec<loia::String> MscReader::DirReader::file_list() const {
     auto paths = muse::io::file_system()->scan_files(root_path_);
     if (!paths) {
         LOGE() << "failed scan dir: " << root_path_ << ", err: " << paths.error().message;
         return {};
     }
-    loia::Vec<String> files;
+    loia::Vec<loia::String> files;
     for (const loia::String &p : *paths) {
-        files.push_back(String::from_utf8(loia::path::lexically_relative(p, root_path_)));
+        files.push_back(text_ops::from_utf8(loia::path::lexically_relative(p, root_path_)));
     }
     return files;
 }
 
-bool MscReader::DirReader::file_exists(const String &file_name) const {
-    return muse::io::file_system()->exists(root_path_ + "/" + file_name.to_loia_string());
+bool MscReader::DirReader::file_exists(const loia::String &file_name) const {
+    return muse::io::file_system()->exists(root_path_ + "/" + file_name);
 }
 
-loia::Vec<loia::u8> MscReader::DirReader::file_data(const String &file_name) const {
-    const auto path = root_path_ + "/" + file_name.to_loia_string();
+loia::Vec<loia::u8> MscReader::DirReader::file_data(const loia::String &file_name) const {
+    const auto path = root_path_ + "/" + file_name;
     auto bytes = muse::io::file_system()->read_file(path);
     if (!bytes) {
         LOGE() << "failed to read " << path << ": " << bytes.error().message;
@@ -340,12 +341,12 @@ bool MscReader::XmlFileReader::is_opened() const { return device_ ? device_->is_
 
 bool MscReader::XmlFileReader::is_container() const { return true; }
 
-loia::Vec<String> MscReader::XmlFileReader::file_list() const {
+loia::Vec<loia::String> MscReader::XmlFileReader::file_list() const {
     if (!device_) {
         return {};
     }
 
-    loia::Vec<String> files;
+    loia::Vec<loia::String> files;
 
     device_->seek(0);
     XmlStreamReader xml(device_);
@@ -361,7 +362,7 @@ loia::Vec<String> MscReader::XmlFileReader::file_list() const {
                 continue;
             }
 
-            String file_name = xml.attribute("name");
+            loia::String file_name = xml.attribute("name");
             files.push_back(file_name);
             xml.skip_current_element();
         }
@@ -370,7 +371,7 @@ loia::Vec<String> MscReader::XmlFileReader::file_list() const {
     return files;
 }
 
-bool MscReader::XmlFileReader::file_exists(const String &file_name) const {
+bool MscReader::XmlFileReader::file_exists(const loia::String &file_name) const {
     if (!device_) {
         return false;
     }
@@ -398,7 +399,7 @@ bool MscReader::XmlFileReader::file_exists(const String &file_name) const {
     return false;
 }
 
-loia::Vec<loia::u8> MscReader::XmlFileReader::file_data(const String &file_name) const {
+loia::Vec<loia::u8> MscReader::XmlFileReader::file_data(const loia::String &file_name) const {
     if (!device_) {
         return {};
     }
@@ -417,15 +418,14 @@ loia::Vec<loia::u8> MscReader::XmlFileReader::file_data(const String &file_name)
                 continue;
             }
 
-            String file = xml.attribute("name");
+            loia::String file = xml.attribute("name");
             if (file != file_name) {
                 xml.skip_current_element();
                 continue;
             }
 
-            String cdata = xml.read_text();
-            loia::Vec<loia::u8> ba = cdata.trimmed().to_utf8();
-            return ba;
+            loia::String cdata = xml.read_text();
+            return text_ops::to_utf8_bytes(text_ops::trim_unicode(cdata));
         }
     }
 
@@ -444,15 +444,15 @@ bool MscReader::MemoryReader::is_opened() const { return opened_; }
 
 bool MscReader::MemoryReader::is_container() const { return true; }
 
-loia::Vec<String> MscReader::MemoryReader::file_list() const {
-    loia::Vec<String> files;
+loia::Vec<loia::String> MscReader::MemoryReader::file_list() const {
+    loia::Vec<loia::String> files;
     if (!archive_) return files;
     files.reserve(archive_->entries.size());
     for (const auto &entry : archive_->entries) files.push_back(entry.name);
     return files;
 }
 
-bool MscReader::MemoryReader::file_exists(const String &file_name) const {
+bool MscReader::MemoryReader::file_exists(const loia::String &file_name) const {
     if (!archive_) return false;
     for (const auto &entry : archive_->entries) {
         if (entry.name == file_name) return true;
@@ -460,7 +460,7 @@ bool MscReader::MemoryReader::file_exists(const String &file_name) const {
     return false;
 }
 
-loia::Vec<loia::u8> MscReader::MemoryReader::file_data(const String &file_name) const {
+loia::Vec<loia::u8> MscReader::MemoryReader::file_data(const loia::String &file_name) const {
     if (!archive_) return {};
     for (const auto &entry : archive_->entries) {
         if (entry.name == file_name) return entry.data;

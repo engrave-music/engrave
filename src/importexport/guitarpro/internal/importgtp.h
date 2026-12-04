@@ -40,7 +40,6 @@
 #include "guitarbendimport/guitarbendimporter.h"
 #include "importexport/guitarpro/internal/gtp/gp67dombuilder.h"
 #include "io/iodevice.h"
-#include "types/string.h"
 
 namespace mu::engraving {
 struct Chord;
@@ -100,11 +99,11 @@ struct GPVolta {
 struct GPFermata {
     int index;
     int time_division;
-    muse::String type;
+    loia::String type;
 };
 
 struct GPLyrics {
-    loia::Vec<muse::String> lyrics;
+    loia::Vec<loia::String> lyrics;
     loia::Vec<mu::engraving::Segment *> segments;
     loia::Vec<size_t> lyric_pos;
     size_t from_beat = 0;
@@ -116,15 +115,15 @@ struct GpBar {
     mu::engraving::Fraction timesig = mu::engraving::Fraction(4, 4);
     bool free_time = false;
     int keysig = ::mu::iex::guitarpro::gp_invalid_keysig;
-    muse::String marker;
+    loia::String marker;
     mu::engraving::BarLineType bar_line = mu::engraving::BarLineType::NORMAL;
     mu::engraving::Repeat repeat_flags = mu::engraving::Repeat::NONE;
     int repeats = 2;
     GPVolta volta;
-    muse::String direction;
-    muse::String direction_style;
-    muse::String section[2];
-    loia::Vec<muse::String> directions;
+    loia::String direction;
+    loia::String direction_style;
+    loia::String section[2];
+    loia::Vec<loia::String> directions;
 };
 
 //---------------------------------------------------------
@@ -270,12 +269,12 @@ protected:
     void read(void *p, int64_t len);
     uint8_t read_u_int8();
     int read_char();
-    muse::String read_pascal_string(int);
+    loia::String read_pascal_string(int);
 
-    muse::String read_word_pascal_string();
-    muse::String read_byte_pascal_string();
+    loia::String read_word_pascal_string();
+    loia::String read_byte_pascal_string();
     int read_int();
-    muse::String read_delphi_string();
+    loia::String read_delphi_string();
     void read_volta(GPVolta *, Measure *);
     void read_bend(Note *);
     loia::Vec<mu::engraving::PitchValue> read_bend_data_from_file();
@@ -291,7 +290,7 @@ protected:
     void create_measures();
     void apply_beat_effects(mu::engraving::Chord *, int input_beat_effects, bool &has_vibrato_left_hand, bool &has_vibrato_w_trem_bar);
     void read_tremolo_bar(int track, mu::engraving::Segment *);
-    void read_chord(mu::engraving::Segment *seg, int track, int num_strings, muse::String name, bool gp_header);
+    void read_chord(mu::engraving::Segment *seg, int track, int num_strings, loia::String name, bool gp_header);
     void rests_for_empty_beats(mu::engraving::Segment *seg, Measure *measure, ChordRest *cr, Fraction &l, int track, const Fraction &tick);
     void create_slur(bool has_slur, staff_idx_t staff_idx, ChordRest *cr);
     void create_slide(int slide, ChordRest *cr, int staff_idx, Note *note = nullptr);
@@ -299,7 +298,7 @@ protected:
     /// the same string in one of the next max_chords chords of the start's track; rests and
     /// barlines in between do not stop it.
     static Note *slide_end_note(const Note &start, size_t max_chords);
-    void add_text_to_note(muse::String text, Note *note);
+    void add_text_to_note(loia::String text, Note *note);
     void add_text_articulation(Note *note, mu::engraving::ArticulationTextType type);
     void add_palm_mute(ChordRest *cr, bool has_palm_mute);
     void add_let_ring(ChordRest *cr, bool has_palm_mute);
@@ -324,8 +323,8 @@ public:
     loia::Vec<loia::String> tunings;
 
     void set_tempo(int n, Measure *measure);
-    muse::String title, subtitle, artist, album, composer, poet;
-    loia::Vec<muse::String> comments;
+    loia::String title, subtitle, artist, album, composer, poet;
+    loia::Vec<loia::String> comments;
     loia::Array<GpTrack, ::mu::iex::guitarpro::gp_max_track_number * 2> channel_defaults;
     size_t staves = 0;
     size_t measures = 0;
@@ -341,7 +340,7 @@ public:
 
     virtual bool read(muse::io::IODevice *) = 0;
 
-    muse::String error(GuitarProError n) const { return muse::String::from_utf8(errmsg[int(n)]); }
+    loia::String error(GuitarProError n) const { return muse::text_ops::from_utf8(errmsg[int(n)]); }
 };
 
 //---------------------------------------------------------

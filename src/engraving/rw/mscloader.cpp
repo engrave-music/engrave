@@ -38,6 +38,7 @@
 #include "engraving/automation/automationdata.h"
 #include "engraving/automation/internal/automationrw.h"
 #include "global/io/buffer.h"
+#include "global/types/text_ops.h"
 #include "inoutdata.h"
 #include "log.h"
 #include "reader.h"
@@ -110,8 +111,8 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
         // Read images
         {
             if (!MScore::no_images) {
-                loia::Vec<String> images = msc_reader.image_file_names();
-                for (const String &name : images) {
+                loia::Vec<loia::String> images = msc_reader.image_file_names();
+                for (const loia::String &name : images) {
                     image_store().add(name.view(), msc_reader.read_image_file(name));
                 }
             }
@@ -129,7 +130,7 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
     {
         loia::Vec<loia::u8> score_data = msc_reader.read_score_file();
         if (msc_reader.has_error()) return make_error(Err::FILE_CRITICALLY_CORRUPTED, loia::String("cannot read native ZIP score data"));
-        String doc_name = String::from_utf8(loia::path::filename(master_score->file_path()));
+        loia::String doc_name = muse::text_ops::from_utf8(loia::path::filename(master_score->file_path()));
 
         XmlReader xml(score_data);
         xml.set_doc_name(doc_name);
@@ -139,8 +140,8 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
 
     // Read excerpts
     if (ret && msc_reader.is_container()) {
-        loia::Vec<String> excerpt_file_names = msc_reader.excerpt_file_names();
-        for (const String &excerpt_file_name : excerpt_file_names) {
+        loia::Vec<loia::String> excerpt_file_names = msc_reader.excerpt_file_names();
+        for (const loia::String &excerpt_file_name : excerpt_file_names) {
             loia::Vec<loia::u8> excerpt_style_data = msc_reader.read_excerpt_style_file(excerpt_file_name);
             loia::Vec<loia::u8> excerpt_data = msc_reader.read_excerpt_file(excerpt_file_name);
             if (msc_reader.has_error() || excerpt_data.empty())
@@ -181,7 +182,7 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
 
             if (ex->name().empty()) {
                 // If no excerpt name tag was found while reading, try the "partName" meta tag
-                const String name_from_meta = part_score->meta_tag("partName");
+                const loia::String name_from_meta = part_score->meta_tag("partName");
 
                 if (name_from_meta.empty()) {
                     // If that's also empty, fall back to the filename
@@ -215,13 +216,13 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
 EngravingResult<void> MscLoader::read_master_score(MasterScore *score, XmlReader &e, bool ignore_version_error, ReadInOutData *out) {
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
-            const String version = e.attribute("version");
-            const loia::Vec<String> sl = version.split('.');
+            const loia::String version = e.attribute("version");
+            const loia::Vec<loia::StrView> sl = muse::text_ops::split(version, '.');
             if (sl.size() < 2) return make_error(Err::FILE_BAD_FORMAT);
-            score->set_msc_version(sl[0].to_int() * 100 + sl[1].to_int());
+            score->set_msc_version(muse::text_ops::to_int(sl[0]) * 100 + muse::text_ops::to_int(sl[1]));
             if (score->msc_version() < 460) {
-                return make_error(Err::FILE_TOO_OLD, "written by MuseScore " + version.to_loia_string() +
-                                                         "; scores from before MuseScore 4.6 are not supported");
+                return make_error(Err::FILE_TOO_OLD,
+                                  "written by MuseScore " + version + "; scores from before MuseScore 4.6 are not supported");
             }
 
             if (auto ver_ret = validate_reader_version(score->msc_version(), ignore_version_error); !ver_ret) {

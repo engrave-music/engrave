@@ -26,7 +26,10 @@
 
 #include "musicxmlfonthandler.h"
 
+#include <loia/utf8.h>
+
 #include "engraving/rw/xmlwriter.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 
 using namespace mu::engraving;
@@ -36,7 +39,8 @@ namespace mu::iex::musicxml {
 //   MScoreTextToMXML
 //---------------------------------------------------------
 
-MScoreTextToMusicXml::MScoreTextToMusicXml(const String &tag, const String &attr, const CharFormat &def_fmt, const String &mtf)
+MScoreTextToMusicXml::MScoreTextToMusicXml(const loia::String &tag, const loia::String &attr, const CharFormat &def_fmt,
+                                           const loia::String &mtf)
     : attribs(attr), tagname(tag), old_format(def_fmt), musical_text_font(mtf) {
     // set MusicXML defaults
     old_format.set_bold(false);
@@ -53,19 +57,18 @@ MScoreTextToMusicXml::MScoreTextToMusicXml(const String &tag, const String &attr
 //    part name and shortName
 //---------------------------------------------------------
 
-String MScoreTextToMusicXml::to_plain_text(const String &text) {
-    String res;
+loia::String MScoreTextToMusicXml::to_plain_text(const loia::String &text) {
+    loia::String res;
     bool in_elem = false;
-    for (const auto step : text.codepoints()) {
+    for (const auto step : loia::utf8::codepoints(text.view())) {
         if (step.cp == U'<') {
             in_elem = true;
         } else if (step.cp == U'>') {
             in_elem = false;
         } else if (!in_elem) {
-            res += Char(step.cp);
+            muse::text_ops::append_char(res, step.cp);
         }
     }
-    //LOGD("MScoreTextToMXML::toPlainText('%s') res '%s'", muPrintable(text), muPrintable(res));
     return res;
 }
 
@@ -74,8 +77,8 @@ String MScoreTextToMusicXml::to_plain_text(const String &text) {
 //    convert to plain text plus <sym>[name]</sym> encoded symbols
 //---------------------------------------------------------
 
-String MScoreTextToMusicXml::to_plain_text_plus_symbols(const loia::Vec<TextFragment> &list) {
-    String res;
+loia::String MScoreTextToMusicXml::to_plain_text_plus_symbols(const loia::Vec<TextFragment> &list) {
+    loia::String res;
     for (const TextFragment &f : list) {
         res += f.text;
     }
@@ -185,8 +188,8 @@ void MScoreTextToMusicXml::write_text_fragments(const loia::Vec<TextFragment> &f
     bool first_time = true; // write additional attributes only the first time characters are written
     for (const TextFragment &f : fr) {
         new_format = f.format;
-        String format_attr = update_format();
-        xml.tag_raw(tagname + (first_time ? attribs : String()) + format_attr, f.text);
+        loia::String format_attr = update_format();
+        xml.tag_raw(tagname + (first_time ? attribs : loia::String()) + format_attr, f.text);
         first_time = false;
     }
 }
@@ -196,8 +199,8 @@ void MScoreTextToMusicXml::write_text_fragments(const loia::Vec<TextFragment> &f
 //    add one attribute if necessary
 //---------------------------------------------------------
 
-static String attribute(bool needed, bool value, String true_string, String false_string) {
-    String res;
+static loia::String attribute(bool needed, bool value, loia::String true_string, loia::String false_string) {
+    loia::String res;
     if (needed) {
         res = value ? true_string : false_string;
     }
@@ -214,20 +217,19 @@ static String attribute(bool needed, bool value, String true_string, String fals
 //    copy newFormat to oldFormat
 //---------------------------------------------------------
 
-String MScoreTextToMusicXml::update_format() {
+loia::String MScoreTextToMusicXml::update_format() {
     if (new_format.font_family() == "ScoreText") {
         new_format.set_font_family(musical_text_font);
     }
-    String res;
+    loia::String res;
     res += attribute(new_format.bold() != old_format.bold(), new_format.bold(), "font-weight=\"bold\"", "font-weight=\"normal\"");
     res += attribute(new_format.italic() != old_format.italic(), new_format.italic(), "font-style=\"italic\"", "font-style=\"normal\"");
     res += attribute(new_format.underline() != old_format.underline(), new_format.underline(), "underline=\"1\"", "underline=\"0\"");
     res += attribute(new_format.strike() != old_format.strike(), new_format.strike(), "line-through=\"1\"", "line-though=\"0\"");
-    res += attribute(new_format.font_family() != old_format.font_family(), true, String("font-family=\"%1\"").arg(new_format.font_family()),
-                     "");
+    res += attribute(new_format.font_family() != old_format.font_family(), true,
+                     muse::text_ops::arg("font-family=\"%1\"", new_format.font_family()), "");
     bool need_size = new_format.font_size() < 0.99 * old_format.font_size() || new_format.font_size() > 1.01 * old_format.font_size();
-    res += attribute(need_size, true, String("font-size=\"%1\"").arg(new_format.font_size()), "");
-    //LOGD("updateFormat() res '%s'", muPrintable(res));
+    res += attribute(need_size, true, muse::text_ops::arg("font-size=\"%1\"", new_format.font_size()), "");
     old_format = new_format;
     return res;
 }

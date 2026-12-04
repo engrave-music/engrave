@@ -36,6 +36,7 @@
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/utf8.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -110,7 +111,6 @@
 #include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
 #include "global/types/text_ops.h"
-#include "global/types/textscan.h"
 #include "importexport/musicxml/internal/musicxmlconfiguration.h"
 #include "importmusicxmllogger.h"
 #include "importmusicxmlnoteduration.h"
@@ -410,7 +410,7 @@ static bool has_drumset(const MusicXmlInstruments &instruments) {
     bool res = false;
     for (const auto &p : instruments) {
         // debug: dump the instruments
-        //LOGD("instrument: %s %s", muPrintable(ii.key()), muPrintable(ii.value().toString()));
+        //LOGD("instrument: %s %s", ii.key().c_str(), ii.value().to_string().c_str());
         // find valid unpitched values
         int unpitched = p.second.unpitched;
         if (0 <= unpitched && unpitched <= 127) {
@@ -423,11 +423,11 @@ static bool has_drumset(const MusicXmlInstruments &instruments) {
           // MusicXML elements instrument-name, midi-program, instrument-sound, virtual-library, virtual-name
           // in a shell script use "mscore ... 2>&1 | grep GREP_ME | cut -d' ' -f3-" to extract
           LOGD("GREP_ME '%s',%d,'%s','%s','%s'",
-                 muPrintable(instr.name),
+                 instr.name.c_str(),
                  instr.midiProgram + 1,
-                 muPrintable(instr.sound),
-                 muPrintable(instr.virtLib),
-                 muPrintable(instr.virtName)
+                 instr.sound.c_str(),
+                 instr.virtLib.c_str(),
+                 instr.virtName.c_str()
                  );
           }
      */
@@ -453,7 +453,7 @@ static void init_drumset(Drumset *drumset, const MusicXmlInstruments &instrument
 
     for (const auto &ii : instruments) {
         // debug: also dump the drumset for this part
-        //LOGD("initDrumset: instrument: %s %s", muPrintable(ii.key()), muPrintable(ii.value().toString()));
+        //LOGD("initDrumset: instrument: %s %s", ii.key().c_str(), ii.value().to_string().c_str());
         int unpitched = ii.second.unpitched;
         if (0 <= unpitched && unpitched <= 127) {
             drumset->drum(ii.second.unpitched) =
@@ -487,11 +487,11 @@ struct TranspositionSpan {
     loia::StrView pitch;
 };
 
-static loia::Optional<TranspositionSpan> find_transposition(const String &name, size_t from, bool accidental_required) {
+static loia::Optional<TranspositionSpan> find_transposition(const loia::String &name, size_t from, bool accidental_required) {
     for (size_t cursor = from; cursor < name.size();) {
-        const auto step = name.decode_at(cursor);
+        const auto step = muse::text_ops::decode_at(name, cursor);
         cursor += step.len;
-        const bool space_before = textscan::is_musicxml_space(step.cp);
+        const bool space_before = muse::text_ops::is_musicxml_space(step.cp);
         if (!space_before && step.pos != 0) {
             continue;
         }
@@ -500,13 +500,13 @@ static loia::Optional<TranspositionSpan> find_transposition(const String &name, 
             continue;
         }
         size_t end = pitch + 1;
-        const auto accidental = name.decode_at(end);
+        const auto accidental = muse::text_ops::decode_at(name, end);
         if (accidental.cp == U'b' || accidental.cp == U'#' || (accidental_required && accidental.cp == U'¯')) {
             end += accidental.len;
         } else if (accidental_required) {
             continue;
         }
-        const size_t space = textscan::consume_musicxml_space(name.view().substr(end));
+        const size_t space = muse::text_ops::consume_musicxml_space(name.view().substr(end));
         if (end == name.size() || space != 0) {
             return TranspositionSpan{step.pos, end + space, name.view().substr(pitch, end - pitch)};
         }
@@ -514,28 +514,30 @@ static loia::Optional<TranspositionSpan> find_transposition(const String &name, 
     return loia::nullopt;
 }
 
-loia::Pair<String, String> process_instr_name(const String &name) {
-    String normalized = name;
-    normalized.replace("♭", "b").replace("♯", "#");
-    normalized.replace("Sax", "Saxophone").replace("Bari", "Baritone");
+loia::Pair<loia::String, loia::String> process_instr_name(const loia::String &name) {
+    loia::String normalized = name;
+    muse::text_ops::replace_in_place(normalized, "♭", "b");
+    muse::text_ops::replace_in_place(normalized, "♯", "#");
+    muse::text_ops::replace_in_place(normalized, "Sax", "Saxophone");
+    muse::text_ops::replace_in_place(normalized, "Bari", "Baritone");
 
-    String trait;
-    String without_pitch;
+    loia::String trait;
+    loia::String without_pitch;
     size_t copied = 0;
     while (const auto match = find_transposition(normalized, copied, false)) {
         if (trait.empty()) {
-            trait = convert_pitch_string_flats_and_sharps_to_unicode(String(match->pitch));
+            trait = convert_pitch_string_flats_and_sharps_to_unicode(loia::String(match->pitch));
         }
-        without_pitch += normalized.mid(copied, match->start - copied);
+        without_pitch += muse::text_ops::mid(normalized, copied, match->start - copied);
         copied = match->end;
     }
-    without_pitch += normalized.mid(copied);
+    without_pitch += muse::text_ops::mid(normalized, copied);
 
-    String cleaned;
+    loia::String cleaned;
     const auto view = without_pitch.view();
     for (size_t i = 0; i < view.size();) {
-        const auto step = without_pitch.decode_at(i);
-        if (textscan::is_musicxml_space(step.cp) && view.substr(i + step.len).starts_with("in")) {
+        const auto step = muse::text_ops::decode_at(without_pitch, i);
+        if (muse::text_ops::is_musicxml_space(step.cp) && view.substr(i + step.len).starts_with("in")) {
             i += step.len + 2;
         } else if (view[i] == '/') {
             i = view.find_first_of("\r\n", i).value_or(view.size());
@@ -543,15 +545,15 @@ loia::Pair<String, String> process_instr_name(const String &name) {
             ++i;
         } else {
             const size_t digit = i + (view[i] == '(');
-            if (digit == view.size() || !textscan::is_digit(view[digit])) {
-                cleaned += Char(step.cp);
+            if (digit == view.size() || !muse::text_ops::is_unicode_digit(static_cast<unsigned char>(view[digit]))) {
+                muse::text_ops::append_char(cleaned, step.cp);
                 i += step.len;
                 continue;
             }
             i = digit + 1;
             if (i < view.size() && view[i] == ',') {
                 ++i;
-                i += textscan::consume_musicxml_space(view.substr(i));
+                i += muse::text_ops::consume_musicxml_space(view.substr(i));
             }
             if (i < view.size() && view[i] == ')') {
                 ++i;
@@ -647,8 +649,8 @@ static InstrumentChange *create_instrument_change(Score *score, const MusicXmlIn
     instr_change->set_track(track);
 
     // for text use instrument name (if known) else use "Instrument change"
-    const String text = mxml_instr.name;
-    instr_change->set_xml_text(text.empty() ? String("Instrument change") : text);
+    const loia::String text = mxml_instr.name;
+    instr_change->set_xml_text(text.empty() ? loia::String("Instrument change") : text);
     instr_change->set_visible(false);
 
     return instr_change;
@@ -675,13 +677,12 @@ static void update_part_with_instrument_change(Part *const part, const MusicXmlI
     }
 }
 
-static void set_percussion_instrument(MusicXmlInstrument &mxml_instr, const String &part_name) {
+static void set_percussion_instrument(MusicXmlInstrument &mxml_instr, const loia::String &part_name) {
     // If there are multiple unpitched instruments we should set the part's instrument to drumkit or percussion
-    if (part_name.contains("drumset", CaseSensitivity::CASE_INSENSITIVE) ||
-        part_name.contains("drumkit", CaseSensitivity::CASE_INSENSITIVE)) {
+    if (muse::text_ops::contains_ignore_case(part_name, "drumset") || muse::text_ops::contains_ignore_case(part_name, "drumkit")) {
         mxml_instr = MusicXmlInstrument();
         mxml_instr.name = "Drum Kit";
-    } else if (part_name.contains("percussion", CaseSensitivity::CASE_INSENSITIVE)) {
+    } else if (muse::text_ops::contains_ignore_case(part_name, "percussion")) {
         mxml_instr = MusicXmlInstrument();
         mxml_instr.name = "Percussion";
         mxml_instr.sound = "drum.group.set";
@@ -699,9 +700,9 @@ static void set_percussion_instrument(MusicXmlInstrument &mxml_instr, const Stri
  - MusicXmlInstruments: instrument details from score-part and part
  */
 
-static void set_part_instruments(MusicXmlLogger *logger, const XmlStreamReader *xmlreader, Part *part, const String &part_id,
+static void set_part_instruments(MusicXmlLogger *logger, const XmlStreamReader *xmlreader, Part *part, const loia::String &part_id,
                                  const Score *score, const MusicXmlInstrList &instr_list, const MusicXmlIntervalList &interv_list,
-                                 const MusicXmlInstruments &instruments, const String &part_name) {
+                                 const MusicXmlInstruments &instruments, const loia::String &part_name) {
     if (instruments.empty()) {
         // no instrument details found, create a default instrument
         //LOGD("no instrument details");
@@ -732,7 +733,7 @@ static void set_part_instruments(MusicXmlLogger *logger, const XmlStreamReader *
     // either a single instrument is playing, or forwards / rests resulted in gaps in the instrument map
     // (and thus multiple entries)
     //LOGD("possibly multiple instruments");
-    String prev_instr_id;
+    loia::String prev_instr_id;
     for (auto it = instr_list.cbegin(); it != instr_list.cend(); ++it) {
         Fraction tick = (*it).first;
         if (it == instr_list.cbegin()) {
@@ -740,29 +741,29 @@ static void set_part_instruments(MusicXmlLogger *logger, const XmlStreamReader *
             MusicXmlInstrument mxml_instr = muse::value(instruments, prev_instr_id);
             update_part_with_instrument(part, mxml_instr, interv_list.interval(tick));
         } else {
-            String instr_id = (*it).second;
+            loia::String instr_id = (*it).second;
             bool must_insert = instr_id != prev_instr_id;
             /*
              LOGD("tick %s previd %s id %s mustInsert %d",
-             muPrintable(tick.print()),
-             muPrintable(prevInstrId),
-             muPrintable(instrId),
+             tick.print().c_str(),
+             prevInstrId.c_str(),
+             instrId.c_str(),
              mustInsert);
              */
             if (must_insert) {
                 const staff_idx_t staff = score->staff_idx(part);
                 const track_idx_t track = staff * ::mu::engraving::voices;
                 //LOGD("instrument change: tick %s (%d) track %d instr '%s'",
-                //       muPrintable(tick.print()), tick.ticks(), track, muPrintable(instrId));
+                //       tick.print().c_str(), tick.ticks(), track, instrId.c_str());
 
                 Measure *const m = score->tick2measure(tick);
                 Segment *const segment = m->get_segment(SegmentType::CHORD_REST, tick);
 
                 if (!segment) {
-                    logger->log_error(String("segment for instrument change at tick %1 not found").arg(tick.ticks()), xmlreader);
+                    logger->log_error(muse::text_ops::arg("segment for instrument change at tick %1 not found", tick.ticks()), xmlreader);
                 } else if (!muse::contains(instruments, instr_id)) {
                     logger->log_error(
-                        String("changed instrument '%1' at tick %2 not found in part '%3'").arg(instr_id).arg(tick.ticks()).arg(part_id),
+                        muse::text_ops::arg("changed instrument '%1' at tick %2 not found in part '%3'", instr_id, tick.ticks(), part_id),
                         xmlreader);
                 } else {
                     MusicXmlInstrument mxml_instr = muse::value(instruments, instr_id);
@@ -788,14 +789,14 @@ static void set_part_instruments(MusicXmlLogger *logger, const XmlStreamReader *
  characters are preserved as-is.
  */
 namespace xmlpass2 {
-static String text2syms(const String &t, const EngravingFontsProvider &fonts, bool is_dolet = false) {
+static loia::String text2syms(const loia::String &t, const EngravingFontsProvider &fonts, bool is_dolet = false) {
     EngravingFontPtr sf = fonts.fallback_font();
-    loia::HashMap<String, SymId> map;
+    loia::HashMap<loia::String, SymId> map;
     size_t max_string_size = 0; // maximum string size found
 
     for (int i = int(SymId::NO_SYM); i < int(SymId::LAST_SYM); ++i) {
         SymId id((SymId(i)));
-        String string = sf->to_string(id);
+        loia::String string = sf->to_string(id);
         // insert all syms except space to prevent matching all regular spaces
         if (id != SymId::SPACE) {
             map.emplace(string, id);
@@ -811,15 +812,15 @@ static String text2syms(const String &t, const EngravingFontsProvider &fonts, bo
     }
 
     // then look for matches
-    String in = t;
-    String res;
+    loia::String in = t;
+    loia::String res;
 
     while (!in.empty()) {
         // try to find the largest match possible
         int max_match = int(std::min(in.size(), max_string_size));
         loia::StrView sym;
         while (max_match > 0) {
-            String to_be_matched = in.left(max_match);
+            loia::String to_be_matched(muse::text_ops::left(in, max_match));
             if (muse::contains(map, to_be_matched)) {
                 sym = SymNames::name_for_sym_id(map.at(to_be_matched));
                 break;
@@ -829,13 +830,13 @@ static String text2syms(const String &t, const EngravingFontsProvider &fonts, bo
         if (max_match > 0) {
             // found a match, add sym to res and remove match from string in
             res += "<sym>";
-            res += String::from_ascii(sym);
+            res += muse::text_ops::from_ascii(sym);
             res += "</sym>";
-            in.remove(0, max_match);
+            muse::text_ops::remove_range(in, 0, max_match);
         } else {
-            const size_t length = in.decode_at(0).len;
-            res += in.left(length);
-            in.remove(0, length);
+            const size_t length = muse::text_ops::decode_at(in, 0).len;
+            res += muse::text_ops::left(in, length);
+            muse::text_ops::remove_range(in, 0, length);
         }
     }
 
@@ -850,36 +851,36 @@ static String text2syms(const String &t, const EngravingFontsProvider &fonts, bo
 // TODO: probably should be shared between pass 1 and 2
 
 namespace xmlpass2 {
-static String next_part_of_formatted_string(XmlStreamReader &e, const MusicXmlConfiguration &configuration,
-                                            const EngravingFontsProvider &fonts, bool is_dolet = false) {
-    //String lang       = e.attribute(String("xml:lang"), "it");
-    String font_weight = e.attribute("font-weight");
-    String font_size = e.attribute("font-size");
-    String font_style = e.attribute("font-style");
-    String underline = e.attribute("underline");
-    String strike = e.attribute("line-through");
-    String font_family = e.attribute("font-family");
+static loia::String next_part_of_formatted_string(XmlStreamReader &e, const MusicXmlConfiguration &configuration,
+                                                  const EngravingFontsProvider &fonts, bool is_dolet = false) {
+    //loia::String lang = e.attribute("xml:lang", "it");
+    loia::String font_weight = e.attribute("font-weight");
+    loia::String font_size = e.attribute("font-size");
+    loia::String font_style = e.attribute("font-style");
+    loia::String underline = e.attribute("underline");
+    loia::String strike = e.attribute("line-through");
+    loia::String font_family = e.attribute("font-family");
     // TODO: color, enclosure, yoffset in only part of the text, ...
 
-    String txt = e.read_text();
+    loia::String txt = e.read_text();
     // replace HTML entities
-    txt = String::decode_xml_entities(txt);
-    String syms = xmlpass2::text2syms(txt, fonts, is_dolet);
+    txt = muse::text_ops::decode_xml_entities(txt);
+    loia::String syms = xmlpass2::text2syms(txt, fonts, is_dolet);
 
-    String importedtext;
+    loia::String importedtext;
 
     if (!font_size.empty()) {
         bool ok = true;
-        float size = font_size.to_float(&ok);
+        float size = muse::text_ops::to_float(font_size, &ok);
         if (ok) {
-            importedtext += String("<font size=\"%1\"/>").arg(size);
+            importedtext += muse::text_ops::arg("<font size=\"%1\"/>", size);
         }
     }
 
     bool need_use_default_font = configuration.need_use_default_font();
     if (!font_family.empty() && txt == syms && !need_use_default_font) {
         // add font family only if no <sym> replacement made
-        importedtext += String("<font face=\"%1\"/>").arg(font_family);
+        importedtext += muse::text_ops::arg("<font face=\"%1\"/>", font_family);
     }
     if (font_weight == "bold") {
         importedtext += "<b>";
@@ -889,7 +890,7 @@ static String next_part_of_formatted_string(XmlStreamReader &e, const MusicXmlCo
     }
     if (!underline.empty()) {
         bool ok = true;
-        int lines = underline.to_int(&ok);
+        int lines = muse::text_ops::to_int(underline, &ok);
         if (ok && (lines > 0)) { // 1, 2, or 3 underlines are imported as single underline
             importedtext += "<u>";
         } else {
@@ -898,7 +899,7 @@ static String next_part_of_formatted_string(XmlStreamReader &e, const MusicXmlCo
     }
     if (!strike.empty()) {
         bool ok = true;
-        int lines = strike.to_int(&ok);
+        int lines = muse::text_ops::to_int(strike, &ok);
         if (ok && (lines > 0)) { // 1, 2, or 3 strikes are imported as single strike
             importedtext += "<s>";
         } else {
@@ -906,8 +907,8 @@ static String next_part_of_formatted_string(XmlStreamReader &e, const MusicXmlCo
         }
     }
     if (txt == syms) {
-        txt.replace(String("\r"), String()); // convert Windows line break \r\n -> \n
-        importedtext += txt.to_xml_escaped();
+        muse::text_ops::remove_all(txt, "\r"); // convert Windows line break \r\n -> \n
+        importedtext += muse::text_ops::xml_escape(txt);
     } else {
         // <sym> replacement made, should be no need for line break or other conversions
         importedtext += syms;
@@ -924,7 +925,7 @@ static String next_part_of_formatted_string(XmlStreamReader &e, const MusicXmlCo
     if (font_weight == "bold") {
         importedtext += "</b>";
     }
-    //LOGD("importedtext '%s'", muPrintable(importedtext));
+    //LOGD("importedtext '%s'", importedtext.c_str());
     return importedtext;
 }
 } // namespace xmlpass2
@@ -941,7 +942,7 @@ static void color_item(EngravingItem *item, const Color color) {
 }
 
 // Convert a MusicXML percentage without a locale change or an unsafe cast.
-static int music_xml_dynamic_velocity(const String &value, int minimum, int fallback) {
+static int music_xml_dynamic_velocity(const loia::String &value, int minimum, int fallback) {
     const loia::StrView text = value.view();
     const auto is_xml_space = [](char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
     const char *first = text.data();
@@ -969,8 +970,8 @@ static int music_xml_dynamic_velocity(const String &value, int minimum, int fall
 // readText() keeps only the last character token. Accumulate the tokens
 // locally for other-dynamics (including CDATA/comments); never interpret input
 // text as TextBase markup. Nested elements are outside MusicXML simple content.
-static String read_dynamics_text(XmlStreamReader &e) {
-    String text;
+static loia::String read_dynamics_text(XmlStreamReader &e) {
+    loia::String text;
     while (!e.at_end()) {
         e.read_next();
         if (e.is_end_element()) {
@@ -985,10 +986,10 @@ static String read_dynamics_text(XmlStreamReader &e) {
     return text;
 }
 
-static String dynamic_letters_to_xml(const String &text) {
-    String result;
+static loia::String dynamic_letters_to_xml(const loia::String &text) {
+    loia::String result;
     for (size_t i = 0; i < text.size(); ++i) {
-        switch (text.at(i).unicode()) {
+        switch (static_cast<unsigned char>(text[i])) {
             case 'p': result += "<sym>dynamicPiano</sym>"; break;
             case 'm': result += "<sym>dynamicMezzo</sym>"; break;
             case 'f': result += "<sym>dynamicForte</sym>"; break;
@@ -1004,41 +1005,40 @@ static String dynamic_letters_to_xml(const String &text) {
 
 // Protect literal tag-like spans and the contents of matched pairs from the
 // dynamic classifier, while allowing ordinary text between spans to classify.
-static void append_dynamic_literal(MusicXmlDynamic &result, const String &value) {
+static void append_dynamic_literal(MusicXmlDynamic &result, const loia::String &value) {
     loia::Vec<loia::Pair<size_t, size_t>> spans;
-    loia::Vec<loia::Pair<String, size_t>> open_tags;
+    loia::Vec<loia::Pair<loia::String, size_t>> open_tags;
     size_t scan = 0;
     while (scan < value.size()) {
-        const size_t begin = value.index_of('<', scan);
-        const size_t end = begin == muse::nidx ? muse::nidx : value.index_of('>', begin + 1);
-        if (end == muse::nidx) {
+        const auto begin = value.find('<', scan);
+        const auto end = begin ? value.find('>', *begin + 1) : loia::nullopt;
+        if (!end) {
             break;
         }
-        spans.emplace_back(begin, end + 1);
-        size_t name_begin = begin + 1;
-        const bool closing = name_begin < end && value.at(name_begin).unicode() == U'/';
+        spans.emplace_back(*begin, *end + 1);
+        size_t name_begin = *begin + 1;
+        const bool closing = name_begin < *end && value[name_begin] == '/';
         if (closing) {
             ++name_begin;
         }
         size_t name_end = name_begin;
-        while (name_end < end) {
-            const char32_t c = value.at(name_end).unicode();
-            if (!((c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z') || (c >= U'0' && c <= U'9') || c == U'_' || c == U'-' ||
-                  c == U':')) {
+        while (name_end < *end) {
+            const unsigned char c = static_cast<unsigned char>(value[name_end]);
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == ':')) {
                 break;
             }
             ++name_end;
         }
         if (name_end > name_begin) {
-            const String name = value.mid(name_begin, name_end - name_begin);
+            const loia::String name(muse::text_ops::mid(value, name_begin, name_end - name_begin));
             if (closing && !open_tags.empty() && open_tags.back().first == name) {
-                spans.emplace_back(open_tags.back().second, end + 1);
+                spans.emplace_back(open_tags.back().second, *end + 1);
                 open_tags.pop_back();
-            } else if (!closing && value.at(end - 1).unicode() != U'/') {
-                open_tags.emplace_back(name, begin);
+            } else if (!closing && value[*end - 1] != '/') {
+                open_tags.emplace_back(name, *begin);
             }
         }
-        scan = end + 1;
+        scan = *end + 1;
     }
     std::sort(spans.begin(), spans.end());
     loia::Vec<loia::Pair<size_t, size_t>> merged;
@@ -1051,13 +1051,13 @@ static void append_dynamic_literal(MusicXmlDynamic &result, const String &value)
     }
     size_t cursor = 0;
     for (const auto &[begin, end] : merged) {
-        result.text += TextBase::plain_to_xml_text(value.mid(cursor, begin - cursor));
-        const String literal = TextBase::plain_to_xml_text(value.mid(begin, end - begin));
+        result.text += TextBase::plain_to_xml_text(loia::String(muse::text_ops::mid(value, cursor, begin - cursor)));
+        const loia::String literal = TextBase::plain_to_xml_text(loia::String(muse::text_ops::mid(value, begin, end - begin)));
         result.protected_literal_ranges.emplace_back(result.text.size(), literal.size());
         result.text += literal;
         cursor = end;
     }
-    result.text += TextBase::plain_to_xml_text(value.mid(cursor));
+    result.text += TextBase::plain_to_xml_text(loia::String(muse::text_ops::mid(value, cursor)));
 }
 
 // Keep literal text distinct from markup generated from the symbol table.
@@ -1068,20 +1068,20 @@ static MusicXmlDynamic parse_dynamics_container(XmlStreamReader &e, MusicXmlLogg
     result.enclosure = e.attribute("enclosure");
     while (e.read_next_start_element()) {
         if (e.name() == "other-dynamics") {
-            const String smufl = e.attribute("smufl");
-            const String value = read_dynamics_text(e);
+            const loia::String smufl = e.attribute("smufl");
+            const loia::String value = read_dynamics_text(e);
             const SymId id = SymNames::sym_id_by_name(smufl);
-            // symIdByName(String) converts to ASCII and then uses a C string.
+            // sym_id_by_name(loia::String) converts to ASCII and then uses a C string.
             // Require an exact round trip to reject lossy/truncated names too.
-            const String canonical = id == SymId::NO_SYM ? String() : String::from_ascii(SymNames::name_for_sym_id(id));
+            const loia::String canonical = id == SymId::NO_SYM ? loia::String() : muse::text_ops::from_ascii(SymNames::name_for_sym_id(id));
             // The generated standard block ends before engine/font extensions.
             if (!smufl.empty() && id != SymId::NO_SYM && id < SymId::NOTEHEAD_DOUBLE_WHOLE_ALT && canonical == smufl) {
                 result.text += "<sym>" + canonical + "</sym>";
             } else {
                 if (!smufl.empty() && logger) {
-                    logger->log_error(String("Unsupported dynamics SMuFL name '%1'; using literal text").arg(smufl), &e);
+                    logger->log_error(muse::text_ops::arg("Unsupported dynamics SMuFL name '%1'; using literal text", smufl), &e);
                 }
-                const String symbols = dynamic_letters_to_xml(value);
+                const loia::String symbols = dynamic_letters_to_xml(value);
                 if (smufl.empty() && !symbols.empty()) {
                     result.text += symbols;
                 } else {
@@ -1089,8 +1089,8 @@ static MusicXmlDynamic parse_dynamics_container(XmlStreamReader &e, MusicXmlLogg
                 }
             }
         } else {
-            const String name = String::from_ascii(e.name());
-            const String symbols = dynamic_letters_to_xml(name);
+            const loia::String name = muse::text_ops::from_ascii(e.name());
+            const loia::String symbols = dynamic_letters_to_xml(name);
             // Upstream retains unrecognized tag names as literal dynamics text.
             result.text += symbols.empty() ? TextBase::plain_to_xml_text(name) : symbols;
             e.skip_current_element();
@@ -1101,7 +1101,7 @@ static MusicXmlDynamic parse_dynamics_container(XmlStreamReader &e, MusicXmlLogg
 
 // Pick one marker prefix absent from the input with a single scan, so many
 // protected spans do not cause repeated whole-string searches.
-static String dynamic_literal_marker_prefix(const String &text) {
+static loia::String dynamic_literal_marker_prefix(const loia::String &text) {
     const loia::StrView input = text.view();
     constexpr loia::StrView prefix = "~LITERAL_";
     loia::HashSet<size_t> used;
@@ -1118,7 +1118,7 @@ static String dynamic_literal_marker_prefix(const String &text) {
     while (used.contains(nonce)) {
         ++nonce;
     }
-    return String("~LITERAL_%1_").arg(nonce);
+    return muse::text_ops::arg("~LITERAL_%1_", nonce);
 }
 
 static Dynamic *create_imported_dynamic(Score *score, const MusicXmlDynamic &entry) {
@@ -1126,38 +1126,38 @@ static Dynamic *create_imported_dynamic(Score *score, const MusicXmlDynamic &ent
     // The dynamic classifier also recognizes plain words. Hide markup-looking
     // literals from it temporarily, while still classifying genuine symbols and
     // ordinary prose in the rest of the container.
-    String classification_text;
-    loia::Vec<loia::Pair<String, String>> protected_literals;
-    const String marker_prefix = entry.protected_literal_ranges.empty() ? String() : dynamic_literal_marker_prefix(entry.text);
+    loia::String classification_text;
+    loia::Vec<loia::Pair<loia::String, loia::String>> protected_literals;
+    const loia::String marker_prefix = entry.protected_literal_ranges.empty() ? loia::String() : dynamic_literal_marker_prefix(entry.text);
     size_t cursor = 0;
     for (size_t i = 0; i < entry.protected_literal_ranges.size(); ++i) {
         const auto [start, length] = entry.protected_literal_ranges[i];
-        classification_text += entry.text.mid(cursor, start - cursor);
-        const String marker = marker_prefix + String::number(i) + "~";
+        classification_text += muse::text_ops::mid(entry.text, cursor, start - cursor);
+        const loia::String marker = marker_prefix + muse::text_ops::number(i) + "~";
         classification_text += marker;
-        protected_literals.emplace_back(marker, entry.text.mid(start, length));
+        protected_literals.emplace_back(marker, loia::String(muse::text_ops::mid(entry.text, start, length)));
         cursor = start + length;
     }
-    classification_text += entry.text.mid(cursor);
+    classification_text += muse::text_ops::mid(entry.text, cursor);
     dynamic->set_dynamic_type(classification_text);
     if (!protected_literals.empty()) {
-        const String text = dynamic->xml_text();
-        String restored;
+        const loia::String text = dynamic->xml_text();
+        loia::String restored;
         restored.reserve(entry.text.size());
         size_t position = 0;
         bool valid = true;
         for (const auto &[marker, literal] : protected_literals) {
-            const size_t next = text.index_of(marker, position);
-            if (next == muse::nidx) {
+            const auto next = text.find(marker, position);
+            if (!next) {
                 valid = false;
                 break;
             }
-            restored += text.mid(position, next - position);
+            restored += muse::text_ops::mid(text, position, *next - position);
             restored += literal;
-            position = next + marker.size();
+            position = *next + marker.size();
         }
         if (valid) {
-            restored += text.mid(position);
+            restored += muse::text_ops::mid(text, position);
         }
         dynamic->set_xml_text(valid ? restored : entry.text);
     }
@@ -1188,7 +1188,7 @@ static Dynamic *create_imported_dynamic(Score *score, const MusicXmlDynamic &ent
 static void add_lyric(MusicXmlLogger *logger, const XmlStreamReader *const xmlreader, ChordRest *cr, Lyrics *l, int lyric_no,
                       MusicXmlLyricsExtend &extended_lyrics) {
     if (lyric_no > ::mu::iex::musicxml::max_lyrics) {
-        logger->log_error(String("too much lyrics (>%1)").arg(::mu::iex::musicxml::max_lyrics), xmlreader);
+        logger->log_error(muse::text_ops::arg("too much lyrics (>%1)", ::mu::iex::musicxml::max_lyrics), xmlreader);
         delete l;
     } else {
         l->set_verse(lyric_no);
@@ -1240,7 +1240,7 @@ static void add_inferred_stickings(ChordRest *cr, const loia::Vec<Sticking *> &n
 //   addElemOffset
 //---------------------------------------------------------
 
-void MusicXmlParserPass2::add_elem_offset(engraving::EngravingItem *el, engraving::track_idx_t track, const muse::String &placement,
+void MusicXmlParserPass2::add_elem_offset(engraving::EngravingItem *el, engraving::track_idx_t track, const loia::String &placement,
                                           engraving::Measure *measure, const engraving::Fraction &tick) {
     if (!measure) {
         return;
@@ -1364,10 +1364,10 @@ static TDuration determine_tuplet_base_len(const Tuplet *const t) {
     Fraction base_len = tuplet_full_duration * Fraction(1, t->ratio().denominator());
     /*
     LOGD("tupletFraction %s tupletFullDuration %s ratio %s baseLen %s",
-           muPrintable(tupletFraction.toString()),
-           muPrintable(tupletFullDuration.toString()),
-           muPrintable(t->ratio().toString()),
-           muPrintable(baseLen.toString())
+           tupletFraction.to_string().c_str(),
+           tupletFullDuration.to_string().c_str(),
+           t->ratio().to_string().c_str(),
+           baseLen.to_string().c_str()
            );
      */
 
@@ -1436,8 +1436,8 @@ static void handle_tuplet_stop(Tuplet *&tuplet, const int normal_notes) {
 //   setElementPropertyFlags
 //---------------------------------------------------------
 
-static void set_element_property_flags(EngravingObject *element, const Pid property_id, const String value1,
-                                       const String value2 = String()) {
+static void set_element_property_flags(EngravingObject *element, const Pid property_id, const loia::String value1,
+                                       const loia::String value2 = loia::String()) {
     if (value1.empty()) { // Set as an implicit value
         element->set_property_flags(property_id, PropertyFlags::STYLED);
     } else if (!value1.empty() || !value2.empty()) { // Set as an explicit value
@@ -1451,8 +1451,8 @@ static void set_element_property_flags(EngravingObject *element, const Pid prope
 
 static void add_articulation_to_chord(const Notation &notation, ChordRest *cr) {
     const SymId artic_sym = notation.sym_id();
-    const String dir = notation.attribute("type");
-    const String place = notation.attribute("placement");
+    const loia::String dir = notation.attribute("type");
+    const loia::String place = notation.attribute("placement");
     Articulation *na = Factory::create_articulation(cr);
     if (artic_sym != SymId::NO_SYM) {
         na->set_sym_id(artic_sym);
@@ -1496,7 +1496,7 @@ static void add_articulation_to_chord(const Notation &notation, ChordRest *cr) {
 
 static void add_fermata_to_chord(const Notation &notation, ChordRest *cr) {
     const SymId artic_sym = notation.sym_id();
-    const String direction = notation.attribute("type");
+    const loia::String direction = notation.attribute("type");
     Segment *seg = cr->segment();
     Fermata *fermata = Factory::create_fermata(parent_or_dummy(seg, cr->score()->dummy()));
     fermata->set_sym_id_and_time_stretch(artic_sym);
@@ -1527,7 +1527,7 @@ static void add_fermata_to_chord(const Notation &notation, ChordRest *cr) {
  */
 
 static void add_tap_to_chord(const Notation &notation, ChordRest *cr) {
-    const String place = notation.attribute("placement");
+    const loia::String place = notation.attribute("placement");
     const TappingHand hand = notation.attribute("hand") == "right" ? TappingHand::RIGHT : TappingHand::LEFT;
 
     Tapping *tap = Factory::create_tapping(cr);
@@ -1555,10 +1555,10 @@ static void add_tap_to_chord(const Notation &notation, ChordRest *cr) {
  */
 
 static void add_mordent_to_chord(const Notation &notation, ChordRest *cr) {
-    const String name = notation.name();
-    const String attr_long = notation.attribute("long");
-    const String attr_appr = notation.attribute("approach");
-    const String attr_dep = notation.attribute("departure");
+    const loia::String name = notation.name();
+    const loia::String attr_long = notation.attribute("long");
+    const loia::String attr_appr = notation.attribute("approach");
+    const loia::String attr_dep = notation.attribute("departure");
     SymId artic_sym = SymId::NO_SYM; // legal but impossible ArticulationType value here indicating "not found"
     if (name == "inverted-mordent") {
         if ((attr_long.empty() || attr_long == "no") && attr_appr.empty() && attr_dep.empty()) {
@@ -1586,7 +1586,7 @@ static void add_mordent_to_chord(const Notation &notation, ChordRest *cr) {
         }
     }
     if (artic_sym != SymId::NO_SYM) {
-        const String place = notation.attribute("placement");
+        const loia::String place = notation.attribute("placement");
         Ornament *mordent = Factory::create_ornament(cr);
         mordent->set_sym_id(artic_sym);
         if (place == "above") {
@@ -1600,8 +1600,8 @@ static void add_mordent_to_chord(const Notation &notation, ChordRest *cr) {
         color_item(mordent, Color::from_string(notation.attribute("color")));
         cr->add(mordent);
     } else {
-        LOGD("unknown ornament: name '%s' long '%s' approach '%s' departure '%s'", muPrintable(name), muPrintable(attr_long),
-             muPrintable(attr_appr), muPrintable(attr_dep)); // TODO
+        LOGD("unknown ornament: name '%s' long '%s' approach '%s' departure '%s'", name.c_str(), attr_long.c_str(), attr_appr.c_str(),
+             attr_dep.c_str()); // TODO
     }
 }
 
@@ -1615,7 +1615,7 @@ static void add_mordent_to_chord(const Notation &notation, ChordRest *cr) {
 
 static void add_turn_to_chord(const Notation &notation, ChordRest *cr) {
     SymId turn_sym = notation.sym_id();
-    const String place = notation.attribute("placement");
+    const loia::String place = notation.attribute("placement");
     if (notation.attribute("slash") == "yes") {
         // TODO: currently this is the only available SMuFL turn with a slash
         turn_sym = SymId::ORNAMENT_TURN_SLASH;
@@ -1643,8 +1643,8 @@ static void add_turn_to_chord(const Notation &notation, ChordRest *cr) {
  */
 
 static void add_other_ornament_to_chord(const Notation &notation, ChordRest *cr) {
-    const String name = notation.name();
-    const String symname = notation.attribute("smufl");
+    const loia::String name = notation.name();
+    const loia::String symname = notation.attribute("smufl");
     SymId sym = SymId::NO_SYM; // legal but impossible ArticulationType value here indicating "not found"
     sym = SymNames::sym_id_by_name(symname);
 
@@ -1655,7 +1655,7 @@ static void add_other_ornament_to_chord(const Notation &notation, ChordRest *cr)
         color_item(ornam, Color::from_string(notation.attribute("color")));
         cr->add(ornam);
     } else {
-        LOGD("unknown ornament: name '%s': '%s'.", muPrintable(name), muPrintable(symname));
+        LOGD("unknown ornament: name '%s': '%s'.", name.c_str(), symname.c_str());
     }
 }
 
@@ -1674,10 +1674,10 @@ static void add_other_ornament_to_chord(const Notation &notation, ChordRest *cr)
  checked, the articulations parent element does not matter.
  */
 
-static bool convert_articulation_to_sym_id(const String &mxml_name, SymId &id) {
+static bool convert_articulation_to_sym_id(const loia::String &mxml_name, SymId &id) {
     // map MusicXML notations name to MuseScore symbol
     static const auto map = [] {
-        using Map = loia::HashMap<String, SymId>;
+        using Map = loia::HashMap<loia::String, SymId>;
         const Map::value_type entries[] = {// ornaments
                                            {"delayed-turn", SymId::ORNAMENT_TURN},
                                            {"inverted-turn", SymId::ORNAMENT_TURN_INVERTED},
@@ -1750,10 +1750,10 @@ static bool convert_articulation_to_sym_id(const String &mxml_name, SymId &id) {
  Convert a MusicXML fermata name to a MuseScore fermata.
  */
 
-static SymId convert_fermata_to_sym_id(const String &mxml_name) {
+static SymId convert_fermata_to_sym_id(const loia::String &mxml_name) {
     // map MusicXML fermata name to MuseScore symbol
     static const auto map = [] {
-        using Map = loia::HashMap<String, SymId>;
+        using Map = loia::HashMap<loia::String, SymId>;
         const Map::value_type entries[] = {
             {"normal", SymId::FERMATA_ABOVE},
             {"angled", SymId::FERMATA_SHORT_ABOVE},
@@ -1783,10 +1783,10 @@ static SymId convert_fermata_to_sym_id(const String &mxml_name) {
  Convert a MusicXML notehead name to a MuseScore headgroup.
  */
 
-static NoteHeadGroup convert_notehead(String mxml_name) {
+static NoteHeadGroup convert_notehead(loia::String mxml_name) {
     // map MusicXML notehead name to a MuseScore headgroup
     static const auto map = [] {
-        using Map = loia::HashMap<String, NoteHeadGroup>;
+        using Map = loia::HashMap<loia::String, NoteHeadGroup>;
         const Map::value_type entries[] = {{"slash", NoteHeadGroup::HEAD_SLASH},
                                            {"triangle", NoteHeadGroup::HEAD_TRIANGLE_UP},
                                            {"diamond", NoteHeadGroup::HEAD_DIAMOND},
@@ -1812,7 +1812,7 @@ static NoteHeadGroup convert_notehead(String mxml_name) {
     if (it != map.end()) {
         return it->second;
     } else {
-        LOGD("unknown notehead %s", muPrintable(mxml_name)); // TODO
+        LOGD("unknown notehead %s", mxml_name.c_str()); // TODO
     }
 
     // default: return 0
@@ -1827,9 +1827,9 @@ static NoteHeadGroup convert_notehead(String mxml_name) {
  Add Text to Note.
  */
 
-static void add_text_to_note(int64_t byte_offset, String txt, String placement, String font_weight, double font_size, String font_style,
-                             String font_family, bool visible, Color color, TextStyleType sub_type, const Score *, Note *note,
-                             bool need_use_default_font) {
+static void add_text_to_note(int64_t byte_offset, loia::String txt, loia::String placement, loia::String font_weight, double font_size,
+                             loia::String font_style, loia::String font_family, bool visible, Color color, TextStyleType sub_type,
+                             const Score *, Note *note, bool need_use_default_font) {
     if (note) {
         if (!txt.empty()) {
             TextBase *t = Factory::create_fingering(note, sub_type);
@@ -1860,7 +1860,7 @@ static void add_text_to_note(int64_t byte_offset, String txt, String placement, 
             note->add(t);
         }
     } else {
-        LOGD("%s", muPrintable(String("Error at byte offset %1: no note for text").arg(byte_offset))); // TODO
+        LOGD("%s", muse::text_ops::arg("Error at byte offset %1: no note for text", byte_offset).c_str()); // TODO
     }
 }
 
@@ -1874,7 +1874,7 @@ static void add_text_to_note(int64_t byte_offset, String txt, String placement, 
  As the SLine has just been created, it does not have any segment yet
  */
 
-static void set_s_line_placement(SLine *sli, const String &placement) {
+static void set_s_line_placement(SLine *sli, const loia::String &placement) {
     if (placement == "above" || placement == "below") {
         if (sli->has_voice_assignment_properties()) {
             sli->set_property(Pid::DIRECTION, placement == "above" ? DirectionV::UP : DirectionV::DOWN);
@@ -1894,7 +1894,8 @@ static void set_s_line_placement(SLine *sli, const String &placement) {
 // note that in case of overlapping spanners, handleSpannerStart is called for every spanner
 // as the spanner map allows only one value per key, this does not hurt at all
 
-static void handle_spanner_start(SLine *new_sp, track_idx_t track, String &placement, const Fraction &tick, MusicXmlSpannerMap &spanners) {
+static void handle_spanner_start(SLine *new_sp, track_idx_t track, loia::String &placement, const Fraction &tick,
+                                 MusicXmlSpannerMap &spanners) {
     new_sp->set_track(track);
     set_s_line_placement(new_sp, placement);
     spanners[new_sp] = loia::Pair<int, int>{tick.ticks(), -1};
@@ -1905,7 +1906,7 @@ static void handle_spanner_start(SLine *new_sp, track_idx_t track, String &place
 //---------------------------------------------------------
 
 static void handle_spanner_stop(SLine *cur_sp, track_idx_t track2, const Fraction &tick, MusicXmlSpannerMap &spanners) {
-    //LOGD("handleSpannerStop(sp %p, track2 %d, tick %s (%d))", cur_sp, track2, muPrintable(tick.print()), tick.ticks());
+    //LOGD("handleSpannerStop(sp %p, track2 %d, tick %s (%d))", cur_sp, track2, tick.print().c_str(), tick.ticks());
     if (!cur_sp) {
         return;
     }
@@ -1931,7 +1932,7 @@ MusicXmlParserPass2::MusicXmlParserPass2(Score *score, MusicXmlParserPass1 &pass
 //   addError
 //---------------------------------------------------------
 
-void MusicXmlParserPass2::add_error(const String &error) {
+void MusicXmlParserPass2::add_error(const loia::String &error) {
     if (!error.empty()) {
         logger_->log_error(error, &e_);
         errors_ += error_string_with_location(e_.byte_offset(), error) + '\n';
@@ -1972,7 +1973,7 @@ static Rest *add_rest(Score *, Measure *m, const Fraction &tick, const track_idx
     // <?DoletSibelius Two NoteRests in same voice at same position may be an error?>
     // Same issue may result from trying to import incomplete tuplets
     if (s->element(track)) {
-        LOGD("cannot add rest at tick %s (%d) track %zu: element already present", muPrintable(tick.to_string()), tick.ticks(),
+        LOGD("cannot add rest at tick %s (%d) track %zu: element already present", tick.to_string().c_str(), tick.ticks(),
              track); // TODO
         return nullptr;
     }
@@ -1995,10 +1996,10 @@ static void reset_tuplets(Tuplets &tuplets) {
         if (tuplet) {
             const Fraction actual_duration = tuplet->elements_duration() / tuplet->ratio();
             const Fraction missing_duration = MusicXmlTupletState::missing_tuplet_duration(actual_duration);
-            LOGD("tuplet %p not stopped at end of measure, tick %s duration %s missing %s", tuplet, muPrintable(tuplet->tick().to_string()),
-                 muPrintable(actual_duration.to_string()), muPrintable(missing_duration.to_string()));
+            LOGD("tuplet %p not stopped at end of measure, tick %s duration %s missing %s", tuplet, tuplet->tick().to_string().c_str(),
+                 actual_duration.to_string().c_str(), missing_duration.to_string().c_str());
             if (actual_duration > Fraction(0, 1) && missing_duration > Fraction(0, 1)) {
-                LOGD("add missing %s to previous tuplet", muPrintable(missing_duration.to_string()));
+                LOGD("add missing %s to previous tuplet", missing_duration.to_string().c_str());
                 const DurationElement *first_element = tuplet->elements()[0];
                 // appended the rest to the current end of the tuplet (firstElement->tick() + actualDuration)
                 Rest *const extra_rest =
@@ -2025,7 +2026,7 @@ static void reset_tuplets(Tuplets &tuplets) {
  TODO: preferably use automatically initialized variables
  */
 
-void MusicXmlParserPass2::init_part_state(const String &part_id) {
+void MusicXmlParserPass2::init_part_state(const loia::String &part_id) {
     time_sig_dura_ = Fraction(0, 0); // invalid
     ties_.clear();
     unstarted_tie_notes_.clear();
@@ -2063,10 +2064,10 @@ void MusicXmlParserPass2::init_part_state(const String &part_id) {
 //   findIncompleteSpannersInStack
 //---------------------------------------------------------
 
-static void find_incomplete_spanners_in_stack(const String &spanner_type, SpannerStack &stack, SpannerSet &res) {
+static void find_incomplete_spanners_in_stack(const loia::String &spanner_type, SpannerStack &stack, SpannerSet &res) {
     for (MusicXmlExtendedSpannerDesc &desc : stack) {
         if (desc.sp) {
-            LOGD("%s not terminated at end of part", muPrintable(spanner_type));
+            LOGD("%s not terminated at end of part", spanner_type.c_str());
             res.insert(desc.sp);
             desc = {};
         }
@@ -2139,9 +2140,10 @@ static void cleanup_unterminated_tie(Tie *tie, const Score *score, bool fix_for_
  specifying print-object="no". This finds those.
  */
 
-static bool is_likely_incorrect_part_name(const String &part_name) {
+static bool is_likely_incorrect_part_name(const loia::String &part_name) {
     const auto text = part_name.view();
-    return text.size() > 1 && text.front() == 'P' && std::ranges::all_of(text.substr(1), textscan::is_digit);
+    return text.size() > 1 && text.front() == 'P' &&
+           std::ranges::all_of(text.substr(1), [](char c) { return muse::text_ops::is_unicode_digit(static_cast<unsigned char>(c)); });
 }
 
 //---------------------------------------------------------
@@ -2190,7 +2192,7 @@ int MusicXmlParserPass2::get_and_dec_multi_measure_rest_count() {
  */
 
 void MusicXmlParserDirection::skip_log_curr_elem() {
-    //_logger->logDebugInfo(String("skipping '%1'").arg(_e.name().toString()), &_e);
+    //logger_->log_debug_info(muse::text_ops::arg("skipping '%1'", e_.name()), &e_);
     e_.skip_current_element();
 }
 
@@ -2203,7 +2205,7 @@ void MusicXmlParserDirection::skip_log_curr_elem() {
  */
 
 void MusicXmlParserPass2::skip_log_curr_elem() {
-    //_logger->logDebugInfo(String("skipping '%1'").arg(_e.name().toString()), &_e);
+    //logger_->log_debug_info(muse::text_ops::arg("skipping '%1'", e_.name()), &e_);
     e_.skip_current_element();
 }
 
@@ -2261,7 +2263,7 @@ Err MusicXmlParserPass2::parse() {
  */
 
 static std::unique_ptr<BarLine> create_barline(const Score *score, const track_idx_t track, const BarLineType type, const bool visible,
-                                               const String &bar_style, const bool span_staff) {
+                                               const loia::String &bar_style, const bool span_staff) {
     std::unique_ptr<BarLine> barline(Factory::create_bar_line(score->dummy()));
     barline->set_track(track);
     barline->set_bar_line_type(type);
@@ -2340,12 +2342,13 @@ void MusicXmlParserPass2::score_partwise() {
         if (!seg) {
             continue;
         }
-        const String sys_el_text = sys_el->is_text_base() ? to_text_base(sys_el)->plain_text() : to_text_line_base(sys_el)->begin_text();
+        const loia::String sys_el_text =
+            sys_el->is_text_base() ? to_text_base(sys_el)->plain_text() : to_text_line_base(sys_el)->begin_text();
         loia::Vec<EngravingItem *> annotations = seg->annotations();
         for (EngravingItem *existing_el : annotations) {
             const bool both_text = (existing_el->is_text_base() || existing_el->is_text_line_base()) && el_is_text;
             if (existing_el && existing_el != sys_el && both_text) {
-                const String existing_text =
+                const loia::String existing_text =
                     existing_el->is_text_base() ? to_text_base(existing_el)->plain_text() : to_text_line_base(existing_el)->begin_text();
                 const bool text_matches = existing_text == sys_el_text;
                 const bool placement_matches = existing_el->placement() == sys_el->placement();
@@ -2404,23 +2407,25 @@ static void create_time_tick(const Score *score, const Fraction &tick, const sta
     }
 }
 
-static String replace_part_name_accidentals(const String &part_name) {
+static loia::String replace_part_name_accidentals(const loia::String &part_name) {
     auto match = find_transposition(part_name, 0, true);
     if (!match) {
         return part_name;
     }
 
-    String replacement = part_name.mid(match->start, match->end - match->start);
-    replacement.replace("b", "♭").replace("¯", "♭").replace("#", "♯");
-    String result;
+    loia::String replacement(muse::text_ops::mid(part_name, match->start, match->end - match->start));
+    muse::text_ops::replace_in_place(replacement, "b", "♭");
+    muse::text_ops::replace_in_place(replacement, "¯", "♭");
+    muse::text_ops::replace_in_place(replacement, "#", "♯");
+    loia::String result;
     size_t copied = 0;
     do {
-        result += part_name.mid(copied, match->start - copied);
+        result += muse::text_ops::mid(part_name, copied, match->start - copied);
         result += replacement;
         copied = match->end;
         match = find_transposition(part_name, copied, true);
     } while (match);
-    result += part_name.mid(copied);
+    result += muse::text_ops::mid(part_name, copied);
     return result;
 }
 
@@ -2433,10 +2438,10 @@ static String replace_part_name_accidentals(const String &part_name) {
  */
 
 void MusicXmlParserPass2::part() {
-    const String id = e_.attribute("id");
+    const loia::String id = e_.attribute("id");
 
     if (!pass1_.has_part(id)) {
-        logger_->log_error(String("MusicXmlParserPass2::part cannot find part '%1'").arg(id), &e_);
+        logger_->log_error(muse::text_ops::arg("MusicXmlParserPass2::part cannot find part '%1'", id), &e_);
         skip_log_curr_elem();
         return;
     }
@@ -2449,7 +2454,7 @@ void MusicXmlParserPass2::part() {
     // set the part name
     Part *part = pass1_.get_part(id);
     const MusicXmlPart &mxml_part = pass1_.get_music_xml_part(id);
-    String part_name = mxml_part.get_name();
+    loia::String part_name = mxml_part.get_name();
     set_part_instruments(logger_, &e_, part, id, score_, pass1_.get_instr_list(id), pass1_.get_intervals(id), instruments, part_name);
     part_name = replace_part_name_accidentals(part_name);
     const bool inconsistent_visibility = mxml_part.get_print_name() != mxml_part.get_print_abbr();
@@ -2475,9 +2480,9 @@ void MusicXmlParserPass2::part() {
 #ifdef DEBUG_VOICE_MAPPER
     VoiceList voicelist = _pass1.get_voice_list(id);
     // debug: print voice mapper contents
-    LOGD("voiceMapperStats: part '%s'", muPrintable(id));
+    LOGD("voiceMapperStats: part '%s'", id.c_str());
     for (auto i = voicelist.cbegin(); i != voicelist.cend(); ++i) {
-        LOGD("voiceMapperStats: voice %s staff data %s", muPrintable(i.key()), muPrintable(i.value().to_string()));
+        LOGD("voiceMapperStats: voice %s staff data %s", i.key().c_str(), i.value().to_string().c_str());
     }
 #endif
 
@@ -2490,7 +2495,7 @@ void MusicXmlParserPass2::part() {
             if (t.is_valid()) {
                 measure(id, t);
             } else {
-                logger_->log_error(String("no valid start time for measure %1").arg(nr + 1), &e_);
+                logger_->log_error(muse::text_ops::arg("no valid start time for measure %1", nr + 1), &e_);
                 e_.skip_current_element();
             }
             ++nr;
@@ -2531,7 +2536,7 @@ void MusicXmlParserPass2::part() {
         Fraction tick1 = Fraction::from_ticks(i->second.first);
         Fraction tick2 = Fraction::from_ticks(i->second.second);
         //LOGD("spanner %p tp %d isHairpin %d tick1 %s tick2 %s track1 %d track2 %d start %p end %p",
-        //       sp, sp->type(), sp->isHairpin(), muPrintable(tick1.toString()), muPrintable(tick2.toString()),
+        //       sp, sp->type(), sp->isHairpin(), tick1.to_string().c_str(), tick2.to_string().c_str(),
         //       sp->track(), sp->track2(), sp->startElement(), sp->endElement());
         if (incomplete_spanners.find(sp) == incomplete_spanners.end()) {
             // complete spanner found
@@ -2681,7 +2686,7 @@ static void remove_beam(Beam *&beam) {
 //---------------------------------------------------------
 
 static void handle_beam_and_stem_dir(ChordRest *cr, const BeamMode bm, const DirectionV sd, Beam *&beam, bool has_beaming_info,
-                                     Color beam_color, const String fan) {
+                                     Color beam_color, const loia::String fan) {
     if (!cr) {
         return;
     }
@@ -2905,7 +2910,7 @@ static bool can_add_tempo_text(const Score *const score, const int tick) {
  Parse the /score-partwise/part/measure node.
  */
 
-void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
+void MusicXmlParserPass2::measure(const loia::String &part_id, const Fraction time) {
     // "measure numbers" don't have to be actual numbers in MusicXML
     bool is_numeric_measure_number = false;
     int parsed_measure_number = 0;
@@ -2927,7 +2932,7 @@ void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
 
     Measure *measure = find_measure(score_, time);
     if (!measure) {
-        logger_->log_error(String("measure at tick %1 not found!").arg(time.ticks()), &e_);
+        logger_->log_error(muse::text_ops::arg("measure at tick %1 not found!", time.ticks()), &e_);
         skip_log_curr_elem();
         return;
     }
@@ -2972,7 +2977,7 @@ void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
     GraceChordList gcl;                         // grace chords collected sofar
     size_t gac = 0;                             // grace after count in the grace chord list
     Beams beams;                                // Current beam for each voice in the current part
-    String cv = "1";                            // current voice for chords, default is 1
+    loia::String cv = "1";                      // current voice for chords, default is 1
     FiguredBassList fbl;                        // List of figured bass elements under a single note
     MusicXmlTupletStates tuplet_states;         // Tuplet state for each voice in the current part
     Tuplets tuplets;                            // Current tuplet for each voice in the current part
@@ -2982,7 +2987,7 @@ void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
     DelayedArpMap delayed_arps;
     HarmonyMap delayed_harmony;
     bool measure_has_coda = false;
-    String tempo_string; // helper for Dorico imports
+    loia::String tempo_string; // helper for Dorico imports
 
     // collect candidates for courtesy accidentals to work out at measure end
     loia::HashMap<Note *, int> alter_map;
@@ -2993,7 +2998,7 @@ void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
         } else if (e_.name() == "direction") {
             MusicXmlParserDirection dir(e_, score_, pass1_, *this, logger_);
             if (!tempo_string.empty() && pass1_.exporter_software() == MusicXmlExporterSoftware::DORICO) {
-                dir.set_bpm(tempo_string.to_double());
+                dir.set_bpm(muse::text_ops::to_double(tempo_string));
                 tempo_string.clear();
             }
             dir.direction(part_id, measure, time + m_time, spanners_, delayed_directions, inferred_fingerings, delayed_harmony,
@@ -3013,10 +3018,10 @@ void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
                 Fraction tick = time + m_time;
 
                 if (can_add_tempo_text(score_, tick.ticks())) {
-                    double tpo = tempo_string.to_double() / 60;
+                    double tpo = muse::text_ops::to_double(tempo_string) / 60;
                     TempoText *t = Factory::create_tempo_text(score_->dummy());
-                    t->set_xml_text(
-                        String("%1 = %2").arg(TempoText::duration2tempo_text_string(TDuration(DurationType::V_QUARTER)), tempo_string));
+                    t->set_xml_text(muse::text_ops::arg(
+                        "%1 = %2", TempoText::duration2tempo_text_string(TDuration(DurationType::V_QUARTER)), tempo_string));
                     t->set_visible(false);
                     t->set_tempo(tpo);
                     t->set_follow_text(true);
@@ -3115,10 +3120,10 @@ void MusicXmlParserPass2::measure(const String &part_id, const Fraction time) {
 
         /*
          LOGD("mTime %s (%s) mDura %s (%s)",
-         muPrintable(mTime.print()),
-         muPrintable(mTime.reduced().print()),
-         muPrintable(mDura.print()),
-         muPrintable(mDura.reduced().print()));
+         mTime.print().c_str(),
+         mTime.reduced().print().c_str(),
+         mDura.print().c_str(),
+         mDura.reduced().print().c_str());
          */
         m_dura.reduce();
         m_time.reduce();
@@ -3283,7 +3288,7 @@ void MusicXmlParserPass2::measure_layout(Measure *measure) {
  * -> check if it is necessary to insert them in order
  */
 
-void MusicXmlParserPass2::attributes(const String &part_id, Measure *measure, const Fraction &tick) {
+void MusicXmlParserPass2::attributes(const loia::String &part_id, Measure *measure, const Fraction &tick) {
     while (e_.read_next_start_element()) {
         if (e_.name() == "clef") {
             clef(part_id, measure, tick);
@@ -3326,19 +3331,19 @@ static void set_staff_lines(Score *score, staff_idx_t staff_idx, int stafflines)
  Parse the /score-partwise/part/measure/attributes/staff-details node.
  */
 
-void MusicXmlParserPass2::staff_details(const String &part_id, Measure *measure) {
+void MusicXmlParserPass2::staff_details(const loia::String &part_id, Measure *measure) {
     //logDebugTrace("MusicXmlParserPass2::staffDetails");
 
     Part *part = pass1_.get_part(part_id);
     IF_ASSERT_FAILED(part) { return; }
     size_t staves = part->nstaves();
 
-    String str_number = e_.attribute("number");
+    loia::String str_number = e_.attribute("number");
     int n = 0; // default
     if (!str_number.empty()) {
-        n = pass1_.get_music_xml_part(part_id).staff_number_to_index(str_number.to_int());
+        n = pass1_.get_music_xml_part(part_id).staff_number_to_index(muse::text_ops::to_int(str_number));
         if (n < 0 || n >= int(staves)) {
-            logger_->log_error(String("invalid staff-details number %1 (may be hidden)").arg(str_number), &e_);
+            logger_->log_error(muse::text_ops::arg("invalid staff-details number %1 (may be hidden)", str_number), &e_);
             n = 0;
         }
     }
@@ -3370,7 +3375,7 @@ void MusicXmlParserPass2::staff_details(const String &part_id, Measure *measure)
             measure->set_staff_visible(staff_idx, true);
         }
     } else {
-        logger_->log_error(String("print-object should be \"yes\" or \"no\""));
+        logger_->log_error(loia::String("print-object should be \"yes\" or \"no\""));
     }
 
     int staff_lines = 0;
@@ -3382,7 +3387,7 @@ void MusicXmlParserPass2::staff_details(const String &part_id, Measure *measure)
             if (0 < staff_lines) {
                 string_data.string_list() = loia::Vec<InstrString>(staff_lines);
             } else {
-                logger_->log_error(String("illegal staff-lines %1").arg(staff_lines), &e_);
+                logger_->log_error(muse::text_ops::arg("illegal staff-lines %1", staff_lines), &e_);
             }
         } else if (e_.name() == "line-detail") {
             const Color color = Color::from_string(e_.attribute("color"));
@@ -3448,16 +3453,16 @@ void MusicXmlParserPass2::staff_tuning(StringData *t) {
     int octave = 0;
     while (e_.read_next_start_element()) {
         if (e_.name() == "tuning-alter") {
-            alter = e_.read_text().trimmed().to_int();
+            alter = muse::text_ops::to_int(muse::text_ops::trim_unicode(e_.read_text()));
         } else if (e_.name() == "tuning-octave") {
             octave = e_.read_int();
         } else if (e_.name() == "tuning-step") {
-            String str_step = e_.read_text();
-            int pos = static_cast<int>(String("CDEFGAB").index_of(str_step));
-            if (str_step.size() == 1 && pos >= 0 && pos < 7) {
-                step = pos;
+            loia::String str_step = e_.read_text();
+            const auto pos = loia::StrView("CDEFGAB").find(str_step);
+            if (str_step.size() == 1 && pos && *pos < 7) {
+                step = static_cast<int>(*pos);
             } else {
-                logger_->log_error(String("invalid step '%1'").arg(str_step), &e_);
+                logger_->log_error(muse::text_ops::arg("invalid step '%1'", str_step), &e_);
             }
         } else {
             skip_log_curr_elem();
@@ -3469,7 +3474,7 @@ void MusicXmlParserPass2::staff_tuning(StringData *t) {
         if (pitch >= 0) {
             t->string_list()[line - 1].pitch = pitch;
         } else {
-            logger_->log_error(String("invalid string %1 tuning step/alter/oct %2/%3/%4").arg(line).arg(step).arg(alter).arg(octave), &e_);
+            logger_->log_error(muse::text_ops::arg("invalid string %1 tuning step/alter/oct %2/%3/%4", line, step, alter, octave), &e_);
         }
     }
 }
@@ -3495,7 +3500,7 @@ void MusicXmlParserPass2::measure_style(Measure *measure) {
     if (!staff_number_string.empty()) {
         int staff_number = muse::text_ops::parse_int<int>(staff_number_string).value_or(0);
         if (staff_number < 1 || staff_number > static_cast<int>(nstaves_)) {
-            logger_->log_error(String("measure-style staff number can only be int from 1 to _nstaves."));
+            logger_->log_error(loia::String("measure-style staff number can only be int from 1 to _nstaves."));
         }
         --staff_number; // convert to 0-based
         end_staff = start_staff = staff_number;
@@ -3509,10 +3514,10 @@ void MusicXmlParserPass2::measure_style(Measure *measure) {
                 score_->style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
                 measure->set_break_multi_measure_rest(true);
             } else {
-                logger_->log_error(String("multiple-rest %1 not supported").arg(multiple_rest), &e_);
+                logger_->log_error(muse::text_ops::arg("multiple-rest %1 not supported", multiple_rest), &e_);
             }
         } else if (e_.name() == "measure-repeat") {
-            String start_stop = e_.attribute("type");
+            loia::String start_stop = e_.attribute("type");
             // note: possible "slashes" attribute is either redundant with numMeasures or not supported by MuseScore, so ignored either way
             if (start_stop == "start") {
                 int num_measures = e_.read_int();
@@ -3529,8 +3534,8 @@ void MusicXmlParserPass2::measure_style(Measure *measure) {
                 e_.skip_current_element(); // since not reading any text inside stop tag, we are done with this element
             }
         } else if (e_.name() == "slash") {
-            String type = e_.attribute("type");
-            String stems = e_.attribute("use-stems");
+            loia::String type = e_.attribute("type");
+            loia::String stems = e_.attribute("use-stems");
             measure_style_slash_ = type == "start" ? (stems == "yes" ? MusicXmlSlash::RHYTHM : MusicXmlSlash::SLASH) : MusicXmlSlash::NONE;
             e_.skip_current_element();
         } else {
@@ -3548,12 +3553,12 @@ void MusicXmlParserPass2::measure_style(Measure *measure) {
 
 static void prevent_negative_tick(const Fraction &tick, Fraction &offset, MusicXmlLogger *logger) {
     if (tick + offset < Fraction(0, 1)) {
-        logger->log_error(String("illegal offset %1 at tick %2").arg(offset.ticks()).arg(tick.ticks()));
+        logger->log_error(muse::text_ops::arg("illegal offset %1 at tick %2", offset.ticks(), tick.ticks()));
         offset = -tick;
     }
 }
 
-String MusicXmlParserDirection::placement() const {
+loia::String MusicXmlParserDirection::placement() const {
     if (placement_.empty() && has_total_y()) {
         return total_y() < 0 ? "above" : "below";
     } else {
@@ -3561,8 +3566,8 @@ String MusicXmlParserDirection::placement() const {
     }
 }
 
-static GradualTempoChangeType get_tempo_change_type_from_string(String txt) {
-    txt = txt.to_lower();
+static GradualTempoChangeType get_tempo_change_type_from_string(loia::String txt) {
+    txt = muse::text_ops::to_lower(txt);
     if (txt.contains("accel")) {
         return GradualTempoChangeType::ACCELERANDO;
     } else if (txt.contains("allarg")) {
@@ -3613,10 +3618,10 @@ static void terminate_inferred_line(const loia::Vec<LineT *> &lines, const Fract
  Parse the /score-partwise/part/measure/direction node.
  */
 
-void MusicXmlParserDirection::direction(const String &part_id, Measure *measure, const Fraction &tick, MusicXmlSpannerMap &spanners,
+void MusicXmlParserDirection::direction(const loia::String &part_id, Measure *measure, const Fraction &tick, MusicXmlSpannerMap &spanners,
                                         DelayedDirectionsList &delayed_directions, InferredFingeringsList &inferred_fingerings,
                                         HarmonyMap &harmony_map, bool &measure_has_coda, SegnoStack &segnos) {
-    //LOGD("direction tick %s", muPrintable(tick.print()));
+    //LOGD("direction tick %s", tick.print().c_str());
 
     placement_ = e_.attribute("placement");
     track_ = pass1_.track_for_part(part_id);
@@ -3649,8 +3654,8 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
         } else if (e_.name() == "sound") {
             sound();
         } else if (e_.name() == "staff") {
-            String str_staff = e_.read_text();
-            int staff = pass1_.get_music_xml_part(part_id).staff_number_to_index(str_staff.to_int());
+            loia::String str_staff = e_.read_text();
+            int staff = pass1_.get_music_xml_part(part_id).staff_number_to_index(muse::text_ops::to_int(str_staff));
             if (staff >= 0) {
                 track_ += staff * ::mu::engraving::voices;
             }
@@ -3673,7 +3678,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
     }
 
     //LOGD("words '%s' rehearsal '%s' metro '%s' tpo %g",
-    //       muPrintable(_wordsText), muPrintable(_rehearsalText), muPrintable(_metroText), _tpoSound);
+    //       words_text_.c_str(), rehearsal_text_.c_str(), metro_text_.c_str(), tpo_sound_);
 
     // create text if any text was found
     if (is_lyric_bracket()) {
@@ -3682,16 +3687,17 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
         Text *inferred_text = add_text_to_header(TextStyleType::COMPOSER);
         if (inferred_text) {
             pass1_.set_has_inferred_header_text(true);
-            hide_redundant_header_text(inferred_text, loia::Vec<String>::of(String("lyricist"), String("composer"), String("poet")));
+            hide_redundant_header_text(
+                inferred_text, loia::Vec<loia::String>::of(loia::String("lyricist"), loia::String("composer"), loia::String("poet")));
         }
     } else if (is_likely_subtitle(tick)) {
         Text *inferred_text = add_text_to_header(TextStyleType::SUBTITLE);
         if (inferred_text) {
             pass1_.set_has_inferred_header_text(true);
-            if (score_->meta_tag("source").is_empty()) {
+            if (score_->meta_tag("source").empty()) {
                 score_->set_meta_tag("source", inferred_text->plain_text());
             }
-            hide_redundant_header_text(inferred_text, loia::Vec<String>::of(String("source")));
+            hide_redundant_header_text(inferred_text, loia::Vec<loia::String>::of(loia::String("source")));
         }
     } else if (is_likely_legally_downloaded(tick)) {
         // Ignore (TBD: print to footer?)
@@ -3711,7 +3717,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
         pass2_.add_elem_offset(tt, track_, placement(), measure, tick + offset_);
         tempo_text_added = true;
     } else if (is_likely_tempo_line(track_)) {
-        String simplified_text = MScoreTextToMusicXml::to_plain_text(words_text_);
+        loia::String simplified_text = MScoreTextToMusicXml::to_plain_text(words_text_);
         words_text_.clear();
 
         GradualTempoChangeType gtc = get_tempo_change_type_from_string(simplified_text);
@@ -3746,8 +3752,8 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
             if (can_add_tempo_text(score_, tick.ticks())) {
                 tpo_sound_ /= 60;
                 t = Factory::create_tempo_text(score_->dummy());
-                const String raw_words_text = strip_formatting_tags(words_text_);
-                String sep = !metro_text_.empty() && !raw_words_text.empty() && raw_words_text.back() != ' ' ? " " : String();
+                const loia::String raw_words_text = strip_formatting_tags(words_text_);
+                loia::String sep = !metro_text_.empty() && !raw_words_text.empty() && raw_words_text.back() != ' ' ? " " : loia::String();
                 t->set_xml_text(words_text_ + sep + metro_text_);
                 ((TempoText *) t)->set_tempo(tpo_sound_);
                 if (t->plain_text().contains('=')) {
@@ -3820,7 +3826,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
                 swing_.second = 0;
             }
 
-            String words_placement = placement_;
+            loia::String words_placement = placement_;
             // Case-based defaults
             if (words_placement.empty()) {
                 if (is_vocal_staff) {
@@ -3830,10 +3836,10 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
                 }
             }
 
-            String fingering_str = strip_formatting_tags(words_text_);
-            fingering_str.remove(Char(U'\u00A0'));
+            loia::String fingering_str = strip_formatting_tags(words_text_);
+            muse::text_ops::remove_first_char(fingering_str, U'\u00A0');
             if (is_likely_fingering(fingering_str)) {
-                logger_->log_debug_info(String("Inferring fingering: %1").arg(fingering_str));
+                logger_->log_debug_info(muse::text_ops::arg("Inferring fingering: %1", fingering_str));
                 t->set_xml_text(fingering_str);
                 MusicXmlInferredFingering *inferred_fingering = new MusicXmlInferredFingering(
                     total_y(), t, fingering_str, track_, placement(), measure, tick + offset_, configuration()->need_use_default_font());
@@ -3858,7 +3864,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
             double tpo = tpo_sound_ / 60;
             TempoText *t = Factory::create_tempo_text(score_->dummy());
             t->set_xml_text(
-                String("%1 = %2").arg(TempoText::duration2tempo_text_string(TDuration(DurationType::V_QUARTER))).arg(tpo_sound_));
+                muse::text_ops::arg("%1 = %2", TempoText::duration2tempo_text_string(TDuration(DurationType::V_QUARTER)), tpo_sound_));
             t->set_visible(false);
             t->set_tempo(tpo);
             t->set_follow_text(true);
@@ -3897,7 +3903,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
             dynamic->set_velocity(music_xml_dynamic_velocity(dyna_velocity_, 0, 0));
         }
 
-        String dynamics_placement = it->placement;
+        loia::String dynamics_placement = it->placement;
         // Case-based defaults
         if (dynamics_placement.empty()) {
             dynamics_placement = is_vocal_staff ? "above" : "below";
@@ -3966,7 +3972,7 @@ void MusicXmlParserDirection::direction(const String &part_id, Measure *measure,
             logger_->log_error("spanner already started", &e_);
             delete desc.sp;
         } else {
-            String spanner_placement = placement();
+            loia::String spanner_placement = placement();
             // Case-based defaults
             if (spanner_placement.empty()) {
                 if (desc.sp->is_hairpin()) {
@@ -4042,7 +4048,7 @@ bool MusicXmlParserDirection::is_likely_legally_downloaded(const Fraction &tick)
     const auto text = words_text_.view();
     for (auto pos = text.find(prefix); pos; pos = text.find(prefix, *pos + prefix.size())) {
         const auto tail = text.substr(*pos + prefix.size());
-        const size_t space = textscan::consume_musicxml_space(tail);
+        const size_t space = muse::text_ops::consume_musicxml_space(tail);
         if (space && tail.substr(space).starts_with("Do not photocopy.")) {
             return true;
         }
@@ -4056,14 +4062,14 @@ bool MusicXmlParserDirection::is_likely_tempo_text(const track_idx_t track) cons
         return false;
     }
 
-    const String plain_text = MScoreTextToMusicXml::to_plain_text(words_text_);
-    static const loia::Array<String, 29> tempo_strs = {
+    const loia::String plain_text = MScoreTextToMusicXml::to_plain_text(words_text_);
+    static const loia::Array<loia::String, 29> tempo_strs = {
         {"adag",  "alleg",  "andant", "a tempo",  "ballad", "brisk",        "determination", "dolce",      "expressive", "fast",
          "free",  "gently", "grave",  "larg",     "lento",  "stesso tempo", "lively",        "maestoso",   "moderat",    "mosso",
          "prest", "rubato", "slow",   "straight", "tango",  "tempo i",      "tenderly",      "triumphant", "vivace"}};
 
-    for (const String &str : tempo_strs) {
-        if (plain_text.contains(str, CaseSensitivity::CASE_INSENSITIVE)) {
+    for (const loia::String &str : tempo_strs) {
+        if (muse::text_ops::contains_ignore_case(plain_text, str)) {
             return true;
         }
     }
@@ -4075,14 +4081,14 @@ void MusicXmlParserDirection::handle_fraction() {
         return;
     }
 
-    String raw_words_text = strip_formatting_tags(words_text_);
-    static const loia::Array<String, 18> fracs{
+    loia::String raw_words_text = strip_formatting_tags(words_text_);
+    static const loia::Array<loia::String, 18> fracs{
         {"1/4", "1/2", "3/4", "1/7", "1/9", "1/10", "1/3", "2/3", "1/5", "2/5", "3/5", "4/5", "1/6", "5/6", "1/8", "3/8", "5/8", "7/8"}};
 
     for (size_t n = 0; n < fracs.size(); n++) {
         if (raw_words_text.contains(fracs[n])) {
             size_t p = n <= 2 ? 0x00BC + n : 0x2150 + n - 3;
-            raw_words_text.replace(fracs[n], String::from_ucs4(static_cast<char32_t>(p)));
+            muse::text_ops::replace_in_place(raw_words_text, fracs[n], muse::text_ops::from_ucs4(static_cast<char32_t>(p)));
             words_text_ = raw_words_text;
             return;
         }
@@ -4095,23 +4101,24 @@ bool MusicXmlParserDirection::is_likely_tempo_line(const track_idx_t track) cons
         return false;
     }
 
-    const String plain_text = MScoreTextToMusicXml::to_plain_text(words_text_);
+    const loia::String plain_text = MScoreTextToMusicXml::to_plain_text(words_text_);
     constexpr loia::StrView keywords[] = {"accel", "faster", "mosso", "rit", "rubato", "slower", "stretto"};
     const auto text = plain_text.view();
     bool word_start = true;
-    for (const auto step : plain_text.codepoints()) {
-        if (word_start && std::ranges::any_of(
-                              keywords, [&](auto keyword) { return textscan::starts_with_ignore_case(text.substr(step.pos), keyword); })) {
+    for (const auto step : loia::utf8::codepoints(plain_text.view())) {
+        if (word_start && std::ranges::any_of(keywords, [&](auto keyword) {
+                return muse::text_ops::starts_with_ignore_case(text.substr(step.pos), keyword);
+            })) {
             return true;
         }
-        word_start = textscan::is_musicxml_space(step.cp);
+        word_start = muse::text_ops::is_musicxml_space(step.cp);
     }
     return false;
 }
 
 Text *MusicXmlParserDirection::add_text_to_header(const TextStyleType text_style_type) {
     Text *t = Factory::create_text(score_->dummy(), text_style_type);
-    t->set_xml_text(words_text_.trimmed());
+    t->set_xml_text(loia::String(muse::text_ops::trim_unicode(words_text_)));
     t->renderer()->layout_text1(t);
     MeasureBase *const first_measure = score_->measures()->first();
     VBox *vbox = first_measure->is_v_box() ? to_v_box(first_measure) :
@@ -4130,7 +4137,7 @@ Text *MusicXmlParserDirection::add_text_to_header(const TextStyleType text_style
 //    the contents of the eligible metaTags
 //---------------------------------------------------------
 
-void MusicXmlParserDirection::hide_redundant_header_text(const Text *inferred_text, const loia::Vec<String> &meta_tags) {
+void MusicXmlParserDirection::hide_redundant_header_text(const Text *inferred_text, const loia::Vec<loia::String> &meta_tags) {
     if (!inferred_text->parent()->is_v_box()) {
         return;
     }
@@ -4141,7 +4148,7 @@ void MusicXmlParserDirection::hide_redundant_header_text(const Text *inferred_te
         }
 
         Text *t = to_text(e);
-        for (const String &meta_tag : meta_tags) {
+        for (const loia::String &meta_tag : meta_tags) {
             if (t->plain_text() == score_->meta_tag(meta_tag)) {
                 t->set_visible(false);
                 continue;
@@ -4165,17 +4172,17 @@ void MusicXmlParserDirection::direction_type(loia::Vec<MusicXmlSpannerDesc> &sta
         default_y_ = parsed_default_y.value_or(0.0) * -0.1;
         relative_x_ = e_.double_attribute("relative-x") / 10 * score_->style().spatium();
         visible_ = e_.ascii_attribute("print-object") != "no"; // only available for "metronome" and "other-direction"
-        const String number = e_.attribute("number");
+        const loia::String number = e_.attribute("number");
         int n = 0;
         if (!number.empty()) {
-            n = number.to_int();
+            n = muse::text_ops::to_int(number);
             if (n <= 0) {
-                logger_->log_error(String("invalid number %1").arg(number), &e_);
+                logger_->log_error(muse::text_ops::arg("invalid number %1", number), &e_);
             } else {
                 n--; // make zero-based
             }
         }
-        const String type = e_.attribute("type");
+        const loia::String type = e_.attribute("type");
         color_ = Color::from_string(e_.attribute("color"));
         justify_ = e_.attribute("justify");
         if (e_.name() == "metronome") {
@@ -4183,7 +4190,8 @@ void MusicXmlParserDirection::direction_type(loia::Vec<MusicXmlSpannerDesc> &sta
         } else if (e_.name() == "words") {
             enclosure_ = e_.attribute("enclosure");
             font_family_ = e_.attribute("font-family");
-            String next_part = xmlpass2::next_part_of_formatted_string(e_, *configuration(), *score_->engraving_fonts(), pass1_.dolet());
+            loia::String next_part =
+                xmlpass2::next_part_of_formatted_string(e_, *configuration(), *score_->engraving_fonts(), pass1_.dolet());
 
             text_to_dynamic(next_part);
             text_to_cresc_line(next_part);
@@ -4210,7 +4218,7 @@ void MusicXmlParserDirection::direction_type(loia::Vec<MusicXmlSpannerDesc> &sta
         } else if (e_.name() == "wedge") {
             wedge(type, n, starts, stops);
         } else if (e_.name() == "coda") {
-            const String smufl = e_.attribute("smufl");
+            const loia::String smufl = e_.attribute("smufl");
             if (!smufl.empty()) {
                 words_text_ += "<sym>" + smufl + "</sym>";
             } else {
@@ -4218,7 +4226,7 @@ void MusicXmlParserDirection::direction_type(loia::Vec<MusicXmlSpannerDesc> &sta
             }
             e_.skip_current_element();
         } else if (e_.name() == "segno") {
-            const String smufl = e_.attribute("smufl");
+            const loia::String smufl = e_.attribute("smufl");
             if (!smufl.empty()) {
                 words_text_ += "<sym>" + smufl + "</sym>";
             } else {
@@ -4229,7 +4237,7 @@ void MusicXmlParserDirection::direction_type(loia::Vec<MusicXmlSpannerDesc> &sta
             words_text_ += "<sym>miscEyeglasses</sym>";
             e_.skip_current_element();
         } else if (e_.name() == "symbol") {
-            const String smufl = e_.read_text();
+            const loia::String smufl = e_.read_text();
             if (!smufl.empty()) {
                 words_text_ += "<sym>" + smufl + "</sym>";
             }
@@ -4266,7 +4274,7 @@ void MusicXmlParserDirection::sound() {
     tpo_sound_ = e_.double_attribute("tempo");
     dyna_velocity_ = e_.attribute("dynamics");
 
-    const String pizz = e_.attribute("pizzicato");
+    const loia::String pizz = e_.attribute("pizzicato");
     if (pizz == "yes") {
         play_ = "pizzicato";
     } else if (pizz == "no") {
@@ -4295,7 +4303,7 @@ void MusicXmlParserDirection::sound() {
 void MusicXmlParserDirection::play() {
     while (e_.read_next_start_element()) {
         if (e_.name() == "mute") {
-            const String muted = e_.read_text();
+            const loia::String muted = e_.read_text();
             play_ = (muted == "off") ? "open" : "mute";
         } else if (e_.name() == "other-play") {
             play_ = e_.attribute("type");
@@ -4323,11 +4331,11 @@ void MusicXmlParserDirection::swing() {
             // unused
             e_.skip_current_element();
         } else if (e_.name() == "first") {
-            swing_denominator = e_.read_text().to_int();
+            swing_denominator = muse::text_ops::to_int(e_.read_text());
         } else if (e_.name() == "second") {
-            swing_numerator = e_.read_text().to_int();
+            swing_numerator = muse::text_ops::to_int(e_.read_text());
         } else if (e_.name() == "swing-type") {
-            const String swing_type = e_.read_text();
+            const loia::String swing_type = e_.read_text();
             if (swing_type == "eighth") {
                 swing_unit = Constants::division / 2;
             } else if (swing_type == "16th") {
@@ -4372,8 +4380,8 @@ void MusicXmlParserDirection::dynamics() {
  */
 
 void MusicXmlParserDirection::harp_pedal() {
-    const auto pedal_steps =
-        loia::Vec<String>::of(String("D"), String("C"), String("B"), String("E"), String("F"), String("G"), String("A"));
+    const auto pedal_steps = loia::Vec<loia::String>::of(loia::String("D"), loia::String("C"), loia::String("B"), loia::String("E"),
+                                                         loia::String("F"), loia::String("G"), loia::String("A"));
     const Color color = Color::from_string(e_.attribute("color"));
 
     HarpPedalDiagram *hpd = Factory::create_harp_pedal_diagram(score_->dummy());
@@ -4386,7 +4394,7 @@ void MusicXmlParserDirection::harp_pedal() {
                     std::distance(std::begin(pedal_steps), std::find(std::begin(pedal_steps), std::end(pedal_steps), e_.read_text()));
             } else if (e_.name() == "pedal-alter") {
                 bool ok = false;
-                const int alter = e_.read_text().trimmed().to_int(&ok);
+                const int alter = muse::text_ops::to_int(muse::text_ops::trim_unicode(e_.read_text()), &ok);
                 if (ok && alter >= -1 && alter <= 1) {
                     pedpos = static_cast<PedalPosition>(alter + 1);
                 }
@@ -4404,7 +4412,7 @@ void MusicXmlParserDirection::harp_pedal() {
 
 void MusicXmlParserDirection::other_direction() {
     // <other-direction> element is used to define any <direction> symbols not yet in the MusicXML format
-    const String smufl = e_.attribute("smufl");
+    const loia::String smufl = e_.attribute("smufl");
     const Color color = Color::from_string(e_.attribute("color"));
 
     // Read smufl symbol
@@ -4420,26 +4428,26 @@ void MusicXmlParserDirection::other_direction() {
     } else {
         // TODO: Multiple sets of maps for exporters other than Dolet 6/Sibelius
         // TODO: Add more symbols from Sibelius
-        loia::HashMap<String, String> other_direction_strings;
+        loia::HashMap<loia::String, loia::String> other_direction_strings;
         if (pass1_.dolet()) {
             other_direction_strings.emplace("To Coda", "To Coda");
             other_direction_strings.emplace("Segno", "<sym>segno</sym>");
             other_direction_strings.emplace("CODA", "CODA");
         }
         static const auto other_direction_syms = [] {
-            using Map = loia::HashMap<String, SymId>;
-            const Map::value_type entries[] = {{String("Rhythm dot"), SymId::AUGMENTATION_DOT},
-                                               {String("Whole rest"), SymId::REST_WHOLE},
-                                               {String("l.v. down"), SymId::ARTIC_LAISSEZ_VIBRER_BELOW},
-                                               {String("8vb"), SymId::OTTAVA_BASSA_VB},
-                                               {String("Treble clef"), SymId::G_CLEF},
-                                               {String("Bass clef"), SymId::F_CLEF},
-                                               {String("Caesura"), SymId::CAESURA},
-                                               {String("Thick caesura"), SymId::CAESURA_THICK}};
+            using Map = loia::HashMap<loia::String, SymId>;
+            const Map::value_type entries[] = {{loia::String("Rhythm dot"), SymId::AUGMENTATION_DOT},
+                                               {loia::String("Whole rest"), SymId::REST_WHOLE},
+                                               {loia::String("l.v. down"), SymId::ARTIC_LAISSEZ_VIBRER_BELOW},
+                                               {loia::String("8vb"), SymId::OTTAVA_BASSA_VB},
+                                               {loia::String("Treble clef"), SymId::G_CLEF},
+                                               {loia::String("Bass clef"), SymId::F_CLEF},
+                                               {loia::String("Caesura"), SymId::CAESURA},
+                                               {loia::String("Thick caesura"), SymId::CAESURA_THICK}};
             return Map::from_span(entries);
         }();
-        String t = e_.read_text();
-        String val = muse::value(other_direction_strings, t);
+        loia::String t = e_.read_text();
+        loia::String val = muse::value(other_direction_strings, t);
         if (!val.empty()) {
             words_text_ += val;
         } else {
@@ -4452,14 +4460,14 @@ void MusicXmlParserDirection::other_direction() {
     }
 }
 
-static String get_marker_id(const String &words) {
+static loia::String get_marker_id(const loia::String &words) {
     const auto text = words.view();
     const auto first = text.find('i');
     if (!first) {
         return {};
     }
     const size_t end = text.find_first_not_of('i', *first).value_or(text.size());
-    return String(text.substr(*first, std::min<size_t>(end - *first, 3)));
+    return loia::String(text.substr(*first, std::min<size_t>(end - *first, 3)));
 }
 
 static bool consume_prefix(loia::StrView &text, loia::StrView prefix) {
@@ -4473,14 +4481,14 @@ static bool consume_prefix(loia::StrView &text, loia::StrView prefix) {
 static bool is_repeat_number(loia::StrView text) { return text.size() <= 3 && !text.find_first_not_of('i'); }
 
 static loia::StrView skip_musicxml_spaces(loia::StrView text) {
-    while (const size_t space = textscan::consume_musicxml_space(text)) {
+    while (const size_t space = muse::text_ops::consume_musicxml_space(text)) {
         text.remove_prefix(space);
     }
     return text;
 }
 
 static bool is_parenthesized(loia::StrView text) {
-    return text.starts_with('(') && text.ends_with(')') && textscan::find_line_break(text) == muse::nidx;
+    return text.starts_with('(') && text.ends_with(')') && muse::text_ops::find_line_break(text) == muse::text_ops::npos;
 }
 
 static RepeatDirection parse_da_capo(loia::StrView text) {
@@ -4596,17 +4604,17 @@ RepeatDirection parse_repeat_direction(loia::StrView text, bool allow_space_befo
     return {};
 }
 
-String MusicXmlParserDirection::match_repeat(const String &plain_words) const {
-    return String(parse_repeat_direction(plain_words.view()).type);
+loia::String MusicXmlParserDirection::match_repeat(const loia::String &plain_words) const {
+    return loia::String(parse_repeat_direction(plain_words.view()).type);
 }
 
-static void add_symbols_to_coda(String &words_string, const String &coda_id) {
+static void add_symbols_to_coda(loia::String &words_string, const loia::String &coda_id) {
     // Append correct number of symbols to coda text
     if (!words_string.contains("<sym>coda</sym>")) {
-        String end = "\n";
+        loia::String end = "\n";
         if (coda_id.size() > 0) {
             end.append(coda_id);
-            end.replace("i", "<sym>coda</sym>");
+            muse::text_ops::replace_in_place(end, "i", "<sym>coda</sym>");
         } else {
             end.append("<sym>coda</sym>");
         }
@@ -4618,14 +4626,14 @@ static void add_symbols_to_coda(String &words_string, const String &coda_id) {
 //   isLikelyFingering
 //---------------------------------------------------------
 
-bool matches_fingering(const String &fingering) {
+bool matches_fingering(const loia::String &fingering) {
     auto text = skip_musicxml_spaces(fingering.view());
     constexpr loia::StrView symbols = "012345pimac";
     const auto consume_dash = [](loia::StrView &line) { return consume_prefix(line, "-") || consume_prefix(line, "–"); };
     const auto line_length = [&](loia::StrView line) -> size_t {
         const size_t size = line.size();
         consume_dash(line);
-        line.remove_prefix(textscan::consume_musicxml_space(line));
+        line.remove_prefix(muse::text_ops::consume_musicxml_space(line));
         if (line.empty() || !symbols.contains(line.front())) {
             return 0;
         }
@@ -4648,7 +4656,7 @@ bool matches_fingering(const String &fingering) {
     return skip_musicxml_spaces(text).empty();
 }
 
-bool MusicXmlParserDirection::is_likely_fingering(const String &fingering_str) const {
+bool MusicXmlParserDirection::is_likely_fingering(const loia::String &fingering_str) const {
     return configuration()->infer_text_type() && rehearsal_text_.empty() && metro_text_.empty() && tpo_sound_ < 0.1 &&
            matches_fingering(fingering_str);
 }
@@ -4657,11 +4665,11 @@ bool MusicXmlParserDirection::is_likely_fingering(const String &fingering_str) c
 //   MusicXmlInferredFingering
 //---------------------------------------------------------
 
-MusicXmlInferredFingering::MusicXmlInferredFingering(double total_y, EngravingItem *element, String &text, track_idx_t track,
-                                                     String placement, Measure *measure, Fraction tick, bool need_use_default_font)
+MusicXmlInferredFingering::MusicXmlInferredFingering(double total_y, EngravingItem *element, loia::String &text, track_idx_t track,
+                                                     loia::String placement, Measure *measure, Fraction tick, bool need_use_default_font)
     : total_y_(total_y), element_(element), text_(text), track_(track), placement_(placement), measure_(measure), tick_(tick),
       need_use_default_font_(need_use_default_font) {
-    fingerings_ = text_.split(" ");
+    fingerings_ = muse::text_ops::split_strings(text_, " ");
 }
 
 //---------------------------------------------------------
@@ -4750,15 +4758,15 @@ MusicXmlDelayedDirectionElement *MusicXmlInferredFingering::to_delayed_direction
 /**
  Attempts to convert text to dynamic text. No-op if unable.
  */
-void MusicXmlParserDirection::text_to_dynamic(String &text) {
+void MusicXmlParserDirection::text_to_dynamic(loia::String &text) {
     if (!configuration()->infer_text_type()) {
         return;
     }
-    String simplified_text = MScoreTextToMusicXml::to_plain_text(text);
+    loia::String simplified_text = MScoreTextToMusicXml::to_plain_text(text);
     // Correct finale's incorrect dynamic export
     if (pass1_.exporter_software() == MusicXmlExporterSoftware::FINALE) {
         static const auto finale_dynamic_subs = [] {
-            using Map = loia::HashMap<String, String>;
+            using Map = loia::HashMap<loia::String, loia::String>;
             const Map::value_type entries[] = {{"π", "pp"}, {"P", "mp"},  {"F", "mf"}, {"ƒ", "ff"}, {"Ï", "fff"},
                                                {"S", "sf"}, {"ß", "sfz"}, {"Z", "fz"}, {"Í", "fp"}};
             return Map::from_span(entries);
@@ -4774,7 +4782,7 @@ void MusicXmlParserDirection::text_to_dynamic(String &text) {
     if (!single_char_dynamic && TConv::dynamic_valid(simplified_text.view())) {
         DynamicType dt = TConv::from_xml(simplified_text.view(), DynamicType::OTHER);
         if (dt != DynamicType::OTHER) {
-            dyna_velocity_ = String::number(round(Dynamic::dynamic_velocity(dt) / 0.9));
+            dyna_velocity_ = muse::text_ops::number(round(Dynamic::dynamic_velocity(dt) / 0.9));
             MusicXmlDynamic dynamic;
             dynamic.text = Dynamic::dynamic_text(dt);
             dynamic.placement = placement();
@@ -4787,11 +4795,11 @@ void MusicXmlParserDirection::text_to_dynamic(String &text) {
     }
 }
 
-void MusicXmlParserDirection::text_to_cresc_line(String &text) {
+void MusicXmlParserDirection::text_to_cresc_line(loia::String &text) {
     if (!configuration()->infer_text_type()) {
         return;
     }
-    String simplified_text = MScoreTextToMusicXml::to_plain_text(text);
+    loia::String simplified_text = MScoreTextToMusicXml::to_plain_text(text);
     bool cresc = simplified_text.contains("cresc");
     bool dim = simplified_text.contains("dim");
     if (!cresc && !dim) {
@@ -4817,7 +4825,7 @@ void MusicXmlParserDirection::add_inferred_hairpin(const Fraction &tick, const b
     inferred_hairpin_start_->set_track(track_);
     inferred_hairpin_start_->set_tick(tick + offset_);
 
-    String spanner_placement = placement_;
+    loia::String spanner_placement = placement_;
     if (placement_.empty()) {
         spanner_placement = is_vocal_staff ? "above" : "below";
     }
@@ -4834,22 +4842,22 @@ void MusicXmlParserDirection::add_inferred_tempo_line(const Fraction &tick) {
     inferred_tempo_line_start_->set_track(track_);
     inferred_tempo_line_start_->set_tick(tick + offset_);
 
-    String spanner_placement = placement();
+    loia::String spanner_placement = placement();
 
     set_s_line_placement(inferred_tempo_line_start_, spanner_placement);
 
     pass2_.add_inferred_tempo_line(inferred_tempo_line_start_);
 }
 
-static String find_detached_repeat_number(const Measure *measure, const track_idx_t track, const Fraction tick, const String &placement,
-                                          DelayedDirectionsList &directions) {
+static loia::String find_detached_repeat_number(const Measure *measure, const track_idx_t track, const Fraction tick,
+                                                const loia::String &placement, DelayedDirectionsList &directions) {
     DelayedDirectionsList::iterator it;
 
     for (it = directions.begin(); it != directions.end(); ++it) {
         MusicXmlDelayedDirectionElement *dir = *it;
         EngravingItem *el = dir->element();
         if (dir->track() == track && dir->tick() == tick && dir->placement() == placement && el->is_text_base()) {
-            const String text = to_text_base(el)->plain_text();
+            const loia::String text = to_text_base(el)->plain_text();
             if (!text.empty() && text.size() <= 3 && !text.view().find_first_not_of("iI")) {
                 directions.erase(it);
                 delete el;
@@ -4863,7 +4871,7 @@ static String find_detached_repeat_number(const Measure *measure, const track_id
     if (s) {
         for (EngravingItem *el : s->annotations()) {
             if (el->tick() == tick && el->track() == track && el->place_above() == (placement == "above") && el->is_text_base()) {
-                const String text = to_text_base(el)->plain_text();
+                const loia::String text = to_text_base(el)->plain_text();
                 if (!text.empty() && text.size() <= 3 && !text.view().find_first_not_of("iI")) {
                     s->remove_annotation(el);
                     delete el;
@@ -4873,7 +4881,7 @@ static String find_detached_repeat_number(const Measure *measure, const track_id
         }
     }
 
-    return String();
+    return loia::String();
 }
 
 //---------------------------------------------------------
@@ -4885,9 +4893,9 @@ void MusicXmlParserDirection::handle_repeats(Measure *measure, const Fraction ti
     // Try to recognize the various repeats
     // The explicit repeat attributes of the <sound> element are always honoured;
     // only the purely text-based fallback depends on the inferTextType preference
-    String repeat;
-    const String plain_words = MScoreTextToMusicXml::to_plain_text(words_text_.to_lower());
-    const String words_repeat = match_repeat(plain_words);
+    loia::String repeat;
+    const loia::String plain_words = MScoreTextToMusicXml::to_plain_text(muse::text_ops::to_lower(words_text_));
+    const loia::String words_repeat = match_repeat(plain_words);
     if (!snd_coda_.empty()) {
         repeat = "coda";
     } else if (!snd_dacapo_.empty()) {
@@ -4917,8 +4925,8 @@ void MusicXmlParserDirection::handle_repeats(Measure *measure, const Fraction ti
     } else if (repeat == "dalSegnoAlCoda") {
         const auto parts = parse_repeat_direction(plain_words.view(), false);
         if (parts.type == "dalSegnoAlCoda") {
-            segno_id_ = String(parts.segno_number);
-            coda_id_ = String(parts.coda_number);
+            segno_id_ = loia::String(parts.segno_number);
+            coda_id_ = loia::String(parts.coda_number);
             if (segno_id_.empty()) {
                 for (const auto c : parts.segno_name) {
                     if (c == 's') {
@@ -4951,8 +4959,8 @@ void MusicXmlParserDirection::handle_repeats(Measure *measure, const Fraction ti
                         if (prev_segno->xml_text().contains("<sym>segno</sym>") && words_text_.contains("<sym>segno</sym>")) {
                             prev_segno->set_xml_text(prev_segno->xml_text() + " " + words_text_);
                             words_text_.clear();
-                            const int segno_count = prev_segno->xml_text().count("<sym>segno</sym>");
-                            const String label(loia::String::repeated('i', static_cast<loia::usize>(segno_count)));
+                            const int segno_count = muse::text_ops::count(prev_segno->xml_text(), "<sym>segno</sym>");
+                            const loia::String label = loia::String::repeated('i', static_cast<loia::usize>(segno_count));
                             prev_segno->set_label(prev_segno->label() + label);
 
                             return;
@@ -4997,7 +5005,7 @@ void MusicXmlParserDirection::handle_repeats(Measure *measure, const Fraction ti
     }
 }
 
-Marker *MusicXmlParserDirection::find_marker(const String &repeat) const {
+Marker *MusicXmlParserDirection::find_marker(const loia::String &repeat) const {
     Marker *m = nullptr;
     if (repeat == "segno") {
         m = Factory::create_marker(score_->dummy());
@@ -5005,11 +5013,11 @@ Marker *MusicXmlParserDirection::find_marker(const String &repeat) const {
         // avoid duplicated code
         // apparently this MUST be after setTextStyle
         m->set_marker_type(MarkerType::SEGNO);
-        m->set_label(m->property_default(Pid::LABEL).value<String>() + segno_id_);
+        m->set_label(m->property_default(Pid::LABEL).value<loia::String>() + segno_id_);
     } else if (repeat == "coda") {
         m = Factory::create_marker(score_->dummy());
         m->set_marker_type(MarkerType::CODA);
-        m->set_label(m->property_default(Pid::LABEL).value<String>() + coda_id_);
+        m->set_label(m->property_default(Pid::LABEL).value<loia::String>() + coda_id_);
     } else if (repeat == "fine") {
         m = Factory::create_marker(score_->dummy(), TextStyleType::REPEAT_RIGHT);
         m->set_marker_type(MarkerType::FINE);
@@ -5017,12 +5025,12 @@ Marker *MusicXmlParserDirection::find_marker(const String &repeat) const {
     } else if (repeat == "toCoda") {
         m = Factory::create_marker(score_->dummy(), TextStyleType::REPEAT_RIGHT);
         m->set_marker_type(MarkerType::TOCODA);
-        m->set_label(m->property_default(Pid::LABEL).value<String>() + coda_id_);
+        m->set_label(m->property_default(Pid::LABEL).value<loia::String>() + coda_id_);
     }
     return m;
 }
 
-Jump *MusicXmlParserDirection::find_jump(const String &repeat) const {
+Jump *MusicXmlParserDirection::find_jump(const loia::String &repeat) const {
     Jump *jp = nullptr;
     if (repeat == "daCapo") {
         jp = Factory::create_jump(score_->dummy());
@@ -5075,7 +5083,7 @@ void MusicXmlParserDirection::handle_nmi_cmi(Measure *measure, const Fraction &t
     ha->add_chord(info);
     MusicXmlDelayedDirectionElement *delayed_direction = new MusicXmlDelayedDirectionElement(total_y(), ha, track_, "above", measure, tick);
     delayed_directions.push_back(delayed_direction);
-    words_text_.replace("NmiCmi", "N.C.");
+    muse::text_ops::replace_in_place(words_text_, "NmiCmi", "N.C.");
 }
 
 static bool is_likely_chord_name(loia::StrView text) {
@@ -5113,7 +5121,7 @@ void MusicXmlParserDirection::handle_chord_sym(const Fraction &tick, HarmonyMap 
         return;
     }
 
-    const String plain_words = words_text_.to_lower();
+    const loia::String plain_words = muse::text_ops::to_lower(words_text_);
     if (!is_likely_chord_name(plain_words.view())) {
         return;
     }
@@ -5150,7 +5158,7 @@ void MusicXmlParserDirection::handle_chord_sym(const Fraction &tick, HarmonyMap 
     words_text_.clear();
 }
 
-loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const String &font_family) {
+loia::Optional<double> substitute_tempo_note(loia::String &words, bool sibelius, const loia::String &font_family) {
     struct TempoNote {
         loia::StrView glyph;
         loia::StrView symbol;
@@ -5181,7 +5189,7 @@ loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const
         return loia::nullopt;
     }
 
-    const String plain = MScoreTextToMusicXml::to_plain_text(words);
+    const loia::String plain = MScoreTextToMusicXml::to_plain_text(words);
     const auto text = plain.view();
     const auto last_digit = text.find_last_of("0123456789");
     if (!last_digit) {
@@ -5189,15 +5197,15 @@ loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const
     }
 
     loia::Optional<double> tempo;
-    String result;
+    loia::String result;
     size_t copied = 0;
     for (size_t line = 0; line < *last_digit;) {
-        const size_t line_length = textscan::find_line_break(text.substr(line));
-        const size_t line_end = line_length == muse::nidx ? text.size() : line + line_length;
+        const size_t line_length = muse::text_ops::find_line_break(text.substr(line));
+        const size_t line_end = line_length == muse::text_ops::npos ? text.size() : line + line_length;
 
         // Prefer the rightmost complete equation on the first matching line.
         for (size_t cursor = std::min(line_end, *last_digit); cursor > line;) {
-            const auto step = plain.decode_before(cursor);
+            const auto step = muse::text_ops::decode_before(plain, cursor);
             const size_t pos = step.pos;
             cursor = pos;
             const auto note = std::ranges::find(notes, text.substr(pos, step.len), &TempoNote::glyph);
@@ -5210,7 +5218,8 @@ loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const
             if (!consume_prefix(rhs, "=")) {
                 continue;
             }
-            const auto digit = std::ranges::find_if(rhs, textscan::is_digit);
+            const auto digit =
+                std::ranges::find_if(rhs, [](char c) { return muse::text_ops::is_unicode_digit(static_cast<unsigned char>(c)); });
             if (digit == rhs.end()) {
                 continue;
             }
@@ -5218,7 +5227,7 @@ loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const
             if (copied == 0) {
                 rhs.remove_prefix(digit - rhs.begin());
                 bool ok = false;
-                const double bpm = String(rhs.substr(0, textscan::digit_count(rhs))).to_double(&ok);
+                const double bpm = muse::text_ops::to_double(rhs.substr(0, muse::text_ops::digit_count(rhs)), &ok);
                 TDuration duration(note->duration);
                 duration.set_dots(dotted);
                 if (ok && duration.is_valid()) {
@@ -5226,24 +5235,24 @@ loia::Optional<double> substitute_tempo_note(String &words, bool sibelius, const
                     tempo = 4 * fraction.numerator() * bpm / fraction.denominator();
                 }
             }
-            result += plain.mid(copied, pos - copied);
-            result += String(note->symbol);
+            result += muse::text_ops::mid(plain, copied, pos - copied);
+            result += note->symbol;
             if (dotted) {
                 result.append("<sym>space</sym><sym>metAugmentationDot</sym>");
             }
             copied = after_note;
             break;
         }
-        line = line_end + plain.decode_at(line_end).len;
+        line = line_end + muse::text_ops::decode_at(plain, line_end).len;
     }
     if (copied != 0) {
-        result += plain.mid(copied);
+        result += muse::text_ops::mid(plain, copied);
         words = loia::move(result);
     }
     return tempo;
 }
 
-void MusicXmlParserDirection::handle_tempo(String &words_string) {
+void MusicXmlParserDirection::handle_tempo(loia::String &words_string) {
     if (configuration()->infer_text_type()) {
         if (const auto tempo = substitute_tempo_note(words_string, pass1_.sib_or_dolet(), font_family_)) {
             tpo_metro_ = *tempo;
@@ -5258,7 +5267,7 @@ bool MusicXmlParserDirection::is_likely_sticking() {
         return false;
     }
 
-    String plain_words = MScoreTextToMusicXml::to_plain_text(words_text_);
+    loia::String plain_words = MScoreTextToMusicXml::to_plain_text(words_text_);
     return is_sticking_text(plain_words.view()) && rehearsal_text_.empty() && metro_text_.empty() && tpo_sound_ < 0.1;
 }
 
@@ -5267,19 +5276,19 @@ bool MusicXmlParserDirection::is_likely_dynamic_range() const {
         return false;
     }
 
-    const String raw_words_text = strip_formatting_tags(words_text_);
+    const loia::String raw_words_text = strip_formatting_tags(words_text_);
 
     // If there are two dynamics and a hyphen in a single direction node, this is most likely something like "mp-f"
     return (raw_words_text == "-" || raw_words_text == "—") && dynamics_list_.size() == 2;
 }
 
-PlayingTechniqueType infer_playing_technique(const String &words_text) {
-    const String simplified = MScoreTextToMusicXml::to_plain_text(words_text).to_lower();
-    String plain_words;
+PlayingTechniqueType infer_playing_technique(const loia::String &words_text) {
+    const loia::String simplified = muse::text_ops::to_lower(MScoreTextToMusicXml::to_plain_text(words_text));
+    loia::String plain_words;
     plain_words.reserve(simplified.size());
-    for (const auto step : simplified.codepoints()) {
+    for (const auto step : loia::utf8::codepoints(simplified.view())) {
         if (step.cp != U'.' && step.cp != U',' && step.cp != U';' && step.cp != U':') {
-            plain_words += Char(step.cp);
+            muse::text_ops::append_char(plain_words, step.cp);
         }
     }
 
@@ -5326,18 +5335,18 @@ void MusicXmlParserDirection::handle_drum_instrument(bool is_perc, Fraction tick
         return;
     }
 
-    String without_to;
+    loia::String without_to;
     const auto text = words_text_.view();
     for (size_t i = 0; i < text.size();) {
-        if (textscan::starts_with_ignore_case(text.substr(i), "to ")) {
+        if (muse::text_ops::starts_with_ignore_case(text.substr(i), "to ")) {
             i += 3;
         } else {
-            const auto step = words_text_.decode_at(i);
-            without_to += Char(step.cp);
+            const auto step = muse::text_ops::decode_at(words_text_, i);
+            muse::text_ops::append_char(without_to, step.cp);
             i += step.len;
         }
     }
-    String without_parentheses;
+    loia::String without_parentheses;
     const auto view = without_to.view();
     for (size_t line = 0; line < view.size();) {
         const size_t end = view.find_first_of("\r\n", line).value_or(view.size());
@@ -5345,19 +5354,19 @@ void MusicXmlParserDirection::handle_drum_instrument(bool is_perc, Fraction tick
         const auto open = part.find('(');
         const auto close = part.rfind(')');
         if (open && close && *open < *close) {
-            without_parentheses += String(part.substr(0, *open));
-            without_parentheses += String(part.substr(*close + 1));
+            without_parentheses += part.substr(0, *open);
+            without_parentheses += part.substr(*close + 1);
         } else {
-            without_parentheses += String(part);
+            without_parentheses += part;
         }
         if (end != view.size()) {
             without_parentheses += view[end];
         }
         line = end + 1;
     }
-    const String plain_words = MScoreTextToMusicXml::to_plain_text(without_parentheses);
+    const loia::String plain_words = MScoreTextToMusicXml::to_plain_text(without_parentheses);
 
-    const InstrumentTemplate *it = search_template_for_instr_name_list(loia::Vec<String>::of(plain_words), true, false);
+    const InstrumentTemplate *it = search_template_for_instr_name_list(loia::Vec<loia::String>::of(plain_words), true, false);
 
     // Ignore marching percussion, as these won't map correctly to the standard drumkit
     if (it && it->family_id() != "batterie") {
@@ -5379,7 +5388,7 @@ void MusicXmlParserDirection::handle_drum_instrument(bool is_perc, Fraction tick
  Parse the /score-partwise/part/measure/direction/direction-type/bracket node.
  */
 
-void MusicXmlParserDirection::bracket(const String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts,
+void MusicXmlParserDirection::bracket(const loia::String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts,
                                       loia::Vec<MusicXmlSpannerDesc> &stops) {
     const loia::StrView line_end = e_.ascii_attribute("line-end");
     const loia::StrView line_type = e_.ascii_attribute("line-type");
@@ -5389,8 +5398,9 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, loia
     const MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({element_type, number});
     if (type == "start") {
         if (spanner_exists(starts, number, element_type)) {
-            logger_->log_error(String("%1 with number %2 already started").arg(String::from_ascii(TConv::to_xml(element_type))).arg(number),
-                               &e_);
+            logger_->log_error(
+                muse::text_ops::arg("%1 with number %2 already started", muse::text_ops::from_ascii(TConv::to_xml(element_type)), number),
+                &e_);
             e_.skip_current_element();
             return;
         }
@@ -5403,7 +5413,7 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, loia
             trill->set_trill_type(TrillType::PRALLPRALL_LINE);
 
             if (!line_end.empty() && line_end != "none") {
-                logger_->log_error(String("line-end not supported for line-type \"wavy\""));
+                logger_->log_error(loia::String("line-end not supported for line-type \"wavy\""));
             }
         } else if ((sline && sline->is_text_line()) || (!sline && !is_wavy)) {
             if (!sline) {
@@ -5448,7 +5458,7 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, loia
                 text_line->set_line_style(LineType::DOTTED);
                 text_line->set_property_flags(Pid::LINE_STYLE, PropertyFlags::UNSTYLED);
             } else if (line_type != "wavy") {
-                logger_->log_error(String("unsupported line-type: %1").arg(String::from_ascii(line_type)), &e_);
+                logger_->log_error(muse::text_ops::arg("unsupported line-type: %1", muse::text_ops::from_ascii(line_type)), &e_);
             }
             color_item(text_line, Color::from_string(e_.attribute("color")));
         }
@@ -5456,8 +5466,9 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, loia
         starts.push_back(MusicXmlSpannerDesc(sline, element_type, number));
     } else if (type == "stop") {
         if (spanner_exists(stops, number, element_type)) {
-            logger_->log_error(String("%1 with number %2 already stopped").arg(String::from_ascii(TConv::to_xml(element_type))).arg(number),
-                               &e_);
+            logger_->log_error(
+                muse::text_ops::arg("%1 with number %2 already stopped", muse::text_ops::from_ascii(TConv::to_xml(element_type)), number),
+                &e_);
             e_.skip_current_element();
             return;
         }
@@ -5467,7 +5478,7 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, loia
                 sline = new Trill(score_->dummy());
             }
             if (!line_end.empty() && line_end != "none") {
-                logger_->log_error(String("line-end not supported for line-type \"wavy\""));
+                logger_->log_error(loia::String("line-end not supported for line-type \"wavy\""));
             }
         } else if ((sline && sline->is_text_line()) || (!sline && !is_wavy)) {
             if (!sline) {
@@ -5507,12 +5518,12 @@ void MusicXmlParserDirection::bracket(const String &type, const int number, loia
  Parse the /score-partwise/part/measure/direction/direction-type/dashes node.
  */
 
-void MusicXmlParserDirection::dashes(const String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts,
+void MusicXmlParserDirection::dashes(const loia::String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts,
                                      loia::Vec<MusicXmlSpannerDesc> &stops) {
     const MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({ElementType::HAIRPIN, number});
     if (type == "start") {
         if (spanner_exists(starts, number, ElementType::HAIRPIN)) {
-            logger_->log_error(String("hairpin with number %1 already started").arg(number), &e_);
+            logger_->log_error(muse::text_ops::arg("hairpin with number %1 already started", number), &e_);
             e_.skip_current_element();
             return;
         }
@@ -5522,7 +5533,7 @@ void MusicXmlParserDirection::dashes(const String &type, const int number, loia:
         // hack: combine with a previous words element
         if (!words_text_.empty()) {
             // TextLine supports only limited formatting, remove all (compatible with 1.3)
-            String simplified_text = MScoreTextToMusicXml::to_plain_text(words_text_);
+            loia::String simplified_text = MScoreTextToMusicXml::to_plain_text(words_text_);
             if (is_likely_tempo_line(track_)) {
                 b = Factory::create_gradual_tempo_change(score_->dummy());
                 GradualTempoChangeType gtc = get_tempo_change_type_from_string(simplified_text);
@@ -5541,7 +5552,7 @@ void MusicXmlParserDirection::dashes(const String &type, const int number, loia:
         starts.push_back(MusicXmlSpannerDesc(b, ElementType::TEXTLINE, number));
     } else if (type == "stop") {
         if (spanner_exists(stops, number, ElementType::HAIRPIN)) {
-            logger_->log_error(String("hairpin with number %1 already stopped").arg(number), &e_);
+            logger_->log_error(muse::text_ops::arg("hairpin with number %1 already stopped", number), &e_);
             e_.skip_current_element();
             return;
         }
@@ -5559,18 +5570,18 @@ void MusicXmlParserDirection::dashes(const String &type, const int number, loia:
  Parse the /score-partwise/part/measure/direction/direction-type/octave-shift node.
  */
 
-void MusicXmlParserDirection::octave_shift(const String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts,
+void MusicXmlParserDirection::octave_shift(const loia::String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts,
                                            loia::Vec<MusicXmlSpannerDesc> &stops) {
     const MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({ElementType::OTTAVA, number});
     if (type == "up" || type == "down") {
         if (spanner_exists(starts, number, ElementType::OTTAVA)) {
-            logger_->log_error(String("ottava with number %1 already started").arg(number), &e_);
+            logger_->log_error(muse::text_ops::arg("ottava with number %1 already started", number), &e_);
             e_.skip_current_element();
             return;
         }
         int ottavasize = e_.int_attribute("size");
         if (!(ottavasize == 8 || ottavasize == 15 || ottavasize == 22)) {
-            logger_->log_error(String("unknown octave-shift size %1").arg(ottavasize), &e_);
+            logger_->log_error(muse::text_ops::arg("unknown octave-shift size %1", ottavasize), &e_);
         } else {
             Ottava *o = spdesc.is_stopped ? to_ottava(spdesc.sp) : Factory::create_ottava(score_->dummy());
 
@@ -5600,7 +5611,7 @@ void MusicXmlParserDirection::octave_shift(const String &type, const int number,
         }
     } else if (type == "stop") {
         if (spanner_exists(stops, number, ElementType::OTTAVA)) {
-            logger_->log_error(String("ottava with number %1 already stopped").arg(number), &e_);
+            logger_->log_error(muse::text_ops::arg("ottava with number %1 already stopped", number), &e_);
             e_.skip_current_element();
             return;
         }
@@ -5618,11 +5629,11 @@ void MusicXmlParserDirection::octave_shift(const String &type, const int number,
  Parse the /score-partwise/part/measure/direction/direction-type/pedal node.
  */
 
-void MusicXmlParserDirection::pedal(const String &type, const int /* number */, loia::Vec<MusicXmlSpannerDesc> &starts,
+void MusicXmlParserDirection::pedal(const loia::String &type, const int /* number */, loia::Vec<MusicXmlSpannerDesc> &starts,
                                     loia::Vec<MusicXmlSpannerDesc> &stops) {
     const int number{0};
     loia::StrView line = e_.ascii_attribute("line");
-    String sign = e_.attribute("sign");
+    loia::String sign = e_.attribute("sign");
     const Color color = Color::from_string(e_.attribute("color"));
 
     // We have found that many exporters omit "sign" even when one is originally present,
@@ -5712,7 +5723,7 @@ void MusicXmlParserDirection::pedal(const String &type, const int /* number */, 
             }
             stops.push_back(MusicXmlSpannerDesc(p, ElementType::PEDAL, number));
         } else {
-            logger_->log_error(String("\"change\" type pedal created without existing pedal"), &e_);
+            logger_->log_error(loia::String("\"change\" type pedal created without existing pedal"), &e_);
         }
         // then start a new one
         Pedal *p = Factory::create_pedal(score_->dummy());
@@ -5732,7 +5743,7 @@ void MusicXmlParserDirection::pedal(const String &type, const int /* number */, 
     } else if (type == "continue") {
         // ignore
     } else {
-        LOGD("unknown pedal type %s", muPrintable(type));
+        LOGD("unknown pedal type %s", type.c_str());
     }
 
     e_.skip_current_element();
@@ -5746,13 +5757,13 @@ void MusicXmlParserDirection::pedal(const String &type, const int /* number */, 
  Parse the /score-partwise/part/measure/direction/direction-type/wedge node.
  */
 
-void MusicXmlParserDirection::wedge(const String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts,
+void MusicXmlParserDirection::wedge(const loia::String &type, const int number, loia::Vec<MusicXmlSpannerDesc> &starts,
                                     loia::Vec<MusicXmlSpannerDesc> &stops) {
     loia::StrView niente = e_.ascii_attribute("niente");
     const MusicXmlExtendedSpannerDesc &spdesc = pass2_.get_spanner({ElementType::HAIRPIN, number});
     if (type == "crescendo" || type == "diminuendo") {
         if (spanner_exists(starts, number, ElementType::HAIRPIN)) {
-            logger_->log_error(String("hairpin with number %1 already started").arg(number), &e_);
+            logger_->log_error(muse::text_ops::arg("hairpin with number %1 already started", number), &e_);
             e_.skip_current_element();
             return;
         }
@@ -5768,15 +5779,15 @@ void MusicXmlParserDirection::wedge(const String &type, const int number, loia::
         } else if (line_type == "dotted") {
             h->set_line_style(LineType::DOTTED);
         }
-        const String spread = e_.attribute("spread");
+        const loia::String spread = e_.attribute("spread");
         if (!spread.empty() && configuration()->import_layout()) {
-            const Spatium val(spread.to_double() / 10.0);
+            const Spatium val(muse::text_ops::to_double(spread) / 10.0);
             h->set_hairpin_height(val);
         }
         starts.push_back(MusicXmlSpannerDesc(h, ElementType::HAIRPIN, number));
     } else if (type == "stop") {
         if (spanner_exists(stops, number, ElementType::HAIRPIN)) {
-            logger_->log_error(String("hairpin with number %1 already stopped").arg(number), &e_);
+            logger_->log_error(muse::text_ops::arg("hairpin with number %1 already stopped", number), &e_);
             e_.skip_current_element();
             return;
         }
@@ -5793,12 +5804,10 @@ void MusicXmlParserDirection::wedge(const String &type, const int number, loia::
 //   toString
 //---------------------------------------------------------
 
-String MusicXmlExtendedSpannerDesc::to_string() const {
-    String sp_str = sp ? String(sp->eid().to_string()) : "null";
-    return String("sp %1 tp %2 tick2 %3 track2 %4 %5 %6")
-        .arg(sp_str, tick2.to_string())
-        .arg(static_cast<int>(track2))
-        .arg(is_started ? "started" : "", is_stopped ? "stopped" : "");
+loia::String MusicXmlExtendedSpannerDesc::to_string() const {
+    loia::String sp_str = sp ? loia::String(sp->eid().to_string()) : "null";
+    return muse::text_ops::arg("sp %1 tp %2 tick2 %3 track2 %4 %5 %6", sp_str, tick2.to_string(), static_cast<int>(track2),
+                               is_started ? "started" : "", is_stopped ? "stopped" : "");
 }
 
 //---------------------------------------------------------
@@ -5824,7 +5833,7 @@ MusicXmlExtendedSpannerDesc &MusicXmlParserPass2::get_spanner(const MusicXmlSpan
     } else if ((d.tp == ElementType::TEXTLINE || d.tp == ElementType::TRILL) && 0 <= d.nr && d.nr < ::mu::iex::musicxml::max_number_level) {
         return brackets_[d.nr];
     }
-    logger_->log_error(String("invalid number %1").arg(d.nr + 1), &e_);
+    logger_->log_error(muse::text_ops::arg("invalid number %1", d.nr + 1), &e_);
     return dummy_new_music_xml_spanner_desc_;
 }
 
@@ -5875,10 +5884,10 @@ InferredPercInstr MusicXmlParserPass2::inferred_perc_instr(const Fraction &tick,
  Convert to text and set r to calculated tempo.
  */
 
-String MusicXmlParserDirection::metronome(double &r) {
+loia::String MusicXmlParserDirection::metronome(double &r) {
     r = 0;
-    String tempo_text;
-    String per_minute;
+    loia::String tempo_text;
+    loia::String per_minute;
     bool parenth = e_.ascii_attribute("parentheses") == "yes";
 
     if (parenth) {
@@ -5893,7 +5902,7 @@ String MusicXmlParserDirection::metronome(double &r) {
             skip_log_curr_elem();
             continue;
         }
-        String txt = e_.read_text();
+        loia::String txt = e_.read_text();
         if (e_.name() == "beat-unit") {
             // set first dur that is still invalid
             if (!dur1.is_valid()) {
@@ -5926,7 +5935,7 @@ String MusicXmlParserDirection::metronome(double &r) {
     }
     if (dur1.is_valid() && !dur2.is_valid() && !per_minute.empty()) {
         bool ok;
-        double d = per_minute.to_double(&ok);
+        double d = muse::text_ops::to_double(per_minute, &ok);
         if (ok) {
             // convert fraction to beats per minute
             r = 4 * dur1.fraction().numerator() * d / dur1.fraction().denominator();
@@ -5944,7 +5953,7 @@ String MusicXmlParserDirection::metronome(double &r) {
 //   determineBarLineType
 //---------------------------------------------------------
 
-static bool determine_bar_line_type(const String &bar_style, const String &repeat, BarLineType &type, bool &visible,
+static bool determine_bar_line_type(const loia::String &bar_style, const loia::String &repeat, BarLineType &type, bool &visible,
                                     const MusicXmlExporterSoftware &exporter) {
     // set defaults
     type = BarLineType::NORMAL;
@@ -5989,7 +5998,7 @@ static bool determine_bar_line_type(const String &bar_style, const String &repea
     } else if ((bar_style == "tick") || (bar_style == "short")) {
         // handled later (as normal barline with different parameters)
     } else {
-        LOGD("unsupported bar type <%s>", muPrintable(bar_style)); // TODO
+        LOGD("unsupported bar type <%s>", bar_style.c_str()); // TODO
         return false;
     }
 
@@ -6021,7 +6030,7 @@ static bool determine_bar_line_type(const String &bar_style, const String &repea
 Regular barlines should not be added at the start or end of a measure, as that could lead to inconsistent behaviour.
  */
 
-void MusicXmlParserPass2::barline(const String &part_id, Measure *measure, const Fraction &tick) {
+void MusicXmlParserPass2::barline(const loia::String &part_id, Measure *measure, const Fraction &tick) {
     loia::StrView loc = e_.ascii_attribute("location");
     if (loc.empty()) {
         loc = "right";
@@ -6034,16 +6043,16 @@ void MusicXmlParserPass2::barline(const String &part_id, Measure *measure, const
         loc_tick = measure->end_tick();
     }
 
-    const String coda_label = e_.attribute("coda");
-    const String segno_label = e_.attribute("segno");
+    const loia::String coda_label = e_.attribute("coda");
+    const loia::String segno_label = e_.attribute("segno");
 
-    String bar_style;
+    loia::String bar_style;
     Color barline_color;
-    String ending_number;
-    String ending_type;
+    loia::String ending_number;
+    loia::String ending_type;
     Color ending_color;
-    String ending_text;
-    String repeat;
+    loia::String ending_text;
+    loia::String repeat;
     bool print_ending = true;
 
     while (e_.read_next_start_element()) {
@@ -6062,7 +6071,7 @@ void MusicXmlParserPass2::barline(const String &part_id, Measure *measure, const
             Marker *m = Factory::create_marker(marked_measure);
             m->set_marker_type(MarkerType::SEGNO);
             if (!segno_symbol.empty()) {
-                m->set_xml_text("<sym>" + String::from_ascii(segno_symbol) + "</sym>");
+                m->set_xml_text("<sym>" + muse::text_ops::from_ascii(segno_symbol) + "</sym>");
             }
             if (!segno_label.empty()) {
                 m->set_label(segno_label);
@@ -6084,7 +6093,7 @@ void MusicXmlParserPass2::barline(const String &part_id, Measure *measure, const
             Marker *m = Factory::create_marker(marked_measure);
             m->set_marker_type(MarkerType::CODA);
             if (!coda_symbol.empty()) {
-                m->set_xml_text("<sym>" + String::from_ascii(coda_symbol) + "</sym>");
+                m->set_xml_text("<sym>" + muse::text_ops::from_ascii(coda_symbol) + "</sym>");
             }
             if (!coda_label.empty()) {
                 m->set_label(coda_label);
@@ -6096,7 +6105,7 @@ void MusicXmlParserPass2::barline(const String &part_id, Measure *measure, const
             e_.skip_current_element();
         } else if (e_.name() == "fermata") {
             const Color fermata_color = Color::from_string(e_.attribute("color"));
-            const String fermata_type = e_.attribute("type");
+            const loia::String fermata_type = e_.attribute("type");
             SegmentType st = SegmentType::BAR_LINE;
             if (loc_tick == measure->end_tick()) {
                 st = SegmentType::END_BAR_LINE;
@@ -6128,7 +6137,7 @@ void MusicXmlParserPass2::barline(const String &part_id, Measure *measure, const
             ending_text = e_.read_text();
         } else if (e_.name() == "repeat") {
             repeat = e_.attribute("direction");
-            int count = e_.attribute("times").to_int();
+            int count = muse::text_ops::to_int(e_.attribute("times"));
             if (!count) {
                 count = 2;
             }
@@ -6189,19 +6198,19 @@ static Volta *find_redundant_volta(const track_idx_t track, const Measure *measu
 //   doEnding
 //---------------------------------------------------------
 
-void MusicXmlParserPass2::do_ending(const String &part_id, Measure *measure, const String &number, const String &type, const Color color,
-                                    const String &text, const bool print) {
+void MusicXmlParserPass2::do_ending(const loia::String &part_id, Measure *measure, const loia::String &number, const loia::String &type,
+                                    const Color color, const loia::String &text, const bool print) {
     if (!(number.empty() && type.empty())) {
         if (number.empty()) {
             logger_->log_error("empty ending number", &e_);
         } else if (type.empty()) {
             logger_->log_error("empty ending type", &e_);
         } else {
-            loia::Vec<String> sl = number.split(',', SKIP_EMPTY_PARTS);
+            loia::Vec<loia::StrView> sl = muse::text_ops::split(number, ',', true);
             loia::Vec<int> i_ending_numbers;
             bool unsupported = false;
-            for (const String &s : sl) {
-                int i_ending_number = s.to_int();
+            for (const loia::StrView s : sl) {
+                int i_ending_number = muse::text_ops::to_int(s);
                 if (i_ending_number <= 0) {
                     unsupported = true;
                     break;
@@ -6210,7 +6219,7 @@ void MusicXmlParserPass2::do_ending(const String &part_id, Measure *measure, con
             }
 
             if (unsupported) {
-                logger_->log_error(String("unsupported ending number '%1'").arg(number), &e_);
+                logger_->log_error(muse::text_ops::arg("unsupported ending number '%1'", number), &e_);
             } else {
                 // Ignore if it is hidden and redundant
                 Volta *redundant_volta = find_redundant_volta(pass1_.track_for_part(part_id), measure);
@@ -6247,7 +6256,7 @@ void MusicXmlParserPass2::do_ending(const String &part_id, Measure *measure, con
                         logger_->log_error("ending discontinue without start", &e_);
                     }
                 } else {
-                    logger_->log_error(String("unsupported ending type '%1'").arg(type), &e_);
+                    logger_->log_error(muse::text_ops::arg("unsupported ending type '%1'", type), &e_);
                 }
 
                 // Delete any hidden redundant voltas before
@@ -6269,18 +6278,19 @@ void MusicXmlParserPass2::do_ending(const String &part_id, Measure *measure, con
  Add a symbol defined as key-step \a step , -alter \a alter and -accidental \a accid to \a sig.
  */
 
-static void add_sym_to_sig(KeySigEvent &sig, const String &step, const String &alter, const String &accid, const String &smufl) {
+static void add_sym_to_sig(KeySigEvent &sig, const loia::String &step, const loia::String &alter, const loia::String &accid,
+                           const loia::String &smufl) {
     //LOGD("addSymToSig(step '%s' alt '%s' acc '%s')",
-    //       muPrintable(step), muPrintable(alter), muPrintable(accid));
+    //       step.c_str(), alter.c_str(), accid.c_str());
 
     SymId id = music_xml_string2acc_sym_id(accid, smufl);
 
     if (id == SymId::NO_SYM) {
         bool ok;
         double d;
-        d = alter.to_double(&ok);
+        d = muse::text_ops::to_double(alter, &ok);
         AccidentalType acc_tp_alter = ok ? microtonal_guess(d) : AccidentalType::NONE;
-        String s = accidental_type2_music_xml_string(acc_tp_alter);
+        loia::String s = accidental_type2_music_xml_string(acc_tp_alter);
         if (s == "other") {
             s = accidental_type2_smufl_music_xml_string(acc_tp_alter);
         }
@@ -6288,10 +6298,10 @@ static void add_sym_to_sig(KeySigEvent &sig, const String &step, const String &a
     }
 
     if (step.size() == 1 && id != SymId::NO_SYM) {
-        const String table = "CDEFGAB";
-        if (table.contains(step)) {
+        const loia::StrView table = "CDEFGAB";
+        if (const auto pos = table.find(step)) {
             CustDef cd;
-            cd.degree = int(table.index_of(step));
+            cd.degree = static_cast<int>(*pos);
             cd.sym = id;
             sig.custom_key_defs().push_back(cd);
             sig.set_custom(true);
@@ -6334,9 +6344,9 @@ static void add_key(const KeySigEvent key, const Color key_color, const bool pri
  Clear key-step, -alter, -accidental.
  */
 
-static void flush_altered_tone(KeySigEvent &kse, String &step, String &alt, String &acc, String &smufl) {
+static void flush_altered_tone(KeySigEvent &kse, loia::String &step, loia::String &alt, loia::String &acc, loia::String &smufl) {
     //LOGD("flushAlteredTone(step '%s' alt '%s' acc '%s')",
-    //       muPrintable(step), muPrintable(alt), muPrintable(acc));
+    //       step.c_str(), alt.c_str(), acc.c_str());
 
     if (step.empty() && alt.empty() && acc.empty()) {
         return; // nothing to do
@@ -6345,8 +6355,7 @@ static void flush_altered_tone(KeySigEvent &kse, String &step, String &alt, Stri
     if (!step.empty() && (!alt.empty() || !acc.empty())) {
         add_sym_to_sig(kse, step, alt, acc, smufl);
     } else {
-        LOGD("flushAlteredTone invalid combination of step '%s' alt '%s' acc '%s')", muPrintable(step), muPrintable(alt),
-             muPrintable(acc)); // TODO
+        LOGD("flushAlteredTone invalid combination of step '%s' alt '%s' acc '%s')", step.c_str(), alt.c_str(), acc.c_str()); // TODO
     }
 
     // clean up
@@ -6365,14 +6374,14 @@ static void flush_altered_tone(KeySigEvent &kse, String &step, String &alt, Stri
 
 // TODO: check currKeySig handling
 
-void MusicXmlParserPass2::key(const String &part_id, Measure *measure, const Fraction &tick) {
-    String str_keyno = e_.attribute("number");
+void MusicXmlParserPass2::key(const loia::String &part_id, Measure *measure, const Fraction &tick) {
+    loia::String str_keyno = e_.attribute("number");
     int keyno = -1; // assume no number (see below)
     if (!str_keyno.empty()) {
-        keyno = pass1_.get_music_xml_part(part_id).staff_number_to_index(str_keyno.to_int());
+        keyno = pass1_.get_music_xml_part(part_id).staff_number_to_index(muse::text_ops::to_int(str_keyno));
         if (keyno < 0) {
             // conversion error (-1), assume staff 0
-            logger_->log_error(String("invalid key number '%1'").arg(str_keyno), &e_);
+            logger_->log_error(muse::text_ops::arg("invalid key number '%1'", str_keyno), &e_);
             keyno = 0;
         }
     }
@@ -6384,10 +6393,10 @@ void MusicXmlParserPass2::key(const String &part_id, Measure *measure, const Fra
     // none, one or more altered tone may be present
     // a simple state machine is required to detect them
     KeySigEvent key;
-    String key_step;
-    String key_alter;
-    String key_accidental;
-    String smufl;
+    loia::String key_step;
+    loia::String key_alter;
+    loia::String key_accidental;
+    loia::String smufl;
 
     while (e_.read_next_start_element()) {
         if (e_.name() == "fifths") {
@@ -6412,7 +6421,7 @@ void MusicXmlParserPass2::key(const String &part_id, Measure *measure, const Fra
             flush_altered_tone(key, key_step, key_alter, key_accidental, smufl);
             key_step = e_.read_text();
         } else if (e_.name() == "key-alter") {
-            key_alter = e_.read_text().trimmed();
+            key_alter = muse::text_ops::trim_unicode(e_.read_text());
         } else if (e_.name() == "key-accidental") {
             smufl = e_.attribute("smufl");
             key_accidental = e_.read_text();
@@ -6442,15 +6451,15 @@ void MusicXmlParserPass2::key(const String &part_id, Measure *measure, const Fra
  Parse the /score-partwise/part/measure/attributes/clef node.
  */
 
-void MusicXmlParserPass2::clef(const String &part_id, Measure *measure, const Fraction &tick) {
+void MusicXmlParserPass2::clef(const loia::String &part_id, Measure *measure, const Fraction &tick) {
     ClefType clef = ClefType::G;
     StaffTypes st = StaffTypes::STANDARD;
 
-    String c;
+    loia::String c;
     int i = 0;
     int line = -1;
 
-    const String str_clefno = e_.attribute("number");
+    const loia::String str_clefno = e_.attribute("number");
     const bool after_barline = e_.ascii_attribute("after-barline") == "yes";
     const bool print_object = e_.ascii_attribute("print-object") != "no";
     const Color clef_color = Color::from_string(e_.attribute("color"));
@@ -6533,7 +6542,7 @@ void MusicXmlParserPass2::clef(const String &part_id, Measure *measure, const Fr
         clef = ClefType::TAB;
         st = StaffTypes::TAB_DEFAULT;
     } else {
-        LOGD("clef: unknown clef <sign=%s line=%d oct ch=%d>", muPrintable(c), line, i); // TODO
+        LOGD("clef: unknown clef <sign=%s line=%d oct ch=%d>", c.c_str(), line, i); // TODO
     }
 
     Part *part = pass1_.get_part(part_id);
@@ -6544,13 +6553,13 @@ void MusicXmlParserPass2::clef(const String &part_id, Measure *measure, const Fr
     // - multi-staff with same clef
     int clefno = 0; // default
     if (!str_clefno.empty()) {
-        clefno = pass1_.get_music_xml_part(part_id).staff_number_to_index(str_clefno.to_int());
+        clefno = pass1_.get_music_xml_part(part_id).staff_number_to_index(muse::text_ops::to_int(str_clefno));
     }
     if (clefno < 0 || clefno >= int(part->nstaves())) {
         // conversion error (0) or other issue, assume staff 1
         // Also for Cubase 6.5.5 which generates clef number="2" in a single staff part
         // Same fix is required in pass 1 and pass 2
-        logger_->log_error(String("invalid clef number '%1'").arg(str_clefno), &e_);
+        logger_->log_error(muse::text_ops::arg("invalid clef number '%1'", str_clefno), &e_);
         clefno = 0;
     }
 
@@ -6601,8 +6610,8 @@ void MusicXmlParserPass2::clef(const String &part_id, Measure *measure, const Fr
 
 // TODO: share between pass 1 and pass 2
 
-static bool determine_time_sig(const String &beats, const String &beat_type, const String &time_symbol, TimeSigType &st, int &bts,
-                               int &btp) {
+static bool determine_time_sig(const loia::String &beats, const loia::String &beat_type, const loia::String &time_symbol, TimeSigType &st,
+                               int &bts, int &btp) {
     // initialize
     st = TimeSigType::NORMAL;
     bts = 0; // the beats (max 4 separated by "+") as integer
@@ -6615,19 +6624,19 @@ static bool determine_time_sig(const String &beats, const String &beat_type, con
     } else if (time_symbol == "single-number") {
         // let pass
     } else if (!time_symbol.empty() && time_symbol != "normal") {
-        LOGD("determineTimeSig: time symbol <%s> not recognized", muPrintable(time_symbol)); // TODO
+        LOGD("determineTimeSig: time symbol <%s> not recognized", time_symbol.c_str()); // TODO
         return false;
     }
 
-    btp = beat_type.to_int();
-    loia::Vec<String> list = beats.split('+');
+    btp = muse::text_ops::to_int(beat_type);
+    loia::Vec<loia::StrView> list = muse::text_ops::split(beats, '+');
     for (size_t i = 0; i < list.size(); i++) {
-        bts += list[i].to_int();
+        bts += muse::text_ops::to_int(list[i]);
     }
 
     // determine if bts and btp are valid
     if (bts <= 0 || btp <= 0) {
-        LOGD("determineTimeSig: beats=%s and/or beat-type=%s not recognized", muPrintable(beats), muPrintable(beat_type)); // TODO
+        LOGD("determineTimeSig: beats=%s and/or beat-type=%s not recognized", beats.c_str(), beat_type.c_str()); // TODO
         return false;
     }
 
@@ -6642,10 +6651,10 @@ static bool determine_time_sig(const String &beats, const String &beat_type, con
  Parse the /score-partwise/part/measure/attributes/time node.
  */
 
-void MusicXmlParserPass2::time(const String &part_id, Measure *measure, const Fraction &tick) {
-    String beats;
-    String beat_type;
-    String time_symbol = e_.attribute("symbol");
+void MusicXmlParserPass2::time(const loia::String &part_id, Measure *measure, const Fraction &tick) {
+    loia::String beats;
+    loia::String beat_type;
+    loia::String time_symbol = e_.attribute("symbol");
     bool print_object = e_.ascii_attribute("print-object") != "no";
     const Color time_color = Color::from_string(e_.attribute("color"));
 
@@ -6676,7 +6685,7 @@ void MusicXmlParserPass2::time(const String &part_id, Measure *measure, const Fr
                 timesig->set_track(track);
                 timesig->set_sig(fraction_t_sig, st);
                 // handle simple compound and single time signatures
-                if (beats.contains(Char('+'))) {
+                if (beats.contains('+')) {
                     timesig->set_numerator_string(beats);
                     timesig->set_denominator_string(beat_type);
                 } else if (time_symbol == "single-number") {
@@ -6727,7 +6736,7 @@ void MusicXmlParserPass2::divisions() {
 // the type for all rests.
 // Sibelius calls all whole-measure rests "whole", even if the duration != 4/4
 
-static bool is_whole_measure_rest(const String &type, const Fraction rest_duration, const Fraction measure_duration) {
+static bool is_whole_measure_rest(const loia::String &type, const Fraction rest_duration, const Fraction measure_duration) {
     if (!rest_duration.is_valid() || !measure_duration.is_valid()) {
         return false;
     }
@@ -6744,10 +6753,10 @@ static bool is_whole_measure_rest(const String &type, const Fraction rest_durati
  * This includes whole measure rest detection.
  */
 
-static TDuration determine_duration(const bool is_rest, const bool measure_rest, const String &type, const int dots,
+static TDuration determine_duration(const bool is_rest, const bool measure_rest, const loia::String &type, const int dots,
                                     const Fraction chord_rest_duration, const Fraction measure_duration) {
     //LOGD("determineDuration %s, type <%s>, dots %d, duration %s, measure duration %s",
-    //      isRest ? "rest" : "chord", muPrintable(durationType), dots, muPrintable(chordRestDuration.toString()), muPrintable(measureDuration.toString()));
+    //      isRest ? "rest" : "chord", durationType.c_str(), dots, chordRestDuration.to_string().c_str(), measureDuration.to_string().c_str());
 
     TDuration res;
     if (is_rest && (measure_rest || is_whole_measure_rest(type, chord_rest_duration, measure_duration))) {
@@ -6765,7 +6774,7 @@ static TDuration determine_duration(const bool is_rest, const bool measure_rest,
     }
 
     //LOGD("-> duration %hhd, dots %d, ticks %s",
-    //      res.type(), res.dots(), muPrintable(chordRestDuration.toString()));
+    //      res.type(), res.dots(), chordRestDuration.to_string().c_str());
 
     return res;
 }
@@ -6783,7 +6792,7 @@ static TDuration determine_duration(const bool is_rest, const bool measure_rest,
 static Chord *find_or_create_chord(Score *, Measure *m, const Fraction &tick, const int track, const int move, const TDuration duration,
                                    const Fraction dura, BeamMode bm, bool small) {
     //LOGD("findOrCreateChord tick %d track %d dur ticks %d ticks %s bm %hhd",
-    //       tick, track, duration.ticks(), muPrintable(dura.print()), bm);
+    //       tick, track, duration.ticks(), dura.print().c_str(), bm);
     Chord *c = m->find_chord(tick, track);
     if (c == 0) {
         Segment *s = m->get_segment(SegmentType::CHORD_REST, tick);
@@ -6899,7 +6908,7 @@ static void handle_smallness(bool cue_or_small, Note *note, Chord *c) {
  Set the notehead parameters.
  */
 
-static void set_note_head(Note *note, const String &notehead_filled) {
+static void set_note_head(Note *note, const loia::String &notehead_filled) {
     if (notehead_filled == "no") {
         note->set_head_type(NoteHeadType::HEAD_HALF);
     } else if (notehead_filled == "yes") {
@@ -6915,7 +6924,7 @@ static void set_note_head(Note *note, const String &notehead_filled) {
  Calculate the beam mode based on the collected beamTypes.
  */
 
-static BeamMode compute_beam_mode(const loia::HashMap<int, String> &beam_types) {
+static BeamMode compute_beam_mode(const loia::HashMap<int, loia::String> &beam_types) {
     // Start with uniquely-handled beam modes
     if (muse::value(beam_types, 1) == "continue" && muse::value(beam_types, 2) == "begin") {
         return BeamMode::BEGIN16;
@@ -6967,13 +6976,14 @@ static void add_figured_bass_elements(FiguredBassList &fbl, const Fraction note_
 //   addTremolo
 //---------------------------------------------------------
 
-static void add_tremolo(ChordRest *cr, const int tremolo_nr, const String &tremolo_type, const String &smufl, const Color &color,
-                        Chord *&trem_start, MusicXmlLogger *logger, const XmlStreamReader *const xmlreader, Fraction &time_mod) {
+static void add_tremolo(ChordRest *cr, const int tremolo_nr, const loia::String &tremolo_type, const loia::String &smufl,
+                        const Color &color, Chord *&trem_start, MusicXmlLogger *logger, const XmlStreamReader *const xmlreader,
+                        Fraction &time_mod) {
     if (!cr->is_chord()) {
         return;
     }
     if (tremolo_nr) {
-        //LOGD("tremolo %d type '%s' ticks %d tremStart %p", tremoloNr, muPrintable(tremoloType), ticks, _tremStart);
+        //LOGD("tremolo %d type '%s' ticks %d tremStart %p", tremoloNr, tremoloType.c_str(), ticks, _tremStart);
         if (tremolo_nr >= 1 && tremolo_nr <= 6) {
             if (tremolo_type.empty() || tremolo_type == "single") {
                 TremoloType type = TremoloType::INVALID_TREMOLO;
@@ -7037,7 +7047,7 @@ static void add_tremolo(ChordRest *cr, const int tremolo_nr, const String &tremo
                 trem_start = nullptr;
             }
         } else {
-            logger->log_error(String("unknown tremolo type %1").arg(tremolo_nr), xmlreader);
+            logger->log_error(muse::text_ops::arg("unknown tremolo type %1", tremolo_nr), xmlreader);
         }
     } else if (tremolo_nr == 0 && (tremolo_type == "unmeasured" || tremolo_type.empty() || smufl == "buzzRoll")) {
         // Out of all the SMuFL unmeasured tremolos, we only support 'buzzRoll'
@@ -7046,7 +7056,7 @@ static void add_tremolo(ChordRest *cr, const int tremolo_nr, const String &tremo
         color_item(tremolo, color);
         cr->add(tremolo);
     } else if (!smufl.empty() && smufl != "buzzRoll") {
-        logger->log_error(String("MusicXml::import: only buzzRoll glyph is supported for unmeasured tremolos"), xmlreader);
+        logger->log_error(loia::String("MusicXml::import: only buzzRoll glyph is supported for unmeasured tremolos"), xmlreader);
     }
 }
 
@@ -7056,7 +7066,7 @@ static void add_tremolo(ChordRest *cr, const int tremolo_nr, const String &tremo
 
 // TODO: refactor: optimize parameters
 
-static void set_pitch(Note *note, const MusicXmlInstruments &instruments, const String &instrument_id, const MusicXmlNotePitch &mnp,
+static void set_pitch(Note *note, const MusicXmlInstruments &instruments, const loia::String &instrument_id, const MusicXmlNotePitch &mnp,
                       const int octave_shift, const Instrument *const instrument) {
     if (mnp.unpitched()) {
         if (has_drumset(instruments) && muse::contains(instruments, instrument_id)) {
@@ -7083,7 +7093,7 @@ static void set_pitch(Note *note, const MusicXmlInstruments &instruments, const 
 // line and stem direction, while a MusicXML file contains actuals.
 // the MusicXML values for each note are simply copied to the defaults
 
-static void set_drumset(Chord *c, MusicXmlParserPass1 &pass1, const String &part_id, const String &instrument_id,
+static void set_drumset(Chord *c, MusicXmlParserPass1 &pass1, const loia::String &part_id, const loia::String &instrument_id,
                         const Fraction &note_start_time, const MusicXmlNotePitch &mnp, const DirectionV stem_dir,
                         const NoteHeadGroup head_group) {
     // determine staff line based on display-step / -octave and clef type
@@ -7196,10 +7206,10 @@ void MusicXmlParserPass2::xml_set_drumset_pitch(Note *note, const Chord *chord, 
  Parse the /score-partwise/part/measure/note node.
  */
 
-Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const Fraction s_time, const Fraction prev_s_time,
-                                Fraction &missing_prev, Fraction &dura, Fraction &missing_curr, String &current_voice, GraceChordList &gcl,
-                                size_t &gac, Beams &curr_beams, FiguredBassList &fbl, int &alt, MusicXmlTupletStates &tuplet_states,
-                                Tuplets &tuplets, ArpeggioMap &arp_map, DelayedArpMap &delayed_arps) {
+Note *MusicXmlParserPass2::note(const loia::String &part_id, Measure *measure, const Fraction s_time, const Fraction prev_s_time,
+                                Fraction &missing_prev, Fraction &dura, Fraction &missing_curr, loia::String &current_voice,
+                                GraceChordList &gcl, size_t &gac, Beams &curr_beams, FiguredBassList &fbl, int &alt,
+                                MusicXmlTupletStates &tuplet_states, Tuplets &tuplets, ArpeggioMap &arp_map, DelayedArpMap &delayed_arps) {
     if (e_.ascii_attribute("print-spacing") == "no") {
         note_print_spacing_no(dura);
         return 0;
@@ -7212,8 +7222,8 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
     bool rest = false;
     bool measure_rest = false;
     int staff = 0;
-    String type;
-    String voice;
+    loia::String type;
+    loia::String voice;
     DirectionV stem_dir = DirectionV::AUTO;
     bool no_stem = false;
     bool has_head = true;
@@ -7224,7 +7234,7 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
     Color stem_color;
     Color beam_color;
     bool notehead_parentheses = false;
-    String notehead_filled;
+    loia::String notehead_filled;
     // velocity as a percentage of the MIDI 1.0 default forte value of 90;
     // an explicit dynamics="0" means a silent note, which the score model can
     // only represent as velocity 1 (velocity 0 means "unset")
@@ -7237,10 +7247,10 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
     bool print_lyric = (print_object && e_.ascii_attribute("print-lyric") != "no") || e_.ascii_attribute("print-lyric") == "yes";
     bool is_single_drumset = false;
     BeamMode bm;
-    loia::HashMap<int, String> beam_types;
-    String beam_fan;
-    String instrument_id;
-    String tie_type;
+    loia::HashMap<int, loia::String> beam_types;
+    loia::String beam_fan;
+    loia::String instrument_id;
+    loia::String tie_type;
     MusicXmlParserLyric lyric{
         pass1_.get_music_xml_part(part_id).lyric_number_handler(), e_, score_, *configuration(), logger_, pass1_.is_vocal_staff(part_id)};
     MusicXmlParserNotations notations{e_, score_, logger_, *this};
@@ -7285,7 +7295,7 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
             notehead_color = Color::from_string(e_.attribute("color"));
             notehead_parentheses = e_.ascii_attribute("parentheses") == "yes";
             notehead_filled = e_.attribute("filled");
-            String notehead_value = e_.read_text();
+            loia::String notehead_value = e_.read_text();
             if (notehead_value == "none") {
                 has_head = false;
             } else if (notehead_value == "named" && pass1_.exporter_software() == MusicXmlExporterSoftware::NOTEFLIGHT) {
@@ -7294,7 +7304,7 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
                 head_group = convert_notehead(notehead_value);
             }
         } else if (e_.name() == "notehead-text") {
-            String notehead_text;
+            loia::String notehead_text;
             while (e_.read_next_start_element()) {
                 if (e_.name() == "display-text") {
                     notehead_text = e_.read_text();
@@ -7309,7 +7319,7 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
                 head_scheme = is_german ? NoteHeadScheme::HEAD_PITCHNAME_GERMAN : NoteHeadScheme::HEAD_PITCHNAME;
             } else {
                 static constexpr loia::Array<loia::StrView, 7> names = {"Do", "Re", "Mi", "Fa", "Sol", "La", "Si"};
-                const bool is_fixed = String::from_ascii(names[mnp.step()]) == notehead_text;
+                const bool is_fixed = muse::text_ops::from_ascii(names[mnp.step()]) == notehead_text;
                 head_scheme = is_fixed ? NoteHeadScheme::HEAD_SOLFEGE_FIXED : NoteHeadScheme::HEAD_SOLFEGE;
             }
         } else if (e_.name() == "rest") {
@@ -7318,8 +7328,8 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
             mnp.display_step_octave(e_);
         } else if (e_.name() == "staff") {
             bool ok = false;
-            String str_staff = e_.read_text();
-            staff = pass1_.get_music_xml_part(part_id).staff_number_to_index(str_staff.to_int(&ok));
+            loia::String str_staff = e_.read_text();
+            staff = pass1_.get_music_xml_part(part_id).staff_number_to_index(muse::text_ops::to_int(str_staff, &ok));
             if (!ok) {
                 // error already reported in pass 1
                 staff = -1;
@@ -7364,7 +7374,7 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
 
     // check for timing error(s) and set dura
     // keep in this order as checkTiming() might change dura
-    String error_str = mnd.check_timing(type, rest, grace);
+    loia::String error_str = mnd.check_timing(type, rest, grace);
     dura = mnd.duration();
     if (!error_str.empty()) {
         logger_->log_error(error_str, &e_);
@@ -7382,7 +7392,7 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
 
     int voice_int = pass1_.voice_to_int(voice);
     if (!pass1_.determine_staff_move_voice(part_id, staff, voice_int, ms_move, ms_track, ms_voice)) {
-        logger_->log_debug_info(String("could not map staff %1 voice '%2'").arg(staff + 1).arg(voice), &e_);
+        logger_->log_debug_info(muse::text_ops::arg("could not map staff %1 voice '%2'", staff + 1, voice), &e_);
         add_error(check_at_end_element(e_, "note"));
         return 0;
     }
@@ -7597,7 +7607,7 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
         // if no tie added yet, convert the "tie" into "tied" and add it.
         if (note && !note->tie_for() && !note->tie_back() && !tie_type.empty()) {
             Notation notation = Notation("tied");
-            const String type2 = "type";
+            const loia::String type2 = "type";
             notation.add_attribute(type2, tie_type);
             add_tie(notation, note, cr->track(), ties_, unstarted_tie_notes_, unended_tie_notes_, logger_, &e_,
                     configuration()->import_layout());
@@ -7637,7 +7647,7 @@ Note *MusicXmlParserPass2::note(const String &part_id, Measure *measure, const F
                 }
                 if (tuplet && tuplet_action & MusicXmlTupletFlag::STOP_CURRENT) {
                     if (missing_curr.is_valid() && missing_curr > Fraction(0, 1)) {
-                        LOGD("add missing %s to current tuplet", muPrintable(missing_curr.to_string()));
+                        LOGD("add missing %s to current tuplet", missing_curr.to_string().c_str());
                         const int track = ms_track + ms_voice;
                         Rest *const extra_rest = add_rest(score_, measure, note_start_time + dura, track, ms_move,
                                                           TDuration{missing_curr * tuplet->ratio()}, missing_curr);
@@ -7755,16 +7765,16 @@ void MusicXmlParserPass2::note_print_spacing_no(Fraction &dura) {
 
 void MusicXmlParserPass2::duration(Fraction &dura) {
     dura.set(0, 0); // invalid unless set correctly
-    const String element_text = e_.read_text();
-    if (element_text.to_int() > 0) {
-        dura = pass1_.calc_ticks(element_text.to_int(), divs_, &e_);
+    const loia::String element_text = e_.read_text();
+    if (muse::text_ops::to_int(element_text) > 0) {
+        dura = pass1_.calc_ticks(muse::text_ops::to_int(element_text), divs_, &e_);
     } else {
-        logger_->log_error(String("illegal duration %1").arg(dura.to_string()), &e_);
+        logger_->log_error(muse::text_ops::arg("illegal duration %1", dura.to_string()), &e_);
     }
-    //LOGD("duration %s valid %d", muPrintable(dura.print()), dura.isValid());
+    //LOGD("duration %s valid %d", dura.print().c_str(), dura.isValid());
 }
 
-static FiguredBassItem::Modifier music_xml2_modifier(const String prefix) {
+static FiguredBassItem::Modifier music_xml2_modifier(const loia::String prefix) {
     if (prefix == "sharp") {
         return FiguredBassItem::Modifier::SHARP;
     } else if (prefix == "flat") {
@@ -7814,15 +7824,15 @@ FiguredBassItem *MusicXmlParserPass2::figure(const int idx, const bool paren, Fi
             e_.skip_current_element();
         } else if (e_.name() == "figure-number") {
             const Color color = Color::from_string(e_.attribute("color"));
-            String val = e_.read_text();
-            int i_val = val.to_int();
+            loia::String val = e_.read_text();
+            int i_val = muse::text_ops::to_int(val);
             // MusicXML spec states figure-number is a number
             // MuseScore can only handle single digit
             if (1 <= i_val && i_val <= 9) {
                 fgi->set_digit(i_val);
                 color_item(fgi, color);
             } else {
-                logger_->log_error(String("incorrect figure-number '%1'").arg(val), &e_);
+                logger_->log_error(muse::text_ops::arg("incorrect figure-number '%1'", val), &e_);
             }
         } else if (e_.name() == "prefix") {
             fgi->set_prefix(music_xml2_modifier(e_.read_text()));
@@ -7876,12 +7886,12 @@ FiguredBass *MusicXmlParserPass2::figured_bass() {
 
     const bool parentheses = e_.ascii_attribute("parentheses") == "yes";
     const bool print_object = e_.ascii_attribute("print-object") != "no";
-    const String placement = e_.attribute("placement");
+    const loia::String placement = e_.attribute("placement");
 
     color_item(fb, Color::from_string(e_.attribute("color")));
     fb->set_visible(print_object);
 
-    String normalized_text;
+    loia::String normalized_text;
     int idx = 0;
     while (e_.read_next_start_element()) {
         if (e_.name() == "duration") {
@@ -7897,7 +7907,7 @@ FiguredBass *MusicXmlParserPass2::figured_bass() {
             fb->append_item(p_item);
             // add item normalized text
             if (!normalized_text.empty()) {
-                normalized_text.append('\n');
+                normalized_text.push_back('\n');
             }
             normalized_text.append(p_item->normalized_text());
         } else {
@@ -7951,7 +7961,7 @@ FretDiagram *MusicXmlParserPass2::frame() {
             if (ok && val > 0) {
                 fd->set_fret_offset(val - 1);
             } else {
-                logger_->log_error(String("FretDiagram::readMusicXml: illegal first-fret %1").arg(val), &e_);
+                logger_->log_error(muse::text_ops::arg("FretDiagram::readMusicXml: illegal first-fret %1", val), &e_);
             }
         } else if (e_.name() == "frame-frets") {
             int val = e_.read_int();
@@ -7961,7 +7971,7 @@ FretDiagram *MusicXmlParserPass2::frame() {
                     fd->set_property_flags(Pid::FRET_FRETS, PropertyFlags::UNSTYLED);
                 }
             } else {
-                logger_->log_error(String("FretDiagram::readMusicXml: illegal frame-fret %1").arg(val), &e_);
+                logger_->log_error(muse::text_ops::arg("FretDiagram::readMusicXml: illegal frame-fret %1", val), &e_);
             }
         } else if (e_.name() == "frame-note") {
             int fret = -1;
@@ -7975,20 +7985,20 @@ FretDiagram *MusicXmlParserPass2::frame() {
                     actual_string = fd->strings() - string;
                 } else if (e_.name() == "barre") {
                     // Keep barres to be added later
-                    String t = e_.attribute("type");
+                    loia::String t = e_.attribute("type");
                     if (t == "start") {
                         b_starts[fret] = actual_string;
                     } else if (t == "stop") {
                         b_ends[fret] = actual_string;
                     } else {
-                        logger_->log_error(String("FretDiagram::readMusicXml: illegal frame-note barre type %1").arg(t), &e_);
+                        logger_->log_error(muse::text_ops::arg("FretDiagram::readMusicXml: illegal frame-note barre type %1", t), &e_);
                     }
                     skip_log_curr_elem();
                 } else {
                     skip_log_curr_elem();
                 }
             }
-            logger_->log_debug_info(String("FretDiagram::readMusicXml string %1 fret %2").arg(string).arg(fret), &e_);
+            logger_->log_debug_info(muse::text_ops::arg("FretDiagram::readMusicXml string %1 fret %2", string, fret), &e_);
 
             if (string > 0) {
                 if (fret == 0) {
@@ -8000,7 +8010,7 @@ FretDiagram *MusicXmlParserPass2::frame() {
                     fd->set_dot(actual_string, fret - fd->fret_offset(), true);
                 }
             } else {
-                logger_->log_error(String("FretDiagram::readMusicXml: illegal frame-note string %1").arg(string), &e_);
+                logger_->log_error(muse::text_ops::arg("FretDiagram::readMusicXml: illegal frame-note string %1", string), &e_);
             }
         } else if (e_.name() == "frame-strings") {
             int val = e_.read_int();
@@ -8012,7 +8022,7 @@ FretDiagram *MusicXmlParserPass2::frame() {
                     fd->set_marker(i, FretMarkerType::CROSS);
                 }
             } else {
-                logger_->log_error(String("FretDiagram::readMusicXml: illegal frame-strings %1").arg(val), &e_);
+                logger_->log_error(muse::text_ops::arg("FretDiagram::readMusicXml: illegal frame-strings %1", val), &e_);
             }
         } else {
             skip_log_curr_elem();
@@ -8043,7 +8053,7 @@ FretDiagram *MusicXmlParserPass2::frame() {
  Parse the /score-partwise/part/measure/harmony node.
  */
 
-void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measure *measure, const Fraction &s_time,
+void MusicXmlParserPass2::harmony(const loia::String &part_id, [[maybe_unused]] Measure *measure, const Fraction &s_time,
                                   HarmonyMap &harmony_map) {
     track_idx_t track = pass1_.track_for_part(part_id);
 
@@ -8051,11 +8061,11 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
     Key key = staff ? staff->key(s_time) : Key::INVALID;
 
     const Color color = Color::from_string(e_.attribute("color"));
-    const String font_family = e_.attribute("font-family");
-    const String placement = e_.attribute("placement");
+    const loia::String font_family = e_.attribute("font-family");
+    const loia::String placement = e_.attribute("placement");
     const bool print_object = e_.ascii_attribute("print-object") != "no";
 
-    String kind, kind_text, function_text, inversion_text, symbols, parens;
+    loia::String kind, kind_text, function_text, inversion_text, symbols, parens;
     loia::Vec<HDegree> degree_list;
 
     FretDiagram *fd = nullptr;
@@ -8077,7 +8087,7 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
                 degree_list.clear();
                 info = new HarmonyInfo(score_);
             }
-            String step;
+            loia::String step;
             int alter = 0;
             bool invalid_root = false;
             while (e_.read_next_start_element()) {
@@ -8092,7 +8102,7 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
                 } else if (e_.name() == "root-alter") {
                     // attributes: print-object, print-style
                     //             location (left-right)
-                    alter = e_.read_text().trimmed().to_int();
+                    alter = muse::text_ops::to_int(muse::text_ops::trim_unicode(e_.read_text()));
                 } else {
                     skip_log_curr_elem();
                 }
@@ -8115,15 +8125,15 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
             while (e_.read_next_start_element()) {
                 if (e_.name() == "numeral-root") {
                     function_text = e_.attribute("text");
-                    const String numeral_root = e_.read_text();
-                    if (function_text.is_empty() || function_text.at(0).is_digit()) {
+                    const loia::String numeral_root = e_.read_text();
+                    if (function_text.empty() || muse::text_ops::is_unicode_digit(static_cast<unsigned char>(function_text[0]))) {
                         ha->set_harmony_type(HarmonyType::NASHVILLE);
                         set_harmony_root_tpc_from_function(info, ha, numeral_root, key);
                     } else {
                         ha->set_harmony_type(HarmonyType::ROMAN);
                     }
                 } else if (e_.name() == "numeral-alter") {
-                    const int alter = e_.read_text().to_int();
+                    const int alter = muse::text_ops::to_int(e_.read_text());
                     switch (alter) {
                         case -1: set_harmony_root_tpc_from_function(info, ha, "b" + harmony_xml_function(info, ha, key), key); break;
                         case 1: set_harmony_root_tpc_from_function(info, ha, "#" + harmony_xml_function(info, ha, key), key); break;
@@ -8145,14 +8155,14 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
                 info->set_root_tpc(Tpc::TPC_INVALID);
             }
         } else if (e_.name() == "inversion") {
-            const int inversion = e_.read_text().to_int();
+            const int inversion = muse::text_ops::to_int(e_.read_text());
             switch (inversion) {
                 case 1: inversion_text = "6"; break;
                 case 2: inversion_text = "64"; break;
                 default: inversion_text = ""; break;
             }
         } else if (e_.name() == "bass") {
-            String step;
+            loia::String step;
             int alter = 0;
             while (e_.read_next_start_element()) {
                 if (e_.name() == "bass-step") {
@@ -8161,7 +8171,7 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
                 } else if (e_.name() == "bass-alter") {
                     // attributes: print-object, print-style
                     //             location (left-right)
-                    alter = e_.read_text().trimmed().to_int();
+                    alter = muse::text_ops::to_int(muse::text_ops::trim_unicode(e_.read_text()));
                 } else {
                     skip_log_curr_elem();
                 }
@@ -8170,12 +8180,12 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
         } else if (e_.name() == "degree") {
             int degree_value = 0;
             int degree_alter = 0;
-            String degree_type;
+            loia::String degree_type;
             while (e_.read_next_start_element()) {
                 if (e_.name() == "degree-value") {
                     degree_value = e_.read_int();
                 } else if (e_.name() == "degree-alter") {
-                    degree_alter = e_.read_text().trimmed().to_int();
+                    degree_alter = muse::text_ops::to_int(muse::text_ops::trim_unicode(e_.read_text()));
                 } else if (e_.name() == "degree-type") {
                     degree_type = e_.read_text();
                 } else {
@@ -8184,10 +8194,8 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
             }
             if (degree_value <= 0 || degree_value > 13 || degree_alter < -2 || degree_alter > 2 ||
                 (degree_type != "add" && degree_type != "alter" && degree_type != "subtract")) {
-                logger_->log_error(String("incorrect degree: degreeValue=%1 degreeAlter=%2 degreeType=%3")
-                                       .arg(degree_value)
-                                       .arg(degree_alter)
-                                       .arg(degree_type),
+                logger_->log_error(muse::text_ops::arg("incorrect degree: degreeValue=%1 degreeAlter=%2 degreeType=%3", degree_value,
+                                                       degree_alter, degree_type),
                                    &e_);
             } else {
                 if (degree_type == "add") {
@@ -8207,12 +8215,12 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
             prevent_negative_tick(s_time, offset, logger_);
         } else if (e_.name() == "staff") {
             size_t nstaves = pass1_.get_part(part_id)->nstaves();
-            String str_staff = e_.read_text();
-            int staff_idx = pass1_.get_music_xml_part(part_id).staff_number_to_index(str_staff.to_int());
+            loia::String str_staff = e_.read_text();
+            int staff_idx = pass1_.get_music_xml_part(part_id).staff_number_to_index(muse::text_ops::to_int(str_staff));
             if (staff_idx >= 0 && staff_idx < int(nstaves)) {
                 track += staff_idx * ::mu::engraving::voices;
             } else {
-                logger_->log_error(String("invalid staff %1").arg(str_staff), &e_);
+                logger_->log_error(muse::text_ops::arg("invalid staff %1", str_staff), &e_);
             }
         } else {
             skip_log_curr_elem();
@@ -8228,7 +8236,7 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
         info->set_text_name(d->names.front());
     } else {
         info->set_id(-1);
-        String text_name = function_text + kind_text + inversion_text;
+        loia::String text_name = function_text + kind_text + inversion_text;
         info->set_text_name(text_name);
     }
     ha->add_chord(info);
@@ -8284,9 +8292,9 @@ void MusicXmlParserPass2::harmony(const String &part_id, [[maybe_unused]] Measur
  Collects beamTypes, used in computeBeamMode.
  */
 
-void MusicXmlParserPass2::beam(loia::HashMap<int, String> &beam_types) {
+void MusicXmlParserPass2::beam(loia::HashMap<int, loia::String> &beam_types) {
     const auto parsed_beam_no = muse::text_ops::parse_int<int>(e_.ascii_attribute("number"));
-    String s = e_.read_text();
+    loia::String s = e_.read_text();
 
     beam_types.emplace(parsed_beam_no.value_or(1), s);
 }
@@ -8351,13 +8359,13 @@ MusicXmlParserLyric::MusicXmlParserLyric(const LyricNumberHandler lyric_number_h
  */
 
 void MusicXmlParserLyric::skip_log_curr_elem() {
-    //_logger->logDebugInfo(String("skipping '%1'").arg(_e.name().toString()), &_e);
+    //logger_->log_debug_info(muse::text_ops::arg("skipping '%1'", e_.name()), &e_);
     e_.skip_current_element();
 }
 
-void MusicXmlParserLyric::read_elision(String &formatted_text) {
-    const String text = e_.read_text();
-    const String smufl = e_.attribute("smufl");
+void MusicXmlParserLyric::read_elision(loia::String &formatted_text) {
+    const loia::String text = e_.read_text();
+    const loia::String smufl = e_.attribute("smufl");
     if (!text.empty()) {
         formatted_text += text;
     } else if (!smufl.empty()) {
@@ -8373,7 +8381,7 @@ void MusicXmlParserLyric::read_elision(String &formatted_text) {
 
 void MusicXmlParserLyric::parse(bool visibility) {
     bool has_extend = false;
-    const String lyric_number = e_.attribute("number");
+    const loia::String lyric_number = e_.attribute("number");
     const Color lyric_color = Color::from_string(e_.attribute("color"));
     const bool print_lyric = visibility ? e_.ascii_attribute("print-object") != "no" : e_.ascii_attribute("print-object") == "yes";
     placement_ = e_.attribute("placement");
@@ -8382,8 +8390,8 @@ void MusicXmlParserLyric::parse(bool visibility) {
     default_y_ = e_.double_attribute("default-y") * -0.1 * ::mu::engraving::dpmm;
     LyricsSyllabic syllabic = LyricsSyllabic::SINGLE;
 
-    String extend_type;
-    String formatted_text;
+    loia::String extend_type;
+    loia::String formatted_text;
 
     while (e_.read_next_start_element()) {
         if (e_.name() == "elision") {
@@ -8393,7 +8401,7 @@ void MusicXmlParserLyric::parse(bool visibility) {
             extend_type = e_.attribute("type");
             e_.skip_current_element(); // skip but don't log
         } else if (e_.name() == "syllabic") {
-            String syll = e_.read_text();
+            loia::String syll = e_.read_text();
             if (syll == "single") {
                 syllabic = LyricsSyllabic::SINGLE;
             } else if (syll == "begin") {
@@ -8403,7 +8411,7 @@ void MusicXmlParserLyric::parse(bool visibility) {
             } else if (syll == "middle") {
                 syllabic = LyricsSyllabic::MIDDLE;
             } else {
-                LOGD("unknown syllabic %s", muPrintable(syll)); // TODO
+                LOGD("unknown syllabic %s", syll.c_str()); // TODO
             }
         } else if (e_.name() == "text") {
             formatted_text += xmlpass2::next_part_of_formatted_string(e_, configuration_, *score_->engraving_fonts());
@@ -8422,10 +8430,10 @@ void MusicXmlParserLyric::parse(bool visibility) {
         logger_->log_error("invalid lyrics number (<0)", &e_);
         return;
     } else if (lyric_no > ::mu::iex::musicxml::max_lyrics) {
-        logger_->log_error(String("too much lyrics (>%1)").arg(::mu::iex::musicxml::max_lyrics), &e_);
+        logger_->log_error(muse::text_ops::arg("too much lyrics (>%1)", ::mu::iex::musicxml::max_lyrics), &e_);
         return;
     } else if (muse::contains(numbered_lyrics_, lyric_no)) {
-        logger_->log_error(String("duplicate lyrics number (%1)").arg(lyric_number), &e_);
+        logger_->log_error(muse::text_ops::arg("duplicate lyrics number (%1)", lyric_number), &e_);
         return;
     }
 
@@ -8436,7 +8444,7 @@ void MusicXmlParserLyric::parse(bool visibility) {
         item = Factory::create_lyrics(score_->dummy());
     }
 
-    //LOGD("formatted lyric '%s'", muPrintable(formattedText));
+    //LOGD("formatted lyric '%s'", formatted_text.c_str());
     item->set_xml_text(formatted_text);
     color_item(item, lyric_color);
     item->set_visible(print_lyric);
@@ -8469,7 +8477,7 @@ void MusicXmlParserLyric::parse(bool visibility) {
     }
 }
 
-String MusicXmlParserLyric::placement() const {
+loia::String MusicXmlParserLyric::placement() const {
     if (placement_ == "" && has_total_y()) {
         return total_y() < 0 ? "above" : "below";
     } else {
@@ -8477,11 +8485,11 @@ String MusicXmlParserLyric::placement() const {
     }
 }
 
-bool MusicXmlParserLyric::is_likely_sticking(const String &text, const LyricsSyllabic syllabic, const bool has_extend) {
+bool MusicXmlParserLyric::is_likely_sticking(const loia::String &text, const LyricsSyllabic syllabic, const bool has_extend) {
     if (!configuration_.infer_text_type()) {
         return false;
     }
-    String plain_words = MScoreTextToMusicXml::to_plain_text(text);
+    loia::String plain_words = MScoreTextToMusicXml::to_plain_text(text);
     return is_sticking_text(plain_words.view()) && syllabic == LyricsSyllabic::SINGLE && !has_extend && !is_voice_staff_;
 }
 
@@ -8494,7 +8502,7 @@ bool MusicXmlParserLyric::is_likely_sticking(const String &text, const LyricsSyl
  */
 
 void MusicXmlParserNotations::slur() {
-    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "notations");
+    Notation notation = Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "notations");
     notation.set_visible(visible_);
     notations_.push_back(notation);
 
@@ -8516,11 +8524,11 @@ void MusicXmlParserNotations::slur() {
 
 static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, Note *note, const Fraction &tick, MusicXmlLogger *logger,
                      const XmlStreamReader *const xmlreader, bool import_layout) {
-    int slur_no = notation.attribute("number").to_int();
+    int slur_no = muse::text_ops::to_int(notation.attribute("number"));
     if (slur_no > 0) {
         slur_no--;
     }
-    const String slur_type = notation.attribute("type");
+    const loia::String slur_type = notation.attribute("type");
 
     const track_idx_t track = cr->track();
     Score *score = cr->score();
@@ -8534,7 +8542,7 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
     if (slur_type == "start") {
         if (slurs[slur_no].is_start()) {
             // slur start when slur already started: report error
-            logger->log_error(String("ignoring duplicate slur start"), xmlreader);
+            logger->log_error(loia::String("ignoring duplicate slur start"), xmlreader);
         } else if (slurs[slur_no].is_stop()) {
             // slur start when slur already stopped: wrap up
             Slur *new_slur = slurs[slur_no].slur();
@@ -8550,7 +8558,7 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
             }
             const Fraction tick2 = new_slur->end_element()->tick();
             if (tick2 < tick) {
-                logger->log_error(String("slur end is before slur start"), xmlreader);
+                logger->log_error(loia::String("slur end is before slur start"), xmlreader);
                 delete new_slur;
                 return;
             }
@@ -8563,7 +8571,7 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
             // slur start for new slur: init
             Slur *new_slur = notation.name() == "slur" ? Factory::create_slur(score->dummy()) :
                                                          to_slur(Factory::create_hammer_on_pull_off(score->dummy()));
-            const String line_type = notation.attribute("line-type");
+            const loia::String line_type = notation.attribute("line-type");
             if (line_type == "dashed") {
                 new_slur->set_style_type(SlurStyleType::DASHED);
             } else if (line_type == "dotted") {
@@ -8576,14 +8584,14 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
             new_slur->set_tick(tick);
             new_slur->set_start_element(cr);
             if (import_layout) {
-                const String orientation = notation.attribute("orientation");
-                const String placement = notation.attribute("placement");
+                const loia::String orientation = notation.attribute("orientation");
+                const loia::String placement = notation.attribute("placement");
                 if (orientation == "over" || placement == "above") {
                     new_slur->set_slur_direction(DirectionV::UP);
                 } else if (orientation == "under" || placement == "below") {
                     new_slur->set_slur_direction(DirectionV::DOWN);
                 } else if (!orientation.empty() || !placement.empty()) {
-                    logger->log_error(String("unknown slur orientation/placement: %1/%2").arg(orientation).arg(placement), xmlreader);
+                    logger->log_error(muse::text_ops::arg("unknown slur orientation/placement: %1/%2", orientation, placement), xmlreader);
                 }
             }
             new_slur->set_track(track);
@@ -8613,7 +8621,7 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
             score->add_element(new_slur);
         } else if (slurs[slur_no].is_stop()) {
             // slur stop when slur already stopped: report error
-            logger->log_error(String("ignoring duplicate slur stop"), xmlreader);
+            logger->log_error(loia::String("ignoring duplicate slur stop"), xmlreader);
         } else {
             // slur stop for new slur: init
             Slur *new_slur = Factory::create_slur(score->dummy());
@@ -8626,7 +8634,7 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
     } else if (slur_type == "continue") {
         // ignore
     } else {
-        logger->log_error(String("unknown slur type %1").arg(slur_type), xmlreader);
+        logger->log_error(muse::text_ops::arg("unknown slur type %1", slur_type), xmlreader);
     }
 }
 
@@ -8639,7 +8647,7 @@ static void add_slur(const Notation &notation, SlurStack &slurs, ChordRest *cr, 
  */
 
 void MusicXmlParserNotations::tied() {
-    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "notations");
+    Notation notation = Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "notations");
     notation.set_visible(visible_);
     // Make sure "stops" get processed before "starts"
     if (notation.attribute("type") == "stop") {
@@ -8647,9 +8655,9 @@ void MusicXmlParserNotations::tied() {
     } else {
         notations_.push_back(notation);
     }
-    String tied_type = notation.attribute("type");
+    loia::String tied_type = notation.attribute("type");
     if (tied_type != "start" && tied_type != "stop" && tied_type != "let-ring") {
-        logger_->log_error(String("unknown tied type %1").arg(tied_type), &e_);
+        logger_->log_error(muse::text_ops::arg("unknown tied type %1", tied_type), &e_);
     }
 
     e_.skip_current_element(); // skip but don't log
@@ -8686,7 +8694,7 @@ void MusicXmlParserNotations::dynamics() {
 void MusicXmlParserNotations::articulations() {
     while (e_.read_next_start_element()) {
         SymId id{SymId::NO_SYM};
-        if (convert_articulation_to_sym_id(String::from_ascii(e_.name()), id)) {
+        if (convert_articulation_to_sym_id(muse::text_ops::from_ascii(e_.name()), id)) {
             if (e_.name() == "detached-legato") {
                 Notation artic = Notation::notation_with_attributes("tenuto", e_.attributes(), "articulations", SymId::ARTIC_TENUTO_ABOVE);
                 artic.set_visible(visible_);
@@ -8695,14 +8703,15 @@ void MusicXmlParserNotations::articulations() {
                 artic.set_visible(visible_);
                 notations_.push_back(artic);
             } else {
-                Notation artic = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "articulations", id);
+                Notation artic =
+                    Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "articulations", id);
                 artic.set_visible(visible_);
                 notations_.push_back(artic);
             }
             e_.skip_current_element(); // skip but don't log
         } else if (e_.name() == "breath-mark") {
             loia::Vec<XmlStreamReader::Attribute> attributes = e_.attributes();
-            String value = e_.read_text();
+            loia::String value = e_.read_text();
             engraving::SymId breath = SymId::NO_SYM;
             if (value == "tick") {
                 breath = SymId::BREATH_MARK_TICK;
@@ -8719,7 +8728,7 @@ void MusicXmlParserNotations::articulations() {
             notations_.push_back(notation);
         } else if (e_.name() == "caesura") {
             loia::Vec<XmlStreamReader::Attribute> attributes = e_.attributes();
-            String value = e_.read_text();
+            loia::String value = e_.read_text();
             engraving::SymId caesura = SymId::NO_SYM;
             if (value == "curved") {
                 caesura = SymId::CAESURA_CURVED;
@@ -8737,15 +8746,16 @@ void MusicXmlParserNotations::articulations() {
             notations_.push_back(notation);
         } else if (e_.name() == "doit" || e_.name() == "falloff" || e_.name() == "plop" || e_.name() == "scoop") {
             Notation artic = Notation::notation_with_attributes("chord-line", e_.attributes(), "articulations");
-            artic.set_sub_type(String::from_ascii(e_.name()));
+            artic.set_sub_type(muse::text_ops::from_ascii(e_.name()));
             artic.set_visible(visible_);
             notations_.push_back(artic);
             e_.skip_current_element(); // skip but don't log
         } else if (e_.name() == "other-articulation") {
-            const String smufl = e_.attribute("smufl");
+            const loia::String smufl = e_.attribute("smufl");
             SymId sid = SymNames::sym_id_by_name(smufl, SymId::NO_SYM);
-            Notation artic = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "articulations", sid);
-            const String artic_text = e_.read_text();
+            Notation artic =
+                Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "articulations", sid);
+            const loia::String artic_text = e_.read_text();
             artic.set_text(artic_text);
 
             if (!smufl.empty() || !artic_text.empty()) {
@@ -8771,8 +8781,8 @@ void MusicXmlParserNotations::ornaments() {
     // <trill-mark placement="above"/>
     while (e_.read_next_start_element()) {
         SymId id{SymId::NO_SYM};
-        if (convert_articulation_to_sym_id(String::from_ascii(e_.name()), id)) {
-            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "ornaments", id);
+        if (convert_articulation_to_sym_id(muse::text_ops::from_ascii(e_.name()), id)) {
+            Notation notation = Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "ornaments", id);
             notation.set_visible(visible_);
             notations_.push_back(notation);
             e_.skip_current_element(); // skip but don't log
@@ -8806,7 +8816,7 @@ void MusicXmlParserNotations::ornaments() {
         } else if (e_.name() == "inverted-mordent" || e_.name() == "mordent") {
             mordent_normal_or_inverted();
         } else if (e_.name() == "other-ornament") {
-            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "ornaments");
+            Notation notation = Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "ornaments");
             notation.set_visible(visible_);
             notations_.push_back(notation);
             e_.skip_current_element(); // skip but don't log
@@ -8835,20 +8845,20 @@ void MusicXmlParserNotations::ornaments() {
 void MusicXmlParserNotations::technical() {
     while (e_.read_next_start_element()) {
         SymId id{SymId::NO_SYM};
-        const String smufl = e_.attribute("smufl");
+        const loia::String smufl = e_.attribute("smufl");
         if (!smufl.empty()) {
             id = SymNames::sym_id_by_name(smufl, SymId::NO_SYM);
-            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "technical", id);
+            Notation notation = Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "technical", id);
             notation.set_visible(visible_);
             notations_.push_back(notation);
             e_.skip_current_element();
-        } else if (convert_articulation_to_sym_id(String::from_ascii(e_.name()), id)) {
-            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "technical", id);
+        } else if (convert_articulation_to_sym_id(muse::text_ops::from_ascii(e_.name()), id)) {
+            Notation notation = Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "technical", id);
             notation.set_visible(visible_);
             notations_.push_back(notation);
             e_.skip_current_element(); // skip but don't log
         } else if (e_.name() == "fingering" || e_.name() == "fret" || e_.name() == "pluck" || e_.name() == "string" || e_.name() == "tap") {
-            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "technical");
+            Notation notation = Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "technical");
             notation.set_text(e_.read_text());
             notation.set_visible(visible_);
             notations_.push_back(notation);
@@ -8857,7 +8867,7 @@ void MusicXmlParserNotations::technical() {
         } else if (e_.name() == "handbell") {
             const loia::Vec<XmlStreamReader::Attribute> attributes = e_.attributes();
             convert_articulation_to_sym_id(e_.read_text(), id);
-            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), attributes, "technical", id);
+            Notation notation = Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), attributes, "technical", id);
             notation.set_visible(visible_);
             notations_.push_back(notation);
         } else if (e_.name() == "harmon-mute") {
@@ -8866,7 +8876,7 @@ void MusicXmlParserNotations::technical() {
             hole();
         } else if (e_.name() == "tap") {
             id = (e_.attribute("hand") == "left") ? SymId::GUITAR_LEFT_HAND_TAPPING : SymId::GUITAR_RIGHT_HAND_TAPPING;
-            Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "technical");
+            Notation notation = Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "technical");
             notation.set_visible(visible_);
             notations_.push_back(notation);
             e_.skip_current_element(); // skip but don't log
@@ -8880,7 +8890,7 @@ void MusicXmlParserNotations::technical() {
 
 void MusicXmlParserNotations::other_technical() {
     const Color color = Color::from_string(e_.attribute("color"));
-    const String text = e_.read_text();
+    const loia::String text = e_.read_text();
 
     if (text == "z") {
         // Buzz roll
@@ -8901,16 +8911,16 @@ void MusicXmlParserNotations::other_technical() {
 
 void MusicXmlParserNotations::harmonic() {
     Notation notation =
-        Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "technical", SymId::STRINGS_HARMONIC);
+        Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "technical", SymId::STRINGS_HARMONIC);
 
     while (e_.read_next_start_element()) {
-        String name = String::from_ascii(e_.name());
+        loia::String name = muse::text_ops::from_ascii(e_.name());
         if (name == "natural") {
             notation.set_sub_type(name);
             notation.set_visible(visible_);
             e_.skip_current_element();     // skip but don't log
         } else if (name == "artificial") { // TODO: add artificial harmonic when supported by MuseScore
-            logger_->log_error(String("unsupported harmonic type/pitch '%1'").arg(name), &e_);
+            logger_->log_error(muse::text_ops::arg("unsupported harmonic type/pitch '%1'", name), &e_);
             notation.set_sym_id(SymId::NO_SYM);
             e_.skip_current_element();
         } else {
@@ -8933,10 +8943,10 @@ void MusicXmlParserNotations::harmon_mute() {
     engraving::SymId mute = SymId::BRASS_HARMON_MUTE_CLOSED;
     const loia::Vec<XmlStreamReader::Attribute> attributes = e_.attributes();
     while (e_.read_next_start_element()) {
-        String name = String::from_ascii(e_.name());
+        loia::String name = muse::text_ops::from_ascii(e_.name());
         if (name == "harmon-closed") {
-            const String location = e_.attribute("location");
-            String value = e_.read_text();
+            const loia::String location = e_.attribute("location");
+            loia::String value = e_.read_text();
             if (value == "yes") {
                 mute = SymId::BRASS_HARMON_MUTE_CLOSED;
             } else if (value == "no") {
@@ -8947,7 +8957,7 @@ void MusicXmlParserNotations::harmon_mute() {
                 } else if (location == "right") {
                     mute = SymId::BRASS_HARMON_MUTE_STEM_HALF_RIGHT;
                 } else {
-                    logger_->log_error(String("unsupported harmon-closed location '%1'").arg(location), &e_);
+                    logger_->log_error(muse::text_ops::arg("unsupported harmon-closed location '%1'", location), &e_);
                     mute = SymId::BRASS_HARMON_MUTE_STEM_HALF_LEFT;
                 }
             }
@@ -8973,8 +8983,8 @@ void MusicXmlParserNotations::hole() {
     const loia::Vec<XmlStreamReader::Attribute> attributes = e_.attributes();
     while (e_.read_next_start_element()) {
         if (e_.name() == "hole-closed") {
-            const String location = e_.attribute("location");
-            const String value = e_.read_text();
+            const loia::String location = e_.attribute("location");
+            const loia::String value = e_.read_text();
             if (value == "yes") {
                 hole = SymId::WIND_CLOSED_HOLE;
             } else if (value == "no") {
@@ -8985,7 +8995,7 @@ void MusicXmlParserNotations::hole() {
                 } else if (location == "right") {
                     hole = SymId::WIND_HALF_CLOSED_HOLE1;
                 } else {
-                    logger_->log_error(String("unsupported hole-closed location '%1'").arg(location), &e_);
+                    logger_->log_error(muse::text_ops::arg("unsupported hole-closed location '%1'", location), &e_);
                     hole = SymId::WIND_HALF_CLOSED_HOLE3;
                 }
             }
@@ -9003,11 +9013,11 @@ void MusicXmlParserNotations::hole() {
 //---------------------------------------------------------
 
 void MusicXmlParserNotations::add_technical(const Notation &notation, Note *note) {
-    const String placement = notation.attribute("placement");
-    const String font_weight = notation.attribute("font-weight");
-    const double font_size = notation.attribute("font-size").to_double();
-    const String font_style = notation.attribute("font-style");
-    const String font_family = notation.attribute("font-family");
+    const loia::String placement = notation.attribute("placement");
+    const loia::String font_weight = notation.attribute("font-weight");
+    const double font_size = muse::text_ops::to_double(notation.attribute("font-size"));
+    const loia::String font_style = notation.attribute("font-style");
+    const loia::String font_family = notation.attribute("font-family");
     const Color color = Color::from_string(notation.attribute("color"));
     if (notation.name() == "fingering") {
         // TODO: distinguish between keyboards (style TextStyleName::FINGERING)
@@ -9015,7 +9025,7 @@ void MusicXmlParserNotations::add_technical(const Notation &notation, Note *note
         add_text_to_note(e_.byte_offset(), notation.text(), placement, font_weight, font_size, font_style, font_family, notation.visible(),
                          color, TextStyleType::FINGERING, score_, note, pass2_.configuration()->need_use_default_font());
     } else if (notation.name() == "fret") {
-        int fret = notation.text().to_int();
+        int fret = muse::text_ops::to_int(notation.text());
         if (note) {
             if (note->staff()->is_tab_staff(Fraction(0, 1))) {
                 note->set_fret(fret);
@@ -9029,7 +9039,7 @@ void MusicXmlParserNotations::add_technical(const Notation &notation, Note *note
     } else if (notation.name() == "string") {
         if (note) {
             if (note->staff()->is_tab_staff(Fraction(0, 1))) {
-                note->set_string(notation.text().to_int() - 1);
+                note->set_string(muse::text_ops::to_int(notation.text()) - 1);
             } else {
                 add_text_to_note(e_.byte_offset(), notation.text(), placement, font_weight, font_size, font_style, font_family,
                                  notation.visible(), color, TextStyleType::STRING_NUMBER, score_, note,
@@ -9070,7 +9080,7 @@ void MusicXmlParserNotations::arpeggio() {
  */
 
 void MusicXmlParserNotations::mordent_normal_or_inverted() {
-    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "ornaments");
+    Notation notation = Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "ornaments");
     notation.set_text(e_.read_text());
     notation.set_visible(visible_);
     notations_.push_back(notation);
@@ -9086,7 +9096,7 @@ void MusicXmlParserNotations::mordent_normal_or_inverted() {
  */
 
 void MusicXmlParserNotations::glissando_slide() {
-    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "notations");
+    Notation notation = Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "notations");
     notation.set_text(e_.read_text());
     notations_.push_back(notation);
 }
@@ -9097,24 +9107,24 @@ void MusicXmlParserNotations::glissando_slide() {
 
 static void add_glissando_slide(const Notation &notation, Note *note, Glissando *glissandi[::mu::iex::musicxml::max_number_level][2],
                                 MusicXmlSpannerMap &spanners, MusicXmlLogger *logger, const XmlStreamReader *const xmlreader) {
-    int glissando_number = notation.attribute("number").to_int();
+    int glissando_number = muse::text_ops::to_int(notation.attribute("number"));
     if (glissando_number > 0) {
         glissando_number--;
     }
-    const String glissando_type = notation.attribute("type");
+    const loia::String glissando_type = notation.attribute("type");
     const bool glissando_tag = notation.name() != "slide";
-    const String line_type = notation.attribute("line-type");
+    const loia::String line_type = notation.attribute("line-type");
     Glissando *&gliss = glissandi[glissando_number][glissando_tag];
 
     const Fraction tick = note->tick();
     const track_idx_t track = note->track();
 
     if (glissando_type == "start") {
-        const String glissando_text = notation.text();
+        const loia::String glissando_text = notation.text();
         if (gliss) {
-            logger->log_error(String("overlapping glissando/slide number %1").arg(glissando_number + 1), xmlreader);
+            logger->log_error(muse::text_ops::arg("overlapping glissando/slide number %1", glissando_number + 1), xmlreader);
         } else if (!note) {
-            logger->log_error(String("no note for glissando/slide number %1 start").arg(glissando_number + 1), xmlreader);
+            logger->log_error(muse::text_ops::arg("no note for glissando/slide number %1 start", glissando_number + 1), xmlreader);
         } else {
             gliss = Factory::create_glissando(note);
             gliss->set_start_element(note);
@@ -9142,9 +9152,9 @@ static void add_glissando_slide(const Notation &notation, Note *note, Glissando 
         }
     } else if (glissando_type == "stop") {
         if (!gliss) {
-            logger->log_error(String("glissando/slide number %1 stop without start").arg(glissando_number + 1), xmlreader);
+            logger->log_error(muse::text_ops::arg("glissando/slide number %1 stop without start", glissando_number + 1), xmlreader);
         } else if (!note) {
-            logger->log_error(String("no note for glissando/slide number %1 stop").arg(glissando_number + 1), xmlreader);
+            logger->log_error(muse::text_ops::arg("no note for glissando/slide number %1 stop", glissando_number + 1), xmlreader);
         } else if (gliss->tick() == tick) {
             // A gliss starting and ending on the same tick is a fall
             ChordLine *cl = Factory::create_chord_line(note->chord());
@@ -9159,8 +9169,8 @@ static void add_glissando_slide(const Notation &notation, Note *note, Glissando 
         } else {
             // Remove glissandos longer than 16 beats
             if ((tick + note->chord()->ticks()) - gliss->tick() >= Fraction(4, 1)) {
-                logger->log_error(String("glissando/slide number %1 too long (%2)")
-                                      .arg(glissando_number + 1, ((tick + note->chord()->ticks()) - gliss->tick()).ticks()),
+                logger->log_error(muse::text_ops::arg("glissando/slide number %1 too long (%2)", glissando_number + 1,
+                                                      ((tick + note->chord()->ticks()) - gliss->tick()).ticks()),
                                   xmlreader);
                 spanners.erase(gliss);
             } else {
@@ -9173,7 +9183,7 @@ static void add_glissando_slide(const Notation &notation, Note *note, Glissando 
             gliss = nullptr;
         }
     } else {
-        logger->log_error(String("unknown glissando/slide type %1").arg(glissando_type), xmlreader);
+        logger->log_error(muse::text_ops::arg("unknown glissando/slide type %1", glissando_type), xmlreader);
     }
 }
 
@@ -9181,7 +9191,7 @@ static void add_glissando_slide(const Notation &notation, Note *note, Glissando 
 //   addArpeggio
 //---------------------------------------------------------
 
-static void add_arpeggio(ChordRest *cr, String &arpeggio_type, int arpeggio_no, Color arpeggio_color, ArpeggioMap &arp_map,
+static void add_arpeggio(ChordRest *cr, loia::String &arpeggio_type, int arpeggio_no, Color arpeggio_color, ArpeggioMap &arp_map,
                          DelayedArpMap &delayed_arps) {
     if (cr->is_rest() && !arpeggio_type.empty()) {
         // If the arpeggio is attached to a rest, store to add to the next available chord
@@ -9247,10 +9257,10 @@ static void add_tie(const Notation &notation, Note *note, const track_idx_t trac
                     const XmlStreamReader *const xmlreader, bool import_layout) {
     IF_ASSERT_FAILED(note) { return; }
 
-    const String type = notation.attribute("type");
-    const String orientation = notation.attribute("orientation");
-    const String placement = notation.attribute("placement");
-    const String line_type = notation.attribute("line-type");
+    const loia::String type = notation.attribute("type");
+    const loia::String orientation = notation.attribute("orientation");
+    const loia::String placement = notation.attribute("placement");
+    const loia::String line_type = notation.attribute("line-type");
 
     TieLocation loc = TieLocation(note->pitch(), note->track());
 
@@ -9258,7 +9268,7 @@ static void add_tie(const Notation &notation, Note *note, const track_idx_t trac
         // ignore, nothing to do
     } else if (type == "start") {
         if (Tie *active_tie = muse::value(ties, loc, nullptr)) {
-            logger->log_error(String("Tie already active"), xmlreader);
+            logger->log_error(loia::String("Tie already active"), xmlreader);
             unended_tie_notes.push_back(active_tie->start_note());
             ties.erase(loc);
         }
@@ -9276,7 +9286,7 @@ static void add_tie(const Notation &notation, Note *note, const track_idx_t trac
             } else if (orientation == "under" || placement == "below") {
                 curr_tie->set_slur_direction(DirectionV::DOWN);
             } else if (!orientation.empty() || !placement.empty()) {
-                logger->log_error(String("unknown tied orientation/placement: %1/%2").arg(orientation).arg(placement), xmlreader);
+                logger->log_error(muse::text_ops::arg("unknown tied orientation/placement: %1/%2", orientation, placement), xmlreader);
             }
         }
 
@@ -9300,14 +9310,14 @@ static void add_tie(const Notation &notation, Note *note, const track_idx_t trac
                 curr_tie->set_end_note(note);
                 note->set_tie_back(curr_tie);
             } else {
-                logger->log_error(String("Intervening note in voice"), xmlreader);
+                logger->log_error(loia::String("Intervening note in voice"), xmlreader);
                 unstarted_tie_notes.push_back(note);
                 unended_tie_notes.push_back(curr_tie->start_note());
             }
             ties.erase(loc);
         } else {
             unstarted_tie_notes.push_back(note);
-            logger->log_error(String("Non-started tie terminated. No-op."), xmlreader);
+            logger->log_error(loia::String("Non-started tie terminated. No-op."), xmlreader);
         }
     } else if (type == "let-ring") {
         LaissezVib *lv_tie = Factory::create_laissez_vib(note);
@@ -9320,7 +9330,7 @@ static void add_tie(const Notation &notation, Note *note, const track_idx_t trac
             } else if (orientation == "under" || placement == "below") {
                 lv_tie->set_slur_direction(DirectionV::DOWN);
             } else if (!orientation.empty() || !placement.empty()) {
-                logger->log_error(String("unknown tied orientation/placement: %1/%2").arg(orientation).arg(placement), xmlreader);
+                logger->log_error(muse::text_ops::arg("unknown tied orientation/placement: %1/%2", orientation, placement), xmlreader);
             }
         }
 
@@ -9334,7 +9344,7 @@ static void add_tie(const Notation &notation, Note *note, const track_idx_t trac
 
         note->score()->undo_add_element(lv_tie);
     } else {
-        logger->log_error(String("unknown tied type %1").arg(type), xmlreader);
+        logger->log_error(muse::text_ops::arg("unknown tied type %1", type), xmlreader);
     }
 }
 
@@ -9342,7 +9352,7 @@ static void add_tie(const Notation &notation, Note *note, const track_idx_t trac
 //   addWavyLine
 //---------------------------------------------------------
 
-static void add_wavy_line(ChordRest *cr, const Fraction &tick, const int wavy_line_no, const String &wavy_line_type,
+static void add_wavy_line(ChordRest *cr, const Fraction &tick, const int wavy_line_no, const loia::String &wavy_line_type,
                           MusicXmlSpannerMap &spanners, TrillStack &trills, MusicXmlLogger *logger,
                           const XmlStreamReader *const xmlreader) {
     if (!wavy_line_type.empty()) {
@@ -9351,7 +9361,7 @@ static void add_wavy_line(ChordRest *cr, const Fraction &tick, const int wavy_li
         Trill *&trill = trills[wavy_line_no];
         if (wavy_line_type == "start" || wavy_line_type == "startstop") {
             if (trill) {
-                logger->log_error(String("overlapping wavy-line number %1").arg(wavy_line_no + 1), xmlreader);
+                logger->log_error(muse::text_ops::arg("overlapping wavy-line number %1", wavy_line_no + 1), xmlreader);
             } else {
                 trill = Factory::create_trill(cr->score()->dummy());
                 trill->set_track(track);
@@ -9372,14 +9382,14 @@ static void add_wavy_line(ChordRest *cr, const Fraction &tick, const int wavy_li
             }
         } else if (wavy_line_type == "stop") {
             if (!trill) {
-                logger->log_error(String("wavy-line number %1 stop without start").arg(wavy_line_no + 1), xmlreader);
+                logger->log_error(muse::text_ops::arg("wavy-line number %1 stop without start", wavy_line_no + 1), xmlreader);
             } else {
                 spanners[trill].second = tick.ticks() + ticks.ticks();
                 // LOGD("trill=%p second tick %d", trill, tick);
                 trill = nullptr;
             }
         } else {
-            logger->log_error(String("unknown wavy-line type %1").arg(wavy_line_type), xmlreader);
+            logger->log_error(muse::text_ops::arg("unknown wavy-line type %1", wavy_line_type), xmlreader);
         }
     }
 }
@@ -9390,7 +9400,7 @@ static void add_wavy_line(ChordRest *cr, const Fraction &tick, const int wavy_li
 
 static void add_breath(const Notation &notation, ChordRest *cr) {
     const SymId breath = notation.sym_id();
-    const String placement = notation.attribute("placement");
+    const loia::String placement = notation.attribute("placement");
 
     Segment *const seg = cr->measure()->get_segment(SegmentType::BREATH, cr->tick() + cr->ticks());
     Breath *const b = Factory::create_breath(seg);
@@ -9409,9 +9419,9 @@ static void add_breath(const Notation &notation, ChordRest *cr) {
 //---------------------------------------------------------
 
 static void add_chord_line(const Notation &notation, Note *note, MusicXmlLogger *logger, const XmlStreamReader *const xmlreader) {
-    const String chord_line_type = notation.sub_type();
-    const String line_type = notation.attribute("line-type");
-    const String line_shape = notation.attribute("line-shape");
+    const loia::String chord_line_type = notation.sub_type();
+    const loia::String line_type = notation.attribute("line-type");
+    const loia::String line_shape = notation.attribute("line-shape");
     if (!chord_line_type.empty()) {
         if (note) {
             ChordLine *const chordline = Factory::create_chord_line(note->chord());
@@ -9430,13 +9440,13 @@ static void add_chord_line(const Notation &notation, Note *note, MusicXmlLogger 
             if (line_type == "wavy") {
                 chordline->set_wavy(true);
             } else if (!line_type.empty() && line_type != "solid") {
-                logger->log_error(String("unsupported line-type: %1").arg(line_type), xmlreader);
+                logger->log_error(muse::text_ops::arg("unsupported line-type: %1", line_type), xmlreader);
             }
             chordline->set_visible(notation.visible());
             color_item(chordline, Color::from_string(notation.attribute("color")));
             note->chord()->add(chordline);
         } else {
-            logger->log_error(String("no note for %1").arg(chord_line_type), xmlreader);
+            logger->log_error(muse::text_ops::arg("no note for %1", chord_line_type), xmlreader);
         }
     }
 }
@@ -9449,11 +9459,11 @@ static void add_chord_line(const Notation &notation, Note *note, MusicXmlLogger 
  Helper function to create Notation with initial attributes.
  */
 
-Notation Notation::notation_with_attributes(const String &name, const loia::Vec<XmlStreamReader::Attribute> &attributes,
-                                            const String &parent, const SymId &sym_id) {
+Notation Notation::notation_with_attributes(const loia::String &name, const loia::Vec<XmlStreamReader::Attribute> &attributes,
+                                            const loia::String &parent, const SymId &sym_id) {
     Notation notation = Notation(name, parent, sym_id);
     for (const XmlStreamReader::Attribute &attr : attributes) {
-        notation.add_attribute(String::from_ascii(attr.name), attr.value);
+        notation.add_attribute(muse::text_ops::from_ascii(attr.name), attr.value);
     }
     return notation;
 }
@@ -9462,23 +9472,23 @@ Notation Notation::notation_with_attributes(const String &name, const loia::Vec<
 //   addAttribute
 //---------------------------------------------------------
 
-void Notation::add_attribute(const String &name, const String &value) { attributes_.emplace(name, value); }
+void Notation::add_attribute(const loia::String &name, const loia::String &value) { attributes_.emplace(name, value); }
 
 //---------------------------------------------------------
 //   attribute
 //---------------------------------------------------------
 
-String Notation::attribute(const String &name) const {
+loia::String Notation::attribute(const loia::String &name) const {
     const auto it = attributes_.find(name);
-    return (it != attributes_.end()) ? it->second : String();
+    return (it != attributes_.end()) ? it->second : loia::String();
 }
 
 //---------------------------------------------------------
 //   print
 //---------------------------------------------------------
 
-String Notation::print() const {
-    String res = name_;
+loia::String Notation::print() const {
+    loia::String res = name_;
 
     for (auto const &pair : attributes_) {
         res += " ";
@@ -9512,7 +9522,7 @@ MusicXmlParserNotations::MusicXmlParserNotations(XmlStreamReader &e, Score *scor
 // even when e.g. two incorrect notations are present
 // line number will be added by pass 2
 
-void MusicXmlParserNotations::add_error(const String &error) {
+void MusicXmlParserNotations::add_error(const loia::String &error) {
     if (!error.empty()) {
         logger_->log_error(error, &e_);
         errors_ += error;
@@ -9528,7 +9538,7 @@ void MusicXmlParserNotations::add_error(const String &error) {
  */
 
 void MusicXmlParserNotations::skip_log_curr_elem() {
-    //_logger->logDebugInfo(String("skipping '%1'").arg(_e.name().toString()), &_e);
+    //logger_->log_debug_info(muse::text_ops::arg("skipping '%1'", e_.name()), &e_);
     e_.skip_current_element();
 }
 
@@ -9579,7 +9589,7 @@ void MusicXmlParserNotations::parse() {
 
     /*
     for (const auto& notation : _notations) {
-          LOGD("%s", muPrintable(notation.print()));
+          LOGD("%s", notation.print().c_str());
           }
      */
 
@@ -9616,7 +9626,7 @@ void MusicXmlParserNotations::add_notation(const Notation &notation, ChordRest *
             add_chord_line(notation, note, logger_, &e_);
         }
     } else {
-        // LOGD("addNotation: notation has been skipped: %s %s", muPrintable(notation.name()), muPrintable(notation.parent()));
+        // LOGD("addNotation: notation has been skipped: %s %s", notation.name().c_str(), notation.parent().c_str());
     }
 }
 
@@ -9674,7 +9684,7 @@ void MusicXmlParserPass2::stem(DirectionV &sd, bool &nost) {
     sd = DirectionV::AUTO;
     nost = false;
 
-    String s = e_.read_text();
+    loia::String s = e_.read_text();
 
     if (s == "up") {
         sd = DirectionV::UP;
@@ -9684,7 +9694,7 @@ void MusicXmlParserPass2::stem(DirectionV &sd, bool &nost) {
         nost = true;
     } else if (s == "double") {
     } else {
-        logger_->log_error(String("unknown stem direction %1").arg(s), &e_);
+        logger_->log_error(muse::text_ops::arg("unknown stem direction %1", s), &e_);
     }
 }
 
@@ -9698,8 +9708,8 @@ void MusicXmlParserPass2::stem(DirectionV &sd, bool &nost) {
  */
 
 void MusicXmlParserNotations::fermata() {
-    Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "notations");
-    const String fermata_text = e_.read_text();
+    Notation notation = Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "notations");
+    const loia::String fermata_text = e_.read_text();
 
     notation.set_sym_id(convert_fermata_to_sym_id(fermata_text));
     notation.set_text(fermata_text);
@@ -9716,10 +9726,10 @@ void MusicXmlParserNotations::fermata() {
  */
 
 void MusicXmlParserNotations::tuplet() {
-    const String tuplet_type = e_.attribute("type");
-    const String tuplet_placement = e_.attribute("placement");
-    const String tuplet_bracket = e_.attribute("bracket");
-    const String tuplet_show_number = e_.attribute("show-number");
+    const loia::String tuplet_type = e_.attribute("type");
+    const loia::String tuplet_placement = e_.attribute("placement");
+    const loia::String tuplet_bracket = e_.attribute("bracket");
+    const loia::String tuplet_show_number = e_.attribute("show-number");
 
     // ignore possible children (currently not supported)
     e_.skip_current_element();
@@ -9729,7 +9739,7 @@ void MusicXmlParserNotations::tuplet() {
     } else if (tuplet_type == "stop") {
         tuplet_desc_.type = MusicXmlStartStop::STOP;
     } else if (!tuplet_type.empty() && tuplet_type != "start" && tuplet_type != "stop") {
-        logger_->log_error(String("unknown tuplet type '%1'").arg(tuplet_type), &e_);
+        logger_->log_error(muse::text_ops::arg("unknown tuplet type '%1'", tuplet_type), &e_);
     }
 
     // set bracket, leave at default if unspecified
@@ -9756,17 +9766,17 @@ void MusicXmlParserNotations::tuplet() {
     } else if (tuplet_placement.empty()) {
         // ignore
     } else {
-        logger_->log_error(String("unknown tuplet placement: %1").arg(tuplet_placement), &e_);
+        logger_->log_error(muse::text_ops::arg("unknown tuplet placement: %1", tuplet_placement), &e_);
     }
 }
 
 void MusicXmlParserNotations::other_notation() {
-    const String type = e_.attribute("type");
-    const String smufl = e_.attribute("smufl");
+    const loia::String type = e_.attribute("type");
+    const loia::String smufl = e_.attribute("smufl");
 
     if (!smufl.empty()) {
         SymId id = SymNames::sym_id_by_name(smufl, SymId::NO_SYM);
-        Notation notation = Notation::notation_with_attributes(String::from_ascii(e_.name()), e_.attributes(), "notations", id);
+        Notation notation = Notation::notation_with_attributes(muse::text_ops::from_ascii(e_.name()), e_.attributes(), "notations", id);
         notation.set_visible(visible_);
         notations_.push_back(notation);
         e_.skip_current_element();

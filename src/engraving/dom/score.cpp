@@ -57,6 +57,7 @@
 #include "factory.h"
 #include "fret.h"
 #include "glissando.h"
+#include "global/types/text_ops.h"
 #include "guitarbend.h"
 #include "harmony.h"
 #include "imageStore.h"
@@ -143,7 +144,7 @@ bool midi_output_trace = false;
 
 static void mark_instruments_as_primary(loia::Vec<Part *> &parts) {
 
-    loia::HashMap<String /*instrumentId*/, int /*count*/> instrument_count;
+    loia::HashMap<loia::String /*instrumentId*/, int /*count*/> instrument_count;
 
     for (Part *part : parts) {
         Instrument *instrument = part->instrument();
@@ -964,7 +965,7 @@ Text *Score::get_text(TextStyleType tid) const {
     return nullptr;
 }
 
-String Score::meta_tag(const String &s) const {
+loia::String Score::meta_tag(const loia::String &s) const {
     if (muse::contains(meta_tags_, s)) {
         return meta_tags_.at(s);
     }
@@ -972,7 +973,7 @@ String Score::meta_tag(const String &s) const {
     return muse::value(master_score_->meta_tags_, s);
 }
 
-void Score::set_meta_tag(const String &tag, const String &val) { meta_tags_.insert_or_assign(tag, val); }
+void Score::set_meta_tag(const loia::String &tag, const loia::String &val) { meta_tags_.insert_or_assign(tag, val); }
 
 void Score::set_synthesizer_state(const SynthesizerState &s) {
     // TODO: make undoable
@@ -1800,14 +1801,14 @@ void Score::remap_brackets_and_barlines() {
     }
 }
 
-void Score::add_lyrics(const Fraction &tick, staff_idx_t staff_idx, const String &txt) {
-    if (txt.trimmed().is_empty()) {
+void Score::add_lyrics(const Fraction &tick, staff_idx_t staff_idx, const loia::String &txt) {
+    if (muse::text_ops::trim_unicode(txt).empty()) {
         return;
     }
     Measure *measure = tick2measure(tick);
     Segment *seg = measure->find_segment(SegmentType::CHORD_REST, tick);
     if (seg == 0) {
-        LOGD("no segment found for lyrics<%s> at tick %d", muPrintable(txt), tick.ticks());
+        LOGD("no segment found for lyrics<%s> at tick %d", txt.c_str(), tick.ticks());
         return;
     }
 
@@ -1825,7 +1826,7 @@ void Score::add_lyrics(const Fraction &tick, staff_idx_t staff_idx, const String
         }
     }
     if (!lyrics_added) {
-        LOGD("no chord/rest for lyrics<%s> at tick %d, staff %zu", muPrintable(txt), tick.ticks(), staff_idx);
+        LOGD("no chord/rest for lyrics<%s> at tick %d, staff %zu", txt.c_str(), tick.ticks(), staff_idx);
     }
 }
 
@@ -2281,11 +2282,11 @@ loia::Vec<Lyrics *> Score::lyrics() const {
     return result;
 }
 
-String Score::extract_lyrics() const {
-    String result;
+loia::String Score::extract_lyrics() const {
+    loia::String result;
     loia::Vec<Lyrics *> list = lyrics();
     for (const Lyrics *l : list) {
-        String lyric = l->plain_text().trimmed();
+        loia::String lyric(muse::text_ops::trim_unicode(l->plain_text()));
         LyricsSyllabic ls = l->syllabic();
         if (ls == LyricsSyllabic::SINGLE || ls == LyricsSyllabic::END) {
             result += lyric + " ";
@@ -2293,7 +2294,7 @@ String Score::extract_lyrics() const {
             result += lyric;
         }
     }
-    return result.trimmed();
+    return loia::String(muse::text_ops::trim_unicode(result));
 }
 
 int Score::harmony_count() const {
@@ -2410,7 +2411,7 @@ void Score::set_style(const MStyle &s, const bool overlap) {
     }
 }
 
-String Score::name() const { return excerpt_ ? excerpt_->name() : String(); }
+loia::String Score::name() const { return excerpt_ ? excerpt_->name() : loia::String(); }
 
 //
 //  Return index for the staff in the score.
@@ -2721,7 +2722,7 @@ void Score::do_layout_range(const Fraction &st, const Fraction &et) {
         end = std::max(end, spanner->tick2());
     }
 
-    engraving_font_ = engraving_fonts()->font_by_name(style().value(Sid::MUSICAL_SYMBOL_FONT).value<String>().to_loia_string());
+    engraving_font_ = engraving_fonts()->font_by_name(style().value(Sid::MUSICAL_SYMBOL_FONT).value<loia::String>());
     layout_options_.note_head_width = engraving_font_->width(SymId::NOTEHEAD_BLACK, style().spatium() / style().default_spatium());
 
     if (start <= Fraction(0, 1) && (end < Fraction(0, 1) || end == Fraction::max()))
@@ -2787,7 +2788,7 @@ void Score::update_swing() {
                 continue;
             }
             const StaffTextBase *st = to_staff_text_base(e);
-            if (st->xml_text().is_empty()) {
+            if (st->xml_text().empty()) {
                 continue;
             }
             Staff *staff = st->staff();
@@ -2863,8 +2864,8 @@ void Score::update_channel() {
             }
             const StaffTextBase *st = to_staff_text_base(e);
             for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
-                String an(st->channel_name(voice));
-                if (an.is_empty()) {
+                loia::String an(st->channel_name(voice));
+                if (an.empty()) {
                     continue;
                 }
                 Staff *staff = Score::staff(st->staff_idx());

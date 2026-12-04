@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "textbase.h"
@@ -33,7 +34,7 @@ namespace mu::engraving {
 
 struct ChannelActions {
     int channel = 0;
-    loia::Vec<String> midi_action_names;
+    loia::Vec<loia::String> midi_action_names;
 };
 
 //---------------------------------------------------------
@@ -50,9 +51,9 @@ public:
 
     Segment *segment() const;
 
-    String channel_name(voice_idx_t voice) const { return channel_names_[voice]; }
+    loia::String channel_name(voice_idx_t voice) const { return channel_names_[voice]; }
 
-    void set_channel_name(voice_idx_t v, const String &s) { channel_names_[v] = s; }
+    void set_channel_name(voice_idx_t v, const loia::String &s) { channel_names_[v] = s; }
 
     void set_swing_parameters(int unit, int ratio) {
         swing_parameters_.swing_unit = unit;
@@ -92,7 +93,7 @@ protected:
     StaffTextBase(ElementType type, const StaffTextBase &st);
 
 private:
-    String channel_names_[4];
+    loia::String channel_names_[4];
     loia::Vec<ChannelActions> channel_actions_;
     SwingParameters swing_parameters_;
     bool set_aeolus_stops_ = false;

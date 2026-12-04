@@ -63,7 +63,7 @@ void ReadChordListHook::validate() {
     MStyle &style = score_->style();
     ChordList *chord_list = score_->chord_list();
 
-    String new_chord_description_file = style.style_st(Sid::CHORD_DESCRIPTION_FILE);
+    loia::String new_chord_description_file = style.style_st(Sid::CHORD_DESCRIPTION_FILE);
     if (new_chord_description_file != old_chord_description_file_) {
         if (!new_chord_description_file.starts_with("chords_") &&
             style.style_v(Sid::CHORD_STYLE).value<ChordStylePreset>() == ChordStylePreset::STANDARD) {
@@ -71,7 +71,7 @@ void ReadChordListHook::validate() {
             // but treat as "old" (114) score just in case
             style.set(Sid::CHORD_STYLE, ChordStylePreset::CUSTOM);
             style.set(Sid::CHORDS_XML_FILE, true);
-            LOGD("StyleData::load: custom chord description file %s with chordStyle == std", muPrintable(new_chord_description_file));
+            LOGD("StyleData::load: custom chord description file %s with chordStyle == std", new_chord_description_file.c_str());
         }
 
         bool custom = style.style_v(Sid::CHORD_STYLE).value<ChordStylePreset>() == ChordStylePreset::CUSTOM;

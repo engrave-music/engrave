@@ -22,8 +22,9 @@
 
 #pragma once
 
+#include <loia/string.h>
+
 #include "io/iodevice.h"
-#include "types/string.h"
 
 namespace mu::engraving {
 struct Score;
@@ -33,7 +34,7 @@ namespace mu::iex::musicxml {
 struct MusicXmlConfiguration;
 
 bool save_mxl(engraving::Score *, muse::io::IODevice *, const MusicXmlConfiguration &configuration);
-bool save_mxl(engraving::Score *score, const muse::String &name, const MusicXmlConfiguration &configuration);
+bool save_mxl(engraving::Score *score, const loia::String &name, const MusicXmlConfiguration &configuration);
 bool save_xml(engraving::Score *, muse::io::IODevice *, const MusicXmlConfiguration &configuration);
-bool save_xml(engraving::Score *, const muse::String &, const MusicXmlConfiguration &configuration);
+bool save_xml(engraving::Score *, const loia::String &, const MusicXmlConfiguration &configuration);
 } // namespace mu::iex::musicxml

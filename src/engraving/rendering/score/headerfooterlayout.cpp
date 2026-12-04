@@ -33,6 +33,7 @@
 #include "dom/text.h"
 #include "engraving/dom/dummyparent.h"
 #include "global/types/datetime.h"
+#include "global/types/text_ops.h"
 #include "layoutdatastore.h"
 #include "tlayout.h"
 
@@ -70,7 +71,7 @@ void HeaderFooterLayout::layout_header_footer(LayoutContext &ctx, Page *page) {
     }
 }
 
-void HeaderFooterLayout::create_update_header_text(LayoutContext &ctx, Page *page, int area, const String &s) {
+void HeaderFooterLayout::create_update_header_text(LayoutContext &ctx, Page *page, int area, const loia::String &s) {
     if (s.empty()) {
         remove_header_text(page, area);
         return;
@@ -111,7 +112,7 @@ void HeaderFooterLayout::create_update_header_text(LayoutContext &ctx, Page *pag
     }
 }
 
-void HeaderFooterLayout::create_update_footer_text(LayoutContext &ctx, Page *page, int area, const String &s) {
+void HeaderFooterLayout::create_update_footer_text(LayoutContext &ctx, Page *page, int area, const loia::String &s) {
     if (s.empty()) {
         remove_footer_text(page, area);
         return;
@@ -152,27 +153,27 @@ void HeaderFooterLayout::create_update_footer_text(LayoutContext &ctx, Page *pag
     }
 }
 
-bool HeaderFooterLayout::update_header_footer_text(LayoutContext &ctx, Page *page, Text *text, const String &s) {
+bool HeaderFooterLayout::update_header_footer_text(LayoutContext &ctx, Page *page, Text *text, const loia::String &s) {
     // Hack: we can't use toXmlEscaped on the entire string because this would erase any manual XML
     // formatting, but we do want to be able to use a plain '&' in favour of XML character entities ...
     // ... also, opening less-than characters are escaped if they are followed by a space or a digit,
     // to avoid confusion with XML tags, but not if they are followed by a letter
-    String escaped;
+    loia::String escaped;
     for (size_t pos = 0, n = s.size(); pos < n;) {
-        const muse::CodePointStep step = s.decode_at(pos);
-        const Char c(step.cp);
+        const auto step = muse::text_ops::decode_at(s, pos);
+        const char32_t c = step.cp;
         pos += step.len;
-        if (c == '&') {
+        if (c == U'&') {
             escaped += "&amp;";
             continue;
-        } else if (c == '<' && pos < n) {
-            const Char next(s.decode_at(pos).cp);
-            if (next.is_space() || next.is_digit()) {
+        } else if (c == U'<' && pos < n) {
+            const char32_t next = muse::text_ops::decode_at(s, pos).cp;
+            if (muse::text_ops::is_unicode_space(next) || muse::text_ops::is_unicode_digit(next)) {
                 escaped += "&lt;";
                 continue;
             }
         }
-        escaped += c;
+        muse::text_ops::append_char(escaped, c);
     }
 
     // first formatting pass - apply TextStyleType formatting and any manual XML formatting
@@ -187,7 +188,7 @@ bool HeaderFooterLayout::update_header_footer_text(LayoutContext &ctx, Page *pag
         dummy_text->mutldata()->blocks = loia::Vec<TextBlock>::of(replace_text_macros(ctx, page, old_block));
         dummy_text->gen_text();
         dummy_text->create_blocks();
-        if (dummy_text->xml_text().is_empty()) {
+        if (dummy_text->xml_text().empty()) {
             empty_blocks++; // count empty blocks to remove them later if there is only 1 empty block
         }
         new_blocks.append_range(dummy_text->ldata()->blocks.as_span());
@@ -257,7 +258,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
     TextFragments new_fragments;
     for (const TextFragment &tf : tb.fragments()) {
         const CharFormat default_format = tf.format;
-        const String &s = tf.text;
+        const loia::String &s = tf.text;
 
         // if this is the first fragment, or the current fragment has a different format, we need to start a new fragment
         if (new_fragments.size() == 0 || new_fragments.back().format != default_format) {
@@ -266,14 +267,14 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
         }
 
         for (size_t pos = 0, n = s.size(); pos < n;) {
-            const muse::CodePointStep step = s.decode_at(pos);
-            const Char c(step.cp);
+            const auto step = muse::text_ops::decode_at(s, pos);
+            const char32_t c = step.cp;
             pos += step.len;
-            if (c == '$' && pos < n) {
-                const muse::CodePointStep next_step = s.decode_at(pos);
-                const Char nc(next_step.cp);
+            if (c == U'$' && pos < n) {
+                const auto next_step = muse::text_ops::decode_at(s, pos);
+                const char32_t nc = next_step.cp;
                 pos += next_step.len;
-                switch (nc.to_ascii()) {
+                switch (muse::text_ops::to_ascii_char(nc)) {
                     case 'p': // not on first page of the project nor page number 1
                         if (!page->page_number() || page->get_display_page_number() <= 1) {
                             break;
@@ -289,16 +290,16 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                     {
                         const int no = page->get_display_page_number();
                         if (no > 0) {
-                            const String page_number_string = String::number(no);
-                            const CharFormat page_number_format = format_for_macro(ctx, String("$") + nc);
+                            const loia::String page_number_string = muse::text_ops::number(no);
+                            const CharFormat page_number_format = format_for_macro(ctx, loia::String("$") + static_cast<char>(nc));
                             append_formatted_string(new_fragments, page_number_string, default_format, page_number_format);
                         }
                     } break;
                     case 'n': {
                         ctx.mut_state().set_must_recompute_headers_footers(true);
                         const int no = static_cast<int>(page->score()->npages()) + page->score()->page_number_offset();
-                        const String number_of_pages_string = String::number(no);
-                        const CharFormat page_number_format = format_for_macro(ctx, String("$") + nc);
+                        const loia::String number_of_pages_string = muse::text_ops::number(no);
+                        const CharFormat page_number_format = format_for_macro(ctx, loia::String("$") + static_cast<char>(nc));
                         append_formatted_string(new_fragments, number_of_pages_string, default_format, page_number_format);
                     } break;
                     case 'i': // not on first page
@@ -308,20 +309,21 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                         [[fallthrough]];
                     case 'I': new_fragments.back().text += page->score()->meta_tag("partName"); break;
                     case 'f':
-                        new_fragments.back().text += String::from_utf8(loia::path::stem(page->score()->master_score()->file_path()));
+                        new_fragments.back().text +=
+                            muse::text_ops::from_utf8(loia::path::stem(page->score()->master_score()->file_path()));
                         break;
                     case 'F': {
                         const loia::String &fp = page->score()->master_score()->file_path();
                         if (!fp.empty()) {
                             auto abs = loia::fs::absolute(fp);
                             const loia::String normalized = loia::path::lexically_normal(abs ? loia::StrView(*abs) : loia::StrView(fp));
-                            new_fragments.back().text += String::from_utf8(loia::path::parent(normalized));
+                            new_fragments.back().text += muse::text_ops::from_utf8(loia::path::parent(normalized));
                         }
                     } break;
                     case 'd': new_fragments.back().text += muse::Date::current_date().to_string(muse::DateFormat::ISO_DATE); break;
                     case 'D': {
-                        String creation_date = page->score()->meta_tag("creationDate");
-                        if (creation_date.is_empty()) {
+                        loia::String creation_date = page->score()->meta_tag("creationDate");
+                        if (creation_date.empty()) {
                             // Keep creation date unset for deterministic cross-platform header/footer rendering.
                             new_fragments.back().text += muse::Date().to_string(muse::DateFormat::ISO_DATE);
                         } else {
@@ -329,46 +331,45 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
                                 muse::Date::from_string_iso_format(creation_date).to_string(muse::DateFormat::ISO_DATE);
                         }
                     } break;
-                    case 'm': new_fragments.back().text += String("HH:mm:ss"); break;
-                    case 'M': new_fragments.back().text += String("YYYY-MM-DD"); break;
+                    case 'm': new_fragments.back().text += "HH:mm:ss"; break;
+                    case 'M': new_fragments.back().text += "YYYY-MM-DD"; break;
                     case 'C': // only on first page
                         if (page->page_number()) {
                             break;
                         }
                         [[fallthrough]];
                     case 'c': {
-                        const String copyright_string = page->score()->meta_tag("copyright");
-                        const CharFormat copyright_format = format_for_macro(ctx, String("$") + nc);
+                        const loia::String copyright_string = page->score()->meta_tag("copyright");
+                        const CharFormat copyright_format = format_for_macro(ctx, loia::String("$") + static_cast<char>(nc));
                         append_formatted_string(new_fragments, copyright_string, default_format, copyright_format);
                     } break;
                     // Live macros describe source provenance, independent of edit/layout timing.
                     case 'v': new_fragments.back().text += page->score()->mscore_version(); break;
                     case 'r': {
                         const int rev = page->score()->mscore_revision();
-                        new_fragments.back().text += String::number(rev, rev > 99999 ? 16 : 10);
+                        new_fragments.back().text += muse::text_ops::number(rev, rev > 99999 ? 16 : 10);
                     } break;
                     case '$': new_fragments.back().text += '$'; break;
                     case ':': {
-                        const size_t colon_pos = s.index_of(':', pos);
-                        if (colon_pos != muse::nidx) { // found ':' ?
-                            const String tag = s.mid(pos, colon_pos - pos);
+                        if (const auto colon_pos = s.find(':', pos)) { // found ':' ?
+                            const loia::String tag(muse::text_ops::mid(s, pos, *colon_pos - pos));
                             if (tag == "copyright") {
-                                const String copyright_string = page->score()->meta_tag(tag);
-                                const CharFormat copyright_format = format_for_macro(ctx, String("$:" + tag + ":"));
+                                const loia::String copyright_string = page->score()->meta_tag(tag);
+                                const CharFormat copyright_format = format_for_macro(ctx, "$:" + tag + ":");
                                 append_formatted_string(new_fragments, copyright_string, default_format, copyright_format);
                             } else {
                                 new_fragments.back().text += page->score()->meta_tag(tag);
                             }
-                            pos = colon_pos + 1;
+                            pos = *colon_pos + 1;
                         }
                     } break;
                     default:
                         new_fragments.back().text += '$';
-                        new_fragments.back().text += nc;
+                        muse::text_ops::append_char(new_fragments.back().text, nc);
                         break;
                 }
             } else {
-                new_fragments.back().text += c;
+                muse::text_ops::append_char(new_fragments.back().text, c);
             }
         }
     }
@@ -378,7 +379,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
     return new_block;
 }
 
-CharFormat HeaderFooterLayout::format_for_macro(const LayoutContext &ctx, const String &macro) {
+CharFormat HeaderFooterLayout::format_for_macro(const LayoutContext &ctx, const loia::String &macro) {
     CharFormat format;
     if (macro == "$c" || macro == "$C" || macro == "$:copyright:") {
         format.set_style(ctx.conf().style_v(Sid::COPYRIGHT_FONT_STYLE).value<FontStyle>());
@@ -392,7 +393,7 @@ CharFormat HeaderFooterLayout::format_for_macro(const LayoutContext &ctx, const 
     return format;
 }
 
-void HeaderFooterLayout::append_formatted_string(TextFragments &fragments, const String &string, const CharFormat &default_format,
+void HeaderFooterLayout::append_formatted_string(TextFragments &fragments, const loia::String &string, const CharFormat &default_format,
                                                  const CharFormat &new_format) {
     // If the default format equals the format for this macro, we don't need to create a new fragment...
     if (default_format == new_format) {
@@ -451,7 +452,7 @@ double HeaderFooterLayout::footer_extension(const LayoutContext &ctx, const Page
     return 0.0;
 }
 
-bool HeaderFooterLayout::contains_timestamp_macros(const String &text) {
+bool HeaderFooterLayout::contains_timestamp_macros(const loia::String &text) {
     return text.contains("$d") || text.contains("$D") || text.contains("$m") || text.contains("$M");
 }
 

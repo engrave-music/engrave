@@ -22,10 +22,10 @@
 #pragma once
 
 #include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "../../dom/property.h"
 #include "../xmlreader.h"
-#include "global/types/string.h"
 #include "readcontext.h"
 
 namespace mu::engraving {
@@ -398,7 +398,7 @@ struct TRead {
     static void read_item_eid(EngravingObject *item, XmlReader &xml, ReadContext &ctx);
     static void read_item_link(EngravingItem *item, XmlReader &xml, ReadContext &ctx);
 
-    static String read_legacy_staff_name(XmlReader &xml);
+    static loia::String read_legacy_staff_name(XmlReader &xml);
 
     static void read_staff_label(StaffLabel &item, XmlReader &xml);
     static void read_instrument_label(InstrumentLabel &item, XmlReader &xml);
@@ -415,7 +415,7 @@ private:
 
     static void read_hopo_text(HammerOnPullOffSegment *hopo_seg, XmlReader &xml, ReadContext &ctx, int idx);
 
-    static String line_break_from_tag(const String &str);
+    static loia::String line_break_from_tag(const loia::String &str);
 
     static void read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx);
 

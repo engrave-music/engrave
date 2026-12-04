@@ -32,7 +32,7 @@
 #include "containers.h"
 #include "drumset.h"
 #include "engrave/src/runtime/resource_filesystem.h"
-#include "global/types/textscan.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "rw/read/tread.h"
 #include "rw/write/twrite.h"
@@ -90,7 +90,7 @@ InstrumentIndex::InstrumentIndex(int g, int i, const InstrumentTemplate *it) : g
     }
 }
 
-const InstrumentGenre *search_instrument_genre(const String &id) {
+const InstrumentGenre *search_instrument_genre(const loia::String &id) {
     for (const InstrumentGenre *ig : instrument_catalog().genres) {
         if (ig->id == id) {
             return ig;
@@ -99,7 +99,7 @@ const InstrumentGenre *search_instrument_genre(const String &id) {
     return nullptr;
 }
 
-static const InstrumentFamily *search_instrument_family(const String &name) {
+static const InstrumentFamily *search_instrument_family(const loia::String &name) {
     for (const InstrumentFamily *fam : instrument_catalog().families) {
         if (fam->id == name) {
             return fam;
@@ -108,7 +108,7 @@ static const InstrumentFamily *search_instrument_family(const String &name) {
     return nullptr;
 }
 
-static InstrumentGroup *search_instrument_group(const String &id) {
+static InstrumentGroup *search_instrument_group(const loia::String &id) {
     for (const InstrumentGroup *g : instrument_catalog().groups) {
         if (g->id == id) {
             return const_cast<InstrumentGroup *>(g);
@@ -117,7 +117,7 @@ static InstrumentGroup *search_instrument_group(const String &id) {
     return nullptr;
 }
 
-static MidiArticulation search_articulation(const String &name) {
+static MidiArticulation search_articulation(const loia::String &name) {
     for (MidiArticulation a : instrument_catalog().articulations) {
         if (a.name == name) {
             return a;
@@ -137,17 +137,17 @@ static int read_staff_idx(XmlReader &e) {
     return idx;
 }
 
-static TraitType trait_type_from_string(const String &str) {
-    static const loia::HashMap<String, TraitType> types = [] {
-        const loia::Pair<String, TraitType> vals[] = {
+static TraitType trait_type_from_string(const loia::String &str) {
+    static const loia::HashMap<loia::String, TraitType> types = [] {
+        const loia::Pair<loia::String, TraitType> vals[] = {
             {"transposition", TraitType::TRANSPOSITION},
             {"tuning", TraitType::TUNING},
             {"course", TraitType::COURSE},
         };
-        return loia::HashMap<String, TraitType>::from_span(vals);
+        return loia::HashMap<loia::String, TraitType>::from_span(vals);
     }();
 
-    return muse::value(types, str.to_lower(), TraitType::UNKNOWN);
+    return muse::value(types, muse::text_ops::to_lower(str), TraitType::UNKNOWN);
 }
 
 //---------------------------------------------------------
@@ -162,7 +162,7 @@ void InstrumentGroup::read(XmlReader &e) {
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "instrument" || tag == "Instrument") {
-            String sid = e.attribute("id");
+            loia::String sid = e.attribute("id");
             InstrumentTemplate *t = const_cast<InstrumentTemplate *>(search_template(sid));
             if (t == 0) {
                 t = new InstrumentTemplate;
@@ -181,15 +181,16 @@ void InstrumentGroup::read(XmlReader &e) {
                 LOGD("instrument reference not found <%s>", e.text().c_str());
             }
         } else if (tag == "name") {
-            name = muse::mtrc("engraving/instruments/group", String::from_ascii(e.read_ascii_text()));
+            name = muse::mtrc("engraving/instruments/group", muse::text_ops::from_ascii(e.read_ascii_text()));
         } else if (tag == "extended") {
             extended = e.read_int();
         } else {
             e.unknown();
         }
     }
-    if (id.is_empty()) {
-        id = name.to_lower().replace(" ", "-");
+    if (id.empty()) {
+        id = muse::text_ops::to_lower(name);
+        muse::text_ops::replace_in_place(id, " ", "-");
     }
 
     for (const InstrumentTemplate *templ : instrument_templates) {
@@ -372,10 +373,10 @@ void InstrumentTemplate::write(XmlWriter &xml) const {
         }
     }
     if (min_pitch_a != ::mu::engraving::min_pitch || max_pitch_a != ::mu::engraving::max_pitch) {
-        xml.tag("aPitchRange", String("%1-%2").arg(min_pitch_a).arg(max_pitch_a));
+        xml.tag("aPitchRange", muse::text_ops::arg("%1-%2", min_pitch_a, max_pitch_a));
     }
     if (min_pitch_p != ::mu::engraving::min_pitch || max_pitch_p != ::mu::engraving::max_pitch) {
-        xml.tag("pPitchRange", String("%1-%2").arg(min_pitch_p).arg(max_pitch_p));
+        xml.tag("pPitchRange", muse::text_ops::arg("%1-%2", min_pitch_p, max_pitch_p));
     }
     if (transpose.diatonic) {
         xml.tag("transposeDiatonic", transpose.diatonic);
@@ -425,8 +426,8 @@ void InstrumentTemplate::write(XmlWriter &xml) const {
 //   read
 //---------------------------------------------------------
 
-String translate_instrument_name(const String &instrument_id, const String &name_type, const String &text) {
-    String disambiguation = instrument_id + ' ' + name_type;
+loia::String translate_instrument_name(const loia::String &instrument_id, const loia::String &name_type, const loia::String &text) {
+    loia::String disambiguation = instrument_id + ' ' + name_type;
     return muse::mtrc("engraving/instruments", text, disambiguation);
 }
 
@@ -498,10 +499,13 @@ void InstrumentTemplate::read(XmlReader &e) {
             transpose.diatonic = e.read_int();
         } else if (tag == "traitName") {
             trait.type = trait_type_from_string(e.attribute("type"));
-            String trait_name = translate_instrument_name(id, "traitName", e.read_text());
+            loia::String trait_name = translate_instrument_name(id, "traitName", e.read_text());
             trait.is_default = trait_name.contains('*');
             trait.is_hidden_on_score = trait_name.contains('(') && trait_name.contains(')');
-            trait.name = trait_name.remove('*').remove('(').remove(')');
+            muse::text_ops::remove_first_char(trait_name, U'*');
+            muse::text_ops::remove_first_char(trait_name, U'(');
+            muse::text_ops::remove_first_char(trait_name, U')');
+            trait.name = loia::move(trait_name);
         } else if (tag == "StringData") {
             read::TRead::read(&string_data, e);
         } else if (tag == "drumset") {
@@ -544,8 +548,8 @@ void InstrumentTemplate::read(XmlReader &e) {
             }
         } else if (tag == "stafftype") {
             int staff_idx = read_staff_idx(e);
-            String xml_preset_name = e.attribute("staffTypePreset");
-            String stf_group = e.read_text();
+            loia::String xml_preset_name = e.attribute("staffTypePreset");
+            loia::String stf_group = e.read_text();
             if (stf_group == "percussion") {
                 staff_group = StaffGroup::PERCUSSION;
             } else if (stf_group == "tablature") {
@@ -554,7 +558,7 @@ void InstrumentTemplate::read(XmlReader &e) {
                 staff_group = StaffGroup::STANDARD;
             }
             staff_type_preset = 0;
-            if (!xml_preset_name.is_empty()) {
+            if (!xml_preset_name.empty()) {
                 staff_type_preset = StaffType::preset_from_xml_name(xml_preset_name);
             }
             if (!staff_type_preset || staff_type_preset->group() != staff_group) {
@@ -564,21 +568,21 @@ void InstrumentTemplate::read(XmlReader &e) {
                 staff_lines[staff_idx] = staff_type_preset->lines();
             }
         } else if (tag == "init") {
-            String val(e.read_text());
+            loia::String val(e.read_text());
             const InstrumentTemplate *ttt = search_template(val);
             if (ttt) {
-                String id_value = id;
+                loia::String id_value = id;
                 init(*ttt);
                 id = id_value;
             } else {
-                LOGD("InstrumentTemplate:: init instrument <%s> not found", muPrintable(val));
+                LOGD("InstrumentTemplate:: init instrument <%s> not found", val.c_str());
             }
         } else if (tag == "musicXMLid") {
             music_xml_id = e.read_text();
         } else if (tag == "family") {
             family = search_instrument_family(e.read_text());
         } else if (tag == "genre") {
-            String val(e.read_text());
+            loia::String val(e.read_text());
             link_genre(val);
         } else if (tag == "singleNoteDynamics") {
             single_note_dynamics = e.read_bool();
@@ -592,7 +596,7 @@ void InstrumentTemplate::read(XmlReader &e) {
         InstrChannel a;
         a.set_chorus(0);
         a.set_reverb(0);
-        a.set_name(String::from_utf8(InstrChannel::default_name));
+        a.set_name(loia::String(InstrChannel::default_name));
         a.set_program(0);
         a.set_bank(0);
         a.set_volume(90);
@@ -600,18 +604,19 @@ void InstrumentTemplate::read(XmlReader &e) {
         channel.push_back(a);
     }
 
-    if (track_name.is_empty() && !instrument_name.long_name().is_empty()) {
+    if (track_name.empty() && !instrument_name.long_name().empty()) {
         track_name = instrument_name.long_name();
     }
-    if (description.is_empty() && !instrument_name.short_name().is_empty()) {
+    if (description.empty() && !instrument_name.short_name().empty()) {
         description = instrument_name.short_name();
     }
     if (id.empty()) {
-        id = track_name.to_lower().replace(' ', '-');
+        id = muse::text_ops::to_lower(track_name);
+        muse::text_ops::replace_char(id, U' ', U'-');
     }
 
     if (staff_count == 0) {
-        LOGD(" 2Instrument: staves == 0 <%s>", muPrintable(id));
+        LOGD(" 2Instrument: staves == 0 <%s>", id.c_str());
     }
 }
 
@@ -619,15 +624,15 @@ void InstrumentTemplate::read(XmlReader &e) {
 //   setPitchRange
 //---------------------------------------------------------
 
-void InstrumentTemplate::set_pitch_range(const String &s, int &a, int &b) const {
-    loia::Vec<String> sl = s.split('-');
+void InstrumentTemplate::set_pitch_range(const loia::String &s, int &a, int &b) const {
+    loia::Vec<loia::StrView> sl = muse::text_ops::split(s, '-');
     if (sl.size() != 2) {
         a = ::mu::engraving::min_pitch;
         b = ::mu::engraving::max_pitch;
         return;
     }
-    a = sl[0].to_int();
-    b = sl[1].to_int();
+    a = muse::text_ops::to_int(sl[0]);
+    b = muse::text_ops::to_int(sl[1]);
 }
 
 InstrumentCatalog::~InstrumentCatalog() {
@@ -657,7 +662,7 @@ bool load_instrument_templates(loia::StrView instr_templates_path) {
             while (e.read_next_start_element()) {
                 const loia::StrView tag(e.name());
                 if (tag == "instrument-group" || tag == "InstrumentGroup") {
-                    String id_group(e.attribute("id"));
+                    loia::String id_group(e.attribute("id"));
                     InstrumentGroup *group = search_instrument_group(id_group);
                     if (group == 0) {
                         group = new InstrumentGroup;
@@ -666,12 +671,12 @@ bool load_instrument_templates(loia::StrView instr_templates_path) {
                     group->read(e);
                 } else if (tag == "Articulation") {
                     // read global articulation
-                    String name(e.attribute("name"));
+                    loia::String name(e.attribute("name"));
                     MidiArticulation a = search_articulation(name);
                     read::TRead::read(&a, e);
                     instrument_catalog().articulations.push_back(a);
                 } else if (tag == "Genre") {
-                    String id_genre(e.attribute("id"));
+                    loia::String id_genre(e.attribute("id"));
                     InstrumentGenre *genre = const_cast<InstrumentGenre *>(search_instrument_genre(id_genre));
                     if (!genre) {
                         genre = new InstrumentGenre;
@@ -679,7 +684,7 @@ bool load_instrument_templates(loia::StrView instr_templates_path) {
                     }
                     genre->read(e);
                 } else if (tag == "Family") {
-                    String id_family(e.attribute("id"));
+                    loia::String id_family(e.attribute("id"));
                     InstrumentFamily *fam = const_cast<InstrumentFamily *>(search_instrument_family(id_family));
                     if (!fam) {
                         fam = new InstrumentFamily;
@@ -700,7 +705,7 @@ bool load_instrument_templates(loia::StrView instr_templates_path) {
     return true;
 }
 
-const InstrumentTemplate *search_template(const String &name) {
+const InstrumentTemplate *search_template(const loia::String &name) {
     for (const InstrumentGroup *g : instrument_catalog().groups) {
         for (const InstrumentTemplate *it : g->instrument_templates) {
             if (it->id == name) {
@@ -730,18 +735,18 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
     const int program = channel->program();
     const int transpose_chromatic = instrument.transpose().chromatic;
     const int transpose_key = (transpose_chromatic % 12) + (transpose_chromatic < 0 ? 12 : 0); // 0=C, 1=C#/Db, 2=D...
-    const String &track_name = instrument.track_name();
-    const String &trait_name = instrument.trait().name;
-    String music_xml_id = instrument.music_xml_id();
+    const loia::String &track_name = instrument.track_name();
+    const loia::String &trait_name = instrument.trait().name;
+    loia::String music_xml_id = instrument.music_xml_id();
 
-    if (music_xml_id.is_empty() && track_name.is_empty() && bank == 0 && program == -1) {
+    if (music_xml_id.empty() && track_name.empty() && bank == 0 && program == -1) {
         return nullptr; // Not enough information to find a matching template.
     }
 
-    if (music_xml_id.is_empty()) {
-        if (track_name.contains("drum", muse::CASE_INSENSITIVE)) {
+    if (music_xml_id.empty()) {
+        if (muse::text_ops::contains_ignore_case(track_name, "drum")) {
             music_xml_id = "drum.group.set";
-        } else if (track_name == "MusicXML Part" || track_name.contains("piano", muse::CASE_INSENSITIVE)) {
+        } else if (track_name == "MusicXML Part" || muse::text_ops::contains_ignore_case(track_name, "piano")) {
             music_xml_id = "keyboard.piano";
         }
     } else {
@@ -783,7 +788,7 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
 
             int match_strength = 0;
 
-            if (!track_name.is_empty() && track_name == templ->track_name) {
+            if (!track_name.empty() && track_name == templ->track_name) {
                 match_strength += track_name_weight;
             }
 
@@ -795,7 +800,7 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
                 match_strength += short_name_weight;
             }
 
-            if (!trait_name.is_empty() && trait_name == templ->trait.name) {
+            if (!trait_name.empty() && trait_name == templ->trait.name) {
                 match_strength += trait_name_weight;
             }
 
@@ -833,7 +838,7 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
             // Find smallest lev. dist. among templates with match strength equal to best.
             auto lev_dist = initial_levenshtein_distance;
 
-            if (!track_name.is_empty()) {
+            if (!track_name.empty()) {
                 lev_dist = levenshtein_distance(track_name.view(), templ->track_name.view());
             }
 
@@ -849,7 +854,7 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
     return best_match;
 }
 
-const InstrumentTemplate *search_template_for_music_xml_id(const String &mxml_id) {
+const InstrumentTemplate *search_template_for_music_xml_id(const loia::String &mxml_id) {
     for (const InstrumentGroup *g : instrument_catalog().groups) {
         for (const InstrumentTemplate *it : g->instrument_templates) {
             if (it->music_xml_id == mxml_id) {
@@ -860,16 +865,19 @@ const InstrumentTemplate *search_template_for_music_xml_id(const String &mxml_id
     return 0;
 }
 
-const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<String> &name_list, bool use_drumset, bool case_sensitive) {
+const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<loia::String> &name_list, bool use_drumset,
+                                                              bool case_sensitive) {
     const InstrumentTemplate *best_match = nullptr; // default if no matches
     int best_match_strength = 0;                    // higher for better matches
 
-    for (const String &name : name_list) {
-        if (name.is_empty()) {
+    for (const loia::String &name : name_list) {
+        if (name.empty()) {
             continue;
         }
 
-        const auto string_equals_name = [&](const String &s) { return case_sensitive ? s == name : s.is_equal_ignore_case(name); };
+        const auto string_equals_name = [&](const loia::String &s) {
+            return case_sensitive ? s == name : muse::text_ops::equals_ignore_case(s, name);
+        };
 
         for (const InstrumentGroup *g : instrument_catalog().groups) {
             for (const InstrumentTemplate *it : g->instrument_templates) {
@@ -895,16 +903,16 @@ const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<St
     }
 
     if (!best_match) {
-        for (const String &name : name_list) {
+        for (const loia::String &name : name_list) {
             const auto text = name.view();
             const auto is_drumset = [&] {
                 for (size_t i = 0; i + 7 <= text.size(); ++i) {
                     auto tail = text.substr(i);
-                    if (!muse::textscan::starts_with_ignore_case(tail, "drum")) {
+                    if (!muse::text_ops::starts_with_ignore_case(tail, "drum")) {
                         continue;
                     }
                     tail.remove_prefix(tail[4] == ' ' ? 5 : 4);
-                    if (muse::textscan::starts_with_ignore_case(tail, "set") || muse::textscan::starts_with_ignore_case(tail, "kit")) {
+                    if (muse::text_ops::starts_with_ignore_case(tail, "set") || muse::text_ops::starts_with_ignore_case(tail, "kit")) {
                         return true;
                     }
                 }
@@ -914,11 +922,11 @@ const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<St
                 return search_template("drumset"); // Large Drum Kit
             }
 
-            if (name.contains("drum", muse::CASE_INSENSITIVE) || name.contains("percussion", muse::CASE_INSENSITIVE)) {
+            if (muse::text_ops::contains_ignore_case(name, "drum") || muse::text_ops::contains_ignore_case(name, "percussion")) {
                 return search_template("percussion-synthesizer"); // General MIDI percussion
             }
 
-            if (name.contains("piano", muse::CASE_INSENSITIVE)) {
+            if (muse::text_ops::contains_ignore_case(name, "piano")) {
                 return search_template("piano");
             }
         }
@@ -945,7 +953,7 @@ const InstrumentTemplate *search_template_for_midi_program(int bank, int program
     return nullptr;
 }
 
-void add_template_to_group(const InstrumentTemplate *templ, const String &group_id) {
+void add_template_to_group(const InstrumentTemplate *templ, const loia::String &group_id) {
     IF_ASSERT_FAILED(templ) { return; }
 
     InstrumentGroup *group = search_instrument_group(group_id);
@@ -958,7 +966,7 @@ void add_template_to_group(const InstrumentTemplate *templ, const String &group_
 //   searchTemplateIndexForTrackName
 //---------------------------------------------------------
 
-InstrumentIndex search_template_index_for_track_name(const String &track_name) {
+InstrumentIndex search_template_index_for_track_name(const loia::String &track_name) {
     int inst_index = 0;
     int grp_index = 0;
     for (const InstrumentGroup *g : instrument_catalog().groups) {
@@ -977,7 +985,7 @@ InstrumentIndex search_template_index_for_track_name(const String &track_name) {
 //   searchTemplateIndexForId
 //---------------------------------------------------------
 
-InstrumentIndex search_template_index_for_id(const String &id) {
+InstrumentIndex search_template_index_for_id(const loia::String &id) {
     int inst_index = 0;
     int grp_index = 0;
     for (const InstrumentGroup *g : instrument_catalog().groups) {
@@ -999,7 +1007,7 @@ InstrumentIndex search_template_index_for_id(const String &id) {
 //      The list of genres is at application level
 //---------------------------------------------------------
 
-void InstrumentTemplate::link_genre(const String &genre) {
+void InstrumentTemplate::link_genre(const loia::String &genre) {
     const InstrumentGenre *ig = search_instrument_genre(genre);
     if (ig) {
         genres.push_back(ig);
@@ -1053,9 +1061,9 @@ ClefTypeList InstrumentTemplate::clef_type(staff_idx_t staff_idx) const {
     return clef_types[0];
 }
 
-String InstrumentTemplate::family_id() const { return family ? family->id : String(); }
+loia::String InstrumentTemplate::family_id() const { return family ? family->id : loia::String(); }
 
-bool InstrumentTemplate::contains_genre(const String &genre_id) const {
+bool InstrumentTemplate::contains_genre(const loia::String &genre_id) const {
     for (const InstrumentGenre *genre : genres) {
         if (genre->id == genre_id) {
             return true;

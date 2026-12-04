@@ -28,6 +28,7 @@
 */
 
 #include <loia/fn.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "engravingitem.h"
@@ -218,7 +219,7 @@ public:
 
     staff_idx_t first_sys_staff_of_part(const Part *part) const;
     staff_idx_t first_visible_sys_staff_of_part(const Part *part) const;
-    staff_idx_t first_visible_sys_staff_with_instrument(const String &instrument_id, staff_idx_t start_from);
+    staff_idx_t first_visible_sys_staff_with_instrument(const loia::String &instrument_id, staff_idx_t start_from);
     staff_idx_t last_sys_staff_of_part(const Part *part) const;
     staff_idx_t last_visible_sys_staff_of_part(const Part *part) const;
     loia::Vec<staff_idx_t> visible_staves_of_part(const Part *part) const;

@@ -58,10 +58,10 @@ Jump::Jump(DummyParentOr<Measure> parent)
 void Jump::set_jump_type(JumpType t) {
     for (const JumpTypeTableItem &p : ::mu::engraving::jump_type_table) {
         if (p.type == t) {
-            set_xml_text(String::from_ascii(p.text));
-            set_jump_to(String::from_ascii(p.jump_to));
-            set_play_until(String::from_ascii(p.play_until));
-            set_continue_at(String::from_ascii(p.continue_at));
+            set_xml_text(loia::String(p.text));
+            set_jump_to(loia::String(p.jump_to));
+            set_play_until(loia::String(p.play_until));
+            set_continue_at(loia::String(p.continue_at));
             init_text_style_type(TextStyleType::REPEAT_RIGHT);
             break;
         }
@@ -90,9 +90,9 @@ PropertyValue Jump::get_property(Pid property_id) const {
 
 bool Jump::set_property(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
-        case Pid::JUMP_TO: set_jump_to(v.value<String>()); break;
-        case Pid::PLAY_UNTIL: set_play_until(v.value<String>()); break;
-        case Pid::CONTINUE_AT: set_continue_at(v.value<String>()); break;
+        case Pid::JUMP_TO: set_jump_to(v.value<loia::String>()); break;
+        case Pid::PLAY_UNTIL: set_play_until(v.value<loia::String>()); break;
+        case Pid::CONTINUE_AT: set_continue_at(v.value<loia::String>()); break;
         case Pid::PLAY_REPEATS: set_play_repeats(v.to_bool()); break;
         default:
             if (!TextBase::set_property(property_id, v)) {
@@ -109,7 +109,7 @@ PropertyValue Jump::property_default(Pid property_id) const {
     switch (property_id) {
         case Pid::JUMP_TO:
         case Pid::PLAY_UNTIL:
-        case Pid::CONTINUE_AT: return String();
+        case Pid::CONTINUE_AT: return loia::String();
         case Pid::PLAY_REPEATS: return false;
         case Pid::PLACEMENT: return PlacementV::ABOVE;
         default: break;

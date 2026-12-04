@@ -26,6 +26,7 @@
 #include <memory>
 
 #include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "bsymbol.h"
 #include "draw/types/font.h"
@@ -107,7 +108,7 @@ public:
 
     FSymbol *clone() const override { return new FSymbol(*this); }
 
-    String to_string() const;
+    loia::String to_string() const;
 
     double base_line() const override { return 0.0; }
 

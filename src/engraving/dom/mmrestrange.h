@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/string.h>
+
 #include "measurenumberbase.h"
 #include "property.h"
 
@@ -43,6 +45,6 @@ public:
     PropertyValue get_property(Pid id) const override;
     bool set_property(Pid id, const PropertyValue &val) override;
 
-    void set_xml_text(const String &) override;
+    void set_xml_text(const loia::String &) override;
 };
 } // namespace mu::engraving

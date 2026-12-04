@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/array.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../style/sid.h"
@@ -55,14 +56,14 @@ constexpr Spatium grid_stem_def_width = 0.125_sp;
 struct TablatureFretFont {
     TablatureFretFont();
 
-    String family;                                                              // the family of the physical font to use
-    String display_name;                                                        // the name to display to the user
-    double def_size = 9.0;                                                      // the default size of the font
-    double def_y_offset = 0.0;                                                  // the default Y displacement
-    Char x_char = 'X';                                                          // the char to use for 'x'
-    loia::Array<String, ::mu::engraving::num_of_bassstring_slashes> slash_char; // the char used to draw one or more '/' symbols
-    loia::Array<String, ::mu::engraving::num_of_digitfrets> display_digit;      // the string to draw for digit frets
-    loia::Array<Char, ::mu::engraving::num_of_letterfrets> display_letter;      // the char to use for letter frets
+    loia::String family;                                                              // the family of the physical font to use
+    loia::String display_name;                                                        // the name to display to the user
+    double def_size = 9.0;                                                            // the default size of the font
+    double def_y_offset = 0.0;                                                        // the default Y displacement
+    char32_t x_char = U'X';                                                           // the char to use for 'x'
+    loia::Array<loia::String, ::mu::engraving::num_of_bassstring_slashes> slash_char; // the char used to draw one or more '/' symbols
+    loia::Array<loia::String, ::mu::engraving::num_of_digitfrets> display_digit;      // the string to draw for digit frets
+    loia::Array<char32_t, ::mu::engraving::num_of_letterfrets> display_letter;        // the char to use for letter frets
 };
 
 enum class TabVal : char {
@@ -98,8 +99,8 @@ enum class TablatureSymbolRepeat : char {
 struct TablatureDurationFont {
     TablatureDurationFont();
 
-    String family;                                                    // the family of the physical font to use
-    String display_name;                                              // the name to display to the user
+    loia::String family;                                              // the family of the physical font to use
+    loia::String display_name;                                        // the name to display to the user
     double def_size = 15.0;                                           // the default size of the font
     double def_y_offset = 0.0;                                        // the default Y displacement
     Spatium grid_beam_width = ::mu::engraving::grid_beam_def_width;   // the width of the 'grid'-style beam (in sp)
@@ -107,8 +108,8 @@ struct TablatureDurationFont {
     Spatium grid_stem_width = ::mu::engraving::grid_stem_def_width;   // the width of the 'grid'-style stem (in sp)
     // the note value with no beaming in 'grid'-style beaming
     DurationType zero_beam_level = DurationType::V_QUARTER;
-    Char display_dot = 'l';                  // the char to use to draw a dot
-    Char display_value[int(TabVal::NUM_OF)]; // the char to use to draw a duration value
+    char32_t display_dot = U'l';                 // the char to use to draw a dot
+    char32_t display_value[int(TabVal::NUM_OF)]; // the char to use to draw a duration value
 };
 
 enum class ShowTiedFret : unsigned char {
@@ -139,8 +140,8 @@ public:
               bool stemless, bool gen_time_sig, bool gen_key_sig, bool show_ledger_liness, bool invisible, const Color &color);
 
     StaffType(StaffGroup sg, StaffTypes staff_type, int lines, int stp_off, double line_dist, bool gen_clef, bool show_bar_lines,
-              bool stemless, bool gen_timesig, bool invisible, const Color &color, const String &dur_font_name, double gen_dur,
-              bool fret_font_use_text_style, const String &fret_font_name, TablatureSymbolRepeat sym_repeat, bool lines_through,
+              bool stemless, bool gen_timesig, bool invisible, const Color &color, const loia::String &dur_font_name, double gen_dur,
+              bool fret_font_use_text_style, const loia::String &fret_font_name, TablatureSymbolRepeat sym_repeat, bool lines_through,
               TablatureMinimStyle minim_style, bool on_lines, bool show_rests, bool stems_down, bool stem_through, bool upside_down,
               bool show_tab_fingering, bool use_numbers, bool show_back_tied);
 
@@ -164,19 +165,19 @@ public:
 
     void set_type(StaffTypes type) { staff_type_ = type; }
 
-    String xml_name() const;
+    loia::String xml_name() const;
 
     const StaffLabel &staff_label() const { return staff_label_; }
 
     StaffLabel &staff_label() { return staff_label_; }
 
-    const String &long_name() const { return staff_label_.long_name(); }
+    const loia::String &long_name() const { return staff_label_.long_name(); }
 
-    const String &short_name() const { return staff_label_.short_name(); }
+    const loia::String &short_name() const { return staff_label_.short_name(); }
 
-    void set_long_name(const String &s) { staff_label_.set_long_name(s); }
+    void set_long_name(const loia::String &s) { staff_label_.set_long_name(s); }
 
-    void set_short_name(const String &s) { staff_label_.set_short_name(s); }
+    void set_short_name(const loia::String &s) { staff_label_.set_short_name(s); }
 
     void set_lines(int val) { lines_ = val; }
 
@@ -234,7 +235,7 @@ public:
     // static function to deal with presets
     static const StaffType *get_default_preset(StaffGroup grp);
     static const StaffType *preset(StaffTypes idx);
-    static const StaffType *preset_from_xml_name(const String &xml_name);
+    static const StaffType *preset_from_xml_name(const loia::String &xml_name);
 
     void set_gen_keysig(bool val) { gen_keysig_ = val; }
 
@@ -252,14 +253,15 @@ public:
 
     InstrumentLabelVisibility instrument_label_visibility() const { return instrument_label_visibility_; }
 
-    String fret_string(int fret, int string, bool dead_note) const; // returns a string with the text for fret
-    String duration_string(DurationType type, int dots) const;
+    loia::String fret_string(int fret, int string, bool dead_note) const; // returns a string with the text for fret
+    loia::String duration_string(DurationType type, int dots) const;
 
     // functions to cope with historic TAB's peculiarities, like upside-down, bass string notations
-    int phys_string_to_visual(int strg) const;                     // return the string in visual order from physical string
-    int visual_string_to_phys(int line) const;                     // return the string in physical order from visual string
-    Spatium phys_string_to_y_offset(int strg) const;               // return the string Y offset (in sp, chord-relative)
-    String tab_bass_string_prefix(int strg, bool *has_fret) const; // return a string with the prefix, if any, identifying a bass string
+    int phys_string_to_visual(int strg) const;       // return the string in visual order from physical string
+    int visual_string_to_phys(int line) const;       // return the string in physical order from visual string
+    Spatium phys_string_to_y_offset(int strg) const; // return the string Y offset (in sp, chord-relative)
+    loia::String tab_bass_string_prefix(int strg,
+                                        bool *has_fret) const; // return a string with the prefix, if any, identifying a bass string
     int num_of_tab_ledger_lines(int string) const;
 
     // properties getters (some getters require updated metrics)
@@ -270,7 +272,7 @@ public:
 
     const TablatureDurationFont &tab_duration_font() const { return duration_fonts_[duration_font_idx_]; }
 
-    const String &duration_font_name() const { return duration_fonts_[duration_font_idx_].display_name; }
+    const loia::String &duration_font_name() const { return duration_fonts_[duration_font_idx_].display_name; }
 
     double duration_font_size() const { return duration_font_size_; }
 
@@ -293,7 +295,7 @@ public:
 
     const muse::draw::Font &fret_font() const { return fret_font_; }
 
-    const String fret_font_name() const { return fret_font_info_.display_name; }
+    const loia::String fret_font_name() const { return fret_font_info_.display_name; }
 
     double fret_font_size() const { return fret_font_size_; }
 
@@ -332,7 +334,7 @@ public:
     size_t fret_preset_idx() const { return fret_preset_idx_; }
 
     // properties setters (setting some props invalidates metrics)
-    void set_duration_font_name(const String &);
+    void set_duration_font_name(const loia::String &);
     void set_duration_font_size(double);
 
     void set_duration_font_user_y(double val) { duration_font_user_y_ = val; }
@@ -371,7 +373,7 @@ public:
 
     void set_fret_text_style(const TextStyleType &val);
     void set_fret_preset_idx(size_t idx);
-    void set_fret_preset(const String &str);
+    void set_fret_preset(const loia::String &str);
     void set_jianpu_text_style(const TextStyleType &val);
     void set_jianpu_font_size(double val);
 
@@ -396,7 +398,7 @@ public:
     void style_changed();
 
     // static functions for font config files
-    static loia::Vec<String> tab_font_names(bool b_duration);
+    static loia::Vec<loia::String> tab_font_names(bool b_duration);
     static bool tab_font_data(bool b_duration, size_t n_idx, double &p_size, double &p_y_off);
 
     static void init_staff_types(const Color &default_color);

@@ -18,7 +18,7 @@ int main() {
     };
     FreezeProgress progress{.dump_note = dump_note};
     TextArticulationEvent text;
-    text.text = muse::String("a\nb");
+    text.text = loia::String("a\nb");
     freeze_cold_events(track, 18, loia::Span{&text, 1}, progress);
     freeze_cold_events(track, 18, std::array{SoundPresetChangeEvent{}}, progress);
     freeze_cold_events(track, 18, std::array{SyllableEvent{}}, progress);
@@ -26,7 +26,7 @@ int main() {
     emit_empty_group(track, 17, progress);
 
     loia::StrBuf out;
-    music::test::FlatDump{out}.track(1, muse::String("test"), track);
+    music::test::FlatDump{out}.track(1, loia::String("test"), track);
     const auto value = out.view();
     if (!value.contains("groups 2\ngroup 17 0\ngroup 18 4\nevent 2\ntext 0 0 3:0061000a0062\nevent 3\npreset 0 0:\n"
                         "event 4\ntext 0 0 0:\nevent 1\narrangement 20 20 1000 1000 0 0 f64:4000000000000000\n"

@@ -27,6 +27,7 @@
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/types.h>
+#include <loia/utf8.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
@@ -55,6 +56,7 @@
 #include "engraving/dom/volta.h"
 #include "engraving/editing/transpose.h"
 #include "engraving/types/symnames.h"
+#include "global/types/text_ops.h"
 #include "internal/shared/mnxtypesconv.h"
 #include "log.h"
 #include "mnxexporter.h"
@@ -95,18 +97,18 @@ void MnxExporter::export_drumset_kit(const Part *part, const Instrument *instrum
 
         model::KitComponent kit_component;
         kit_component.staff_position = staff_position;
-        String name = drumset->name(pitch);
-        if (name.is_empty()) {
-            name = String("Percussion note");
+        loia::String name = drumset->name(pitch);
+        if (name.empty()) {
+            name = loia::String("Percussion note");
         }
-        kit_component.name = name.to_loia_string();
+        kit_component.name = name;
 
         const loia::String sound_id = loia::format("drum-midi-{}", pitch);
         kit_component.sound = model::Id(sound_id);
         mnx_kit.emplace_back(kit_id, loia::move(kit_component));
         if (loia::none_of(mnx_sounds.begin(), mnx_sounds.end(), [&](const auto &entry) { return entry.first == sound_id; })) {
             model::Sound sound;
-            sound.name = name.to_loia_string();
+            sound.name = name;
             sound.midi_number = pitch;
             mnx_sounds.emplace_back(sound_id, loia::move(sound));
         }
@@ -649,7 +651,7 @@ void MnxExporter::create_arpeggios(const Part *part, const Measure *measure, mod
 /// Splits a dynamic's text into leading text, SMuFL glyphs, and trailing text. Returns false,
 /// leaving all three empty, when the text interleaves glyphs and words in a way MNX cannot
 /// describe -- the caller must not export a partial reading of it.
-static bool split_dynamic_text(const Dynamic *dynamic, String &prefix, loia::Vec<SymId> &sym_ids, String &suffix) {
+static bool split_dynamic_text(const Dynamic *dynamic, loia::String &prefix, loia::Vec<SymId> &sym_ids, loia::String &suffix) {
     const auto engraving_fonts = dynamic->score()->services().engraving_fonts;
 
     bool got_glyph{};
@@ -665,7 +667,7 @@ static bool split_dynamic_text(const Dynamic *dynamic, String &prefix, loia::Vec
                 sym_ids.clear();
                 return false;
             }
-            for (const auto step : fragment.text.codepoints()) {
+            for (const auto step : loia::utf8::codepoints(fragment.text.view())) {
                 const SymId sym_id = engraving_fonts->fallback_font()->from_code(step.cp);
                 if (sym_id != SymId::NO_SYM) {
                     got_glyph = true;
@@ -681,16 +683,16 @@ static bool split_dynamic_text(const Dynamic *dynamic, String &prefix, loia::Vec
             }
         }
     }
-    prefix = prefix.trimmed();
-    suffix = suffix.trimmed();
+    prefix = loia::String(muse::text_ops::trim_unicode(prefix));
+    suffix = loia::String(muse::text_ops::trim_unicode(suffix));
     return true;
 }
 
 static void create_dynamic(const Dynamic *dynamic, const Fraction &r_tick, int mnx_staff_num, model::PartMeasure &mnx_measure) {
     IF_ASSERT_FAILED(dynamic) { return; }
 
-    String prefix{};
-    String suffix{};
+    loia::String prefix{};
+    loia::String suffix{};
     loia::Vec<SymId> sym_ids{};
     if (!split_dynamic_text(dynamic, prefix, sym_ids, suffix)) {
         LOGI() << "Dynamic \"" << dynamic->plain_text() << "\" mixes glyphs and text in a way MNX cannot describe; not exported.";
@@ -699,7 +701,7 @@ static void create_dynamic(const Dynamic *dynamic, const Fraction &r_tick, int m
 
     bool saw_increase{};
     bool saw_decrease{};
-    auto check_relative = [&](const String &value) {
+    auto check_relative = [&](const loia::String &value) {
         if (value == "piu" || value == "più") {
             saw_increase = true;
         }
@@ -719,7 +721,8 @@ static void create_dynamic(const Dynamic *dynamic, const Fraction &r_tick, int m
             if (const auto from_glyphs = to_mnx_dynamic_from_sym_ids(sym_ids)) {
                 mapping = from_glyphs.value();
             }
-        } else if (const auto from_letters = to_mnx_dynamic_from_letters(dynamic->plain_text().trimmed().to_loia_string())) {
+        } else if (const auto from_letters =
+                       to_mnx_dynamic_from_letters(loia::String(muse::text_ops::trim_unicode(dynamic->plain_text())))) {
             // Ask the whole text rather than `prefix`, even though the two hold the same letters
             // here. splitDynamicText drops music-font characters that map to no SymId, so a
             // dynamic carrying one would reach `prefix` looking like a clean spelling and export
@@ -764,10 +767,10 @@ static void create_dynamic(const Dynamic *dynamic, const Fraction &r_tick, int m
     }
 
     if (!prefix.empty()) {
-        mnx_dynamic.prefix = prefix.to_loia_string();
+        mnx_dynamic.prefix = prefix;
     }
     if (!suffix.empty()) {
-        mnx_dynamic.suffix = suffix.to_loia_string();
+        mnx_dynamic.suffix = suffix;
     }
     if (!sym_ids.empty()) {
         auto &mnx_glyphs = ensure(mnx_dynamic.glyphs);
@@ -866,14 +869,14 @@ bool MnxExporter::create_parts() {
         mnx_part.id = model::Id(eid_to_string(get_or_assign_eid(part)));
         has_part = true;
 
-        const String long_name = part->long_name();
-        if (!long_name.is_empty()) {
-            mnx_part.name = long_name.to_loia_string();
+        const loia::String long_name = part->long_name();
+        if (!long_name.empty()) {
+            mnx_part.name = long_name;
         }
 
-        const String short_name = part->short_name();
-        if (!short_name.is_empty()) {
-            mnx_part.short_name = short_name.to_loia_string();
+        const loia::String short_name = part->short_name();
+        if (!short_name.empty()) {
+            mnx_part.short_name = short_name;
         }
 
         set_unless_default(mnx_part.staves, static_cast<int>(part->nstaves()), 1);

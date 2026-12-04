@@ -42,8 +42,6 @@ Color Color::from_string(const char *str) {
     return c;
 }
 
-Color Color::from_string(const String &str) { return from_string(str.view()); }
-
 bool Color::is_valid() const noexcept { return is_valid_; }
 
 int Color::red() const noexcept { return get_red(rgba_); }

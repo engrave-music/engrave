@@ -30,6 +30,8 @@
 #include <loia/string.h>
 #include <loia/time.h>
 
+#include "text_ops.h"
+
 namespace muse {
 namespace {
 bool parse_digits(loia::StrView &sv, loia::usize max_digits, int &out) {
@@ -71,15 +73,13 @@ Date Date::current_date() {
     return Date(tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
 }
 
-String Date::to_string(DateFormat) const {
+loia::String Date::to_string(DateFormat) const {
     char buf[48];
     const int n = std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d", loia::max(year_, 1900), loia::max(month_, 1), loia::max(day_, 1));
-    return n > 0 && static_cast<size_t>(n) < sizeof(buf) ? String::from_ascii(buf, static_cast<size_t>(n)) : String();
+    return n > 0 && static_cast<size_t>(n) < sizeof(buf) ? text_ops::from_ascii(buf, static_cast<size_t>(n)) : loia::String();
 }
 
-Date Date::from_string_iso_format(const String &str) {
-    const loia::String utf8 = str.to_loia_string();
-    loia::StrView sv = utf8.view();
+Date Date::from_string_iso_format(loia::StrView sv) {
     while (!sv.empty() && (sv.front() == ' ' || sv.front() == '\t' || sv.front() == '\r' || sv.front() == '\n')) {
         sv.remove_prefix(1);
     }

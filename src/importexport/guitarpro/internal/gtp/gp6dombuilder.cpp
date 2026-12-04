@@ -25,7 +25,7 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp6_track(pugi::xml_n
         return Set::from_span(entries);
     }();
 
-    int track_idx = xml_attr(track_node, "id").to_int();
+    int track_idx = muse::text_ops::to_int(xml_attr(track_node, "id"));
     auto track = loia::make_box<GPTrack>(track_idx);
     pugi::xml_node track_child_node = track_node.first_child();
 
@@ -48,9 +48,9 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp6_track(pugi::xml_n
             }
         } else if (node_name == "GeneralMidi") {
             if (track_child_node.first_child()) {
-                auto programm = xml_text(track_child_node.child("Program")).to_int();
+                auto programm = muse::text_ops::to_int(xml_text(track_child_node.child("Program")));
                 track->set_programm(programm);
-                int midi_channel = xml_text(track_child_node.child("PrimaryChannel")).to_int();
+                int midi_channel = muse::text_ops::to_int(xml_text(track_child_node.child("PrimaryChannel")));
                 track->set_midi_channel(midi_channel);
             }
         } else if (node_name == "ShortName") {
@@ -72,7 +72,7 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp6_track(pugi::xml_n
 }
 
 void GP67DomBuilder::set_up_instrument(pugi::xml_node track_child_node, GPTrack *track) {
-    String ref = xml_attr(track_child_node, "ref");
+    loia::String ref = xml_attr(track_child_node, "ref");
     track->set_instrument(ref);
     if (ref.ends_with("-gs") || ref.starts_with('2')) { // grand staff
         track->set_staff_count(2);
@@ -89,9 +89,9 @@ void GP67DomBuilder::set_up_instrument(pugi::xml_node track_child_node, GPTrack 
 GPTrack::SoundAutomation GP67DomBuilder::read_rse_pick_up(pugi::xml_node bank_changes_node) const {
     GPTrack::SoundAutomation result;
 
-    result.bar = xml_attr(bank_changes_node, "barIndex").to_int();
+    result.bar = muse::text_ops::to_int(xml_attr(bank_changes_node, "barIndex"));
     result.value = xml_attr(bank_changes_node, "bankId");
-    result.position = xml_attr(bank_changes_node, "tickOffset").to_float();
+    result.position = muse::text_ops::to_float(xml_attr(bank_changes_node, "tickOffset"));
 
     return result;
 }

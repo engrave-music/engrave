@@ -6,6 +6,7 @@
 #include <loia/fmt.h>
 #include <loia/math.h>
 #include <loia/string.h>
+#include <loia/utf8.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/accidental.h"
@@ -69,23 +70,23 @@ using json = music::Json;
 namespace music {
 namespace {
 
-loia::String str(const muse::String &value) { return value.to_loia_string(); }
+loia::String str(const loia::String &value) { return value; }
 
 loia::String str(loia::StrView value) { return loia::String(value); }
 
 // Instrument names are stored as rich text; formatting tags are appearance.
-loia::String plain(const muse::String &rich) {
-    muse::String text;
+loia::String plain(const loia::String &rich) {
+    loia::String text;
     bool tag = false;
-    for (const muse::CodePointStep step : rich.codepoints()) {
+    for (const auto step : loia::utf8::codepoints(rich.view())) {
         if (step.cp == U'<')
             tag = true;
         else if (step.cp == U'>')
             tag = false;
         else if (!tag)
-            text.append(muse::Char(step.cp));
+            loia::utf8::append(text, step.cp);
     }
-    return TextBase::un_escape(text).to_loia_string();
+    return TextBase::un_escape(text);
 }
 
 loia::String fraction(const Fraction &f) { return loia::format("{}/{}", f.numerator(), f.denominator()); }

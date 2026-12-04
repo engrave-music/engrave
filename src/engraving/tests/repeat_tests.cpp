@@ -26,31 +26,32 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/repeatlist.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "utils/scorerw.h"
 
 using namespace mu::engraving;
 
-static const String repeat_data_dir("repeat_data/");
+static const loia::String repeat_data_dir("repeat_data/");
 
 struct EngravingRepeatTests : ::testing::Test {
-    void repeat(const char *path, const String &ref);
+    void repeat(const char *path, const loia::String &ref);
 };
 
-void EngravingRepeatTests::repeat(const char *path, const String &ref) {
-    MasterScore *score = ScoreRW::read_score(::repeat_data_dir + String::from_utf8(path));
+void EngravingRepeatTests::repeat(const char *path, const loia::String &ref) {
+    MasterScore *score = ScoreRW::read_score(::repeat_data_dir + muse::text_ops::from_utf8(path));
     ASSERT_TRUE(score);
 
     score->set_expand_repeats(true);
 
-    loia::Vec<String> sl;
+    loia::Vec<loia::String> sl;
 
     for (const RepeatSegment *rs : score->repeat_list()) {
         int start_tick = rs->tick;
         int end_tick = rs->end_tick();
 
         for (const Measure *m = score->tick2measure(Fraction::from_ticks(start_tick)); m; m = m->next_measure()) {
-            sl.push_back(String::number(m->measure_number() + 1));
+            sl.push_back(muse::text_ops::number(m->measure_number() + 1));
 
             if (m->end_tick().ticks() >= end_tick) {
                 break;
@@ -58,11 +59,11 @@ void EngravingRepeatTests::repeat(const char *path, const String &ref) {
         }
     }
 
-    String s = muse::join_strings(sl, ";");
-    String ref1 = ref;
-    ref1.replace(" ", "");
+    loia::String s = muse::text_ops::join(sl.span(), ";");
+    loia::String ref1 = ref;
+    muse::text_ops::remove_all(ref1, " ");
 
-    LOGD("File <%s> sequence %s", path, muPrintable(s));
+    LOGD("File <%s> sequence %s", path, s.c_str());
 
     EXPECT_EQ(s, ref1);
 

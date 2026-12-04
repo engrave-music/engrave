@@ -23,6 +23,7 @@
 #ifndef MU_ENGRAVING_FIGUREDBASS_H
 #define MU_ENGRAVING_FIGUREDBASS_H
 
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "textbase.h"
@@ -115,7 +116,7 @@ public:
     // specific API
     const FiguredBass *figured_bass() const { return (FiguredBass *) (ownership_parent()); }
 
-    bool parse(String &text);
+    bool parse(loia::String &text);
 
     // getters / setters
     int ord() const { return ord_; }
@@ -156,15 +157,15 @@ public:
 
     void set_parenth5(Parenthesis v) { parenth_[4] = v; }
 
-    String normalized_text() const;
+    loia::String normalized_text() const;
 
     PropertyValue get_property(Pid property_id) const override;
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid) const override;
 
     struct LayoutData : public EngravingItem::LayoutData {
-        String display_text;     // the constructed display text (read-only)
-        double text_width = 0.0; // the text width (in raster units)
+        loia::String display_text; // the constructed display text (read-only)
+        double text_width = 0.0;   // the text width (in raster units)
     };
     DECLARE_LAYOUTDATA_METHODS(FiguredBassItem)
 
@@ -176,13 +177,13 @@ private:
     FiguredBassItem(const FiguredBassItem &);
 
     // part parsing
-    int parse_digit(String &str);
-    int parse_parenthesis(String &str, int parenth_idx);
-    int parse_prefix_suffix(String &str, bool b_prefix);
+    int parse_digit(loia::String &str);
+    int parse_parenthesis(loia::String &str, int parenth_idx);
+    int parse_prefix_suffix(loia::String &str, bool b_prefix);
 
     void regenerate_display_text();
 
-    static const Char norm_parenth_to_char[int(Parenthesis::NUMOF)];
+    static const char norm_parenth_to_char[int(Parenthesis::NUMOF)];
 
     int ord_ = 0;                         // the line ordinal of this element in the FB stack
                                           // the parts making a FiguredBassItem up
@@ -194,13 +195,13 @@ private:
 };
 
 struct FiguredBassFont {
-    String family;
-    String display_name;
+    loia::String family;
+    loia::String display_name;
     double def_pitch = 0.0;
     double def_line_height = 0.0;
-    Char display_accidental[int(FiguredBassItem::Modifier::NUMOF)];
-    Char display_parenthesis[int(FiguredBassItem::Parenthesis::NUMOF)];
-    Char display_digit[int(FiguredBassItem::Style::NUMOF)][10][int(FiguredBassItem::Combination::NUMOF)];
+    char32_t display_accidental[int(FiguredBassItem::Modifier::NUMOF)]{};
+    char32_t display_parenthesis[int(FiguredBassItem::Parenthesis::NUMOF)]{};
+    char32_t display_digit[int(FiguredBassItem::Style::NUMOF)][10][int(FiguredBassItem::Combination::NUMOF)]{};
 
     bool read(XmlReader &);
 };
@@ -228,9 +229,9 @@ public:
     static FiguredBass *add_figured_bass_to_segment(Segment *seg, track_idx_t track, const Fraction &ext_ticks, bool *p_new);
 
     // static functions for font config files
-    static bool read_config_file(const String &file_name);
-    static loia::Vec<String> font_names();
-    static bool font_data(int n_idx, String *p_family, String *p_display_name, double *p_size, double *p_line_height);
+    static bool read_config_file(const loia::String &file_name);
+    static loia::Vec<loia::String> font_names();
+    static bool font_data(int n_idx, loia::String *p_family, loia::String *p_display_name, double *p_size, double *p_line_height);
 
     // standard re-implemented virtual functions
     FiguredBass *clone() const override { return new FiguredBass(*this); }

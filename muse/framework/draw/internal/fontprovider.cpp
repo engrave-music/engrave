@@ -23,16 +23,17 @@
 
 #include <loia/utility.h>
 
+#include "global/types/text_ops.h"
 #include "log.h"
 
 using namespace muse;
 using namespace muse::draw;
 
-int FontProvider::add_symbol_font(const muse::String &family, loia::StrView path) {
+int FontProvider::add_symbol_font(loia::StrView family, loia::StrView path) {
     return database_.add_font(FontDataKey(Font::FontFamily(family)), path);
 }
 
-int FontProvider::add_symbol_font(const muse::String &family, std::shared_ptr<io::IODevice> device) {
+int FontProvider::add_symbol_font(loia::StrView family, std::shared_ptr<io::IODevice> device) {
     return database_.add_font(FontDataKey(Font::FontFamily(family)), loia::move(device));
 }
 
@@ -57,18 +58,21 @@ double FontProvider::strike_out_pos(const muse::draw::Font &f) const { return en
 bool FontProvider::in_font(const muse::draw::Font &f, char32_t ucs4) const { return engine_.in_font(f, ucs4); }
 
 // Text
-double FontProvider::horizontal_advance(const muse::draw::Font &f, const muse::String &string) const {
-    return engine_.horizontal_advance(f, string.to_std_u32_string());
+double FontProvider::horizontal_advance(const muse::draw::Font &f, loia::StrView string) const {
+    const loia::Vec<char32_t> u32 = text_ops::to_u32_vec(string);
+    return engine_.horizontal_advance(f, u32.span());
 }
 
 double FontProvider::horizontal_advance(const muse::draw::Font &f, char32_t ucs4) const { return engine_.horizontal_advance(f, ucs4); }
 
-RectF FontProvider::bounding_rect(const muse::draw::Font &f, const muse::String &string) const {
-    return engine_.bounding_rect(f, string.to_std_u32_string());
+RectF FontProvider::bounding_rect(const muse::draw::Font &f, loia::StrView string) const {
+    const loia::Vec<char32_t> u32 = text_ops::to_u32_vec(string);
+    return engine_.bounding_rect(f, u32.span());
 }
 
 RectF FontProvider::bounding_rect(const muse::draw::Font &f, char32_t ucs4) const { return engine_.bounding_rect(f, ucs4); }
 
-RectF FontProvider::tight_bounding_rect(const muse::draw::Font &f, const muse::String &string) const {
-    return engine_.tight_bounding_rect(f, string.to_std_u32_string());
+RectF FontProvider::tight_bounding_rect(const muse::draw::Font &f, loia::StrView string) const {
+    const loia::Vec<char32_t> u32 = text_ops::to_u32_vec(string);
+    return engine_.tight_bounding_rect(f, u32.span());
 }

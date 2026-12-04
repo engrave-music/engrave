@@ -31,12 +31,13 @@
 #include <loia/utility.h>
 #include <loia/vec.h>
 
+#include "global/types/text_ops.h"
 #include "soundid.h"
 
 namespace muse::mpe {
 struct PlaybackSetupData {
-    String id;
-    loia::Vec<String> sub_categories;
+    loia::String id;
+    loia::Vec<loia::String> sub_categories;
 
     loia::Optional<loia::String> score_id;
     loia::Optional<loia::String> music_xml_sound_id;
@@ -58,14 +59,14 @@ struct PlaybackSetupData {
                       bool supports_snd = false)
         : PlaybackSetupData(id, category, SoundSubCategories(sound_sub_categories.begin(), sound_sub_categories.end()), supports_snd) {}
 
-    PlaybackSetupData(String id, SoundCategory category, loia::Vec<String> &&sub_categories = {})
+    PlaybackSetupData(loia::String id, SoundCategory category, loia::Vec<loia::String> &&sub_categories = {})
         : id(loia::move(id)), sub_categories(loia::move(sub_categories)), category(category) {}
 
     SoundId sound_id() const { return sound_id_from_string(id); }
 
     SoundSubCategories sound_sub_categories() const {
         SoundSubCategories result;
-        for (const String &sub_category : sub_categories) {
+        for (const loia::String &sub_category : sub_categories) {
             result.insert(sound_sub_category_from_string(sub_category));
         }
 
@@ -77,7 +78,7 @@ struct PlaybackSetupData {
             return false;
         }
 
-        for (const String &sub_category : sub_categories) {
+        for (const loia::String &sub_category : sub_categories) {
             if (sound_sub_category_from_string(sub_category) == SoundSubCategory::UNKNOWN) {
                 return false;
             }
@@ -87,11 +88,11 @@ struct PlaybackSetupData {
     }
 
     bool contains(const SoundSubCategory subcategory) const {
-        return muse::contains(sub_categories, sound_sub_category_to_string(subcategory));
+        return loia::contains(sub_categories.span(), sound_sub_category_to_string(subcategory));
     }
 
     void add(const SoundSubCategory subcategory) {
-        auto insert_pos = loia::find_if(sub_categories.cbegin(), sub_categories.cend(), [subcategory](const String &str) {
+        auto insert_pos = loia::find_if(sub_categories.cbegin(), sub_categories.cend(), [subcategory](const loia::String &str) {
             SoundSubCategory existing_sub_category = sound_sub_category_from_string(str);
             return subcategory < existing_sub_category;
         });
@@ -134,32 +135,32 @@ struct PlaybackSetupData {
         return true;
     }
 
-    String to_string() const {
-        String result;
+    loia::String to_string() const {
+        loia::String result;
 
         if (!sub_categories.empty()) {
-            result = String("%1.%2.%3").arg(sound_category_to_string(category)).arg(id).arg(muse::join_strings(sub_categories, ":"));
+            result = text_ops::arg("%1.%2.%3", sound_category_to_string(category), id, text_ops::join(sub_categories.span(), ":"));
         } else {
-            result = String("%1.%2").arg(sound_category_to_string(category)).arg(id);
+            result = text_ops::arg("%1.%2", sound_category_to_string(category), id);
         }
 
         return result;
     }
 
-    static PlaybackSetupData from_string(const String &str) {
+    static PlaybackSetupData from_string(loia::StrView str) {
         if (str.empty()) {
             return PlaybackSetupData();
         }
 
-        loia::Vec<String> sub_str_list = str.split(".");
+        loia::Vec<loia::String> sub_str_list = text_ops::split_strings(str, ".");
 
         if (sub_str_list.size() < 2) {
             return PlaybackSetupData();
         }
 
-        loia::Vec<String> sub_categories;
+        loia::Vec<loia::String> sub_categories;
         if (sub_str_list.size() == 3) {
-            sub_categories = sub_str_list[2].split(":");
+            sub_categories = text_ops::split_strings(sub_str_list[2], ":");
         }
 
         PlaybackSetupData result = {sub_str_list[1], sound_category_from_string(sub_str_list[0]), loia::move(sub_categories)};
@@ -173,7 +174,7 @@ inline const PlaybackSetupData &generic_setup_data() {
     return data;
 }
 
-inline const String generic_setup_data_string("last.last.last");
+inline const loia::String generic_setup_data_string("last.last.last");
 } // namespace muse::mpe
 
 #endif // MUSE_MPE_PLAYBACKSETUPDATA_H

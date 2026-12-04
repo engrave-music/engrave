@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/optional.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -61,11 +62,11 @@ struct Glissando final : SLine {
 private:
     DECLARE_CLASSOF(ElementType::GLISSANDO)
 
-    M_PROPERTY(String, text, set_text)
+    M_PROPERTY(loia::String, text, set_text)
     M_PROPERTY(GlissandoType, glissando_type, set_glissando_type)
     M_PROPERTY(GlissandoStyle, glissando_style, set_glissando_style)
     M_PROPERTY(bool, glissando_shift, set_glissando_shift)
-    M_PROPERTY(String, font_face, set_font_face)
+    M_PROPERTY(loia::String, font_face, set_font_face)
     M_PROPERTY(double, font_size, set_font_size)
     M_PROPERTY(bool, show_text, set_show_text)
     M_PROPERTY(FontStyle, font_style, set_font_style)

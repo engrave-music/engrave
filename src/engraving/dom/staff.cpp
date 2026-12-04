@@ -218,14 +218,14 @@ bool Staff::has_system_objects_below_bottom_staff() const {
     return is_system_object_staff() && is_last_of_score() && style().style_b(Sid::SYSTEM_OBJECTS_BELOW_BOTTOM_STAFF);
 }
 
-String Staff::individual_staff_name_long(const Fraction &tick) const {
-    IF_ASSERT_FAILED(part_) { return String(); }
+loia::String Staff::individual_staff_name_long(const Fraction &tick) const {
+    IF_ASSERT_FAILED(part_) { return loia::String(); }
 
     return staff_type(tick)->long_name();
 }
 
-String Staff::individual_staff_name_short(const Fraction &tick) const {
-    IF_ASSERT_FAILED(part_) { return String(); }
+loia::String Staff::individual_staff_name_short(const Fraction &tick) const {
+    IF_ASSERT_FAILED(part_) { return loia::String(); }
 
     return staff_type(tick)->short_name();
 }
@@ -294,7 +294,7 @@ bool Staff::reflect_transposition_in_linked_tab() const { return reflect_transpo
 
 void Staff::set_reflect_transposition_in_linked_tab(bool reflect) { reflect_transposition_in_linked_tab_ = reflect; }
 
-String Staff::part_name() const { return part_->part_name(); }
+loia::String Staff::part_name() const { return part_->part_name(); }
 
 //   Staff::clefType
 

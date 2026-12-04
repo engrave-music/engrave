@@ -131,9 +131,9 @@ Fraction XmlReader::read_fraction() {
 
 void XmlReader::unknown() {
     if (XmlStreamReader::error()) {
-        LOGD("%s ", muPrintable(error_string()));
+        LOGD("%s ", error_string().c_str());
     }
-    if (!doc_name_.is_empty()) {
+    if (!doc_name_.empty()) {
         LOGD() << "tag in <" << doc_name_ << "> byte offset " << byte_offset() + byte_offset_adjustment_ << ": " << name();
     } else {
         LOGD() << "byte offset " << byte_offset() + byte_offset_adjustment_ << ": " << name();
@@ -155,11 +155,11 @@ double XmlReader::read_double(double min, double max) {
 //   htmlToString
 //---------------------------------------------------------
 
-void XmlReader::html_to_string(int level, String *s) {
+void XmlReader::html_to_string(int level, loia::String *s) {
     bool self_closing = no_children();
-    *s += '<' + String::from_ascii(name());
+    *s += '<' + muse::text_ops::from_ascii(name());
     for (const Attribute &a : attributes()) {
-        *s += ' ' + String::from_ascii(a.name) + "=\"" + a.value + '\"';
+        *s += ' ' + muse::text_ops::from_ascii(a.name) + "=\"" + a.value + '\"';
     }
     *s += self_closing ? "/>" : ">";
     ++level;
@@ -169,13 +169,13 @@ void XmlReader::html_to_string(int level, String *s) {
             case XmlStreamReader::START_ELEMENT: html_to_string(level, s); break;
             case XmlStreamReader::END_ELEMENT:
                 if (!self_closing) {
-                    *s += "</" + String::from_ascii(name()) + '>';
+                    *s += "</" + muse::text_ops::from_ascii(name()) + '>';
                 }
                 --level;
                 return;
             case XmlStreamReader::CHARACTERS:
                 if (!s->empty() || !is_whitespace()) {
-                    *s += text().to_xml_escaped();
+                    *s += muse::text_ops::xml_escape(text());
                 } else {
                     LOGD() << "ignoring whitespace";
                 }
@@ -192,8 +192,8 @@ void XmlReader::html_to_string(int level, String *s) {
 //    read verbatim until end tag of current level is reached
 //-------------------------------------------------------------------
 
-String XmlReader::read_xml() {
-    String s;
+loia::String XmlReader::read_xml() {
+    loia::String s;
     int level = 1;
     for (XmlStreamReader::TokenType t = read_next(); t != XmlStreamReader::END_ELEMENT; t = read_next()) {
         switch (t) {
@@ -201,7 +201,7 @@ String XmlReader::read_xml() {
             case XmlStreamReader::END_ELEMENT: break;
             case XmlStreamReader::CHARACTERS:
                 if (!is_whitespace()) {
-                    s += text().to_xml_escaped();
+                    s += muse::text_ops::xml_escape(text());
                 }
                 break;
             case XmlStreamReader::COMMENT: break;

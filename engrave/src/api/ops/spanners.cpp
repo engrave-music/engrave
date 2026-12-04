@@ -34,6 +34,7 @@
 #include "engraving/style/styledef.h"
 #include "engraving/types/fraction.h"
 #include "engraving/types/typesconv.h"
+#include "global/types/text_ops.h"
 
 namespace engrave::api {
 namespace {
@@ -262,7 +263,7 @@ Result<Step> prepare(EditContext &context, const AddVolta &op) {
         }
         auto *volta = mu::engraving::Factory::create_volta(score->dummy());
         volta->set_endings(endings);
-        volta->set_text(muse::String::from_utf8(text));
+        volta->set_text(muse::text_ops::from_utf8(text));
         volta->set_volta_type(closed ? mu::engraving::Volta::Type::CLOSED : mu::engraving::Volta::Type::OPEN);
         add_at_ticks(volta, 0, (*start)->tick(), (*end)->end_tick());
         score->invalidate_repeat_list();
@@ -367,15 +368,15 @@ Result<Step> prepare(EditContext &context, const AddTuplet &op) {
             static_cast<TupletBracketType>(score->style().style_i(mu::engraving::Sid::TUPLET_BRACKET_TYPE));
         for (const mu::engraving::Fraction &tick : ticks) {
             ChordRest *rest = score->find_cr(tick, track);
-            if (!rest) return rejected(loia::format("the chord rest at tick {} went away", tick.to_string().to_loia_string()));
+            if (!rest) return rejected(loia::format("the chord rest at tick {} went away", tick.to_string()));
             // Score::addTuplet's own ratio check: the base length is the chord rest's
             // reduced duration divided by the normal count.
             const mu::engraving::Fraction base = rest->ticks().reduced() * mu::engraving::Fraction(1, normal);
             if ((rest->duration_type() < mu::engraving::TDuration(mu::engraving::DurationType::V_512TH) &&
                  rest->duration_type() != mu::engraving::TDuration(mu::engraving::DurationType::V_MEASURE)) ||
                 !mu::engraving::TDuration::is_valid(base) || !score->can_add_tuplet(rest, ratio, mu::engraving::TDuration(base))) {
-                return rejected(loia::format("a {}:{} tuplet does not fit the {} at tick {}", actual, normal, rest->type_name(),
-                                             tick.to_string().to_loia_string()));
+                return rejected(
+                    loia::format("a {}:{} tuplet does not fit the {} at tick {}", actual, normal, rest->type_name(), tick.to_string()));
             }
         }
         for (const mu::engraving::Fraction &tick : ticks) {

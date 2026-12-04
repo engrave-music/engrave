@@ -34,7 +34,7 @@ loia::Optional<Format> sniff_zip(loia::StrView data) {
         while (!xml.at_end()) {
             xml.read_next();
             if (!xml.is_start_element() || xml.name() != "rootfile") continue;
-            const loia::String path = xml.attribute("full-path").to_loia_string();
+            const loia::String path = xml.attribute("full-path");
             if (ends_with(path, ".mscx")) return Format::MSCZ;
             musicxml = musicxml || ends_with(path, ".musicxml") || (ends_with(path, ".xml") && !path.starts_with("META-INF/"));
         }

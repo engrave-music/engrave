@@ -48,12 +48,12 @@ using namespace mu;
 using namespace muse::io;
 using namespace mu::engraving;
 
-String ScoreRW::root_path_;
+loia::String ScoreRW::root_path_;
 const EngravingServices *ScoreRW::services_ = nullptr;
 
-void ScoreRW::set_root_path(const String &path) { root_path_ = path; }
+void ScoreRW::set_root_path(const loia::String &path) { root_path_ = path; }
 
-String ScoreRW::root_path() { return root_path_; }
+loia::String ScoreRW::root_path() { return root_path_; }
 
 void ScoreRW::set_services(const EngravingServices *services) { services_ = services; }
 
@@ -74,8 +74,8 @@ Err load_mscz_or_mscx(MasterScore *score, loia::StrView path) {
 }
 } // namespace
 
-MasterScore *ScoreRW::read_score(const String &name, bool is_absolute_path, ImportFunc import_func) {
-    const loia::String path = (is_absolute_path ? name : root_path() + "/" + name).to_loia_string();
+MasterScore *ScoreRW::read_score(const loia::String &name, bool is_absolute_path, ImportFunc import_func) {
+    const loia::String path = is_absolute_path ? name : root_path() + "/" + name;
     MasterScore *score = new MasterScore(services(), DefaultStyle::base_style());
     score->set_file_path(path);
     const auto suffix = suffix_lower(path);
@@ -113,9 +113,8 @@ loia::String &scratch_dir() {
 }
 } // namespace
 
-String ScoreRW::scratch_path(const String &name) {
-    const loia::String utf8_name = name.to_loia_string();
-    if (loia::path::is_absolute(utf8_name)) {
+loia::String ScoreRW::scratch_path(const loia::String &name) {
+    if (loia::path::is_absolute(name)) {
         return name;
     }
 
@@ -137,13 +136,13 @@ String ScoreRW::scratch_path(const String &name) {
         dir = loia::move(candidate);
     }
 
-    const loia::String full = loia::path::join(dir, utf8_name);
+    const loia::String full = loia::path::join(dir, name);
     const loia::StrView parent = loia::path::parent(full);
     if (!parent.empty()) {
         const auto created = loia::fs::create_directories(parent);
         if (!created.is_ok()) throw std::runtime_error("ScoreRW: cannot create scratch parent directory");
     }
-    return String::from_utf8(loia::path::to_generic(full));
+    return loia::path::to_generic(full);
 }
 
 void ScoreRW::clear_scratch() {
@@ -154,11 +153,11 @@ void ScoreRW::clear_scratch() {
     }
 }
 
-bool ScoreRW::save_score(Score *score, const String &name) { return save_source_score(score, name); }
+bool ScoreRW::save_score(Score *score, const loia::String &name) { return save_source_score(score, name); }
 
-bool ScoreRW::save_source_score(Score *score, const String &name) {
+bool ScoreRW::save_source_score(Score *score, const loia::String &name) {
     engrave::assign_missing_ids(*score->master_score());
-    const auto path = scratch_path(name).to_loia_string();
+    const auto path = scratch_path(name);
     loia::ignore = loia::fs::remove(path);
 
     auto output = Buffer::opened(IODevice::WRITE_ONLY);
@@ -171,8 +170,8 @@ bool ScoreRW::save_source_score(Score *score, const String &name) {
     return muse::io::file_system()->write_file(path, data).has_value();
 }
 
-bool ScoreRW::save_score(Score *score, const String &name, ExportFunc export_func) {
-    const auto path = scratch_path(name).to_loia_string();
+bool ScoreRW::save_score(Score *score, const loia::String &name, ExportFunc export_func) {
+    const auto path = scratch_path(name);
     loia::ignore = loia::fs::remove(path);
     Err rv = export_func(score, path);
 
@@ -202,6 +201,6 @@ EngravingItem *ScoreRW::write_read_element(EngravingItem *element) {
     return element;
 }
 
-bool ScoreRW::save_mime_data(loia::Span<const loia::u8> mime_data, const String &save_name) {
-    return muse::io::file_system()->write_file(scratch_path(save_name).to_loia_string(), mime_data).has_value();
+bool ScoreRW::save_mime_data(loia::Span<const loia::u8> mime_data, const loia::String &save_name) {
+    return muse::io::file_system()->write_file(scratch_path(save_name), mime_data).has_value();
 }

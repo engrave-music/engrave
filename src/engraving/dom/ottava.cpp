@@ -230,7 +230,7 @@ PropertyValue Ottava::property_default(Pid pid) const {
         case Pid::END_TEXT_PLACE: return TextPlace::LEFT;
         case Pid::BEGIN_HOOK_TYPE: return HookType::NONE;
         case Pid::BEGIN_HOOK_HEIGHT: return 0_sp;
-        case Pid::END_TEXT: return String();
+        case Pid::END_TEXT: return loia::String();
         case Pid::PLACEMENT: return style_value(Pid::PLACEMENT, get_property_style(Pid::PLACEMENT));
         case Pid::TEXT_STYLE: return TextStyleType::OTTAVA;
 

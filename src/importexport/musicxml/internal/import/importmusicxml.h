@@ -23,10 +23,10 @@
 #pragma once
 
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/types.h>
 
 #include "engraving/engravingerrors.h"
-#include "types/string.h"
 
 namespace mu::engraving {
 struct MasterScore;
@@ -36,10 +36,10 @@ struct Score;
 namespace mu::iex::musicxml {
 struct MusicXmlConfiguration;
 
-engraving::Err import_music_xmlfrom_buffer(engraving::Score *score, const muse::String &, loia::Span<const loia::u8> data,
+engraving::Err import_music_xmlfrom_buffer(engraving::Score *score, const loia::String &, loia::Span<const loia::u8> data,
                                            const MusicXmlConfiguration &configuration);
-engraving::Err import_compressed_music_xml(engraving::MasterScore *score, const muse::String &name, bool force_mode,
+engraving::Err import_compressed_music_xml(engraving::MasterScore *score, const loia::String &name, bool force_mode,
                                            const MusicXmlConfiguration &configuration);
-engraving::Err import_music_xml(engraving::MasterScore *score, const muse::String &name, bool force_mode,
+engraving::Err import_music_xml(engraving::MasterScore *score, const loia::String &name, bool force_mode,
                                 const MusicXmlConfiguration &configuration);
 } // namespace mu::iex::musicxml

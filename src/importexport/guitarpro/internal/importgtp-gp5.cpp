@@ -103,8 +103,8 @@ void GuitarPro5::read_info() {
     album = read_delphi_string();
     composer = read_delphi_string();
     poet = read_delphi_string();
-    String copyright = read_delphi_string();
-    if (!copyright.is_empty()) {
+    loia::String copyright = read_delphi_string();
+    if (!copyright.empty()) {
         score->set_meta_tag("copyright", copyright);
     }
 
@@ -230,7 +230,7 @@ Fraction GuitarPro5::read_beat(const Fraction &tick, int voice, Measure *measure
     if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_chord) {
         size_t num_strings = score->staff(staff_idx)->part()->instrument()->string_data()->strings();
         skip(17);
-        String name;
+        loia::String name;
         {
             uint8_t chars_count = read_u_int8();
             char c[21];
@@ -241,7 +241,7 @@ Fraction GuitarPro5::read_beat(const Fraction &tick, int voice, Measure *measure
             } else {
                 c[20] = '\0';
             }
-            name = String::from_utf8(c);
+            name = muse::text_ops::from_utf8(c);
         }
         skip(4);
         // no header to be read in the GP5 format - default to true.
@@ -249,7 +249,7 @@ Fraction GuitarPro5::read_beat(const Fraction &tick, int voice, Measure *measure
         skip(32);
     }
     Lyrics *lyrics = 0;
-    String free_text;
+    loia::String free_text;
     if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_lyrics) {
         /// it is not beat lirics, it is free text
         free_text = read_delphi_string();
@@ -554,7 +554,7 @@ bool GuitarPro5::read_tracks() {
         if (i == 0 || version == 500) {
             skip(1);
         }
-        String name = read_pascal_string(40);
+        loia::String name = read_pascal_string(40);
 
         int strings = read_int();
         if (strings <= 0 || strings > ::mu::iex::guitarpro::gp_max_string_number) {
@@ -684,11 +684,11 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
     for (size_t bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
         const GpBar &gpbar = bars[bar];
 
-        if (!gpbar.marker.is_empty()) {
+        if (!gpbar.marker.empty()) {
             Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
             RehearsalMark *s = Factory::create_rehearsal_mark(segment);
             s->set_type(RehearsalMark::Type::ADDITIONAL);
-            s->set_plain_text(gpbar.marker.trimmed());
+            s->set_plain_text(loia::String(muse::text_ops::trim_unicode(gpbar.marker)));
             s->set_track(0);
             segment->add(s);
         }
@@ -715,7 +715,7 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
     if (!gp_lyrics.segments.empty()) {
         size_t size = std::min(gp_lyrics.segments.size(), gp_lyrics.lyrics.size());
         for (size_t i = 0; i < size; ++i) {
-            loia::String str = gp_lyrics.lyrics[i].to_loia_string();
+            loia::String str = gp_lyrics.lyrics[i];
             auto seg = gp_lyrics.segments[i];
             auto mes = seg->measure();
             while (!str.empty() && seg && seg->segment_type() == SegmentType::CHORD_REST) {
@@ -744,7 +744,7 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
                         if (!pos) {
                             str.clear();
                         }
-                        lyr->set_plain_text(String::from_utf8(text));
+                        lyr->set_plain_text(muse::text_ops::from_utf8(text));
                         cr->add(lyr);
                     } else {
                         str = str.substr(1);
@@ -800,27 +800,28 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
                         gp_lyrics.lyric_pos.push_back(0);
                     }
 
-                    String &lyrics_in_index = gp_lyrics.lyrics[index];
-                    if (lyrics_in_index.is_empty() || lyrics_in_index[0] != '-') {
+                    loia::String &lyrics_in_index = gp_lyrics.lyrics[index];
+                    if (lyrics_in_index.empty() || lyrics_in_index[0] != '-') {
                         Lyrics *lyr = mu::engraving::Factory::create_lyrics(cr);
 
-                        String text;
-                        size_t pos = lyrics_in_index.index_of('-', gp_lyrics.lyric_pos[index]);
-                        size_t pos2 = lyrics_in_index.index_of('\n', gp_lyrics.lyric_pos[index]);
+                        loia::String text;
+                        size_t pos = lyrics_in_index.find('-', gp_lyrics.lyric_pos[index]).value_or(muse::nidx);
+                        size_t pos2 = lyrics_in_index.find('\n', gp_lyrics.lyric_pos[index]).value_or(muse::nidx);
                         if (pos2 < pos) {
                             pos = pos2;
                         }
 
                         if (pos != muse::nidx && (pos + 1 < lyrics_in_index.size())) {
-                            if (lyrics_in_index.at(pos + 1) == muse::Char::NUL) {
+                            if (lyrics_in_index[pos + 1] == '\0') {
                                 pos = muse::nidx;
                                 text = lyrics_in_index;
                             } else {
-                                text = lyrics_in_index.mid(gp_lyrics.lyric_pos[index], pos + 1 - gp_lyrics.lyric_pos[index]);
+                                text = loia::String(
+                                    muse::text_ops::mid(lyrics_in_index, gp_lyrics.lyric_pos[index], pos + 1 - gp_lyrics.lyric_pos[index]));
                                 gp_lyrics.lyric_pos[index] = pos + 1;
                             }
                         } else {
-                            text = lyrics_in_index.mid(gp_lyrics.lyric_pos[index]);
+                            text = loia::String(muse::text_ops::mid(lyrics_in_index, gp_lyrics.lyric_pos[index]));
                         }
 
                         if (pos == muse::nidx) {
@@ -833,7 +834,7 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
                             break;
                         }
                     } else if (lyrics_in_index.size() >= 2) {
-                        lyrics_in_index = lyrics_in_index.mid(1);
+                        lyrics_in_index = loia::String(muse::text_ops::mid(lyrics_in_index, 1));
                     }
                 }
             }
@@ -1057,7 +1058,7 @@ bool GuitarPro5::read(IODevice *io) {
                                                     "D.C. al Fine",   "Da Segno",        "D.S. al Coda",   "D.S. al Doppia Coda",
                                                     "D.S. al Fine",   "Da Doppio Segno", "D.D.S. al Coda", "D.D.S. al Doppia Coda",
                                                     "D.D.S. al Fine", "Da Coda",         "Da Doppia Coda"};
-                st->set_plain_text(String::from_ascii(text[i - 4]));
+                st->set_plain_text(muse::text_ops::from_ascii(text[i - 4]));
                 st->set_track(0);
                 auto iter = counter.find(articulations[i]);
                 if (iter == counter.end()) {
@@ -1385,7 +1386,7 @@ GuitarPro::ReadNoteResult GuitarPro5::read_note(int string, Note *note) {
         int left_finger = read_u_int8();
         int right_finger = read_u_int8();
         Fingering *fi = Factory::create_fingering(note);
-        String finger;
+        loia::String finger;
         // if there is a valid left hand fingering
         if (left_finger < 5) {
             if (left_finger == 0) {

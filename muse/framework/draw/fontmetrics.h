@@ -22,8 +22,9 @@
 #ifndef MUSE_DRAW_FONTMETRICS_H
 #define MUSE_DRAW_FONTMETRICS_H
 
+#include <loia/str_view.h>
+
 #include "draw/internal/fontprovider.h"
-#include "global/types/string.h"
 #include "types/font.h"
 #include "types/geometry.h"
 
@@ -47,23 +48,23 @@ struct FontMetrics {
     double line_width() const;
     double strike_out_pos() const;
 
-    double width(const String &string) const;
-    double width(const Char &ch) const;
+    double width(loia::StrView string) const;
+    double width(char32_t ch) const;
 
-    double horizontal_advance(const String &string) const;
+    double horizontal_advance(loia::StrView string) const;
     double horizontal_advance(char32_t ucs4) const;
 
-    RectF bounding_rect(const String &string) const;
+    RectF bounding_rect(loia::StrView string) const;
     RectF bounding_rect(char32_t ucs4) const;
 
-    RectF tight_bounding_rect(const String &string) const;
-    RectF tight_bounding_rect(const Char &ch) const;
+    RectF tight_bounding_rect(loia::StrView string) const;
+    RectF tight_bounding_rect(char32_t ch) const;
 
     bool in_font(char32_t ucs4) const;
 
-    static double width(const Font &f, const String &string);
-    static RectF bounding_rect(const Font &f, const String &string);
-    static RectF tight_bounding_rect(const Font &f, const String &string);
+    static double width(const Font &f, loia::StrView string);
+    static RectF bounding_rect(const Font &f, loia::StrView string);
+    static RectF tight_bounding_rect(const Font &f, loia::StrView string);
     static double ascent(const Font &f);
     static double cap_height(const Font &f);
 

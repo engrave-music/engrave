@@ -225,11 +225,11 @@ uint8_t GuitarPro::read_u_int8() {
 namespace {
 // Legacy Guitar Pro strings that are not valid UTF-8 are decoded byte-for-byte
 // as ISO-8859-1 (U+0000..U+00FF) so every byte maps to a valid Unicode code point.
-String decode_latin1(loia::StrView bytes) {
-    String result;
+loia::String decode_latin1(loia::StrView bytes) {
+    loia::String result;
     result.reserve(bytes.size());
     for (const char ch : bytes) {
-        result.append(Char(static_cast<char32_t>(static_cast<unsigned char>(ch))));
+        loia::utf8::append(result, static_cast<char32_t>(static_cast<unsigned char>(ch)));
     }
     return result;
 }
@@ -239,7 +239,7 @@ String decode_latin1(loia::StrView bytes) {
 //   readPascalString
 //---------------------------------------------------------
 
-String GuitarPro::read_pascal_string(int n) {
+loia::String GuitarPro::read_pascal_string(int n) {
     uint8_t l = read_u_int8();
     if (static_cast<size_t>(l) > f->size() - f->pos()) {
         throw std::runtime_error("Unexpected end of Guitar Pro string");
@@ -252,7 +252,7 @@ String GuitarPro::read_pascal_string(int n) {
     }
     loia::StrView sw(&s[0], l);
     if (loia::utf8::is_valid(sw)) {
-        return String::from_utf8(&s[0]);
+        return loia::String(&s[0]);
     }
     return decode_latin1(sw);
 }
@@ -261,7 +261,7 @@ String GuitarPro::read_pascal_string(int n) {
 //   readWordPascalString
 //---------------------------------------------------------
 
-String GuitarPro::read_word_pascal_string() {
+loia::String GuitarPro::read_word_pascal_string() {
     int l = read_int();
     if (l < 0 || static_cast<size_t>(l) > f->size() - f->pos()) {
         throw std::runtime_error("Invalid Guitar Pro string length");
@@ -271,7 +271,7 @@ String GuitarPro::read_word_pascal_string() {
     c[l] = 0;
     loia::StrView sw(&c[0], l);
     if (loia::utf8::is_valid(sw)) {
-        return String::from_utf8(&c[0]);
+        return loia::String(&c[0]);
     }
     return decode_latin1(sw);
 }
@@ -280,7 +280,7 @@ String GuitarPro::read_word_pascal_string() {
 //   readBytePascalString
 //---------------------------------------------------------
 
-String GuitarPro::read_byte_pascal_string() {
+loia::String GuitarPro::read_byte_pascal_string() {
     int l = read_u_int8();
     if (static_cast<size_t>(l) > f->size() - f->pos()) {
         throw std::runtime_error("Unexpected end of Guitar Pro string");
@@ -290,7 +290,7 @@ String GuitarPro::read_byte_pascal_string() {
     c[l] = 0;
     loia::StrView sw(&c[0], l);
     if (loia::utf8::is_valid(sw)) {
-        return String::from_utf8(&c[0]);
+        return loia::String(&c[0]);
     }
     return decode_latin1(sw);
 }
@@ -299,7 +299,7 @@ String GuitarPro::read_byte_pascal_string() {
 //   readDelphiString
 //---------------------------------------------------------
 
-String GuitarPro::read_delphi_string() {
+loia::String GuitarPro::read_delphi_string() {
     int maxl = read_int();
     int l = read_u_int8();
     if (maxl < 0) {
@@ -462,14 +462,14 @@ void GuitarPro::add_text_articulation(Note *note, ArticulationTextType type) {
 //   addTextToNote
 //---------------------------------------------------------
 
-void GuitarPro::add_text_to_note(String string, Note *note) {
+void GuitarPro::add_text_to_note(loia::String string, Note *note) {
     Segment *segment = note->chord()->segment();
     StaffText *text = Factory::create_staff_text(segment);
 
-    if (!string.is_empty()) {
+    if (!string.empty()) {
         bool use_harmony = string[string.size() - 1] == '\\';
         if (use_harmony) {
-            string.chop(1);
+            muse::text_ops::chop(string, 1);
         }
     }
     text->set_plain_text(string);
@@ -514,7 +514,7 @@ void GuitarPro::set_tuplet(Tuplet *tuplet, int tuple) {
         case 11: tuplet->set_ratio(Fraction(11, 8)); break;
         case 12: tuplet->set_ratio(Fraction(12, 8)); break;
         case 13: tuplet->set_ratio(Fraction(13, 8)); break;
-        default: ASSERT_X(String("unsupported tuplet %d\n").arg(tuple));
+        default: ASSERT_X(muse::text_ops::arg("unsupported tuplet %d\n", tuple));
     }
 }
 
@@ -524,7 +524,7 @@ void GuitarPro::set_tuplet(Tuplet *tuplet, int tuple) {
 
 void GuitarPro::add_dynamic(Note *note, int d) {
     // guitar pro only allows their users to go from ppp to fff
-    static const loia::Array<String, 9> map_dyn{"f", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"};
+    static const loia::Array<loia::String, 9> map_dyn{"f", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"};
     if (d < 0 || static_cast<size_t>(d) >= map_dyn.size()) {
         return;
     }
@@ -562,7 +562,7 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
         // we have volta information - set up a volta
         mu::engraving::Volta *volta = new mu::engraving::Volta(score->dummy());
         volta->endings().clear();
-        String volta_text_string = "";
+        loia::String volta_text_string = "";
         // initialise count to 1 as the first bit processed with represent first time volta
         int count = 0;
         int binary_number = 0;
@@ -574,9 +574,9 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
                     count++;
                     if (*iter == 1) { // we want this number to be displayed in the volta
                         if (volta_text_string.empty()) {
-                            volta_text_string += String::number(count);
+                            volta_text_string += muse::text_ops::number(count);
                         } else {
-                            volta_text_string += ',' + String::number(count);
+                            volta_text_string += ',' + muse::text_ops::number(count);
                         }
                         // add the decimal number to the endings field of voltas as well as the text
                         volta->endings().push_back(count);
@@ -593,9 +593,9 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
                         // display all numbers in the volta from voltaSequence to the decimal
                         while (volta_sequence <= binary_number) {
                             if (volta_text_string.empty()) {
-                                volta_text_string = String::number(volta_sequence);
+                                volta_text_string = muse::text_ops::number(volta_sequence);
                             } else {
-                                volta_text_string += ',' + String::number(volta_sequence);
+                                volta_text_string += ',' + muse::text_ops::number(volta_sequence);
                             }
                             volta->endings().push_back(volta_sequence);
                             volta_sequence++;
@@ -665,12 +665,12 @@ void GuitarPro::read_lyrics() {
     gp_lyrics.from_beat = static_cast<size_t>(read_int());
     gp_lyrics.beat_counter_value = 0;
 
-    String lyrics = read_word_pascal_string();
-    lyrics.replace('\n', ' ');
-    lyrics.replace('\r', ' ');
-    auto sl = lyrics.split(' ', KEEP_EMPTY_PARTS);
+    loia::String lyrics = read_word_pascal_string();
+    muse::text_ops::replace_char(lyrics, '\n', ' ');
+    muse::text_ops::replace_char(lyrics, '\r', ' ');
+    auto sl = muse::text_ops::split_strings(lyrics, ' ', false);
     for (auto &str : sl) {
-        gp_lyrics.lyrics.push_back(str);
+        gp_lyrics.lyrics.push_back(loia::move(str));
     }
 
     for (int i = 0; i < 4; ++i) {
@@ -1087,10 +1087,10 @@ bool GuitarPro1::read(IODevice *io) {
     for (size_t bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
         const GpBar &gpbar = bars[bar];
 
-        if (!gpbar.marker.is_empty()) {
+        if (!gpbar.marker.empty()) {
             Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
             RehearsalMark *s = new RehearsalMark(segment);
-            s->set_plain_text(gpbar.marker.trimmed());
+            s->set_plain_text(loia::String(muse::text_ops::trim_unicode(gpbar.marker)));
             s->set_track(0);
             segment->add(s);
         }
@@ -1121,7 +1121,7 @@ bool GuitarPro1::read(IODevice *io) {
                 if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_chord) {
                     int num_strings = static_cast<int>(score->staff(staff_idx)->part()->instrument()->string_data()->strings());
                     int header = read_u_int8();
-                    String name;
+                    loia::String name;
                     if ((header & 1) == 0) {
                         name = read_delphi_string();
                         read_chord(segment, static_cast<int>(track), num_strings, name, false);
@@ -1237,7 +1237,7 @@ void GuitarPro::set_tempo(int new_tempo, Measure *measure) {
         Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
         TempoText *tt = Factory::create_tempo_text(segment);
         tt->set_tempo(BeatsPerSecond::from_bpm(new_tempo));
-        tt->set_xml_text(String("<sym>metNoteQuarterUp</sym> = %1").arg(new_tempo));
+        tt->set_xml_text(muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", new_tempo));
         tt->set_track(0);
         segment->add(tt);
         tempo = new_tempo;
@@ -1249,7 +1249,7 @@ void GuitarPro::set_tempo(int new_tempo, Measure *measure) {
 //   readChord
 //---------------------------------------------------------
 
-void GuitarPro::read_chord(Segment *seg, int track, int num_strings, String name, bool gp_header) {
+void GuitarPro::read_chord(Segment *seg, int track, int num_strings, loia::String name, bool gp_header) {
     int first_fret = read_int();
     if (first_fret || gp_header) {
         /// showing chord instead of fret diagrams
@@ -1280,14 +1280,14 @@ void GuitarPro::read_chord(Segment *seg, int track, int num_strings, String name
                 }
             }
             seg->add(fret);
-            if (!name.is_empty()) {
+            if (!name.empty()) {
                 Harmony *harmony = new Harmony(seg);
                 harmony->set_harmony(name);
                 harmony->set_track(track);
                 fret->add(harmony);
             }
         }
-    } else if (!name.is_empty()) {
+    } else if (!name.empty()) {
         Harmony *harmony = new Harmony(seg);
         harmony->set_harmony(name);
         harmony->set_track(track);
@@ -1358,8 +1358,8 @@ bool GuitarPro2::read(IODevice *io) {
     artist = read_delphi_string();
     album = read_delphi_string();
     composer = read_delphi_string();
-    String copyright = read_delphi_string();
-    if (!copyright.is_empty()) {
+    loia::String copyright = read_delphi_string();
+    if (!copyright.empty()) {
         score->set_meta_tag("copyright", copyright);
     }
 
@@ -1480,7 +1480,7 @@ bool GuitarPro2::read(IODevice *io) {
         }
         if (c & 0x4) { // banjo track
         }
-        String name = read_pascal_string(40);
+        loia::String name = read_pascal_string(40);
         int strings = read_int();
         if (strings <= 0 || strings > ::mu::iex::guitarpro::gp_max_string_number) {
             return false;
@@ -1587,10 +1587,10 @@ bool GuitarPro2::read(IODevice *io) {
     for (size_t bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
         const GpBar &gpbar = bars[bar];
 
-        if (!gpbar.marker.is_empty()) {
+        if (!gpbar.marker.empty()) {
             Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
             RehearsalMark *s = new RehearsalMark(segment);
-            s->set_plain_text(gpbar.marker.trimmed());
+            s->set_plain_text(loia::String(muse::text_ops::trim_unicode(gpbar.marker)));
             s->set_track(0);
             segment->add(s);
         }
@@ -1623,7 +1623,7 @@ bool GuitarPro2::read(IODevice *io) {
                 if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_chord) {
                     int num_strings = static_cast<int>(score->staff(staff_idx)->part()->instrument()->string_data()->strings());
                     int header = read_u_int8();
-                    String name;
+                    loia::String name;
                     if ((header & 1) == 0) {
                         name = read_delphi_string();
                         read_chord(segment, static_cast<int>(track), num_strings, name, false);
@@ -1636,7 +1636,7 @@ bool GuitarPro2::read(IODevice *io) {
                 }
                 Lyrics *lyrics = 0;
                 if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_lyrics) {
-                    String txt = read_delphi_string();
+                    loia::String txt = read_delphi_string();
                     lyrics = Factory::create_lyrics(score->dummy());
                     lyrics->set_plain_text(txt);
                 }
@@ -2063,9 +2063,9 @@ bool GuitarPro3::read(IODevice *io) {
     artist = read_delphi_string();
     album = read_delphi_string();
     composer = read_delphi_string();
-    String copyright = read_delphi_string();
+    loia::String copyright = read_delphi_string();
 
-    if (!copyright.is_empty()) {
+    if (!copyright.empty()) {
         score->set_meta_tag("copyright", copyright);
     }
 
@@ -2219,7 +2219,7 @@ bool GuitarPro3::read(IODevice *io) {
         }
         if (c & 0x4) { // banjo track
         }
-        String name = read_pascal_string(40);
+        loia::String name = read_pascal_string(40);
         int strings = read_int();
         if (strings <= 0 || strings > ::mu::iex::guitarpro::gp_max_string_number) {
             return false;
@@ -2326,10 +2326,10 @@ bool GuitarPro3::read(IODevice *io) {
     for (size_t bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
         const GpBar &gpbar = bars[bar];
 
-        if (!gpbar.marker.is_empty()) {
+        if (!gpbar.marker.empty()) {
             Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
             RehearsalMark *s = new RehearsalMark(segment);
-            s->set_plain_text(gpbar.marker.trimmed());
+            s->set_plain_text(loia::String(muse::text_ops::trim_unicode(gpbar.marker)));
             s->set_track(0);
             segment->add(s);
         }
@@ -2377,7 +2377,7 @@ bool GuitarPro3::read(IODevice *io) {
                 if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_chord) {
                     int num_strings = static_cast<int>(score->staff(staff_idx)->part()->instrument()->string_data()->strings());
                     int header = read_u_int8();
-                    String name;
+                    loia::String name;
                     if ((header & 1) == 0) {
                         name = read_delphi_string();
                         read_chord(segment, static_cast<int>(track), num_strings, name, false);
@@ -2390,7 +2390,7 @@ bool GuitarPro3::read(IODevice *io) {
                 }
                 Lyrics *lyrics = 0;
                 if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_lyrics) {
-                    String txt = read_delphi_string();
+                    loia::String txt = read_delphi_string();
                     Lyrics *lyrics2 = Factory::create_lyrics(score->dummy());
                     lyrics2->set_plain_text(txt);
                 }
@@ -2743,10 +2743,10 @@ void GuitarPro::add_tunings() {
 //---------------------------------------------------------
 
 static void add_meta_info(MasterScore *score, GuitarPro *gp, bool experimental) {
-    loia::Vec<String> field_names = loia::Vec<String>::of(gp->title, gp->subtitle, gp->artist, gp->album, gp->composer);
+    loia::Vec<loia::String> field_names = loia::Vec<loia::String>::of(gp->title, gp->subtitle, gp->artist, gp->album, gp->composer);
 
     bool create_title_field =
-        std::any_of(field_names.begin(), field_names.end(), [](const String &field_name) { return !field_name.is_empty(); });
+        std::any_of(field_names.begin(), field_names.end(), [](const loia::String &field_name) { return !field_name.empty(); });
 
     if (!create_title_field && !experimental) {
         return;
@@ -2764,42 +2764,42 @@ static void add_meta_info(MasterScore *score, GuitarPro *gp, bool experimental) 
             m = mb;
         }
     }
-    if (!gp->title.is_empty() || experimental) {
+    if (!gp->title.empty() || experimental) {
         Text *s = Factory::create_text(m, TextStyleType::TITLE);
         s->set_plain_text(gp->title);
         m->add(s);
     }
-    if (!gp->subtitle.is_empty() || !gp->artist.is_empty() || !gp->album.is_empty() || experimental) {
+    if (!gp->subtitle.empty() || !gp->artist.empty() || !gp->album.empty() || experimental) {
         Text *s = Factory::create_text(m, TextStyleType::SUBTITLE);
-        String str;
-        if (!gp->subtitle.is_empty()) {
+        loia::String str;
+        if (!gp->subtitle.empty()) {
             str.append(gp->subtitle);
         }
-        if (!gp->artist.is_empty()) {
-            if (!str.is_empty()) {
-                str.append('\n');
+        if (!gp->artist.empty()) {
+            if (!str.empty()) {
+                str.push_back('\n');
             }
             str.append(gp->artist);
         }
-        if (!gp->album.is_empty()) {
-            if (!str.is_empty()) {
-                str.append('\n');
+        if (!gp->album.empty()) {
+            if (!str.empty()) {
+                str.push_back('\n');
             }
             str.append(gp->album);
         }
         s->set_plain_text(str);
         m->add(s);
     }
-    if (!gp->composer.is_empty()) {
+    if (!gp->composer.empty()) {
         Text *s = Factory::create_text(m, TextStyleType::COMPOSER);
         s->set_plain_text(gp->composer);
         m->add(s);
     }
 
-    if (!gp->poet.is_empty() || experimental) {
+    if (!gp->poet.empty() || experimental) {
         Text *s = Factory::create_text(m, TextStyleType::LYRICIST);
-        if (!gp->poet.is_empty()) {
-            s->set_plain_text(muse::mtrc("iex_guitarpro", "Words by %1").arg(gp->poet));
+        if (!gp->poet.empty()) {
+            s->set_plain_text(muse::text_ops::arg(muse::mtrc("iex_guitarpro", "Words by %1"), gp->poet));
         }
 
         m->add(s);
@@ -2868,17 +2868,17 @@ Err import_gtp(MasterScore *score, muse::io::IODevice *io, bool experimental) {
                 return Err::FILE_BAD_FORMAT;
             }
             ss[l] = 0;
-            String s = String::from_utf8(ss);
+            loia::String s = muse::text_ops::from_utf8(ss);
             if (s.starts_with("FICHIER GUITAR PRO ")) {
-                s = s.mid(20);
+                s = loia::String(muse::text_ops::mid(s, 20));
             } else if (s.starts_with("FICHIER GUITARE PRO ")) {
-                s = s.mid(21);
+                s = loia::String(muse::text_ops::mid(s, 21));
             } else {
                 LOGD("unknown gtp format <%s>", ss);
                 return Err::FILE_BAD_FORMAT;
             }
-            int a = s.left(1).to_int();
-            int b = s.mid(2).to_int();
+            int a = muse::text_ops::to_int(muse::text_ops::left(s, 1));
+            int b = muse::text_ops::to_int(muse::text_ops::mid(s, 2));
             int version = a * 100 + b;
             if (a == 1) {
                 gp = std::make_unique<GuitarPro1>(score, version);

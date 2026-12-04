@@ -27,6 +27,7 @@
 #include "dom/part.h"
 #include "dom/score.h"
 #include "dom/staff.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "rw/xmlreader.h"
 #include "rw/xmlwriter.h"
@@ -34,8 +35,8 @@
 using namespace mu;
 
 namespace mu::engraving {
-static const String soloists_id("<soloists>");
-static const String unsorted_id("<unsorted>");
+static const loia::String soloists_id("<soloists>");
+static const loia::String unsorted_id("<unsorted>");
 
 //---------------------------------------------------------
 //   clone
@@ -78,13 +79,13 @@ bool ScoreOrder::read_bool_attribute(XmlReader &reader, const char *attr_name, b
     if (!reader.has_attribute(attr_name)) {
         return defvalue;
     }
-    String attr{reader.attribute(attr_name)};
-    if (attr.to_lower() == "false") {
+    loia::String attr{reader.attribute(attr_name)};
+    if (muse::text_ops::to_lower(attr) == "false") {
         return false;
-    } else if (attr.to_lower() == "true") {
+    } else if (muse::text_ops::to_lower(attr) == "true") {
         return true;
     }
-    LOGD("invalid value \"%s\" for attribute \"%s\", using default \"%d\"", muPrintable(attr), attr_name, defvalue);
+    LOGD("invalid value \"%s\" for attribute \"%s\", using default \"%d\"", attr.c_str(), attr_name, defvalue);
     return defvalue;
 }
 
@@ -93,9 +94,9 @@ bool ScoreOrder::read_bool_attribute(XmlReader &reader, const char *attr_name, b
 //---------------------------------------------------------
 
 void ScoreOrder::read_instrument(XmlReader &reader) {
-    String instrument_id{reader.attribute("id")};
+    loia::String instrument_id{reader.attribute("id")};
     if (!mu::engraving::search_template(instrument_id)) {
-        LOGD("cannot find instrument templates for <%s>", muPrintable(instrument_id));
+        LOGD("cannot find instrument templates for <%s>", instrument_id.c_str());
         reader.skip_current_element();
         return;
     }
@@ -115,13 +116,13 @@ void ScoreOrder::read_instrument(XmlReader &reader) {
 //   readSoloists
 //---------------------------------------------------------
 
-void ScoreOrder::read_soloists(XmlReader &reader, const String section) {
+void ScoreOrder::read_soloists(XmlReader &reader, const loia::String section) {
     reader.skip_current_element();
     if (has_group(::mu::engraving::soloists_id)) {
         return;
     }
     ScoreGroup sg;
-    sg.family = String(::mu::engraving::soloists_id);
+    sg.family = loia::String(::mu::engraving::soloists_id);
     sg.section = section;
     groups.push_back(sg);
 }
@@ -131,7 +132,7 @@ void ScoreOrder::read_soloists(XmlReader &reader, const String section) {
 //---------------------------------------------------------
 
 void ScoreOrder::read_section(XmlReader &reader) {
-    String section_id{reader.attribute("id")};
+    loia::String section_id{reader.attribute("id")};
     bool bar_line_span = read_bool_attribute(reader, "barLineSpan", true);
     bool thin_brackets = read_bool_attribute(reader, "thinBrackets", true);
     while (reader.read_next_start_element()) {
@@ -144,7 +145,7 @@ void ScoreOrder::read_section(XmlReader &reader) {
             sg.thin_bracket = thin_brackets;
             groups.push_back(sg);
         } else if (reader.name() == "unsorted") {
-            String group{reader.attribute("group", String())};
+            loia::String group{reader.attribute("group", loia::String())};
 
             if (has_group(::mu::engraving::unsorted_id, group)) {
                 reader.skip_current_element();
@@ -152,7 +153,7 @@ void ScoreOrder::read_section(XmlReader &reader) {
             }
 
             ScoreGroup sg;
-            sg.family = String(::mu::engraving::unsorted_id);
+            sg.family = loia::String(::mu::engraving::unsorted_id);
             sg.section = section_id;
             sg.unsorted = group;
             sg.not_unsorted = false;
@@ -171,7 +172,7 @@ void ScoreOrder::read_section(XmlReader &reader) {
 //   hasGroup
 //---------------------------------------------------------
 
-bool ScoreOrder::has_group(const String &family_id, const String &group) const {
+bool ScoreOrder::has_group(const loia::String &family_id, const loia::String &group) const {
     for (const ScoreGroup &sg : groups) {
         if ((sg.family == family_id) && (group == sg.unsorted)) {
             return true;
@@ -190,7 +191,7 @@ bool ScoreOrder::is_valid() const { return !id.empty(); }
 //   isCustom
 //---------------------------------------------------------
 
-bool ScoreOrder::is_custom() const { return id == String("custom"); }
+bool ScoreOrder::is_custom() const { return id == loia::String("custom"); }
 
 //---------------------------------------------------------
 //   getName
@@ -204,28 +205,28 @@ TranslatableString ScoreOrder::get_name() const {
 //   getFamilyName
 //---------------------------------------------------------
 
-String ScoreOrder::get_family_name(const InstrumentTemplate *instr_template, bool soloist) const {
+loia::String ScoreOrder::get_family_name(const InstrumentTemplate *instr_template, bool soloist) const {
     if (!instr_template) {
-        return String("<unsorted>");
+        return loia::String("<unsorted>");
     }
 
     if (soloist) {
-        return String("<soloists>");
+        return loia::String("<soloists>");
     } else if (muse::contains(instrument_map, instr_template->id)) {
         return instrument_map.at(instr_template->id).id;
     } else if (instr_template->family) {
         return instr_template->family->id;
     }
-    return String("<unsorted>");
+    return loia::String("<unsorted>");
 }
 
 //---------------------------------------------------------
 //   newUnsortedGroup
 //---------------------------------------------------------
 
-ScoreGroup ScoreOrder::new_unsorted_group(const String group, const String section) const {
+ScoreGroup ScoreOrder::new_unsorted_group(const loia::String group, const loia::String section) const {
     ScoreGroup sg;
-    sg.family = String(::mu::engraving::unsorted_id);
+    sg.family = loia::String(::mu::engraving::unsorted_id);
     sg.section = section;
     sg.unsorted = group;
     sg.not_unsorted = false;
@@ -239,18 +240,18 @@ ScoreGroup ScoreOrder::new_unsorted_group(const String group, const String secti
 //   getGroup
 //---------------------------------------------------------
 
-ScoreGroup ScoreOrder::get_group(const String family, const String instrument_group) const {
-    static const String unsorted_value = String("<unsorted>");
+ScoreGroup ScoreOrder::get_group(const loia::String family, const loia::String instrument_group) const {
+    static const loia::String unsorted_value = loia::String("<unsorted>");
 
     ScoreGroup unsorted_score_group;
     for (const ScoreGroup &sg : groups) {
-        if ((sg.family == unsorted_value) && sg.unsorted.is_empty()) {
+        if ((sg.family == unsorted_value) && sg.unsorted.empty()) {
             unsorted_score_group = sg;
             break;
         }
     }
 
-    if (family.is_empty()) {
+    if (family.empty()) {
         return unsorted_score_group;
     }
 
@@ -269,9 +270,9 @@ ScoreGroup ScoreOrder::get_group(const String family, const String instrument_gr
 //   instrumentSortingIndex
 //---------------------------------------------------------
 
-int ScoreOrder::instrument_sorting_index(const String &instrument_id, bool is_soloist) const {
-    static const String soloists_group("<soloists>");
-    static const String unsorted_group("<unsorted>");
+int ScoreOrder::instrument_sorting_index(const loia::String &instrument_id, bool is_soloist) const {
+    static const loia::String soloists_group("<soloists>");
+    static const loia::String unsorted_group("<unsorted>");
 
     enum class Priority : unsigned char { UNDEFINED, UNSORTED, UNSORTED_GROUP, FAMILY, SOLOIST };
 
@@ -280,7 +281,8 @@ int ScoreOrder::instrument_sorting_index(const String &instrument_id, bool is_so
         return 0;
     }
 
-    String family = muse::contains(instrument_map, instrument_id) ? instrument_map.at(instrument_id).id : ii.instr_template->family_id();
+    loia::String family =
+        muse::contains(instrument_map, instrument_id) ? instrument_map.at(instrument_id).id : ii.instr_template->family_id();
 
     size_t index = groups.size();
 
@@ -348,7 +350,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
 
     bool prv_thn_bracket{false};
     bool prv_bar_line_span{false};
-    String prv_section;
+    loia::String prv_section;
     int prv_instrument{-1};
     Staff *prv_staff{nullptr};
 
@@ -364,7 +366,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
             continue;
         }
 
-        String family{get_family_name(instr_template, part->soloist())};
+        loia::String family{get_family_name(instr_template, part->soloist())};
         const ScoreGroup sg = get_group(family, instrument_catalog().groups[ii.group_index]->id);
 
         staff_idx_t staff_idx{0};
@@ -399,7 +401,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
                 staff->undo_change_property(Pid::STAFF_BARLINE_SPAN, barline_span);
             }
 
-            if ((prv_section.is_empty() || (sg.section != prv_section)) && score->parts().size() > 1) {
+            if ((prv_section.empty() || (sg.section != prv_section)) && score->parts().size() > 1) {
                 if (thk_bracket_staff && (thk_bracket_span > 1)) {
                     EditStaffBrackets::undo_add_bracket(score, thk_bracket_staff, 0, BracketType::NORMAL, thk_bracket_span);
                 }
@@ -436,7 +438,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
                     thn_bracket_span += static_cast<int>(part->nstaves());
                 }
                 if (prv_staff) {
-                    const bool new_barline_span = prv_bar_line_span && (!prv_section.is_empty() && (sg.section == prv_section));
+                    const bool new_barline_span = prv_bar_line_span && (!prv_section.empty() && (sg.section == prv_section));
                     prv_staff->undo_change_property(Pid::STAFF_BARLINE_SPAN, new_barline_span);
                 }
                 prv_staff = staff;
@@ -464,7 +466,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
 
 void ScoreOrder::read(XmlReader &reader) {
     id = reader.attribute("id");
-    const String section_id;
+    const loia::String section_id;
     while (reader.read_next_start_element()) {
         if (reader.name() == "name") {
             name = TranslatableString("engraving/scoreorder", reader.read_text());
@@ -483,7 +485,7 @@ void ScoreOrder::read(XmlReader &reader) {
         } else if (reader.name() == "soloists") {
             read_soloists(reader, section_id);
         } else if (reader.name() == "unsorted") {
-            String group{reader.attribute("group", String())};
+            loia::String group{reader.attribute("group", loia::String())};
 
             if (!has_group(::mu::engraving::unsorted_id, group)) {
                 groups.push_back(new_unsorted_group(group, section_id));
@@ -495,7 +497,7 @@ void ScoreOrder::read(XmlReader &reader) {
         }
     }
 
-    String group;
+    loia::String group;
     if (!has_group(::mu::engraving::unsorted_id, group)) {
         groups.push_back(new_unsorted_group(group, id));
     }
@@ -519,13 +521,13 @@ void ScoreOrder::write(XmlWriter &xml) const {
         xml.end_element();
     }
 
-    String section{""};
+    loia::String section{""};
     for (const ScoreGroup &sg : groups) {
         if (sg.section != section) {
-            if (!section.is_empty()) {
+            if (!section.empty()) {
                 xml.end_element();
             }
-            if (!sg.section.is_empty()) {
+            if (!sg.section.empty()) {
                 xml.start_element("section", {{"id", sg.section},
                                               {"brackets", sg.bracket ? "true" : "false"},
                                               {"barLineSpan", sg.bar_line_span ? "true" : "false"},
@@ -537,13 +539,13 @@ void ScoreOrder::write(XmlWriter &xml) const {
             xml.tag("soloists");
         } else if (sg.not_unsorted) {
             xml.tag("family", sg.family);
-        } else if (sg.unsorted.is_empty()) {
+        } else if (sg.unsorted.empty()) {
             xml.tag("unsorted");
         } else {
             xml.tag("unsorted", {{"group", sg.unsorted}});
         }
     }
-    if (!section.is_empty()) {
+    if (!section.empty()) {
         xml.end_element();
     }
     xml.end_element();

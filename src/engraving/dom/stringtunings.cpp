@@ -25,6 +25,7 @@
 #include "../editing/editpart.h"
 #include "containers.h"
 #include "engraving/style/styletypes.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "part.h"
 #include "score.h"
@@ -96,7 +97,7 @@ PropertyValue StringTunings::property_default(Pid id) const {
     if (id == Pid::STRINGTUNINGS_STRINGS_COUNT) {
         return string_data()->strings();
     } else if (id == Pid::STRINGTUNINGS_PRESET) {
-        return String();
+        return loia::String();
     } else if (id == Pid::STRINGTUNINGS_VISIBLE_STRINGS) {
         return {};
     }
@@ -123,7 +124,7 @@ bool StringTunings::set_property(Pid id, const PropertyValue &val) {
 
         strings_number_ = val.to_int();
     } else if (id == Pid::STRINGTUNINGS_PRESET) {
-        preset_ = val.value<String>();
+        preset_ = val.value<loia::String>();
     } else if (id == Pid::STRINGTUNINGS_VISIBLE_STRINGS) {
         visible_strings_.clear();
         loia::Vec<int> ignored_strings = val.value<loia::Vec<int>>();
@@ -145,16 +146,16 @@ void StringTunings::set_string_data(const StringData &string_data) {
     trigger_layout();
 }
 
-const String &StringTunings::preset() const { return preset_; }
+const loia::String &StringTunings::preset() const { return preset_; }
 
-void StringTunings::set_preset(const String &preset) { preset_ = preset; }
+void StringTunings::set_preset(const loia::String &preset) { preset_ = preset; }
 
 const loia::Vec<string_idx_t> &StringTunings::visible_strings() const { return visible_strings_; }
 
 void StringTunings::set_visible_strings(const loia::Vec<string_idx_t> &visible_strings) { visible_strings_ = visible_strings; }
 
 void StringTunings::update_text() {
-    String updated_text = generate_text();
+    loia::String updated_text = generate_text();
     undo_change_property(Pid::TEXT, updated_text, PropertyFlags::STYLED);
 
     if (updated_text.empty()) {
@@ -180,38 +181,39 @@ void StringTunings::trigger_layout() const {
     score()->set_layout(start_tick, end_tick, staff_idx(), staff_idx(), this);
 }
 
-String StringTunings::generate_text() const {
+loia::String StringTunings::generate_text() const {
     const StringData *string_data = this->string_data();
     if (!string_data || string_data->is_null()) {
         return "";
     }
 
-    auto guitar_string_symbol = [](int i) { return String("<sym>guitarString") + String::number(i) + "</sym>"; };
+    auto guitar_string_symbol = [](int i) { return loia::String("<sym>guitarString") + muse::text_ops::number(i) + "</sym>"; };
 
     const loia::Vec<InstrString> &string_list = string_data->string_list();
-    loia::Vec<String> visible_string_list;
+    loia::Vec<loia::String> visible_string_list;
     int num_of_strings = static_cast<int>(string_list.size());
     for (int i = 0; i < num_of_strings; ++i) {
         string_idx_t index = num_of_strings - i - 1;
         if (muse::contains(visible_strings_, index)) {
             const InstrString str = string_list[index];
-            String pitch_str = pitch2string(str.pitch, str.use_flat);
+            loia::String pitch_str = pitch2string(str.pitch, str.use_flat);
             if (pitch_str.empty()) {
                 LOGE() << "Invalid get pitch name for " << str.pitch;
                 continue;
             }
 
-            const auto step0 = pitch_str.decode_at(0);
-            Char accidental;
+            const auto step0 = muse::text_ops::decode_at(pitch_str, 0);
+            char32_t accidental = 0;
             if (step0.len < pitch_str.size()) {
-                const Char sym(pitch_str.decode_at(step0.len).cp);
-                if (!sym.is_digit()) {
+                const char32_t sym = muse::text_ops::decode_at(pitch_str, step0.len).cp;
+                if (!muse::text_ops::is_unicode_digit(sym)) {
                     accidental = sym;
                 }
             }
 
-            visible_string_list.emplace_back(
-                String(guitar_string_symbol(i + 1) + " \u2013 " + String(Char(step0.cp)).to_upper() + accidental) + "  ");
+            visible_string_list.emplace_back(guitar_string_symbol(i + 1) + " \u2013 " +
+                                             muse::text_ops::to_upper(muse::text_ops::from_ucs4(step0.cp)) +
+                                             muse::text_ops::from_ucs4(accidental) + "  ");
         }
     }
 
@@ -230,7 +232,7 @@ String StringTunings::generate_text() const {
         column_count = 2;
     }
 
-    String result;
+    loia::String result;
     for (size_t i = 0; i < row_count; ++i) {
         for (size_t j = 0; j < column_count; ++j) {
             size_t index = i + j * row_count;

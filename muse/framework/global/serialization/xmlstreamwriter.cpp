@@ -76,7 +76,7 @@ void XmlStreamWriter::flush() { impl_->stream.flush(); }
 
 void XmlStreamWriter::start_document() { impl_->stream << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"; }
 
-void XmlStreamWriter::write_doctype(const String &type) { impl_->stream << "<!DOCTYPE " << type << '>' << '\n'; }
+void XmlStreamWriter::write_doctype(loia::StrView type) { impl_->stream << "<!DOCTYPE " << type << '>' << '\n'; }
 
 loia::String XmlStreamWriter::escape_code_point(const char32_t c) {
     switch (c) {
@@ -153,7 +153,7 @@ void XmlStreamWriter::write_value(const Value &v) {
         case 8: write_escaped(loia::get<const char *>(v)); break;
         case 9: write_escaped(loia::get<loia::StrView>(v)); break;
         case 10: {
-            const auto &value = loia::get<String>(v);
+            const auto &value = loia::get<loia::String>(v);
             if (value.size() > 4096) impl_->stream.require_entry_space(value.size());
             write_escaped(value.view());
             break;
@@ -179,15 +179,11 @@ void XmlStreamWriter::start_element(loia::StrView name, const Attributes &attrs)
     impl_->stack.emplace_back(name.data(), name.size());
 }
 
-void XmlStreamWriter::start_element(const String &name, const Attributes &attrs) {
-    loia::Vec<loia::u8> ba = name.to_ascii();
-    start_element(loia::StrView(reinterpret_cast<const char *>(ba.data()), ba.size()), attrs);
-}
-
-void XmlStreamWriter::start_element_raw(const String &name) {
+void XmlStreamWriter::start_element_raw(loia::StrView name) {
     impl_->put_level();
     impl_->stream << '<' << name << '>' << '\n';
-    impl_->stack.push_back(name.split(' ')[0].to_loia_string());
+    const auto sp = name.find(' ');
+    impl_->stack.emplace_back(sp ? name.substr(0, *sp) : name);
 }
 
 void XmlStreamWriter::end_element() {
@@ -235,31 +231,33 @@ void XmlStreamWriter::element(loia::StrView name, const Attributes &attrs, const
     impl_->stream << "</" << name << '>' << '\n';
 }
 
-void XmlStreamWriter::element_raw(const String &name_with_attributes, const Value &body) {
+void XmlStreamWriter::element_raw(loia::StrView name_with_attributes, const Value &body) {
     impl_->put_level();
     if (body.index() == 0) {
         impl_->stream << '<' << name_with_attributes << "/>\n";
     } else {
-        String ename(String(name_with_attributes).split(' ')[0]);
+        const auto sp = name_with_attributes.find(' ');
+        const loia::StrView ename = sp ? name_with_attributes.substr(0, *sp) : name_with_attributes;
         impl_->stream << '<' << name_with_attributes << '>';
         write_value(body);
         impl_->stream << "</" << ename << '>' << '\n';
     }
 }
 
-void XmlStreamWriter::element_string_raw(const String &name_with_attributes, const String &body) {
+void XmlStreamWriter::element_string_raw(loia::StrView name_with_attributes, loia::StrView body) {
     impl_->put_level();
-    if (body.is_empty()) {
+    if (body.empty()) {
         impl_->stream << '<' << name_with_attributes << "/>\n";
     } else {
-        String ename(String(name_with_attributes).split(' ')[0]);
+        const auto sp = name_with_attributes.find(' ');
+        const loia::StrView ename = sp ? name_with_attributes.substr(0, *sp) : name_with_attributes;
         impl_->stream << '<' << name_with_attributes << '>';
         impl_->stream << body;
         impl_->stream << "</" << ename << '>' << '\n';
     }
 }
 
-void XmlStreamWriter::element_text_raw(const String &name, loia::StrView body, bool line_breaks) {
+void XmlStreamWriter::element_text_raw(loia::StrView name, loia::StrView body, bool line_breaks) {
     impl_->stream.require_entry_space(body.size());
     impl_->put_level();
     impl_->stream << '<' << name;
@@ -285,7 +283,7 @@ void XmlStreamWriter::element_text_raw(const String &name, loia::StrView body, b
     impl_->stream << "</" << name << ">\n";
 }
 
-void XmlStreamWriter::comment(const String &text) {
+void XmlStreamWriter::comment(loia::StrView text) {
     impl_->put_level();
     impl_->stream << "<!-- " << text << " -->\n";
 }

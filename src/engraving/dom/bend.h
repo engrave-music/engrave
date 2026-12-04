@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/string.h>
+
 #include "../types/types.h"
 #include "draw/types/font.h"
 #include "engravingitem.h"
@@ -52,7 +54,7 @@ public:
     Note *note() const { return to_note(ownership_parent()); }
 
     static const char *label[13];
-    static String pitch_label(int pitch);
+    static loia::String pitch_label(int pitch);
 
     PitchValues &points() { return points_; }
 
@@ -66,9 +68,9 @@ public:
 
     void set_play_bend(bool v) { play_bend_ = v; }
 
-    String font_face() const { return font_face_; }
+    loia::String font_face() const { return font_face_; }
 
-    void set_font_face(String f) { font_face_ = f; }
+    void set_font_face(loia::String f) { font_face_ = f; }
 
     double font_size() const { return font_size_; }
 
@@ -108,7 +110,7 @@ private:
     bool play_bend_ = true;
     PitchValues points_;
 
-    String font_face_;
+    loia::String font_face_;
     double font_size_ = 0.0;
     FontStyle font_style_ = FontStyle::UNDEFINED;
     Spatium line_width_;

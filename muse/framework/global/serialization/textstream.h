@@ -29,8 +29,6 @@
 #include <loia/vec.h>
 
 namespace muse {
-struct String;
-
 namespace io {
 struct IODevice;
 } // namespace io
@@ -58,7 +56,6 @@ struct TextStream {
     TextStream &operator<<(const char *s);
     TextStream &operator<<(loia::StrView);
     TextStream &operator<<(loia::Span<const loia::u8> b);
-    TextStream &operator<<(const String &s);
 
 
 private:

@@ -24,6 +24,7 @@
 
 #include "chordrest.h"
 #include "engraving/style/styletypes.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "part.h"
 #include "score.h"
@@ -149,7 +150,7 @@ void PalmMute::set_channel() {
     ChordRest *end_cr = to_chord_rest(end_el);
 
     Instrument *instrument = start_cr->origin_part()->instrument(start_cr->tick());
-    int idx = instrument->channel_idx(String::from_utf8(InstrChannel::palm_mute_name));
+    int idx = instrument->channel_idx(muse::text_ops::from_utf8(InstrChannel::palm_mute_name));
     if (idx > 0) {
         staff()->insert_into_channel_list(voice(), start_cr->tick(), idx);
         staff()->insert_into_channel_list(voice(), end_cr->end_tick(), 0);

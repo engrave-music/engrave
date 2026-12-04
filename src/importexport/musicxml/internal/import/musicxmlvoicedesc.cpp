@@ -22,6 +22,8 @@
 
 #include "musicxmlvoicedesc.h"
 
+#include "global/types/text_ops.h"
+
 using namespace mu::engraving;
 using namespace mu::iex::musicxml;
 //---------------------------------------------------------
@@ -62,24 +64,24 @@ int VoiceDesc::preferred_staff() const {
     return res;
 }
 
-String VoiceDesc::to_string() const {
-    String res = "[";
+loia::String VoiceDesc::to_string() const {
+    loia::String res = "[";
     for (int i = 0; i < ::mu::engraving::max_staves; ++i) {
-        res += String(" %1").arg(chord_rests_[i]);
+        res += muse::text_ops::arg(" %1", chord_rests_[i]);
     }
-    res += String(" ] overlaps %1").arg(overlaps_);
+    res += muse::text_ops::arg(" ] overlaps %1", overlaps_);
     if (overlaps_) {
         res += " staffAlloc [";
         for (int i = 0; i < ::mu::engraving::max_staves; ++i) {
-            res += String(" %1").arg(staff_alloc_[i]);
+            res += muse::text_ops::arg(" %1", staff_alloc_[i]);
         }
         res += " ] voices [";
         for (int i = 0; i < ::mu::engraving::max_staves; ++i) {
-            res += String(" %1").arg(voices_[i]);
+            res += muse::text_ops::arg(" %1", voices_[i]);
         }
         res += " ]";
     } else {
-        res += String(" staff %1 voice %2").arg(staff_ + 1).arg(voice_ + 1);
+        res += muse::text_ops::arg(" staff %1 voice %2", staff_ + 1, voice_ + 1);
     }
     return res;
 }

@@ -26,10 +26,12 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/sig.h"
 #include "global/flatmap.h"
+#include "global/types/text_ops.h"
 #include "importmidi_chord.h"
 #include "importmidi_inner.h"
 #include "importmidi_operations.h"
@@ -741,11 +743,11 @@ void add_tuplet_events(MidiTimeline<TupletData> &tuplet_events, MidiTimeline<Mid
                 MidiChord &midi_chord = chords.event(tied_tuplet.chord);
 
 #ifndef NDEBUG
-                muse::String message = "Tied tuplet and tied chord have different voices, "
+                loia::String message = "Tied tuplet and tied chord have different voices, "
                                        "tuplet voice = ";
-                message += muse::String::number(tied_tuplet.voice) + ", chord voice = ";
-                message += muse::String::number(midi_chord.voice) + ", bar number (from 1) = ";
-                message += muse::String::number(midi_chord.bar_index + 1);
+                message += muse::text_ops::number(tied_tuplet.voice) + ", chord voice = ";
+                message += muse::text_ops::number(midi_chord.voice) + ", bar number (from 1) = ";
+                message += muse::text_ops::number(midi_chord.bar_index + 1);
                 assert(tied_tuplet.voice == midi_chord.voice);
 #endif
 

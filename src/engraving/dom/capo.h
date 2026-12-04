@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/string.h>
+
 #include "stafftextbase.h"
 
 namespace mu::engraving {
@@ -42,7 +44,7 @@ public:
     void set_params(const CapoParams &params);
 
     bool should_automatically_generate_text() const;
-    String generate_text(size_t string_count) const;
+    loia::String generate_text(size_t string_count) const;
 
     void added() override;
     void removed() override;

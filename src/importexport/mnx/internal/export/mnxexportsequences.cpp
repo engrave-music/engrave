@@ -101,9 +101,9 @@ static int calc_written_diatonic_delta(const Note *note) {
     int expected_written_tpc = Transpose::transpose_tpc(concert_tpc, transpose, true);
     IF_ASSERT_FAILED(tpc2pitch(expected_written_tpc) == tpc2pitch(written_tpc)) {
         LOGW() << "Skipping written pitch override with mismatched chromatic pitch:"
-               << " concert=" << tpc_user_name(concert_tpc, concert_pitch, true).to_loia_string()
-               << " transposed=" << tpc_user_name(written_tpc, written_pitch, true).to_loia_string()
-               << " expectedTransposed=" << tpc_user_name(expected_written_tpc, written_pitch, true).to_loia_string();
+               << " concert=" << tpc_user_name(concert_tpc, concert_pitch, true)
+               << " transposed=" << tpc_user_name(written_tpc, written_pitch, true)
+               << " expectedTransposed=" << tpc_user_name(expected_written_tpc, written_pitch, true);
         return 0;
     }
     int delta = abs_step(written_tpc, written_pitch) - abs_step(expected_written_tpc, written_pitch);
@@ -111,8 +111,8 @@ static int calc_written_diatonic_delta(const Note *note) {
     static constexpr int max_delta = ::mu::engraving::step_delta_octave / 2;
     if (std::abs(delta) > max_delta) {
         LOGW() << "Skipping written pitch override with large diatonic delta:"
-               << " concert=" << tpc_user_name(concert_tpc, concert_pitch, true).to_loia_string()
-               << " transposed=" << tpc_user_name(written_tpc, written_pitch, true).to_loia_string() << " delta=" << delta;
+               << " concert=" << tpc_user_name(concert_tpc, concert_pitch, true)
+               << " transposed=" << tpc_user_name(written_tpc, written_pitch, true) << " delta=" << delta;
         return 0;
     }
 
@@ -137,7 +137,7 @@ static void create_lyrics(model::Event &mnx_event, const ChordRest *cr, loia::Ha
         }
         lyric_verses.insert(lyric->verse() + 1);
         model::EventLyricLine mnx_line;
-        mnx_line.text = lyric->plain_text().to_loia_string();
+        mnx_line.text = lyric->plain_text();
         mnx_line.type = to_mnx_lyric_line_type(lyric->syllabic());
         mnx_lines.emplace_back(line_id, loia::move(mnx_line));
         /// @todo export styled text when supported by MNX.

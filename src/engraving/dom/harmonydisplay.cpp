@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "harmonydisplay.h"
 
+#include "global/types/text_ops.h"
 #include "staff.h"
 
 using namespace mu::engraving;
@@ -18,7 +19,7 @@ struct DisplayBuilder {
     NoteCaseType note_case = NoteCaseType::AUTO;
     double scale = 1.0;
 
-    void text(String value, int font_idx = 0, bool literal = false) {
+    void text(loia::String value, int font_idx = 0, bool literal = false) {
         actions.push_back({Kind::TEXT, {}, value, font_idx, scale, literal});
     }
 
@@ -34,12 +35,12 @@ struct DisplayBuilder {
             }
             case RenderAction::RenderActionType::NOTE: {
                 if (!tpc_is_valid(tpc)) break;
-                String note;
+                loia::String note;
                 AccidentalVal accidental;
                 if (harmony.harmony_type() == HarmonyType::STANDARD) {
                     tpc2name(tpc, spelling, note_case, note, accidental);
                 } else if (harmony.harmony_type() == HarmonyType::NASHVILLE) {
-                    String acc;
+                    loia::String acc;
                     tpc2_function(tpc, source_key, acc, note);
                 }
                 if (note.empty()) break;
@@ -50,7 +51,7 @@ struct DisplayBuilder {
             }
             case RenderAction::RenderActionType::ACCIDENTAL: {
                 if (!tpc_is_valid(tpc)) break;
-                String note, acc;
+                loia::String note, acc;
                 if (harmony.harmony_type() == HarmonyType::STANDARD) {
                     tpc2name(tpc, spelling, note_case, note, acc);
                 } else if (harmony.harmony_type() == HarmonyType::NASHVILLE) {
@@ -62,7 +63,7 @@ struct DisplayBuilder {
                     for (const auto &child : token.render_list) action(child);
                     break;
                 }
-                String context = tpc == Tpc::TPC_B_B && spelling == NoteSpellingType::GERMAN ? "german_B" : "accidental";
+                loia::String context = tpc == Tpc::TPC_B_B && spelling == NoteSpellingType::GERMAN ? "german_B" : "accidental";
                 ChordSymbol symbol = list->symbol(context + acc);
                 if (!symbol.is_valid()) symbol = list->symbol(acc);
                 text(symbol.is_valid() ? symbol.value : note, symbol.is_valid() ? symbol.font_idx : 0);
@@ -105,7 +106,7 @@ struct DisplayBuilder {
         }
         if (tpc_is_valid(bass)) {
             const auto &commands = style.style_b(Sid::CHORD_BASS_NOTE_STAGGER) ? list->render_list_bass_offset : list->render_list_bass;
-            const String name = info->text_name();
+            const loia::String name = info->text_name();
             const bool is69 = name.contains("69") || name.contains("6,9") || name.contains("6/9");
             const bool modifier_stack = stacked && info->parsed_chord() && info->parsed_chord()->modifier_list().size() > 1;
             if (modifier_stack || is69)
@@ -144,12 +145,13 @@ struct DisplayBuilder {
 };
 } // namespace
 
-String Harmony::display_name(loia::Vec<loia::Vec<DisplayAction>> *output) const {
+loia::String Harmony::display_name(loia::Vec<loia::Vec<DisplayAction>> *output) const {
     const Staff *source_staff = staff();
     return harmony_display_name(*this, source_staff ? source_staff->key(tick()) : Key::INVALID, output);
 }
 
-String mu::engraving::harmony_display_name(const Harmony &harmony, Key source_key, loia::Vec<loia::Vec<Harmony::DisplayAction>> *output) {
+loia::String mu::engraving::harmony_display_name(const Harmony &harmony, Key source_key,
+                                                 loia::Vec<loia::Vec<Harmony::DisplayAction>> *output) {
     using DisplayAction = Harmony::DisplayAction;
     const auto chords = harmony.chords();
     loia::Vec<loia::Vec<DisplayAction>> groups;
@@ -164,7 +166,7 @@ String mu::engraving::harmony_display_name(const Harmony &harmony, Key source_ke
             groups.push_back(std::move(builder.actions));
         }
     }
-    String name;
+    loia::String name;
     for (const auto &group : groups) {
         for (const auto &action : group) {
             if (action.kind == DisplayAction::Kind::TEXT ||
@@ -174,7 +176,7 @@ String mu::engraving::harmony_display_name(const Harmony &harmony, Key source_ke
                 name += std::static_pointer_cast<RenderActionParen>(action.command)->direction() == DirectionH::LEFT ? "(" : ")";
         }
     }
-    name.replace("\uE87C", "/");
+    muse::text_ops::replace_in_place(name, "\uE87C", "/");
     if (output) *output = std::move(groups);
     return name;
 }

@@ -25,6 +25,7 @@
 #include <loia/vec.h>
 
 #include "engraving/style/styletypes.h"
+#include "global/types/text_ops.h"
 #include "score.h"
 #include "translation.h"
 
@@ -115,32 +116,31 @@ void Capo::set_params(const CapoParams &params) { params_ = params; }
 
 bool Capo::should_automatically_generate_text() const { return should_automatically_generate_text_; }
 
-muse::String Capo::generate_text(size_t string_count) const {
+loia::String Capo::generate_text(size_t string_count) const {
     if (!params_.active || params_.fret_position == 0) {
         return muse::mtrc("engraving", "No capo");
     }
 
     if (params_.ignored_strings.empty()) {
-        return muse::mtrc("engraving", "Capo %1").arg(params_.fret_position);
+        return muse::text_ops::arg(muse::mtrc("engraving", "Capo %1"), params_.fret_position);
     }
 
-    loia::Vec<String> strings_to_apply;
+    loia::Vec<loia::String> strings_to_apply;
 
     for (string_idx_t idx = 0; idx < string_count; ++idx) {
         if (muse::contains(params_.ignored_strings, idx)) {
             continue;
         }
 
-        strings_to_apply.push_back(String::number(idx + 1));
+        strings_to_apply.push_back(muse::text_ops::number(idx + 1));
     }
 
     if (strings_to_apply.empty()) {
         return muse::mtrc("engraving", "No capo");
     }
 
-    String text = muse::mtrc("engraving", "Partial capo:\nFret %1 on strings %2")
-                      .arg(params_.fret_position)
-                      .arg(muse::join_strings(strings_to_apply, loia::StrView(", ")));
+    loia::String text = muse::text_ops::arg(muse::mtrc("engraving", "Partial capo:\nFret %1 on strings %2"), params_.fret_position,
+                                            muse::text_ops::join(strings_to_apply, loia::StrView(", ")));
 
     return text;
 }

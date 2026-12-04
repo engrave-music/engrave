@@ -20,6 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "chordrest.h"
@@ -27,6 +28,7 @@
 #include "engraving/dom/dummyparent.h"
 #include "engravingerrors.h"
 #include "factory.h"
+#include "global/types/text_ops.h"
 #include "keysig.h"
 #include "log.h"
 #include "masterscore.h"
@@ -134,7 +136,7 @@ EngravingResult<void> MasterScore::sanity_check() {
 
 EngravingResult<void> Score::sanity_check_local() {
 
-    loia::Vec<String> errors;
+    loia::Vec<loia::String> errors;
     int m_number = 1;
 
     auto excerpt_info = [this]() {
@@ -143,7 +145,7 @@ EngravingResult<void> Score::sanity_check_local() {
         }
 
         //: %1 is the name of a part score.
-        return muse::mtrc("engraving", "Part score: %1").arg(name());
+        return muse::text_ops::arg(muse::mtrc("engraving", "Part score: %1"), name());
     };
 
     set_has_corrupted_measures(false);
@@ -184,21 +186,17 @@ EngravingResult<void> Score::sanity_check_local() {
             }
 
             if (!repeats_is_valid) {
-                errors.push_back(muse::mtrc("engraving", "<b>Corrupted measure</b>: %1, measure %2, staff %3.")
-                                     .arg(excerpt_info())
-                                     .arg(m_number)
-                                     .arg(staff_idx + 1));
+                errors.push_back(muse::text_ops::arg(muse::mtrc("engraving", "<b>Corrupted measure</b>: %1, measure %2, staff %3."),
+                                                     excerpt_info(), m_number, staff_idx + 1));
                 m->set_corrupted(staff_idx, true);
                 set_has_corrupted_measures(true);
             }
 
             if (voices[0] != m_len) {
                 //: %1 describes in which score the corruption is (either `Full score` or `"[part name]" part score`)
-                errors.push_back(muse::mtrc("engraving", "<b>Incomplete measure</b>: %1, measure %2, staff %3. Found: %4. Expected: %5.")
-                                     .arg(excerpt_info())
-                                     .arg(m_number)
-                                     .arg(staff_idx + 1)
-                                     .arg(voices[0].to_string(), m_len.to_string()));
+                errors.push_back(muse::text_ops::arg(
+                    muse::mtrc("engraving", "<b>Incomplete measure</b>: %1, measure %2, staff %3. Found: %4. Expected: %5."),
+                    excerpt_info(), m_number, staff_idx + 1, voices[0].to_string(), m_len.to_string()));
                 m->set_corrupted(staff_idx, true);
                 set_has_corrupted_measures(true);
                 // try to fix a bad full measure rest
@@ -211,13 +209,9 @@ EngravingResult<void> Score::sanity_check_local() {
             for (voice_idx_t v = 1; v < ::mu::engraving::voices; ++v) {
                 if (voices[v] > m_len) {
                     //: %1 describes in which score the corruption is (either `Full score` or `"[part name]" part score`)
-                    errors.push_back(
-                        muse::mtrc("engraving", "<b>Voice too long</b>: %1, measure %2, staff %3, voice %4. Found: %5. Expected: %6.")
-                            .arg(excerpt_info())
-                            .arg(m_number)
-                            .arg(staff_idx + 1)
-                            .arg(v + 1)
-                            .arg(voices[v].to_string(), m_len.to_string()));
+                    errors.push_back(muse::text_ops::arg(
+                        muse::mtrc("engraving", "<b>Voice too long</b>: %1, measure %2, staff %3, voice %4. Found: %5. Expected: %6."),
+                        excerpt_info(), m_number, staff_idx + 1, v + 1, voices[v].to_string(), m_len.to_string()));
                     m->set_corrupted(staff_idx, true);
                     set_has_corrupted_measures(true);
                 }
@@ -227,13 +221,10 @@ EngravingResult<void> Score::sanity_check_local() {
                 const Fraction rtick = s->rtick();
                 if ((rtick.negative() || rtick > m_len) && s->has_annotation_or_element(staff_idx)) {
                     //: %1 describes in which score the corruption is (either `Full score` or `"[part name]" part score`)
-                    errors.push_back(
+                    errors.push_back(muse::text_ops::arg(
                         muse::mtrc("engraving",
-                                   "<b>Element outside measure</b>: %1, measure %2, staff %3. Found at: %4. Expected between 0 and %5.")
-                            .arg(excerpt_info())
-                            .arg(m_number)
-                            .arg(staff_idx + 1)
-                            .arg(rtick.to_string(), m_len.to_string()));
+                                   "<b>Element outside measure</b>: %1, measure %2, staff %3. Found at: %4. Expected between 0 and %5."),
+                        excerpt_info(), m_number, staff_idx + 1, rtick.to_string(), m_len.to_string()));
                     m->set_corrupted(staff_idx, true);
                     set_has_corrupted_measures(true);
                     break;
@@ -248,7 +239,7 @@ EngravingResult<void> Score::sanity_check_local() {
         return {};
     }
 
-    return make_error(Err::FILE_CORRUPTED, muse::join_strings(errors, loia::StrView("\n")));
+    return make_error(Err::FILE_CORRUPTED, muse::text_ops::join(errors, loia::StrView("\n")));
 }
 
 //---------------------------------------------------------

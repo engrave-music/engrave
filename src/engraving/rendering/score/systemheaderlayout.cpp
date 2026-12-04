@@ -32,6 +32,7 @@
 #include "dom/staff.h"
 #include "dom/system.h"
 #include "engraving/dom/dummyparent.h"
+#include "global/types/text_ops.h"
 #include "style/defaultstyle.h"
 #include "systemlayout.h"
 #include "tlayout.h"
@@ -960,7 +961,7 @@ void SystemHeaderLayout::set_group_brackets_horizontal_pos(System *system) {
     }
 }
 
-InstrumentName *SystemHeaderLayout::update_name(System *system, staff_idx_t staff_idx, LayoutContext &ctx, const String &name,
+InstrumentName *SystemHeaderLayout::update_name(System *system, staff_idx_t staff_idx, LayoutContext &ctx, const loia::String &name,
                                                 InstrumentNameType type, InstrumentNameRole role) {
     SysStaff *sys_staff = system->staff(staff_idx);
     InstrumentName *iname = sys_staff->name(role);
@@ -991,7 +992,7 @@ InstrumentName *SystemHeaderLayout::update_name(System *system, staff_idx_t staf
     return iname;
 }
 
-String SystemHeaderLayout::formatted_instrument_name(System *system, Part *part, const Fraction &tick, bool long_names) {
+loia::String SystemHeaderLayout::formatted_instrument_name(System *system, Part *part, const Fraction &tick, bool long_names) {
     Instrument *instr = part->instrument(tick);
     const InstrumentLabel &label = instr->instrument_label();
 
@@ -1004,8 +1005,8 @@ String SystemHeaderLayout::formatted_instrument_name(System *system, Part *part,
         }
 
         int number = part->number(tick);
-        String result = number > 0 ? String::number(number) : String();
-        if (!result.is_empty() && trailing_dot) {
+        loia::String result = number > 0 ? muse::text_ops::number(number) : loia::String();
+        if (!result.empty() && trailing_dot) {
             result += '.';
         }
 
@@ -1015,22 +1016,22 @@ String SystemHeaderLayout::formatted_instrument_name(System *system, Part *part,
     return formatted_instrument_name(*instr, style, long_names);
 }
 
-String SystemHeaderLayout::formatted_instrument_name(const Instrument &instrument, const MStyle &style, bool long_names) {
+loia::String SystemHeaderLayout::formatted_instrument_name(const Instrument &instrument, const MStyle &style, bool long_names) {
     const auto &label = instrument.instrument_label();
     const bool trailing_dot = style.style_b(Sid::INSTRUMENT_NUMERALS_TRAILING_DOT_SINGLE);
     if (label.use_custom_name()) {
         return long_names ? label.custom_name_long() : label.custom_name_short();
     }
 
-    String instr_name = long_names ? instrument.long_name() : instrument.short_name();
+    loia::String instr_name = long_names ? instrument.long_name() : instrument.short_name();
 
     bool show_transpo = long_names ? label.show_transposition_long() : label.show_transposition_short();
     show_transpo &=
         style.style_b(long_names ? Sid::INSTRUMENT_NAMES_SHOW_TRANSPOSITION_LONG : Sid::INSTRUMENT_NAMES_SHOW_TRANSPOSITION_SHORT);
-    String transposition = show_transpo ? instrument.transposition() : String();
+    loia::String transposition = show_transpo ? instrument.transposition() : loia::String();
 
     bool show_number = long_names ? label.show_number_long() : label.show_number_short();
-    String number = instrument.number() > 0 && show_number ? String::number(instrument.number()) : String();
+    loia::String number = instrument.number() > 0 && show_number ? muse::text_ops::number(instrument.number()) : loia::String();
 
     InstrumentNamesFormat name_format =
         style.style_v(long_names ? Sid::INSTRUMENT_NAMES_FORMAT_LONG : Sid::INSTRUMENT_NAMES_FORMAT_SHORT).value<InstrumentNamesFormat>();
@@ -1042,7 +1043,7 @@ String SystemHeaderLayout::formatted_instrument_name(const Instrument &instrumen
     }
 
     if (transposition.empty()) {
-        String result = instr_name;
+        loia::String result = instr_name;
         if (!number.empty()) {
             result += " " + number;
         }
@@ -1050,23 +1051,24 @@ String SystemHeaderLayout::formatted_instrument_name(const Instrument &instrumen
     }
 
     //: For instrument transposition, e.g. Horn in F
-    String in = TranslatableString("notation", "in").translated();
+    loia::String in = TranslatableString("notation", "in").translated();
 
     switch (name_format) {
         case InstrumentNamesFormat::NAME_IN_TRANSP_NUM:
-            return instr_name + " " + in + " " + transposition + (number.empty() ? String() : " " + number);
+            return instr_name + " " + in + " " + transposition + (number.empty() ? loia::String() : " " + number);
         case InstrumentNamesFormat::NAME_NUM_IN_TRANSP:
-            return instr_name + (number.empty() ? String() : " " + number) + " " + in + " " + transposition;
-        case InstrumentNamesFormat::TRANSP_NAME_NUM: return transposition + " " + instr_name + (number.empty() ? String() : " " + number);
+            return instr_name + (number.empty() ? loia::String() : " " + number) + " " + in + " " + transposition;
+        case InstrumentNamesFormat::TRANSP_NAME_NUM:
+            return transposition + " " + instr_name + (number.empty() ? loia::String() : " " + number);
         default: {
-            String result =
+            loia::String result =
                 style.style_st(long_names ? Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_LONG : Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_SHORT);
             return resolve_tokens(result, instr_name, transposition, number);
         }
     }
 }
 
-String SystemHeaderLayout::formatted_group_name(System *system, Part *part, const Fraction &tick, bool long_names) {
+loia::String SystemHeaderLayout::formatted_group_name(System *system, Part *part, const Fraction &tick, bool long_names) {
     const MStyle &style = system->style();
 
     Instrument *instr = part->instrument(tick);
@@ -1076,13 +1078,13 @@ String SystemHeaderLayout::formatted_group_name(System *system, Part *part, cons
         return long_names ? label.custom_name_long_group() : label.custom_name_short_group();
     }
 
-    String instr_name = long_names ? instr->long_name() : instr->short_name();
+    loia::String instr_name = long_names ? instr->long_name() : instr->short_name();
 
     bool show_transpo = long_names ? label.show_transposition_long() : label.show_transposition_short();
     show_transpo &=
         style.style_b(long_names ? Sid::INSTRUMENT_NAMES_SHOW_TRANSPOSITION_LONG : Sid::INSTRUMENT_NAMES_SHOW_TRANSPOSITION_SHORT);
 
-    String transposition = show_transpo ? instr->transposition() : String();
+    loia::String transposition = show_transpo ? instr->transposition() : loia::String();
 
     if (transposition.empty()) {
         return instr_name;
@@ -1092,24 +1094,24 @@ String SystemHeaderLayout::formatted_group_name(System *system, Part *part, cons
         style.style_v(long_names ? Sid::INSTRUMENT_NAMES_FORMAT_LONG : Sid::INSTRUMENT_NAMES_FORMAT_SHORT).value<InstrumentNamesFormat>();
 
     //: For instrument transposition, e.g. Horn in F
-    String in = TranslatableString("notation", "in").translated();
+    loia::String in = TranslatableString("notation", "in").translated();
 
     switch (name_format) {
         case InstrumentNamesFormat::NAME_IN_TRANSP_NUM: return instr_name + " " + in + " " + transposition;
         case InstrumentNamesFormat::NAME_NUM_IN_TRANSP: return instr_name + " " + in + " " + transposition;
         case InstrumentNamesFormat::TRANSP_NAME_NUM: return transposition + " " + instr_name;
         default: {
-            String result =
+            loia::String result =
                 style.style_st(long_names ? Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_LONG : Sid::INSTRUMENT_NAMES_CUSTOM_FORMAT_SHORT);
-            return resolve_tokens(result, instr_name, transposition, /*number*/ String());
+            return resolve_tokens(result, instr_name, transposition, /*number*/ loia::String());
         }
     }
 }
 
-String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_idx, const SharedTrackMap &track_map,
-                                                        const loia::Vec<Part *> &origin_parts) {
+loia::String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_idx, const SharedTrackMap &track_map,
+                                                              const loia::Vec<Part *> &origin_parts) {
     if (origin_parts.empty()) {
-        return String();
+        return loia::String();
     }
 
     Score *score = origin_parts.front()->score();
@@ -1157,7 +1159,7 @@ String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_idx, c
         std::sort(instruments_mapped_to_first_voice.begin(), instruments_mapped_to_first_voice.end(),
                   [](const Instrument *a, const Instrument *b) { return a->number() < b->number(); });
 
-        String result;
+        loia::String result;
 
         if (actual_orientation == SharedLabelOrientation::HORIZONTAL) {
             result = format_shared_voice_label(instruments_mapped_to_first_voice, trailing_dot_single, trailing_dot_multiple, hyphen_limit);
@@ -1168,7 +1170,8 @@ String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_idx, c
         return result;
     }
 
-    String result = format_shared_voice_label(instruments_mapped_to_first_voice, trailing_dot_single, trailing_dot_multiple, hyphen_limit);
+    loia::String result =
+        format_shared_voice_label(instruments_mapped_to_first_voice, trailing_dot_single, trailing_dot_multiple, hyphen_limit);
 
     if (instruments_mapped_to_second_voice.empty()) {
         return result;
@@ -1180,15 +1183,15 @@ String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_idx, c
     return result;
 }
 
-String SystemHeaderLayout::format_vertical_shared_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single) {
-    String result;
+loia::String SystemHeaderLayout::format_vertical_shared_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single) {
+    loia::String result;
 
     for (const Instrument *instr : instruments) {
         if (!result.empty()) {
             result += '\n';
         }
 
-        result += String::number(instr->number());
+        result += muse::text_ops::number(instr->number());
 
         if (trailing_dot_single) {
             result += '.';
@@ -1198,9 +1201,9 @@ String SystemHeaderLayout::format_vertical_shared_label(const loia::Vec<const In
     return result;
 }
 
-String SystemHeaderLayout::format_shared_voice_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single,
-                                                     bool trailing_dot_multiple, int hyphen_limit) {
-    String result;
+loia::String SystemHeaderLayout::format_shared_voice_label(const loia::Vec<const Instrument *> &instruments, bool trailing_dot_single,
+                                                           bool trailing_dot_multiple, int hyphen_limit) {
+    loia::String result;
 
     size_t voice_count = instruments.size();
     bool put_trailing_dot = (voice_count <= 1 && trailing_dot_single) || (voice_count > 1 && trailing_dot_multiple);
@@ -1229,41 +1232,42 @@ String SystemHeaderLayout::format_shared_voice_label(const loia::Vec<const Instr
         }
 
         if (cur_number - start_number >= hyphen_limit) {
-            result += String::number(start_number);
+            result += muse::text_ops::number(start_number);
 
             if (put_trailing_dot) {
                 result += '.';
             }
 
-            result += "–" + String::number(cur_number);
+            result += "–" + muse::text_ops::number(cur_number);
         } else {
-            result += String::number(start_number);
+            result += muse::text_ops::number(start_number);
         }
     }
 
-    if (!result.is_empty() && put_trailing_dot) {
+    if (!result.empty() && put_trailing_dot) {
         result += ".";
     }
 
     return result;
 }
 
-String &SystemHeaderLayout::resolve_tokens(String &str, const String &name, const String &transposition, const String &number) {
-    static const String name_value = "$name";
-    static const String transp = "$transposition";
-    static const String number_value = "$number";
+loia::String &SystemHeaderLayout::resolve_tokens(loia::String &str, const loia::String &name, const loia::String &transposition,
+                                                 const loia::String &number) {
+    static constexpr loia::StrView name_value = "$name";
+    static constexpr loia::StrView transp = "$transposition";
+    static constexpr loia::StrView number_value = "$number";
 
-    str.replace(name_value, name);
-    str.replace(transp, transposition);
+    muse::text_ops::replace_in_place(str, name_value, name);
+    muse::text_ops::replace_in_place(str, transp, transposition);
 
     if (!number.empty()) {
-        str.replace(number_value, number);
+        muse::text_ops::replace_in_place(str, number_value, number);
     } else if (str.contains(" $number")) {
-        str.remove(" $number");
+        muse::text_ops::remove_all(str, " $number");
     } else if (str.contains("$number ")) {
-        str.remove("$number ");
+        muse::text_ops::remove_all(str, "$number ");
     } else if (str.contains("$number")) {
-        str.remove("$number");
+        muse::text_ops::remove_all(str, "$number");
     }
 
     return str;
@@ -1341,13 +1345,13 @@ void SystemHeaderLayout::set_instrument_names(System *system, LayoutContext &ctx
             bool hide = visibility == InstrumentLabelVisibility::HIDE;
             bool staff_long_name = staff_name_type == InstrumentNameType::LONG;
 
-            String instrument_name;
+            loia::String instrument_name;
             if (idx_in_part == 0 && part->layout_show() && visible_staves_count > 0 && !hide) {
                 instrument_name = formatted_instrument_name(system, part, tick, staff_long_name);
             }
             update_name(system, global_idx, ctx, instrument_name, staff_name_type, InstrumentNameRole::PART);
 
-            String staff_name;
+            loia::String staff_name;
             if (staff->layout_show() && !hide) {
                 staff_name = staff_long_name ? staff->individual_staff_name_long(tick) : staff->individual_staff_name_short(tick);
             }
@@ -1368,10 +1372,10 @@ void SystemHeaderLayout::set_shared_part_names(SharedPart *shared_part, staff_id
     if (!shared_part->layout_show() || shared_part->layout_visible_staves_count() == 0) {
         for (size_t rel_staff_idx = 0; rel_staff_idx < shared_part->nstaves(); ++rel_staff_idx) {
             size_t global_staff_idx = start_staff_idx + rel_staff_idx;
-            update_name(system, global_staff_idx, ctx, String(), type, InstrumentNameRole::GROUP);
-            update_name(system, global_staff_idx, ctx, String(), type, InstrumentNameRole::PART);
-            update_name(system, global_staff_idx, ctx, String(), type, InstrumentNameRole::SHARED_STAFF);
-            update_name(system, global_staff_idx, ctx, String(), type, InstrumentNameRole::STAFF);
+            update_name(system, global_staff_idx, ctx, loia::String(), type, InstrumentNameRole::GROUP);
+            update_name(system, global_staff_idx, ctx, loia::String(), type, InstrumentNameRole::PART);
+            update_name(system, global_staff_idx, ctx, loia::String(), type, InstrumentNameRole::SHARED_STAFF);
+            update_name(system, global_staff_idx, ctx, loia::String(), type, InstrumentNameRole::STAFF);
         }
 
         return;
@@ -1410,7 +1414,7 @@ void SystemHeaderLayout::set_shared_part_names(SharedPart *shared_part, staff_id
         bool part_long_name = part_name_type == InstrumentNameType::LONG;
         bool hide_part_name = part_visibility == InstrumentLabelVisibility::HIDE;
 
-        String staff_group_name;
+        loia::String staff_group_name;
         if (!hide_part_name) {
             staff_group_name = formatted_group_name(system, origin_part ? origin_part : shared_part, tick, part_long_name);
         }
@@ -1420,15 +1424,15 @@ void SystemHeaderLayout::set_shared_part_names(SharedPart *shared_part, staff_id
                 update_name(system, global_staff_idx, ctx, staff_group_name, part_name_type, InstrumentNameRole::PART);
             }
 
-            update_name(system, global_staff_idx, ctx, String(), part_name_type, InstrumentNameRole::SHARED_STAFF);
+            update_name(system, global_staff_idx, ctx, loia::String(), part_name_type, InstrumentNameRole::SHARED_STAFF);
         } else {
             if (rel_staff_idx == 0) {
-                update_name(system, global_staff_idx, ctx, String(), type, InstrumentNameRole::PART);
+                update_name(system, global_staff_idx, ctx, loia::String(), type, InstrumentNameRole::PART);
             }
             update_name(system, global_staff_idx, ctx, staff_group_name, part_name_type, InstrumentNameRole::SHARED_STAFF);
         }
 
-        String staff_label;
+        loia::String staff_label;
         if (!hide_part_name) {
             staff_label = formatted_shared_staff_label(global_staff_idx, track_map, origin_parts);
         }
@@ -1491,7 +1495,7 @@ void SystemHeaderLayout::update_group_names(System *system, LayoutContext &ctx, 
         }
 
         if (!hide && parts_in_this_group.size() > 1 && use_group_names(cur_instrument->group(), ctx)) {
-            String name = formatted_group_name(system, cur_part, tick, type == InstrumentNameType::LONG);
+            loia::String name = formatted_group_name(system, cur_part, tick, type == InstrumentNameType::LONG);
             InstrumentName *group_name = update_name(system, start_of_group, ctx, name, type, InstrumentNameRole::GROUP);
 
             if (group_name) {
@@ -1503,11 +1507,11 @@ void SystemHeaderLayout::update_group_names(System *system, LayoutContext &ctx, 
             }
 
             for (staff_idx_t idx = start_of_group + 1; idx < end_of_group; ++idx) {
-                update_name(system, idx, ctx, String(), type, InstrumentNameRole::GROUP);
+                update_name(system, idx, ctx, loia::String(), type, InstrumentNameRole::GROUP);
             }
         } else {
             for (staff_idx_t idx = start_of_group; idx < end_of_group; ++idx) {
-                update_name(system, idx, ctx, String(), type, InstrumentNameRole::GROUP);
+                update_name(system, idx, ctx, loia::String(), type, InstrumentNameRole::GROUP);
             }
         }
 
@@ -1519,13 +1523,13 @@ void SystemHeaderLayout::update_group_names(System *system, LayoutContext &ctx, 
             Part *part = ctx.dom().staff(staff_idx)->part();
             if (!ldata->parts_with_group_name().contains(part)) {
                 // name is empty here, so the InstrumentNameType is unused (see updateName)
-                update_name(system, staff_idx, ctx, String(), InstrumentNameType::SHORT, InstrumentNameRole::GROUP);
+                update_name(system, staff_idx, ctx, loia::String(), InstrumentNameType::SHORT, InstrumentNameRole::GROUP);
             }
         }
     }
 }
 
-bool SystemHeaderLayout::use_group_names(const String &instrument_group, LayoutContext &ctx) {
+bool SystemHeaderLayout::use_group_names(const loia::String &instrument_group, LayoutContext &ctx) {
     const MStyle &style = ctx.conf().style();
 
     if (instrument_group == "woodwinds" || instrument_group == "brass") {

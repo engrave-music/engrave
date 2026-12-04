@@ -37,6 +37,7 @@
 #include "engraving/types/types.h"
 #include "global/flatmap.h"
 #include "global/serialization/xmlstreamreader.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "translation.h"
 
@@ -45,9 +46,9 @@ using namespace mu::engraving;
 
 namespace mu::iex::musicxml {
 
-String strip_formatting_tags(const String &text) {
+loia::String strip_formatting_tags(const loia::String &text) {
     const auto view = text.view();
-    String result;
+    loia::String result;
     size_t copied = 0;
     auto opening = view.find('<');
     while (opening) {
@@ -56,7 +57,7 @@ String strip_formatting_tags(const String &text) {
             break;
         }
         if (view[*end] == '>') {
-            result += text.mid(copied, *opening - copied);
+            result += muse::text_ops::mid(text, copied, *opening - copied);
             copied = *end + 1;
         }
         opening = view.find('<', *end + 1);
@@ -64,7 +65,7 @@ String strip_formatting_tags(const String &text) {
     if (copied == 0) {
         return text;
     }
-    result += text.mid(copied);
+    result += muse::text_ops::mid(text, copied);
     return result;
 }
 
@@ -72,23 +73,21 @@ String strip_formatting_tags(const String &text) {
 //   errorStringWithLocation
 //---------------------------------------------------------
 
-String error_string_with_location(int64_t byte_offset, const String &error) {
-    return muse::mtrc("iex_musicxml", "byte offset %1:").arg(byte_offset) + " " + error;
+loia::String error_string_with_location(int64_t byte_offset, const loia::String &error) {
+    return muse::text_ops::arg(muse::mtrc("iex_musicxml", "byte offset %1:"), byte_offset) + " " + error;
 }
 
 //---------------------------------------------------------
 //   checkAtEndElement
 //---------------------------------------------------------
 
-muse::String check_at_end_element(const muse::XmlStreamReader &e, const muse::String &exp_name) {
+loia::String check_at_end_element(const muse::XmlStreamReader &e, const loia::String &exp_name) {
     if (e.is_end_element() && e.name() == exp_name.view()) {
-        return String();
+        return loia::String();
     }
 
-    String res = muse::mtrc("iex_musicxml", "expected token type and name ‘EndElement %1’, actual ‘%2 %3’")
-                     .arg(exp_name)
-                     .arg(muse::String::from_ascii(e.token_string()))
-                     .arg(muse::String::from_ascii(e.name()));
+    loia::String res = muse::text_ops::arg(muse::mtrc("iex_musicxml", "expected token type and name ‘EndElement %1’, actual ‘%2 %3’"),
+                                           exp_name, muse::text_ops::from_ascii(e.token_string()), muse::text_ops::from_ascii(e.name()));
     return res;
 }
 
@@ -105,14 +104,12 @@ muse::String check_at_end_element(const muse::XmlStreamReader &e, const muse::St
  Note that non-integer values cannot be handled by mscore.
  */
 
-int MusicXmlSupport::string_to_int(const String &s, bool *ok) {
-    int res = 0;
-    String str = s;
-    if (s.ends_with(".0")) {
-        str = s.left(s.size() - 2);
+int MusicXmlSupport::string_to_int(const loia::String &s, bool *ok) {
+    loia::StrView str = s.view();
+    if (str.ends_with(".0")) {
+        str = muse::text_ops::left(str, str.size() - 2);
     }
-    res = str.to_int(ok);
-    return res;
+    return muse::text_ops::to_int(str, ok);
 }
 
 //---------------------------------------------------------
@@ -123,7 +120,7 @@ int MusicXmlSupport::string_to_int(const String &s, bool *ok) {
  Convert MusicXML note type to fraction.
  */
 
-Fraction MusicXmlSupport::note_type_to_fraction(const String &type) {
+Fraction MusicXmlSupport::note_type_to_fraction(const loia::String &type) {
     if (type == "1024th") {
         return Fraction(1, 1024);
     } else if (type == "512th") {
@@ -165,7 +162,7 @@ Fraction MusicXmlSupport::note_type_to_fraction(const String &type) {
  Convert note type, number of dots and actual and normal notes into a duration
  */
 
-Fraction MusicXmlSupport::calculate_fraction(const String &type, int dots, int normal_notes, int actual_notes) {
+Fraction MusicXmlSupport::calculate_fraction(const loia::String &type, int dots, int normal_notes, int actual_notes) {
     // type
     Fraction f = MusicXmlSupport::note_type_to_fraction(type);
     if (f.is_valid()) {
@@ -189,22 +186,22 @@ Fraction MusicXmlSupport::calculate_fraction(const String &type, int dots, int n
 //   accSymId2MusicXmlString
 //---------------------------------------------------------
 
-String acc_sym_id2_music_xml_string(const SymId id) {
-    String s;
+loia::String acc_sym_id2_music_xml_string(const SymId id) {
+    loia::String s;
     switch (id) {
         case SymId::ACCIDENTAL_SHARP: s = "sharp"; break;
         case SymId::ACCIDENTAL_NATURAL: s = "natural"; break;
         case SymId::ACCIDENTAL_FLAT: s = "flat"; break;
         case SymId::ACCIDENTAL_DOUBLE_SHARP: s = "double-sharp"; break;
         case SymId::ACCIDENTAL_SHARP_SHARP: s = "sharp-sharp"; break;
-        //case SymId::accidentalDoubleFlat:            s = u"double-flat"; break; // doesn't exist in MusicXML, but see below
+        // case SymId::accidentalDoubleFlat: s = "double-flat"; break; // doesn't exist in MusicXML, but see below
         case SymId::ACCIDENTAL_DOUBLE_FLAT: s = "flat-flat"; break;
         case SymId::ACCIDENTAL_NATURAL_SHARP: s = "natural-sharp"; break;
         case SymId::ACCIDENTAL_NATURAL_FLAT: s = "natural-flat"; break;
         case SymId::ACCIDENTAL_QUARTER_TONE_FLAT_STEIN: s = "quarter-flat"; break;
         case SymId::ACCIDENTAL_QUARTER_TONE_SHARP_STEIN: s = "quarter-sharp"; break;
         case SymId::ACCIDENTAL_THREE_QUARTER_TONES_FLAT_ZIMMERMANN: s = "three-quarters-flat"; break;
-        //case SymId::noSym:                                     s = u"three-quarters-flat";  break; // AccidentalType::FLAT_FLAT_SLASH, MuseScore 1?
+        // case SymId::noSym: s = "three-quarters-flat"; break; // AccidentalType::FLAT_FLAT_SLASH, MuseScore 1?
         case SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_STEIN: s = "three-quarters-sharp"; break;
         case SymId::ACCIDENTAL_QUARTER_TONE_SHARP_ARROW_DOWN: s = "sharp-down"; break;
         case SymId::ACCIDENTAL_THREE_QUARTER_TONES_SHARP_ARROW_UP: s = "sharp-up"; break;
@@ -248,24 +245,24 @@ String acc_sym_id2_music_xml_string(const SymId id) {
 //   accSymId2SmuflMusicXmlString
 //---------------------------------------------------------
 
-String acc_sym_id2_smufl_music_xml_string(const SymId id) { return String::from_ascii(SymNames::name_for_sym_id(id)); }
+loia::String acc_sym_id2_smufl_music_xml_string(const SymId id) { return muse::text_ops::from_ascii(SymNames::name_for_sym_id(id)); }
 
 //---------------------------------------------------------
 //   musicXmlString2accSymId
 // see https://github.com/w3c/musicxml/blob/6e3a667b85855b04d7e4548ea508b537bc29fc52/schema/musicxml.xsd#L1392-L1439
 //---------------------------------------------------------
 
-SymId music_xml_string2acc_sym_id(const String mxml_name, const String smufl) {
+SymId music_xml_string2acc_sym_id(const loia::String mxml_name, const loia::String smufl) {
     // map MusicXML accidental name to MuseScore enum SymId
     static const auto map = [] {
-        using Map = loia::HashMap<String, SymId>;
+        using Map = loia::HashMap<loia::String, SymId>;
         const Map::value_type entries[] = {
             {"sharp", SymId::ACCIDENTAL_SHARP},
             {"natural", SymId::ACCIDENTAL_NATURAL},
             {"flat", SymId::ACCIDENTAL_FLAT},
             {"double-sharp", SymId::ACCIDENTAL_DOUBLE_SHARP},
             {"sharp-sharp", SymId::ACCIDENTAL_SHARP_SHARP},
-            //{ u"double-flat", SymId::accidentalDoubleFlat }, // shouldn't harm, but doesn't exist in MusicXML
+            //{ "double-flat", SymId::accidentalDoubleFlat }, // shouldn't harm, but doesn't exist in MusicXML
             {"flat-flat", SymId::ACCIDENTAL_DOUBLE_FLAT},
             {"natural-sharp", SymId::ACCIDENTAL_NATURAL_SHARP},
             {"natural-flat", SymId::ACCIDENTAL_NATURAL_FLAT},
@@ -318,7 +315,7 @@ SymId music_xml_string2acc_sym_id(const String mxml_name, const String smufl) {
     } else if (mxml_name == "other") {
         return SymNames::sym_id_by_name(smufl);
     } else {
-        LOGD("musicXmlString2accSymId: unknown accidental '%s'", muPrintable(mxml_name));
+        LOGD("musicXmlString2accSymId: unknown accidental '%s'", mxml_name.c_str());
     }
 
     // default
@@ -329,15 +326,15 @@ SymId music_xml_string2acc_sym_id(const String mxml_name, const String smufl) {
 //   accidentalType2MusicXmlString
 //---------------------------------------------------------
 
-String accidental_type2_music_xml_string(const AccidentalType type) {
-    String s;
+loia::String accidental_type2_music_xml_string(const AccidentalType type) {
+    loia::String s;
     switch (type) {
         case AccidentalType::SHARP: s = "sharp"; break;
         case AccidentalType::NATURAL: s = "natural"; break;
         case AccidentalType::FLAT: s = "flat"; break;
         case AccidentalType::SHARP2: s = "double-sharp"; break;
         case AccidentalType::SHARP_SHARP: s = "sharp-sharp"; break;
-        //case AccidentalType::FLAT2:              s = u"double-flat"; break; // doesn't exist in MusicXML, but see below
+        // case AccidentalType::FLAT2: s = "double-flat"; break; // doesn't exist in MusicXML, but see below
         case AccidentalType::FLAT2: s = "flat-flat"; break;
         case AccidentalType::NATURAL_SHARP: s = "natural-sharp"; break;
         case AccidentalType::NATURAL_FLAT: s = "natural-flat"; break;
@@ -345,7 +342,7 @@ String accidental_type2_music_xml_string(const AccidentalType type) {
         case AccidentalType::MIRRORED_FLAT: s = "quarter-flat"; break;
         case AccidentalType::SHARP_SLASH: s = "quarter-sharp"; break;
         case AccidentalType::MIRRORED_FLAT2: s = "three-quarters-flat"; break;
-        //case AccidentalType::FLAT_FLAT_SLASH:    s = u"three-quarters-flat";  break; // MuseScore 1?
+        // case AccidentalType::FLAT_FLAT_SLASH: s = "three-quarters-flat"; break; // MuseScore 1?
         case AccidentalType::SHARP_SLASH4: s = "three-quarters-sharp"; break;
         case AccidentalType::SHARP_ARROW_DOWN: s = "sharp-down"; break;
         case AccidentalType::NATURAL_ARROW_UP: s = "natural-up"; break;
@@ -384,7 +381,7 @@ String accidental_type2_music_xml_string(const AccidentalType type) {
     return s;
 }
 
-static const muse::FlatMap<muse::String, AccidentalType> smufl_accidental_types{
+static const muse::FlatMap<loia::String, AccidentalType> smufl_accidental_types{
     {"accidentalDoubleFlatOneArrowDown", AccidentalType::DOUBLE_FLAT_ONE_ARROW_DOWN},
     {"accidentalFlatOneArrowDown", AccidentalType::FLAT_ONE_ARROW_DOWN},
     {"accidentalNaturalOneArrowDown", AccidentalType::NATURAL_ONE_ARROW_DOWN},
@@ -435,7 +432,7 @@ static const muse::FlatMap<muse::String, AccidentalType> smufl_accidental_types{
 //   accidentalType2SmuflMusicXmlString
 //---------------------------------------------------------
 
-String accidental_type2_smufl_music_xml_string(const AccidentalType type) {
+loia::String accidental_type2_smufl_music_xml_string(const AccidentalType type) {
     return muse::key(::mu::iex::musicxml::smufl_accidental_types, type);
 }
 
@@ -448,17 +445,17 @@ String accidental_type2_smufl_music_xml_string(const AccidentalType type) {
  see https://github.com/w3c/musicxml/blob/6e3a667b85855b04d7e4548ea508b537bc29fc52/schema/musicxml.xsd#L1392-L1439
  */
 
-AccidentalType music_xml_string2accidental_type(const String mxml_name, const String smufl) {
+AccidentalType music_xml_string2accidental_type(const loia::String mxml_name, const loia::String smufl) {
     // map MusicXML accidental name to MuseScore enum AccidentalType
     static const auto map = [] {
-        using Map = loia::HashMap<String, AccidentalType>;
+        using Map = loia::HashMap<loia::String, AccidentalType>;
         const Map::value_type entries[] = {
             {"sharp", AccidentalType::SHARP},
             {"natural", AccidentalType::NATURAL},
             {"flat", AccidentalType::FLAT},
             {"double-sharp", AccidentalType::SHARP2},
             {"sharp-sharp", AccidentalType::SHARP_SHARP},
-            //{ u"double-flat", AccidentalType::FLAT2 }, // shouldn't harm, but doesn't exist in MusicXML
+            //{ "double-flat", AccidentalType::FLAT2 }, // shouldn't harm, but doesn't exist in MusicXML
             {"flat-flat", AccidentalType::FLAT2},
             {"natural-sharp", AccidentalType::NATURAL_SHARP},
             {"natural-flat", AccidentalType::NATURAL_FLAT},
@@ -511,7 +508,7 @@ AccidentalType music_xml_string2accidental_type(const String mxml_name, const St
     } else if (mxml_name == "other" && muse::contains(::mu::iex::musicxml::smufl_accidental_types, smufl)) {
         return ::mu::iex::musicxml::smufl_accidental_types.at(smufl);
     } else {
-        LOGD("musicXmlString2accidentalType: unknown accidental '%s'", muPrintable(mxml_name));
+        LOGD("musicXmlString2accidentalType: unknown accidental '%s'", mxml_name.c_str());
     }
     return AccidentalType::NONE;
 }
@@ -524,10 +521,10 @@ AccidentalType music_xml_string2accidental_type(const String mxml_name, const St
  Convert a MusicXML accidental text to a accidental character.
  */
 
-String music_xml_accidental_text_to_char(const String mxml_name) {
+loia::String music_xml_accidental_text_to_char(const loia::String mxml_name) {
     // map MusicXML accidental name to MuseScore enum AccidentalType
     static const auto map = [] {
-        using Map = loia::HashMap<String, String>;
+        using Map = loia::HashMap<loia::String, loia::String>;
         const Map::value_type entries[] = {
             {"sharp", "♯"},
             {"natural", "♮"},
@@ -540,7 +537,7 @@ String music_xml_accidental_text_to_char(const String mxml_name) {
     if (it != map.end()) {
         return it->second;
     } else {
-        LOGD("musicXmlAccidentalTextToChar: unsupported accidental '%s'", muPrintable(mxml_name));
+        LOGD("musicXmlAccidentalTextToChar: unsupported accidental '%s'", mxml_name.c_str());
     }
     return "";
 }
@@ -583,48 +580,48 @@ AccidentalType microtonal_guess(double val) {
 
 bool is_laissez_vibrer(const SymId id) { return id == SymId::ARTIC_LAISSEZ_VIBRER_ABOVE || id == SymId::ARTIC_LAISSEZ_VIBRER_BELOW; }
 
-String harmony_xml_kind(const engraving::HarmonyInfo *h) {
+loia::String harmony_xml_kind(const engraving::HarmonyInfo *h) {
     if (!h) {
-        return String();
+        return loia::String();
     }
     const ChordDescription *cd = h->descr();
-    return cd ? cd->xml_kind : String();
+    return cd ? cd->xml_kind : loia::String();
 }
 
-String harmony_xml_text(const engraving::HarmonyInfo *h) {
+loia::String harmony_xml_text(const engraving::HarmonyInfo *h) {
     if (!h) {
-        return String();
+        return loia::String();
     }
     const ChordDescription *cd = h->descr();
-    return cd ? cd->xml_text : String();
+    return cd ? cd->xml_text : loia::String();
 }
 
-String harmony_xml_symbols(const engraving::HarmonyInfo *h) {
+loia::String harmony_xml_symbols(const engraving::HarmonyInfo *h) {
     if (!h) {
-        return String();
+        return loia::String();
     }
     const ChordDescription *cd = h->descr();
-    return cd ? cd->xml_symbols : String();
+    return cd ? cd->xml_symbols : loia::String();
 }
 
-String harmony_xml_parens(const engraving::HarmonyInfo *h) {
+loia::String harmony_xml_parens(const engraving::HarmonyInfo *h) {
     if (!h) {
-        return String();
+        return loia::String();
     }
     const ChordDescription *cd = h->descr();
-    return cd ? cd->xml_parens : String();
+    return cd ? cd->xml_parens : loia::String();
 }
 
-loia::Vec<String> harmony_xml_degrees(const engraving::HarmonyInfo *h) {
+loia::Vec<loia::String> harmony_xml_degrees(const engraving::HarmonyInfo *h) {
     if (!h) {
-        return loia::Vec<String>();
+        return loia::Vec<loia::String>();
     }
     const ChordDescription *cd = h->descr();
-    return cd ? cd->xml_degrees : loia::Vec<String>();
+    return cd ? cd->xml_degrees : loia::Vec<loia::String>();
 }
 
-const ChordDescription *harmony_from_xml(engraving::HarmonyInfo *info, engraving::Score *score, const muse::String &kind,
-                                         const muse::String &kind_text, const muse::String &symbols, const muse::String &parens,
+const ChordDescription *harmony_from_xml(engraving::HarmonyInfo *info, engraving::Score *score, const loia::String &kind,
+                                         const loia::String &kind_text, const loia::String &symbols, const loia::String &parens,
                                          const loia::Vec<engraving::HDegree> &dl) {
     if (!info) {
         return nullptr;
@@ -636,9 +633,9 @@ const ChordDescription *harmony_from_xml(engraving::HarmonyInfo *info, engraving
     return cd;
 }
 
-String harmony_xml_function(const engraving::HarmonyInfo *info, const engraving::Harmony *h, engraving::Key key) {
+loia::String harmony_xml_function(const engraving::HarmonyInfo *info, const engraving::Harmony *h, engraving::Key key) {
     if (!info || !tpc_is_valid(info->root_tpc())) {
-        return String();
+        return loia::String();
     }
     if (key == Key::INVALID) {
         const Staff *st = h->staff();
@@ -647,16 +644,16 @@ String harmony_xml_function(const engraving::HarmonyInfo *info, const engraving:
     return tpc2_function(info->root_tpc(), key);
 }
 
-String harmony_xml_function(const engraving::HarmonyInfo *info, const engraving::Harmony *h) {
+loia::String harmony_xml_function(const engraving::HarmonyInfo *info, const engraving::Harmony *h) {
     if (!info || !tpc_is_valid(info->root_tpc())) {
-        return String();
+        return loia::String();
     }
     const Staff *st = h->staff();
     Key key = st ? st->key(h->tick()) : Key::INVALID;
     return tpc2_function(info->root_tpc(), key);
 }
 
-void set_harmony_root_tpc_from_function(HarmonyInfo *info, const Harmony *h, const muse::String &s, engraving::Key key) {
+void set_harmony_root_tpc_from_function(HarmonyInfo *info, const Harmony *h, const loia::String &s, engraving::Key key) {
     if (!info) {
         return;
     }

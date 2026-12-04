@@ -22,6 +22,7 @@
 
 #include "bagpembell.h"
 
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "log.h"
@@ -44,13 +45,13 @@ const BagpipeNoteInfo BagpipeEmbellishment::bagpipe_noteinfo_list[] = {{"LG", 6,
 BagpipeNoteList BagpipeEmbellishment::resolve_note_list() const {
     BagpipeNoteList nl;
 
-    loia::Vec<String> notes = TConv::embellishment_notes(embel_type_);
+    loia::Vec<loia::String> notes = TConv::embellishment_notes(embel_type_);
     int note_info_size = sizeof(::mu::engraving::BagpipeEmbellishment::bagpipe_noteinfo_list) /
                          sizeof(*::mu::engraving::BagpipeEmbellishment::bagpipe_noteinfo_list);
-    for (const String &note : notes) {
+    for (const loia::String &note : notes) {
         // search for note in BagpipeNoteInfoList
         for (int i = 0; i < note_info_size; ++i) {
-            if (String::from_ascii(::mu::engraving::BagpipeEmbellishment::bagpipe_noteinfo_list[i].name) == note) {
+            if (note == ::mu::engraving::BagpipeEmbellishment::bagpipe_noteinfo_list[i].name) {
                 // found it, append to list
                 nl.push_back(i);
                 break;

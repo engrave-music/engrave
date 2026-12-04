@@ -38,6 +38,7 @@
 #include "drumset.h"
 #include "fret.h"
 #include "global/flatmap.h"
+#include "global/types/text_ops.h"
 #include "harmony.h"
 #include "keysig.h"
 #include "laissezvib.h"
@@ -328,18 +329,17 @@ static const char *val_flat[] = {"c", "d♭", "d", "e♭", "e", "f", "g♭", "g"
  * @return
  *  The string representation of the note.
  */
-String pitch2string(int v, bool use_flats) {
+loia::String pitch2string(int v, bool use_flats) {
     if (!pitch_is_valid(v)) {
-        return String("----");
+        return loia::String("----");
     }
     int octave = (v / ::mu::engraving::pitch_delta_octave) - 1;
-    String o;
-    o = String::number(octave);
+    loia::String o = muse::text_ops::number(octave);
     int i = v % ::mu::engraving::pitch_delta_octave;
 
-    String pitch_str = use_flats ? val_flat[i] : val_sharp[i];
+    loia::String pitch_str = use_flats ? val_flat[i] : val_sharp[i];
     if (octave < 0) {
-        pitch_str = pitch_str.to_upper();
+        pitch_str = muse::text_ops::to_upper(pitch_str);
     }
 
     return pitch_str + o;
@@ -354,18 +354,18 @@ String pitch2string(int v, bool use_flats) {
  * @return
  *  The pitch number of the note.
  */
-int string2pitch(const String &s) {
-    if (s == String("----")) {
+int string2pitch(const loia::String &s) {
+    if (s == "----") {
         return ::mu::engraving::invalid_pitch;
     }
 
-    const auto last = s.decode_before(s.size());
-    if (last.len == 0 || !Char(last.cp).is_digit()) {
+    const auto last = muse::text_ops::decode_before(s, s.size());
+    if (last.len == 0 || !muse::text_ops::is_unicode_digit(last.cp)) {
         return -1;
     }
 
     const bool negative = s.contains('-');
-    const int octave = Char(last.cp).digit_value() * (negative ? -1 : 1);
+    const int octave = muse::text_ops::digit_value(last.cp) * (negative ? -1 : 1);
     if (octave < -1 || octave > 9) {
         return -1;
     }
@@ -374,8 +374,7 @@ int string2pitch(const String &s) {
     if (s.size() < suffix_len) {
         return -1;
     }
-    String value = s.mid(0, s.size() - suffix_len);
-    value = value.to_lower();
+    loia::String value = muse::text_ops::to_lower(muse::text_ops::mid(s, 0, s.size() - suffix_len));
 
     int pitch_index = -1;
     for (int i = 0; i < ::mu::engraving::pitch_delta_octave; ++i) {
@@ -392,26 +391,26 @@ int string2pitch(const String &s) {
     return (octave + 1) * ::mu::engraving::pitch_delta_octave + pitch_index;
 }
 
-String convert_pitch_string_flats_and_sharps_to_unicode(const String &str) {
-    if (str.is_empty()) {
-        return String();
+loia::String convert_pitch_string_flats_and_sharps_to_unicode(const loia::String &str) {
+    if (str.empty()) {
+        return loia::String();
     }
 
-    String value;
+    loia::String value;
     bool first = true;
-    for (const auto step : str.codepoints()) {
+    for (const auto step : loia::utf8::codepoints(str.view())) {
         if (first) {
-            value.append(Char(step.cp));
+            muse::text_ops::append_char(value, step.cp);
             first = false;
             continue;
         }
-        const Char symbol = Char(step.cp).to_lower();
+        const char32_t symbol = muse::text_ops::to_lower_char(step.cp);
         if (symbol == U'b') {
-            value.append(Char(U'♭'));
+            muse::text_ops::append_char(value, U'♭');
         } else if (symbol == U'#') {
-            value.append(Char(U'♯'));
+            muse::text_ops::append_char(value, U'♯');
         } else {
-            value.append(symbol);
+            muse::text_ops::append_char(value, symbol);
         }
     }
 
@@ -750,104 +749,104 @@ Segment *skip_tuplet(Tuplet *tuplet) {
 
 //    replace ascii with bravura symbols
 
-SymIdList time_sig_sym_ids_from_string(const String &string, TimeSigStyle time_sig_style) {
-    static const muse::FlatMap<Char, SymId> dict = {
-        {'+', SymId::TIME_SIG_PLUS_SMALL},
-        {'0', SymId::TIME_SIG0},
-        {'1', SymId::TIME_SIG1},
-        {'2', SymId::TIME_SIG2},
-        {'3', SymId::TIME_SIG3},
-        {'4', SymId::TIME_SIG4},
-        {'5', SymId::TIME_SIG5},
-        {'6', SymId::TIME_SIG6},
-        {'7', SymId::TIME_SIG7},
-        {'8', SymId::TIME_SIG8},
-        {'9', SymId::TIME_SIG9},
-        {'C', SymId::TIME_SIG_COMMON},
-        {'(', SymId::TIME_SIG_PARENS_LEFT_SMALL},
-        {')', SymId::TIME_SIG_PARENS_RIGHT_SMALL},
-        {'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL},
-        {']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL},
-        {Char(U'¢'), SymId::TIME_SIG_CUT_COMMON},
-        {Char(U'½'), SymId::TIME_SIG_FRACTION_HALF},
-        {Char(U'¼'), SymId::TIME_SIG_FRACTION_QUARTER},
-        {'*', SymId::TIME_SIG_MULTIPLY},
-        {'X', SymId::TIME_SIG_MULTIPLY},
-        {'x', SymId::TIME_SIG_MULTIPLY},
-        {Char(U'×'), SymId::TIME_SIG_MULTIPLY},
-        {Char(U'\uE910'), SymId::MENSURAL_PROLATION1},
-        {Char(U'O'), SymId::MENSURAL_PROLATION2},
-        {Char(U'\uE911'), SymId::MENSURAL_PROLATION2},
-        {Char(U'\u00D8'), SymId::MENSURAL_PROLATION3},
-        {Char(U'\uE912'), SymId::MENSURAL_PROLATION3},
-        {Char(U'\uE913'), SymId::MENSURAL_PROLATION4},
-        {Char(U'\uE914'), SymId::MENSURAL_PROLATION5},
-        {Char(U'\uE915'), SymId::MENSURAL_PROLATION6},
-        {Char(U'\uE916'), SymId::MENSURAL_PROLATION7},
-        {Char(U'\uE917'), SymId::MENSURAL_PROLATION8},
-        {Char(U'\uE918'), SymId::MENSURAL_PROLATION9},
-        {Char(U'\uE919'), SymId::MENSURAL_PROLATION10},
-        {Char(U'\uE91A'), SymId::MENSURAL_PROLATION11},
+SymIdList time_sig_sym_ids_from_string(const loia::String &string, TimeSigStyle time_sig_style) {
+    static const muse::FlatMap<char32_t, SymId> dict = {
+        {U'+', SymId::TIME_SIG_PLUS_SMALL},
+        {U'0', SymId::TIME_SIG0},
+        {U'1', SymId::TIME_SIG1},
+        {U'2', SymId::TIME_SIG2},
+        {U'3', SymId::TIME_SIG3},
+        {U'4', SymId::TIME_SIG4},
+        {U'5', SymId::TIME_SIG5},
+        {U'6', SymId::TIME_SIG6},
+        {U'7', SymId::TIME_SIG7},
+        {U'8', SymId::TIME_SIG8},
+        {U'9', SymId::TIME_SIG9},
+        {U'C', SymId::TIME_SIG_COMMON},
+        {U'(', SymId::TIME_SIG_PARENS_LEFT_SMALL},
+        {U')', SymId::TIME_SIG_PARENS_RIGHT_SMALL},
+        {U'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL},
+        {U']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL},
+        {U'¢', SymId::TIME_SIG_CUT_COMMON},
+        {U'½', SymId::TIME_SIG_FRACTION_HALF},
+        {U'¼', SymId::TIME_SIG_FRACTION_QUARTER},
+        {U'*', SymId::TIME_SIG_MULTIPLY},
+        {U'X', SymId::TIME_SIG_MULTIPLY},
+        {U'x', SymId::TIME_SIG_MULTIPLY},
+        {U'×', SymId::TIME_SIG_MULTIPLY},
+        {U'\uE910', SymId::MENSURAL_PROLATION1},
+        {U'O', SymId::MENSURAL_PROLATION2},
+        {U'\uE911', SymId::MENSURAL_PROLATION2},
+        {U'\u00D8', SymId::MENSURAL_PROLATION3},
+        {U'\uE912', SymId::MENSURAL_PROLATION3},
+        {U'\uE913', SymId::MENSURAL_PROLATION4},
+        {U'\uE914', SymId::MENSURAL_PROLATION5},
+        {U'\uE915', SymId::MENSURAL_PROLATION6},
+        {U'\uE916', SymId::MENSURAL_PROLATION7},
+        {U'\uE917', SymId::MENSURAL_PROLATION8},
+        {U'\uE918', SymId::MENSURAL_PROLATION9},
+        {U'\uE919', SymId::MENSURAL_PROLATION10},
+        {U'\uE91A', SymId::MENSURAL_PROLATION11},
     };
 
-    static const muse::FlatMap<Char, SymId> dict_large = {
-        {'+', SymId::TIME_SIG_PLUS_SMALL_LARGE},
-        {'0', SymId::TIME_SIG0_LARGE},
-        {'1', SymId::TIME_SIG1_LARGE},
-        {'2', SymId::TIME_SIG2_LARGE},
-        {'3', SymId::TIME_SIG3_LARGE},
-        {'4', SymId::TIME_SIG4_LARGE},
-        {'5', SymId::TIME_SIG5_LARGE},
-        {'6', SymId::TIME_SIG6_LARGE},
-        {'7', SymId::TIME_SIG7_LARGE},
-        {'8', SymId::TIME_SIG8_LARGE},
-        {'9', SymId::TIME_SIG9_LARGE},
-        {'C', SymId::TIME_SIG_COMMON_LARGE},
-        {'(', SymId::TIME_SIG_PARENS_LEFT_SMALL_LARGE},
-        {')', SymId::TIME_SIG_PARENS_RIGHT_SMALL_LARGE},
-        {'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL_LARGE},
-        {']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL_LARGE},
-        {Char(U'¢'), SymId::TIME_SIG_CUT_COMMON_LARGE},
-        {Char(U'½'), SymId::TIME_SIG_FRACTION_HALF_LARGE},
-        {Char(U'¼'), SymId::TIME_SIG_FRACTION_QUARTER_LARGE},
-        {'*', SymId::TIME_SIG_MULTIPLY_LARGE},
-        {'X', SymId::TIME_SIG_MULTIPLY_LARGE},
-        {'x', SymId::TIME_SIG_MULTIPLY_LARGE},
-        {Char(U'×'), SymId::TIME_SIG_MULTIPLY_LARGE},
+    static const muse::FlatMap<char32_t, SymId> dict_large = {
+        {U'+', SymId::TIME_SIG_PLUS_SMALL_LARGE},
+        {U'0', SymId::TIME_SIG0_LARGE},
+        {U'1', SymId::TIME_SIG1_LARGE},
+        {U'2', SymId::TIME_SIG2_LARGE},
+        {U'3', SymId::TIME_SIG3_LARGE},
+        {U'4', SymId::TIME_SIG4_LARGE},
+        {U'5', SymId::TIME_SIG5_LARGE},
+        {U'6', SymId::TIME_SIG6_LARGE},
+        {U'7', SymId::TIME_SIG7_LARGE},
+        {U'8', SymId::TIME_SIG8_LARGE},
+        {U'9', SymId::TIME_SIG9_LARGE},
+        {U'C', SymId::TIME_SIG_COMMON_LARGE},
+        {U'(', SymId::TIME_SIG_PARENS_LEFT_SMALL_LARGE},
+        {U')', SymId::TIME_SIG_PARENS_RIGHT_SMALL_LARGE},
+        {U'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL_LARGE},
+        {U']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL_LARGE},
+        {U'¢', SymId::TIME_SIG_CUT_COMMON_LARGE},
+        {U'½', SymId::TIME_SIG_FRACTION_HALF_LARGE},
+        {U'¼', SymId::TIME_SIG_FRACTION_QUARTER_LARGE},
+        {U'*', SymId::TIME_SIG_MULTIPLY_LARGE},
+        {U'X', SymId::TIME_SIG_MULTIPLY_LARGE},
+        {U'x', SymId::TIME_SIG_MULTIPLY_LARGE},
+        {U'×', SymId::TIME_SIG_MULTIPLY_LARGE},
     };
 
-    static const muse::FlatMap<Char, SymId> dict_narrow = {
-        {'+', SymId::TIME_SIG_PLUS_SMALL_NARROW},
-        {'0', SymId::TIME_SIG0_NARROW},
-        {'1', SymId::TIME_SIG1_NARROW},
-        {'2', SymId::TIME_SIG2_NARROW},
-        {'3', SymId::TIME_SIG3_NARROW},
-        {'4', SymId::TIME_SIG4_NARROW},
-        {'5', SymId::TIME_SIG5_NARROW},
-        {'6', SymId::TIME_SIG6_NARROW},
-        {'7', SymId::TIME_SIG7_NARROW},
-        {'8', SymId::TIME_SIG8_NARROW},
-        {'9', SymId::TIME_SIG9_NARROW},
-        {'C', SymId::TIME_SIG_COMMON_NARROW},
-        {'(', SymId::TIME_SIG_PARENS_LEFT_SMALL_NARROW},
-        {')', SymId::TIME_SIG_PARENS_RIGHT_SMALL_NARROW},
-        {'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL_NARROW},
-        {']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL_NARROW},
-        {Char(U'¢'), SymId::TIME_SIG_CUT_COMMON_NARROW},
-        {Char(U'½'), SymId::TIME_SIG_FRACTION_HALF_NARROW},
-        {Char(U'¼'), SymId::TIME_SIG_FRACTION_QUARTER_NARROW},
-        {'*', SymId::TIME_SIG_MULTIPLY_NARROW},
-        {'X', SymId::TIME_SIG_MULTIPLY_NARROW},
-        {'X', SymId::TIME_SIG_MULTIPLY_NARROW},
-        {Char(U'×'), SymId::TIME_SIG_MULTIPLY_NARROW},
+    static const muse::FlatMap<char32_t, SymId> dict_narrow = {
+        {U'+', SymId::TIME_SIG_PLUS_SMALL_NARROW},
+        {U'0', SymId::TIME_SIG0_NARROW},
+        {U'1', SymId::TIME_SIG1_NARROW},
+        {U'2', SymId::TIME_SIG2_NARROW},
+        {U'3', SymId::TIME_SIG3_NARROW},
+        {U'4', SymId::TIME_SIG4_NARROW},
+        {U'5', SymId::TIME_SIG5_NARROW},
+        {U'6', SymId::TIME_SIG6_NARROW},
+        {U'7', SymId::TIME_SIG7_NARROW},
+        {U'8', SymId::TIME_SIG8_NARROW},
+        {U'9', SymId::TIME_SIG9_NARROW},
+        {U'C', SymId::TIME_SIG_COMMON_NARROW},
+        {U'(', SymId::TIME_SIG_PARENS_LEFT_SMALL_NARROW},
+        {U')', SymId::TIME_SIG_PARENS_RIGHT_SMALL_NARROW},
+        {U'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL_NARROW},
+        {U']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL_NARROW},
+        {U'¢', SymId::TIME_SIG_CUT_COMMON_NARROW},
+        {U'½', SymId::TIME_SIG_FRACTION_HALF_NARROW},
+        {U'¼', SymId::TIME_SIG_FRACTION_QUARTER_NARROW},
+        {U'*', SymId::TIME_SIG_MULTIPLY_NARROW},
+        {U'X', SymId::TIME_SIG_MULTIPLY_NARROW},
+        {U'X', SymId::TIME_SIG_MULTIPLY_NARROW},
+        {U'×', SymId::TIME_SIG_MULTIPLY_NARROW},
     };
 
     const auto &active_dict = time_sig_style == TimeSigStyle::NARROW ? dict_narrow :
                               time_sig_style == TimeSigStyle::LARGE  ? dict_large :
                                                                        dict;
     SymIdList list;
-    for (const auto step : string.codepoints()) {
-        SymId sym = muse::value(active_dict, Char(step.cp), SymId::NO_SYM);
+    for (const auto step : loia::utf8::codepoints(string.view())) {
+        SymId sym = muse::value(active_dict, step.cp, SymId::NO_SYM);
         if (sym != SymId::NO_SYM) {
             list.push_back(sym);
         }
@@ -1181,12 +1180,12 @@ bool note_anchored_spanner_is_in_range(const Spanner *spanner, const Fraction &r
     return !end_seg || end_seg->tick() <= range_end;
 }
 
-String format_unique_excerpt_name(const String &base_name, const loia::Vec<String> &all_excerpt_lower_names) {
-    String result = base_name;
+loia::String format_unique_excerpt_name(const loia::String &base_name, const loia::Vec<loia::String> &all_excerpt_lower_names) {
+    loia::String result = base_name;
     int num = 0;
 
-    while (muse::contains(all_excerpt_lower_names, result.to_lower())) {
-        result = base_name + String(" (%1)").arg(++num);
+    while (muse::contains(all_excerpt_lower_names, muse::text_ops::to_lower(result))) {
+        result = base_name + muse::text_ops::arg(" (%1)", ++num);
     }
 
     return result;
@@ -1203,8 +1202,8 @@ bool is_first_system_key_sig(const KeySig *ks) {
     return ks->tick() == sys->first_measure()->tick();
 }
 
-String bend_amount_to_string(int fulls, int quarts, bool use_fractions) {
-    String string = fulls != 0 ? String::number(fulls) : String();
+loia::String bend_amount_to_string(int fulls, int quarts, bool use_fractions) {
+    loia::String string = fulls != 0 ? muse::text_ops::number(fulls) : loia::String();
 
     if (use_fractions) {
         switch (std::abs(quarts)) {
@@ -1711,33 +1710,34 @@ int jianpu_residual_dots(DurationType type, int dots) {
     return std::max(0, dots - dots_as_lines);
 }
 
-muse::String escape_file_name(const muse::String &input_fn) {
+loia::String escape_file_name(const loia::String &input_fn) {
     //
     // special characters in filenames are a constant source
     // of trouble, this replaces some of them common in german:
     //
-    String fn = input_fn;
-    fn = fn.replace(' ', '_');
-    fn = fn.replace('\n', '_');
-    fn = fn.replace(Char(U'\u00e4'), "ae"); // &auml;
-    fn = fn.replace(Char(U'\u00f6'), "oe"); // &ouml;
-    fn = fn.replace(Char(U'\u00fc'), "ue"); // &uuml;
-    fn = fn.replace(Char(U'\u00df'), "ss"); // &szlig;
-    fn = fn.replace(Char(U'\u00c4'), "Ae"); // &Auml;
-    fn = fn.replace(Char(U'\u00d6'), "Oe"); // &Ouml;
-    fn = fn.replace(Char(U'\u00dc'), "Ue"); // &Uuml;
-    fn = fn.replace(Char(U'\u266d'), "b");  // musical flat sign, happen in instrument names, so can happen in part (file) names
-    fn = fn.replace(Char(U'\u266f'), "#");  // musical sharp sign, can happen in titles, so can happen in score (file) names
+    loia::String fn = input_fn;
+    muse::text_ops::replace_char(fn, U' ', U'_');
+    muse::text_ops::replace_char(fn, U'\n', U'_');
+    muse::text_ops::replace_in_place(fn, "\u00e4", "ae"); // &auml;
+    muse::text_ops::replace_in_place(fn, "\u00f6", "oe"); // &ouml;
+    muse::text_ops::replace_in_place(fn, "\u00fc", "ue"); // &uuml;
+    muse::text_ops::replace_in_place(fn, "\u00df", "ss"); // &szlig;
+    muse::text_ops::replace_in_place(fn, "\u00c4", "Ae"); // &Auml;
+    muse::text_ops::replace_in_place(fn, "\u00d6", "Oe"); // &Ouml;
+    muse::text_ops::replace_in_place(fn, "\u00dc", "Ue"); // &Uuml;
+    muse::text_ops::replace_in_place(fn, "\u266d",
+                                     "b"); // musical flat sign, happen in instrument names, so can happen in part (file) names
+    muse::text_ops::replace_in_place(fn, "\u266f", "#"); // musical sharp sign, can happen in titles, so can happen in score (file) names
     // FAT/NTFS special chars
-    fn = fn.replace('<', '_')
-             .replace('>', '_')
-             .replace(':', '_')
-             .replace('"', '_')
-             .replace('/', '_')
-             .replace('\\', '_')
-             .replace('|', '_')
-             .replace('?', '_')
-             .replace('*', '_');
+    muse::text_ops::replace_char(fn, U'<', U'_');
+    muse::text_ops::replace_char(fn, U'>', U'_');
+    muse::text_ops::replace_char(fn, U':', U'_');
+    muse::text_ops::replace_char(fn, U'"', U'_');
+    muse::text_ops::replace_char(fn, U'/', U'_');
+    muse::text_ops::replace_char(fn, U'\\', U'_');
+    muse::text_ops::replace_char(fn, U'|', U'_');
+    muse::text_ops::replace_char(fn, U'?', U'_');
+    muse::text_ops::replace_char(fn, U'*', U'_');
 
     return fn;
 }

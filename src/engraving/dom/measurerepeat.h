@@ -23,6 +23,9 @@
 #ifndef MU_ENGRAVING_MEASUREREPEAT_H
 #define MU_ENGRAVING_MEASUREREPEAT_H
 
+#include <loia/string.h>
+
+#include "global/types/text_ops.h"
 #include "rest.h"
 #include "utils.h"
 
@@ -75,9 +78,9 @@ public:
 
         void set_sym_id(SymId id) { sym_id = id; }
 
-        void set_number_sym(int n) { number_sym = time_sig_sym_ids_from_string(String::number(n)); }
+        void set_number_sym(int n) { number_sym = time_sig_sym_ids_from_string(muse::text_ops::number(n)); }
 
-        void set_number_sym(const String &s) { number_sym = time_sig_sym_ids_from_string(s); }
+        void set_number_sym(const loia::String &s) { number_sym = time_sig_sym_ids_from_string(s); }
 
         void clear_number_sym() { number_sym.clear(); }
 

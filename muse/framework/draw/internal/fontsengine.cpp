@@ -167,7 +167,7 @@ double FontsEngine::horizontal_advance(const Font &f, const char32_t &ch) const 
     return from_f26d6(rf->face->glyph_advance(glyph_idx)) * rf->pixel_scale();
 }
 
-double FontsEngine::horizontal_advance(const Font &f, const std::u32string &text) const {
+double FontsEngine::horizontal_advance(const Font &f, loia::Span<const char32_t> text) const {
     if (text.empty()) {
         return 0.0;
     }
@@ -178,7 +178,7 @@ double FontsEngine::horizontal_advance(const Font &f, const std::u32string &text
     double advance = 0.0;
 
     TextBlock text_block;
-    text_block.text = &text[0];
+    text_block.text = text.data();
     text_block.lenght = static_cast<int>(text.size());
 
     loia::Vec<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
@@ -210,7 +210,7 @@ RectF FontsEngine::bounding_rect(const Font &f, const char32_t &ch) const {
     return from_fb_box(rf->face->glyph_bbox(glyph_idx), rf->pixel_scale());
 }
 
-RectF FontsEngine::bounding_rect(const Font &f, const std::u32string &text) const {
+RectF FontsEngine::bounding_rect(const Font &f, loia::Span<const char32_t> text) const {
     if (text.empty()) {
         return RectF();
     }
@@ -228,7 +228,7 @@ RectF FontsEngine::bounding_rect(const Font &f, const std::u32string &text) cons
     bool has_glyph = false;
 
     TextBlock text_block;
-    text_block.text = &text[0];
+    text_block.text = text.data();
     text_block.lenght = static_cast<int>(text.size());
 
     loia::Vec<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);
@@ -281,7 +281,7 @@ RectF FontsEngine::bounding_rect(const Font &f, const std::u32string &text) cons
     return from_fb_box(rect, rf->pixel_scale());
 }
 
-RectF FontsEngine::tight_bounding_rect(const Font &f, const std::u32string &text) const {
+RectF FontsEngine::tight_bounding_rect(const Font &f, loia::Span<const char32_t> text) const {
     if (text.empty()) {
         return RectF();
     }
@@ -296,7 +296,7 @@ RectF FontsEngine::tight_bounding_rect(const Font &f, const std::u32string &text
     bool has_glyph = false;
 
     TextBlock text_block;
-    text_block.text = &text[0];
+    text_block.text = text.data();
     text_block.lenght = static_cast<int>(text.size());
 
     loia::Vec<FontFaceTextBlock> font_face_blocks = split_text_by_font_faces(rf, text_block);

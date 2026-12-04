@@ -23,6 +23,7 @@
 #define MU_ENGRAVING_SCOREORDER_H
 
 #include <loia/btree.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -39,10 +40,10 @@ struct Score;
 //---------------------------------------------------------
 
 struct ScoreGroup {
-    String family;
-    String section;
-    String unsorted;          // isEmpty()  : equal to <unsorted/>
-                              // !isEmpty() : equal to <unsorted group="unsorted"/>
+    loia::String family;
+    loia::String section;
+    loia::String unsorted;    // empty()  : equal to <unsorted/>
+                              // !empty() : equal to <unsorted group="unsorted"/>
     bool not_unsorted = true; // not an unsorted group
 
     bool bracket = false;
@@ -55,8 +56,8 @@ struct ScoreGroup {
 //---------------------------------------------------------
 
 struct InstrumentOverwrite {
-    String id;
-    String name;
+    loia::String id;
+    loia::String name;
 };
 
 //---------------------------------------------------------
@@ -64,9 +65,9 @@ struct InstrumentOverwrite {
 //---------------------------------------------------------
 
 struct ScoreOrder {
-    String id;
+    loia::String id;
     TranslatableString name;
-    loia::BTreeMap<String, InstrumentOverwrite> instrument_map;
+    loia::BTreeMap<loia::String, InstrumentOverwrite> instrument_map;
     loia::Vec<ScoreGroup> groups;
     bool customized = false;
 
@@ -78,17 +79,17 @@ struct ScoreOrder {
 
     bool read_bool_attribute(XmlReader &reader, const char *name, bool def_value);
     void read_instrument(XmlReader &reader);
-    void read_soloists(XmlReader &reader, const String section);
+    void read_soloists(XmlReader &reader, const loia::String section);
     void read_section(XmlReader &reader);
-    bool has_group(const String &id, const String &group = String()) const;
+    bool has_group(const loia::String &id, const loia::String &group = loia::String()) const;
 
     bool is_valid() const;
     bool is_custom() const;
     TranslatableString get_name() const;
-    String get_family_name(const InstrumentTemplate *instr_template, bool soloist) const;
-    ScoreGroup new_unsorted_group(const String group, const String section) const;
-    ScoreGroup get_group(const String family, const String instrument_group) const;
-    int instrument_sorting_index(const String &instrument_id, bool is_soloist) const;
+    loia::String get_family_name(const InstrumentTemplate *instr_template, bool soloist) const;
+    ScoreGroup new_unsorted_group(const loia::String group, const loia::String section) const;
+    ScoreGroup get_group(const loia::String family, const loia::String instrument_group) const;
+    int instrument_sorting_index(const loia::String &instrument_id, bool is_soloist) const;
     bool is_score_order(const loia::Vec<int> &indices) const;
     bool is_score_order(const Score *score) const;
 

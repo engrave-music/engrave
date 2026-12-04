@@ -21,6 +21,7 @@
  */
 #include "tupletlayout.h"
 
+#include <loia/utf8.h>
 #include <loia/vec.h>
 
 #include "autoplace.h"
@@ -35,6 +36,7 @@
 #include "dom/text.h"
 #include "dom/tuplet.h"
 #include "engraving/dom/dummyparent.h"
+#include "global/types/text_ops.h"
 #include "layoutdatastore.h"
 #include "log.h"
 #include "tlayout.h"
@@ -183,17 +185,17 @@ void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
 
     const MStyle &style = ctx.conf().style();
 
-    String number_string = (item->number_type() == TupletNumberType::SHOW_NUMBER) ?
-                               String("%1").arg(item->ratio().numerator()) :
-                               String("%1:%2").arg(item->ratio().numerator(), item->ratio().denominator());
+    loia::String number_string = (item->number_type() == TupletNumberType::SHOW_NUMBER) ?
+                                     muse::text_ops::arg("%1", item->ratio().numerator()) :
+                                     muse::text_ops::arg("%1:%2", item->ratio().numerator(), item->ratio().denominator());
     if (style.style_b(Sid::TUPLET_USE_SYMBOLS)) {
-        String smufl_num;
-        for (const muse::CodePointStep step : number_string.codepoints()) {
+        loia::String smufl_num;
+        for (const auto step : loia::utf8::codepoints(number_string.view())) {
             smufl_num.append("<sym>tuplet");
-            smufl_num.append(Char(step.cp));
+            muse::text_ops::append_char(smufl_num, step.cp);
             smufl_num.append("</sym>");
         }
-        smufl_num.replace(String(":"), String("Colon"));
+        muse::text_ops::replace_in_place(smufl_num, ":", "Colon");
         item->number()->set_xml_text(smufl_num);
     } else {
         item->number()->set_xml_text(number_string);

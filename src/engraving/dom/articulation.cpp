@@ -107,11 +107,11 @@ int Articulation::canonical_subtype() const {
     if (text_type_ != ArticulationTextType::NO_TEXT) {
         return int(text_type_);
     }
-    String s = String::from_ascii(SymNames::name_for_sym_id(sym_id_));
+    loia::StrView s = SymNames::name_for_sym_id(sym_id_);
     if (s.ends_with("Below")) {
-        return int(SymNames::sym_id_by_name(s.left(s.size() - 5) + "Above"));
+        return int(SymNames::sym_id_by_name(loia::String(s.substr(0, s.size() - 5)) + "Above"));
     } else if (s.ends_with("Turned")) {
-        return int(SymNames::sym_id_by_name(s.left(s.size() - 6)));
+        return int(SymNames::sym_id_by_name(s.substr(0, s.size() - 6)));
     }
 
     return int(sym_id_);
@@ -127,15 +127,15 @@ void Articulation::set_up(bool val) {
 
     SymId placed_sym = sym_id_;
     bool dup = direction_ == DirectionV::AUTO ? val : direction_ == DirectionV::UP;
-    String s = String::from_ascii(SymNames::name_for_sym_id(sym_id_));
+    loia::StrView s = SymNames::name_for_sym_id(sym_id_);
     if (s.ends_with(!dup ? "Above" : "Below")) {
-        String s2 = s.left(s.size() - 5) + (dup ? "Above" : "Below");
+        loia::String s2 = loia::String(s.substr(0, s.size() - 5)) + (dup ? "Above" : "Below");
         placed_sym = SymNames::sym_id_by_name(s2);
     } else if (s.ends_with("Turned")) {
-        String s2 = dup ? s.left(s.size() - 6) : s;
+        loia::StrView s2 = dup ? s.substr(0, s.size() - 6) : s;
         placed_sym = SymNames::sym_id_by_name(s2);
     } else if (!dup) {
-        String s2 = s + "Turned";
+        loia::String s2 = loia::String(s) + "Turned";
         SymId sym = SymNames::sym_id_by_name(s2);
         if (sym != SymId::NO_SYM) {
             placed_sym = sym;
@@ -339,7 +339,7 @@ Articulation::AnchorGroup Articulation::anchor_group(SymId sym_id) {
 //   symId2ArticulationName
 //---------------------------------------------------------
 
-String Articulation::sym_id2_articulation_name(SymId sym_id) {
+loia::String Articulation::sym_id2_articulation_name(SymId sym_id) {
     switch (sym_id) {
         case SymId::ARTIC_STACCATISSIMO_ABOVE:
         case SymId::ARTIC_STACCATISSIMO_BELOW:
@@ -398,7 +398,7 @@ String Articulation::sym_id2_articulation_name(SymId sym_id) {
 //   articulationName
 //---------------------------------------------------------
 
-String Articulation::articulation_name() const { return sym_id2_articulation_name(sym_id_); }
+loia::String Articulation::articulation_name() const { return sym_id2_articulation_name(sym_id_); }
 
 //---------------------------------------------------------
 //   getPropertyStyle

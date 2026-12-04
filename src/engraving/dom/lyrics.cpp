@@ -194,7 +194,7 @@ void Lyrics::remove_from_score() {
         }
     }
 
-    if (!plain_text().is_empty()) {
+    if (!plain_text().empty()) {
         PartialLyricsLine *partial_dash = find_prev_partial_lyrics_line_dash(this);
         if (partial_dash) {
             score()->undo_remove_element(partial_dash);

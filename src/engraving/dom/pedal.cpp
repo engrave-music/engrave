@@ -66,8 +66,8 @@ static const ElementStyle pedal_style = ElementStyle::of(
     StyledProperty{Sid::PEDAL_BEGIN_FILLED_ARROW_HEIGHT, Pid::BEGIN_FILLED_ARROW_HEIGHT},
     StyledProperty{Sid::PEDAL_BEGIN_FILLED_ARROW_WIDTH, Pid::BEGIN_FILLED_ARROW_WIDTH});
 
-const String Pedal::pedal_symbol = "<sym>keyboardPedalPed</sym>";
-const String Pedal::star_symbol = "<sym>keyboardPedalUp</sym>";
+const loia::String Pedal::pedal_symbol = "<sym>keyboardPedalPed</sym>";
+const loia::String Pedal::star_symbol = "<sym>keyboardPedalUp</sym>";
 
 PedalSegment::PedalSegment(Pedal *sp) : TextLineBaseSegment(ElementType::PEDAL_SEGMENT, sp, ElementFlag::ON_STAFF) {
     text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
@@ -156,15 +156,15 @@ bool Pedal::set_property(Pid property_id, const PropertyValue &v) {
         set_begin_hook_type(v.value<HookType>());
 
         PropertyFlags begin_text_style_flag =
-            begin_text() == property_default(Pid::BEGIN_TEXT).value<String>() ? PropertyFlags::STYLED : PropertyFlags::UNSTYLED;
+            begin_text() == property_default(Pid::BEGIN_TEXT).value<loia::String>() ? PropertyFlags::STYLED : PropertyFlags::UNSTYLED;
         set_property_flags(Pid::BEGIN_TEXT, begin_text_style_flag);
         PropertyFlags continue_text_style_flag =
-            continue_text() == property_default(Pid::CONTINUE_TEXT).value<String>() ? PropertyFlags::STYLED : PropertyFlags::UNSTYLED;
+            continue_text() == property_default(Pid::CONTINUE_TEXT).value<loia::String>() ? PropertyFlags::STYLED : PropertyFlags::UNSTYLED;
         set_property_flags(Pid::CONTINUE_TEXT, continue_text_style_flag);
     } else if (property_id == Pid::LINE_VISIBLE) {
         set_line_visible(v.to_bool());
         PropertyFlags end_text_style_flag =
-            end_text() == property_default(Pid::END_TEXT).value<String>() ? PropertyFlags::STYLED : PropertyFlags::UNSTYLED;
+            end_text() == property_default(Pid::END_TEXT).value<loia::String>() ? PropertyFlags::STYLED : PropertyFlags::UNSTYLED;
         set_property_flags(Pid::END_TEXT, end_text_style_flag);
     } else {
         return TextLineBase::set_property(property_id, v);

@@ -19,6 +19,7 @@
 #include "engraving/dom/staff.h"
 #include "engraving/dom/stafftype.h"
 #include "engraving/editing/editpart.h"
+#include "global/types/text_ops.h"
 
 namespace engrave::api {
 namespace {
@@ -70,7 +71,7 @@ struct Excerpts {
 } // namespace
 
 Result<Step> prepare(EditContext &context, const AddPart &op) {
-    const mu::engraving::InstrumentIndex found = mu::engraving::search_template_index_for_id(muse::String::from_utf8(op.instrument_id));
+    const mu::engraving::InstrumentIndex found = mu::engraving::search_template_index_for_id(muse::text_ops::from_utf8(op.instrument_id));
     if (!found.instr_template) return invalid(loia::format("no instrument '{}'", op.instrument_id));
     loia::Optional<Target> before;
     if (op.before) {

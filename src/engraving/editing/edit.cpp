@@ -738,7 +738,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
 
             SigEvent event = sigmap()->timesig(chord_rest->tick());
             Fraction f = event.nominal();
-            String text("<sym>metNoteQuarterUp</sym> = 80");
+            loia::String text("<sym>metNoteQuarterUp</sym> = 80");
             switch (f.denominator()) {
                 case 1: text = "<sym>metNoteWhole</sym> = 80"; break;
                 case 2: text = "<sym>metNoteHalfUp</sym> = 80"; break;
@@ -838,9 +838,9 @@ void Score::delete_item(EngravingItem *el) {
             Part *part = el->part();
             InstrumentName *in = to_instrument_name(el);
             if (in->instrument_name_type() == InstrumentNameType::LONG) {
-                tx.change_part_label(Fraction(0, 1), part, String(), true);
+                tx.change_part_label(Fraction(0, 1), part, loia::String(), true);
             } else if (in->instrument_name_type() == InstrumentNameType::SHORT) {
-                tx.change_part_label(Fraction(0, 1), part, String(), false);
+                tx.change_part_label(Fraction(0, 1), part, loia::String(), false);
             }
         } break;
 
@@ -1230,7 +1230,7 @@ void Score::delete_item(EngravingItem *el) {
 
         case ElementType::TEXT:
             if ((el->ownership_parent() && el->ownership_parent()->is_t_box()) || el->is_t_box()) {
-                el->undo_change_property(Pid::TEXT, String());
+                el->undo_change_property(Pid::TEXT, loia::String());
             } else {
                 undo_remove_element(el);
             }

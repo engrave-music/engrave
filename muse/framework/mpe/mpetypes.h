@@ -31,6 +31,7 @@
 #include <loia/array.h>
 #include <loia/limits.h>
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -379,7 +380,7 @@ inline bool is_ranged_articulation(const ArticulationType type) {
     return type == ArticulationType::LEGATO || type == ArticulationType::PEDAL || type == ArticulationType::MULTIBEND;
 }
 
-static const String ordinary_playing_technique_code("ordinary_technique");
+static const loia::String ordinary_playing_technique_code("ordinary_technique");
 
 using dynamic_level_t = percentage_t;
 constexpr dynamic_level_t max_dynamic_level = ::muse::mpe::hundred_percent;

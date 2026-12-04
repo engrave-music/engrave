@@ -28,7 +28,6 @@
 #include "global/io/iodevice.h"
 #include "global/io/writebudget.h"
 #include "global/log.h"
-#include "global/types/string.h"
 
 using namespace muse;
 
@@ -125,8 +124,6 @@ TextStream &TextStream::operator<<(loia::Span<const loia::u8> b) {
     write(reinterpret_cast<const char *>(b.data()), b.size());
     return *this;
 }
-
-TextStream &TextStream::operator<<(const String &s) { return operator<<(s.view()); }
 
 void TextStream::write(const char *ch, size_t len) {
     auto *budget = io::active_write_budget;

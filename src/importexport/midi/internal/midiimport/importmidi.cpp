@@ -300,7 +300,7 @@ void MTrack::process_meta(int tick, const MidiEvent &mm) {
                 opers.data()->track_opers.staff_name.set_value(current_track, text);
             }
 
-            if (name.is_empty()) {
+            if (name.empty()) {
                 name = MidiCharset::convert_to_charset(text);
             }
         } break;
@@ -830,15 +830,15 @@ void set_track_info(MTrack &mt) {
     auto &opers = midi_import_operations;
 
     const int current_track = mt.index_of_operation;
-    const muse::String instr_name = MidiInstr::instrument_name(mt.program, mt.mtrack->drum_track());
+    const loia::String instr_name = MidiInstr::instrument_name(mt.program, mt.mtrack->drum_track());
     if (opers.data()->processings_of_opened_file == 0) {
         opers.data()->track_opers.midi_instr_name.set_value(current_track, instr_name);
         // set channel number (from 1): number = index + 1
         opers.data()->track_opers.channel.set_value(current_track, mt.mtrack->out_channel() + 1);
     }
 
-    const muse::String ms_instr_name = MidiInstr::ms_instr_name(current_track);
-    const muse::String track_instr_name = (ms_instr_name.is_empty()) ? instr_name : ms_instr_name;
+    const loia::String ms_instr_name = MidiInstr::ms_instr_name(current_track);
+    const loia::String track_instr_name = (ms_instr_name.empty()) ? instr_name : ms_instr_name;
 
     if (mt.staff->is_top()) {
         Part *part = mt.staff->part();
@@ -851,7 +851,7 @@ void set_track_info(MTrack &mt) {
         part->set_midi_program(to_midi_data(mt.program), bank);
     }
 
-    if (mt.name.is_empty() && !track_instr_name.is_empty()) {
+    if (mt.name.empty() && !track_instr_name.empty()) {
         mt.name = track_instr_name;
     }
 }

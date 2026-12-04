@@ -434,7 +434,7 @@ void PlaybackContext::update_sound_preset_and_text_articulation_map(const Part *
 
             SoundPresetChangeEventList presets;
 
-            for (const String &sound_preset : flag->sound_presets()) {
+            for (const loia::String &sound_preset : flag->sound_presets()) {
                 if (sound_preset.empty()) {
                     continue;
                 }

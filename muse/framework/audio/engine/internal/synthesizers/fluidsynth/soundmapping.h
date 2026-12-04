@@ -797,7 +797,7 @@ inline const midi::Programs &find_programs(const mpe::PlaybackSetupData &setup_d
     const ProgramMapping &mapping = mapping_by_category(setup_data.category);
 
     SoundMappingKey::SubCategories sub_category_set;
-    for (const String &sub_category : setup_data.sub_categories) {
+    for (const loia::String &sub_category : setup_data.sub_categories) {
         const mpe::SoundSubCategory cat = mpe::sound_sub_category_from_string(sub_category);
         if (cat != mpe::SoundSubCategory::PRIMARY && cat != mpe::SoundSubCategory::SECONDARY) {
             sub_category_set.insert(cat);

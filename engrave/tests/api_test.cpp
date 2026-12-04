@@ -54,6 +54,7 @@
 #include "engraving/dom/staff.h"
 #include "engraving/dom/tie.h"
 #include "engraving/dom/volta.h"
+#include "global/types/text_ops.h"
 #include <engrave/engrave.h>
 #include <engrave/fs.h>
 
@@ -722,8 +723,11 @@ TEST(Open, LargerUncompressedNativeXmlSupportsBothUtf16ByteOrders) {
     const auto declaration_end = xml.find("?>");
     ASSERT_NE(declaration_end, std::string::npos);
     xml.replace(0, declaration_end + 2, " \t\r\n");
-    auto text = muse::String::from_utf8(xml).to_std_u16_string();
-    text.resize(engrave::max_input_bytes / 2 + 1, u' ');
+    auto text = muse::text_ops::to_u16_vec(muse::text_ops::from_utf8(xml));
+    const std::size_t target_len = engrave::max_input_bytes / 2 + 1;
+    ASSERT_LT(text.size(), target_len);
+    text.reserve(target_len);
+    while (text.size() < target_len) text.push_back(u' ');
     for (const bool little_endian : {true, false}) {
         SCOPED_TRACE(little_endian);
         std::string encoded(2 + 2 * text.size(), '\0');
@@ -868,7 +872,7 @@ TEST_F(EngineLifecycle, CairoContextKeepsItsFontUsableAfterEngineTeardown) {
         Font font("Edwin", Font::Type::TEXT);
         font.set_point_size_f(16);
         painter.set_font(font);
-        painter.draw_text(muse::PointF(4, 20), muse::String("A"));
+        painter.draw_text(muse::PointF(4, 20), loia::String("A"));
     }
     cairo_text_extents_t extent{};
     cairo_text_extents(cr.get(), "W", &extent);
@@ -2108,7 +2112,7 @@ TEST(NotationEdits, RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass) {
                 EXPECT_EQ(volta->tick(), Tick(pass, 1));
                 EXPECT_EQ(volta->tick2(), Tick(pass + 1, 1));
                 EXPECT_EQ(volta->endings(), loia::Vec<int>::of(pass));
-                EXPECT_EQ(volta->text().to_std_string(), std::to_string(pass) + ".");
+                EXPECT_EQ(volta->text(), loia::format("{}.", pass));
                 EXPECT_EQ(volta->volta_type(), i == 0 ? mu::engraving::Volta::Type::CLOSED : mu::engraving::Volta::Type::OPEN);
             }
         }
@@ -2424,24 +2428,24 @@ TEST(Open, UnicodeFilenameLyricsAndNonBmpRoundTrip) {
 
 TEST(Export, LegacyBendPitchLabelsAndExtremeCurvesRenderAndExport) {
     using mu::engraving::Bend;
-    EXPECT_EQ(Bend::pitch_label(0).to_std_string(), "");
-    EXPECT_EQ(Bend::pitch_label(12).to_std_string(), "");
-    EXPECT_EQ(Bend::pitch_label(13).to_std_string(), "1/4");
-    EXPECT_EQ(Bend::pitch_label(25).to_std_string(), "1/4");
-    EXPECT_EQ(Bend::pitch_label(50).to_std_string(), "1/2");
-    EXPECT_EQ(Bend::pitch_label(75).to_std_string(), "3/4");
-    EXPECT_EQ(Bend::pitch_label(100).to_std_string(), "full");
-    EXPECT_EQ(Bend::pitch_label(300).to_std_string(), "3");
-    EXPECT_EQ(Bend::pitch_label(312).to_std_string(), "3");
-    EXPECT_EQ(Bend::pitch_label(313).to_std_string(), "3 1/4");
-    EXPECT_EQ(Bend::pitch_label(386).to_std_string(), "3 3/4");
-    EXPECT_EQ(Bend::pitch_label(-12).to_std_string(), "");
-    EXPECT_EQ(Bend::pitch_label(-13).to_std_string(), "-1/4");
-    EXPECT_EQ(Bend::pitch_label(-25).to_std_string(), "-1/4");
-    EXPECT_EQ(Bend::pitch_label(-100).to_std_string(), "-full");
-    EXPECT_EQ(Bend::pitch_label(-1090).to_std_string(), "-11");
-    EXPECT_EQ(Bend::pitch_label(loia::min_value<int>()).to_std_string(), "-21474836 1/2");
-    EXPECT_EQ(Bend::pitch_label(loia::max_value<int>()).to_std_string(), "21474836 1/2");
+    EXPECT_EQ(Bend::pitch_label(0), "");
+    EXPECT_EQ(Bend::pitch_label(12), "");
+    EXPECT_EQ(Bend::pitch_label(13), "1/4");
+    EXPECT_EQ(Bend::pitch_label(25), "1/4");
+    EXPECT_EQ(Bend::pitch_label(50), "1/2");
+    EXPECT_EQ(Bend::pitch_label(75), "3/4");
+    EXPECT_EQ(Bend::pitch_label(100), "full");
+    EXPECT_EQ(Bend::pitch_label(300), "3");
+    EXPECT_EQ(Bend::pitch_label(312), "3");
+    EXPECT_EQ(Bend::pitch_label(313), "3 1/4");
+    EXPECT_EQ(Bend::pitch_label(386), "3 3/4");
+    EXPECT_EQ(Bend::pitch_label(-12), "");
+    EXPECT_EQ(Bend::pitch_label(-13), "-1/4");
+    EXPECT_EQ(Bend::pitch_label(-25), "-1/4");
+    EXPECT_EQ(Bend::pitch_label(-100), "-full");
+    EXPECT_EQ(Bend::pitch_label(-1090), "-11");
+    EXPECT_EQ(Bend::pitch_label(loia::min_value<int>()), "-21474836 1/2");
+    EXPECT_EQ(Bend::pitch_label(loia::max_value<int>()), "21474836 1/2");
 
     constexpr std::string_view mscx = R"xml(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="4.60">

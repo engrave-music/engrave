@@ -25,7 +25,7 @@
 #include <loia/vec.h>
 
 #include "chordlist.h"
-#include "global/types/textscan.h"
+#include "global/types/text_ops.h"
 #include "harmony.h"
 #include "pitchspelling.h"
 #include "segment.h"
@@ -289,9 +289,9 @@ RealizedHarmony::PitchMap RealizedHarmony::get_intervals(int root_tpc, bool lite
     PitchMap ret;
 
     const ParsedChord *p = harmony_->parsed_form();
-    String quality = p->quality();
-    int ext = p->extension().to_int();
-    const loia::Vec<String> &mod_list = p->modifier_list();
+    loia::String quality = p->quality();
+    int ext = muse::text_ops::to_int(p->extension());
+    const loia::Vec<loia::String> &mod_list = p->modifier_list();
 
     int omit = 0;      //omit flags for which notes to omit (for notes that are altered
                        //or specified to be omitted as a modification) so that they
@@ -299,23 +299,23 @@ RealizedHarmony::PitchMap RealizedHarmony::get_intervals(int root_tpc, bool lite
     bool alt5 = false; //altered 5
 
     //handle modifiers
-    for (const String &s : mod_list) {
+    for (const loia::String &s : mod_list) {
         //find number, split up mods
         bool modded = false;
-        for (const auto step : s.codepoints()) {
-            if (Char(step.cp).is_digit()) {
+        for (const auto step : loia::utf8::codepoints(s.view())) {
+            if (muse::text_ops::is_unicode_digit(step.cp)) {
                 int alter = 0;
                 size_t cutoff = step.pos;
-                String degree_string;
-                for (const auto digit_step : s.codepoints()) {
-                    if (muse::textscan::is_digit(digit_step.cp)) {
-                        degree_string.append(Char(digit_step.cp));
+                loia::String degree_string;
+                for (const auto digit_step : loia::utf8::codepoints(s.view())) {
+                    if (muse::text_ops::is_unicode_digit(digit_step.cp)) {
+                        muse::text_ops::append_char(degree_string, digit_step.cp);
                     }
                 }
-                int deg = degree_string.to_int();
+                int deg = muse::text_ops::to_int(degree_string);
                 //account for if the flat/sharp is stuck to the end of add
                 if (step.pos > 0) {
-                    const auto prev = s.decode_before(step.pos);
+                    const auto prev = muse::text_ops::decode_before(s, step.pos);
                     if (prev.cp == U'#') {
                         cutoff = prev.pos;
                         if (deg == 7) {
@@ -329,7 +329,7 @@ RealizedHarmony::PitchMap RealizedHarmony::get_intervals(int root_tpc, bool lite
                     }
                 }
 
-                String ext_type = s.left(cutoff);
+                loia::StrView ext_type = muse::text_ops::left(s, cutoff);
                 if (ext_type == "" || ext_type == "major") { //alteration
                     if (deg == 9) {
                         ret.insert({step2pitch_interval(deg, alter) + rank_mult * rank_9_th, tpc_interval(root_tpc, deg, alter)});
@@ -489,14 +489,15 @@ RealizedHarmony::PitchMap RealizedHarmony::get_intervals(int root_tpc, bool lite
     Harmony *next = harmony_->find_next();
     if (!literal && next && tpc_is_valid(next->root_tpc())) {
         //jazz interpretation
-        String q_next = next->parsed_form()->quality();
+        loia::String q_next = next->parsed_form()->quality();
         //pitch from current to next harmony normalized to a range between 0 and 12
         //add PITCH_DELTA_OCTAVE before modulo so that we can ensure arithmetic mod rather than computer mod
         //int keyTpc = int(next->staff()->key(next->tick())) + 14; //tpc of key (ex. F# major would be Tpc::F_S)
         //int keyTpcMinor = keyTpc + 3;
         int pitch_between =
             (tpc2pitch(next->root_tpc()) + ::mu::engraving::pitch_delta_octave - tpc2pitch(root_tpc)) % ::mu::engraving::pitch_delta_octave;
-        bool maj7 = q_next == "major" && next->parsed_form()->extension().to_int() >= 7; //whether or not the next chord has major 7
+        bool maj7 =
+            q_next == "major" && muse::text_ops::to_int(next->parsed_form()->extension()) >= 7; //whether or not the next chord has major 7
 
         //commented code: dont add 9 for diminished chords
         if (!(omit & (1 << 9))) { // && !(alt5 && (quality == "minor" || quality == "diminished" || quality == "half-diminished"))) {

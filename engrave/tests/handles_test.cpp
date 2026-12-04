@@ -254,7 +254,7 @@ TEST(Handles, H5bRemovingAPartLeavesNoId) {
     loia::HashSet<std::string> seen;
     for (const engrave::LiveId &entry : engrave::live_ids(master)) seen.insert(to_std(engrave::to_string(entry.id)));
 
-    const mu::engraving::InstrumentIndex index = mu::engraving::search_template_index_for_id(muse::String("piano"));
+    const mu::engraving::InstrumentIndex index = mu::engraving::search_template_index_for_id(loia::String("piano"));
     ASSERT_NE(index.instr_template, nullptr);
     for (int round = 0; round < 3; ++round) {
         master.append_part(index.instr_template);
@@ -1504,8 +1504,8 @@ TEST(Handles, NativeArchiveAndCheckpointPreserveExcerptFileName) {
     auto *excerpt = master.excerpts().front();
     excerpt->set_file_name("imported_custom_name");
     ASSERT_TRUE((*document)->checkpoint("filename"));
-    EXPECT_EQ(excerpt->file_name(), muse::String("imported_custom_name"));
+    EXPECT_EQ(excerpt->file_name(), loia::String("imported_custom_name"));
     ASSERT_TRUE((*document)->export_score({.format = engrave::Format::MSCZ}));
-    EXPECT_EQ(excerpt->file_name(), muse::String("imported_custom_name"));
+    EXPECT_EQ(excerpt->file_name(), loia::String("imported_custom_name"));
     expect_inv(**document);
 }

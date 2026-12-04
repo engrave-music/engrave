@@ -25,13 +25,14 @@
 
 #include <loia/box.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "../types/symid.h"
 #include "../types/types.h"
 #include "global/logstream.h"
-#include "global/types/string.h"
+#include "global/types/text_ops.h"
 
 namespace mu::engraving {
 struct Groups;
@@ -175,9 +176,9 @@ struct PropertyValue {
 
     PropertyValue(double v) : type_(PType::REAL), data_(make_data<double>(v)) {}
 
-    PropertyValue(const char *v) : type_(PType::STRING), data_(make_data<String>(String::from_utf8(v))) {}
+    PropertyValue(const char *v) : type_(PType::STRING), data_(make_data<loia::String>(muse::text_ops::from_utf8(v))) {}
 
-    PropertyValue(const String &v) : type_(PType::STRING), data_(make_data<String>(v)) {}
+    PropertyValue(const loia::String &v) : type_(PType::STRING), data_(make_data<loia::String>(v)) {}
 
     // Geometry
     PropertyValue(const PointF &v) : type_(PType::POINT), data_(make_data<PointF>(v)) {}
@@ -340,7 +341,7 @@ struct PropertyValue {
 
     bool is_enum() const noexcept { return type_ != PType::UNDEFINED && loia::holds_alternative<EnumValue>(data_); }
 
-    const String *string_value() const noexcept { return loia::get_if<String>(&data_); }
+    const loia::String *string_value() const noexcept { return loia::get_if<loia::String>(&data_); }
 
     template <typename T>
     T value() const {
@@ -411,7 +412,7 @@ struct PropertyValue {
                 }
             }
 
-            if constexpr (std::is_same<T, String>::value) {
+            if constexpr (std::is_same<T, loia::String>::value) {
                 //! HACK Temporary hack for Fraction to String
                 if (PType::FRACTION == type_) {
                     return value<Fraction>().to_string();
@@ -476,7 +477,7 @@ private:
         bool operator==(const EnumValue &) const = default;
     };
 
-    using Storage = loia::Variant<loia::Monostate, EnumValue, bool, int, loia::Vec<int>, size_t, double, String, PointF, PairF, SizeF,
+    using Storage = loia::Variant<loia::Monostate, EnumValue, bool, int, loia::Vec<int>, size_t, double, loia::String, PointF, PairF, SizeF,
                                   PathValue, ScaleF, Spatium, Color, Align, Fraction, DurationTypeWithDots, PitchValues, BeatsPerSecond,
                                   GroupNodes, OrnamentInterval>;
 

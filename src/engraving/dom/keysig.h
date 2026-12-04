@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/string.h>
+
 #include "engravingitem.h"
 #include "key.h"
 
@@ -111,7 +113,7 @@ public:
 
     struct LayoutData : public EngravingItem::LayoutData {
         loia::Vec<KeySym> key_symbols;
-        String jianpu_label; // drawn instead of key_symbols on a Jianpu staff, e.g. "1=C"
+        loia::String jianpu_label; // drawn instead of key_symbols on a Jianpu staff, e.g. "1=C"
     };
     DECLARE_LAYOUTDATA_METHODS(KeySig)
 

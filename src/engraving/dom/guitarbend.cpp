@@ -31,6 +31,7 @@
 #include "chord.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/style/styletypes.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "note.h"
 #include "part.h"
@@ -467,7 +468,7 @@ int GuitarBend::tot_bend_amount_including_preceding_bends() const {
 
 void GuitarBend::compute_bend_text() {
     if (is_slack()) {
-        mutldata()->set_bend_digit(String("slack"));
+        mutldata()->set_bend_digit(loia::String("slack"));
         return;
     }
 
@@ -484,22 +485,22 @@ void GuitarBend::compute_bend_text() {
     int fulls = quarters / 4;
     int quarts = quarters % 4;
     if (fulls == 0 && quarters == 0) {
-        mutldata()->set_bend_digit(String());
+        mutldata()->set_bend_digit(loia::String());
         return;
     }
 
-    String string = bend_amount_to_string(fulls, quarts, style().style_b(Sid::USE_FRACTION_CHARACTERS));
+    loia::String string = bend_amount_to_string(fulls, quarts, style().style_b(Sid::USE_FRACTION_CHARACTERS));
 
     if (is_dive()) {
         if (quarters > 0) {
-            string.insert(0, "+");
+            muse::text_ops::prepend(string, "+");
         } else if (quarters < 0 && fulls == 0) {
-            string.insert(0, "-");
+            muse::text_ops::prepend(string, "-");
         }
     }
 
     if (string == "1" && style().style_b(Sid::GUITAR_BEND_USE_FULL)) {
-        string = String("full");
+        string = loia::String("full");
     }
 
     mutldata()->set_bend_digit(string);

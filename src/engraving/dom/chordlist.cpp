@@ -38,7 +38,7 @@
 #include "global/containers.h"
 #include "global/io/buffer.h"
 #include "global/io/writebudget.h"
-#include "global/types/textscan.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "masterscore.h"
 #include "mscore.h"
@@ -114,12 +114,12 @@ ChordList ChordList::owned_copy() const {
 //   HChord
 //---------------------------------------------------------
 
-HChord::HChord(const String &str) {
+HChord::HChord(const loia::String &str) {
     static const char *const scale_names[2][12] = {{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"},
                                                    {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"}};
     keys_ = 0;
-    loia::Vec<String> sl = str.split(' ', muse::SKIP_EMPTY_PARTS);
-    for (const String &s : sl) {
+    loia::Vec<loia::StrView> sl = muse::text_ops::split(str, ' ', true);
+    for (const loia::StrView s : sl) {
         for (int i = 0; i < 12; ++i) {
             if (s == scale_names[0][i] || s == scale_names[1][i]) {
                 operator+=(i);
@@ -198,11 +198,11 @@ void HChord::rotate(int semi_tones) {
 //   name
 //---------------------------------------------------------
 
-String HChord::name(int tpc) const {
+loia::String HChord::name(int tpc) const {
     static const HChord C0(0, 3, 6, 9);
     static const HChord C1(0, 3);
 
-    String buf = tpc2name(tpc, NoteSpellingType::STANDARD, NoteCaseType::AUTO, false);
+    loia::String buf = tpc2name(tpc, NoteSpellingType::STANDARD, NoteCaseType::AUTO, false);
     HChord c(*this);
 
     int key = tpc2pitch(tpc);
@@ -316,13 +316,13 @@ String HChord::name(int tpc) const {
 //   voicing
 //---------------------------------------------------------
 
-String HChord::voicing() const {
-    String s = "C";
+loia::String HChord::voicing() const {
+    loia::String s = "C";
     const char *names[] = {"C", " Db", " D", " Eb", " E", " F", " Gb", " G", " Ab", " A", " Bb", " B"};
 
     for (int i = 1; i < 12; i++) {
         if (contains(i)) {
-            s += String::from_ascii(names[i]);
+            s += names[i];
         }
     }
     return s;
@@ -395,16 +395,16 @@ void HChord::add(const loia::Vec<HDegree> &degree_list) {
 //   readRenderList
 //---------------------------------------------------------
 
-static void read_render_list(String val, loia::Vec<RenderActionPtr> &render_list, int msc_version) {
+static void read_render_list(loia::StrView val, loia::Vec<RenderActionPtr> &render_list, int msc_version) {
     render_list.clear();
-    loia::Vec<String> sl = val.split(' ', muse::SKIP_EMPTY_PARTS);
-    for (const String &s : sl) {
+    loia::Vec<loia::StrView> sl = muse::text_ops::split(val, ' ', true);
+    for (const loia::StrView s : sl) {
         if (s.starts_with("m:")) {
-            loia::Vec<String> ssl = s.split(':', muse::SKIP_EMPTY_PARTS);
+            loia::Vec<loia::StrView> ssl = muse::text_ops::split(s, ':', true);
             if (ssl.size() == 3) {
                 // m:x:y
-                double movex = ssl[1].to_double();
-                double movey = ssl[2].to_double();
+                double movex = muse::text_ops::to_double(ssl[1]);
+                double movey = muse::text_ops::to_double(ssl[2]);
 
                 if (msc_version < 460) {
                     movex = compat::CompatUtils::convert_chord_ext_mod_units(movex);
@@ -414,11 +414,11 @@ static void read_render_list(String val, loia::Vec<RenderActionPtr> &render_list
                 render_list.emplace_back(new RenderActionMove(movex, movey));
             }
         } else if (s.starts_with("ms:")) {
-            loia::Vec<String> ssl = s.split(':', muse::SKIP_EMPTY_PARTS);
+            loia::Vec<loia::StrView> ssl = muse::text_ops::split(s, ':', true);
             if (ssl.size() == 3) {
                 // ms:x:y
-                double movex = ssl[1].to_double();
-                double movey = ssl[2].to_double();
+                double movex = muse::text_ops::to_double(ssl[1]);
+                double movey = muse::text_ops::to_double(ssl[2]);
 
                 render_list.emplace_back(new RenderActionMoveScaled(movex, movey));
             }
@@ -427,9 +427,9 @@ static void read_render_list(String val, loia::Vec<RenderActionPtr> &render_list
         } else if (s == ":mxs") {
             render_list.emplace_back(new RenderActionMoveXHeightScaled(true));
         } else if (s.starts_with("sc:")) {
-            loia::Vec<String> ssl = s.split(':', muse::SKIP_EMPTY_PARTS);
+            loia::Vec<loia::StrView> ssl = muse::text_ops::split(s, ':', true);
             if (ssl.size() == 2) {
-                double scale = ssl[1].to_double();
+                double scale = muse::text_ops::to_double(ssl[1]);
                 render_list.emplace_back(new RenderActionScale(scale));
             }
         } else if (s == ":push") {
@@ -449,7 +449,7 @@ static void read_render_list(String val, loia::Vec<RenderActionPtr> &render_list
         } else if (s == ":pr") {
             render_list.emplace_back(new RenderActionParenRight());
         } else {
-            render_list.emplace_back(new RenderActionSet(s));
+            render_list.emplace_back(new RenderActionSet(loia::String(s)));
         }
     }
 }
@@ -458,8 +458,8 @@ static void read_render_list(String val, loia::Vec<RenderActionPtr> &render_list
 //   writeRenderList
 //---------------------------------------------------------
 
-static String render_program(const loia::Vec<RenderActionPtr> &al) {
-    String s;
+static loia::String render_program(const loia::Vec<RenderActionPtr> &al) {
+    loia::String s;
 
     for (const RenderActionPtr &a : al) {
         if (auto *budget = active_write_budget) {
@@ -468,7 +468,7 @@ static String render_program(const loia::Vec<RenderActionPtr> &al) {
                 a->action_type() == RenderAction::RenderActionType::SET ? static_cast<const RenderActionSet &>(*a).text().size() : 64;
             if (!budget->charge((static_cast<uint64_t>(units) + 1) * 32)) throw WriteBudgetStop{};
         }
-        if (!s.is_empty()) {
+        if (!s.empty()) {
             s += " ";
         }
         switch (a->action_type()) {
@@ -481,27 +481,27 @@ static String render_program(const loia::Vec<RenderActionPtr> &al) {
                 const RenderActionMovePtr move = std::static_pointer_cast<RenderActionMove>(a);
 
                 if (!real_is_null(move->x()) || !real_is_null(move->y())) {
-                    String scaled = move->scaled() ? "s" : "";
-                    s += String("m%1:%2:%3").arg(scaled).arg(move->x()).arg(move->y());
+                    const char *scaled = move->scaled() ? "s" : "";
+                    s += muse::text_ops::arg("m%1:%2:%3", scaled, move->x(), move->y());
                 }
                 break;
             }
             case RenderAction::RenderActionType::MOVEXHEIGHT: {
                 const RenderActionMoveXHeightPtr movex = std::static_pointer_cast<RenderActionMoveXHeight>(a);
-                String scaled = movex->scaled() ? "s" : "";
-                s += String(":mx%1").arg(scaled);
+                const char *scaled = movex->scaled() ? "s" : "";
+                s += muse::text_ops::arg(":mx%1", scaled);
                 break;
             }
             case RenderAction::RenderActionType::SCALE: {
                 const RenderActionScalePtr scale = std::static_pointer_cast<RenderActionScale>(a);
-                s += String("sc:%1").arg(scale->scale());
+                s += muse::text_ops::arg("sc:%1", scale->scale());
                 break;
             }
             case RenderAction::RenderActionType::PUSH: s += ":push"; break;
             case RenderAction::RenderActionType::POP: {
                 const RenderActionPopPtr pop = std::static_pointer_cast<RenderActionPop>(a);
-                String coord = pop->pop_x() && pop->pop_y() ? "" : (pop->pop_x() ? "x" : "y");
-                s += String(":pop%1").arg(coord);
+                const char *coord = pop->pop_x() && pop->pop_y() ? "" : (pop->pop_x() ? "x" : "y");
+                s += muse::text_ops::arg(":pop%1", coord);
                 break;
             }
             case RenderAction::RenderActionType::NOTE: s += ":n"; break;
@@ -528,7 +528,7 @@ static void write_render_list(XmlWriter &xml, const loia::Vec<RenderActionPtr> &
 //---------------------------------------------------------
 
 void ChordToken::read(XmlReader &e, int msc_version) {
-    String c = e.attribute("class");
+    loia::String c = e.attribute("class");
     if (c == "quality") {
         token_class = ChordTokenClass::QUALITY;
     } else if (c == "extension") {
@@ -567,7 +567,7 @@ void ChordToken::write(XmlWriter &xml) const {
         default: break;
     }
     xml.start_element("token", attrs);
-    for (const String &s : names) {
+    for (const loia::String &s : names) {
         xml.tag("name", s);
     }
     write_render_list(xml, render_list, "render");
@@ -583,14 +583,14 @@ void ParsedChord::configure(const ChordList *cl) {
         return;
     }
     // TODO: allow this to be parameterized via chord list
-    major_ = loia::Vec<String>::of("ma", "maj", "major", "t", "^");
-    minor_ = loia::Vec<String>::of("mi", "min", "minor", "-", "=");
-    diminished_ = loia::Vec<String>::of("dim", "dim.", "o");
-    augmented_ = loia::Vec<String>::of("aug", "+");
-    lower_ = loia::Vec<String>::of("b", "-", "dim");
-    raise_ = loia::Vec<String>::of("#", "+", "aug");
-    mod_ = loia::Vec<String>::of("sus", "add", "no", "omit", "^", "type");
-    symbols_ = loia::Vec<String>::of("t", "^", "-", "+", "o", "0");
+    major_ = loia::Vec<loia::String>::of("ma", "maj", "major", "t", "^");
+    minor_ = loia::Vec<loia::String>::of("mi", "min", "minor", "-", "=");
+    diminished_ = loia::Vec<loia::String>::of("dim", "dim.", "o");
+    augmented_ = loia::Vec<loia::String>::of("aug", "+");
+    lower_ = loia::Vec<loia::String>::of("b", "-", "dim");
+    raise_ = loia::Vec<loia::String>::of("#", "+", "aug");
+    mod_ = loia::Vec<loia::String>::of("sus", "add", "no", "omit", "^", "type");
+    symbols_ = loia::Vec<loia::String>::of("t", "^", "-", "+", "o", "0");
 }
 
 //---------------------------------------------------------
@@ -599,25 +599,22 @@ void ParsedChord::configure(const ChordList *cl) {
 //    needed for m(Maj9) et al
 //---------------------------------------------------------
 
-static String without_digits(const String &text) {
-    String result;
+static loia::String without_digits(loia::StrView text) {
+    loia::String result;
     result.reserve(text.size());
-    for (const auto step : text.codepoints()) {
-        if (!muse::textscan::is_digit(step.cp)) {
-            result.append(Char(step.cp));
+    for (const auto step : loia::utf8::codepoints(text)) {
+        if (!muse::text_ops::is_unicode_digit(step.cp)) {
+            muse::text_ops::append_char(result, step.cp);
         }
     }
     return result;
 }
 
-void ParsedChord::correct_xml_text(const String &s) {
-    String xml_text = without_digits(xml_text_);
+void ParsedChord::correct_xml_text(const loia::String &s) {
+    loia::String xml_text = without_digits(xml_text_);
     if (!s.empty()) {
-        size_t pos = xml_text.last_index_of(')');
-        if (pos == muse::nidx) {
-            pos = xml_text.size();
-        }
-        xml_text.insert(pos, s);
+        const size_t pos = xml_text.rfind(')').value_or(xml_text.size());
+        muse::text_ops::insert_at(xml_text, pos, s);
     }
     xml_text_ = xml_text;
 }
@@ -627,13 +624,13 @@ void ParsedChord::correct_xml_text(const String &s) {
 //    returns true if chord was parseable
 //---------------------------------------------------------
 
-bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, bool prefer_minor) {
-    String tok1, tok1_l, tok2, tok2_l;
-    String extension_digits = "123456789";
-    String special = "()[],/\\ ";
-    String leading = "([ ";
-    String trailing = ")],/\\ ";
-    String initial;
+bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_only, bool prefer_minor) {
+    loia::String tok1, tok1_l, tok2, tok2_l;
+    loia::StrView extension_digits = "123456789";
+    loia::StrView special = "()[],/\\ ";
+    loia::StrView leading = "([ ";
+    loia::StrView trailing = ")],/\\ ";
+    loia::String initial;
     bool take6 = false, take7 = false, take9 = false, take11 = false, take13 = false;
     size_t last_leading_token = 0;
     size_t len = s.size();
@@ -653,14 +650,14 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     const size_t quality_start = i;
     size_t initial_end = i;
     for (tok1 = "", tok1_l = "", initial = ""; i < len;) {
-        const auto step = s.decode_at(i);
-        const Char ch(step.cp);
+        const auto step = muse::text_ops::decode_at(s, i);
+        const char32_t ch = step.cp;
         // up to first (non-zero) digit, paren, or comma
-        if (extension_digits.contains(ch) || special.contains(ch)) {
+        if (muse::text_ops::contains_char(extension_digits, ch) || muse::text_ops::contains_char(special, ch)) {
             break;
         }
-        tok1.append(ch);
-        tok1_l.append(ch.to_lower());
+        muse::text_ops::append_char(tok1, ch);
+        muse::text_ops::append_char(tok1_l, muse::text_ops::to_lower_char(ch));
         i += step.len;
         if (tok1_l == "m" || muse::contains(major_, tok1_l) || muse::contains(minor_, tok1_l) || muse::contains(diminished_, tok1_l) ||
             muse::contains(augmented_, tok1_l)) {
@@ -670,17 +667,17 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     }
     // special case for "madd", which needs to parse as m,add rather than ma,dd
     if (tok1_l.starts_with("madd")) {
-        initial = String(tok1.first_codepoint());
-        initial_end = quality_start + s.decode_at(quality_start).len;
+        initial = muse::text_ops::from_ucs4(muse::text_ops::first_codepoint(tok1));
+        initial_end = quality_start + muse::text_ops::decode_at(s, quality_start).len;
     }
     // quality and first modifier ran together with no separation - eg, mima7, augadd
     // keep quality portion, reset index to read modifier portion later
     // Prevent greedy capture of first character as chord quality in the following cases
-    static const loia::Array<String, 3> modifiers_starting_with_quality_characters{"tristan", "omit", "type"};
+    static const loia::Array<loia::String, 3> modifiers_starting_with_quality_characters{"tristan", "omit", "type"};
     if (!initial.empty() && initial != tok1 && !muse::contains(modifiers_starting_with_quality_characters, tok1_l)) {
         i = initial_end;
         tok1 = initial;
-        tok1_l = initial.to_lower();
+        tok1_l = muse::text_ops::to_lower(initial);
     }
     // determine quality
     if (tok1 == "M" || muse::contains(major_, tok1_l)) {
@@ -760,12 +757,12 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     }
     // eat trailing parens and commas
     while (i < len) {
-        const auto step = s.decode_at(i);
-        const Char ch(step.cp);
-        if (!trailing.contains(ch)) {
+        const auto step = muse::text_ops::decode_at(s, i);
+        const char32_t ch = step.cp;
+        if (!muse::text_ops::contains_char(trailing, ch)) {
             break;
         }
-        add_token(String(ch), ChordTokenClass::QUALITY);
+        add_token(muse::text_ops::from_ucs4(ch), ChordTokenClass::QUALITY);
         i += step.len;
     }
 
@@ -774,12 +771,12 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     // Get type - either "typen" or "III"
     // Eat up to first number
     for (tok1 = ""; i < len;) {
-        const auto step = s.decode_at(i);
-        const Char ch(step.cp);
-        if (ch.is_digit()) {
+        const auto step = muse::text_ops::decode_at(s, i);
+        const char32_t ch = step.cp;
+        if (muse::text_ops::is_unicode_digit(ch)) {
             break;
         }
-        tok1.append(ch);
+        muse::text_ops::append_char(tok1, ch);
         i += step.len;
     }
 
@@ -787,18 +784,18 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         add_token(tok1, ChordTokenClass::TYPE);
         // Read number
         for (tok1 = ""; i < len;) {
-            const auto step = s.decode_at(i);
-            const Char ch(step.cp);
-            if (!ch.is_digit()) {
+            const auto step = muse::text_ops::decode_at(s, i);
+            const char32_t ch = step.cp;
+            if (!muse::text_ops::is_unicode_digit(ch)) {
                 break;
             }
-            add_token(ch, ChordTokenClass::TYPE);
+            add_token(muse::text_ops::from_ucs4(ch), ChordTokenClass::TYPE);
             i += step.len;
         }
     } else if (tok1.contains('I') || tok1.contains('V') || tok1.contains('X')) {
         // Get roman numerals
-        for (const auto step : tok1.codepoints()) {
-            add_token(Char(step.cp), ChordTokenClass::TYPE);
+        for (const auto step : loia::utf8::codepoints(tok1.view())) {
+            add_token(muse::text_ops::from_ucs4(step.cp), ChordTokenClass::TYPE);
         }
     } else {
         i = prev_idx;
@@ -807,12 +804,12 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     last_leading_token = token_list_.size();
     // get extension - up to first non-digit other than comma or slash
     for (tok1 = ""; i < len;) {
-        const auto step = s.decode_at(i);
-        const Char ch(step.cp);
-        if (!ch.is_digit() && ch != ',' && ch != '/') {
+        const auto step = muse::text_ops::decode_at(s, i);
+        const char32_t ch = step.cp;
+        if (!muse::text_ops::is_unicode_digit(ch) && ch != U',' && ch != U'/') {
             break;
         }
-        tok1.append(ch);
+        muse::text_ops::append_char(tok1, ch);
         i += step.len;
     }
     extension_ = tok1;
@@ -855,16 +852,16 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             seventh_key = 10;
         }
         xml_text_ += extension_;
-        loia::Vec<String> extl;
+        loia::Vec<loia::String> extl;
         if (tok1 == "2") {
-            String d = "add" + tok1;
+            loia::String d = "add" + tok1;
             xml_degrees_.push_back(d);
-            xml_text_.remove(tok1);
+            muse::text_ops::remove_all(xml_text_, tok1);
             chord_ += 2;
         } else if (tok1 == "4") {
-            String d = "add" + tok1;
+            loia::String d = "add" + tok1;
             xml_degrees_.push_back(d);
-            xml_text_.remove(tok1);
+            muse::text_ops::remove_all(xml_text_, tok1);
             chord_ += 5;
         } else if (tok1 == "5") {
             xml_kind_ = "power";
@@ -960,8 +957,8 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             chord_ += 9;
             chord_ += 2;
         }
-        for (const String &e : extl) {
-            String d = "add" + e;
+        for (const loia::String &e : extl) {
+            loia::String d = "add" + e;
             xml_degrees_.push_back(d);
         }
         if (xml_kind_ == "dominant-seventh") {
@@ -970,12 +967,12 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     }
     // eat trailing parens and commas
     while (i < len) {
-        const auto step = s.decode_at(i);
-        const Char ch(step.cp);
-        if (!trailing.contains(ch)) {
+        const auto step = muse::text_ops::decode_at(s, i);
+        const char32_t ch = step.cp;
+        if (!muse::text_ops::contains_char(trailing, ch)) {
             break;
         }
-        add_token(String(ch), ChordTokenClass::EXTENSION);
+        add_token(muse::text_ops::from_ucs4(ch), ChordTokenClass::EXTENSION);
         i += step.len;
     }
 
@@ -986,25 +983,25 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
     while (i < len) {
         // eat leading parens
         while (i < len) {
-            const auto step = s.decode_at(i);
-            const Char ch(step.cp);
-            if (!leading.contains(ch)) {
+            const auto step = muse::text_ops::decode_at(s, i);
+            const char32_t ch = step.cp;
+            if (!muse::text_ops::contains_char(leading, ch)) {
                 break;
             }
-            add_token(String(ch), ChordTokenClass::MODIFIER);
+            add_token(muse::text_ops::from_ucs4(ch), ChordTokenClass::MODIFIER);
             xml_parens_ = "yes";
             i += step.len;
         }
         // get first token - up to first digit, paren, or comma
         size_t mod_initial_end = i;
         for (tok1 = "", tok1_l = "", initial = ""; i < len;) {
-            const auto step = s.decode_at(i);
-            const Char ch(step.cp);
-            if (ch.is_digit() || special.contains(ch)) {
+            const auto step = muse::text_ops::decode_at(s, i);
+            const char32_t ch = step.cp;
+            if (muse::text_ops::is_unicode_digit(ch) || muse::text_ops::contains_char(special, ch)) {
                 break;
             }
-            tok1.append(ch);
-            tok1_l.append(ch.to_lower());
+            muse::text_ops::append_char(tok1, ch);
+            muse::text_ops::append_char(tok1_l, muse::text_ops::to_lower_char(ch));
             i += step.len;
             if (muse::contains(mod_, tok1_l)) {
                 initial = tok1;
@@ -1021,7 +1018,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             // keep first, reset index to read second later
             i = mod_initial_end;
             tok1 = initial;
-            tok1_l = initial.to_lower();
+            tok1_l = muse::text_ops::to_lower(initial);
         }
         // for "add" and "sus", just add the token and then read argument as a separate modifier
         // this allows the argument to itself be a two-part string
@@ -1039,7 +1036,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         }
         // eat spaces
         while (i < len) {
-            const auto step = s.decode_at(i);
+            const auto step = muse::text_ops::decode_at(s, i);
             if (step.cp != U' ') {
                 break;
             }
@@ -1047,20 +1044,20 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         }
         // get second token - a number <= 13
         for (tok2 = ""; i < len;) {
-            const auto step = s.decode_at(i);
-            const Char ch(step.cp);
-            if (!ch.is_digit()) {
+            const auto step = muse::text_ops::decode_at(s, i);
+            const char32_t ch = step.cp;
+            if (!muse::text_ops::is_unicode_digit(ch)) {
                 break;
             }
-            if (tok2.size() == 1 && (tok2.first_codepoint() != '1' || ch > '3')) {
+            if (tok2.size() == 1 && (muse::text_ops::first_codepoint(tok2) != U'1' || ch > U'3')) {
                 break;
             }
-            tok2.append(ch);
+            muse::text_ops::append_char(tok2, ch);
             i += step.len;
         }
         // check suffix - 'st', 'nd', 'rd', 'th'
-        String suffix;
-        const String rest = s.mid(i);
+        loia::String suffix;
+        const loia::StrView rest = muse::text_ops::mid(s, i);
         if (rest.starts_with("st")) {
             suffix = "st";
             i += suffix.size();
@@ -1075,7 +1072,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             i += suffix.size();
         }
 
-        tok2_l = tok2.to_lower();
+        tok2_l = muse::text_ops::to_lower(tok2);
         // re-attach "add"
         if (add_pending) {
             if (muse::contains(raise_, tok1_l)) {
@@ -1138,7 +1135,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             tok2_l = extension_;
             if (!syntax_only) {
                 xml_kind_ = (quality_ == "dominant") ? "major" : quality_;
-                xml_text_.remove(extension_);
+                muse::text_ops::remove_all(xml_text_, extension_);
                 if (extension_ == "5") {
                     chord_ += third_key;
                 } else {
@@ -1159,7 +1156,7 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         } else if (muse::contains(raise_, tok1_l)) {
             tok1_l = "#";
         }
-        String m = tok1_l + tok2_l + suffix;
+        loia::String m = tok1_l + tok2_l + suffix;
         if (!m.empty()) {
             modifier_list_.push_back(m);
         }
@@ -1177,12 +1174,12 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
             if (tok2_l.empty()) {
                 d = 0;
             } else {
-                d = tok2_l.to_int();
+                d = muse::text_ops::to_int(tok2_l);
             }
             if (d > 13) {
                 d = 13;
             }
-            String degree;
+            loia::String degree;
             bool alter = false;
             if (tok1_l == "add") {
                 if (d) {
@@ -1190,8 +1187,8 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
                 } else if (!tok2_l.empty()) {
                     // this was result of addPending
                     // alteration; tok1 = alter, tok2 = value
-                    d = tok2.to_int();
-                    if (muse::contains(raise_, tok1) || tok1 == "M" || muse::contains(major_, tok1.to_lower())) {
+                    d = muse::text_ops::to_int(tok2);
+                    if (muse::contains(raise_, tok1) || tok1 == "M" || muse::contains(major_, muse::text_ops::to_lower(tok1))) {
                         if (d == 7) {
                             chord_ += 11;
                             tok2_l = "#7";
@@ -1386,12 +1383,12 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         }
         // eat trailing parens and commas
         while (i < len) {
-            const auto step = s.decode_at(i);
-            const Char ch(step.cp);
-            if (!trailing.contains(ch)) {
+            const auto step = muse::text_ops::decode_at(s, i);
+            const char32_t ch = step.cp;
+            if (!muse::text_ops::contains_char(trailing, ch)) {
                 break;
             }
-            add_token(String(ch), ChordTokenClass::MODIFIER);
+            add_token(muse::text_ops::from_ucs4(ch), ChordTokenClass::MODIFIER);
             i += step.len;
         }
         add_pending = false;
@@ -1401,18 +1398,19 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         chord_.add(hdl);
         // fix "add" / "alt" conflicts
         // so add9,altb9 -> addb9
-        loia::Vec<String> alt_list;
-        for (const String &deg : xml_degrees_) {
+        loia::Vec<loia::String> alt_list;
+        for (const loia::String &deg : xml_degrees_) {
             if (deg.contains("alt")) {
                 alt_list.push_back(deg);
             }
         }
-        for (const String &d : alt_list) {
-            String unalt(d);
-            unalt.replace("altb", "add").replace("alt#", "add");
+        for (const loia::String &d : alt_list) {
+            loia::String unalt(d);
+            muse::text_ops::replace_in_place(unalt, "altb", "add");
+            muse::text_ops::replace_in_place(unalt, "alt#", "add");
             if (muse::remove(xml_degrees_, unalt)) {
-                String alt(d);
-                alt.replace("alt", "add");
+                loia::String alt(d);
+                muse::text_ops::replace_in_place(alt, "alt", "add");
                 size_t i1 = muse::index_of(xml_degrees_, d);
                 if (i1 != muse::nidx) {
                     xml_degrees_[i1] = alt;
@@ -1423,9 +1421,9 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
 
     // construct handle
     if (!modifier_list_.empty()) {
-        loia::Vec<String> sorted_modifiers = modifier_list_;
+        loia::Vec<loia::String> sorted_modifiers = modifier_list_;
         std::sort(sorted_modifiers.begin(), sorted_modifiers.end());
-        modifiers_ = "<" + muse::join_strings(sorted_modifiers, loia::StrView("><")) + ">";
+        modifiers_ = "<" + muse::text_ops::join(sorted_modifiers, loia::StrView("><")) + ">";
     }
     handle_ = "<" + quality_ + "><" + extension_ + ">" + modifiers_;
 
@@ -1436,12 +1434,12 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
         xml_degrees_.clear();
     }
     if (MScore::debug_mode) {
-        LOGD("parse: source = <%s>, handle = %s", muPrintable(s), muPrintable(handle_));
+        LOGD("parse: source = <%s>, handle = %s", s.c_str(), handle_.c_str());
         if (!syntax_only) {
-            LOGD("parse: HChord = <%s> (%d)", muPrintable(chord_.voicing()), chord_.get_keys());
-            LOGD("parse: xmlKind = <%s>, text = <%s>", muPrintable(xml_kind_), muPrintable(xml_text_));
-            LOGD("parse: xmlSymbols = %s, xmlParens = %s", muPrintable(xml_symbols_), muPrintable(xml_parens_));
-            LOGD("parse: xmlDegrees = <%s>", muPrintable(muse::join_strings(xml_degrees_, loia::StrView(","))));
+            LOGD("parse: HChord = <%s> (%d)", chord_.voicing().c_str(), chord_.get_keys());
+            LOGD("parse: xmlKind = <%s>, text = <%s>", xml_kind_.c_str(), xml_text_.c_str());
+            LOGD("parse: xmlSymbols = %s, xmlParens = %s", xml_symbols_.c_str(), xml_parens_.c_str());
+            LOGD("parse: xmlDegrees = <%s>", muse::text_ops::join(xml_degrees_, loia::StrView(",")).c_str());
         }
     }
     return parseable_;
@@ -1451,10 +1449,10 @@ bool ParsedChord::parse(const String &s, const ChordList *cl, bool syntax_only, 
 //   fromXml
 //---------------------------------------------------------
 
-String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text, const String &use_symbols, const String &use_parens,
-                             const loia::Vec<HDegree> &dl, const ChordList *cl) {
-    String kind = raw_kind;
-    String kind_text = raw_kind_text;
+loia::String ParsedChord::from_xml(const loia::String &raw_kind, const loia::String &raw_kind_text, const loia::String &use_symbols,
+                                   const loia::String &use_parens, const loia::Vec<HDegree> &dl, const ChordList *cl) {
+    loia::String kind = raw_kind;
+    loia::String kind_text = raw_kind_text;
     bool syms = (use_symbols == "yes");
     bool parens = (use_parens == "yes");
     bool implied = false;
@@ -1531,7 +1529,7 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
 
     // get modifier info from degree list
     for (const HDegree &d : dl) {
-        String mod;
+        loia::String mod;
         int v = d.value();
         switch (d.type()) {
             case HDegreeType::ADD:
@@ -1546,7 +1544,7 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
             case HDegreeType::UNDEF:
             default: break;
         }
-        mod += String::number(v);
+        mod += muse::text_ops::number(v);
         if (mod == "add7" && kind.contains("suspended")) {
             quality_ = "dominant";
             implied = true;
@@ -1581,15 +1579,15 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
         }
     }
     // convert no3,add[42] into sus[42]
-    size_t no3 = muse::index_of(modifier_list_, String("no3"));
+    size_t no3 = muse::index_of(modifier_list_, loia::String("no3"));
     if (no3 != muse::nidx) {
-        size_t addn = muse::index_of(modifier_list_, String("add4"));
+        size_t addn = muse::index_of(modifier_list_, loia::String("add4"));
         if (addn == muse::nidx) {
-            addn = muse::index_of(modifier_list_, String("add2"));
+            addn = muse::index_of(modifier_list_, loia::String("add2"));
         }
         if (addn != muse::nidx) {
-            String &s = modifier_list_[addn];
-            s.replace("add", "sus");
+            loia::String &s = modifier_list_[addn];
+            muse::text_ops::replace_in_place(s, "add", "sus");
             modifier_list_.erase(modifier_list_.begin() + no3);
         }
     }
@@ -1599,7 +1597,7 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
     }
     // force parens where necessary)
     if (!parens && extension == 0 && !modifier_list_.empty()) {
-        String first_mod = modifier_list_.front();
+        loia::String first_mod = modifier_list_.front();
         if (!first_mod.empty() && (first_mod.starts_with('#') || first_mod.starts_with('b'))) {
             parens = true;
         }
@@ -1607,7 +1605,7 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
 
     // record extension
     if (extension) {
-        extension_ = String::number(extension);
+        extension_ = muse::text_ops::number(extension);
     }
 
     // validate kindText
@@ -1651,8 +1649,8 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
     if (parens) {
         name_ += "(";
     }
-    for (String mod : modifier_list_) {
-        mod.replace("major", "maj");
+    for (loia::String mod : modifier_list_) {
+        muse::text_ops::replace_in_place(mod, "major", "maj");
         if (!kind_text.empty() && kind.contains("suspended") && mod.starts_with("sus")) {
             continue;
         } else if (!kind_text.empty() && kind == "major-minor" && mod.starts_with("maj")) {
@@ -1686,9 +1684,9 @@ String ParsedChord::from_xml(const String &raw_kind, const String &raw_kind_text
 //   position
 //---------------------------------------------------------
 
-double ChordList::position(const loia::Vec<String> &names, bool stack_modifiers, bool super_script, ChordTokenClass ctc,
+double ChordList::position(const loia::Vec<loia::String> &names, bool stack_modifiers, bool super_script, ChordTokenClass ctc,
                            size_t modifier_idx, size_t nmodifiers) const {
-    String name = names.empty() ? "" : names.front();
+    loia::String name = names.empty() ? "" : names.front();
     switch (ctc) {
         case ChordTokenClass::EXTENSION: return eadjust_;
         case ChordTokenClass::MODIFIER: {
@@ -1706,7 +1704,7 @@ double ChordList::position(const loia::Vec<String> &names, bool stack_modifiers,
                 y_adj += base - modifier_idx * modifier_height * (1 + line_spacing);
             }
 
-            if (!name.is_empty()) {
+            if (!name.empty()) {
                 y_adj += madjust_;
             }
             return y_adj;
@@ -1739,7 +1737,7 @@ const loia::Vec<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl, 
     // Special stack layout if there is a single 'add' or 'sus' with multiple degrees
     // Standard stack layout if there is only one
     bool stack_sus_or_add = false;
-    for (const String &mod : modifier_list_) {
+    for (const loia::String &mod : modifier_list_) {
         if (!(stack_modifiers_enabled || super_script_enabled) || !(mod.contains("sus") || mod.contains("add"))) {
             continue;
         }
@@ -1756,7 +1754,7 @@ const loia::Vec<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl, 
     bool closing_paren_pending = false;
     for (auto tok_it = token_list_.begin(); tok_it != token_list_.end(); tok_it++) {
         const ChordToken &tok = *tok_it;
-        const String n = tok.names.front();
+        const loia::String n = tok.names.front();
         if ((n == "/" || n == "," || n == "\\" || n == " ") &&
             (stack_sus_or_add || (stack_modifiers_enabled && tok.token_class == ChordTokenClass::MODIFIER))) {
             continue;
@@ -1765,17 +1763,17 @@ const loia::Vec<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl, 
         const bool tok_is_sus_or_add = n == "sus" || n == "add";
         const bool stack_modifier = stack_modifiers_enabled && !(stack_sus_or_add && tok_is_sus_or_add);
         const bool super_script_modifier = super_script_enabled && !(stack_sus_or_add && tok_is_sus_or_add);
-        String cur_mod = (modifier_list_.size() > 1 && mod_idx < modifier_list_.size()) ? modifier_list_[mod_idx] : "";
+        loia::String cur_mod = (modifier_list_.size() > 1 && mod_idx < modifier_list_.size()) ? modifier_list_[mod_idx] : "";
         if (stack_sus_or_add && stack_modifier && mod_idx == 0) {
-            String degrees;
+            loia::String degrees;
             degrees.reserve(cur_mod.size());
             for (size_t i = 0; i < cur_mod.size();) {
-                const String tail = cur_mod.mid(i);
+                const loia::StrView tail = muse::text_ops::mid(cur_mod, i);
                 if (tail.starts_with("sus") || tail.starts_with("add")) {
                     i += 3;
                 } else {
-                    const auto step = cur_mod.decode_at(i);
-                    degrees.append(Char(step.cp));
+                    const auto step = muse::text_ops::decode_at(cur_mod, i);
+                    muse::text_ops::append_char(degrees, step.cp);
                     i += step.len;
                 }
             }
@@ -1789,7 +1787,7 @@ const loia::Vec<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl, 
         // potential definitions for token
         if (cl) {
             for (const ChordToken &ct : cl->chord_token_list) {
-                for (const String &ctn : ct.names) {
+                for (const loia::String &ctn : ct.names) {
                     if (ctn == n) {
                         defined_tokens.push_back(ct);
                     }
@@ -1855,14 +1853,14 @@ const loia::Vec<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl, 
                     }
                 }
 
-                auto starts_with_acc = [](const String &s) -> bool { return s.starts_with("b") || s.starts_with("#"); };
-                auto starts_with_sus_or_add = [](const String &s) -> bool { return s.starts_with("sus") || s.starts_with("add"); };
+                auto starts_with_acc = [](loia::StrView s) -> bool { return s.starts_with("b") || s.starts_with("#"); };
+                auto starts_with_sus_or_add = [](loia::StrView s) -> bool { return s.starts_with("sus") || s.starts_with("add"); };
                 // Align vertically stacked modifier's x position by pushing it at the start of every modifier and popping at the end
                 // Make sure degrees are aligned when there are accidentals
                 // -- nextMod now searches to the end of modifierList to support stacks of 3+ modifiers
                 auto it = std::find_if(modifier_list_.begin() + (mod_idx + 1), modifier_list_.end(),
-                                       [&starts_with_acc](const String &s) { return starts_with_acc(s); });
-                const String &next_mod = (it != modifier_list_.end()) ? *it : "";
+                                       [&starts_with_acc](const loia::String &s) { return starts_with_acc(s); });
+                const loia::StrView next_mod = (it != modifier_list_.end()) ? it->view() : loia::StrView{};
                 bool next_mod_starts_with_acc = (it != modifier_list_.end());
                 bool cur_mod_starts_with_acc = starts_with_acc(cur_mod);
                 bool n_is_acc = starts_with_acc(n);
@@ -1886,7 +1884,7 @@ const loia::Vec<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl, 
                 } else if (!cur_mod_starts_with_acc && next_mod_starts_with_acc &&
                            !n_is_paren) { // current line has no accidental, next line has accidental -> push before degree
                     render_list_.emplace_back(new RenderActionPush()); // and move by next line's accidental's width to align
-                    String next_acc = without_digits(next_mod);
+                    loia::String next_acc = without_digits(next_mod);
                     // Apply scaling and use renderList to match the behavior of standard accidental rendering
                     render_list_.emplace_back(new RenderActionScale(cl->stacked_modifier_mag()));
                     const ChordToken acc_tok = cl->token(next_acc, ChordTokenClass::MODIFIER);
@@ -1952,7 +1950,7 @@ const loia::Vec<RenderActionPtr> &ParsedChord::render_list(const ChordList *cl, 
 //   addToken
 //---------------------------------------------------------
 
-void ParsedChord::add_token(String s, ChordTokenClass tc) {
+void ParsedChord::add_token(loia::String s, ChordTokenClass tc) {
     if (s.empty()) {
         return;
     }
@@ -1985,7 +1983,7 @@ ChordDescription::ChordDescription(int i) {
 //    a private id is always assigned
 //---------------------------------------------------------
 
-ChordDescription::ChordDescription(const String &name) {
+ChordDescription::ChordDescription(const loia::String &name) {
     id = --ChordList::private_id;
     generated = true;
     names.push_back(name);
@@ -2003,7 +2001,7 @@ void ChordDescription::complete(ParsedChord *pc, const ChordList *cl) {
     if (!pc) {
         // generate parsed chord for its rendering & semantic (xml) info
         pc = &temp_pc;
-        String n;
+        loia::String n;
         if (!names.empty()) {
             n = names.front();
         }
@@ -2036,11 +2034,11 @@ void ChordDescription::complete(ParsedChord *pc, const ChordList *cl) {
 
 void ChordDescription::read(XmlReader &e, int msc_version) {
     int ni = 0;
-    id = e.attribute("id").to_int();
+    id = muse::text_ops::to_int(e.attribute("id"));
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "name") {
-            String n = e.read_text();
+            loia::String n = e.read_text();
             // stack names for this file on top of the list
             names.insert(names.begin() + ni++, n);
         } else if (tag == "xml") {
@@ -2071,12 +2069,12 @@ void ChordDescription::write(XmlWriter &xml) const {
     } else {
         xml.start_element("chord");
     }
-    for (const String &s : names) {
+    for (const loia::String &s : names) {
         xml.tag("name", s);
     }
     xml.tag("xml", xml_kind);
     xml.tag("voicing", chord.voicing());
-    for (const String &s : xml_degrees) {
+    for (const loia::String &s : xml_degrees) {
         xml.tag("degree", s);
     }
     write_render_list(xml, render_list, "render");
@@ -2094,7 +2092,7 @@ int ChordList::private_id = -1000;
 //---------------------------------------------------------
 
 void ChordList::configure_auto_adjust(double emag, double eadjust, double mmag, double madjust, double stackedmmag, bool stack_modifiers,
-                                      bool exclude_mods_h_align, String symbol_font, const ChordStylePreset &preset) {
+                                      bool exclude_mods_h_align, loia::String symbol_font, const ChordStylePreset &preset) {
     stack_modifiers_ = stack_modifiers;
     exclude_mods_h_align_ = exclude_mods_h_align;
     emag_ = emag;
@@ -2132,26 +2130,26 @@ void ChordList::read(XmlReader &e, int msc_version) {
                     cs.font_idx = font_idx;
                     cs.name = e.attribute("name");
                     cs.value = e.attribute("value");
-                    String code = e.attribute("code");
-                    String sym_class = e.attribute("class");
+                    loia::String code = e.attribute("code");
+                    loia::String sym_class = e.attribute("class");
                     if (!code.empty()) {
                         bool ok = true;
-                        char32_t val = code.to_u_int(&ok, 0);
+                        char32_t val = muse::text_ops::to_u_int(code, &ok, 0);
                         if (!ok && msc_version >= 400 && msc_version < 440) {
-                            val = code.to_u_int(&ok, 16);
+                            val = muse::text_ops::to_u_int(code, &ok, 16);
                         }
                         if (!ok) {
-                            cs.code = Char();
+                            cs.code = 0;
                             cs.value = code;
                         } else if (val >= 0x10000) {
-                            cs.code = Char();
-                            cs.value = String::from_ucs4(val);
+                            cs.code = 0;
+                            cs.value = muse::text_ops::from_ucs4(val);
                         } else {
                             cs.code = val;
-                            cs.value = String(cs.code);
+                            cs.value = muse::text_ops::from_ucs4(cs.code);
                         }
                     } else {
-                        cs.code = Char();
+                        cs.code = 0;
                     }
                     if (cs.value.empty()) {
                         cs.value = cs.name;
@@ -2175,13 +2173,13 @@ void ChordList::read(XmlReader &e, int msc_version) {
             fonts.push_back(f);
             ++font_idx;
         } else if (tag == "autoAdjust") {
-            String nmag = e.attribute("mag");
+            loia::String nmag = e.attribute("mag");
             if (!nmag.empty()) {
-                nmag_ = nmag.to_double();
+                nmag_ = muse::text_ops::to_double(nmag);
             }
-            String nadjust = e.attribute("adjust");
+            loia::String nadjust = e.attribute("adjust");
             if (!nadjust.empty()) {
-                nadjust_ = nadjust.to_double();
+                nadjust_ = muse::text_ops::to_double(nadjust);
             }
             auto_adjust_ = e.read_bool();
         } else if (tag == "token") {
@@ -2249,10 +2247,10 @@ void ChordList::write(XmlWriter &xml) const {
         for (const auto *entry : symbols_by_font[font_idx]) {
             if (budget && !budget->poll()) throw WriteBudgetStop{};
             const auto &s = *entry;
-            if (s.code.is_null()) {
+            if (s.code == 0) {
                 xml.tag("sym", {{"name", s.name}, {"value", s.value}});
             } else {
-                xml.tag("sym", {{"name", s.name}, {"code", "0x" + String::number(static_cast<int>(s.code.unicode()), 16)}});
+                xml.tag("sym", {{"name", s.name}, {"code", "0x" + muse::text_ops::number(static_cast<int>(s.code), 16)}});
             }
         }
         xml.end_element();
@@ -2288,18 +2286,17 @@ void ChordList::write(XmlWriter &xml) const {
 //    read Chord List, return false on error
 //---------------------------------------------------------
 
-bool ChordList::read(const String &name) {
-    if (name.is_empty()) {
+bool ChordList::read(const loia::String &name) {
+    if (name.empty()) {
         return false;
     }
 
-    const loia::String name_utf8 = name.to_loia_string();
     loia::String path;
-    if (loia::path::is_absolute(name_utf8) || name_utf8.view().starts_with(":/")) {
-        path = name_utf8;
+    if (loia::path::is_absolute(name) || name.view().starts_with(":/")) {
+        path = name;
     } else {
         path = ":/engraving/styles/";
-        path.append(name_utf8);
+        path.append(name);
     }
 
     // default to chords_std.xml
@@ -2322,9 +2319,9 @@ bool ChordList::read(IODevice *device) {
 
     while (e.read_next_start_element()) {
         if (e.name() == "museScore") {
-            const String version = e.attribute("version");
-            const loia::Vec<String> sl = version.split('.');
-            const int msc_version = sl.size() == 2 ? sl[0].to_int() * 100 + sl[1].to_int() : 0;
+            const loia::String version = e.attribute("version");
+            const loia::Vec<loia::StrView> sl = muse::text_ops::split(version, '.');
+            const int msc_version = sl.size() == 2 ? muse::text_ops::to_int(sl[0]) * 100 + muse::text_ops::to_int(sl[1]) : 0;
             read(e, msc_version);
             return true;
         }
@@ -2336,8 +2333,8 @@ bool ChordList::read(IODevice *device) {
 //   writeChordList
 //---------------------------------------------------------
 
-bool ChordList::write(const String &name) const {
-    loia::String path = name.to_loia_string();
+bool ChordList::write(const loia::String &name) const {
+    loia::String path = name;
     if (loia::path::extension(path).empty()) {
         path.append(".xml");
     }
@@ -2439,7 +2436,7 @@ bool same_written_font(const ChordFont &left, const ChordFont &right) {
 
 // Callers compare symbols of one name. A coded symbol is written without its value.
 bool same_written_symbol(const ChordSymbol &left, const ChordSymbol &right) {
-    if (left.code.is_null() || right.code.is_null()) return left.code.is_null() && right.code.is_null() && left.value == right.value;
+    if (left.code == 0 || right.code == 0) return left.code == 0 && right.code == 0 && left.value == right.value;
     return left.code == right.code;
 }
 
@@ -2494,14 +2491,14 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
     // Style tag or at excerpt construction.
     const bool embedded = embedded_excerpt && !embedded_excerpt->is_master();
     const MStyle &style = embedded ? embedded_excerpt->master_score()->style() : DefaultStyle::default_style();
-    const String file = style.style_st(Sid::CHORD_DESCRIPTION_FILE);
+    const loia::String file = style.style_st(Sid::CHORD_DESCRIPTION_FILE);
     if (file != "chords_std.xml" && file != "chords_legacy.xml" && file != "chords_jazz.xml") return false;
-    const String symbol_font = style.style_st(Sid::MUSICAL_TEXT_FONT);
+    const loia::String symbol_font = style.style_st(Sid::MUSICAL_TEXT_FONT);
     ChordList preset;
     preset.check_chord_list(style);
 
     // A symbol whose font index is out of range is never written, on either side.
-    const auto preset_symbol = [&preset](const String &name) -> const ChordSymbol * {
+    const auto preset_symbol = [&preset](const loia::String &name) -> const ChordSymbol * {
         const auto found = preset.symbols_.find(name);
         if (found == preset.symbols_.end() || static_cast<std::size_t>(found->second.font_idx) >= preset.fonts.size()) return nullptr;
         return &found->second;
@@ -2553,7 +2550,7 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
     std::size_t added_tokens = 0;
     for (const ChordToken *token : plan.tokens) {
         bool inherited = false;
-        for (const String &name : token->names) {
+        for (const loia::String &name : token->names) {
             bool shadowed = false;
             for (std::size_t stock_idx = 0; stock_idx < preset.chord_token_list.size(); ++stock_idx) {
                 poll_write_budget();
@@ -2617,16 +2614,16 @@ bool ChordList::write_470(XmlWriter &xml, bool inline_preset_diff, const Score *
         if (!entry.written) continue;
         const ChordFont &font = fonts[font_idx];
         // The archive loader reads its sidecar before configuring the ScoreText alias, so only inline fonts use it.
-        XmlWriter::Attributes attrs{{"id", font_idx}, {"family", entry.score_text ? String("ScoreText") : font.family}};
+        XmlWriter::Attributes attrs{{"id", font_idx}, {"family", entry.score_text ? loia::String("ScoreText") : font.family}};
         if (!font.font_class.empty()) attrs.push_back({"class", font.font_class});
         xml.start_element("font", attrs);
         xml.tag("mag", font.mag);
         for (const ChordSymbol *symbol : entry.symbols) {
             poll_write_budget();
-            if (symbol->code.is_null()) {
+            if (symbol->code == 0) {
                 xml.tag("sym", {{"name", symbol->name}, {"value", symbol->value}});
             } else {
-                xml.tag("sym", {{"name", symbol->name}, {"code", "0x" + String::number(static_cast<int>(symbol->code.unicode()), 16)}});
+                xml.tag("sym", {{"name", symbol->name}, {"code", "0x" + muse::text_ops::number(static_cast<int>(symbol->code), 16)}});
             }
         }
         xml.end_element();
@@ -2696,9 +2693,9 @@ const ChordDescription *ChordList::description(int id) const {
     return it->second.get();
 }
 
-ChordSymbol ChordList::symbol(const String &s) const { return muse::value(symbols_, s); }
+ChordSymbol ChordList::symbol(const loia::String &s) const { return muse::value(symbols_, s); }
 
-ChordToken ChordList::token(const String &s, ChordTokenClass type) const {
+ChordToken ChordList::token(const loia::String &s, ChordTokenClass type) const {
     for (const ChordToken &tok : chord_token_list) {
         if (tok.token_class != type || !muse::contains(tok.names, s)) {
             continue;
@@ -2720,7 +2717,7 @@ void ChordList::check_chord_list(const MStyle &style) {
         double stackedmmag = style.style_d(Sid::CHORD_STACKED_MODIFIER_MAG);
         bool stack_modifiers = style.style_b(Sid::VERTICALLY_STACK_MODIFIERS);
         bool exclude_mods_h_align = style.style_b(Sid::CHORD_ALIGNMENT_EXCLUDE_MODIFIERS);
-        String symbol_font = style.style_st(Sid::MUSICAL_TEXT_FONT);
+        loia::String symbol_font = style.style_st(Sid::MUSICAL_TEXT_FONT);
         ChordStylePreset preset = style.style_v(Sid::CHORD_STYLE).value<ChordStylePreset>();
         configure_auto_adjust(emag, eadjust, mmag, madjust, stackedmmag, stack_modifiers, exclude_mods_h_align, symbol_font, preset);
 
@@ -2728,7 +2725,7 @@ void ChordList::check_chord_list(const MStyle &style) {
             read("chords.xml");
         }
 
-        read(style.value(Sid::CHORD_DESCRIPTION_FILE).value<String>());
+        read(style.value(Sid::CHORD_DESCRIPTION_FILE).value<loia::String>());
     }
 }
 
@@ -2737,43 +2734,43 @@ void ChordList::check_chord_list(const MStyle &style) {
 //    only for debugging
 //---------------------------------------------------------
 
-void RenderAction::print(RenderActionType type, const String &info) const {
+void RenderAction::print(RenderActionType type, const loia::String &info) const {
     static const char *names[] = {"SET", "MOVE", "MOVEXHEIGHT", "PUSH", "POP", "NOTE", "ACCIDENTAL", "STOPHALIGN", "SCALE", "PAREN"};
-    LOGD("%10s %s", names[int(type)], muPrintable(info));
+    LOGD("%10s %s", names[int(type)], info.c_str());
 }
 
 void RenderActionMove::print() const {
-    String info = String("%1 %2").arg(vec_.x(), vec_.y());
+    loia::String info = muse::text_ops::arg("%1 %2", vec_.x(), vec_.y());
     RenderAction::print(action_type(), info);
 }
 
 void RenderActionSet::print() const {
-    String info = String("<%1>").arg(text_);
+    loia::String info = muse::text_ops::arg("<%1>", text_);
     RenderAction::print(action_type(), info);
 }
 
 void RenderActionPop::print() const {
-    String info = String("pop x: %1 pop y: %2").arg(popx_, popy_);
+    loia::String info = muse::text_ops::arg("pop x: %1 pop y: %2", popx_, popy_);
     RenderAction::print(action_type(), info);
 }
 
 void RenderActionScale::print() const {
-    String info = String("%1").arg(scale_);
+    loia::String info = muse::text_ops::arg("%1", scale_);
     RenderAction::print(action_type(), info);
 }
 
 void RenderActionMoveScaled::print() const {
-    String info = String("SCALED %1 %2").arg(x(), y());
+    loia::String info = muse::text_ops::arg("SCALED %1 %2", x(), y());
     RenderAction::print(action_type(), info);
 }
 
 void RenderActionMoveXHeight::print() const {
-    String info = String("up: %1").arg(up_);
+    loia::String info = muse::text_ops::arg("up: %1", up_);
     RenderAction::print(action_type(), info);
 }
 
 void RenderActionParen::print() const {
-    String info = String("direction: %1").arg(direction() == DirectionH::LEFT ? "left" : "right");
+    loia::String info = muse::text_ops::arg("direction: %1", direction() == DirectionH::LEFT ? "left" : "right");
     RenderAction::print(action_type(), info);
 }
 } // namespace mu::engraving

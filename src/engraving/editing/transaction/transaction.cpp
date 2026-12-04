@@ -97,7 +97,7 @@ void apply_part_membership(Part &part, size_t index, bool adding) {
         part.score()->remove_part(&part);
 }
 
-void apply_part_label(Part &part, Fraction tick, const String &value, bool long_name) {
+void apply_part_label(Part &part, Fraction tick, const loia::String &value, bool long_name) {
     if (long_name)
         part.set_long_name(value, tick);
     else
@@ -228,7 +228,7 @@ void Transaction::change_part_membership(Part *part, size_t index, bool adding) 
     apply_part_membership(*part, index, adding);
 }
 
-void Transaction::change_part_label(Fraction tick, Part *part, const String &value, bool long_name) {
+void Transaction::change_part_label(Fraction tick, Part *part, const loia::String &value, bool long_name) {
     note_change(part);
 
     apply_part_label(*part, tick, value, long_name);

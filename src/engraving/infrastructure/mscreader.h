@@ -22,6 +22,8 @@
 #pragma once
 #include <memory>
 
+#include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
@@ -30,7 +32,6 @@
 #include "engraving/engravingerrors.h"
 #include "io/iodevice.h"
 #include "mscio.h"
-#include "types/string.h"
 
 namespace muse {
 struct ZipReader;
@@ -42,7 +43,7 @@ struct MscReader {
     struct Params {
         muse::io::IODevice *device = nullptr;
         loia::String file_path;
-        muse::String main_file_name;
+        loia::String main_file_name;
         MscIoMode mode = MscIoMode::ZIP;
         const MscMemoryArchive *memory = nullptr;
     };
@@ -63,14 +64,14 @@ struct MscReader {
     loia::Vec<loia::u8> read_style_file() const;
     loia::Vec<loia::u8> read_score_file() const;
 
-    loia::Vec<muse::String> excerpt_file_names() const;
-    loia::Vec<loia::u8> read_excerpt_style_file(const muse::String &excerpt_file_name) const;
-    loia::Vec<loia::u8> read_excerpt_file(const muse::String &excerpt_file_name) const;
+    loia::Vec<loia::String> excerpt_file_names() const;
+    loia::Vec<loia::u8> read_excerpt_style_file(const loia::String &excerpt_file_name) const;
+    loia::Vec<loia::u8> read_excerpt_file(const loia::String &excerpt_file_name) const;
 
     loia::Vec<loia::u8> read_chord_list_file() const;
 
-    loia::Vec<muse::String> image_file_names() const;
-    loia::Vec<loia::u8> read_image_file(const muse::String &file_name) const;
+    loia::Vec<loia::String> image_file_names() const;
+    loia::Vec<loia::u8> read_image_file(const loia::String &file_name) const;
 
     loia::Vec<loia::u8> read_automation_json_file() const;
 
@@ -83,9 +84,9 @@ private:
         bool is_opened() const;
         bool is_container() const;
         bool has_error() const;
-        loia::Vec<muse::String> file_list() const;
-        bool file_exists(const muse::String &file_name) const;
-        loia::Vec<loia::u8> file_data(const muse::String &file_name) const;
+        loia::Vec<loia::String> file_list() const;
+        bool file_exists(const loia::String &file_name) const;
+        loia::Vec<loia::u8> file_data(const loia::String &file_name) const;
     private:
         muse::io::IODevice *device_ = nullptr;
         std::unique_ptr<muse::io::IODevice> owned_device_;
@@ -97,9 +98,9 @@ private:
         void close();
         bool is_opened() const;
         bool is_container() const;
-        loia::Vec<muse::String> file_list() const;
-        bool file_exists(const muse::String &file_name) const;
-        loia::Vec<loia::u8> file_data(const muse::String &file_name) const;
+        loia::Vec<loia::String> file_list() const;
+        bool file_exists(const loia::String &file_name) const;
+        loia::Vec<loia::u8> file_data(const loia::String &file_name) const;
     private:
         loia::String root_path_;
     };
@@ -109,9 +110,9 @@ private:
         void close();
         bool is_opened() const;
         bool is_container() const;
-        loia::Vec<muse::String> file_list() const;
-        bool file_exists(const muse::String &file_name) const;
-        loia::Vec<loia::u8> file_data(const muse::String &file_name) const;
+        loia::Vec<loia::String> file_list() const;
+        bool file_exists(const loia::String &file_name) const;
+        loia::Vec<loia::u8> file_data(const loia::String &file_name) const;
     private:
         muse::io::IODevice *device_ = nullptr;
         std::unique_ptr<muse::io::IODevice> owned_device_;
@@ -124,9 +125,9 @@ private:
         void close();
         bool is_opened() const;
         bool is_container() const;
-        loia::Vec<muse::String> file_list() const;
-        bool file_exists(const muse::String &file_name) const;
-        loia::Vec<loia::u8> file_data(const muse::String &file_name) const;
+        loia::Vec<loia::String> file_list() const;
+        bool file_exists(const loia::String &file_name) const;
+        loia::Vec<loia::u8> file_data(const loia::String &file_name) const;
     private:
         const MscMemoryArchive *archive_ = nullptr;
         bool opened_ = false;
@@ -152,15 +153,15 @@ private:
             return loia::visit([&](auto &backend) -> bool { return backend.is_container(); }, implementation);
         }
 
-        loia::Vec<muse::String> file_list() const {
-            return loia::visit([&](auto &backend) -> loia::Vec<muse::String> { return backend.file_list(); }, implementation);
+        loia::Vec<loia::String> file_list() const {
+            return loia::visit([&](auto &backend) -> loia::Vec<loia::String> { return backend.file_list(); }, implementation);
         }
 
-        bool file_exists(const muse::String &file_name) const {
+        bool file_exists(const loia::String &file_name) const {
             return loia::visit([&](auto &backend) -> bool { return backend.file_exists(file_name); }, implementation);
         }
 
-        loia::Vec<loia::u8> file_data(const muse::String &file_name) const {
+        loia::Vec<loia::u8> file_data(const loia::String &file_name) const {
             return loia::visit([&](auto &backend) -> loia::Vec<loia::u8> { return backend.file_data(file_name); }, implementation);
         }
 
@@ -168,10 +169,10 @@ private:
     };
 
     Reader *reader() const;
-    bool file_exists(const muse::String &file_name) const;
-    loia::Vec<loia::u8> file_data(const muse::String &file_name) const;
+    bool file_exists(const loia::String &file_name) const;
+    loia::Vec<loia::u8> file_data(const loia::String &file_name) const;
 
-    muse::String main_file_name() const;
+    loia::String main_file_name() const;
 
     Params params_;
     mutable Reader *reader_ = nullptr;

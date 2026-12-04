@@ -1,6 +1,8 @@
 #include <loia/hash_map.h>
+#include <loia/string.h>
 
 #include "engraving/dom/dummyparent.h"
+#include "global/types/text_ops.h"
 #include "handles_test_fixture.h"
 
 using namespace handles_test;
@@ -16,7 +18,7 @@ TEST(HarmonyNames, ColdS13NamesEqualRenderedText) {
             auto &master = master_of(**document);
             master.style().set(Sid::CAPO_POSITION, 2);
             master.style().set(Sid::DISPLAY_CAPO_CHORDS, static_cast<int>(capo));
-            loia::HashMap<Harmony *, String> cold;
+            loia::HashMap<Harmony *, loia::String> cold;
             for (auto *object : engrave::document_objects(master)) {
                 if (object->is_harmony()) cold.emplace(to_harmony(object), to_harmony(object)->display_name());
             }
@@ -25,11 +27,11 @@ TEST(HarmonyNames, ColdS13NamesEqualRenderedText) {
             ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
             for (const auto &[harmony, expected] : cold) {
                 // This is the pre-S13 display_text calculation over actual rendered items.
-                String rendered;
+                loia::String rendered;
                 for (const auto *item : harmony->ldata()->render_item_list()) {
                     if (const auto *text = dynamic_cast<const TextSegment *>(item)) {
-                        String value = text->text();
-                        value.replace("\uE87C", "/");
+                        loia::String value = text->text();
+                        muse::text_ops::replace_in_place(value, "\uE87C", "/");
                         rendered += value;
                     } else if (const auto *paren = dynamic_cast<const ChordSymbolParen *>(item)) {
                         rendered += paren->paren_item->direction() == DirectionH::LEFT ? "(" : ")";

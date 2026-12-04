@@ -77,7 +77,7 @@ PropertyValue Text::get_property(Pid id) const {
     }
 }
 
-String Text::read_xml_text(XmlReader &xml, Score *score) {
+loia::String Text::read_xml_text(XmlReader &xml, Score *score) {
     Text t(score->dummy());
     rw::Reader(Constants::msc_version).read_item(&t, xml);
     return t.xml_text();

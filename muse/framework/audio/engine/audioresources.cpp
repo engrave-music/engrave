@@ -7,6 +7,7 @@
 #include <loia/sync.h>
 #include <loia/utility.h>
 
+#include "global/types/text_ops.h"
 #include "internal/codecs/vorbisdecoder.h"
 #include "internal/offlinecancellation.h"
 #include "internal/synthesizers/fluidsynth/sfcachedloader.h"
@@ -87,7 +88,7 @@ void muse::audio::engine::refresh_audio_resources(AudioResources &owner) {
             choose_automatic_meta.type = ::muse::audio::fluid_soundfont_type_name;
             choose_automatic_meta.vendor = ::fluid_vendor_name;
             choose_automatic_meta.attributes = {{::muse::audio::playback_setup_data_attribute, muse::mpe::generic_setup_data_string},
-                                                {::muse::audio::synth::soundfont_name_attribute, String(sound_font.name.view())}};
+                                                {::muse::audio::synth::soundfont_name_attribute, sound_font.name}};
 
             owner.resources.emplace(id,
                                     AudioResources::SoundFontResource{sound_font.path, loia::nullopt, loia::move(choose_automatic_meta)});
@@ -102,10 +103,10 @@ void muse::audio::engine::refresh_audio_resources(AudioResources &owner) {
             meta.vendor = ::fluid_vendor_name;
             meta.attributes = {
                 {::muse::audio::playback_setup_data_attribute, muse::mpe::generic_setup_data_string},
-                {::muse::audio::synth::soundfont_name_attribute, String(sound_font.name.view())},
-                {::muse::audio::synth::preset_name_attribute, String(preset.name.view())},
-                {::muse::audio::synth::preset_bank_attribute, String::number(preset.program.bank)},
-                {::muse::audio::synth::preset_program_attribute, String::number(preset.program.program)},
+                {::muse::audio::synth::soundfont_name_attribute, sound_font.name},
+                {::muse::audio::synth::preset_name_attribute, preset.name},
+                {::muse::audio::synth::preset_bank_attribute, text_ops::number(preset.program.bank)},
+                {::muse::audio::synth::preset_program_attribute, text_ops::number(preset.program.program)},
             };
 
             owner.resources.emplace(id, AudioResources::SoundFontResource{sound_font.path, preset.program, loia::move(meta)});

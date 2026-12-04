@@ -27,6 +27,7 @@
 #include "engraving/dom/interval.h"
 #include "engraving/types/fraction.h"
 #include "engraving/types/typesconv.h"
+#include "global/types/text_ops.h"
 #include "importmusicxmllogger.h"
 #include "importmusicxmlpass1.h"
 #include "log.h"
@@ -42,7 +43,7 @@ namespace mu::iex::musicxml {
  Convert MusicXML note type to fraction.
  */
 
-static Fraction note_type_to_fraction(const String &type) {
+static Fraction note_type_to_fraction(const loia::String &type) {
     if (type == "1024th") {
         return Fraction(1, 1024);
     } else if (type == "512th") {
@@ -84,7 +85,7 @@ static Fraction note_type_to_fraction(const String &type) {
  Convert note type, number of dots and actual and normal notes into a duration
  */
 
-static Fraction calculate_fraction(const String &type, const int dots, const Fraction time_mod) {
+static Fraction calculate_fraction(const loia::String &type, const int dots, const Fraction time_mod) {
     // type
     Fraction f = note_type_to_fraction(type);
     if (f.is_valid()) {
@@ -113,9 +114,8 @@ static Fraction calculate_fraction(const String &type, const int dots, const Fra
  Return empty string if OK, message in case of error.
  */
 
-String MusicXmlNoteDuration::check_timing(const String &type, const bool rest, const bool grace) {
-    //LOGD("type %s rest %d grace %d", muPrintable(type), rest, grace);
-    String error_str;
+loia::String MusicXmlNoteDuration::check_timing(const loia::String &type, const bool rest, const bool grace) {
+    loia::String error_str;
 
     // normalize duration
     if (spec_dura_.is_valid()) {
@@ -130,9 +130,8 @@ String MusicXmlNoteDuration::check_timing(const String &type, const bool rest, c
 
     if (spec_dura_.is_valid() && calc_dura_.is_valid()) {
         if (spec_dura_ != calc_dura_) {
-            error_str =
-                String("calculated duration (%1) not equal to specified duration (%2)").arg(calc_dura_.to_string(), spec_dura_.to_string());
-            //LOGD("rest %d type '%s' timemod %s", rest, muPrintable(type), muPrintable(_timeMod.print()));
+            error_str = muse::text_ops::arg("calculated duration (%1) not equal to specified duration (%2)", calc_dura_.to_string(),
+                                            spec_dura_.to_string());
 
             if (rest && type == "whole" && spec_dura_.is_valid()) {
                 // Sibelius whole measure rest (not an error)
@@ -161,7 +160,7 @@ String MusicXmlNoteDuration::check_timing(const String &type, const bool rest, c
             if (rest) {
                 if (2 * calc_dura_.ticks() == 3 * spec_dura_.ticks()) {
                     time_mod_ = Fraction(2, 3);
-                    error_str += error_str.is_empty() ? " ->" : ",";
+                    error_str += error_str.empty() ? " ->" : ",";
                     error_str += " assuming triplet";
                     dura_ = spec_dura_;
                 }
@@ -213,7 +212,6 @@ void MusicXmlNoteDuration::duration(muse::XmlStreamReader &e) {
 
 bool MusicXmlNoteDuration::read_properties(muse::XmlStreamReader &e) {
     const loia::StrView tag(e.name());
-    //LOGD("tag %s", muPrintable(tag.toString()));
     if (tag == "dot") {
         dots_++;
         e.skip_current_element(); // skip but don't log
@@ -241,8 +239,8 @@ void MusicXmlNoteDuration::time_modification(muse::XmlStreamReader &e) {
 
     int int_actual = 0;
     int int_normal = 0;
-    String str_actual;
-    String str_normal;
+    loia::String str_actual;
+    loia::String str_normal;
 
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
@@ -253,23 +251,23 @@ void MusicXmlNoteDuration::time_modification(muse::XmlStreamReader &e) {
         } else if (tag == "normal-type") {
             // "measure" is not a valid normal-type,
             // but would be accepted by setType()
-            String str_normal_type = e.read_text();
+            loia::String str_normal_type = e.read_text();
             if (str_normal_type != "measure") {
                 normal_type_.set_type(TConv::from_xml(str_normal_type.view(), DurationType::V_INVALID));
             }
         } else {
-            logger_->log_debug_info(String("skipping '%1'").arg(String::from_ascii(e.name())), &e);
+            logger_->log_debug_info(muse::text_ops::arg("skipping '%1'", muse::text_ops::from_ascii(e.name())), &e);
             e.skip_current_element();
         }
     }
 
-    int_actual = str_actual.to_int();
-    int_normal = str_normal.to_int();
+    int_actual = muse::text_ops::to_int(str_actual);
+    int_normal = muse::text_ops::to_int(str_normal);
     if (int_actual > 0 && int_normal > 0) {
         time_mod_.set(int_normal, int_actual);
     } else {
         time_mod_.set(1, 1);
-        logger_->log_error(String("illegal time-modification: actual-notes %1 normal-notes %2").arg(str_actual, str_normal), &e);
+        logger_->log_error(muse::text_ops::arg("illegal time-modification: actual-notes %1 normal-notes %2", str_actual, str_normal), &e);
     }
 }
 } // namespace mu::iex::musicxml

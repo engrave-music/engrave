@@ -135,8 +135,8 @@ bool StaffTypeChange::set_property(Pid property_id, const PropertyValue &v) {
         case Pid::STAFF_INVISIBLE: staff_type_->set_invisible(v.to_bool()); break;
         case Pid::STAFF_COLOR: staff_type_->set_color(v.value<Color>()); break;
         case Pid::STAFF_YOFFSET: staff_type_->set_yoffset(v.value<Spatium>()); break;
-        case Pid::STAFF_LONG_NAME: staff_type_->set_long_name(v.value<String>()); break;
-        case Pid::STAFF_SHORT_NAME: staff_type_->set_short_name(v.value<String>()); break;
+        case Pid::STAFF_LONG_NAME: staff_type_->set_long_name(v.value<loia::String>()); break;
+        case Pid::STAFF_SHORT_NAME: staff_type_->set_short_name(v.value<loia::String>()); break;
         default:
             if (!EngravingItem::set_property(property_id, v)) {
                 return false;
@@ -172,8 +172,8 @@ PropertyValue StaffTypeChange::property_default(Pid id) const {
         case Pid::STAFF_INVISIBLE: return false;
         case Pid::STAFF_COLOR: return PropertyValue::from_value(configuration()->default_color());
         case Pid::STAFF_YOFFSET: return 0.0_sp;
-        case Pid::STAFF_LONG_NAME: return String();
-        case Pid::STAFF_SHORT_NAME: return String();
+        case Pid::STAFF_LONG_NAME: return loia::String();
+        case Pid::STAFF_SHORT_NAME: return loia::String();
         default: return EngravingItem::property_default(id);
     }
 }

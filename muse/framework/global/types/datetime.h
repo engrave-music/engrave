@@ -21,7 +21,8 @@
  */
 #pragma once
 
-#include "string.h"
+#include <loia/str_view.h>
+#include <loia/string.h>
 
 namespace muse {
 enum class DateFormat {
@@ -35,8 +36,8 @@ struct Date {
 
     static Date current_date();
 
-    String to_string(DateFormat format = DateFormat::ISO_DATE) const;
-    static Date from_string_iso_format(const String &str);
+    loia::String to_string(DateFormat format = DateFormat::ISO_DATE) const;
+    static Date from_string_iso_format(loia::StrView str);
 
 private:
     int year_ = 0;

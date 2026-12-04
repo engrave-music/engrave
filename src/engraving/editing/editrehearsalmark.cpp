@@ -26,11 +26,12 @@
 #include "../dom/rehearsalmark.h"
 #include "../dom/score.h"
 #include "../dom/segment.h"
+#include "global/types/text_ops.h"
 
 using namespace mu;
 using namespace mu::engraving;
 
-String EditRehearsalMark::create_rehearsal_mark_text(const Score *score, RehearsalMark *current) {
+loia::String EditRehearsalMark::create_rehearsal_mark_text(const Score *score, RehearsalMark *current) {
     Fraction tick = current->segment()->tick();
     RehearsalMark *before = 0;
     RehearsalMark *after = 0;
@@ -49,10 +50,10 @@ String EditRehearsalMark::create_rehearsal_mark_text(const Score *score, Rehears
             break;
         }
     }
-    String s = "A";
-    String s1 = before ? before->xml_text() : "";
-    String s2 = after ? after->xml_text() : "";
-    if (s1.is_empty()) {
+    loia::String s = "A";
+    loia::String s1 = before ? before->xml_text() : "";
+    loia::String s2 = after ? after->xml_text() : "";
+    if (s1.empty()) {
         return s;
     }
     s = next_rehearsal_mark_text(before, current); // try to sequence
@@ -61,12 +62,13 @@ String EditRehearsalMark::create_rehearsal_mark_text(const Score *score, Rehears
         return s;
     } else if (s == s2) {
         // next in sequence already present
-        const auto step0 = s1.decode_at(0);
-        const Char ch0(step0.cp);
-        if (ch0.is_letter()) {
-            if (s1.codepoint_count() == 2) {
-                const Char ch1(s1.decode_at(step0.len).cp);
-                s = String(ch0) + Char::from_ascii(ch1.to_ascii() + 1); // BB, BC, CC
+        const auto step0 = muse::text_ops::decode_at(s1, 0);
+        const char32_t ch0 = step0.cp;
+        if (muse::text_ops::is_unicode_letter(ch0)) {
+            if (muse::text_ops::codepoint_count(s1) == 2) {
+                const char32_t ch1 = muse::text_ops::decode_at(s1, step0.len).cp;
+                s = muse::text_ops::from_ucs4(ch0) +
+                    muse::text_ops::from_ucs4(static_cast<unsigned char>(muse::text_ops::to_ascii_char(ch1) + 1)); // BB, BC, CC
             } else {
                 s = s1 + '1'; // B, B1, C
             }
@@ -85,29 +87,29 @@ String EditRehearsalMark::create_rehearsal_mark_text(const Score *score, Rehears
 //      1, 2, 3, ...
 //      If number of previous rehearsal mark matches measure number, assume use of measure numbers throughout
 
-String EditRehearsalMark::next_rehearsal_mark_text(const RehearsalMark *previous, const RehearsalMark *current) {
-    String previous_text = previous->xml_text();
-    String fallback = current ? current->xml_text() : previous_text + "'";
+loia::String EditRehearsalMark::next_rehearsal_mark_text(const RehearsalMark *previous, const RehearsalMark *current) {
+    loia::String previous_text = previous->xml_text();
+    loia::String fallback = current ? current->xml_text() : previous_text + "'";
 
-    const size_t cp_count = previous_text.codepoint_count();
-    const auto step0 = previous_text.decode_at(0);
-    const Char ch0(step0.cp);
-    const Char ch1 = cp_count == 2 ? Char(previous_text.decode_at(step0.len).cp) : Char();
-    if (cp_count == 1 && ch0.is_letter()) {
+    const size_t cp_count = muse::text_ops::codepoint_count(previous_text);
+    const auto step0 = muse::text_ops::decode_at(previous_text, 0);
+    const char32_t ch0 = step0.cp;
+    const char32_t ch1 = cp_count == 2 ? muse::text_ops::decode_at(previous_text, step0.len).cp : U'\0';
+    if (cp_count == 1 && muse::text_ops::is_unicode_letter(ch0)) {
         // single letter sequence
         if (previous_text == "Z") {
             return "AA";
         } else if (previous_text == "z") {
             return "aa";
         } else {
-            return String(Char::from_ascii(ch0.to_ascii() + 1));
+            return muse::text_ops::from_ucs4(static_cast<unsigned char>(muse::text_ops::to_ascii_char(ch0) + 1));
         }
-    } else if (cp_count == 2 && ch0.is_letter() && ch1.is_letter()) {
+    } else if (cp_count == 2 && muse::text_ops::is_unicode_letter(ch0) && muse::text_ops::is_unicode_letter(ch1)) {
         // double letter sequence
         if (ch0 == ch1) {
             // repeated letter sequence
-            if (previous_text.to_upper() != "ZZ") {
-                String c = Char::from_ascii(ch0.to_ascii() + 1);
+            if (muse::text_ops::to_upper(previous_text) != "ZZ") {
+                loia::String c = muse::text_ops::from_ucs4(static_cast<unsigned char>(muse::text_ops::to_ascii_char(ch0) + 1));
                 return c + c;
             } else {
                 return fallback;
@@ -118,17 +120,17 @@ String EditRehearsalMark::next_rehearsal_mark_text(const RehearsalMark *previous
     } else {
         // try to interpret as number
         bool ok;
-        int n = previous_text.to_int(&ok);
+        int n = muse::text_ops::to_int(previous_text, &ok);
         if (!ok) {
             return fallback;
         } else if (current && n == previous->segment()->measure()->measure_number() + 1) {
             // use measure number
             n = current->segment()->measure()->measure_number() + 1;
-            return String::number(n);
+            return muse::text_ops::number(n);
         } else {
             // use number sequence
-            n = previous_text.to_int() + 1;
-            return String::number(n);
+            n = muse::text_ops::to_int(previous_text) + 1;
+            return muse::text_ops::number(n);
         }
     }
 }

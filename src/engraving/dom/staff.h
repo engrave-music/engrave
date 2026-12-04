@@ -24,6 +24,7 @@
 
 #include <loia/array.h>
 #include <loia/btree.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -65,7 +66,7 @@ public:
     void set_id(const ID &id);
 
     bool is_top() const;
-    String part_name() const;
+    loia::String part_name() const;
     staff_idx_t rstaff() const;
     staff_idx_t idx() const;
 
@@ -280,8 +281,8 @@ public:
     bool is_system_object_staff() const;
     bool has_system_objects_below_bottom_staff() const;
 
-    String individual_staff_name_long(const Fraction &tick) const;
-    String individual_staff_name_short(const Fraction &tick) const;
+    loia::String individual_staff_name_long(const Fraction &tick) const;
+    loia::String individual_staff_name_short(const Fraction &tick) const;
 
 private:
 

@@ -110,7 +110,7 @@ TEST(AutomationJson, WritesScopedCurvesAndPreservesWideIntegers) {
     AutomationData data;
     AutomationRW::read(data, handles_test::as_bytes(source));
     const auto instrument =
-        AutomationCurveKey::instrument(AutomationType::VOLUME, {muse::ID(4294967296ULL), muse::String("flute/\"\n\x7f")});
+        AutomationCurveKey::instrument(AutomationType::VOLUME, {muse::ID(4294967296ULL), loia::String("flute/\"\n\x7f")});
     const auto staff = AutomationCurveKey::staff(AutomationType::DYNAMICS, muse::ID(17), 2);
     const auto &volume = data.curve(instrument);
     ASSERT_TRUE(volume.contains(0));

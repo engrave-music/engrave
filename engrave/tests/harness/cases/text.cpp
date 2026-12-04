@@ -84,7 +84,7 @@ mu::engraving::track_idx_t track_of(const SegmentAddress &address) { return mu::
 // text a case writes.
 EngravingItem *find_text(Segment &segment, ElementType type, std::string_view text, mu::engraving::track_idx_t track) {
     for (EngravingItem *item : segment.find_annotations(type, track, track)) {
-        if (item->is_text_base() && mu::engraving::to_text_base(item)->plain_text().to_std_string() == text) return item;
+        if (item->is_text_base() && to_std(mu::engraving::to_text_base(item)->plain_text()) == text) return item;
     }
     return nullptr;
 }
@@ -104,7 +104,7 @@ std::string expect_text_in_every_score(Document &document, const SegmentAddress 
         const EngravingItem *copy = item->find_linked_in_score(excerpt->excerpt_score());
         if (!copy) return "an excerpt has no copy of the new text";
         if (!copy->eid().is_valid()) return "a copy in an excerpt has no id";
-        if (mu::engraving::to_text_base(copy)->plain_text().to_std_string() != text) return "a copy in an excerpt has another text";
+        if (to_std(mu::engraving::to_text_base(copy)->plain_text()) != text) return "a copy in an excerpt has another text";
     }
     return {};
 }
@@ -114,7 +114,7 @@ std::string expect_lyrics(Document &document, const SegmentAddress &at, std::str
     EngravingItem *item = segment.element(track_of(at));
     if (!item || !item->is_chord()) return "the address no longer holds a chord";
     for (const Lyrics *lyrics : mu::engraving::to_chord(item)->lyrics()) {
-        if (lyrics->plain_text().to_std_string() != text) continue;
+        if (to_std(lyrics->plain_text()) != text) continue;
         if (!lyrics->eid().is_valid()) return "the new lyrics have no id";
         if (lyrics->track() != track_of(at)) return "the lyrics are on another track";
         return lyrics->verse() == verse ? std::string{} : "the lyrics got another verse";
@@ -149,7 +149,7 @@ std::string expect_tempo_text(Document &document, const SegmentAddress &at, std:
     Segment &segment = segment_of(document, at);
     for (EngravingItem *item : segment.find_annotations(ElementType::TEMPO_TEXT, track_of(at), track_of(at))) {
         const auto &tempo = *mu::engraving::to_tempo_text(item);
-        if (tempo.xml_text().to_std_string() != text) continue;
+        if (to_std(tempo.xml_text()) != text) continue;
         if (!item->eid().is_valid()) return "the new tempo text has no id";
         const double derived = tempo.tempo_bpm();
         return loia::abs(derived - bpm) < 0.01 ? std::string{} : to_std(loia::format("the tempo is {}, not {}", derived, bpm));
@@ -161,7 +161,7 @@ std::string expect_dynamic(Document &document, const SegmentAddress &at, Dynamic
     Segment &segment = segment_of(document, at);
     for (EngravingItem *item : segment.find_annotations(ElementType::DYNAMIC, track_of(at), track_of(at))) {
         if (!item->is_dynamic() || mu::engraving::to_dynamic(item)->dynamic_type() != type) continue;
-        if (mu::engraving::to_dynamic(item)->xml_text().to_std_string() != text) return "the dynamic has another text";
+        if (to_std(mu::engraving::to_dynamic(item)->xml_text()) != text) return "the dynamic has another text";
         return item->eid().is_valid() ? std::string{} : "the new dynamic has no id";
     }
     return "the segment has no dynamic of the given type";

@@ -27,7 +27,6 @@
 
 #include "number.h"
 #include "rgba.h"
-#include "string.h"
 
 namespace muse {
 struct Color {
@@ -48,7 +47,6 @@ struct Color {
     loia::String to_string() const;
     static Color from_string(loia::StrView str);
     static Color from_string(const char *str);
-    static Color from_string(const String &str);
 
     void set_named_color(loia::StrView color);
     void set_named_color(const char *color);

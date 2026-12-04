@@ -22,6 +22,7 @@
 
 #include "sig.h"
 
+#include "global/types/text_ops.h"
 #include "log.h"
 
 using namespace mu;
@@ -34,7 +35,7 @@ namespace mu::engraving {
 int ticks_beat(int n) {
     int m = (Constants::division * 4) / n;
     if ((Constants::division * 4) % n) {
-        ASSERT_X(String("Mscore: ticks_beat(): bad divisor %1").arg(n));
+        ASSERT_X(muse::text_ops::arg("Mscore: ticks_beat(): bad divisor %1", n));
     }
     return m;
 }
@@ -306,7 +307,7 @@ void TimeSigMap::tick_values(int t, int *bar, int *beat, int *tick) const {
         return;
     }
     auto e = upper_bound(t);
-    IF_ASSERT_FAILED_X(e != begin(), String("tickValue(0x%1) not found").arg(t)) {
+    IF_ASSERT_FAILED_X(e != begin(), muse::text_ops::arg("tickValue(0x%1) not found", t)) {
         *bar = 0;
         *beat = 0;
         *tick = 0;
@@ -317,7 +318,7 @@ void TimeSigMap::tick_values(int t, int *bar, int *beat, int *tick) const {
     int ticks_b = ticks_beat(e->second.timesig().denominator()); // ticks in beat
     int ticks_m = ticks_b * e->second.timesig().numerator();     // ticks in measure (bar)
     if (ticks_m == 0) {
-        LOGD("TimeSigMap::tickValues: at %d %s", t, muPrintable(e->second.timesig().to_string()));
+        LOGD("TimeSigMap::tickValues: at %d %s", t, e->second.timesig().to_string().c_str());
         *bar = 0;
         *beat = 0;
         *tick = 0;
@@ -335,10 +336,10 @@ void TimeSigMap::tick_values(int t, int *bar, int *beat, int *tick) const {
 //    This is not reentrant and only for debugging!
 //---------------------------------------------------------
 
-String TimeSigMap::pos(int t) const {
+loia::String TimeSigMap::pos(int t) const {
     int bar, beat, tick;
     tick_values(t, &bar, &beat, &tick);
-    return String("%1:%2:%3").arg(bar + 1, beat, tick);
+    return muse::text_ops::arg("%1:%2:%3", bar + 1, beat, tick);
 }
 
 //---------------------------------------------------------
@@ -455,7 +456,7 @@ int TimeSigMap::raster_step(unsigned t, int raster) const {
 void TimeSigMap::dump() const {
     LOGD("TimeSigMap:");
     for (auto i = begin(); i != end(); ++i) {
-        LOGD("%6d timesig: %s measure: %d", i->first, muPrintable(i->second.timesig().to_string()), i->second.bar());
+        LOGD("%6d timesig: %s measure: %d", i->first, i->second.timesig().to_string().c_str(), i->second.bar());
     }
 }
 

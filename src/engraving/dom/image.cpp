@@ -30,6 +30,7 @@
 
 #include "draw/types/pixmap.h"
 #include "engrave/src/runtime/resource_filesystem.h"
+#include "global/types/text_ops.h"
 #include "imageStore.h"
 #include "log.h"
 #include "masterscore.h"
@@ -49,9 +50,9 @@ static bool default_size_is_spatium = true;
 static muse::SizeF svg_intrinsic_size(loia::Span<const loia::u8> data) {
     muse::XmlStreamReader xml(data);
     if (!xml.read_next_start_element() || xml.name() != "svg") return {};
-    const auto length = [](muse::String value) {
-        value = value.trimmed();
-        const auto unit = value.right(2);
+    const auto length = [](loia::StrView value) {
+        value = muse::text_ops::trim_unicode(value);
+        const auto unit = muse::text_ops::right(value, 2);
         double scale = 1.0;
         if (unit == "in")
             scale = 96.0;
@@ -63,14 +64,16 @@ static muse::SizeF svg_intrinsic_size(loia::Span<const loia::u8> data) {
             scale = 96.0 / 72.0;
         else if (unit == "pc")
             scale = 16.0;
-        if (scale != 1.0 || unit == "px") value = value.left(value.size() - 2);
+        if (scale != 1.0 || unit == "px") value = muse::text_ops::left(value, value.size() - 2);
         bool ok = false;
-        const double result = value.to_double(&ok) * scale;
+        const double result = muse::text_ops::to_double(value, &ok) * scale;
         return ok && std::isfinite(result) && result > 0.0 ? result : 0.0;
     };
     double width = length(xml.attribute("width"));
     double height = length(xml.attribute("height"));
-    const auto box = xml.attribute("viewBox").replace(",", " ").split(' ');
+    loia::String view_box = xml.attribute("viewBox");
+    muse::text_ops::replace_in_place(view_box, ",", " ");
+    const auto box = muse::text_ops::split(view_box, ' ');
     if (box.size() == 4) {
         const double box_width = length(box[2]);
         const double box_height = length(box[3]);

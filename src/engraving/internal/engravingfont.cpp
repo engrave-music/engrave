@@ -37,6 +37,7 @@
 #include "engraving/style/styletypes.h"
 #include "engravingfontsprovider.h"
 #include "global/flatmap.h"
+#include "global/types/text_ops.h"
 #include "io/buffer.h"
 #include "log.h"
 #include "smufl.h"
@@ -110,7 +111,7 @@ void EngravingFont::ensure_load() {
     }
 
     if (!font_device_) font_device_ = read_font_device(font_path_);
-    const String family = String::from_utf8(family_.view());
+    const loia::String family = text_ops::from_utf8(family_.view());
     if (!font_device_ || -1 == font_provider()->add_symbol_font(family, font_device_)) {
         LOGE() << "fatal error: cannot load font: " << name_;
         return;
@@ -343,11 +344,11 @@ void EngravingFont::load_stylistic_alternates(const Metadata &metadata) {
             bool ok;
             Smufl::Code code;
             const loia::StrView main = alternate["codepoint"].str_or();
-            const auto smufl_code = String::from_utf8(main).mid(2).to_u_int(&ok, 16);
+            const auto smufl_code = text_ops::to_u_int(text_ops::mid(text_ops::from_utf8(main), 2), &ok, 16);
             if (ok) code.smufl_code = smufl_code;
 
             const loia::StrView other = alternate["alternateCodepoint"].str_or();
-            const auto music_sym_block_code = String::from_utf8(other).mid(2).to_u_int(&ok, 16);
+            const auto music_sym_block_code = text_ops::to_u_int(text_ops::mid(text_ops::from_utf8(other), 2), &ok, 16);
             if (ok) code.music_sym_block_code = music_sym_block_code;
 
             if (code.smufl_code || code.music_sym_block_code) compute_metrics(sym(glyph.alternate_sym_id), code);
@@ -492,7 +493,7 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
         apply_engraving_default(key.view(), number);
     }
 
-    engraving_defaults_.insert({Sid::MUSICAL_TEXT_FONT, String("%1 Text").arg(String::from_utf8(family_.view()))});
+    engraving_defaults_.insert({Sid::MUSICAL_TEXT_FONT, text_ops::arg("%1 Text", text_ops::from_utf8(family_.view()))});
 }
 
 void EngravingFont::compute_metrics(EngravingFont::Sym &sym, const Smufl::Code &code) {
@@ -531,7 +532,7 @@ SymId EngravingFont::from_code(char32_t code) const {
     return static_cast<SymId>(it == symbols_.end() ? 0 : it - symbols_.begin());
 }
 
-String EngravingFont::to_string(SymId id) const { return String::from_ucs4(sym_code(id)); }
+loia::String EngravingFont::to_string(SymId id) const { return text_ops::from_ucs4(sym_code(id)); }
 
 bool EngravingFont::is_valid(SymId id) const { return sym(id).is_valid(); }
 

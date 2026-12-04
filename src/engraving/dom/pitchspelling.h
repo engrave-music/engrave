@@ -22,8 +22,9 @@
 
 #pragma once
 
+#include <loia/string.h>
+
 #include "../types/types.h"
-#include "types/string.h"
 
 namespace mu::engraving {
 struct KeySigEvent;
@@ -115,12 +116,13 @@ enum class NoteCaseType : signed char { AUTO = -1, CAPITAL = 0, LOWER, UPPER };
 
 extern int pitch2tpc(int pitch, Key, Prefer prefer);
 
-extern String tpc2name(int tpc, NoteSpellingType spelling, NoteCaseType note_case, bool explicit_accidental = false, bool full = false);
-extern void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, String &s, String &acc,
+extern loia::String tpc2name(int tpc, NoteSpellingType spelling, NoteCaseType note_case, bool explicit_accidental = false,
+                             bool full = false);
+extern void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, loia::String &s, loia::String &acc,
                      bool explicit_accidental = false, bool full = false);
-extern void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, String &s, AccidentalVal &acc);
-extern String tpc_user_name(int tpc, int pitch, bool explicit_accidental = false, bool full = false);
-extern int step2tpc(const String &step_name, AccidentalVal alter);
+extern void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, loia::String &s, AccidentalVal &acc);
+extern loia::String tpc_user_name(int tpc, int pitch, bool explicit_accidental = false, bool full = false);
+extern int step2tpc(const loia::String &step_name, AccidentalVal alter);
 extern int step2tpc(int step);
 extern int step2tpc(int step, AccidentalVal alter);
 extern int step2tpc_by_key(int step, Key);
@@ -135,8 +137,8 @@ extern int tpc2degree(int tpc, Key key);
 // The digit ("1".."7") and ASCII accidental ("#", "bb", ...) of a tpc relative to a
 // Jianpu tonic in a mode.
 struct JianpuSpelling {
-    String step_name;
-    String accidental;
+    loia::String step_name;
+    loia::String accidental;
 };
 
 struct JianpuKeyMapping {
@@ -152,15 +154,15 @@ extern JianpuSpelling tpc2_jianpu(int tpc, int tonic_tpc, KeyMode mode);
 extern int pitch2_jianpu_octave(int pitch, int tpc, int tonic_tpc, KeyMode mode);
 extern int pitch2_jianpu_octave(int pitch, int tpc, Key key, KeyMode mode);
 extern JianpuKeyMapping jianpu_key_mapping(const KeySigEvent &ks);
-extern String jianpu_key_label(const KeySigEvent &ks);
-extern String jianpu_accidental_mark(const String &acc_name);
+extern loia::String jianpu_key_label(const KeySigEvent &ks);
+extern loia::String jianpu_accidental_mark(const loia::String &acc_name);
 extern int tpc_interval(int start_tpc, int interval, int alter);
 extern int step2pitch_interval(int step, int alter);
-extern String tpc2_function(int tpc, Key key);
-extern void tpc2_function(int tpc, Key key, String &acc_name, String &step_name);
-extern int function2_tpc(const String &s, Key key);
-extern int function2_tpc(const String &s, Key key, size_t &idx);
-extern int convert_note(const String &s, NoteSpellingType note_spelling, NoteCaseType &note_case, size_t &idx);
+extern loia::String tpc2_function(int tpc, Key key);
+extern void tpc2_function(int tpc, Key key, loia::String &acc_name, loia::String &step_name);
+extern int function2_tpc(const loia::String &s, Key key);
+extern int function2_tpc(const loia::String &s, Key key, size_t &idx);
+extern int convert_note(const loia::String &s, NoteSpellingType note_spelling, NoteCaseType &note_case, size_t &idx);
 extern int clamp_enharmonic(int tpc, bool use_double_sharps_flats = true);
 extern int clamp_pitch(int pitch);
 extern int clamp_pitch_octaved(int pitch);
@@ -180,7 +182,7 @@ inline static int playing_octave(int pitch, int tpc) {
     return ((pitch - static_cast<int>(tpc2alter(tpc))) / ::mu::engraving::pitch_delta_octave) - 1;
 }
 
-extern Char tpc2step_name(int tpc);
+extern char tpc2step_name(int tpc);
 extern bool tpc_is_valid(int val);
 
 inline bool pitch_is_valid(int pitch) { return pitch >= ::mu::engraving::min_pitch && pitch <= ::mu::engraving::max_pitch; }

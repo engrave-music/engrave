@@ -4,8 +4,7 @@
 #include <bitset>
 
 #include <loia/box.h>
-
-#include <global/types/string.h>
+#include <loia/string.h>
 
 namespace mu::iex::guitarpro {
 struct GPNote {
@@ -129,13 +128,13 @@ struct GPNote {
 
     const std::bitset<6> &slides() const { return slides_value; }
 
-    void set_left_fingering(const muse::String &ch) { left_fingering_value = ch; }
+    void set_left_fingering(const loia::String &ch) { left_fingering_value = ch; }
 
-    const muse::String &left_fingering() const { return left_fingering_value; }
+    const loia::String &left_fingering() const { return left_fingering_value; }
 
-    void set_right_fingering(const muse::String &ch) { right_fingering_value = ch; }
+    void set_right_fingering(const loia::String &ch) { right_fingering_value = ch; }
 
-    const muse::String &right_fingering() const { return right_fingering_value; }
+    const loia::String &right_fingering() const { return right_fingering_value; }
 
     void set_show_string_number(bool show) { show_string_number_ = show; }
 
@@ -185,8 +184,8 @@ private:
     std::bitset<4> accent{0};
     //[0] shifSlide, [1] - legatoSlide, [2] - slideDownWard, [3] - slidewUpWard, [4] - slideInFormBelow, [5] - slideInFormAbove,
     std::bitset<6> slides_value{0};
-    muse::String left_fingering_value;
-    muse::String right_fingering_value;
+    loia::String left_fingering_value;
+    loia::String right_fingering_value;
     VibratoType vibrato{VibratoType::NONE};
     Trill trill_value;
     Ornament ornament_value{Ornament::NONE};

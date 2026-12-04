@@ -23,6 +23,7 @@
 #include "xmlwriter.h"
 
 #include <loia/types.h>
+#include <loia/utf8.h>
 #include <loia/vec.h>
 
 #include "dom/engravingitem.h"
@@ -30,6 +31,7 @@
 #include "global/io/buffer.h"
 #include "global/io/writebudget.h"
 #include "global/serialization/textstream.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "types/typesconv.h"
 
@@ -41,7 +43,7 @@ XmlWriter::XmlWriter(muse::io::IODevice *device) : XmlStreamWriter(device) {}
 
 XmlWriter::~XmlWriter() {}
 
-void XmlWriter::start_element_raw(const String &s) { XmlStreamWriter::start_element_raw(s); }
+void XmlWriter::start_element_raw(const loia::String &s) { XmlStreamWriter::start_element_raw(s); }
 
 void XmlWriter::start_element(loia::StrView name, const Attributes &attrs) { XmlStreamWriter::start_element(name, attrs); }
 
@@ -68,7 +70,9 @@ void XmlWriter::tag(loia::StrView name, const Value &val, const Value &def) {
 
 void XmlWriter::tag(loia::StrView name, const Attributes &attrs, const Value &body) { XmlStreamWriter::element(name, attrs, body); }
 
-void XmlWriter::tag_raw(const String &element_with_attrs, const Value &body) { XmlStreamWriter::element_raw(element_with_attrs, body); }
+void XmlWriter::tag_raw(const loia::String &element_with_attrs, const Value &body) {
+    XmlStreamWriter::element_raw(element_with_attrs, body);
+}
 
 //---------------------------------------------------------
 //   tag
@@ -90,8 +94,8 @@ void XmlWriter::tag_property(Pid id, const PropertyValue &val, const PropertyVal
         LOGD() << "property value type mismatch, prop: " << name;
     }
 
-    const String writable_val(property_to_string(id, val, /* mscx */ true));
-    if (writable_val.is_empty()) {
+    const loia::String writable_val(property_to_string(id, val, /* mscx */ true));
+    if (writable_val.empty()) {
         //! NOTE The data type is ABSOLUTE, but we write SPATIUM
         //! (the conversion from Absolute to Spatium occurred higher up the stack)
         if (prop_type == PType::ABSOLUTE) {
@@ -125,7 +129,7 @@ void XmlWriter::tag_property(loia::StrView name, PType type, const PropertyValue
         case PType::INT:
         case PType::SIZE_T: element(name, data.value<int>()); break;
         case PType::REAL: element(name, data.value<double>()); break;
-        case PType::STRING: element(name, data.value<String>()); break;
+        case PType::STRING: element(name, data.value<loia::String>()); break;
         // geometry
         case PType::POINT: {
             PointF p = data.value<PointF>();
@@ -291,25 +295,25 @@ void XmlWriter::tag_fraction(loia::StrView name, const Fraction &v, const Fracti
 }
 
 namespace {
-String sanitize_xml_text(const String &text, bool line_breaks) {
-    String s = text;
+loia::String sanitize_xml_text(const loia::String &text, bool line_breaks) {
+    loia::String s = text;
     // XML readers can strip newlines adjacent to formatting tags.
-    if (line_breaks) s.replace("\n", "<br/>");
+    if (line_breaks) muse::text_ops::replace_in_place(s, "\n", "<br/>");
     bool has_invalid_ctrl = false;
-    for (const muse::CodePointStep step : s.codepoints()) {
+    for (const auto step : loia::utf8::codepoints(s.view())) {
         if (step.cp < 0x20 && step.cp != 0x09 && step.cp != 0x0A && step.cp != 0x0D) {
             has_invalid_ctrl = true;
             break;
         }
     }
     if (has_invalid_ctrl) {
-        String sanitized;
+        loia::String sanitized;
         sanitized.reserve(s.size());
-        for (const muse::CodePointStep step : s.codepoints()) {
+        for (const auto step : loia::utf8::codepoints(s.view())) {
             if (step.cp < 0x20 && step.cp != 0x09 && step.cp != 0x0A && step.cp != 0x0D) {
                 sanitized += '?';
             } else {
-                sanitized += Char(step.cp);
+                muse::text_ops::append_char(sanitized, step.cp);
             }
         }
         s = std::move(sanitized);
@@ -317,7 +321,8 @@ String sanitize_xml_text(const String &text, bool line_breaks) {
     return s;
 }
 
-String format_element_with_attrs(const String &name, const XmlWriter::Attributes &attrs, bool compact, bool round_trip_doubles) {
+loia::String format_element_with_attrs(const loia::String &name, const XmlWriter::Attributes &attrs, bool compact,
+                                       bool round_trip_doubles) {
     if (attrs.empty()) return name;
     loia::Vec<loia::u8> data;
     auto buffer = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &data);
@@ -347,7 +352,7 @@ String format_element_with_attrs(const String &name, const XmlWriter::Attributes
                 break;
             }
             case 10: {
-                const auto escaped = muse::XmlStreamWriter::escape_string(loia::get<String>(a.second).view(), compact);
+                const auto escaped = muse::XmlStreamWriter::escape_string(loia::get<loia::String>(a.second).view(), compact);
                 stream << loia::StrView(escaped.data(), escaped.size());
                 break;
             }
@@ -357,11 +362,11 @@ String format_element_with_attrs(const String &name, const XmlWriter::Attributes
     }
     stream.flush();
     buffer.close();
-    return String(loia::StrView(reinterpret_cast<const char *>(data.data()), data.size()));
+    return loia::String(loia::StrView(reinterpret_cast<const char *>(data.data()), data.size()));
 }
 } // namespace
 
-void XmlWriter::write_xml(const String &name, const String &text, bool line_breaks) {
+void XmlWriter::write_xml(const loia::String &name, const loia::String &text, bool line_breaks) {
     if (const auto *budget = muse::io::active_write_budget; budget && budget->archive_entry) {
         element_text_raw(name, text.view(), line_breaks);
         return;
@@ -370,17 +375,17 @@ void XmlWriter::write_xml(const String &name, const String &text, bool line_brea
     element_string_raw(name, sanitize_xml_text(text, line_breaks));
 }
 
-void XmlWriter::write_xml(const String &name, const Attributes &attrs, const String &text, bool line_breaks) {
+void XmlWriter::write_xml(const loia::String &name, const Attributes &attrs, const loia::String &text, bool line_breaks) {
     if (attrs.empty()) {
         write_xml(name, text, line_breaks);
         return;
     }
 
-    const String open = format_element_with_attrs(name, attrs, !indent(), round_trip_doubles());
+    const loia::String open = format_element_with_attrs(name, attrs, !indent(), round_trip_doubles());
     element_string_raw(open, sanitize_xml_text(text, line_breaks));
 }
 
-void XmlWriter::comment(const String &text) { XmlStreamWriter::comment(text); }
+void XmlWriter::comment(const loia::String &text) { XmlStreamWriter::comment(text); }
 
-String XmlWriter::xml_string(const String &s) { return s.to_xml_escaped(); }
+loia::String XmlWriter::xml_string(const loia::String &s) { return muse::text_ops::xml_escape(s); }
 } // namespace mu::engraving

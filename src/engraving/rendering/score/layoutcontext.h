@@ -28,6 +28,7 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../../dom/mscore.h"
@@ -103,7 +104,7 @@ struct LayoutConfiguration {
 
     double style_absolute(Sid idx) const { return style().style_absolute(idx); }
 
-    String style_st(Sid idx) const { return style().style_st(idx); }
+    loia::String style_st(Sid idx) const { return style().style_st(idx); }
 
     bool style_b(Sid idx) const { return style().style_b(idx); }
 

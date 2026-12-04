@@ -10,9 +10,11 @@
 #include <vector>
 
 #include <loia/fmt.h>
+#include <loia/string.h>
 #include <loia/tuple.h>
 #include <loia/variant.h>
 
+#include "global/types/text_ops.h"
 #include "mpe/flatevents.h"
 
 namespace music::test {
@@ -23,9 +25,9 @@ struct LegacyDump {
 
     void bits(double value) { loia::format_to(out, " f64:{:016x}", std::bit_cast<std::uint64_t>(value)); }
 
-    void text(const muse::String &value) {
+    void text(const loia::String &value) {
         // Dump UTF-16 code units, including embedded NULs, without locale conversion.
-        const std::u16string u16 = value.to_std_u16_string();
+        const loia::Vec<char16_t> u16 = muse::text_ops::to_u16_vec(value);
         loia::format_to(out, " {}:", u16.size());
         for (const char16_t ch : u16) loia::format_to(out, "{:04x}", static_cast<unsigned>(ch));
     }
@@ -106,7 +108,7 @@ struct LegacyDump {
         out.push_back('\n');
     }
 
-    void track_header(std::uint64_t id, const muse::String &instrument, const muse::mpe::PlaybackSetupData &s) {
+    void track_header(std::uint64_t id, const loia::String &instrument, const muse::mpe::PlaybackSetupData &s) {
         loia::format_to(out, "track {}", id);
         text(instrument);
         loia::format_to(out, "\nsetup {} {}", static_cast<int>(s.category), s.supports_single_note_dynamics ? 1 : 0);
@@ -142,7 +144,7 @@ struct LegacyDump {
 struct FlatDump {
     loia::StrBuf &out;
 
-    void track(std::uint64_t id, const muse::String &instrument, const muse::mpe::TrackEvents &track) {
+    void track(std::uint64_t id, const loia::String &instrument, const muse::mpe::TrackEvents &track) {
         using namespace muse::mpe;
         if (track.note_dumps.size() != track.notes.size()) throw std::runtime_error("dump A: a frozen note has no serialization");
         LegacyDump dump{out};

@@ -24,6 +24,7 @@
 
 #include <loia/array.h>
 #include <loia/flat_set.h>
+#include <loia/string.h>
 
 #include "textbase.h"
 
@@ -74,7 +75,7 @@ public:
 
     void set_playable_tpcs();
 
-    String create_diagram_text();
+    loia::String create_diagram_text();
     void update_diagram_text();
 
     bool is_tpc_playable(int tpc);

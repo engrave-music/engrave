@@ -42,19 +42,19 @@ using namespace mu::engraving;
 
 const char *Bend::label[13] = {"", "1/4", "1/2", "3/4", "full", "1 1/4", "1 1/2", "1 3/4", "2", "2 1/4", "2 1/2", "2 3/4", "3"};
 
-String Bend::pitch_label(int pitch) {
+loia::String Bend::pitch_label(int pitch) {
     const std::int64_t p = pitch;
     if (p >= 0) {
         const std::int64_t idx = (p + 12) / 25;
         if (idx < static_cast<std::int64_t>(std::size(label))) {
-            return String::from_ascii(label[idx]);
+            return loia::String(label[idx]);
         }
     }
     const bool negative = p < 0;
     const std::int64_t mag = negative ? -p : p;
     const std::int64_t quarter_tones = (mag + 12) / 25;
     if (quarter_tones == 0) {
-        return String();
+        return loia::String();
     }
     const std::int64_t whole = quarter_tones / 4;
     const std::int64_t rem = quarter_tones % 4;
@@ -72,7 +72,7 @@ String Bend::pitch_label(int pitch) {
     } else {
         loia::format_to(text, "{} {}", whole, k_fracs[rem]);
     }
-    return String::from_ascii(text);
+    return text;
 }
 
 static const ElementStyle bend_style =
@@ -168,7 +168,7 @@ PropertyValue Bend::get_property(Pid id) const {
 
 bool Bend::set_property(Pid id, const PropertyValue &v) {
     switch (id) {
-        case Pid::FONT_FACE: font_face_ = v.value<String>(); break;
+        case Pid::FONT_FACE: font_face_ = v.value<loia::String>(); break;
         case Pid::FONT_SIZE: font_size_ = v.to_real(); break;
         case Pid::FONT_STYLE: font_style_ = FontStyle(v.to_int()); break;
         case Pid::PLAY: set_play_bend(v.to_bool()); break;

@@ -29,6 +29,7 @@
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/factory.h"
 #include "engraving/dom/score.h"
+#include "global/types/text_ops.h"
 #include "importmusicxmllogger.h"
 #include "log.h"
 
@@ -55,9 +56,9 @@ static Accidental *accidental(muse::XmlStreamReader &e, Score *score) {
     const bool no_brackets = e.ascii_attribute("bracket") == "no";
     const bool small_accid = e.ascii_attribute("size") == "cue" || e.ascii_attribute("size") == "grace-cue";
     const Color acc_color = Color::from_string(e.attribute("color"));
-    const String smufl = e.attribute("smufl");
+    const loia::String smufl = e.attribute("smufl");
 
-    const String s = e.read_text();
+    const loia::String s = e.read_text();
     const AccidentalType type = music_xml_string2accidental_type(s, smufl);
 
     if (type != AccidentalType::NONE) {
@@ -93,21 +94,19 @@ static Accidental *accidental(muse::XmlStreamReader &e, Score *score) {
 void MusicXmlNotePitch::display_step_octave(muse::XmlStreamReader &e) {
     while (e.read_next_start_element()) {
         if (e.name() == "display-step") {
-            const String step = e.read_text();
-            int pos = static_cast<int>(String("CDEFGAB").index_of(step));
-            if (step.size() == 1 && pos >= 0 && pos < 7) {
-                display_step_ = pos;
+            const loia::String step = e.read_text();
+            const auto pos = loia::StrView("CDEFGAB").find(step.view());
+            if (step.size() == 1 && pos && *pos < 7) {
+                display_step_ = static_cast<int>(*pos);
             } else {
-                //logError(String("invalid step '%1'").arg(strStep));
-                LOGD("invalid step '%s'", muPrintable(step)); // TODO
+                LOGD("invalid step '%s'", step.c_str()); // TODO
             }
         } else if (e.name() == "display-octave") {
-            const String oct = e.read_text();
+            const loia::String oct = e.read_text();
             bool ok;
-            display_octave_ = oct.to_int(&ok);
+            display_octave_ = muse::text_ops::to_int(oct, &ok);
             if (!ok || display_octave_ < 0 || display_octave_ > 9) {
-                //logError(String("invalid octave '%1'").arg(strOct));
-                LOGD("invalid octave '%s'", muPrintable(oct)); // TODO
+                LOGD("invalid octave '%s'", oct.c_str()); // TODO
                 display_octave_ = -1;
             }
         } else {
@@ -133,13 +132,13 @@ void MusicXmlNotePitch::pitch(muse::XmlStreamReader &e) {
 
     while (e.read_next_start_element()) {
         if (e.name() == "alter") {
-            const String alter = e.read_text();
+            const loia::String alter = e.read_text();
             bool ok;
             alter_ = MusicXmlSupport::string_to_int(alter, &ok);
             if (!ok || alter_ < -3 || alter_ > 3) {
-                logger_->log_error(String("invalid alter '%1'").arg(alter), &e);
+                logger_->log_error(muse::text_ops::arg("invalid alter '%1'", alter), &e);
                 bool ok2;
-                const double altervalue = alter.to_double(&ok2);
+                const double altervalue = muse::text_ops::to_double(alter, &ok2);
                 if (ok2 && (std::abs(altervalue) < 2.0) && (acc_type_ == AccidentalType::NONE)) {
                     // try to see if a microtonal accidental is needed
                     acc_type_ = microtonal_guess(altervalue);
@@ -152,20 +151,20 @@ void MusicXmlNotePitch::pitch(muse::XmlStreamReader &e) {
                 alter_ = 0;
             }
         } else if (e.name() == "octave") {
-            const String oct = e.read_text();
+            const loia::String oct = e.read_text();
             bool ok;
-            octave_ = oct.to_int(&ok);
+            octave_ = muse::text_ops::to_int(oct, &ok);
             if (!ok || octave_ < 0 || octave_ > 9) {
-                logger_->log_error(String("invalid octave '%1'").arg(oct), &e);
+                logger_->log_error(muse::text_ops::arg("invalid octave '%1'", oct), &e);
                 octave_ = -1;
             }
         } else if (e.name() == "step") {
-            const String step = e.read_text();
-            const size_t pos = String("CDEFGAB").index_of(step);
-            if (step.size() == 1 && pos < 7) {
-                step_ = int(pos);
+            const loia::String step = e.read_text();
+            const auto pos = loia::StrView("CDEFGAB").find(step.view());
+            if (step.size() == 1 && pos && *pos < 7) {
+                step_ = static_cast<int>(*pos);
             } else {
-                logger_->log_error(String("invalid step '%1'").arg(step), &e);
+                logger_->log_error(muse::text_ops::arg("invalid step '%1'", step), &e);
             }
         } else {
             // TODO skipLogCurrElem();

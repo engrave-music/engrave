@@ -22,9 +22,8 @@
 
 #pragma once
 
+#include <loia/string.h>
 #include <loia/vec.h>
-
-#include "global/types/string.h"
 
 namespace mu::engraving {
 struct Note;
@@ -44,7 +43,7 @@ struct TieJumpPoint {
 
     bool following_note() const { return following_note_; }
 
-    const muse::String &id() const { return id_; }
+    const loia::String &id() const { return id_; }
 
     bool active() const { return active_; }
 
@@ -60,7 +59,7 @@ struct TieJumpPoint {
 private:
     Note *note_ = nullptr;
     bool active_ = false;
-    muse::String id_;
+    loia::String id_;
     TieJumpPointList *jump_point_list_ = nullptr;
     bool following_note_ = false;
 };
@@ -81,8 +80,8 @@ struct TieJumpPointList {
 
     Tie *start_tie() const;
 
-    TieJumpPoint *find_jump_point(const muse::String &id);
-    void toggle_jump_point(const muse::String &id);
+    TieJumpPoint *find_jump_point(const loia::String &id);
+    void toggle_jump_point(const loia::String &id);
 
     void undo_add_tie_to_score(TieJumpPoint *jump_point);
     void undo_remove_tie_from_score(TieJumpPoint *jump_point);

@@ -32,6 +32,7 @@
 #include "engraving/rendering/score/scorerenderer.h"
 #include "engraving/style/styletypes.h"
 #include "factory.h"
+#include "global/types/text_ops.h"
 #include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
@@ -61,7 +62,7 @@ static const ElementStyle figured_bass_text_style = ElementStyle::of(StyledPrope
 
 // used for indexed access to parenthesis chars
 // (these is no normAccidToChar[], as accidentals may use mult. chars in normalized display):
-const Char FiguredBassItem::norm_parenth_to_char[int(FiguredBassItem::Parenthesis::NUMOF)] = {Char(), '(', ')', '[', ']'};
+const char FiguredBassItem::norm_parenth_to_char[int(FiguredBassItem::Parenthesis::NUMOF)] = {'\0', '(', ')', '[', ']'};
 
 FiguredBassItem::FiguredBassItem(FiguredBass *parent, int l) : EngravingItem(ElementType::FIGURED_BASS_ITEM, parent), ord_(l) {
     prefix_ = suffix_ = Modifier::NONE;
@@ -90,7 +91,7 @@ FiguredBassItem::~FiguredBassItem() {}
 // converts a string into a property-based representation, if possible;
 // return true on success | false if the string is non-conformant
 
-bool FiguredBassItem::parse(String &str) {
+bool FiguredBassItem::parse(loia::String &str) {
     int ret_val;
 
     parse_parenthesis(str, 0);
@@ -110,14 +111,16 @@ bool FiguredBassItem::parse(String &str) {
     }
     parse_parenthesis(str, 3);
     // check for a possible cont. line symbol(s)
-    cont_line_ = ContLine::NONE;                                                          // contLine
-    if (!str.empty() && (str.first_codepoint() == '-' || str.first_codepoint() == '_')) { // 1 symbol: simple continuation
+    cont_line_ = ContLine::NONE; // contLine
+    if (!str.empty() &&
+        (muse::text_ops::first_codepoint(str) == U'-' || muse::text_ops::first_codepoint(str) == U'_')) { // 1 symbol: simple continuation
         cont_line_ = ContLine::SIMPLE;
-        str.remove(0, 1);
+        muse::text_ops::remove_range(str, 0, 1);
     }
-    while (!str.empty() && (str.first_codepoint() == '-' || str.first_codepoint() == '_')) { // more than 1 symbol: extended continuation
+    while (!str.empty() && (muse::text_ops::first_codepoint(str) == U'-' ||
+                            muse::text_ops::first_codepoint(str) == U'_')) { // more than 1 symbol: extended continuation
         cont_line_ = ContLine::EXTENDED;
-        str.remove(0, 1);
+        muse::text_ops::remove_range(str, 0, 1);
     }
     parse_parenthesis(str, 4);
 
@@ -165,16 +168,16 @@ bool FiguredBassItem::parse(String &str) {
 // returns the number of Chars read from str or -1 if prefix / suffix has an illegal format
 // (no prefix / suffix at all IS legal)
 
-int FiguredBassItem::parse_prefix_suffix(String &str, bool b_prefix) {
+int FiguredBassItem::parse_prefix_suffix(loia::String &str, bool b_prefix) {
     Modifier *dest = b_prefix ? &prefix_ : &suffix_;
     bool done = false;
     size_t size = str.size();
-    str = str.trimmed();
+    str = loia::String(muse::text_ops::trim_unicode(str));
 
     *dest = Modifier::NONE;
 
     while (!str.empty()) {
-        switch (str.first_codepoint().unicode()) {
+        switch (muse::text_ops::first_codepoint(str)) {
             case 'b':
                 if (*dest != Modifier::NONE) {
                     if (*dest == Modifier::FLAT) { // FLAT may double a previous FLAT
@@ -230,7 +233,7 @@ int FiguredBassItem::parse_prefix_suffix(String &str, bool b_prefix) {
         if (done) {
             break;
         }
-        str.remove(0, 1); // 'eat' the char and continue
+        muse::text_ops::remove_range(str, 0, 1); // 'eat' the char and continue
     }
 
     return static_cast<int>(size - str.size()); // return how many chars we had read into prefix/suffix
@@ -244,21 +247,21 @@ int FiguredBassItem::parse_prefix_suffix(String &str, bool b_prefix) {
 // returns the number of Chars read from str or -1 if no legal digit can be constructed
 // (no digit at all IS legal)
 
-int FiguredBassItem::parse_digit(String &str) {
+int FiguredBassItem::parse_digit(loia::String &str) {
     size_t size = str.size();
-    str = str.trimmed();
+    str = loia::String(muse::text_ops::trim_unicode(str));
 
     digit_ = ::mu::engraving::fbi_digit_none;
 
     while (!str.empty()) {
-        const Char ch = str.first_codepoint();
+        const char32_t ch = muse::text_ops::first_codepoint(str);
         // any digit acceptable
-        if (ch >= '0' && ch <= '9') {
+        if (ch >= U'0' && ch <= U'9') {
             if (digit_ == ::mu::engraving::fbi_digit_none) {
                 digit_ = 0;
             }
-            digit_ = digit_ * 10 + static_cast<int>(ch.unicode() - U'0');
-            str.remove(0, 1);
+            digit_ = digit_ * 10 + static_cast<int>(ch - U'0');
+            muse::text_ops::remove_range(str, 0, 1);
         }
         // anything else: no longer in digit part
         else {
@@ -276,12 +279,12 @@ int FiguredBassItem::parse_digit(String &str) {
 //
 // returns the number of Chars read from str (actually 0 or 1).
 
-int FiguredBassItem::parse_parenthesis(String &str, int parenth_idx) {
+int FiguredBassItem::parse_parenthesis(loia::String &str, int parenth_idx) {
     if (str.empty()) {
         return 0;
     }
 
-    char32_t c = str.first_codepoint().unicode();
+    char32_t c = muse::text_ops::first_codepoint(str);
     Parenthesis code = Parenthesis::NONE;
     switch (c) {
         case '(': code = Parenthesis::ROUNDOPEN; break;
@@ -292,7 +295,7 @@ int FiguredBassItem::parse_parenthesis(String &str, int parenth_idx) {
     }
     parenth_[parenth_idx] = code;
     if (code != Parenthesis::NONE) {
-        str.remove(0, 1);
+        muse::text_ops::remove_range(str, 0, 1);
         return 1;
     }
     return 0;
@@ -303,18 +306,18 @@ int FiguredBassItem::parse_parenthesis(String &str, int parenth_idx) {
 // returns a string with the normalized text, i.e. the text displayed while editing;
 // this is a standard textual representation of the item properties
 
-String FiguredBassItem::normalized_text() const {
-    String str;
+loia::String FiguredBassItem::normalized_text() const {
+    loia::String str;
     if (parenth_[0] != Parenthesis::NONE) {
-        str.append(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[0])]);
+        str.push_back(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[0])]);
     }
 
     if (prefix_ != Modifier::NONE) {
         switch (prefix_) {
-            case Modifier::FLAT: str.append('b'); break;
-            case Modifier::NATURAL: str.append('h'); break;
-            case Modifier::SHARP: str.append('#'); break;
-            case Modifier::CROSS: str.append('+'); break;
+            case Modifier::FLAT: str.push_back('b'); break;
+            case Modifier::NATURAL: str.push_back('h'); break;
+            case Modifier::SHARP: str.push_back('#'); break;
+            case Modifier::CROSS: str.push_back('+'); break;
             case Modifier::DOUBLEFLAT: str.append("bb"); break;
             case Modifier::DOUBLESHARP: str.append("##"); break;
             default: break;
@@ -322,27 +325,27 @@ String FiguredBassItem::normalized_text() const {
     }
 
     if (parenth_[1] != Parenthesis::NONE) {
-        str.append(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[1])]);
+        str.push_back(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[1])]);
     }
 
     // digit
     if (digit_ != ::mu::engraving::fbi_digit_none) {
-        str.append(String::number(digit_));
+        str.append(muse::text_ops::number(digit_));
     }
 
     if (parenth_[2] != Parenthesis::NONE) {
-        str.append(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[2])]);
+        str.push_back(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[2])]);
     }
 
     // suffix
     if (suffix_ != Modifier::NONE) {
         switch (suffix_) {
-            case Modifier::FLAT: str.append('b'); break;
-            case Modifier::NATURAL: str.append('h'); break;
-            case Modifier::SHARP: str.append('#'); break;
-            case Modifier::CROSS: str.append('+'); break;
-            case Modifier::BACKSLASH: str.append('\\'); break;
-            case Modifier::SLASH: str.append('/'); break;
+            case Modifier::FLAT: str.push_back('b'); break;
+            case Modifier::NATURAL: str.push_back('h'); break;
+            case Modifier::SHARP: str.push_back('#'); break;
+            case Modifier::CROSS: str.push_back('+'); break;
+            case Modifier::BACKSLASH: str.push_back('\\'); break;
+            case Modifier::SLASH: str.push_back('/'); break;
             case Modifier::DOUBLEFLAT: str.append("bb"); break;
             case Modifier::DOUBLESHARP: str.append("##"); break;
             default: break;
@@ -350,16 +353,16 @@ String FiguredBassItem::normalized_text() const {
     }
 
     if (parenth_[3] != Parenthesis::NONE) {
-        str.append(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[3])]);
+        str.push_back(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[3])]);
     }
     if (cont_line_ > ContLine::NONE) {
-        str.append('_');
+        str.push_back('_');
         if (cont_line_ > ContLine::SIMPLE) {
-            str.append('_');
+            str.push_back('_');
         }
     }
     if (parenth_[4] != Parenthesis::NONE) {
-        str.append(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[4])]);
+        str.push_back(::mu::engraving::FiguredBassItem::norm_parenth_to_char[int(parenth_[4])]);
     }
 
     return str;
@@ -520,17 +523,17 @@ Sid FiguredBass::get_property_style(Pid id) const {
 void FiguredBass::regenerate_text() {
     // as the standard text editor keeps inserting spurious HTML formatting and styles
     // retrieve and work only on the plain text
-    const String txt = plain_text();
-    if (txt.is_empty()) { // if no text, nothing to do
+    const loia::String txt = plain_text();
+    if (txt.empty()) { // if no text, nothing to do
         return;
     }
 
     // split text into lines and create an item for each line
-    loia::Vec<String> list = txt.split('\n', muse::SKIP_EMPTY_PARTS);
+    loia::Vec<loia::String> list = muse::text_ops::split_strings(txt, '\n', true);
     clear_items();
-    String normalized_text;
+    loia::String normalized_text;
     int idx = 0;
-    for (String str : list) {
+    for (loia::String str : list) {
         FiguredBassItem *p_item = new FiguredBassItem(this, idx++);
         if (!p_item->parse(str)) { // if any item fails parsing
             clear_items();
@@ -544,8 +547,8 @@ void FiguredBass::regenerate_text() {
         add_item_to_linked(p_item);
 
         // add item normalized text
-        if (!normalized_text.is_empty()) {
-            normalized_text.append('\n');
+        if (!normalized_text.empty()) {
+            normalized_text.push_back('\n');
         }
         normalized_text.append(p_item->normalized_text());
     }
@@ -786,29 +789,29 @@ bool FiguredBassFont::read(XmlReader &e) {
         } else if (tag == "defaultLineHeight") {
             def_line_height = e.read_double();
         } else if (tag == "parenthesisRoundOpen") {
-            display_parenthesis[1] = e.read_text().first_codepoint();
+            display_parenthesis[1] = muse::text_ops::first_codepoint(e.read_text());
         } else if (tag == "parenthesisRoundClosed") {
-            display_parenthesis[2] = e.read_text().first_codepoint();
+            display_parenthesis[2] = muse::text_ops::first_codepoint(e.read_text());
         } else if (tag == "parenthesisSquareOpen") {
-            display_parenthesis[3] = e.read_text().first_codepoint();
+            display_parenthesis[3] = muse::text_ops::first_codepoint(e.read_text());
         } else if (tag == "parenthesisSquareClosed") {
-            display_parenthesis[4] = e.read_text().first_codepoint();
+            display_parenthesis[4] = muse::text_ops::first_codepoint(e.read_text());
         } else if (tag == "doubleflat") {
-            display_accidental[int(FiguredBassItem::Modifier::DOUBLEFLAT)] = e.read_text().first_codepoint();
+            display_accidental[int(FiguredBassItem::Modifier::DOUBLEFLAT)] = muse::text_ops::first_codepoint(e.read_text());
         } else if (tag == "flat") {
-            display_accidental[int(FiguredBassItem::Modifier::FLAT)] = e.read_text().first_codepoint();
+            display_accidental[int(FiguredBassItem::Modifier::FLAT)] = muse::text_ops::first_codepoint(e.read_text());
         } else if (tag == "natural") {
-            display_accidental[int(FiguredBassItem::Modifier::NATURAL)] = e.read_text().first_codepoint();
+            display_accidental[int(FiguredBassItem::Modifier::NATURAL)] = muse::text_ops::first_codepoint(e.read_text());
         } else if (tag == "sharp") {
-            display_accidental[int(FiguredBassItem::Modifier::SHARP)] = e.read_text().first_codepoint();
+            display_accidental[int(FiguredBassItem::Modifier::SHARP)] = muse::text_ops::first_codepoint(e.read_text());
         } else if (tag == "doublesharp") {
-            display_accidental[int(FiguredBassItem::Modifier::DOUBLESHARP)] = e.read_text().first_codepoint();
+            display_accidental[int(FiguredBassItem::Modifier::DOUBLESHARP)] = muse::text_ops::first_codepoint(e.read_text());
         } else if (tag == "cross") {
-            display_accidental[int(FiguredBassItem::Modifier::CROSS)] = e.read_text().first_codepoint();
+            display_accidental[int(FiguredBassItem::Modifier::CROSS)] = muse::text_ops::first_codepoint(e.read_text());
         } else if (tag == "backslash") {
-            display_accidental[int(FiguredBassItem::Modifier::BACKSLASH)] = e.read_text().first_codepoint();
+            display_accidental[int(FiguredBassItem::Modifier::BACKSLASH)] = muse::text_ops::first_codepoint(e.read_text());
         } else if (tag == "slash") {
-            display_accidental[int(FiguredBassItem::Modifier::SLASH)] = e.read_text().first_codepoint();
+            display_accidental[int(FiguredBassItem::Modifier::SLASH)] = muse::text_ops::first_codepoint(e.read_text());
         } else if (tag == "digit") {
             int digit = e.int_attribute("value");
             if (digit < 0 || digit > 9) {
@@ -818,28 +821,28 @@ bool FiguredBassFont::read(XmlReader &e) {
                 const loia::StrView t(e.name());
                 if (t == "simple") {
                     display_digit[int(FiguredBassItem::Style::MODERN)][digit][int(FiguredBassItem::Combination::SIMPLE)] =
-                        e.read_text().first_codepoint();
+                        muse::text_ops::first_codepoint(e.read_text());
                 } else if (t == "crossed") {
                     display_digit[int(FiguredBassItem::Style::MODERN)][digit][int(FiguredBassItem::Combination::CROSSED)] =
-                        e.read_text().first_codepoint();
+                        muse::text_ops::first_codepoint(e.read_text());
                 } else if (t == "backslashed") {
                     display_digit[int(FiguredBassItem::Style::MODERN)][digit][int(FiguredBassItem::Combination::BACKSLASHED)] =
-                        e.read_text().first_codepoint();
+                        muse::text_ops::first_codepoint(e.read_text());
                 } else if (t == "slashed") {
                     display_digit[int(FiguredBassItem::Style::MODERN)][digit][int(FiguredBassItem::Combination::SLASHED)] =
-                        e.read_text().first_codepoint();
+                        muse::text_ops::first_codepoint(e.read_text());
                 } else if (t == "simpleHistoric") {
                     display_digit[int(FiguredBassItem::Style::HISTORIC)][digit][int(FiguredBassItem::Combination::SIMPLE)] =
-                        e.read_text().first_codepoint();
+                        muse::text_ops::first_codepoint(e.read_text());
                 } else if (t == "crossedHistoric") {
                     display_digit[int(FiguredBassItem::Style::HISTORIC)][digit][int(FiguredBassItem::Combination::CROSSED)] =
-                        e.read_text().first_codepoint();
+                        muse::text_ops::first_codepoint(e.read_text());
                 } else if (t == "backslashedHistoric") {
                     display_digit[int(FiguredBassItem::Style::HISTORIC)][digit][int(FiguredBassItem::Combination::BACKSLASHED)] =
-                        e.read_text().first_codepoint();
+                        muse::text_ops::first_codepoint(e.read_text());
                 } else if (t == "slashedHistoric") {
                     display_digit[int(FiguredBassItem::Style::HISTORIC)][digit][int(FiguredBassItem::Combination::SLASHED)] =
-                        e.read_text().first_codepoint();
+                        muse::text_ops::first_codepoint(e.read_text());
                 } else {
                     e.unknown();
                     return false;
@@ -859,14 +862,14 @@ bool FiguredBassFont::read(XmlReader &e) {
 //    reads a configuration and appends read data to g_FBFonts
 //    resets everything and reads the built-in config file if fileName is null or empty
 
-bool FiguredBass::read_config_file(const String &file_name) {
+bool FiguredBass::read_config_file(const loia::String &file_name) {
     loia::String path;
 
-    if (file_name.is_empty()) { // defaults to built-in xml
+    if (file_name.empty()) { // defaults to built-in xml
         path = ":/fonts/fonts_figuredbass.xml";
         g_fb_fonts.clear();
     } else {
-        path = file_name.to_loia_string();
+        path = file_name;
     }
 
     auto data = muse::io::file_system()->read_file(path);
@@ -900,8 +903,8 @@ bool FiguredBass::read_config_file(const String &file_name) {
 //    returns a list of display names for the fonts  configured to work with Figured Bass;
 //    the index of a name in the list can be used to retrieve the font data with fontData()
 
-loia::Vec<String> FiguredBass::font_names() {
-    loia::Vec<String> names;
+loia::Vec<loia::String> FiguredBass::font_names() {
+    loia::Vec<loia::String> names;
     names.reserve(g_fb_fonts.size());
     for (const FiguredBassFont &f : g_fb_fonts) {
         names.push_back(f.display_name);
@@ -915,7 +918,7 @@ loia::Vec<String> FiguredBass::font_names() {
 //    returns: true if idx is valid | false if it is not
 // any of the pointer parameter can be null, if that datum is not needed
 
-bool FiguredBass::font_data(int n_idx, String *p_family, String *p_display_name, double *p_size, double *p_line_height) {
+bool FiguredBass::font_data(int n_idx, loia::String *p_family, loia::String *p_display_name, double *p_size, double *p_line_height) {
     if (n_idx >= 0 && n_idx < static_cast<int>(g_fb_fonts.size())) {
         FiguredBassFont f = g_fb_fonts[n_idx];
         if (p_family) {

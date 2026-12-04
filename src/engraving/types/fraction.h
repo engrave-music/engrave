@@ -26,9 +26,11 @@
 #include <numeric>
 
 #include <loia/limits.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "constants.h"
-#include "global/types/string.h"
+#include "global/types/text_ops.h"
 
 // everything contained in .h file for performance reasons
 
@@ -234,20 +236,20 @@ public:
     // A very small fraction, corresponds to 1 MIDI tick
     static constexpr Fraction eps() noexcept { return Fraction(1, Constants::division * 4); }
 
-    muse::String to_string() const { return muse::String("%1/%2").arg(numerator_, denominator_); }
+    loia::String to_string() const { return muse::text_ops::arg("%1/%2", numerator_, denominator_); }
 
-    static Fraction from_string(const muse::String &str, bool *ok = nullptr) {
-        const size_t i = str.index_of('/');
-        if (i == muse::nidx) {
-            return Fraction(str.to_int(ok), 1);
+    static Fraction from_string(loia::StrView str, bool *ok = nullptr) {
+        const auto i = str.find('/');
+        if (!i) {
+            return Fraction(muse::text_ops::to_int(str, ok), 1);
         }
 
-        int numerator = str.left(i).to_int(ok);
+        int numerator = muse::text_ops::to_int(muse::text_ops::left(str, *i), ok);
         if (ok && !*ok) {
             return Fraction();
         }
 
-        int denominator = str.mid(i + 1).to_int(ok);
+        int denominator = muse::text_ops::to_int(muse::text_ops::mid(str, *i + 1), ok);
         if (ok && !*ok) {
             return Fraction();
         }

@@ -24,10 +24,10 @@
 
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "containers.h"
 #include "mpe/mpetypes.h"
-#include "types/string.h"
 
 namespace muse::mpe {
 static const loia::HashMap<ArticulationFamily, loia::StrView> articulation_family_names = [] {
@@ -179,15 +179,15 @@ inline ArticulationFamily articulation_family_from_string(loia::StrView str) {
     return muse::key(::muse::mpe::articulation_family_names, str, ArticulationFamily::UNDEFINED);
 }
 
-inline const muse::String articulation_family_to_string(const ArticulationFamily family) {
-    return muse::String(muse::value(::muse::mpe::articulation_family_names, family));
+inline loia::String articulation_family_to_string(const ArticulationFamily family) {
+    return loia::String(muse::value(::muse::mpe::articulation_family_names, family));
 }
 
 inline ArticulationType articulation_type_from_string(loia::StrView str) {
     return muse::key(::muse::mpe::articulation_type_names, str, ArticulationType::UNDEFINED);
 }
 
-inline const muse::String articulation_type_to_string(const ArticulationType type) {
-    return muse::String(muse::value(::muse::mpe::articulation_type_names, type));
+inline loia::String articulation_type_to_string(const ArticulationType type) {
+    return loia::String(muse::value(::muse::mpe::articulation_type_names, type));
 }
 } // namespace muse::mpe

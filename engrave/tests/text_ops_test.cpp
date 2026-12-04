@@ -12,7 +12,7 @@
 #include <loia/string.h>
 #include <loia/vec.h>
 
-#include "global/types/string.h"
+#include "global/containers.h"
 
 namespace text_ops = muse::text_ops;
 
@@ -532,18 +532,6 @@ TEST(TextOps, CharSearchCountSplitStringsAndMutations) {
     EXPECT_EQ(s, "\U0001D122a");
     text_ops::chop(s, 99);
     EXPECT_TRUE(s.empty());
-
-    // Verify temporary muse::String forwarding overloads work identically.
-    muse::String ms("x=y=z");
-    text_ops::remove_first_char(ms, U'=');
-    EXPECT_EQ(ms, "xy=z");
-    text_ops::replace_in_place(ms, "=", "+");
-    EXPECT_EQ(ms, "xy+z");
-    text_ops::prepend(ms, "[");
-    text_ops::append_char(ms, U']');
-    EXPECT_EQ(ms, "[xy+z]");
-    text_ops::chop(ms, 1);
-    EXPECT_EQ(ms, "[xy+z");
 }
 
 TEST(TextOps, ToNumberFormattingArgAndDecodeXmlEntities) {

@@ -28,7 +28,6 @@
 #include <loia/span.h>
 #include <loia/str_view.h>
 
-#include "global/types/string.h"
 #include "types/brush.h"
 #include "types/color.h"
 #include "types/drawtypes.h"
@@ -126,10 +125,10 @@ struct Painter {
 
     void draw_arc(const RectF &rect, int a, int alen);
 
-    void draw_text(const PointF &point, const String &text);
-    inline void draw_text(double x, double y, const String &text);
+    void draw_text(const PointF &point, loia::StrView text);
+    inline void draw_text(double x, double y, loia::StrView text);
 
-    void draw_text(const RectF &rect, Alignment alignment, TextFlags text_flags, const String &text);
+    void draw_text(const RectF &rect, Alignment alignment, TextFlags text_flags, loia::StrView text);
 
     void draw_symbol(const PointF &point, char32_t ucs4_code);
 
@@ -182,5 +181,5 @@ inline void Painter::draw_polygon(const PolygonF &polygon, FillRule fill_rule) {
 
 inline void Painter::draw_convex_polygon(const PolygonF &poly) { draw_convex_polygon(poly.data(), poly.size()); }
 
-inline void Painter::draw_text(double x, double y, const String &text) { draw_text(PointF(x, y), text); }
+inline void Painter::draw_text(double x, double y, loia::StrView text) { draw_text(PointF(x, y), text); }
 } // namespace muse::draw

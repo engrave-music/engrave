@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/array.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -36,7 +37,7 @@ struct Articulation;
 struct DrumInstrumentVariant {
     int pitch = ::mu::engraving::invalid_pitch;
     TremoloType tremolo = TremoloType::INVALID_TREMOLO;
-    String articulation_name;
+    loia::String articulation_name;
 
     bool operator==(const DrumInstrumentVariant &other) const noexcept {
         return pitch == other.pitch && tremolo == other.tremolo && articulation_name == other.articulation_name;
@@ -48,7 +49,7 @@ struct DrumInstrumentVariant {
 //---------------------------------------------------------
 
 struct DrumInstrument {
-    String name;
+    loia::String name;
 
     // if notehead = HEAD_CUSTOM, custom, use noteheads
     NoteHeadGroup notehead = NoteHeadGroup::HEAD_INVALID; ///< notehead symbol set
@@ -62,12 +63,13 @@ struct DrumInstrument {
     int panel_column = -1;
 
     int voice = 0;
-    String shortcut;
+    loia::String shortcut;
     loia::Vec<DrumInstrumentVariant> variants;
 
     DrumInstrument() {}
 
-    DrumInstrument(const String &n, NoteHeadGroup nh, int l, DirectionV d, int pr = -1, int pc = -1, int v = 0, String sc = String())
+    DrumInstrument(const loia::String &n, NoteHeadGroup nh, int l, DirectionV d, int pr = -1, int pc = -1, int v = 0,
+                   loia::String sc = loia::String())
         : name(n), notehead(nh), line(l), stem_direction(d), panel_row(pr), panel_column(pc), voice(v), shortcut(sc) {}
 
     void add_variant(DrumInstrumentVariant v) { variants.push_back(v); }
@@ -100,11 +102,11 @@ struct Drumset {
 
     DirectionV stem_direction(int pitch) const { return drums_[pitch].stem_direction; }
 
-    const String &name(int pitch) const { return drums_[pitch].name; }
+    const loia::String &name(int pitch) const { return drums_[pitch].name; }
 
-    String translated_name(int pitch) const;
+    loia::String translated_name(int pitch) const;
 
-    String shortcut(int pitch) const { return drums_[pitch].shortcut; }
+    loia::String shortcut(int pitch) const { return drums_[pitch].shortcut; }
 
     const loia::Vec<DrumInstrumentVariant> &variants(int pitch) const { return drums_[pitch].variants; }
 
@@ -116,7 +118,7 @@ struct Drumset {
 
     void set_percussion_panel_columns(size_t columns) { percussion_panel_columns_ = columns; }
 
-    int pitch_for_shortcut(const String &shortcut) const;
+    int pitch_for_shortcut(const loia::String &shortcut) const;
 
     // defaultPitchForLine tries to find the pitch of a normal notehead at "line". If a normal notehead can't be found it will
     // instead return the "first valid pitch" (i.e. the lowest used midi note)

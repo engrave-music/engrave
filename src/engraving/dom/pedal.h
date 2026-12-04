@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_PEDAL_H
 #define MU_ENGRAVING_PEDAL_H
 
+#include <loia/string.h>
+
 #include "textlinebase.h"
 
 namespace mu::engraving {
@@ -61,8 +63,8 @@ protected:
     PointF line_pos(Grip, System **) const override;
 
 public:
-    static const String pedal_symbol;
-    static const String star_symbol;
+    static const loia::String pedal_symbol;
+    static const loia::String star_symbol;
 
     Pedal(DummyParentOr<EngravingItem> parent);
 

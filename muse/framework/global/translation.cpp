@@ -22,27 +22,27 @@
 #include "translation.h"
 
 #include "log.h"
-#include "types/string.h"
+#include "types/text_ops.h"
 
 using namespace muse;
 
-static String translate([[maybe_unused]] const char *context, const char *key, [[maybe_unused]] const char *disambiguation,
-                        [[maybe_unused]] int n) {
-    return String::from_utf8(key);
+static loia::String translate([[maybe_unused]] const char *context, const char *key, [[maybe_unused]] const char *disambiguation,
+                              [[maybe_unused]] int n) {
+    return text_ops::from_utf8(key);
 }
 
 loia::String muse::trc(const char *context, const char *key, const char *disambiguation, int n) {
-    return translate(context, key, disambiguation, n).to_loia_string();
-}
-
-String muse::mtrc(const char *context, const char *key, const char *disambiguation, int n) {
     return translate(context, key, disambiguation, n);
 }
 
-String muse::mtrc(const char *context, const String &key, const char *disambiguation, int n) {
+loia::String muse::mtrc(const char *context, const char *key, const char *disambiguation, int n) {
+    return translate(context, key, disambiguation, n);
+}
+
+loia::String muse::mtrc(const char *context, const loia::String &key, const char *disambiguation, int n) {
     return translate(context, key.c_str(), disambiguation, n);
 }
 
-String muse::mtrc(const char *context, const String &key, const String &disambiguation, int n) {
+loia::String muse::mtrc(const char *context, const loia::String &key, const loia::String &disambiguation, int n) {
     return translate(context, key.c_str(), disambiguation.empty() ? nullptr : disambiguation.c_str(), n);
 }

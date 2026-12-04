@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include "global/types/string.h"
+#include <loia/string.h>
 
 namespace mu::engraving {
 struct RehearsalMark;
@@ -31,9 +31,9 @@ struct Transaction;
 
 struct EditRehearsalMark {
 
-    static muse::String create_rehearsal_mark_text(const Score *score, RehearsalMark *current);
+    static loia::String create_rehearsal_mark_text(const Score *score, RehearsalMark *current);
 
     // Finds next rehearsal mark in the sequence established by previous.
-    static muse::String next_rehearsal_mark_text(const RehearsalMark *previous, const RehearsalMark *current);
+    static loia::String next_rehearsal_mark_text(const RehearsalMark *previous, const RehearsalMark *current);
 };
 } // namespace mu::engraving

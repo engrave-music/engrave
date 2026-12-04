@@ -22,6 +22,7 @@
 #pragma once
 
 #include <loia/btree.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../shared/musicxmltypes.h"
@@ -38,12 +39,12 @@ struct MusicXmlOctaveShiftList : loia::BTreeMap<engraving::Fraction, int> {
 };
 
 struct MusicXmlPart {
-    MusicXmlPart(muse::String id = {}, muse::String name = {});
-    void add_measure_number_and_duration(muse::String measure_number, engraving::Fraction measure_duration);
+    MusicXmlPart(loia::String id = {}, loia::String name = {});
+    void add_measure_number_and_duration(loia::String measure_number, engraving::Fraction measure_duration);
 
-    muse::String get_id() const { return id_; }
+    loia::String get_id() const { return id_; }
 
-    muse::String to_string() const;
+    loia::String to_string() const;
     VoiceList voicelist; // the voice map information TODO: make private
     engraving::Fraction measure_duration(size_t i) const;
 
@@ -56,17 +57,17 @@ struct MusicXmlPart {
     void add_octave_shift(const engraving::staff_idx_t staff, const int shift, const engraving::Fraction f);
     void calc_octave_shifts();
 
-    void set_name(muse::String nm) { name_ = nm; }
+    void set_name(loia::String nm) { name_ = nm; }
 
-    muse::String get_name() const { return name_; }
+    loia::String get_name() const { return name_; }
 
     void set_print_name(const bool b) { print_name_ = b; }
 
     bool get_print_name() const { return print_name_; }
 
-    void set_abbr(muse::String ab) { abbr_ = ab; }
+    void set_abbr(loia::String ab) { abbr_ = ab; }
 
-    muse::String get_abbr() const { return abbr_; }
+    loia::String get_abbr() const { return abbr_; }
 
     void set_print_abbr(const bool b) { print_abbr_ = b; }
 
@@ -93,12 +94,12 @@ struct MusicXmlPart {
 
     void has_lyrics(bool b) { has_lyrics_ = b; }
 private:
-    muse::String id_;
-    muse::String name_;
+    loia::String id_;
+    loia::String name_;
     bool print_name_ = true;
-    muse::String abbr_;
+    loia::String abbr_;
     bool print_abbr_ = true;
-    loia::Vec<muse::String> measure_numbers_;          // MusicXML measure number attribute
+    loia::Vec<loia::String> measure_numbers_;          // MusicXML measure number attribute
     loia::Vec<engraving::Fraction> measure_durations_; // duration in fraction for every measure
     loia::Vec<MusicXmlOctaveShiftList> octave_shifts_; // octave shift list for every staff
     LyricNumberHandler lyric_number_handler_;

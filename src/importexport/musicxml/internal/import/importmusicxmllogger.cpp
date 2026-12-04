@@ -23,6 +23,7 @@
 #include "importmusicxmllogger.h"
 
 #include "global/serialization/xmlstreamreader.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 
 using namespace muse;
@@ -32,10 +33,10 @@ namespace mu::iex::musicxml {
 //   xmlLocation
 //---------------------------------------------------------
 
-static String xml_location(const muse::XmlStreamReader *xmlreader) {
-    String loc;
+static loia::String xml_location(const muse::XmlStreamReader *xmlreader) {
+    loia::String loc;
     if (xmlreader) {
-        loc = String(" at byte offset %1").arg(size_t(xmlreader->byte_offset()));
+        loc = muse::text_ops::arg(" at byte offset %1", size_t(xmlreader->byte_offset()));
     }
     return loc;
 }
@@ -43,8 +44,8 @@ static String xml_location(const muse::XmlStreamReader *xmlreader) {
 //---------------------------------------------------------
 //   logDebugTrace
 //---------------------------------------------------------
-static void to_xml_log(MusicXmlLogger::Level level, const String &text, const XmlStreamReader *xmlreader) {
-    String str;
+static void to_xml_log(MusicXmlLogger::Level level, const loia::String &text, const XmlStreamReader *xmlreader) {
+    loia::String str;
     switch (level) {
         case MusicXmlLogger::Level::MXML_TRACE: str = "Trace"; break;
         case MusicXmlLogger::Level::MXML_INFO: str = "Info"; break;
@@ -67,7 +68,7 @@ static void to_xml_log(MusicXmlLogger::Level level, const String &text, const Xm
  Log debug (function) trace.
  */
 
-void MusicXmlLogger::log_debug_trace(const String &trace, const muse::XmlStreamReader *xmlreader) {
+void MusicXmlLogger::log_debug_trace(const loia::String &trace, const muse::XmlStreamReader *xmlreader) {
     if (level_ <= Level::MXML_TRACE) {
         to_xml_log(Level::MXML_TRACE, trace, xmlreader);
     }
@@ -81,7 +82,7 @@ void MusicXmlLogger::log_debug_trace(const String &trace, const muse::XmlStreamR
  Log debug \a info (non-fatal events relevant for debugging).
  */
 
-void MusicXmlLogger::log_debug_info(const String &info, const XmlStreamReader *xmlreader) {
+void MusicXmlLogger::log_debug_info(const loia::String &info, const XmlStreamReader *xmlreader) {
     if (level_ <= Level::MXML_INFO) {
         to_xml_log(Level::MXML_INFO, info, xmlreader);
     }
@@ -95,7 +96,7 @@ void MusicXmlLogger::log_debug_info(const String &info, const XmlStreamReader *x
  Log \a error (possibly non-fatal but to be reported to the user anyway).
  */
 
-void MusicXmlLogger::log_error(const String &error, const XmlStreamReader *xmlreader) {
+void MusicXmlLogger::log_error(const loia::String &error, const XmlStreamReader *xmlreader) {
     if (level_ <= Level::MXML_ERROR) {
         to_xml_log(Level::MXML_ERROR, error, xmlreader);
     }

@@ -4,15 +4,16 @@
 #include "appinfo.h"
 
 #include "engrave_version.h"
+#include "types/text_ops.h"
 
 namespace muse::appinfo {
 const char *version_string() { return MUSE_APP_VERSION; }
 
-String revision() {
+loia::String revision() {
 #ifdef MUSE_APP_REVISION
-    return String::from_ascii(MUSE_APP_REVISION);
+    return text_ops::from_ascii(MUSE_APP_REVISION);
 #else
-    return String();
+    return {};
 #endif
 }
 } // namespace muse::appinfo

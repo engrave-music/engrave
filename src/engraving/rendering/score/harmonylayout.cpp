@@ -374,7 +374,7 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
         ff.set_point_size_f(ff.point_size_f() * mag);
         if (cf.music_symbol_text) {
             ff.set_family(cf.family, Font::Type::MUSIC_SYMBOL_TEXT);
-        } else if (!(cf.family.is_empty() || cf.family == "default")) {
+        } else if (!(cf.family.empty() || cf.family == "default")) {
             ff.set_family(cf.family, Font::Type::HARMONY);
         }
         ldata->font_list.mut_value().push_back(ff);
@@ -549,14 +549,15 @@ void HarmonyLayout::render_action_paren(Harmony *item, const RenderActionParenPt
     harmony_ctx.render_item_list.adopt(std::move(paren_item));
 }
 
-void HarmonyLayout::kern_characters(const Harmony *item, const String &text, HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx) {
+void HarmonyLayout::kern_characters(const Harmony *item, const loia::String &text, HarmonyRenderCtx &harmony_ctx,
+                                    const LayoutContext &ctx) {
     if (harmony_ctx.render_item_list.empty()) {
         return;
     }
     // Character pair and distance to move the second
     // Blank strings will apply the kerning no matter the following character
     // TODO - move this information to the XML file
-    static const muse::FlatMap<loia::Pair<String, String>, double> kerned_characters{
+    static const muse::FlatMap<loia::Pair<loia::String, loia::String>, double> kerned_characters{
         {{"A", "\uE870"}, -0.4},      // dim
         {{"A", "\uE871"}, -0.3},      // half-dim
         {{"\uE873", "\uE870"}, -0.4}, // triangle - dim
@@ -582,16 +583,16 @@ void HarmonyLayout::kern_characters(const Harmony *item, const String &text, Har
     }
 
     for (auto &kern_info : kerned_characters) {
-        const loia::Pair<String, String> &kern_pair = kern_info.first;
+        const loia::Pair<loia::String, loia::String> &kern_pair = kern_info.first;
         bool end_char = ts->text().ends_with(kern_pair.first);
         bool start_char = text.starts_with(kern_pair.second);
         // VERY DIRTY HACK ALERT
         // "Match any" should only be applied to the Jazz preset currently.
         // Remove the jazz condition when these kern values are moved to the XML files
-        if (kern_pair.second.is_empty() && ctx.conf().style_v(Sid::CHORD_STYLE).value<ChordStylePreset>() != ChordStylePreset::JAZZ) {
+        if (kern_pair.second.empty() && ctx.conf().style_v(Sid::CHORD_STYLE).value<ChordStylePreset>() != ChordStylePreset::JAZZ) {
             continue;
         }
-        bool start_match_any = kern_pair.second.is_empty();
+        bool start_match_any = kern_pair.second.empty();
         if ((end_char && start_char) || (end_char && start_match_any)) {
             const FontMetrics fm = FontMetrics(item->font());
             const double scale = harmony_ctx.scale * item->mag();
@@ -605,7 +606,7 @@ void HarmonyLayout::render_action_set(Harmony *item, Harmony::LayoutData *ldata,
                                       HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx) {
     const ChordList *chord_list = item->score()->chord_list();
     const auto a = std::static_pointer_cast<RenderActionSet>(action.command);
-    const String &text = action.text;
+    const loia::String &text = action.text;
     muse::draw::Font font = ldata->font_list.value()[action.font_idx];
     font.set_point_size_f(font.point_size_f() * harmony_ctx.scale);
     if (item->harmony_type() == HarmonyType::NASHVILLE) {

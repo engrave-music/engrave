@@ -25,6 +25,7 @@
 #include <exception>
 
 #include "engrave/src/runtime/resource_filesystem.h"
+#include "global/types/text_ops.h"
 #include "io/buffer.h"
 #include "io/writebudget.h"
 #include "log.h"
@@ -94,7 +95,7 @@ MscWriter::Writer *MscWriter::writer() const {
     return writer_;
 }
 
-bool MscWriter::add_file_data(const String &file_name, loia::Span<const loia::u8> data) {
+bool MscWriter::add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
     if (active_write_budget && !active_write_budget->entry_size(data.size())) throw WriteBudgetStop{};
     if (!writer()->add_file_data(file_name, data)) {
         LOGE() << "failed write file: " << file_name;
@@ -108,18 +109,18 @@ bool MscWriter::add_file_data(const String &file_name, loia::Span<const loia::u8
 
 void MscWriter::write_style_file(loia::Span<const loia::u8> data) { add_file_data("score_style.mss", data); }
 
-String MscWriter::main_file_name() const {
-    if (!params_.main_file_name.is_empty()) {
+loia::String MscWriter::main_file_name() const {
+    if (!params_.main_file_name.empty()) {
         return params_.main_file_name;
     }
 
-    String name = "score.mscx";
+    loia::String name = "score.mscx";
     if (params_.file_path.empty()) {
         return name;
     }
 
-    String complete_base_name = String::from_utf8(loia::path::stem(params_.file_path));
-    if (complete_base_name.is_empty()) {
+    loia::String complete_base_name = text_ops::from_utf8(loia::path::stem(params_.file_path));
+    if (complete_base_name.empty()) {
         return name;
     }
 
@@ -128,19 +129,21 @@ String MscWriter::main_file_name() const {
 
 void MscWriter::write_score_file(loia::Span<const loia::u8> data) { add_file_data(main_file_name(), data); }
 
-void MscWriter::add_excerpt_style_file(const String &excerpt_file_name, loia::Span<const loia::u8> data) {
-    String file_name = excerpt_file_name + ".mss";
+void MscWriter::add_excerpt_style_file(const loia::String &excerpt_file_name, loia::Span<const loia::u8> data) {
+    loia::String file_name = excerpt_file_name + ".mss";
     add_file_data("Excerpts/" + excerpt_file_name + "/" + file_name, data);
 }
 
-void MscWriter::add_excerpt_file(const String &excerpt_file_name, loia::Span<const loia::u8> data) {
-    String file_name = excerpt_file_name + ".mscx";
+void MscWriter::add_excerpt_file(const loia::String &excerpt_file_name, loia::Span<const loia::u8> data) {
+    loia::String file_name = excerpt_file_name + ".mscx";
     add_file_data("Excerpts/" + excerpt_file_name + "/" + file_name, data);
 }
 
 void MscWriter::write_chord_list_file(loia::Span<const loia::u8> data) { add_file_data("chordlist.xml", data); }
 
-void MscWriter::add_image_file(const String &file_name, loia::Span<const loia::u8> data) { add_file_data("Pictures/" + file_name, data); }
+void MscWriter::add_image_file(const loia::String &file_name, loia::Span<const loia::u8> data) {
+    add_file_data("Pictures/" + file_name, data);
+}
 
 void MscWriter::write_automation_json_file(loia::Span<const loia::u8> data) { add_file_data("automation.json", data); }
 
@@ -154,7 +157,7 @@ void MscWriter::write_meta() {
     meta_.is_written = true;
 }
 
-void MscWriter::write_container(const loia::Vec<String> &paths) {
+void MscWriter::write_container(const loia::Vec<loia::String> &paths) {
     loia::Vec<loia::u8> data;
     auto buf = Buffer::opened(IODevice::WRITE_ONLY, &data);
     XmlStreamWriter xml(&buf);
@@ -162,7 +165,7 @@ void MscWriter::write_container(const loia::Vec<String> &paths) {
     xml.start_element("container");
     xml.start_element("rootfiles");
 
-    for (const String &f : paths) {
+    for (const loia::String &f : paths) {
         xml.element("rootfile", {{"full-path", f}});
     }
 
@@ -173,14 +176,14 @@ void MscWriter::write_container(const loia::Vec<String> &paths) {
     add_file_data("META-INF/container.xml", data);
 }
 
-bool MscWriter::Meta::contains(const String &file) const {
+bool MscWriter::Meta::contains(const loia::String &file) const {
     if (std::find(files.begin(), files.end(), file) != files.end()) {
         return true;
     }
     return false;
 }
 
-void MscWriter::Meta::add_file(const String &file) {
+void MscWriter::Meta::add_file(const loia::String &file) {
     if (!contains(file)) {
         files.push_back(file);
     }
@@ -222,7 +225,7 @@ bool MscWriter::ZipFileWriter::is_opened() const { return device_ ? device_->is_
 
 bool MscWriter::ZipFileWriter::has_error() const { return (device_ ? device_->has_error() : false) || (zip_ ? zip_->has_error() : false); }
 
-bool MscWriter::ZipFileWriter::add_file_data(const String &file_name, loia::Span<const loia::u8> data) {
+bool MscWriter::ZipFileWriter::add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
     IF_ASSERT_FAILED(zip_) { return false; }
 
     zip_->add_file(file_name.view(), data);
@@ -267,8 +270,8 @@ bool MscWriter::DirWriter::is_opened() const { return !root_path_.empty() && mus
 
 bool MscWriter::DirWriter::has_error() const { return has_error_; }
 
-bool MscWriter::DirWriter::add_file_data(const String &file_name, loia::Span<const loia::u8> data) {
-    const auto file_path = root_path_ + "/" + file_name.to_loia_string();
+bool MscWriter::DirWriter::add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
+    const auto file_path = root_path_ + "/" + file_name;
     auto *fs = muse::io::file_system();
     if (!fs->make_path(loia::path::parent(file_path))) {
         LOGE() << "failed make path for " << file_path;
@@ -318,12 +321,12 @@ bool MscWriter::XmlFileWriter::is_opened() const { return device_ ? device_->is_
 
 bool MscWriter::XmlFileWriter::has_error() const { return device_ ? device_->has_error() : false; }
 
-bool MscWriter::XmlFileWriter::add_file_data(const String &file_name, loia::Span<const loia::u8> data) {
+bool MscWriter::XmlFileWriter::add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
     if (!stream_) {
         return false;
     }
 
-    const auto ext = suffix_lower(file_name.to_loia_string());
+    const auto ext = suffix_lower(file_name);
     if (ext != "mscx" && ext != "json" && ext != "mss") {
         MUSE_NOT_SUPPORTED << file_name;
         return true; // not error
@@ -352,7 +355,7 @@ bool MscWriter::MemoryWriter::is_opened() const { return opened_; }
 
 bool MscWriter::MemoryWriter::has_error() const { return false; }
 
-bool MscWriter::MemoryWriter::add_file_data(const String &file_name, loia::Span<const loia::u8> data) {
+bool MscWriter::MemoryWriter::add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
     if (!opened_ || !archive_) {
         return false;
     }

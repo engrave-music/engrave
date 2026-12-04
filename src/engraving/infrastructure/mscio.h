@@ -29,8 +29,6 @@
 #include <loia/types.h>
 #include <loia/vec.h>
 
-#include "types/string.h"
-
 namespace mu::engraving {
 //! NOTE The main format is MuseScore, is a zip archive with a specific structure
 inline constexpr loia::StrView mscz = "mscz";
@@ -61,7 +59,7 @@ enum class MscIoMode : unsigned char { UNKNOWN = 0, ZIP, DIR, XML_FILE, MEMORY }
 
 struct MscMemoryArchive {
     struct Entry {
-        muse::String name;
+        loia::String name;
         loia::Vec<loia::u8> data;
     };
 

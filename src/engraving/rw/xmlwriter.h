@@ -22,6 +22,7 @@
 #pragma once
 
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -41,7 +42,7 @@ struct XmlWriter : muse::XmlStreamWriter {
 
     void set_record_elements(bool record) { record_elements = record; }
 
-    void start_element_raw(const String &name);
+    void start_element_raw(const loia::String &name);
     void start_element(loia::StrView name, const Attributes &attrs = {});
     void start_element(const EngravingObject *se, const Attributes &attrs = {});
     void start_element(loia::StrView name, const EngravingObject *se, const Attributes &attrs = {});
@@ -50,7 +51,7 @@ struct XmlWriter : muse::XmlStreamWriter {
     void tag(loia::StrView name, const Value &body);
     void tag(loia::StrView name, const Value &val, const Value &def);
     void tag(loia::StrView name, const Attributes &attrs, const Value &body);
-    void tag_raw(const String &element_with_attrs, const Value &body = Value());
+    void tag_raw(const loia::String &element_with_attrs, const Value &body = Value());
 
     void tag_property(Pid id, const PropertyValue &data, const PropertyValue &def = PropertyValue());
     void tag_property(loia::StrView name, const PropertyValue &data, const PropertyValue &def = PropertyValue());
@@ -58,12 +59,12 @@ struct XmlWriter : muse::XmlStreamWriter {
     void tag_fraction(loia::StrView name, const Fraction &v, const Fraction &def = Fraction());
     void tag_point(loia::StrView name, const PointF &v);
 
-    void write_xml(const String &name, const String &text, bool line_breaks = false);
-    void write_xml(const String &name, const Attributes &attrs, const String &text, bool line_breaks = false);
+    void write_xml(const loia::String &name, const loia::String &text, bool line_breaks = false);
+    void write_xml(const loia::String &name, const Attributes &attrs, const loia::String &text, bool line_breaks = false);
 
-    void comment(const String &text);
+    void comment(const loia::String &text);
 
-    static String xml_string(const String &);
+    static loia::String xml_string(const loia::String &);
 
 private:
     void tag_property(loia::StrView name, PType type, const PropertyValue &data);

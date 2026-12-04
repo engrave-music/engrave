@@ -106,7 +106,7 @@ PropertyValue WhammyBar::property_default(Pid property_id) const {
         case Pid::BEGIN_FONT_STYLE: return style().style_v(Sid::WHAMMY_BAR_FONT_STYLE);
 
         case Pid::BEGIN_TEXT:
-        case Pid::CONTINUE_TEXT: return style().style_v(Sid::WHAMMY_BAR_TEXT).value<String>(); // TODO: fix the style
+        case Pid::CONTINUE_TEXT: return style().style_v(Sid::WHAMMY_BAR_TEXT).value<loia::String>(); // TODO: fix the style
 
         case Pid::END_TEXT: return "";
 

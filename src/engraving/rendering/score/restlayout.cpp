@@ -235,7 +235,7 @@ void RestLayout::layout_rest_for_jianpu(const Rest *item, Rest::LayoutData *ldat
     font.set_point_size_f(font.point_size_f() * item->mag_s());
 
     muse::draw::FontMetrics fm(font);
-    const double width = fm.width(String("0"));
+    const double width = fm.width(loia::String("0"));
     const double height = st->jianpu_box_h() * item->mag_s();
 
     ldata->jianpu_digit_box = RectF(0, -height * .5, width, height);

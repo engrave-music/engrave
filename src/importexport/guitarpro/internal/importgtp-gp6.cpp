@@ -387,7 +387,7 @@ void GuitarPro6::read_gpif(loia::Vec<loia::u8> *data) {
     pugi::xml_document dom_doc;
     const pugi::xml_parse_result parse_result = dom_doc.load_buffer(data->data(), data->size());
     if (!parse_result) {
-        LOGE() << String::from_utf8(parse_result.description());
+        LOGE() << muse::text_ops::from_utf8(parse_result.description());
         throw std::runtime_error("Malformed Guitar Pro score.gpif");
     }
     const pugi::xml_node dom_elem = dom_doc.document_element();

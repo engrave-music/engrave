@@ -112,13 +112,13 @@ void Volta::set_endings(const loia::Vec<int> &l) {
 //   setText
 //---------------------------------------------------------
 
-void Volta::set_text(const String &s) { set_begin_text(s); }
+void Volta::set_text(const loia::String &s) { set_begin_text(s); }
 
 //---------------------------------------------------------
 //   text
 //---------------------------------------------------------
 
-String Volta::text() const { return begin_text(); }
+loia::String Volta::text() const { return begin_text(); }
 
 //---------------------------------------------------------
 //   createLineSegment

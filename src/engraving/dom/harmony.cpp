@@ -33,6 +33,7 @@
 #include "engraving/rendering/score/scorerenderer.h"
 #include "engraving/style/styletypes.h"
 #include "fret.h"
+#include "global/types/text_ops.h"
 #include "harmonydisplay.h"
 #include "linkedobjects.h"
 #include "log.h"
@@ -75,14 +76,14 @@ const ChordDescription *HarmonyInfo::descr() const {
 //    return chord description if found, or null
 //---------------------------------------------------------
 
-const ChordDescription *HarmonyInfo::descr(const String &name, const ParsedChord *pc) const {
+const ChordDescription *HarmonyInfo::descr(const loia::String &name, const ParsedChord *pc) const {
     const ChordDescription *match = nullptr;
     if (!chord_list()) {
         return nullptr;
     }
     for (const auto &p : *chord_list()) {
         const ChordDescription &cd = *p.second;
-        for (const String &s : cd.names) {
+        for (const loia::String &s : cd.names) {
             if (s == name) {
                 return &cd;
             }
@@ -125,7 +126,7 @@ const ChordDescription *HarmonyInfo::get_description() {
 //    same but lookup by name and optionally parsed chord
 //---------------------------------------------------------
 
-const ChordDescription *HarmonyInfo::get_description(const String &name, const ParsedChord *pc) {
+const ChordDescription *HarmonyInfo::get_description(const loia::String &name, const ParsedChord *pc) {
     const ChordDescription *cd = descr(name, pc);
     if (cd) {
         id_ = cd->id;
@@ -162,7 +163,7 @@ ParsedChord *HarmonyInfo::get_parsed_chord() {
 
 bool HarmonyInfo::has_modifiers() const { return parsed_chord_ ? parsed_chord_->modifiers().size() > 0 : false; }
 
-String Harmony::display_text() const {
+loia::String Harmony::display_text() const {
     const Staff *display_staff = staff();
     return is_layout_copy() && display_staff ? harmony_display_name(*this, display_staff->rendered_key(tick())) : display_name();
 }
@@ -171,8 +172,8 @@ String Harmony::display_text() const {
 //   harmonyName
 //---------------------------------------------------------
 
-String Harmony::harmony_name() const {
-    String name;
+loia::String Harmony::harmony_name() const {
+    loia::String name;
 
     if (left_paren()) {
         name = "(";
@@ -181,7 +182,7 @@ String Harmony::harmony_name() const {
     for (size_t i = 0; i < chords_.size(); i++) {
         const HarmonyInfo *info = chords_[i];
         HChord hc = info->descr() ? info->descr()->chord : HChord();
-        String s, r, e, b;
+        loia::String s, r, e, b;
 
         if (i != 0) {
             name += "|";
@@ -199,7 +200,7 @@ String Harmony::harmony_name() const {
         if (!info->text_name().empty()) {
             e = info->text_name();
             if (harmony_type_ != HarmonyType::ROMAN) {
-                e.remove('=');
+                muse::text_ops::remove_first_char(e, U'=');
             }
         } else if (!degree_list_.empty()) {
             hc.add(degree_list_);
@@ -416,8 +417,8 @@ void Harmony::after_read() {
             // but we no longer support user-applied formatting for chord symbols anyhow
             // with any luck, the resulting text will be parseable now, so give it a shot
             create_blocks();
-            String s = plain_text();
-            if (!s.is_empty()) {
+            loia::String s = plain_text();
+            if (!s.empty()) {
                 set_harmony(s);
                 return;
             }
@@ -447,19 +448,19 @@ bool Harmony::has_modifiers() const {
 //    return true if chord is recognized
 //---------------------------------------------------------
 
-const loia::Vec<const ChordDescription *> Harmony::parse_harmony(const String &ss, bool syntax_only) {
+const loia::Vec<const ChordDescription *> Harmony::parse_harmony(const loia::String &ss, bool syntax_only) {
     // pre-process for parentheses
-    String s = ss;
+    loia::String s = ss;
     if (s.starts_with('(')) {
         set_parentheses_mode(right_paren() ? ParenthesesMode::BOTH : ParenthesesMode::LEFT, true, false);
-        s.remove(0, 1);
+        muse::text_ops::remove_range(s, 0, 1);
     } else {
         set_parentheses_mode(right_paren() ? ParenthesesMode::RIGHT : ParenthesesMode::NONE, true, false);
     }
 
-    if (s.ends_with(')') && s.count('(') < s.count(')')) {
+    if (s.ends_with(')') && muse::text_ops::count(s, U'(') < muse::text_ops::count(s, U')')) {
         set_parentheses_mode(left_paren() ? ParenthesesMode::BOTH : ParenthesesMode::RIGHT, true, false);
-        s.remove(s.size() - 1, 1);
+        s.pop_back();
     } else {
         set_parentheses_mode(left_paren() ? ParenthesesMode::LEFT : ParenthesesMode::NONE, true, false);
     }
@@ -468,13 +469,13 @@ const loia::Vec<const ChordDescription *> Harmony::parse_harmony(const String &s
     chords_.clear();
 
     loia::Vec<const ChordDescription *> descriptions;
-    if (s.is_empty()) {
+    if (s.empty()) {
         return descriptions;
     }
 
-    loia::Vec<String> chords = s.split('|');
+    loia::Vec<loia::String> chords = muse::text_ops::split_strings(s, '|');
 
-    for (const String &sub_chord : chords) {
+    for (const loia::String &sub_chord : chords) {
         if (sub_chord.empty()) {
             continue;
         }
@@ -487,8 +488,8 @@ const loia::Vec<const ChordDescription *> Harmony::parse_harmony(const String &s
     return descriptions;
 }
 
-const ChordDescription *Harmony::parse_single_harmony(const String &ss, HarmonyInfo *info, bool syntax_only) {
-    String s = ss;
+const ChordDescription *Harmony::parse_single_harmony(const loia::String &ss, HarmonyInfo *info, bool syntax_only) {
+    loia::String s = ss;
 
     if (harmony_type_ == HarmonyType::ROMAN) {
         info->set_text_name(s);
@@ -504,7 +505,7 @@ const ChordDescription *Harmony::parse_single_harmony(const String &ss, HarmonyI
 
     // pre-process for lower case minor chords
     bool prefer_minor;
-    if (style().style_b(Sid::LOWER_CASE_MINOR_CHORDS) && s.first_codepoint().is_lower()) {
+    if (style().style_b(Sid::LOWER_CASE_MINOR_CHORDS) && muse::text_ops::is_lower_char(muse::text_ops::first_codepoint(s))) {
         prefer_minor = true;
     } else {
         prefer_minor = false;
@@ -522,20 +523,19 @@ const ChordDescription *Harmony::parse_single_harmony(const String &ss, HarmonyI
         r = function2_tpc(s, key, idx);
     }
     if (!tpc_is_valid(r)) {
-        if (s.first_codepoint() == '/') {
+        if (muse::text_ops::first_codepoint(s) == U'/') {
             idx = 0;
         } else {
-            LOGD("failed <%s>", muPrintable(ss));
+            LOGD("failed <%s>", ss.c_str());
             info->set_text_name(s);
             return 0;
         }
     }
     info->set_root_tpc(r);
     info->set_bass_tpc(Tpc::TPC_INVALID);
-    size_t slash = s.last_index_of('/');
-    if (slash != muse::nidx) {
-        String bs = s.mid(slash + 1);
-        s = s.mid(idx, slash - idx);
+    if (const auto slash = s.rfind('/')) {
+        loia::String bs(muse::text_ops::mid(s, *slash + 1));
+        s = loia::String(muse::text_ops::mid(s, idx, *slash - idx));
         size_t idx2 = 0;
         if (harmony_type_ == HarmonyType::STANDARD) {
             info->set_bass_tpc(convert_note(bs, spelling, bass_case_, idx2));
@@ -552,7 +552,7 @@ const ChordDescription *Harmony::parse_single_harmony(const String &ss, HarmonyI
             s = s + "/" + bs;
         }
     } else {
-        s = s.mid(idx); // don't simplify; keep leading space before extension if present
+        s = loia::String(muse::text_ops::mid(s, idx)); // don't simplify; keep leading space before extension if present
     }
 
     const ChordList *cl = score()->chord_list();
@@ -603,7 +603,7 @@ NoteCaseType Harmony::root_render_case(HarmonyInfo *info) const {
     // override for minor chords
     if (style().style_b(Sid::LOWER_CASE_MINOR_CHORDS)) {
         const ChordDescription *cd = info->descr();
-        String quality;
+        loia::String quality;
         if (cd) {
             // use chord description if possible
             // this is the usual case
@@ -656,7 +656,7 @@ bool Harmony::is_playable() const { return !is_in_fret_box(); }
 //   setHarmony
 //---------------------------------------------------------
 
-void Harmony::set_harmony(const String &s) {
+void Harmony::set_harmony(const loia::String &s) {
     realized_harmony_.set_dirty(true);
 
     loia::Vec<const ChordDescription *> descriptions = parse_harmony(s);
@@ -695,11 +695,11 @@ double Harmony::base_line() const {
 //   text
 //---------------------------------------------------------
 
-String HDegree::text() const {
+loia::String HDegree::text() const {
     if (type_ == HDegreeType::UNDEF) {
-        return String();
+        return loia::String();
     }
-    String degree;
+    loia::String degree;
     switch (type_) {
         case HDegreeType::UNDEF: break;
         case HDegreeType::ADD: degree = "add"; break;
@@ -712,8 +712,8 @@ String HDegree::text() const {
         case 1: degree += "#"; break;
         default: break;
     }
-    String s = String::number(value_);
-    String ss = degree + s;
+    loia::String s = muse::text_ops::number(value_);
+    loia::String ss = degree + s;
     return ss;
 }
 
@@ -947,7 +947,7 @@ void TextSegment::set_font(const muse::draw::Font &f) {
     // Check all symbols in string are available in this font
     FontMetrics fm(f);
     bool fail = false;
-    for (const auto step : text_.codepoints()) {
+    for (const auto step : loia::utf8::codepoints(text_.view())) {
         if (!fm.in_font(step.cp)) {
             fail = true;
             break;
@@ -955,7 +955,7 @@ void TextSegment::set_font(const muse::draw::Font &f) {
     }
     // Fallback to default musical text font
     if (fail) {
-        font_.set_family(String::from_utf8(fallback_symboltext_font), Font::Type::MUSIC_SYMBOL_TEXT);
+        font_.set_family(muse::text_ops::from_utf8(fallback_symboltext_font), Font::Type::MUSIC_SYMBOL_TEXT);
     }
 }
 
@@ -1070,10 +1070,10 @@ bool Harmony::set_property(Pid pid, const PropertyValue &v) {
         }
         case Pid::HARMONY_DO_NOT_STACK_MODIFIERS: do_not_stack_modifiers_ = v.to_bool(); break;
         case Pid::TEXT: {
-            String cur_text = xml_text();
+            loia::String cur_text = xml_text();
             TextBase::set_property(pid, v);
-            set_harmony(v.value<String>());
-            String new_text = xml_text();
+            set_harmony(v.value<loia::String>());
+            loia::String new_text = xml_text();
             if (new_text != cur_text) {
                 FretDiagram *fret_diagram = ownership_parent()->is_fret_diagram() ? to_fret_diagram(ownership_parent()) : nullptr;
                 if (fret_diagram && !fret_diagram->is_custom(cur_text) && configuration()->auto_update_fretboard_diagrams()) {

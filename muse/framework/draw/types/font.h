@@ -22,31 +22,32 @@
 #pragma once
 
 #include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "global/types/flags.h"
-#include "global/types/string.h"
+#include "global/types/text_ops.h"
 
 namespace muse::draw {
 struct Font {
     struct FontFamily {
         FontFamily() = default;
 
-        FontFamily(const String &id) : id_(id.to_lower()) {}
+        FontFamily(const loia::String &id) : id_(text_ops::to_lower(id)) {}
 
-        FontFamily(const char *id) : FontFamily(String(id)) {}
+        FontFamily(const char *id) : id_(id ? text_ops::to_lower(loia::StrView(id)) : loia::String{}) {}
 
-        FontFamily(loia::StrView id) : FontFamily(String(id)) {}
+        FontFamily(loia::StrView id) : id_(text_ops::to_lower(id)) {}
 
         inline bool valid() const { return !id_.empty(); }
 
-        const String &id() const { return id_; }
+        const loia::String &id() const { return id_; }
 
         inline bool operator==(const FontFamily &o) const noexcept { return id_ == o.id_; }
 
         inline bool operator<(const FontFamily &o) const noexcept { return id_ < o.id_; }
 
     private:
-        String id_;
+        loia::String id_;
     };
 
     enum class Type { UNDEFINED = 0, UNKNOWN, ICON, TEXT, MUSIC_SYMBOL_TEXT, MUSIC_SYMBOL, TABLATURE, HARMONY };

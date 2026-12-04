@@ -23,22 +23,16 @@
 #include "musicxmltypes.h"
 
 #include "engraving/dom/interval.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 
 using namespace mu::engraving;
 using namespace mu::iex::musicxml;
 
-String MusicXmlInstrument::to_string() const {
-    return String("chan %1 prog %2 vol %3 pan %4 unpitched %5 name '%6' sound '%7' head %8 line %9 stemDir %10")
-        .arg(midi_channel)
-        .arg(midi_program)
-        .arg(midi_volume)
-        .arg(midi_pan)
-        .arg(unpitched)
-        .arg(name, sound)
-        .arg(int(notehead))
-        .arg(line)
-        .arg(int(stem_direction));
+loia::String MusicXmlInstrument::to_string() const {
+    return muse::text_ops::arg("chan %1 prog %2 vol %3 pan %4 unpitched %5 name '%6' sound '%7' head %8 line %9", midi_channel,
+                               midi_program, midi_volume, midi_pan, unpitched, name, sound, int(notehead), line) +
+           " stemDir " + muse::text_ops::number(int(stem_direction));
 }
 
 //---------------------------------------------------------
@@ -61,13 +55,13 @@ Interval MusicXmlIntervalList::interval(const Fraction f) const {
 //   instrument
 //---------------------------------------------------------
 
-const String MusicXmlInstrList::instrument(const Fraction f) const {
+const loia::String MusicXmlInstrList::instrument(const Fraction f) const {
     if (empty()) {
-        return String();
+        return loia::String();
     }
     auto i = upper_bound(f);
     if (i == begin()) {
-        return String();
+        return loia::String();
     }
     --i;
     return i->second;
@@ -77,7 +71,7 @@ const String MusicXmlInstrList::instrument(const Fraction f) const {
 //   setInstrument
 //---------------------------------------------------------
 
-void MusicXmlInstrList::set_instrument(const String instr, const Fraction f) {
+void MusicXmlInstrList::set_instrument(const loia::String instr, const Fraction f) {
     // TODO determine how to handle multiple instrument changes at the same time
     // current implementation keeps the first one
     if (!emplace(f, instr).second) {
@@ -107,7 +101,7 @@ void MusicXmlInstrList::set_instrument(const String instr, const Fraction f) {
 //   addNumber
 //---------------------------------------------------------
 
-void LyricNumberHandler::add_number(const String &number) {
+void LyricNumberHandler::add_number(const loia::String &number) {
     if (number_to_no_.find(number) == number_to_no_.end()) {
         number_to_no_[number] = -1; // unassigned
     }
@@ -117,13 +111,13 @@ void LyricNumberHandler::add_number(const String &number) {
 //   toString
 //---------------------------------------------------------
 
-String LyricNumberHandler::to_string() const {
-    String res;
+loia::String LyricNumberHandler::to_string() const {
+    loia::String res;
     for (const auto &p : number_to_no_) {
-        if (!res.is_empty()) {
+        if (!res.empty()) {
             res += " ";
         }
-        res += String("%1:%2").arg(p.first).arg(p.second);
+        res += muse::text_ops::arg("%1:%2", p.first, p.second);
     }
     return res;
 }
@@ -132,7 +126,7 @@ String LyricNumberHandler::to_string() const {
 //   getLyricNo
 //---------------------------------------------------------
 
-int LyricNumberHandler::get_lyric_no(const String &number) const {
+int LyricNumberHandler::get_lyric_no(const loia::String &number) const {
     const auto it = number_to_no_.find(number);
     return it == number_to_no_.end() ? 0 : it->second;
 }

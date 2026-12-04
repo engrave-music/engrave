@@ -47,6 +47,7 @@
 #include "dom/system.h"
 #include "dom/timesig.h"
 #include "engraving/dom/dummyparent.h"
+#include "global/types/text_ops.h"
 #include "layoutdatastore.h"
 #include "measurelayout.h"
 #include "scorerenderer.h"
@@ -1584,7 +1585,7 @@ void StaveSharingLayout::make_shared_annotations(StaveSharingContext &ctx) {
             if (shared_item->is_instrument_change()) {
                 InstrumentChange *origin_change = to_instrument_change(origin_item);
                 InstrumentChange *shared_change = to_instrument_change(shared_item);
-                String text = format_instrument_change_lable(origin_change, shared_change, ctx);
+                loia::String text = format_instrument_change_lable(origin_change, shared_change, ctx);
 
                 shared_change->set_xml_text(text);
             }
@@ -1675,7 +1676,7 @@ void StaveSharingLayout::make_stave_sharing_labels(StaveSharingContext &ctx) {
             continue;
         }
 
-        String text = format_unison_label(unison_note, track_map, needs_restate_on_new_system, ctx);
+        loia::String text = format_unison_label(unison_note, track_map, needs_restate_on_new_system, ctx);
         Segment *segment = unison_note->chord()->segment();
 
         StaveSharingLabel *label = nullptr;
@@ -1743,14 +1744,14 @@ bool StaveSharingLayout::unison_note_needs_label(Note *unison_note, bool &needs_
     return origin_tracks_of_prev_note != origin_tracks_of_this_note || needs_restate_on_new_system;
 }
 
-String StaveSharingLayout::format_unison_label(Note *unison_note, const SharedTrackMap &track_map, bool needs_restate_on_new_system,
-                                               const StaveSharingContext &ctx) {
+loia::String StaveSharingLayout::format_unison_label(Note *unison_note, const SharedTrackMap &track_map, bool needs_restate_on_new_system,
+                                                     const StaveSharingContext &ctx) {
     const MStyle &style = ctx.style;
 
-    String result;
+    loia::String result;
 
     size_t origin_unisons_count = unison_note->origin_items().size();
-    result += style.style_st(Sid::TEXT_FOR_UNISON_LABEL) + String::number(origin_unisons_count);
+    result += style.style_st(Sid::TEXT_FOR_UNISON_LABEL) + muse::text_ops::number(origin_unisons_count);
     bool trailing_dot = false; // TODO: style
     if (trailing_dot) {
         result += '.';
@@ -1781,8 +1782,8 @@ String StaveSharingLayout::format_unison_label(Note *unison_note, const SharedTr
 
     if (tracks_mapped_to_this_stave.size() <= origin_unisons_count) {
         if (add_parenthesis) {
-            result.prepend('(');
-            result.append(')');
+            muse::text_ops::prepend_char(result, '(');
+            result.push_back(')');
         }
         return result;
     }
@@ -1803,21 +1804,21 @@ String StaveSharingLayout::format_unison_label(Note *unison_note, const SharedTr
                            INT_MAX;
     }
 
-    String prefix =
+    loia::String prefix =
         SystemHeaderLayout::format_shared_voice_label(origin_instruments, trailing_dot_single, trailing_dot_multiple, hyphen_limit);
 
-    result.prepend(prefix + ' ');
+    muse::text_ops::prepend(result, prefix + ' ');
 
     if (add_parenthesis) {
-        result.prepend('(');
-        result.append(')');
+        muse::text_ops::prepend_char(result, '(');
+        result.push_back(')');
     }
 
     return result;
 }
 
-String StaveSharingLayout::format_instrument_change_lable(const InstrumentChange *origin_change, const InstrumentChange *shared_change,
-                                                          const StaveSharingContext &ctx) {
+loia::String StaveSharingLayout::format_instrument_change_lable(const InstrumentChange *origin_change,
+                                                                const InstrumentChange *shared_change, const StaveSharingContext &ctx) {
     // Prefix the number to the string shown
     // TODO make these editable by the user
     const MStyle &style = ctx.style;
@@ -1842,7 +1843,7 @@ String StaveSharingLayout::format_instrument_change_lable(const InstrumentChange
                            INT_MAX;
     }
 
-    String prefix;
+    loia::String prefix;
     loia::Vec<const Instrument *> origin_instruments;
     for (const EngravingItem *shared_origin_change : shared_change->origin_items()) {
         const Part *origin_part = shared_origin_change->part();

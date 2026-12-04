@@ -26,6 +26,7 @@
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -88,33 +89,33 @@ public:
     void clear_staves();
 
     Staff *staff(staff_idx_t idx) const;
-    String family_id() const;
+    loia::String family_id() const;
 
     TrackRange track_range() const;
 
     InstrumentTrackIdList instrument_track_id_list() const;
     InstrumentTrackIdSet instrument_track_id_set() const;
 
-    String long_name(const Fraction &tick = {-1, 1}) const;
-    String short_name(const Fraction &tick = {-1, 1}) const;
-    String instrument_name(const Fraction &tick = {-1, 1}) const;
-    String instrument_id(const Fraction &tick = {-1, 1}) const;
+    loia::String long_name(const Fraction &tick = {-1, 1}) const;
+    loia::String short_name(const Fraction &tick = {-1, 1}) const;
+    loia::String instrument_name(const Fraction &tick = {-1, 1}) const;
+    loia::String instrument_id(const Fraction &tick = {-1, 1}) const;
 
-    void set_long_name(const String &s, const Fraction &tick = {-1, 1});
-    void set_short_name(const String &s, const Fraction &tick = {-1, 1});
-    void set_long_name_all(const String &s);  // For all instruments in _instruments
-    void set_short_name_all(const String &s); // For all instruments in _instruments
+    void set_long_name(const loia::String &s, const Fraction &tick = {-1, 1});
+    void set_short_name(const loia::String &s, const Fraction &tick = {-1, 1});
+    void set_long_name_all(const loia::String &s);  // For all instruments in _instruments
+    void set_short_name_all(const loia::String &s); // For all instruments in _instruments
 
     int number(const Fraction &tick = {-1, 1}) const;
     void set_number(int v, const Fraction &tick = {-1, 1});
 
-    String transposition(const Fraction &tick = {-1, 1}) const;
-    void set_transposition(const String &s, const Fraction &tick = {-1, 1});
+    loia::String transposition(const Fraction &tick = {-1, 1}) const;
+    void set_transposition(const loia::String &s, const Fraction &tick = {-1, 1});
 
-    void set_plain_long_name(const String &s);
-    void set_plain_short_name(const String &s);
-    void set_plain_long_name_all(const String &s);
-    void set_plain_short_name_all(const String &s);
+    void set_plain_long_name(const loia::String &s);
+    void set_plain_short_name(const loia::String &s);
+    void set_plain_long_name_all(const loia::String &s);
+    void set_plain_short_name_all(const loia::String &s);
 
     void set_staves(int);
 
@@ -138,7 +139,7 @@ public:
 
     Instrument *instrument(Fraction = {-1, 1});
     const Instrument *instrument(Fraction = {-1, 1}) const;
-    const Instrument *instrument_by_id(const String &id) const;
+    const Instrument *instrument_by_id(const loia::String &id) const;
     void set_instrument(loia::Box<Instrument>);
     void set_instrument(const Instrument &);
     void set_instrument_at(Instrument &, const Fraction &);
@@ -164,7 +165,7 @@ public:
     HarpPedalDiagram *prev_harp_diagram(const Fraction &) const;
     Fraction current_harp_diagram_tick(const Fraction &) const;
 
-    virtual String part_name() const;
+    virtual loia::String part_name() const;
 
     bool is_visible() const;
 
@@ -206,7 +207,7 @@ public:
 private:
     friend struct SharedPart;
 
-    static String plain_part_name(const Instrument *instrument);
+    static loia::String plain_part_name(const Instrument *instrument);
 
     loia::Optional<loia::Box<Instrument>> primary_instrument_;
     // Timed entries borrow from score annotations and follow their add/remove operations.

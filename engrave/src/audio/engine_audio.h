@@ -287,7 +287,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
                                      bool remove_on_encoder_failure = true);
 
 // One playable track for score_audio_tracks. `id` is the raw score identity
-// (muse::ID hex string / muse::String); the public trackId is this entry's
+// (muse::ID hex string / loia::String); the public trackId is this entry's
 // zero-based index in the list. The chord-symbol pseudo track has
 // chord_symbols == true. The metronome pseudo track is not listed because it
 // is not addressable through a part/instrument identity.

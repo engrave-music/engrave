@@ -24,6 +24,7 @@
 #include <memory>
 
 #include <loia/algo.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "automationpoint.h"
@@ -38,7 +39,7 @@ struct TextArticulationEvent {
         STARTS_AT_PLAYBACK_POSITION,
     };
 
-    String text;
+    loia::String text;
     layer_idx_t layer_idx = 0;
     Flags<FlagType> flags;
 
@@ -50,7 +51,7 @@ struct TextArticulationEvent {
 using TextArticulationEventList = loia::Vec<TextArticulationEvent>;
 
 struct SoundPresetChangeEvent {
-    String code;
+    loia::String code;
     layer_idx_t layer_idx = 0;
 
     bool operator==(const SoundPresetChangeEvent &e) const noexcept { return code == e.code && layer_idx == e.layer_idx; }
@@ -65,7 +66,7 @@ struct SyllableEvent {
         HYPHENED_TO_NEXT,
     };
 
-    String text;
+    loia::String text;
     layer_idx_t layer_idx = 0;
     Flags<FlagType> flags;
 

@@ -28,6 +28,7 @@
 #include <loia/utility.h>
 
 #include "log.h"
+#include "types/text_ops.h"
 
 using namespace muse;
 using namespace muse::io;
@@ -36,7 +37,7 @@ struct XmlStreamReader::Xml {
     pugi::xml_document doc;
     pugi::xml_node node{};
     pugi::xml_parse_result result{};
-    String custom_err;
+    loia::String custom_err;
 };
 
 XmlStreamReader::XmlStreamReader() : xml_(loia::make_box<Xml>()) {}
@@ -75,24 +76,24 @@ void XmlStreamReader::set_data(loia::StrView input_data) {
     if (input_data.size() < 4) {
         xml_->result = pugi::xml_parse_result{}; // zero it
         xml_->result.status = pugi::status_no_document_element;
-        xml_->custom_err = String("empty document");
+        xml_->custom_err = loia::String("empty document");
         LOGE() << xml_->custom_err;
         return;
     }
 
-    UtfCodec::Encoding enc = UtfCodec::xml_encoding(input_data);
-    if (enc == UtfCodec::Encoding::UNKNOWN) {
+    text_ops::XmlEncoding enc = text_ops::xml_encoding(input_data);
+    if (enc == text_ops::XmlEncoding::UNKNOWN) {
         xml_->result = pugi::xml_parse_result{};
         xml_->result.status = pugi::status_internal_error;
-        xml_->custom_err = String("unknown encoding");
+        xml_->custom_err = loia::String("unknown encoding");
         LOGE() << xml_->custom_err;
         return;
     }
 
     loia::String converted;
     loia::StrView data = input_data;
-    if (enc == UtfCodec::Encoding::UTF_16LE || enc == UtfCodec::Encoding::UTF_16BE) {
-        converted = enc == UtfCodec::Encoding::UTF_16LE ? UtfCodec::utf16le_to_utf8(input_data) : UtfCodec::utf16be_to_utf8(input_data);
+    if (enc == text_ops::XmlEncoding::UTF_16LE || enc == text_ops::XmlEncoding::UTF_16BE) {
+        converted = enc == text_ops::XmlEncoding::UTF_16LE ? text_ops::utf16le_to_utf8(input_data) : text_ops::utf16be_to_utf8(input_data);
         data = converted.view();
     } else if (!loia::utf8::is_valid(input_data)) {
         converted = loia::utf8::replace_invalid(input_data);
@@ -102,12 +103,12 @@ void XmlStreamReader::set_data(loia::StrView input_data) {
     // pugi needs explicit flags to surface declaration/doctype/comments as nodes
     unsigned flags = pugi::parse_default | pugi::parse_declaration | pugi::parse_doctype | pugi::parse_comments;
     xml_->result = xml_->doc.load_buffer(data.data(), data.size(), flags,
-                                         enc == UtfCodec::Encoding::UTF_8 ? pugi::encoding_auto : pugi::encoding_utf8);
+                                         enc == text_ops::XmlEncoding::UTF_8 ? pugi::encoding_auto : pugi::encoding_utf8);
 
     if (xml_->result.status == pugi::status_ok) {
         token_ = TokenType::NO_TOKEN;
     } else {
-        LOGE() << String::from_utf8(xml_->result.description());
+        LOGE() << text_ops::from_utf8(xml_->result.description());
     }
 }
 
@@ -282,9 +283,9 @@ void XmlStreamReader::try_parse_entity(Xml *xml) {
         // Build name/value:
         // - DO NOT remove "SYSTEM"/"PUBLIC" from the name
         // - Trim whitespace
-        String name = String::from_utf8(loia::StrView(name_begin, name_end - name_begin)).trimmed();
+        loia::String name(text_ops::trim_unicode(text_ops::from_utf8(loia::StrView(name_begin, name_end - name_begin))));
 
-        String value = String::from_utf8(loia::StrView(value_begin, value_end - value_begin));
+        loia::String value = text_ops::from_utf8(loia::StrView(value_begin, value_end - value_begin));
 
         if (!name.empty()) {
             entities_['&' + name + ';'] = value;
@@ -297,7 +298,7 @@ void XmlStreamReader::try_parse_entity(Xml *xml) {
 }
 
 // emulate tinyxml2::XMLNode::Value
-String XmlStreamReader::node_value(const Xml *xml) const {
+loia::String XmlStreamReader::node_value(const Xml *xml) const {
     const pugi::xml_node n = xml->node;
 
     const char *raw = "";
@@ -317,10 +318,10 @@ String XmlStreamReader::node_value(const Xml *xml) const {
         default: break;
     }
 
-    String str = String::from_utf8(raw);
+    loia::String str = text_ops::from_utf8(raw);
     if (!entities_.empty()) {
         for (const auto &p : entities_) {
-            str.replace(p.first, p.second);
+            text_ops::replace_in_place(str, p.first, p.second);
         }
     }
     return str;
@@ -382,24 +383,26 @@ bool XmlStreamReader::has_attribute(loia::StrView name) const {
     return static_cast<bool>(find_attribute(xml_->node, name));
 }
 
-String XmlStreamReader::attribute(loia::StrView name) const {
+loia::String XmlStreamReader::attribute(loia::StrView name) const {
     if (token_ != TokenType::START_ELEMENT) {
-        return String();
+        return {};
     }
 
     if (!xml_->node || xml_->node.type() != pugi::node_element) {
-        return String();
+        return {};
     }
 
     pugi::xml_attribute attr = find_attribute(xml_->node, name);
     if (!attr) {
-        return String();
+        return {};
     }
 
-    return String::from_utf8(attr.value());
+    return text_ops::from_utf8(attr.value());
 }
 
-String XmlStreamReader::attribute(loia::StrView name, const String &def) const { return has_attribute(name) ? attribute(name) : def; }
+loia::String XmlStreamReader::attribute(loia::StrView name, const loia::String &def) const {
+    return has_attribute(name) ? attribute(name) : def;
+}
 
 loia::StrView XmlStreamReader::ascii_attribute(loia::StrView name) const {
     if (token_ != TokenType::START_ELEMENT) {
@@ -418,11 +421,11 @@ loia::StrView XmlStreamReader::ascii_attribute(loia::StrView name, loia::StrView
     return has_attribute(name) ? ascii_attribute(name) : def;
 }
 
-int XmlStreamReader::int_attribute(loia::StrView name) const { return muse::to_int(ascii_attribute(name)); }
+int XmlStreamReader::int_attribute(loia::StrView name) const { return text_ops::to_int(ascii_attribute(name)); }
 
 int XmlStreamReader::int_attribute(loia::StrView name, int def) const { return has_attribute(name) ? int_attribute(name) : def; }
 
-double XmlStreamReader::double_attribute(loia::StrView name) const { return muse::to_double(ascii_attribute(name)); }
+double XmlStreamReader::double_attribute(loia::StrView name) const { return text_ops::to_double(ascii_attribute(name)); }
 
 double XmlStreamReader::double_attribute(loia::StrView name, double def) const {
     return has_attribute(name) ? double_attribute(name) : def;
@@ -441,7 +444,7 @@ loia::Vec<XmlStreamReader::Attribute> XmlStreamReader::attributes() const {
     for (pugi::xml_attribute xa = xml_->node.first_attribute(); xa; xa = xa.next_attribute()) {
         Attribute a;
         a.name = xa.name();
-        a.value = String::from_utf8(xa.value());
+        a.value = text_ops::from_utf8(xa.value());
         attrs.push_back(loia::move(a));
     }
 
@@ -450,9 +453,9 @@ loia::Vec<XmlStreamReader::Attribute> XmlStreamReader::attributes() const {
 
 bool XmlStreamReader::no_children() const { return xml_->node ? !xml_->node.first_child() && !xml_->node.last_child() : false; }
 
-String XmlStreamReader::read_body() const {
+loia::String XmlStreamReader::read_body() const {
     if (!xml_->node) {
-        return String();
+        return {};
     }
 
     struct StringXmlWriter final : pugi::xml_writer {
@@ -468,17 +471,17 @@ String XmlStreamReader::read_body() const {
         }
     }
 
-    return String(loia::move(writer.out));
+    return writer.out;
 }
 
-String XmlStreamReader::text() const {
+loia::String XmlStreamReader::text() const {
     if (xml_->node) {
         pugi::xml_node_type t = xml_->node.type();
         if (t == pugi::node_pcdata || t == pugi::node_cdata || t == pugi::node_comment) {
             return node_value(xml_.get());
         }
     }
-    return String();
+    return {};
 }
 
 loia::StrView XmlStreamReader::ascii_text() const {
@@ -491,9 +494,9 @@ loia::StrView XmlStreamReader::ascii_text() const {
     return {};
 }
 
-String XmlStreamReader::read_text() {
+loia::String XmlStreamReader::read_text() {
     if (is_start_element()) {
-        String result;
+        loia::String result;
         while (1) {
             switch (read_next()) {
                 case CHARACTERS: result = node_value(xml_.get()); break;
@@ -504,7 +507,7 @@ String XmlStreamReader::read_text() {
             }
         }
     }
-    return String();
+    return {};
 }
 
 loia::StrView XmlStreamReader::read_ascii_text() {
@@ -525,12 +528,12 @@ loia::StrView XmlStreamReader::read_ascii_text() {
 
 int XmlStreamReader::read_int(bool *ok, int base) {
     loia::StrView s = read_ascii_text();
-    return muse::to_int(s, ok, base);
+    return text_ops::to_int(s, ok, base);
 }
 
 double XmlStreamReader::read_double(bool *ok) {
     loia::StrView s = read_ascii_text();
-    return muse::to_double(s, ok);
+    return text_ops::to_double(s, ok);
 }
 
 int64_t XmlStreamReader::byte_offset() const {
@@ -543,7 +546,7 @@ int64_t XmlStreamReader::byte_offset() const {
 }
 
 XmlStreamReader::Error XmlStreamReader::error() const {
-    if (!xml_->custom_err.is_empty()) {
+    if (!xml_->custom_err.empty()) {
         return CUSTOM_ERROR;
     }
 
@@ -556,11 +559,11 @@ XmlStreamReader::Error XmlStreamReader::error() const {
 
 bool XmlStreamReader::is_error() const { return error() != NO_ERROR; }
 
-String XmlStreamReader::error_string() const {
+loia::String XmlStreamReader::error_string() const {
     if (!xml_->custom_err.empty()) {
         return xml_->custom_err;
     }
-    return String::from_utf8(xml_->result.description());
+    return text_ops::from_utf8(xml_->result.description());
 }
 
-void XmlStreamReader::raise_error(const String &message) { xml_->custom_err = message; }
+void XmlStreamReader::raise_error(const loia::String &message) { xml_->custom_err = message; }

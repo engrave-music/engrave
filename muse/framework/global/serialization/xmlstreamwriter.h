@@ -32,7 +32,6 @@
 #include <loia/vec.h>
 
 #include "global/io/iodevice.h"
-#include "global/types/string.h"
 
 namespace muse {
 struct TextStream;
@@ -51,7 +50,7 @@ struct XmlStreamWriter {
     bool round_trip_doubles() const;
 
     using Value = loia::Variant<loia::Monostate, int, unsigned int, signed long int, unsigned long int, signed long long,
-                                unsigned long long, double, const char *, loia::StrView, String>;
+                                unsigned long long, double, const char *, loia::StrView, loia::String>;
     using Attribute = loia::Pair<loia::StrView, Value>;
 
     struct Attributes : loia::Vec<Attribute> {
@@ -66,10 +65,9 @@ struct XmlStreamWriter {
     void flush();
 
     void start_document();
-    void write_doctype(const String &type);
+    void write_doctype(loia::StrView type);
 
     void start_element(loia::StrView name, const Attributes &attrs = {});
-    void start_element(const String &name, const Attributes &attrs = {});
 
     void start_element(const char *name, const Attributes &attrs = {}) { start_element(loia::StrView(name), attrs); }
 
@@ -79,16 +77,16 @@ struct XmlStreamWriter {
     void element(loia::StrView name, const Value &body);                          // <element>body</element>
     void element(loia::StrView name, const Attributes &attrs, const Value &body); // <element attr="value" >body</element>
 
-    void comment(const String &text);
+    void comment(loia::StrView text);
 
     static loia::String escape_code_point(char32_t);
     static loia::String escape_string(loia::StrView, bool compact = false);
 
 protected:
-    void start_element_raw(const String &name);
-    void element_raw(const String &name_with_attributes, const Value &body);
-    void element_string_raw(const String &name_with_attributes, const String &body);
-    void element_text_raw(const String &name, loia::StrView body, bool line_breaks);
+    void start_element_raw(loia::StrView name);
+    void element_raw(loia::StrView name_with_attributes, const Value &body);
+    void element_string_raw(loia::StrView name_with_attributes, loia::StrView body);
+    void element_text_raw(loia::StrView name, loia::StrView body, bool line_breaks);
 
 private:
 

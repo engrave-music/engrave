@@ -60,6 +60,7 @@
 #include "engraving/editing/editchord.h"
 #include "engraving/editing/editstaffbrackets.h"
 #include "engraving/types/symid.h"
+#include "global/types/text_ops.h"
 #include "gpdommodel.h"
 #include "log.h"
 #include "translation.h"
@@ -67,9 +68,9 @@
 using namespace mu::engraving;
 
 namespace mu::iex::guitarpro {
-static mu::engraving::JumpType jump_type(const String &type_string) {
+static mu::engraving::JumpType jump_type(const loia::String &type_string) {
     static const auto types = [] {
-        using Map = loia::HashMap<String, JumpType>;
+        using Map = loia::HashMap<loia::String, JumpType>;
         const Map::value_type entries[] = {
             {"DaCapo", JumpType::DC},
             {"DaSegno", JumpType::DS},
@@ -96,9 +97,9 @@ static mu::engraving::JumpType jump_type(const String &type_string) {
     return JumpType::USER;
 }
 
-static mu::engraving::MarkerType marker_type(const String &type_string) {
+static mu::engraving::MarkerType marker_type(const loia::String &type_string) {
     static const auto types = [] {
-        using Map = loia::HashMap<String, MarkerType>;
+        using Map = loia::HashMap<loia::String, MarkerType>;
         const Map::value_type entries[] = {
             {"Segno", MarkerType::SEGNO},
             {"SegnoSegno", MarkerType::VARSEGNO},
@@ -810,13 +811,13 @@ void GPConverter::do_add_volta(const GPMasterBar *m_b, Measure *measure) {
     volta->endings().clear();
     volta->set_tick2(measure->end_tick());
 
-    String str;
+    loia::String str;
     for (const auto &end : m_b->alternate_ending()) {
         volta->endings().push_back(end);
-        if (str.is_empty()) {
-            str += String("%1").arg(end);
+        if (str.empty()) {
+            str += muse::text_ops::number(end);
         } else {
-            str += String("-%1").arg(end);
+            str += muse::text_ops::arg("-%1", end);
         }
     }
     volta->set_text(str);
@@ -842,11 +843,11 @@ void GPConverter::add_direction(const GPMasterBar *m_b, Measure *measure) {
 }
 
 void GPConverter::add_section(const GPMasterBar *m_b, Measure *measure) {
-    if (m_b->section().first.is_empty() && m_b->section().second.is_empty()) {
+    if (m_b->section().first.empty() && m_b->section().second.empty()) {
         return;
     }
 
-    if (!m_b->section().first.is_empty()) {
+    if (!m_b->section().first.empty()) {
         Segment *s = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
         RehearsalMark *t = Factory::create_rehearsal_mark(s);
         t->set_plain_text(m_b->section().first);
@@ -854,7 +855,7 @@ void GPConverter::add_section(const GPMasterBar *m_b, Measure *measure) {
         t->set_track(0);
         s->add(t);
     }
-    if (!m_b->section().second.is_empty()) {
+    if (!m_b->section().second.empty()) {
         Segment *s = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
         RehearsalMark *t = Factory::create_rehearsal_mark(s);
         t->set_plain_text(m_b->section().second);
@@ -981,11 +982,11 @@ void GPConverter::add_key_sig(const GPMasterBar *m_b, Measure *measure) {
 void GPConverter::set_up_gp_score(const GPScore *gpscore) {
     engraving_configuration()->set_guitar_pro_multivoice_enabled(gpscore->multi_voice());
 
-    loia::Vec<String> field_names = loia::Vec<String>::of(gpscore->title(), gpscore->sub_title(), gpscore->artist(), gpscore->album(),
-                                                          gpscore->composer(), gpscore->poet());
+    loia::Vec<loia::String> field_names = loia::Vec<loia::String>::of(gpscore->title(), gpscore->sub_title(), gpscore->artist(),
+                                                                      gpscore->album(), gpscore->composer(), gpscore->poet());
 
     bool create_title_field =
-        loia::any_of(field_names.begin(), field_names.end(), [](const String &field_name) { return !field_name.is_empty(); });
+        loia::any_of(field_names.begin(), field_names.end(), [](const loia::String &field_name) { return !field_name.empty(); });
 
     if (!create_title_field && !engraving_configuration()->guitar_pro_import_experimental()) {
         return;
@@ -1004,43 +1005,43 @@ void GPConverter::set_up_gp_score(const GPScore *gpscore) {
         }
     }
 
-    if (!gpscore->title().is_empty() || engraving_configuration()->guitar_pro_import_experimental()) {
+    if (!gpscore->title().empty() || engraving_configuration()->guitar_pro_import_experimental()) {
         Text *s = Factory::create_text(m, TextStyleType::TITLE);
         s->set_plain_text(gpscore->title());
         m->add(s);
     }
-    if (!gpscore->sub_title().is_empty() || !gpscore->artist().is_empty() || !gpscore->album().is_empty() ||
+    if (!gpscore->sub_title().empty() || !gpscore->artist().empty() || !gpscore->album().empty() ||
         engraving_configuration()->guitar_pro_import_experimental()) {
         Text *s = Factory::create_text(m, TextStyleType::SUBTITLE);
-        String str;
-        if (!gpscore->sub_title().is_empty()) {
+        loia::String str;
+        if (!gpscore->sub_title().empty()) {
             str.append(gpscore->sub_title());
         }
-        if (!gpscore->artist().is_empty()) {
-            if (!str.is_empty()) {
-                str.append('\n');
+        if (!gpscore->artist().empty()) {
+            if (!str.empty()) {
+                str.push_back('\n');
             }
             str.append(gpscore->artist());
         }
-        if (!gpscore->album().is_empty()) {
-            if (!str.is_empty()) {
-                str.append('\n');
+        if (!gpscore->album().empty()) {
+            if (!str.empty()) {
+                str.push_back('\n');
             }
             str.append(gpscore->album());
         }
         s->set_plain_text(str);
         m->add(s);
     }
-    if (!gpscore->composer().is_empty()) {
+    if (!gpscore->composer().empty()) {
         Text *s = Factory::create_text(m, TextStyleType::COMPOSER);
-        s->set_plain_text(muse::mtrc("iex_guitarpro", "Music by %1").arg(gpscore->composer()));
+        s->set_plain_text(muse::text_ops::arg(muse::mtrc("iex_guitarpro", "Music by %1"), gpscore->composer()));
         m->add(s);
     }
 
-    if (!gpscore->poet().is_empty() || engraving_configuration()->guitar_pro_import_experimental()) {
+    if (!gpscore->poet().empty() || engraving_configuration()->guitar_pro_import_experimental()) {
         Text *s = Factory::create_text(m, TextStyleType::LYRICIST);
-        if (!gpscore->poet().is_empty()) {
-            s->set_plain_text(muse::mtrc("iex_guitarpro", "Words by %1").arg(gpscore->poet()));
+        if (!gpscore->poet().empty()) {
+            s->set_plain_text(muse::text_ops::arg(muse::mtrc("iex_guitarpro", "Words by %1"), gpscore->poet()));
         }
 
         m->add(s);
@@ -1091,7 +1092,7 @@ void GPConverter::set_up_track(const loia::Box<GPTrack> &t_r) {
     instr->set_transpose(t_r->transpose());
 
     if (midi_channel == ::mu::iex::guitarpro::GPConverter::perc_channel) {
-        String drum_instr_name = t_r->instrument();
+        loia::String drum_instr_name = t_r->instrument();
         if (!drum_instr_name.empty()) {
             part->set_short_name(drum_instr_name);
         }
@@ -1455,11 +1456,12 @@ void GPConverter::add_tempo_map() {
             double real_temp = real_tempo(temp_it->second);
             TempoText *tt = Factory::create_tempo_text(segment);
             tt->set_tempo((double) real_temp / 60);
-            String &label_text = temp_it->second.text;
-            String tempo_text = String("<sym>metNoteQuarterUp</sym> = %1").arg(round(real_temp));
+            loia::String &label_text = temp_it->second.text;
+            loia::String tempo_text = muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", round(real_temp));
 
-            if (!label_text.is_empty()) {
-                tempo_text.prepend(label_text.append(Char(' ')));
+            if (!label_text.empty()) {
+                label_text.push_back(' ');
+                muse::text_ops::prepend(tempo_text, label_text);
             }
 
             tt->set_xml_text(tempo_text);
@@ -1469,7 +1471,7 @@ void GPConverter::add_tempo_map() {
             if (last_gradual_tempo_change) {
                 last_gradual_tempo_change->set_tick2(tick);
                 GradualTempoChangeType tempo_change_type = GradualTempoChangeType::UNDEFINED;
-                String tempo_change_text;
+                loia::String tempo_change_text;
 
                 if (real_temp > previous_tempo) {
                     tempo_change_type = GradualTempoChangeType::ACCELERANDO;
@@ -1481,7 +1483,7 @@ void GPConverter::add_tempo_map() {
 
                 last_gradual_tempo_change->set_tempo_change_type(tempo_change_type);
                 last_gradual_tempo_change->set_begin_text(tempo_change_text);
-                last_gradual_tempo_change->set_continue_text(String("(%1)").arg(tempo_change_text));
+                last_gradual_tempo_change->set_continue_text(muse::text_ops::arg("(%1)", tempo_change_text));
                 score_value->add_element(last_gradual_tempo_change);
                 last_gradual_tempo_change = nullptr;
             }
@@ -1507,7 +1509,7 @@ void GPConverter::add_instrument_changes() {
             int track_idx = track.second->idx();
 
             int midi_programm = 0;
-            String instr_name;
+            loia::String instr_name;
 
             auto it = track.second->sounds().find(sound_automation.second.value);
             if (it == track.second->sounds().end()) {
@@ -1700,23 +1702,23 @@ ChordRest *GPConverter::add_chord_rest(const GPBeat *beat, const Context &ctx) {
 }
 
 void GPConverter::add_fingering(const GPNote *gpnote, Note *note) {
-    if (gpnote->left_fingering().is_empty() && gpnote->right_fingering().is_empty()) {
+    if (gpnote->left_fingering().empty() && gpnote->right_fingering().empty()) {
         return;
     }
 
-    auto score_finger = [](const String &str) {
+    auto score_finger = [](const loia::String &str) {
         if (str == "Open") {
-            return String('O');
+            return loia::String("O");
         }
         return str;
     };
 
-    if (!gpnote->left_fingering().is_empty()) {
+    if (!gpnote->left_fingering().empty()) {
         Fingering *f = Factory::create_fingering(note);
         f->set_plain_text(score_finger(gpnote->left_fingering()));
         note->add(f);
     }
-    if (!gpnote->right_fingering().is_empty()) {
+    if (!gpnote->right_fingering().empty()) {
         Fingering *f = Factory::create_fingering(note);
         f->set_plain_text(gpnote->right_fingering());
         note->add(f);
@@ -1730,7 +1732,7 @@ void GPConverter::add_string_number(const GPNote *gpnote, Note *note) {
 
     Fingering *f = Factory::create_fingering(note);
 
-    f->set_plain_text(String::number(note->string() + 1));
+    f->set_plain_text(muse::text_ops::number(note->string() + 1));
     f->set_text_style_type(TextStyleType::STRING_NUMBER);
     f->set_frame_type(FrameType::CIRCLE);
     note->add(f);
@@ -2082,7 +2084,7 @@ void GPConverter::set_tpc(Note *note, int accidental) {
     }
 }
 
-int GPConverter::calculate_drum_pitch(int element, int variation, const String &instrument_name) {
+int GPConverter::calculate_drum_pitch(int element, int variation, const loia::String &instrument_name) {
     return drum_resolver->pitch(element, variation, instrument_name);
 }
 
@@ -2470,13 +2472,14 @@ void GPConverter::add_timer(const GPBeat *beat, ChordRest *cr) {
     int minutes = time / 60;
     int seconds = time % 60;
     StaffText *st = Factory::create_staff_text(cr->segment());
-    st->set_plain_text(String::number(minutes) + ':' + (seconds < 10 ? '0' + String::number(seconds) : String::number(seconds)));
+    st->set_plain_text(muse::text_ops::number(minutes) + ':' +
+                       (seconds < 10 ? '0' + muse::text_ops::number(seconds) : muse::text_ops::number(seconds)));
     st->set_track(cr->track());
     cr->segment()->add(st);
 }
 
 void GPConverter::add_free_text(const GPBeat *beat, ChordRest *cr) {
-    if (beat->free_text().is_empty()) {
+    if (beat->free_text().empty()) {
         return;
     }
 
@@ -2728,7 +2731,7 @@ void GPConverter::add_barre(const GPBeat *beat, ChordRest *cr) {
         }
     }
 
-    add_text_to_note(String::from_utf8(barre_type(beat->barre()) + barre_fret), to_chord(cr)->up_note());
+    add_text_to_note(muse::text_ops::from_utf8(barre_type(beat->barre()) + barre_fret), to_chord(cr)->up_note());
 }
 
 void GPConverter::add_lyrics(const GPBeat *beat, ChordRest *cr, const Context &ctx) {
@@ -2743,9 +2746,9 @@ void GPConverter::add_lyrics(const GPBeat *beat, ChordRest *cr, const Context &c
 
     if (lyr_str.back() == '-') {
         lyr->set_syllabic(LyricsSyllabic::MIDDLE);
-        lyr->set_plain_text(String::from_utf8(lyr_str.view().substr(0, lyr_str.size() - 1)));
+        lyr->set_plain_text(muse::text_ops::from_utf8(lyr_str.view().substr(0, lyr_str.size() - 1)));
     } else {
-        lyr->set_plain_text(String::from_utf8(lyr_str));
+        lyr->set_plain_text(muse::text_ops::from_utf8(lyr_str));
     }
     cr->add(lyr);
 }
@@ -2784,14 +2787,14 @@ void GPConverter::clear_defected_grace_chord(ChordRestContainer &grace_ghords) {
     grace_ghords.clear();
 }
 
-void GPConverter::add_text_to_note(muse::String string, Note *note) {
+void GPConverter::add_text_to_note(loia::String string, Note *note) {
     Segment *segment = note->chord()->segment();
     StaffText *text = Factory::create_staff_text(segment);
 
-    if (!string.is_empty()) {
+    if (!string.empty()) {
         bool use_harmony = string[string.size() - 1] == '\\';
         if (use_harmony) {
-            string.chop(1);
+            muse::text_ops::chop(string, 1);
         }
     }
     text->set_plain_text(string);

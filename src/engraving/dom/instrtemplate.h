@@ -23,6 +23,7 @@
 
 #include <loia/array.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "clef.h"
@@ -43,8 +44,8 @@ struct StaffType;
 //---------------------------------------------------------
 
 struct InstrumentGenre {
-    String id;
-    String name;
+    loia::String id;
+    loia::String name;
 
     InstrumentGenre() {}
 
@@ -57,8 +58,8 @@ struct InstrumentGenre {
 //---------------------------------------------------------
 
 struct InstrumentFamily {
-    String id;
-    String name;
+    loia::String id;
+    loia::String name;
 
     InstrumentFamily() {}
 
@@ -76,12 +77,12 @@ struct InstrumentTemplate {
     ~InstrumentTemplate();
     InstrumentTemplate &operator=(const InstrumentTemplate &);
 
-    String id;
-    String sound_id;
-    String track_name;
+    loia::String id;
+    loia::String sound_id;
+    loia::String track_name;
     InstrumentLabel instrument_name;
-    String music_xml_id; ///< used in MusicXML 3.0
-    String description;  ///< a longer description of the instrument
+    loia::String music_xml_id; ///< used in MusicXML 3.0
+    loia::String description;  ///< a longer description of the instrument
 
     size_t staff_count = 0;
     int sequence_order = 0;
@@ -118,7 +119,7 @@ struct InstrumentTemplate {
     bool extended = false; // belongs to extended instrument set if true
     bool single_note_dynamics = false;
 
-    String group_id;
+    loia::String group_id;
 
     GlissandoStyle glissando_style = GlissandoStyle::CHROMATIC;
 
@@ -127,13 +128,13 @@ struct InstrumentTemplate {
     void write(XmlWriter &xml) const;
     void read(XmlReader &);
     ClefTypeList clef_type(staff_idx_t staff_idx) const;
-    String family_id() const;
-    bool contains_genre(const String &genre_id) const;
+    loia::String family_id() const;
+    bool contains_genre(const loia::String &genre_id) const;
 
 private:
     void init(const InstrumentTemplate &);
-    void set_pitch_range(const String &s, int &a, int &b) const;
-    void link_genre(const String &);
+    void set_pitch_range(const loia::String &s, int &a, int &b) const;
+    void link_genre(const loia::String &);
 };
 
 //---------------------------------------------------------
@@ -141,8 +142,8 @@ private:
 //---------------------------------------------------------
 
 struct InstrumentGroup {
-    String id;
-    String name;
+    loia::String id;
+    loia::String name;
     bool extended; // belongs to extended instruments set if true
     loia::Vec<const InstrumentTemplate *> instrument_templates;
     void read(XmlReader &);
@@ -181,16 +182,16 @@ struct InstrumentCatalog {
 InstrumentCatalog &instrument_catalog();
 extern bool load_instrument_templates(loia::StrView instr_templates_path);
 extern const InstrumentTemplate *combined_template_search(const Instrument &instrument);
-extern InstrumentIndex search_template_index_for_track_name(const String &track_name);
-extern InstrumentIndex search_template_index_for_id(const String &id);
-extern const InstrumentTemplate *search_template(const String &name);
-extern const InstrumentTemplate *search_template_for_music_xml_id(const String &mxml_id);
-extern const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<String> &name_list, bool use_drumset = false,
+extern InstrumentIndex search_template_index_for_track_name(const loia::String &track_name);
+extern InstrumentIndex search_template_index_for_id(const loia::String &id);
+extern const InstrumentTemplate *search_template(const loia::String &name);
+extern const InstrumentTemplate *search_template_for_music_xml_id(const loia::String &mxml_id);
+extern const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<loia::String> &name_list, bool use_drumset = false,
                                                                      bool case_sensitive = true);
 extern const InstrumentTemplate *search_template_for_midi_program(int bank, int program, bool use_drumset = false);
-extern const InstrumentGenre *search_instrument_genre(const String &id);
+extern const InstrumentGenre *search_instrument_genre(const loia::String &id);
 
-extern void add_template_to_group(const InstrumentTemplate *templ, const String &group_id);
+extern void add_template_to_group(const InstrumentTemplate *templ, const loia::String &group_id);
 
 extern ClefType default_clef(int patch);
 } // namespace mu::engraving

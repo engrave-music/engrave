@@ -207,7 +207,7 @@ EngineContext::EngineContext(loia::StrView assets, loia::StrView cache_root) : i
     StaffType::init_staff_types((*d.configuration)->default_color());
 
     Drumset::init_drumset();
-    FiguredBass::read_config_file(String());
+    FiguredBass::read_config_file(loia::String());
     FretDiagram::clear_harmony_caches();
 
     (*d.music_xml)->init();

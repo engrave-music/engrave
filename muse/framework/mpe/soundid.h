@@ -24,8 +24,8 @@
 #define MUSE_MPE_SOUNDID_H
 
 #include <loia/flat_set.h>
-
-#include "types/string.h"
+#include <loia/str_view.h>
+#include <loia/string.h>
 
 namespace muse::mpe {
 enum class SoundId {
@@ -454,14 +454,14 @@ enum class SoundSubCategory {
 
 using SoundSubCategories = loia::FlatSet<SoundSubCategory>;
 
-const String &sound_id_to_string(SoundId id);
-SoundId sound_id_from_string(const String &str);
+const loia::String &sound_id_to_string(SoundId id);
+SoundId sound_id_from_string(loia::StrView str);
 
-const String &sound_category_to_string(SoundCategory category);
-SoundCategory sound_category_from_string(const String &str);
+const loia::String &sound_category_to_string(SoundCategory category);
+SoundCategory sound_category_from_string(loia::StrView str);
 
-const String &sound_sub_category_to_string(const SoundSubCategory &sub_category);
-SoundSubCategory sound_sub_category_from_string(const String &str);
+const loia::String &sound_sub_category_to_string(const SoundSubCategory &sub_category);
+SoundSubCategory sound_sub_category_from_string(loia::StrView str);
 } // namespace muse::mpe
 
 #endif // MUSE_MPE_SOUNDID_H

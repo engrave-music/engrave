@@ -55,7 +55,7 @@ public:
     using Part::origin_part;
     Part *origin_part_for_staff(staff_idx_t shared_staff_idx, const Fraction &tick) const;
 
-    String part_name() const override;
+    loia::String part_name() const override;
 
     PropertyValue get_property(Pid pid) const override;
     PropertyValue property_default(Pid pid) const override;

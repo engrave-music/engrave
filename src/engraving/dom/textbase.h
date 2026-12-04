@@ -24,6 +24,7 @@
 
 #include <loia/optional.h>
 #include <loia/small_vec.h>
+#include <loia/string.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 
@@ -31,6 +32,7 @@
 #include "draw/fontmetrics.h"
 #include "engraving/internal/engravingfontsprovider.h"
 #include "engravingitem.h"
+#include "global/types/text_ops.h"
 #include "property.h"
 
 namespace mu::engraving {
@@ -48,7 +50,7 @@ enum class VerticalAlignment : signed char { ALIGN_UNDEFINED = -1, ALIGN_NORMAL,
 
 enum class FormatId : char { BOLD, ITALIC, UNDERLINE, STRIKE, VALIGN, FONT_SIZE, FONT_FAMILY };
 
-using FormatValue = loia::Variant<loia::Monostate, bool, int, double, String>;
+using FormatValue = loia::Variant<loia::Monostate, bool, int, double, loia::String>;
 
 struct CharFormat {
     CharFormat() = default;
@@ -85,13 +87,13 @@ struct CharFormat {
 
     double font_size() const { return font_size_; }
 
-    const String &font_family() const { return font_family_; }
+    const loia::String &font_family() const { return font_family_; }
 
     void set_valign(VerticalAlignment val) { valign_ = val; }
 
     void set_font_size(double val) { font_size_ = val; }
 
-    void set_font_family(const String &val) { font_family_ = val; }
+    void set_font_family(const loia::String &val) { font_family_ = val; }
 
     FormatValue format_value(FormatId) const;
     void set_format_value(FormatId, const FormatValue &val);
@@ -101,7 +103,7 @@ private:
     FontStyle style_ = FontStyle::NORMAL;
     VerticalAlignment valign_ = VerticalAlignment::ALIGN_NORMAL;
     double font_size_ = 12.0;
-    String font_family_;
+    loia::String font_family_;
 };
 
 struct TextFragment {
@@ -109,11 +111,11 @@ struct TextFragment {
 public:
     mutable CharFormat format;
     PointF pos; // y is relative to TextBlock->y()
-    mutable String text;
+    mutable loia::String text;
 
     TextFragment() = default;
-    TextFragment(const String &s);
-    TextFragment(const CharFormat &format, const String &s);
+    TextFragment(const loia::String &s);
+    TextFragment(const CharFormat &format, const loia::String &s);
     TextFragment(const TextFragment &) = default;
     TextFragment &operator=(const TextFragment &) = default;
     TextFragment(TextFragment &&) noexcept = default;
@@ -128,7 +130,7 @@ public:
     void change_format(FormatId id, const FormatValue &data);
 
 private:
-    void resolve_fallback(muse::draw::Font::Type font_type, const muse::draw::FontMetrics &fm, String &family) const;
+    void resolve_fallback(muse::draw::Font::Type font_type, const muse::draw::FontMetrics &fm, loia::String &family) const;
 };
 
 using TextFragments = loia::SmallVec<TextFragment, 1>;
@@ -153,8 +155,8 @@ struct TextBlock {
     RectF bounding_rect() const { return shape_.bbox(); }
 
     size_t columns() const;
-    void insert(size_t column, const CharFormat &format, const String &s);
-    void append(const CharFormat &format, const String &s);
+    void insert(size_t column, const CharFormat &format, const loia::String &s);
+    void append(const CharFormat &format, const loia::String &s);
     void insert_empty_fragment_if_needed(const CharFormat &format);
     void remove_empty_fragment();
 
@@ -203,35 +205,35 @@ public:
 
     void set_position(AlignH val) { position_ = val; }
 
-    static String plain_to_xml_text(const String &s) { return s.to_xml_escaped(); }
+    static loia::String plain_to_xml_text(const loia::String &s) { return muse::text_ops::xml_escape(s); }
 
-    void set_plain_text(const String &t) { set_xml_text(plain_to_xml_text(t)); }
+    void set_plain_text(const loia::String &t) { set_xml_text(plain_to_xml_text(t)); }
 
-    virtual void set_xml_text(const String &);
+    virtual void set_xml_text(const loia::String &);
 
-    void set_xml_text(const char *str) { set_xml_text(String::from_utf8(str)); }
+    void set_xml_text(const char *str) { set_xml_text(muse::text_ops::from_utf8(str)); }
 
-    void check_custom_formatting(const String &);
-    String xml_text() const;
-    const String &xml_text(String &generated) const;
-    String plain_text() const;
+    void check_custom_formatting(const loia::String &);
+    loia::String xml_text() const;
+    const loia::String &xml_text(loia::String &generated) const;
+    loia::String plain_text() const;
 
     double line_spacing() const;
     double line_height() const;
     double base_line() const override;
 
-    bool empty() const { return xml_text().is_empty(); }
+    bool empty() const { return xml_text().empty(); }
 
-    void clear() { set_xml_text(String()); }
+    void clear() { set_xml_text(loia::String()); }
 
     virtual FontStyle font_style() const;
-    virtual String family() const;
+    virtual loia::String family() const;
     virtual double size() const;
 
     void set_output_format(FormatId id, const FormatValue &value);
 
     virtual void set_font_style(const FontStyle &val);
-    virtual void set_family(const String &val);
+    virtual void set_family(const loia::String &val);
     virtual void set_size(const double &val);
 
     bool anchor_to_end_of_previous() const { return anchor_to_end_of_previous_; }
@@ -247,8 +249,8 @@ public:
     friend struct TextBlock;
     friend struct TextFragment;
 
-    static String un_escape(String s);
-    static String escape(String s);
+    static loia::String un_escape(loia::String s);
+    static loia::String escape(loia::String s);
 
     loia::Vec<TextFragment> fragment_list() const; // for MusicXML formatted export
 
@@ -279,7 +281,7 @@ public:
     void init_text_style_type(TextStyleType id, bool preserve_different);
     void init_element_style(const ElementStyle *) override;
 
-    static const String undefined_font_family;
+    static const loia::String undefined_font_family;
     static const double undefined_font_size;
 
     bool bold() const { return font_style() & FontStyle::BOLD; }
@@ -350,7 +352,7 @@ public:
 
     void create_blocks();
     // Source-only runs retain symbol IDs without loading or measuring glyphs.
-    void create_blocks(LayoutData *ldata, bool source_only = false, const String *display_text = nullptr) const;
+    void create_blocks(LayoutData *ldata, bool source_only = false, const loia::String *display_text = nullptr) const;
     void layout_frame();
     void layout_frame(LayoutData *ldata) const;
 
@@ -401,15 +403,15 @@ protected:
     TextBase(const TextBase &);
     TextBase(ElementType type, const TextBase &);
 
-    bool prepare_format(const String &token, CharFormat &format) const;
+    bool prepare_format(const loia::String &token, CharFormat &format) const;
 
     bool layout_to_parent_width_ = false;
 
 private:
-    String gen_text(const LayoutData *ldata, bool source_only = false) const;
+    loia::String gen_text(const LayoutData *ldata, bool source_only = false) const;
 
     int get_property_flags_idx(Pid id) const override;
-    String strip_text(bool, bool, bool) const;
+    loia::String strip_text(bool, bool, bool) const;
 
     Sid default_pos_sid() const override;
 
@@ -432,7 +434,7 @@ private:
     // there are two representations of text; only one
     // might be valid and the other can be constructed from it
 
-    String text_; // cached
+    loia::String text_; // cached
     bool text_invalid_ = true;
 
     TextStyleType text_style_type_ = TextStyleType::DEFAULT; // text style id

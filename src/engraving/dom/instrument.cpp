@@ -25,6 +25,7 @@
 #include <loia/vec.h>
 
 #include "drumset.h"
+#include "global/types/text_ops.h"
 #include "instrtemplate.h"
 #include "log.h"
 #include "masterscore.h"
@@ -54,10 +55,10 @@ bool MidiArticulation::operator==(const MidiArticulation &i) const noexcept {
 //   Instrument
 //---------------------------------------------------------
 
-Instrument::Instrument(String id) {
+Instrument::Instrument(loia::String id) {
     id_ = id;
     auto channel = loia::make_box<InstrChannel>();
-    channel->set_name(String::from_utf8(InstrChannel::default_name));
+    channel->set_name(loia::String(InstrChannel::default_name));
     append_channel(loia::move(channel));
 
     min_pitch_a_ = ::mu::engraving::min_pitch;
@@ -125,13 +126,13 @@ void Instrument::clear_channels() {
     channel_.clear();
 }
 
-String Instrument::recognize_music_xml_id() const {
+loia::String Instrument::recognize_music_xml_id() const {
     // Return a MusicXML "Sound ID", which is essentially an instrument ID.
     // See https://github.com/w3c/musicxml/blob/gh-pages/schema/sounds.xml
-    static const String default_music_xml_id("keyboard.piano");
-    static const String default_music_xml_percussion_id("drum.group"); // our General MIDI Percussion
+    static const loia::String default_music_xml_id("keyboard.piano");
+    static const loia::String default_music_xml_percussion_id("drum.group"); // our General MIDI Percussion
 
-    loia::Vec<String> name_list;
+    loia::Vec<loia::String> name_list;
     name_list.reserve(3);
 
     name_list.push_back(track_name_);
@@ -140,7 +141,7 @@ String Instrument::recognize_music_xml_id() const {
 
     const InstrumentTemplate *tmpl_by_name = mu::engraving::search_template_for_instr_name_list(name_list, use_drumset_);
 
-    if (tmpl_by_name && !tmpl_by_name->music_xml_id.is_empty()) {
+    if (tmpl_by_name && !tmpl_by_name->music_xml_id.empty()) {
         return tmpl_by_name->music_xml_id;
     }
 
@@ -153,14 +154,14 @@ String Instrument::recognize_music_xml_id() const {
     const InstrumentTemplate *tmpl_midi_program =
         mu::engraving::search_template_for_midi_program(channel->bank(), channel->program(), use_drumset_);
 
-    if (tmpl_midi_program && !tmpl_midi_program->music_xml_id.is_empty()) {
+    if (tmpl_midi_program && !tmpl_midi_program->music_xml_id.empty()) {
         return tmpl_midi_program->music_xml_id;
     }
 
     return use_drumset_ ? default_music_xml_percussion_id : default_music_xml_id;
 }
 
-String Instrument::recognize_id() const {
+loia::String Instrument::recognize_id() const {
     // When reading a score created with pre-3.6, MuseScore's instrument ID
     // isn't saved in the score file, so we must try to guess the ID based on
     // the MusicXML ID, which is saved. However, MusicXML IDs are not unique,
@@ -192,14 +193,14 @@ String Instrument::recognize_id() const {
 
     // Several instruments have MusicXML ID "strings.group". Let's use the
     // value of controller 32 of the "arco" channel to distinguish them.
-    const String arco = String("arco");
-    const bool group_hack = music_xml_id_ == String("strings.group");
+    const loia::String arco = loia::String("arco");
+    const bool group_hack = music_xml_id_ == "strings.group";
     const int idxref = channel_idx(arco);
     const int val32ref = (idxref < 0) ? -1 : channel(idxref)->bank();
 
     // For other instruments, consider how closely the instrument data
     // matches each of our templates. Use the ID that gives the best match.
-    String fallback;             // ID that gave the best match so far
+    loia::String fallback;       // ID that gave the best match so far
     int best_match_strength = 0; // higher when ID is a better match
 
     for (const InstrumentGroup *g : instrument_catalog().groups) {
@@ -208,7 +209,7 @@ String Instrument::recognize_id() const {
                 continue;
             }
             if (group_hack) {
-                if (fallback.is_empty()) {
+                if (fallback.empty()) {
                     // Instrument "Strings" doesn't have bank defined so
                     // if no "strings.group" instrument with requested bank
                     // is found, assume "Strings".
@@ -224,7 +225,7 @@ String Instrument::recognize_id() const {
                                      ((max_pitch_a() == it->max_pitch_a) ? 1 : 0) + ((max_pitch_p() == it->max_pitch_p) ? 1 : 0);
                 const int perfect_match_strength = 4;
                 assert(match_strength <= perfect_match_strength);
-                if (fallback.is_empty() || match_strength > best_match_strength) {
+                if (fallback.empty() || match_strength > best_match_strength) {
                     // Set a fallback ID or update it because we've found a better one.
                     fallback = it->id;
                     best_match_strength = match_strength;
@@ -241,7 +242,7 @@ String Instrument::recognize_id() const {
         }
     }
 
-    if (!fallback.is_empty()) {
+    if (!fallback.empty()) {
         return fallback;
     }
 
@@ -264,7 +265,7 @@ int Instrument::recognize_midi_program() const {
 //   action
 //---------------------------------------------------------
 
-NamedEventList *Instrument::midi_action(const String &s, int channel_idx) const {
+NamedEventList *Instrument::midi_action(const loia::String &s, int channel_idx) const {
     // first look in channel list
 
     for (const NamedEventList &a : channel_[channel_idx]->midi_actions) {
@@ -364,7 +365,7 @@ void InstrChannel::set_reverb(char value) {
 //   setName
 //---------------------------------------------------------
 
-void InstrChannel::set_name(const String &value) {
+void InstrChannel::set_name(const loia::String &value) {
     if (name_ != value) {
         name_ = value;
         fire_property_changed(Prop::NAME);
@@ -375,7 +376,7 @@ void InstrChannel::set_name(const String &value) {
 //   setSynti
 //---------------------------------------------------------
 
-void InstrChannel::set_synti(const String &value) {
+void InstrChannel::set_synti(const loia::String &value) {
     if (synti_ != value) {
         synti_ = value;
         fire_property_changed(Prop::SYNTI);
@@ -579,10 +580,10 @@ void PartChannelSettingsLink::property_changed(InstrChannel::Prop p) {
 //   channelIdx
 //---------------------------------------------------------
 
-int Instrument::channel_idx(const String &s) const {
+int Instrument::channel_idx(const loia::String &s) const {
     int idx = 0;
     for (const InstrChannel *a : channel_) {
-        if (a->name().is_empty() && s == InstrChannel::default_name) {
+        if (a->name().empty() && s == InstrChannel::default_name) {
             return idx;
         }
         if (s == a->name()) {
@@ -597,7 +598,7 @@ int Instrument::channel_idx(const String &s) const {
 //   getVelocityMultiplier
 //---------------------------------------------------------
 
-double Instrument::get_velocity_multiplier(const String &name) const {
+double Instrument::get_velocity_multiplier(const loia::String &name) const {
     for (const MidiArticulation &a : articulation_) {
         if (a.name == name) {
             return double(a.velocity) / 100;
@@ -610,7 +611,7 @@ double Instrument::get_velocity_multiplier(const String &name) const {
 //   updateGateTime
 //---------------------------------------------------------
 
-void Instrument::update_gate_time(int *gate_time, const String &name) const {
+void Instrument::update_gate_time(int *gate_time, const loia::String &name) const {
     for (const MidiArticulation &a : articulation_) {
         if (a.name == name) {
             // Imagine ["staccato", "accent"] articulations
@@ -641,12 +642,12 @@ void Instrument::switch_expressive(MasterScore *score, Synthesizer *synth, bool 
 }
 
 bool Instrument::is_vocal_instrument() const {
-    String instrument_family = family();
+    loia::String instrument_family = family();
     return instrument_family == "voices" || instrument_family == "voice-groups";
 }
 
 bool Instrument::is_normally_multi_stave_instrument() const {
-    String instrument_family = family();
+    loia::String instrument_family = family();
     return instrument_family == "keyboards" || instrument_family == "organs" || instrument_family == "keyboard-percussion" ||
            instrument_family == "harps" || instrument_family == "accordions";
 }
@@ -711,8 +712,8 @@ bool Instrument::operator!=(const Instrument &i) const { return !(*this == i); }
 
 bool Instrument::is_different_instrument(const Instrument &i) const { return this->operator!=(i); }
 
-String Instrument::family() const {
-    static const String no_family = "-";
+loia::String Instrument::family() const {
+    static const loia::String no_family = "-";
 
     if (family_cache_.empty()) {
         auto search = search_template_index_for_id(id_);
@@ -724,11 +725,11 @@ String Instrument::family() const {
         }
     }
 
-    return family_cache_ == no_family ? String() : family_cache_;
+    return family_cache_ == no_family ? loia::String() : family_cache_;
 }
 
-String Instrument::group() const {
-    static const String no_group = "-";
+loia::String Instrument::group() const {
+    static const loia::String no_group = "-";
 
     if (group_cache_.empty()) {
         auto search = search_template_index_for_id(id_);
@@ -740,7 +741,7 @@ String Instrument::group() const {
         }
     }
 
-    return group_cache_ == no_group ? String() : group_cache_;
+    return group_cache_ == no_group ? loia::String() : group_cache_;
 }
 
 //---------------------------------------------------------
@@ -822,7 +823,7 @@ int Instrument::max_pitch_a() const { return max_pitch_a_; }
 //   musicXmlId
 //---------------------------------------------------------
 
-String Instrument::music_xml_id() const { return music_xml_id_; }
+loia::String Instrument::music_xml_id() const { return music_xml_id_; }
 
 //---------------------------------------------------------
 //   instrument
@@ -866,7 +867,7 @@ void InstrumentList::set_instrument(Instrument *instr, int tick) {
     }
 }
 
-bool InstrumentList::contains(const String &instrument_id) const {
+bool InstrumentList::contains(const loia::String &instrument_id) const {
     for (const auto &pair : *this) {
         if (pair.second->id() == instrument_id) {
             return true;
@@ -880,17 +881,17 @@ bool InstrumentList::contains(const String &instrument_id) const {
 //   trackName
 //---------------------------------------------------------
 
-String Instrument::track_name() const { return track_name_; }
+loia::String Instrument::track_name() const { return track_name_; }
 
-void Instrument::set_track_name(const String &s) { track_name_ = s; }
+void Instrument::set_track_name(const loia::String &s) { track_name_ = s; }
 
-String Instrument::name_as_xml_text() const { return instrument_label_.long_name(); }
+loia::String Instrument::name_as_xml_text() const { return instrument_label_.long_name(); }
 
-String Instrument::name_as_plain_text() const { return TextBase::un_escape(instrument_label_.long_name()); }
+loia::String Instrument::name_as_plain_text() const { return TextBase::un_escape(instrument_label_.long_name()); }
 
-String Instrument::abbreviature_as_xml_text() const { return instrument_label_.short_name(); }
+loia::String Instrument::abbreviature_as_xml_text() const { return instrument_label_.short_name(); }
 
-String Instrument::abbreviature_as_plain_text() const { return TextBase::un_escape(instrument_label_.short_name()); }
+loia::String Instrument::abbreviature_as_plain_text() const { return TextBase::un_escape(instrument_label_.short_name()); }
 
 Instrument Instrument::from_template(const InstrumentTemplate *templ) {
     Instrument instrument(templ->id);
@@ -922,7 +923,7 @@ Instrument Instrument::from_template(const InstrumentTemplate *templ) {
 
     if (instrument.channel_.empty()) {
         auto fallback_channel = loia::make_box<InstrChannel>();
-        fallback_channel->set_name(String::from_utf8(InstrChannel::default_name));
+        fallback_channel->set_name(loia::String(InstrChannel::default_name));
         fallback_channel->set_program(instrument.recognize_midi_program());
         instrument.append_channel(loia::move(fallback_channel));
     }
@@ -944,11 +945,11 @@ bool Instrument::is_primary() const { return is_primary_; }
 void Instrument::set_is_primary(bool is_primary) { is_primary_ = is_primary; }
 
 void Instrument::update_instrument_id() {
-    if (music_xml_id_.is_empty()) {
+    if (music_xml_id_.empty()) {
         music_xml_id_ = recognize_music_xml_id();
     }
 
-    if (id_.is_empty()) {
+    if (id_.empty()) {
         id_ = recognize_id();
     }
 }
@@ -970,7 +971,9 @@ InstrChannel *Instrument::playback_channel(int idx, MasterScore *score) { return
 //---------------------------------------------------------
 
 bool Instrument::get_single_note_dynamics_from_template() const {
-    String template_name = track_name().to_lower().replace(" ", "-").replace("♭", "b");
+    loia::String template_name = muse::text_ops::to_lower(track_name());
+    muse::text_ops::replace_in_place(template_name, " ", "-");
+    muse::text_ops::replace_in_place(template_name, "♭", "b");
     const InstrumentTemplate *tp = search_template(template_name);
     if (tp) {
         return tp->single_note_dynamics;

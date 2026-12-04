@@ -25,6 +25,7 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -52,7 +53,7 @@ namespace mu::engraving::read {
 struct ConnectorInfoReader;
 
 struct TextStyleMap {
-    String name;
+    loia::String name;
     TextStyleType ss;
 };
 

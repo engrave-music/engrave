@@ -321,7 +321,7 @@ loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::
     if (format == engrave::Format::MSCX) {
         muse::XmlStreamReader reader(*saved);
         while (!reader.at_end()) reader.read_next();
-        EXPECT_FALSE(reader.is_error()) << reader.error_string().to_std_string();
+        EXPECT_FALSE(reader.is_error()) << reader.error_string().c_str();
     }
     auto reopened = g_engine->open(*saved, {.format = format});
     EXPECT_TRUE(reopened);

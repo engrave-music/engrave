@@ -24,19 +24,21 @@
 
 #include "engraving/dom/interval.h"
 #include "engraving/dom/mscore.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 
 using namespace mu::engraving;
 using namespace mu::iex::musicxml;
 
-static const loia::Vec<String> vocal_instrument_names =
-    loia::Vec<String>::of(String("Voice"), String("Soprano"), String("Mezzo-Soprano"), String("Alto"), String("Tenor"), String("Baritone"),
-                          String("Bass"), String("Women"), String("Men"));
+static const loia::Vec<loia::String> vocal_instrument_names = loia::Vec<loia::String>::of(
+    loia::String("Voice"), loia::String("Soprano"), loia::String("Mezzo-Soprano"), loia::String("Alto"), loia::String("Tenor"),
+    loia::String("Baritone"), loia::String("Bass"), loia::String("Women"), loia::String("Men"));
 
-static const loia::Vec<String> percussion_instrument_names = loia::Vec<String>::of(
-    String("Percussion"), String("Timpani"), String("Glockenspiel"), String("Xylophone"), String("Vibraphone"), String("Marimba"),
-    String("Bell"), String("Drum"), String("Cymbal"), String("Triangle"), String("Claves"), String("Wood Blocks"), String("Tambourine"),
-    String("Finger Snap"), String("Hand Clap"), String("Slap"), String("Stamp"));
+static const loia::Vec<loia::String> percussion_instrument_names = loia::Vec<loia::String>::of(
+    loia::String("Percussion"), loia::String("Timpani"), loia::String("Glockenspiel"), loia::String("Xylophone"),
+    loia::String("Vibraphone"), loia::String("Marimba"), loia::String("Bell"), loia::String("Drum"), loia::String("Cymbal"),
+    loia::String("Triangle"), loia::String("Claves"), loia::String("Wood Blocks"), loia::String("Tambourine"), loia::String("Finger Snap"),
+    loia::String("Hand Clap"), loia::String("Slap"), loia::String("Stamp"));
 
 int MusicXmlOctaveShiftList::octave_shift(const Fraction f) const {
     if (empty()) {
@@ -53,40 +55,28 @@ int MusicXmlOctaveShiftList::octave_shift(const Fraction f) const {
 void MusicXmlOctaveShiftList::add_octave_shift(const int shift, const Fraction f) {
     IF_ASSERT_FAILED(Fraction(0, 1) <= f) { return; }
 
-    //LOGD("addOctaveShift(shift %d f %s)", shift, muPrintable(f.print()));
     auto i = find(f);
     if (i == end()) {
-        //LOGD("addOctaveShift: not found, inserting");
         emplace(f, shift);
     } else {
-        //LOGD("addOctaveShift: found %d, adding", (*this)[f]);
         (*this)[f] += shift;
-        //LOGD("addOctaveShift: res %d", (*this)[f]);
     }
 }
 
 void MusicXmlOctaveShiftList::calc_octave_shift_shifts() {
-    /*
-    for (auto i = cbegin(); i != cend(); ++i)
-          LOGD(" [%s : %d]", muPrintable((*i).first.print()), (*i).second);
-     */
-
     // to each MusicXmlOctaveShiftList entry, add the sum of all previous ones
     int current_shift = 0;
     for (auto i = begin(); i != end(); ++i) {
         current_shift += i->second;
         i->second = current_shift;
     }
-
-    /*
-    for (auto i = cbegin(); i != cend(); ++i)
-          LOGD(" [%s : %d]", muPrintable((*i).first.print()), (*i).second);
-     */
 }
 
-MusicXmlPart::MusicXmlPart(String id, String name) : id_(id), name_(name) { octave_shifts_.resize(::mu::engraving::max_staves); }
+MusicXmlPart::MusicXmlPart(loia::String id, loia::String name) : id_(id), name_(name) {
+    octave_shifts_.resize(::mu::engraving::max_staves);
+}
 
-void MusicXmlPart::add_measure_number_and_duration(String measure_number, Fraction measure_duration) {
+void MusicXmlPart::add_measure_number_and_duration(loia::String measure_number, Fraction measure_duration) {
     measure_numbers_.push_back(measure_number);
     measure_durations_.push_back(measure_duration);
 }
@@ -104,24 +94,20 @@ Fraction MusicXmlPart::measure_duration(size_t i) const {
     return Fraction(0, 0); // return invalid fraction
 }
 
-String MusicXmlPart::to_string() const {
-    String res = String("part id '%1' name '%2' print %3 abbr '%4' print %5 maxStaff %6\n")
-                     .arg(id_, name_)
-                     .arg(print_name_)
-                     .arg(abbr_)
-                     .arg(print_abbr_, max_staff_);
+loia::String MusicXmlPart::to_string() const {
+    loia::String res = muse::text_ops::arg("part id '%1' name '%2' print %3 abbr '%4' print %5 maxStaff %6\n", id_, name_, print_name_,
+                                           abbr_, print_abbr_, max_staff_);
 
     for (const auto &p : voicelist) {
-        res += String("voice %1 map staff data %2\n").arg(String::number(p.first + 1), p.second.to_string());
+        res += muse::text_ops::arg("voice %1 map staff data %2\n", muse::text_ops::number(p.first + 1), p.second.to_string());
     }
 
     for (size_t i = 0; i < measure_numbers_.size(); ++i) {
         if (i > 0) {
             res += "\n";
         }
-        res += String("measure %1 duration %2 (%3)")
-                   .arg(measure_numbers_[i], measure_durations_[i].to_string())
-                   .arg(measure_durations_[i].ticks());
+        res += muse::text_ops::arg("measure %1 duration %2 (%3)", measure_numbers_[i], measure_durations_[i].to_string(),
+                                   measure_durations_[i].ticks());
     }
 
     return res;
@@ -185,7 +171,7 @@ bool MusicXmlPart::is_vocal_staff() const {
 }
 
 bool MusicXmlPart::is_percussion_staff() const {
-    for (const String &name : ::percussion_instrument_names) {
+    for (const loia::String &name : ::percussion_instrument_names) {
         if (name_.contains(name)) {
             return true;
         }

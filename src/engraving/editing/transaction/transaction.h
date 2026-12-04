@@ -3,6 +3,7 @@
 
 #include <loia/fn.h>
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 
@@ -42,7 +43,7 @@ void apply_property(EngravingObject &object, Pid id, const PropertyValue &value,
 void apply_text_line_property(EngravingObject &object, const PropertyValue &value);
 void apply_text_format(TextBase &text, Pid id, const PropertyValue &value, PropertyFlags flags);
 void apply_part_membership(Part &part, size_t index, bool adding);
-void apply_part_label(Part &part, Fraction tick, const String &value, bool long_name);
+void apply_part_label(Part &part, Fraction tick, const loia::String &value, bool long_name);
 void apply_staff_membership(Staff &staff, staff_idx_t index, bool adding);
 void apply_staff_brackets(Staff &staff, size_t level, BracketType type, size_t span, bool adding);
 void apply_staff_tracks(Measure &measure, staff_idx_t first, staff_idx_t last, bool adding);
@@ -72,7 +73,7 @@ struct Transaction {
     void change_staff_membership(Staff *staff, staff_idx_t index, bool adding);
 
     void change_part_membership(Part *part, size_t index, bool adding);
-    void change_part_label(Fraction tick, Part *part, const String &value, bool long_name);
+    void change_part_label(Fraction tick, Part *part, const loia::String &value, bool long_name);
 
     void change_shared_origin(SharedPart *shared, Part *origin, bool connecting);
     void change_stave_sharing_state(SharedPart &part, const Fraction &tick, const AuthoredStaveSharingState *state);

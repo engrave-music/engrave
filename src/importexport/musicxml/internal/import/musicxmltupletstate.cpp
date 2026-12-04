@@ -78,14 +78,6 @@ void MusicXmlTupletState::determine_tuplet_fraction_and_full_duration(const Frac
         full_duration.reduce();
         fraction = Fraction(1, 1);
     }
-
-    /*
-    LOGD("duration %s fraction %s fullDuration %s",
-           muPrintable(duration.toString()),
-           muPrintable(fraction.toString()),
-           muPrintable(fullDuration.toString())
-           );
-    */
 }
 
 //---------------------------------------------------------
@@ -121,16 +113,6 @@ Fraction MusicXmlTupletState::missing_tuplet_duration(const Fraction duration) {
 
 bool MusicXmlTupletState::is_tuplet_filled(const TDuration normal_type, [[maybe_unused]] const Fraction time_mod) {
     bool res = false;
-    /*
-    const auto normalNotes = state.normalNotes_;
-    LOGD("duration %s normalType %s timeMod %s normalNotes %d actualNotes %d",
-           muPrintable(state.duration_.toString()),
-           muPrintable(normalType.fraction().toString()),
-           muPrintable(timeMod.toString()),
-           normalNotes,
-           actualNotes
-           );
-    */
 
     if (normal_type.is_valid()) {
         int matched_normal_type = int(normal_type.type());
@@ -228,16 +210,6 @@ void MusicXmlTupletState::match_type_and_count(int &note_type, int &note_count) 
  */
 
 void MusicXmlTupletState::add_duration_to_tuplet(const Fraction dur, const Fraction time_mod) {
-    /*
-    LOGD("1 duration %s timeMod %s -> state.tupletType %d state.tupletCount %d state.actualNotes %d state.normalNotes %d",
-           muPrintable(duration.print()),
-           muPrintable(timeMod.print()),
-           tupletType_,
-           tupletCount_,
-           actualNotes_,
-           normalNotes_
-           );
-    */
     if (duration <= Fraction(0, 1)) {
         // first note: init variables
         actual_notes = time_mod.denominator();
@@ -252,15 +224,6 @@ void MusicXmlTupletState::add_duration_to_tuplet(const Fraction dur, const Fract
         smallest_note_count += note_count;
     }
     duration += dur;
-    /*
-    LOGD("2 duration %s -> state.tupletType %d state.tupletCount %d state.actualNotes %d state.normalNotes %d",
-           muPrintable(duration.print()),
-           tupletType_,
-           tupletCount_,
-           actualNotes_,
-           normalNotes_
-           );
-    */
 }
 
 //---------------------------------------------------------
@@ -286,7 +249,6 @@ MusicXmlTupletFlags MusicXmlTupletState::determine_tuplet_action(const Fraction 
         // recover by simply stopping the current tuplet first
         if (!is_tuplet_filled(normal_type, time_mod)) {
             missing_previous_duration = missing_tuplet_duration(duration);
-            //LOGD("tuplet incomplete, missing %s", muPrintable(missingPreviousDuration.print()));
         }
         *this = {};
         res |= MusicXmlTupletFlag::STOP_PREVIOUS;
@@ -298,7 +260,6 @@ MusicXmlTupletFlags MusicXmlTupletState::determine_tuplet_action(const Fraction 
         // recover by simply stopping the current tuplet first
         if (!is_tuplet_filled(normal_type, time_mod)) {
             missing_previous_duration = missing_tuplet_duration(duration);
-            //LOGD("tuplet incomplete, missing %s", muPrintable(missingPreviousDuration.print()));
         }
         *this = {};
         res |= MusicXmlTupletFlag::STOP_PREVIOUS;
@@ -343,7 +304,7 @@ MusicXmlTupletFlags MusicXmlTupletState::determine_tuplet_action(const Fraction 
             (act_notes == 1 && nor_notes == 1)) { // incorrect ??? check scenario incomplete tuplet w/o start
             if (act_notes > nor_notes && !is_tuplet_filled(normal_type, time_mod)) {
                 missing_current_duration = missing_tuplet_duration(duration);
-                LOGD("current tuplet incomplete, missing %s", muPrintable(missing_current_duration.to_string()));
+                LOGD("current tuplet incomplete, missing %s", missing_current_duration.to_string().c_str());
             }
 
             *this = {};

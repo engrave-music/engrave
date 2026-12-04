@@ -42,7 +42,7 @@ using namespace mu::engraving;
 using namespace muse;
 using namespace muse::mpe;
 
-static const String playback_events_rendering_dir("playback/playbackeventsrenderer_data/");
+static const loia::String playback_events_rendering_dir("playback/playbackeventsrenderer_data/");
 static constexpr duration_t quarter_note_duration = 500000;                               // duration in microseconds for 4/4 120BPM
 static constexpr duration_t quaver_note_duration = ::quarter_note_duration / 2;           // duration in microseconds for 4/4 120BPM
 static constexpr duration_t semi_quaver_note_duration = ::quaver_note_duration / 2;       // duration in microseconds for 4/4 120BPM

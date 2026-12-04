@@ -41,7 +41,7 @@ struct SetupDataResolverBase {
 
         result = T::do_resolve(instrument);
         result.supports_single_note_dynamics = instrument->single_note_dynamics();
-        result.music_xml_sound_id = loia::Optional(instrument->music_xml_id().to_loia_string());
+        result.music_xml_sound_id = loia::Optional(instrument->music_xml_id());
 
         return result.is_valid();
     }

@@ -24,6 +24,7 @@
 
 #include <loia/array.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "textbase.h"
@@ -62,9 +63,9 @@ public:
 
     Measure *measure() const { return (Measure *) ownership_parent(); }
 
-    String label() const { return label_; }
+    loia::String label() const { return label_; }
 
-    void set_label(const String &s) { label_ = s; }
+    void set_label(const loia::String &s) { label_ = s; }
 
     PropertyValue get_property(Pid property_id) const override;
     bool set_property(Pid property_id, const PropertyValue &) override;
@@ -80,11 +81,11 @@ public:
         MarkerType::FINE, MarkerType::TOCODA, MarkerType::TOCODASYM, MarkerType::DA_CODA, MarkerType::DA_DBLCODA,
     };
 
-    String symbol_string() const;
+    loia::String symbol_string() const;
 
 private:
     MarkerType marker_type_ = MarkerType::FINE;
-    String label_ = "fine"; ///< referenced from Jump() element
+    loia::String label_ = "fine"; ///< referenced from Jump() element
 
     bool center_on_symbol_ = true;
 };

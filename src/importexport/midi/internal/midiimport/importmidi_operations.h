@@ -31,7 +31,6 @@
 #include <loia/vec.h>
 
 #include "../midishared/midifile.h"
-#include "global/types/string.h"
 #include "importmidi_inner.h"
 #include "importmidi_operation.h"
 
@@ -154,7 +153,7 @@ struct Opers {
     // data that cannot be changed by the user
     TrackOp<int> channel = TrackOp<int>(int());
     TrackOp<loia::String> staff_name = TrackOp<loia::String>(loia::String()); // will be converted to unicode later
-    TrackOp<muse::String> midi_instr_name = TrackOp<muse::String>(muse::String());
+    TrackOp<loia::String> midi_instr_name = TrackOp<loia::String>(loia::String());
     TrackOp<loia::Vec<const engraving::InstrumentTemplate *>> ms_instr_list =
         TrackOp<loia::Vec<const engraving::InstrumentTemplate *>>(loia::Vec<const engraving::InstrumentTemplate *>());
     TrackOp<bool> is_drum_track = TrackOp<bool>(false);
@@ -219,7 +218,7 @@ struct FileData {
     // multiple lyric tracks, and lyric track count != MIDI track count in
     // general.
     loia::Vec<loia::BTreeMultiMap<ReducedFraction, loia::String>> lyric_tracks;
-    loia::BTreeMultiMap<ReducedFraction, muse::String> chord_names;
+    loia::BTreeMultiMap<ReducedFraction, loia::String> chord_names;
     HumanBeatData human_beat_data;
 };
 

@@ -25,6 +25,7 @@
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "draw/types/font.h"
@@ -94,11 +95,11 @@ struct FretItem {
     static const loia::Vec<FretItem::MarkerTypeNameItem> marker_type_name_map;
     static const loia::Vec<FretItem::DotTypeNameItem> dot_type_name_map;
 
-    static Char marker_to_char(FretMarkerType t);
-    static String marker_type_to_name(FretMarkerType t);
-    static FretMarkerType name_to_marker_type(String n);
-    static String dot_type_to_name(FretDotType t);
-    static FretDotType name_to_dot_type(String n);
+    static char32_t marker_to_char(FretMarkerType t);
+    static loia::String marker_type_to_name(FretMarkerType t);
+    static FretMarkerType name_to_marker_type(loia::String n);
+    static loia::String dot_type_to_name(FretDotType t);
+    static FretDotType name_to_dot_type(loia::String n);
 };
 
 // The three main storage containers used by fret diagrams
@@ -107,9 +108,9 @@ typedef muse::FlatMap<int, FretItem::Marker> MarkerMap;
 typedef muse::FlatMap<int, loia::Vec<FretItem::Dot>> DotMap;
 
 struct DiagramInfo {
-    String harmony_name;
-    String diagram_xml;
-    String diagram_pattern;
+    loia::String harmony_name;
+    loia::String diagram_xml;
+    loia::String diagram_pattern;
 };
 
 ///    Fretboard diagram
@@ -135,11 +136,11 @@ public:
 
     Segment *segment() const;
 
-    String pattern_from_diagram() const;
-    loia::Vec<String> harmonies_from_pattern(const String &pattern) const;
-    loia::Vec<DiagramInfo> patterns_from_harmony(const String &harmony_name);
+    loia::String pattern_from_diagram() const;
+    loia::Vec<loia::String> harmonies_from_pattern(const loia::String &pattern) const;
+    loia::Vec<DiagramInfo> patterns_from_harmony(const loia::String &harmony_name);
 
-    void update_diagram(const String &harmony_name);
+    void update_diagram(const loia::String &harmony_name);
 
     double main_width() const;
 
@@ -187,12 +188,12 @@ public:
 
     Orientation orientation() const { return orientation_; }
 
-    String harmony_plain_text() const;
-    String harmony_display_text() const;
+    loia::String harmony_plain_text() const;
+    loia::String harmony_display_text() const;
 
     Harmony *harmony() const { return harmony_; }
 
-    void set_harmony(String harmony_text);
+    void set_harmony(loia::String harmony_text);
 
     loia::Vec<FretItem::Dot> dot(int s, int f = 0) const;
     FretItem::Marker marker(int s) const;
@@ -233,15 +234,15 @@ public:
     static void clear_harmony_caches();
 
     bool is_in_fret_box() const;
-    bool is_custom(const String &harmony_name_for_compare) const;
+    bool is_custom(const loia::String &harmony_name_for_compare) const;
 
     bool allow_time_anchor() const override { return ownership_parent() && parent()->is_segment(); }
 
     struct FingeringItem {
-        String finger_number;
+        loia::String finger_number;
         PointF pos;
 
-        FingeringItem(String s, PointF p) : finger_number(s), pos(p) {}
+        FingeringItem(loia::String s, PointF p) : finger_number(s), pos(p) {}
     };
 
     struct LayoutData : public EngravingItem::LayoutData {
@@ -260,7 +261,7 @@ public:
         double grid_height = 0.0;
         loia::Vec<FingeringItem> fingering_items;
         loia::Vec<PainterPath> slur_paths;
-        String fret_text = String();
+        loia::String fret_text = loia::String();
     };
     DECLARE_LAYOUTDATA_METHODS(FretDiagram)
 

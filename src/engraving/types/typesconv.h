@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/guitarbend.h"
@@ -35,24 +36,24 @@ namespace mu::engraving {
 struct TConv {
     TConv() = default;
 
-    static String to_xml(const loia::Vec<int> &v);
-    static loia::Vec<int> from_xml(const String &tag, const loia::Vec<int> &def);
+    static loia::String to_xml(const loia::Vec<int> &v);
+    static loia::Vec<int> from_xml(loia::StrView tag, const loia::Vec<int> &def);
 
-    static String to_xml(const loia::Vec<string_idx_t> &v);
-    static loia::Vec<string_idx_t> from_xml(const String &tag, const loia::Vec<string_idx_t> &def);
+    static loia::String to_xml(const loia::Vec<string_idx_t> &v);
+    static loia::Vec<string_idx_t> from_xml(loia::StrView tag, const loia::Vec<string_idx_t> &def);
 
     static loia::StrView to_xml(ElementType v);
     static ElementType from_xml(loia::StrView tag, ElementType def, bool silent = false);
 
-    static String to_xml(AlignH v);
-    static String to_xml(AlignV v);
-    static String to_xml(Align v);
-    static Align from_xml(const String &str, Align def);
+    static loia::String to_xml(AlignH v);
+    static loia::String to_xml(AlignV v);
+    static loia::String to_xml(Align v);
+    static Align from_xml(loia::StrView str, Align def);
     static AlignH from_xml(loia::StrView str, AlignH def);
     static AlignV from_xml(loia::StrView str, AlignV def);
 
-    static String to_xml(OrnamentInterval interval);
-    static OrnamentInterval from_xml(const String &str, OrnamentInterval def);
+    static loia::String to_xml(OrnamentInterval interval);
+    static OrnamentInterval from_xml(loia::StrView str, OrnamentInterval def);
     static IntervalStep from_xml(loia::StrView tag, IntervalStep def);
     static IntervalType from_xml(loia::StrView tag, IntervalType def);
 
@@ -86,7 +87,7 @@ struct TConv {
     static loia::StrView to_xml(DynamicSpeed v);
     static DynamicSpeed from_xml(loia::StrView tag, DynamicSpeed def);
 
-    static String to_xml(HookType v);
+    static loia::String to_xml(HookType v);
     static HookType from_xml(loia::StrView tag, HookType def);
 
     static loia::StrView to_xml(LineType v);
@@ -111,12 +112,12 @@ struct TConv {
     static muse::FlatMap<int /*positionTick*/, double> easing_value_curve(const int ticks_duration, const int steps_count,
                                                                           const double amplitude, const ChangeMethod method);
 
-    static String to_xml(const PitchValue &v);
+    static loia::String to_xml(const PitchValue &v);
 
-    static String to_xml(AccidentalRole v);
+    static loia::String to_xml(AccidentalRole v);
     static AccidentalRole from_xml(loia::StrView tag, AccidentalRole def);
 
-    static String to_xml(BeatsPerSecond v, int precision);
+    static loia::String to_xml(BeatsPerSecond v, int precision);
     static BeatsPerSecond from_xml(loia::StrView tag, BeatsPerSecond def);
 
     static loia::StrView to_xml(DurationType v);
@@ -172,9 +173,9 @@ struct TConv {
     static loia::StrView to_xml(ArpeggioType v);
     static ArpeggioType from_xml(loia::StrView tag, ArpeggioType def);
 
-    static String to_xml(EmbellishmentType v);
+    static loia::String to_xml(EmbellishmentType v);
     static EmbellishmentType from_xml(loia::StrView tag, EmbellishmentType def);
-    static loia::Vec<String> embellishment_notes(EmbellishmentType v);
+    static loia::Vec<loia::String> embellishment_notes(EmbellishmentType v);
     static size_t embellishments_count();
 
     static loia::StrView to_xml(ChordLineType v);
@@ -186,7 +187,7 @@ struct TConv {
     static loia::StrView to_xml(NoteCaseType v);
     static NoteCaseType from_xml(loia::StrView tag, NoteCaseType def);
 
-    static const String &user_name(DrumNum v);
+    static const loia::String &user_name(DrumNum v);
 
     static loia::StrView to_xml(GlissandoType v);
     static GlissandoType from_xml(loia::StrView tag, GlissandoType def);
@@ -206,7 +207,7 @@ struct TConv {
     static loia::StrView to_xml(VibratoType v);
     static VibratoType from_xml(loia::StrView tag, VibratoType def);
 
-    static String text(ArticulationTextType v);
+    static loia::String text(ArticulationTextType v);
     static loia::StrView to_xml(ArticulationTextType v);
     static ArticulationTextType from_xml(loia::StrView tag, ArticulationTextType def);
 
@@ -261,7 +262,7 @@ struct TConv {
     static loia::StrView to_xml(ParenthesesMode pm);
     static ParenthesesMode from_xml(loia::StrView str, ParenthesesMode def);
 
-    static String translated_user_name(RepeatPlayCountPreset v);
+    static loia::String translated_user_name(RepeatPlayCountPreset v);
     static loia::StrView to_xml(RepeatPlayCountPreset repeat_preset);
     static RepeatPlayCountPreset from_xml(loia::StrView str, RepeatPlayCountPreset def);
 

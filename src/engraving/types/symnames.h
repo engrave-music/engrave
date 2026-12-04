@@ -24,14 +24,12 @@
 #include <loia/str_view.h>
 
 #include "symid.h"
-#include "types/string.h"
 
 namespace mu::engraving {
 struct SymNames {
     static loia::StrView name_for_sym_id(SymId id);
 
     static SymId sym_id_by_name(loia::StrView name, SymId def = SymId::NO_SYM);
-    static SymId sym_id_by_name(const muse::String &name, SymId def = SymId::NO_SYM);
 
     static SymId sym_id_by_name(const char *name, SymId def = SymId::NO_SYM) {
         return sym_id_by_name(name ? loia::StrView(name) : loia::StrView(), def);

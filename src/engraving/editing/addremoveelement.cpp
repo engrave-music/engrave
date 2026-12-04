@@ -38,6 +38,7 @@
 #include "../dom/tremolotwochord.h"
 #include "../dom/tuplet.h"
 #include "containers.h"
+#include "global/types/text_ops.h"
 
 using namespace mu::engraving;
 
@@ -61,10 +62,10 @@ static void undo_add_tuplet(DurationElement *cr) {
 
 void mu::engraving::validate_element_add(EngravingItem &item) {
     auto *e = &item;
-    DO_ASSERT_X(!e->generated(), String("Generated item %1 passed to AddElement").arg(String::from_ascii(e->type_name())));
+    DO_ASSERT_X(!e->generated(), muse::text_ops::arg("Generated item %1 passed to AddElement", muse::text_ops::from_ascii(e->type_name())));
     DO_ASSERT_X(e->parent()->score() == e->score(),
-                String("Item %1 is in a different score to its parent %2")
-                    .arg(String::from_ascii(e->type_name()), String::from_ascii(e->parent()->type_name())));
+                muse::text_ops::arg("Item %1 is in a different score to its parent %2", muse::text_ops::from_ascii(e->type_name()),
+                                    muse::text_ops::from_ascii(e->parent()->type_name())));
 }
 
 static void update_element_membership(EngravingItem *element, bool removing) {
@@ -142,7 +143,8 @@ static void remove_note(const Note *note) {
 
 void mu::engraving::prepare_element_removal(EngravingItem &item) {
     auto *e = &item;
-    DO_ASSERT_X(!e->generated(), String("Generated item %1 passed to RemoveElement").arg(String::from_ascii(e->type_name())));
+    DO_ASSERT_X(!e->generated(),
+                muse::text_ops::arg("Generated item %1 passed to RemoveElement", muse::text_ops::from_ascii(e->type_name())));
     auto *element = e;
 
     Score *score = element->score();

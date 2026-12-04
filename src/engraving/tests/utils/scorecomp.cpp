@@ -182,30 +182,30 @@ loia::Vec<loia::u8> ScoreComp::canonical_ids(loia::Span<const loia::u8> xml) {
     return loia::Vec<loia::u8>::from_span({reinterpret_cast<const loia::u8 *>(result.data()), result.size()});
 }
 
-bool ScoreComp::save_compare_score(Score *score, const String &save_name, const String &compare_with_local_path) {
+bool ScoreComp::save_compare_score(Score *score, const loia::String &save_name, const loia::String &compare_with_local_path) {
     if (!ScoreRW::save_score(score, save_name)) {
         return false;
     }
     return ScoreComp::compare_files(ScoreRW::root_path() + "/" + compare_with_local_path, ScoreRW::scratch_path(save_name));
 }
 
-bool ScoreComp::save_compare_mime_data(loia::Span<const loia::u8> mime_data, const muse::String &save_name,
-                                       const muse::String &compare_with_local_path) {
+bool ScoreComp::save_compare_mime_data(loia::Span<const loia::u8> mime_data, const loia::String &save_name,
+                                       const loia::String &compare_with_local_path) {
     if (!ScoreRW::save_mime_data(mime_data, save_name)) {
         return false;
     }
     return ScoreComp::compare_files(ScoreRW::root_path() + "/" + compare_with_local_path, ScoreRW::scratch_path(save_name));
 }
 
-bool ScoreComp::compare_files(const String &full_path1, const String &full_path2) {
+bool ScoreComp::compare_files(const loia::String &full_path1, const loia::String &full_path2) {
 
-    const auto rv1 = muse::io::file_system()->read_file(full_path1.to_loia_string());
+    const auto rv1 = muse::io::file_system()->read_file(full_path1);
     if (!rv1) {
         LOGE() << "Failed to read: " << full_path1 << ", err: " << rv1.error().message;
         return false;
     }
 
-    const auto rv2 = muse::io::file_system()->read_file(full_path2.to_loia_string());
+    const auto rv2 = muse::io::file_system()->read_file(full_path2);
     if (!rv2) {
         LOGE() << "Failed to read: " << full_path2 << ", err: " << rv2.error().message;
         return false;

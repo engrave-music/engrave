@@ -25,11 +25,11 @@
 
 #include <cstdint>
 
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../types/fraction.h"
 #include "../types/types.h"
-#include "types/string.h"
 
 namespace mu::engraving {
 struct MasterScore;
@@ -62,15 +62,15 @@ struct Excerpt {
 
     void set_excerpt_score(Score *s);
 
-    const String &name() const;
-    void set_name(const String &name, bool save_and_notify = true);
+    const loia::String &name() const;
+    void set_name(const loia::String &name, bool save_and_notify = true);
 
     // The name used to store this excerpt in the msc file/folder.
     // When reading/writing, the engraving module sets this value, so that other
     // modules can also read/write data about this excerpt using the correct name.
     bool has_file_name() const;
-    const String &file_name() const;
-    void set_file_name(const String &file_name);
+    const loia::String &file_name() const;
+    void set_file_name(const loia::String &file_name);
     void update_file_name(size_t index = muse::nidx);
 
     loia::Vec<Part *> &parts() { return parts_; }
@@ -118,8 +118,8 @@ private:
 
     MasterScore *master_score_ = nullptr;
     Score *excerpt_score_ = nullptr;
-    String name_;
-    String file_name_;
+    loia::String name_;
+    loia::String file_name_;
     loia::Vec<Part *> parts_;
     TracksMap tracks_mapping_;
     bool inited_ = false;

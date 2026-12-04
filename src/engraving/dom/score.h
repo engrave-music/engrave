@@ -36,6 +36,7 @@
 #include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../automation/automationtypes_fwd.h"
@@ -439,7 +440,7 @@ public:
 
     void set_msc_version(int v) { msc_version_ = v; }
 
-    void add_lyrics(const Fraction &tick, staff_idx_t staff_idx, const String &);
+    void add_lyrics(const Fraction &tick, staff_idx_t staff_idx, const loia::String &);
 
     void update_swing();
 
@@ -574,24 +575,24 @@ public:
 
     void set_master_score(MasterScore *s) { master_score_ = s; }
 
-    const loia::BTreeMap<String, String> &meta_tags() const { return meta_tags_; }
+    const loia::BTreeMap<loia::String, loia::String> &meta_tags() const { return meta_tags_; }
 
-    loia::BTreeMap<String, String> &meta_tags() { return meta_tags_; }
+    loia::BTreeMap<loia::String, loia::String> &meta_tags() { return meta_tags_; }
 
-    void set_meta_tags(const loia::BTreeMap<String, String> &t) { meta_tags_ = t; }
+    void set_meta_tags(const loia::BTreeMap<loia::String, loia::String> &t) { meta_tags_ = t; }
 
-    String meta_tag(const String &tag) const;
-    void set_meta_tag(const String &tag, const String &val);
+    loia::String meta_tag(const loia::String &tag) const;
+    void set_meta_tag(const loia::String &tag, const loia::String &val);
 
     int page_number_offset() const { return page_number_offset_; }
 
     void set_page_number_offset(int v) { page_number_offset_ = v; }
 
-    const String &mscore_version() const { return mscore_version_; }
+    const loia::String &mscore_version() const { return mscore_version_; }
 
     int mscore_revision() const { return mscore_revision_; }
 
-    void set_mscore_version(const String &val) { mscore_version_ = val; }
+    void set_mscore_version(const loia::String &val) { mscore_version_ = val; }
 
     void set_mscore_revision(int val) { mscore_revision_ = val; }
 
@@ -683,7 +684,7 @@ public:
     bool has_lyrics() const;
     int lyric_count() const;
     loia::Vec<Lyrics *> lyrics() const;
-    String extract_lyrics() const;
+    loia::String extract_lyrics() const;
 
     int keysig() const;
     int duration() const;
@@ -703,7 +704,7 @@ public:
 
     /// For MasterScores: returns the filename without extension
     /// For Scores: returns the excerpt name
-    virtual String name() const;
+    virtual loia::String name() const;
 
     void for_all_lyrics(loia::FnRef<void(Lyrics *)> f);
 
@@ -784,7 +785,7 @@ private:
     MasterScore *master_score_ = nullptr;
     Excerpt *excerpt_ = nullptr;
 
-    String mscore_version_;
+    loia::String mscore_version_;
     int mscore_revision_ = 0;
 
     std::shared_ptr<EngravingFont> engraving_font_ = nullptr;
@@ -829,7 +830,7 @@ private:
 
     bool is_open_ = false;
 
-    loia::BTreeMap<String, String> meta_tags_;
+    loia::BTreeMap<loia::String, loia::String> meta_tags_;
 
     DummyParent *dummy_ = nullptr;
     LayoutOptions layout_options_;

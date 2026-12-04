@@ -32,6 +32,7 @@
 #include <loia/flat_set.h>
 #include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -272,7 +273,7 @@ const InstrChannel *resolve_track_channel(const MasterScore *master, const Instr
     if (!instr || instr->channel().empty()) return nullptr;
     auto find_named = [&](const char *name) -> const InstrChannel * {
         for (const InstrChannel *ch : instr->channel()) {
-            if (ch && ch->name() == String::from_ascii(name)) {
+            if (ch && ch->name() == name) {
                 return master->playback_channel(ch);
             }
         }
@@ -529,7 +530,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
 
             const Staff *staff = score_->staff(local_staff);
             if (staff) {
-                const muse::String part_name = staff->part_name();
+                const loia::String part_name = staff->part_name();
                 const auto *raw = reinterpret_cast<const unsigned char *>(part_name.c_str());
                 const size_t len = part_name.size() + 1;
                 loia::Vec<unsigned char> data(raw, raw + len);
@@ -568,7 +569,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             tracks[staff_idx].set_out_channel(part->midi_channel());
 
             // Track name
-            const muse::String part_name = staff->part_name();
+            const loia::String part_name = staff->part_name();
             const auto *raw = reinterpret_cast<const unsigned char *>(part_name.c_str());
             const size_t len = part_name.size() + 1;
             loia::Vec<unsigned char> data(raw, raw + len);
@@ -596,7 +597,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                             case 8: denom_pow = 3; break;
                             case 16: denom_pow = 4; break;
                             case 32: denom_pow = 5; break;
-                            default: LOGD("ExportMidi: unknown time signature %s", muPrintable(ts.to_string())); break;
+                            default: LOGD("ExportMidi: unknown time signature %s", ts.to_string().c_str()); break;
                         }
                         MidiEvent ts_ev;
                         ts_ev.set_type(ME_META);
@@ -693,7 +694,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                         if (!cr) continue;
                         for (const auto &lyric : cr->lyrics()) {
                             const LyricsSyllabic syllabic = lyric->syllabic();
-                            muse::String lyric_text = lyric->plain_text();
+                            loia::String lyric_text = lyric->plain_text();
                             if ((syllabic == LyricsSyllabic::SINGLE || syllabic == LyricsSyllabic::END) &&
                                 (lyric_text.empty() || lyric_text.view().back() != ' ')) {
                                 lyric_text += " ";
@@ -718,7 +719,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                         for (EngravingItem *e : seg->annotations()) {
                             if (!e->is_rehearsal_mark()) continue;
                             RehearsalMark *r = to_rehearsal_mark(e);
-                            const muse::String r_text = r->plain_text();
+                            const loia::String r_text = r->plain_text();
                             const auto *r_raw = reinterpret_cast<const unsigned char *>(r_text.c_str());
                             const size_t r_len = r_text.size() + 1;
                             loia::Vec<unsigned char> r_data(r_raw, r_raw + r_len);

@@ -2,6 +2,7 @@
 #define MU_IMPORTEXPORT_GPMASTERBAR_H
 
 #include <loia/box.h>
+#include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -58,7 +59,7 @@ struct GPMasterBar {
         enum class Type { REPEAT, JUMP, MARKER };
 
         Type type = Type::REPEAT;
-        muse::String name;
+        loia::String name;
     };
 
     ~GPMasterBar() = default;
@@ -102,9 +103,9 @@ struct GPMasterBar {
 
     const loia::Vec<int> &alternate_ending() const { return alternate_endings; }
 
-    void set_section(loia::Pair<muse::String, muse::String> &&s) { section_value.swap(s); }
+    void set_section(loia::Pair<loia::String, loia::String> &&s) { section_value.swap(s); }
 
-    const loia::Pair<muse::String, muse::String> &section() const { return section_value; }
+    const loia::Pair<loia::String, loia::String> &section() const { return section_value; }
 
     void set_directions(loia::Vec<Direction> &&d) { directions_value.swap(d); }
 
@@ -130,7 +131,7 @@ private:
     TripletFeelType triplet_feel_value = TripletFeelType::NONE;
     BarlineType barline_type_value = BarlineType::NORMAL;
     bool free_time_value = false;
-    loia::Pair<muse::String, muse::String> section_value;
+    loia::Pair<loia::String, loia::String> section_value;
     Direction direction;
 };
 } // namespace mu::iex::guitarpro

@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_TEXT_H
 #define MU_ENGRAVING_TEXT_H
 
+#include <loia/string.h>
+
 #include "textbase.h"
 
 namespace mu::engraving {
@@ -43,7 +45,7 @@ public:
     PropertyValue property_default(Pid id) const override;
     PropertyValue get_property(Pid id) const override;
 
-    static String read_xml_text(XmlReader &r, Score *score);
+    static loia::String read_xml_text(XmlReader &r, Score *score);
 
     void set_layout_to_parent_width(bool v) { layout_to_parent_width_ = v; }
 

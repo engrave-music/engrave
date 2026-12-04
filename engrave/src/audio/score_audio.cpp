@@ -90,9 +90,9 @@ loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
             ScoreAudioTrackInfo info;
             info.id = id;
             info.part_id = part->id().to_string();
-            info.instrument_id = id.instrument_id.to_loia_string();
-            info.part_name = part->part_name().to_loia_string();
-            info.instrument_name = instrument->track_name().to_loia_string();
+            info.instrument_id = id.instrument_id;
+            info.part_name = part->part_name();
+            info.instrument_name = instrument->track_name();
             info.chord_symbols = false;
             info.part_index = part_index;
             result.push_back(loia::move(info));
@@ -102,8 +102,8 @@ loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(Score *score) {
             ScoreAudioTrackInfo info;
             info.id = mu::engraving::playback_chord_symbols_track_id(part->id());
             info.part_id = part->id().to_string();
-            info.instrument_id = info.id.instrument_id.to_loia_string();
-            info.part_name = part->part_name().to_loia_string();
+            info.instrument_id = info.id.instrument_id;
+            info.part_name = part->part_name();
             // Mirror PlaybackController's mixer title for the pseudo track.
             info.instrument_name = "Chords." + info.part_name;
             info.chord_symbols = true;

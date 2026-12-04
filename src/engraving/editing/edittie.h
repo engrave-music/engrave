@@ -22,8 +22,9 @@
 
 #pragma once
 
+#include <loia/string.h>
+
 #include "engraving/editing/cmd.h"
-#include "global/types/string.h"
 
 namespace mu::engraving {
 struct Note;
@@ -31,5 +32,5 @@ struct Score;
 struct Tie;
 struct TieJumpPointList;
 
-void apply_change_tie_jump_point_active(TieJumpPointList *jump_point_list, muse::String id, bool active);
+void apply_change_tie_jump_point_active(TieJumpPointList *jump_point_list, loia::String id, bool active);
 } // namespace mu::engraving

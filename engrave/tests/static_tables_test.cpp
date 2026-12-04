@@ -3,15 +3,17 @@
 
 #include <gtest/gtest.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "engraving/automation/dynamicvalues.h"
 #include "engraving/dom/pitchspelling.h"
 #include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
+#include "global/types/text_ops.h"
 #include "global/types/translatablestring.h"
 
 using namespace mu::engraving;
-using muse::String;
+using loia::String;
 using muse::TranslatableString;
 
 TEST(TranslatableString, FormatsIntegersStringsAndNestedArguments) {
@@ -161,10 +163,10 @@ TEST(StaticTables, LabelsThatReachScoreOutput) {
 
     EXPECT_TRUE(TConv::to_xml(RepeatPlayCountPreset::PLAY_N_TIMES) == "playntimes");
     EXPECT_EQ(TConv::from_xml("nx", RepeatPlayCountPreset::X_N), RepeatPlayCountPreset::N_X);
-    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::X_N).arg(3), String("x3"));
-    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::N_X).arg(3), String("3x"));
-    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::PLAY_N_TIMES).arg(3), String("Play 3 times"));
-    EXPECT_EQ(TConv::translated_user_name(RepeatPlayCountPreset::N_REPEATS).arg(3), String("3 repeats"));
+    EXPECT_EQ(muse::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::X_N), 3), String("x3"));
+    EXPECT_EQ(muse::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::N_X), 3), String("3x"));
+    EXPECT_EQ(muse::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::PLAY_N_TIMES), 3), String("Play 3 times"));
+    EXPECT_EQ(muse::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::N_REPEATS), 3), String("3 repeats"));
 
     EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(38)), String("Acoustic Snare"));
     EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(73)), String("Short G\u00fciro"));

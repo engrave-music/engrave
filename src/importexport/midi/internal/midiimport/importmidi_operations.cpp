@@ -24,6 +24,7 @@
 #include <loia/str_view.h>
 
 #include "engrave/src/runtime/resource_filesystem.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "serialization/xmlstreamreader.h"
 
@@ -80,7 +81,7 @@ static void set_operations_from_file(loia::StrView file_name, Opers &opers) {
             xml.read_next();
             if (xml.token_type() == muse::XmlStreamReader::CHARACTERS) {
                 bool ok = false;
-                const int index = xml.text().trimmed().to_int(&ok);
+                const int index = muse::text_ops::to_int(muse::text_ops::trim_unicode(xml.text()), &ok);
                 if (ok) {
                     switch (index) {
                         case 0: opers.quant_value.set_default_value(QuantValue::Q_4, false); break;
@@ -103,7 +104,7 @@ static void set_operations_from_file(loia::StrView file_name, Opers &opers) {
             xml.read_next();
             if (xml.token_type() == muse::XmlStreamReader::CHARACTERS) {
                 bool ok = false;
-                const int index = xml.text().trimmed().to_int(&ok);
+                const int index = muse::text_ops::to_int(muse::text_ops::trim_unicode(xml.text()), &ok);
                 if (ok) {
                     switch (index) {
                         case 0: opers.max_voice_count.set_default_value(VoiceCount::V_1, false); break;
@@ -191,7 +192,7 @@ static void set_operations_from_file(loia::StrView file_name, Opers &opers) {
             xml.read_next();
             if (xml.token_type() == muse::XmlStreamReader::CHARACTERS) {
                 bool ok = false;
-                const int index = xml.text().trimmed().to_int(&ok);
+                const int index = muse::text_ops::to_int(muse::text_ops::trim_unicode(xml.text()), &ok);
                 if (ok) {
                     switch (index) {
                         case 0: opers.swing.set_default_value(Swing::NONE, false); break;

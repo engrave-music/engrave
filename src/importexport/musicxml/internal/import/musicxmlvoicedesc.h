@@ -22,6 +22,7 @@
 #pragma once
 
 #include <loia/btree.h>
+#include <loia/string.h>
 
 #include "engraving/dom/mscore.h"
 
@@ -79,7 +80,7 @@ struct VoiceDesc {
 
     int staff_alloc(int s) const { return (s >= 0 && s < engraving::max_staves) ? staff_alloc_[s] : -1; }
 
-    muse::String to_string() const;
+    loia::String to_string() const;
 private:
     int chord_rests_[engraving::max_staves]; // The number of chordrests on each MusicXML staff
     int staff_;                              // The MuseScore staff allocated

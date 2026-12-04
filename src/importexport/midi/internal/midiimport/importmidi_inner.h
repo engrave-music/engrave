@@ -30,7 +30,6 @@
 #include <loia/vec.h>
 
 #include "engraving/types/types.h"
-#include "global/types/string.h"
 #include "importexport/midi/internal/midishared/generalmidi.h"
 #include "importmidi_chord.h"
 #include "importmidi_fraction.h"
@@ -102,7 +101,7 @@ struct MTrack {
     GM1Program program = GM1Program::ACOUSTIC_GRAND_PIANO;
     engraving::Staff *staff = nullptr;
     const MidiTrack *mtrack = nullptr;
-    muse::String name;
+    loia::String name;
     bool has_key = false;
     int index_of_operation = 0;
     int division = 0;
@@ -153,7 +152,7 @@ namespace MidiCharset {
 // Decodes a NUL-terminated MIDI meta-event payload.  The requested charset comes
 // from the optional MIDI-import operations XML; without one it is UTF-8.
 // See importmidi_inner.cpp for the fallback policy.
-muse::String convert_to_charset(loia::StrView text);
+loia::String convert_to_charset(loia::StrView text);
 loia::String default_charset();
 loia::String from_uchar(const unsigned char *text);
 } // namespace MidiCharset

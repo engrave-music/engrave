@@ -85,7 +85,7 @@ OpCase style_case(std::string name, std::string fixture, loia::Optional<std::siz
         .expect = [excerpt_index, style, value](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             mu::engraving::Score *score = &master_of(document);
             if (excerpt_index) score = master_of(document).excerpts()[*excerpt_index]->excerpt_score();
-            const mu::engraving::Sid sid = mu::engraving::MStyle::style_idx(muse::String::from_std_string(style));
+            const mu::engraving::Sid sid = mu::engraving::MStyle::style_idx(loia::String(style.data(), style.size()));
             if (api::to_value(mu::engraving::MStyle::value_type(sid), score->style().style_v(sid)) != value)
                 return style + " did not take the value";
             return {};

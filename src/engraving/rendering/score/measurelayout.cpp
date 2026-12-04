@@ -59,6 +59,7 @@
 #include "editing/editkeysig.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
+#include "global/types/text_ops.h"
 #include "horizontalspacing.h"
 #include "layoutcontext.h"
 #include "log.h"
@@ -504,10 +505,10 @@ void MeasureLayout::layout_play_count_text(Measure *m, LayoutContext &ctx) {
             continue;
         }
 
-        String text;
+        loia::String text;
         const int repeat_count = m->repeat_count();
-        String default_text =
-            TConv::translated_user_name(ctx.conf().style_v(Sid::REPEAT_PLAY_COUNT_PRESET).value<RepeatPlayCountPreset>()).arg(repeat_count);
+        loia::String default_text = muse::text_ops::arg(
+            TConv::translated_user_name(ctx.conf().style_v(Sid::REPEAT_PLAY_COUNT_PRESET).value<RepeatPlayCountPreset>()), repeat_count);
 
         switch (play_count->play_count_text_setting()) {
             case AutoCustomHide::AUTO: text = default_text; break;
@@ -527,7 +528,7 @@ void MeasureLayout::layout_play_count_text(Measure *m, LayoutContext &ctx) {
 void MeasureLayout::layout_measure_number(Measure *m, LayoutContext &ctx) {
     MeasureNumberPlacement placement_mode = ctx.conf().style_v(Sid::MEASURE_NUMBER_PLACEMENT_MODE).value<MeasureNumberPlacement>();
 
-    String string_num = String::number(m->measure_number() + 1);
+    loia::String string_num = muse::text_ops::number(m->measure_number() + 1);
 
     Score *score = m->score();
 

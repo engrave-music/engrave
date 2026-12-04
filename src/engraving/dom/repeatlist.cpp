@@ -30,6 +30,7 @@
 
 #include "global/log.h"
 #include "global/realfn.h"
+#include "global/types/text_ops.h"
 #include "jump.h"
 #include "layoutbreak.h"
 #include "marker.h"
@@ -203,7 +204,7 @@ int RepeatList::utick2tick(int tick) const {
         return tick - (segment->utick - segment->tick);
     }
 
-    ASSERT_X(String("tick %1 not found in RepeatList").arg(tick));
+    ASSERT_X(muse::text_ops::arg("tick %1 not found in RepeatList", tick));
     return 0;
 }
 
@@ -574,7 +575,7 @@ void RepeatList::collect_repeat_list_elements() {
 ///         "end" will result in end of current section
 ///
 loia::Pair<loia::Vec<RepeatListElementList>::const_iterator, RepeatListElementList::const_iterator>
-RepeatList::find_marker(muse::String label, loia::Vec<RepeatListElementList>::const_iterator reference_section_it,
+RepeatList::find_marker(loia::String label, loia::Vec<RepeatListElementList>::const_iterator reference_section_it,
                         RepeatListElementList::const_iterator reference_repeat_list_element_it) const {
     bool found = false;
     loia::Vec<RepeatListElementList>::const_iterator found_section_it;

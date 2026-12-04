@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/hash_map.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -60,9 +61,9 @@ extern int pitch_key_adjust(int note, Key);
 extern int line2pitch(int line, ClefType clef, Key);
 extern int y2pitch(double y, ClefType clef, double spatium);
 
-extern String pitch2string(int v, bool use_flats = false);
-extern int string2pitch(const String &s);
-extern String convert_pitch_string_flats_and_sharps_to_unicode(const String &str);
+extern loia::String pitch2string(int v, bool use_flats = false);
+extern int string2pitch(const loia::String &s);
+extern loia::String convert_pitch_string_flats_and_sharps_to_unicode(const loia::String &str);
 
 extern Note *next_chord_note(Note *note);
 extern Note *prev_chord_note(Note *note);
@@ -83,7 +84,7 @@ extern AccidentalVal note_val_to_accidental_val(const NoteVal &nval, const Staff
 extern int compare_notes_pos(const Note *n1, const Note *n2);
 
 extern Segment *skip_tuplet(Tuplet *tuplet);
-extern SymIdList time_sig_sym_ids_from_string(const String &, TimeSigStyle time_sig_style = TimeSigStyle::NORMAL);
+extern SymIdList time_sig_sym_ids_from_string(const loia::String &, TimeSigStyle time_sig_style = TimeSigStyle::NORMAL);
 extern Fraction actual_ticks(Fraction duration, Tuplet *tuplet, Fraction time_stretch);
 
 extern Segment *segment_or_chord_rest_segment_at_same_tick(Segment *segment);
@@ -106,12 +107,12 @@ extern bool note_anchored_spanner_is_in_range(const Spanner *, const Fraction &r
 
 extern Interval ornament_interval_to_general_interval(OrnamentInterval interval);
 
-extern String format_unique_excerpt_name(const String &base_name, const loia::Vec<String> &all_excerpt_lower_names);
-extern muse::String escape_file_name(const muse::String &fn);
+extern loia::String format_unique_excerpt_name(const loia::String &base_name, const loia::Vec<loia::String> &all_excerpt_lower_names);
+extern loia::String escape_file_name(const loia::String &fn);
 
 extern bool is_first_system_key_sig(const KeySig *ks);
 
-extern String bend_amount_to_string(int fulls, int quarts, bool use_fractions = true);
+extern loia::String bend_amount_to_string(int fulls, int quarts, bool use_fractions = true);
 
 extern InstrumentTrackId make_instrument_track_id(const EngravingItem *item);
 

@@ -161,7 +161,7 @@ void GPDrumSetResolver::init_gp_drum() {
     add_drum(GPDrum(122, 0, 2, "shkr"));
 }
 
-int32_t GPDrumSetResolver::pitch(int32_t element, int32_t variation, const muse::String &name) const {
+int32_t GPDrumSetResolver::pitch(int32_t element, int32_t variation, const loia::String &name) const {
     if (drum_value.find(name) == drum_value.end()) {
         return 0;
     }

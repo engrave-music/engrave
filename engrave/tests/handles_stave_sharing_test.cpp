@@ -46,7 +46,7 @@ TEST(StaveSharingOutput, S13NashvilleUsesMappedOriginSourceKey) {
     for (auto *item : segment->rendered_annotations())
         if (item->is_harmony() && item->is_layout_copy() && item->staff_idx() == 0) display = to_harmony(item);
     ASSERT_NE(display, nullptr);
-    String rendered;
+    loia::String rendered;
     for (const auto *item : display->ldata()->render_item_list())
         if (const auto *text = dynamic_cast<const TextSegment *>(item)) rendered += text->text();
     EXPECT_EQ(rendered, "1");
@@ -118,8 +118,8 @@ TEST(StaveSharingOutput, SharedJianpuDigitsCountFromTheMappedOriginKey) {
             auto *shown = segment->effective_element(track);
             ASSERT_TRUE(shown && shown->is_chord() && shown->is_layout_copy());
             const Note *note = to_chord(shown)->up_note();
-            EXPECT_EQ(note->jianpu_digit().to_std_string(), digit);
-            EXPECT_TRUE(note->jianpu_accidental().is_empty());
+            EXPECT_EQ(to_std(note->jianpu_digit()), digit);
+            EXPECT_TRUE(note->jianpu_accidental().empty());
             ASSERT_EQ(note->jianpu_octave_dots().size(), dots_above);
             for (const auto *dot : note->jianpu_octave_dots()) EXPECT_TRUE(dot->ldata()->above);
         }
@@ -183,7 +183,7 @@ TEST(StaveSharingOutput, SharedJianpuUnisonsKeepEachOriginsInheritedKey) {
                 const EngravingItem *shown = to_chord(origin)->up_note()->shared_item();
                 ASSERT_TRUE(shown && shown->is_note());
                 EXPECT_EQ(shown->origin_items().size(), 1u);
-                EXPECT_EQ(to_note(shown)->jianpu_digit().to_std_string(), expected[half]);
+                EXPECT_EQ(to_std(to_note(shown)->jianpu_digit()), expected[half]);
             }
         }
         EXPECT_EQ(source_native(master), cold);

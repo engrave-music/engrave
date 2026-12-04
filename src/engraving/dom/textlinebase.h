@@ -24,6 +24,7 @@
 #define MU_ENGRAVING_TEXTLINEBASE_H
 
 #include <loia/array.h>
+#include <loia/string.h>
 
 #include "../types/types.h"
 #include "line.h"
@@ -104,10 +105,10 @@ private:
     M_PROPERTY(Spatium, gap_between_text_and_line, set_gap_between_text_and_line)
 
     M_PROPERTY2(TextPlace, begin_text_place, set_begin_text_place, TextPlace::AUTO)
-    M_PROPERTY(String, begin_text, set_begin_text)
+    M_PROPERTY(loia::String, begin_text, set_begin_text)
     M_PROPERTY(Align, begin_text_align, set_begin_text_align)
     M_PROPERTY(AlignH, begin_text_position, set_begin_text_position)
-    M_PROPERTY(String, begin_font_family, set_begin_font_family)
+    M_PROPERTY(loia::String, begin_font_family, set_begin_font_family)
     M_PROPERTY(double, begin_font_size, set_begin_font_size)
     M_PROPERTY(FontStyle, begin_font_style, set_begin_font_style)
     M_PROPERTY2(double, begin_text_musical_symbols_scale, set_begin_text_musical_symbols_scale, 1.0)
@@ -117,10 +118,10 @@ private:
     M_PROPERTY2(TextPlace, continue_text_place, set_continue_text_place, TextPlace::AUTO)
     M_PROPERTY2(double, continue_text_musical_symbols_scale, set_continue_text_musical_symbols_scale, 1.0)
     M_PROPERTY2(double, continue_text_music_symbols_size, set_continue_text_music_symbols_size, 12.0)
-    M_PROPERTY(String, continue_text, set_continue_text)
+    M_PROPERTY(loia::String, continue_text, set_continue_text)
     M_PROPERTY(Align, continue_text_align, set_continue_text_align)
     M_PROPERTY(AlignH, continue_text_position, set_continue_text_position)
-    M_PROPERTY(String, continue_font_family, set_continue_font_family)
+    M_PROPERTY(loia::String, continue_font_family, set_continue_font_family)
     M_PROPERTY(double, continue_font_size, set_continue_font_size)
     M_PROPERTY(FontStyle, continue_font_style, set_continue_font_style)
     M_PROPERTY(PointF, continue_text_offset, set_continue_text_offset)
@@ -128,10 +129,10 @@ private:
     M_PROPERTY2(TextPlace, end_text_place, set_end_text_place, TextPlace::AUTO)
     M_PROPERTY2(double, end_text_musical_symbols_scale, set_end_text_musical_symbols_scale, 1.0)
     M_PROPERTY2(double, end_text_music_symbols_size, set_end_text_music_symbols_size, 12.0)
-    M_PROPERTY(String, end_text, set_end_text)
+    M_PROPERTY(loia::String, end_text, set_end_text)
     M_PROPERTY(Align, end_text_align, set_end_text_align)
     M_PROPERTY(AlignH, end_text_position, set_end_text_position)
-    M_PROPERTY(String, end_font_family, set_end_font_family)
+    M_PROPERTY(loia::String, end_font_family, set_end_font_family)
     M_PROPERTY(double, end_font_size, set_end_font_size)
     M_PROPERTY(FontStyle, end_font_style, set_end_font_style)
     M_PROPERTY(PointF, end_text_offset, set_end_text_offset)

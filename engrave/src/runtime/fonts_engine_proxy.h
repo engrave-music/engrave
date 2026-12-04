@@ -6,6 +6,7 @@
 
 #include <loia/box.h>
 #include <loia/optional.h>
+#include <loia/span.h>
 #include <loia/thread.h>
 #include <loia/utility.h>
 
@@ -69,13 +70,15 @@ struct RuntimeFontsEngine {
 
     double horizontal_advance(const muse::draw::Font &f, const char32_t &ch) const { return engine()->horizontal_advance(f, ch); }
 
-    double horizontal_advance(const muse::draw::Font &f, const std::u32string &text) const { return engine()->horizontal_advance(f, text); }
+    double horizontal_advance(const muse::draw::Font &f, loia::Span<const char32_t> text) const {
+        return engine()->horizontal_advance(f, text);
+    }
 
     muse::RectF bounding_rect(const muse::draw::Font &f, const char32_t &ch) const { return engine()->bounding_rect(f, ch); }
 
-    muse::RectF bounding_rect(const muse::draw::Font &f, const std::u32string &text) const { return engine()->bounding_rect(f, text); }
+    muse::RectF bounding_rect(const muse::draw::Font &f, loia::Span<const char32_t> text) const { return engine()->bounding_rect(f, text); }
 
-    muse::RectF tight_bounding_rect(const muse::draw::Font &f, const std::u32string &text) const {
+    muse::RectF tight_bounding_rect(const muse::draw::Font &f, loia::Span<const char32_t> text) const {
         return engine()->tight_bounding_rect(f, text);
     }
 

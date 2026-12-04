@@ -24,9 +24,9 @@
 
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 
 #include "../types/propertyvalue.h"
-#include "global/types/string.h"
 
 namespace mu::engraving {
 //------------------------------------------------------------------------
@@ -543,8 +543,8 @@ enum class PropertyGroup : unsigned char {
 
 using PropertyIdSet = loia::HashSet<Pid>;
 
-extern PropertyValue property_from_string(PType type, String value);
-extern String property_to_string(Pid, const PropertyValue &value, bool mscx);
+extern PropertyValue property_from_string(PType type, loia::String value);
+extern loia::String property_to_string(Pid, const PropertyValue &value, bool mscx);
 extern PType property_type(Pid);
 extern const char *property_name(Pid);
 extern bool property_link(Pid id);

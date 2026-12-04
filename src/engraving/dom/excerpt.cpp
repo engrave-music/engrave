@@ -40,6 +40,7 @@
 #include "engraving/dom/dummyparent.h"
 #include "factory.h"
 #include "fret.h"
+#include "global/types/text_ops.h"
 #include "guitarbend.h"
 #include "harmony.h"
 #include "layoutbreak.h"
@@ -107,9 +108,9 @@ void Excerpt::set_excerpt_score(Score *s) {
     }
 }
 
-const String &Excerpt::name() const { return name_; }
+const loia::String &Excerpt::name() const { return name_; }
 
-void Excerpt::set_name(const String &name, bool save_and_notify) {
+void Excerpt::set_name(const loia::String &name, bool save_and_notify) {
     if (name_ == name) {
         return;
     }
@@ -132,25 +133,25 @@ void Excerpt::write_name_to_meta_tags() {
 
 bool Excerpt::has_file_name() const { return !file_name_.empty(); }
 
-const String &Excerpt::file_name() const {
+const loia::String &Excerpt::file_name() const {
     IF_ASSERT_FAILED(!file_name_.empty()) { const_cast<Excerpt *>(this)->update_file_name(); }
 
     return file_name_;
 }
 
-void Excerpt::set_file_name(const String &file_name) { file_name_ = file_name; }
+void Excerpt::set_file_name(const loia::String &file_name) { file_name_ = file_name; }
 
 void Excerpt::update_file_name(size_t index) {
     if (index == muse::nidx && master_score_) {
         index = muse::index_of(master_score_->excerpts(), this);
     }
 
-    const String escaped_name = escape_file_name(name_);
+    const loia::String escaped_name = escape_file_name(name_);
 
     if (index == muse::nidx) {
         file_name_ = escaped_name;
     } else {
-        file_name_ = String("%1_%2").arg(String::number(index), escaped_name);
+        file_name_ = muse::text_ops::arg("%1_%2", index, escaped_name);
     }
 }
 
@@ -356,7 +357,7 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
         title_frame_score->copy_values(title_frame_master);
     }
 
-    String part_label = excerpt->name();
+    loia::String part_label = excerpt->name();
     if (!part_label.empty()) {
         if (title_frame_score) {
             Text *txt = Factory::create_text(title_frame_score, TextStyleType::INSTRUMENT_EXCERPT);
@@ -1696,10 +1697,10 @@ void Excerpt::promote_gap_rests_to_real_rests(const Measure *measure, staff_idx_
 }
 
 loia::Vec<Excerpt *> Excerpt::create_excerpts_from_parts(const loia::Vec<Part *> &parts, MasterScore *score) {
-    loia::Vec<String> all_excerpt_lower_names;
+    loia::Vec<loia::String> all_excerpt_lower_names;
     all_excerpt_lower_names.reserve(score->excerpts().size() + parts.size());
     for (const Excerpt *e : score->excerpts()) {
-        all_excerpt_lower_names.push_back(e->name().to_lower());
+        all_excerpt_lower_names.push_back(muse::text_ops::to_lower(e->name()));
     }
 
     loia::Vec<Excerpt *> result;
@@ -1715,11 +1716,11 @@ loia::Vec<Excerpt *> Excerpt::create_excerpts_from_parts(const loia::Vec<Part *>
             excerpt->tracks_mapping_.insert({i, j});
         }
 
-        String name = format_unique_excerpt_name(part->part_name(), all_excerpt_lower_names);
+        loia::String name = format_unique_excerpt_name(part->part_name(), all_excerpt_lower_names);
         excerpt->set_name(name);
         excerpt->set_initial_part_id(part->id());
 
-        all_excerpt_lower_names.push_back(name.to_lower());
+        all_excerpt_lower_names.push_back(muse::text_ops::to_lower(name));
         result.push_back(excerpt);
     }
 

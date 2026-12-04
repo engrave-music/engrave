@@ -24,13 +24,11 @@
 #include <loia/string.h>
 
 namespace muse {
-struct String;
-
 loia::String trc(const char *context, const char *key, const char *disambiguation = nullptr, int n = -1);
 
-String mtrc(const char *context, const char *key, const char *disambiguation = nullptr, int n = -1);
-String mtrc(const char *context, const String &key, const char *disambiguation = nullptr, int n = -1);
-String mtrc(const char *context, const String &key, const String &disambiguation, int n = -1);
+loia::String mtrc(const char *context, const char *key, const char *disambiguation = nullptr, int n = -1);
+loia::String mtrc(const char *context, const loia::String &key, const char *disambiguation = nullptr, int n = -1);
+loia::String mtrc(const char *context, const loia::String &key, const loia::String &disambiguation, int n = -1);
 
 } // namespace muse
 

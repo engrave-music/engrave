@@ -174,7 +174,7 @@ void ArticulationProfilesRepository::save_profile(loia::StrView path, const Arti
 
     loia::Vec<loia::Pair<loia::String, const ArticulationPattern *>> patterns;
     for (const auto &[type, pattern] : profile_ptr->data()) {
-        patterns.emplace_back(articulation_type_to_string(type).to_loia_string(), pattern.get());
+        patterns.emplace_back(articulation_type_to_string(type), pattern.get());
     }
     loia::stable_sort(patterns.begin(), patterns.end(), [](const auto &a, const auto &b) noexcept { return a.first < b.first; });
 
@@ -193,7 +193,7 @@ void ArticulationProfilesRepository::save_profile(loia::StrView path, const Arti
     writer.key("supportedFamilies");
     writer.begin_array();
     for (const auto family : profile_ptr->supported_families) {
-        writer.write_string(articulation_family_to_string(family).to_loia_string().view());
+        writer.write_string(articulation_family_to_string(family).view());
     }
     writer.end_array();
     writer.end_object();

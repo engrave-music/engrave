@@ -3,6 +3,8 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 
+#include "global/types/text_ops.h"
+
 namespace handles_test {
 
 loia::String g_assets;
@@ -182,9 +184,7 @@ std::string composition_input() {
     const std::string raw = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/golden/created.json"));
     const auto score = music::parse_json(loia::StrView(raw.data(), raw.size()));
     if (!score) throw std::runtime_error("invalid created.json");
-    const auto escaped = [](const music::Json &value) {
-        return muse::String::from_utf8(music::json_as<loia::String>(value)).to_xml_escaped().to_std_string();
-    };
+    const auto escaped = [](const music::Json &value) { return to_std(muse::text_ops::xml_escape(music::json_as<loia::String>(value))); };
     const auto parts = music::json_at(*score, "parts").elements();
     std::string xml =
         "<score-partwise version=\"4.0\"><work><work-title>" + escaped(music::json_at(*score, "title")) + "</work-title></work><part-list>";
@@ -311,7 +311,7 @@ std::string payload(const EngravingObject &object) {
         return to_std(loia::format("ticks={}", element.duration_type().ticks().ticks()));
     }
     if (object.is_text_base()) {
-        return "text=" + static_cast<const mu::engraving::TextBase &>(object).plain_text().to_std_string();
+        return "text=" + to_std(static_cast<const mu::engraving::TextBase &>(object).plain_text());
     }
     return {};
 }

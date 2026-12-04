@@ -7,8 +7,6 @@
 #include <loia/utility.h>
 #include <loia/vec.h>
 
-#include "types/string.h"
-
 namespace mu::iex::guitarpro {
 struct GPTrack {
     struct RSE {
@@ -35,7 +33,7 @@ struct GPTrack {
 
     struct Diagram {
         int id{0};
-        muse::String name;
+        loia::String name;
         int string_count{0};
         int fret_count{0};
         int base_fret{0};
@@ -46,15 +44,15 @@ struct GPTrack {
 
     struct Sound {
         int programm{0};
-        muse::String name;
-        muse::String label;
-        muse::String path;
-        muse::String role;
+        loia::String name;
+        loia::String label;
+        loia::String path;
+        loia::String role;
     };
 
     struct SoundAutomation {
-        muse::String type;
-        muse::String value;
+        loia::String type;
+        loia::String value;
         int bar = 0;
         bool linear = 0;
         float position = 0;
@@ -64,17 +62,17 @@ struct GPTrack {
 
     ~GPTrack() = default;
 
-    void set_name(const muse::String &n) { name_value = n; }
+    void set_name(const loia::String &n) { name_value = n; }
 
-    muse::String name() const { return name_value; }
+    loia::String name() const { return name_value; }
 
-    void set_short_name(const muse::String &s) { short_name_value = s; }
+    void set_short_name(const loia::String &s) { short_name_value = s; }
 
-    muse::String short_name() const { return short_name_value; }
+    loia::String short_name() const { return short_name_value; }
 
-    void set_instrument(const muse::String &s) { instrument_value = s; }
+    void set_instrument(const loia::String &s) { instrument_value = s; }
 
-    muse::String instrument() const { return instrument_value; }
+    loia::String instrument() const { return instrument_value; }
 
     void set_rse(const RSE &r) { rse_value = r; }
 
@@ -110,7 +108,7 @@ struct GPTrack {
 
     void add_sound_automation(SoundAutomation val) { automations.emplace(SoundAutomationPos{val.bar, val.position}, val); }
 
-    const loia::HashMap<muse::String, Sound> &sounds() const { return sounds_value; }
+    const loia::HashMap<loia::String, Sound> &sounds() const { return sounds_value; }
 
     const loia::BTreeMap<SoundAutomationPos, SoundAutomation> &sound_automations() const { return automations; }
 
@@ -151,9 +149,9 @@ struct GPTrack {
 
 protected:
 
-    muse::String name_value;
-    muse::String short_name_value;
-    muse::String instrument_value;
+    loia::String name_value;
+    loia::String short_name_value;
+    loia::String instrument_value;
     RSE rse_value;
     int programm_value{0};
     int midi_channel_value{0};
@@ -161,7 +159,7 @@ protected:
     int idx_value{-1};
     size_t staff_count_value{1};
     StaffProperties staff_properties_value;
-    loia::HashMap<muse::String, Sound> sounds_value;
+    loia::HashMap<loia::String, Sound> sounds_value;
     loia::BTreeMap<SoundAutomationPos, SoundAutomation> automations;
     int transpose_value{0};
     loia::HashMap<int, Diagram> diagrams;

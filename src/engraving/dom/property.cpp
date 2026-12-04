@@ -24,6 +24,7 @@
 
 #include "accidental.h"
 #include "bracket.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "note.h"
 #include "ottava.h"
@@ -577,7 +578,7 @@ const char *property_name(Pid id) { return ::mu::engraving::property_list[size_t
 //    propertyFromString
 //---------------------------------------------------------
 
-PropertyValue property_from_string(PType type, String) {
+PropertyValue property_from_string(PType type, loia::String) {
     switch (type) {
         case PType::BEAM_MODE: return PropertyValue(int(0));
         case PType::GROUPS:
@@ -595,19 +596,19 @@ PropertyValue property_from_string(PType type, String) {
 //    Originally extracted from XmlWriter
 //---------------------------------------------------------
 
-String property_to_string(Pid id, const PropertyValue &value, bool mscx) {
+loia::String property_to_string(Pid id, const PropertyValue &value, bool mscx) {
     if (!value.is_valid()) {
-        return String();
+        return loia::String();
     }
 
     switch (id) {
         case Pid::SYSTEM_BRACKET: // system bracket type
-            return String::from_ascii(TConv::to_xml(BracketType(value.to_int())));
-        case Pid::ACCIDENTAL_TYPE: return String::from_ascii(Accidental::subtype2name(AccidentalType(value.to_int())));
-        case Pid::OTTAVA_TYPE: return String::from_ascii(Ottava::ottava_type_name(OttavaType(value.to_int())));
-        case Pid::TREMOLO_TYPE: return String::from_ascii(TConv::to_xml(TremoloType(value.to_int())));
-        case Pid::TRILL_TYPE: return String::from_ascii(TConv::to_xml(TrillType(value.to_int())));
-        case Pid::VIBRATO_TYPE: return String::from_ascii(TConv::to_xml(VibratoType(value.to_int())));
+            return muse::text_ops::from_ascii(TConv::to_xml(BracketType(value.to_int())));
+        case Pid::ACCIDENTAL_TYPE: return muse::text_ops::from_ascii(Accidental::subtype2name(AccidentalType(value.to_int())));
+        case Pid::OTTAVA_TYPE: return muse::text_ops::from_ascii(Ottava::ottava_type_name(OttavaType(value.to_int())));
+        case Pid::TREMOLO_TYPE: return muse::text_ops::from_ascii(TConv::to_xml(TremoloType(value.to_int())));
+        case Pid::TRILL_TYPE: return muse::text_ops::from_ascii(TConv::to_xml(TrillType(value.to_int())));
+        case Pid::VIBRATO_TYPE: return muse::text_ops::from_ascii(TConv::to_xml(VibratoType(value.to_int())));
         default: break;
     }
 
@@ -626,19 +627,19 @@ String property_to_string(Pid id, const PropertyValue &value, bool mscx) {
         switch (value.type()) {
             case PType::POINT: {
                 const PointF p(value.value<PointF>());
-                return String("%1;%2").arg(String::number(p.x()), String::number(p.y()));
+                return muse::text_ops::arg("%1;%2", muse::text_ops::number(p.x()), muse::text_ops::number(p.y()));
             }
             case PType::SIZE: {
                 const SizeF s(value.value<SizeF>());
-                return String("%1x%2").arg(String::number(s.width()), String::number(s.height()));
+                return muse::text_ops::arg("%1x%2", muse::text_ops::number(s.width()), muse::text_ops::number(s.height()));
             }
             case PType::STRING: {
-                return value.value<String>();
+                return value.value<loia::String>();
             }
             default: break;
         }
     }
 
-    return String();
+    return loia::String();
 }
 } // namespace mu::engraving

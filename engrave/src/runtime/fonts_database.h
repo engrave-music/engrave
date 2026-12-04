@@ -62,15 +62,14 @@ inline const FontRecord *find_regular_family_fallback(const ActiveTable &table, 
 struct RuntimeFontsDatabase {
     using Font = muse::draw::Font;
     using FontDataKey = muse::draw::FontDataKey;
-    using String = muse::String;
 
     void set_default_font(Font::Type type, const FontDataKey &key) { return database_->set_default_font(type, key); }
 
-    void insert_substitution(const String &f1, const String &substitute_name) {
+    void insert_substitution(loia::StrView f1, loia::StrView substitute_name) {
         return database_->insert_substitution(f1, substitute_name);
     }
 
-    void remove_substitutions(const String &f1, loia::Span<const String> substitute_names) {
+    void remove_substitutions(loia::StrView f1, loia::Span<const loia::String> substitute_names) {
         return database_->remove_substitutions(f1, substitute_names);
     }
 

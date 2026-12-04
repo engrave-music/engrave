@@ -34,6 +34,7 @@
 #include "chordrest.h"
 #include "clef.h"
 #include "engravingitem.h"
+#include "global/types/text_ops.h"
 #include "hammeronpulloff.h"
 #include "harppedaldiagram.h"
 #include "hook.h"
@@ -972,7 +973,7 @@ void Segment::add(EngravingItem *el) {
             set_empty(false);
             break;
 
-        default: ASSERT_X(String("Segment::add() unknown %1").arg(String::from_ascii(el->type_name()))); return;
+        default: ASSERT_X(muse::text_ops::arg("Segment::add() unknown %1", muse::text_ops::from_ascii(el->type_name()))); return;
     }
 
     if (inserted) source_child_added(*this, el);
@@ -1096,7 +1097,7 @@ void Segment::remove(EngravingItem *el) {
 
         case ElementType::BREATH: elist_[track] = 0; break;
 
-        default: ASSERT_X(String("Segment::remove() unknown %1").arg(String::from_ascii(el->type_name()))); return;
+        default: ASSERT_X(muse::text_ops::arg("Segment::remove() unknown %1", muse::text_ops::from_ascii(el->type_name()))); return;
     }
     trigger_layout();
     check_empty();

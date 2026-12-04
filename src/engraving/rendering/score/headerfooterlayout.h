@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/string.h>
+
 #include "dom/textbase.h"
 #include "layoutcontext.h"
 
@@ -49,21 +51,21 @@ struct HeaderFooterLayout {
     static bool score_has_timestamp_headers_footers(const Score *score);
 
 private:
-    static void create_update_header_text(LayoutContext &ctx, Page *page, int area, const String &s);
-    static void create_update_footer_text(LayoutContext &ctx, Page *page, int area, const String &s);
+    static void create_update_header_text(LayoutContext &ctx, Page *page, int area, const loia::String &s);
+    static void create_update_footer_text(LayoutContext &ctx, Page *page, int area, const loia::String &s);
 
     /// Returns false if text is empty and should be removed
-    static bool update_header_footer_text(LayoutContext &ctx, Page *page, Text *text, const String &s);
+    static bool update_header_footer_text(LayoutContext &ctx, Page *page, Text *text, const loia::String &s);
 
     static void remove_header_text(Page *page, int area);
     static void remove_footer_text(Page *page, int area);
 
     static TextBlock replace_text_macros(LayoutContext &ctx, const Page *page, const TextBlock &tb);
-    static CharFormat format_for_macro(const LayoutContext &ctx, const String &macro);
-    static void append_formatted_string(TextFragments &fragments, const String &s, const CharFormat &default_format,
+    static CharFormat format_for_macro(const LayoutContext &ctx, const loia::String &macro);
+    static void append_formatted_string(TextFragments &fragments, const loia::String &s, const CharFormat &default_format,
                                         const CharFormat &macro_format);
 
-    static bool contains_timestamp_macros(const String &text);
+    static bool contains_timestamp_macros(const loia::String &text);
 
     static bool must_show_headers_for_page(const LayoutContext &ctx, const Page *page);
     static bool must_show_footers_for_page(const LayoutContext &ctx, const Page *page);

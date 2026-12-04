@@ -26,9 +26,10 @@
 #include <initializer_list>
 
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
-#include "types/string.h"
+#include "global/types/text_ops.h"
 
 namespace mu::engraving {
 struct SynthesizerState;
@@ -42,11 +43,11 @@ struct XmlReader;
 
 struct IdValue {
     int id = 0;
-    muse::String data;
+    loia::String data;
 
     IdValue() {}
 
-    IdValue(int input_id, const muse::String &input_data) : id(input_id), data(input_data) {}
+    IdValue(int input_id, const loia::String &input_data) : id(input_id), data(input_data) {}
 };
 
 //---------------------------------------------------------
@@ -56,16 +57,16 @@ struct IdValue {
 struct SynthesizerGroup : loia::Vec<IdValue> {
 
 public:
-    const muse::String &name() const { return name_; }
+    const loia::String &name() const { return name_; }
 
-    void set_name(const muse::String &s) { name_ = s; }
+    void set_name(const loia::String &s) { name_ = s; }
 
     SynthesizerGroup() : loia::Vec<IdValue>() {}
 
-    SynthesizerGroup(const char *n, loia::Vec<IdValue> l) : loia::Vec<IdValue>(loia::move(l)), name_(muse::String::from_utf8(n)) {}
+    SynthesizerGroup(const char *n, loia::Vec<IdValue> l) : loia::Vec<IdValue>(loia::move(l)), name_(muse::text_ops::from_utf8(n)) {}
 
 private:
-    muse::String name_;
+    loia::String name_;
 };
 
 //---------------------------------------------------------
@@ -81,7 +82,7 @@ public:
 
     void write(XmlWriter &, bool force = false) const;
     void read(XmlReader &);
-    SynthesizerGroup group(const muse::String &name) const;
+    SynthesizerGroup group(const loia::String &name) const;
     bool is_default_synth_soundfont();
     int cc_to_use() const;
     int method() const;

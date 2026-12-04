@@ -14,6 +14,7 @@
 #include "engraving/dom/score.h"
 #include "engraving/style/style.h"
 #include "engraving/style/styledef.h"
+#include "global/types/text_ops.h"
 
 namespace engrave::api {
 namespace {
@@ -87,7 +88,7 @@ Result<Step> prepare(EditContext &context, const SetStyle &op) {
     auto selection = context.style_selection(op.score);
     if (!selection) return loia::Unexpected(selection.error());
     if (auto score = context.score(*selection); !score) return loia::Unexpected(score.error());
-    const mu::engraving::Sid sid = mu::engraving::MStyle::style_idx(muse::String::from_utf8(op.style));
+    const mu::engraving::Sid sid = mu::engraving::MStyle::style_idx(muse::text_ops::from_utf8(op.style));
     if (sid == mu::engraving::Sid::NOSTYLE) return invalid(loia::format("no style '{}'", op.style));
     auto value = from_value(mu::engraving::MStyle::value_type(sid), op.value);
     if (!value) return loia::Unexpected(value.error());

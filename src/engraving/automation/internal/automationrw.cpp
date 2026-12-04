@@ -40,6 +40,7 @@
 #include "global/io/writebudget.h"
 #include "global/log.h"
 #include "global/serialization/json_archive.h"
+#include "global/types/text_ops.h"
 
 using namespace mu::engraving;
 
@@ -79,7 +80,7 @@ AutomationCurveKey read_key(loia::JsonRef curve) {
 
     if (const loia::JsonRef part = curve["partId"]) {
         const loia::StrView inst = curve["instrumentId"].str_or();
-        return AutomationCurveKey::instrument(type, {read_id(part), muse::String::from_utf8(inst)});
+        return AutomationCurveKey::instrument(type, {read_id(part), muse::text_ops::from_utf8(inst)});
     }
     if (const loia::JsonRef staff = curve["staffId"]) {
         loia::Optional<size_t> voice_idx;

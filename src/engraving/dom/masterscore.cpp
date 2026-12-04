@@ -38,6 +38,7 @@
 #include "engravingproject.h"
 #include "excerpt.h"
 #include "factory.h"
+#include "global/types/text_ops.h"
 #include "io/buffer.h"
 #include "key.h"
 #include "keysig.h"
@@ -117,7 +118,7 @@ const loia::String &MasterScore::file_path() const { return file_path_; }
 
 void MasterScore::set_file_path(loia::StrView path) { file_path_ = path; }
 
-String MasterScore::name() const { return String::from_utf8(loia::path::stem(file_path_)); }
+loia::String MasterScore::name() const { return muse::text_ops::from_utf8(loia::path::stem(file_path_)); }
 
 AutomationDataConstPtr MasterScore::automation_data() const { return automation_controller_->automation_data(); }
 
@@ -450,7 +451,7 @@ void MasterScore::update_expressive(Synthesizer *synth) {
     int method = 1;
     for (const IdValue &id_val : g) {
         if (id_val.id == 4) {
-            method = id_val.data.to_int();
+            method = muse::text_ops::to_int(id_val.data);
             break;
         }
     }
@@ -469,7 +470,7 @@ void MasterScore::update_expressive(Synthesizer *synth, bool expressive, bool fo
 
         for (const IdValue &id_val : g) {
             if (id_val.id == 4) {
-                int method = id_val.data.to_int();
+                int method = muse::text_ops::to_int(id_val.data);
                 if (expressive == (method == 0)) {
                     return; // method and expression change don't match, so don't switch
                 }

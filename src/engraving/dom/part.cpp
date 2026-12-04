@@ -33,6 +33,7 @@
 #include "engraving/dom/dummyparent.h"
 #include "factory.h"
 #include "fret.h"
+#include "global/types/text_ops.h"
 #include "harppedaldiagram.h"
 #include "instrchange.h"
 #include "instrtemplate.h"
@@ -103,13 +104,13 @@ Staff *Part::staff(staff_idx_t idx) const {
 //   family
 //---------------------------------------------------------
 
-String Part::family_id() const {
+loia::String Part::family_id() const {
     if (instruments_.empty()) {
-        return String();
+        return loia::String();
     }
 
     InstrumentIndex ii = search_template_index_for_id(instrument_id());
-    return ii.instr_template && ii.instr_template->family ? ii.instr_template->family->id : String();
+    return ii.instr_template && ii.instr_template->family ? ii.instr_template->family->id : loia::String();
 }
 
 //---------------------------------------------------------
@@ -347,7 +348,7 @@ Instrument *Part::instrument(Fraction tick) { return instruments_.instrument(tic
 
 const Instrument *Part::instrument(Fraction tick) const { return instruments_.instrument(tick.ticks()); }
 
-const Instrument *Part::instrument_by_id(const String &id) const {
+const Instrument *Part::instrument_by_id(const loia::String &id) const {
     for (const auto &pair : instruments_) {
         if (pair.second && pair.second->id() == id) {
             return pair.second;
@@ -426,43 +427,43 @@ StringTunings *Part::next_string_tuning(const Fraction &tick) const {
 //   instrumentId
 //---------------------------------------------------------
 
-String Part::instrument_id(const Fraction &tick) const { return instrument(tick)->id(); }
+loia::String Part::instrument_id(const Fraction &tick) const { return instrument(tick)->id(); }
 
 //---------------------------------------------------------
 //   longName
 //---------------------------------------------------------
 
-String Part::long_name(const Fraction &tick) const { return instrument(tick)->long_name(); }
+loia::String Part::long_name(const Fraction &tick) const { return instrument(tick)->long_name(); }
 
 //---------------------------------------------------------
 //   instrumentName
 //---------------------------------------------------------
 
-String Part::instrument_name(const Fraction &tick) const { return instrument(tick)->track_name(); }
+loia::String Part::instrument_name(const Fraction &tick) const { return instrument(tick)->track_name(); }
 
 //---------------------------------------------------------
 //   shortName
 //---------------------------------------------------------
 
-String Part::short_name(const Fraction &tick) const { return instrument(tick)->short_name(); }
+loia::String Part::short_name(const Fraction &tick) const { return instrument(tick)->short_name(); }
 
 //---------------------------------------------------------
 //   setLongName
 //---------------------------------------------------------
 
-void Part::set_long_name(const String &s, const Fraction &tick) { instrument(tick)->set_long_name(s); }
+void Part::set_long_name(const loia::String &s, const Fraction &tick) { instrument(tick)->set_long_name(s); }
 
 //---------------------------------------------------------
 //   setShortName
 //---------------------------------------------------------
 
-void Part::set_short_name(const String &s, const Fraction &tick) { instrument(tick)->set_short_name(s); }
+void Part::set_short_name(const loia::String &s, const Fraction &tick) { instrument(tick)->set_short_name(s); }
 
 //---------------------------------------------------------
 //   setLongNameAll
 //---------------------------------------------------------
 
-void Part::set_long_name_all(const String &s) {
+void Part::set_long_name_all(const loia::String &s) {
     for (auto instrument : instruments_) {
         instrument.second->set_long_name(s);
     }
@@ -472,7 +473,7 @@ void Part::set_long_name_all(const String &s) {
 //   setShortNameAll
 //---------------------------------------------------------
 
-void Part::set_short_name_all(const String &s) {
+void Part::set_short_name_all(const loia::String &s) {
     for (auto instrument : instruments_) {
         instrument.second->set_short_name(s);
     }
@@ -482,33 +483,33 @@ int Part::number(const Fraction &tick) const { return instrument(tick)->number()
 
 void Part::set_number(int v, const Fraction &tick) { instrument(tick)->set_number(v); }
 
-String Part::transposition(const Fraction &tick) const { return instrument(tick)->transposition(); }
+loia::String Part::transposition(const Fraction &tick) const { return instrument(tick)->transposition(); }
 
-void Part::set_transposition(const String &s, const Fraction &tick) { instrument(tick)->set_transposition(s); }
+void Part::set_transposition(const loia::String &s, const Fraction &tick) { instrument(tick)->set_transposition(s); }
 
 //---------------------------------------------------------
 //   setPlainLongName
 //---------------------------------------------------------
 
-void Part::set_plain_long_name(const String &s) { set_long_name(XmlWriter::xml_string(s)); }
+void Part::set_plain_long_name(const loia::String &s) { set_long_name(XmlWriter::xml_string(s)); }
 
 //---------------------------------------------------------
 //   setPlainShortName
 //---------------------------------------------------------
 
-void Part::set_plain_short_name(const String &s) { set_short_name(XmlWriter::xml_string(s)); }
+void Part::set_plain_short_name(const loia::String &s) { set_short_name(XmlWriter::xml_string(s)); }
 
 //---------------------------------------------------------
 //   setPlainLongNameAll
 //---------------------------------------------------------
 
-void Part::set_plain_long_name_all(const String &s) { set_long_name_all(XmlWriter::xml_string(s)); }
+void Part::set_plain_long_name_all(const loia::String &s) { set_long_name_all(XmlWriter::xml_string(s)); }
 
 //---------------------------------------------------------
 //   setPlainShortNameAll
 //---------------------------------------------------------
 
-void Part::set_plain_short_name_all(const String &s) { set_short_name_all(XmlWriter::xml_string(s)); }
+void Part::set_plain_short_name_all(const loia::String &s) { set_short_name_all(XmlWriter::xml_string(s)); }
 
 //---------------------------------------------------------
 //   getProperty
@@ -554,13 +555,13 @@ TrackRange Part::track_range() const {
 
 InstrumentTrackIdList Part::instrument_track_id_list() const {
     InstrumentTrackIdList result;
-    loia::HashSet<String> seen;
+    loia::HashSet<loia::String> seen;
 
     for (const auto &pair : instruments_) {
         if (!pair.second) {
             continue;
         }
-        const String &instr_id = pair.second->id();
+        const loia::String &instr_id = pair.second->id();
         if (seen.insert(instr_id).second) {
             result.push_back({id_, instr_id});
         }
@@ -723,18 +724,17 @@ Fraction Part::current_harp_diagram_tick(const Fraction &tick) const {
 //    keep 4.7's fallback semantics.
 //---------------------------------------------------------
 
-String Part::plain_part_name(const Instrument *i) {
-    const String rich_name = i->long_name();
-    String name;
+loia::String Part::plain_part_name(const Instrument *i) {
+    const loia::String rich_name = i->long_name();
+    loia::String name;
     bool in_tag = false;
-    for (const auto step : rich_name.codepoints()) {
-        const Char c(step.cp);
-        if (c == '<') {
+    for (const auto step : loia::utf8::codepoints(rich_name.view())) {
+        if (step.cp == U'<') {
             in_tag = true;
-        } else if (c == '>') {
+        } else if (step.cp == U'>') {
             in_tag = false;
         } else if (!in_tag) {
-            name.append(c);
+            muse::text_ops::append_char(name, step.cp);
         }
     }
     name = TextBase::un_escape(name);
@@ -747,11 +747,11 @@ String Part::plain_part_name(const Instrument *i) {
     return name;
 }
 
-String Part::part_name() const {
+loia::String Part::part_name() const {
     const Instrument *i = instrument();
-    String full_name = plain_part_name(i);
+    loia::String full_name = plain_part_name(i);
 
-    const String &transp = i->transposition();
+    const loia::String &transp = i->transposition();
     if (!transp.empty()) {
         //: For instrument transposition, e.g. Horn in F
         full_name += " " + muse::mtrc("notation", "in") + " " + transp;
@@ -759,7 +759,7 @@ String Part::part_name() const {
 
     int n = number();
     if (n != 0) {
-        full_name += " " + String::number(n);
+        full_name += " " + muse::text_ops::number(n);
     }
 
     return full_name;
@@ -846,7 +846,7 @@ void Part::update_harmony_channels(bool is_do_on_instrument_changed, bool check_
         //~OPTIM~
         if (harmony_count() == 0) {
             Instrument *instr = instrument();
-            int h_ch_idx = instr->channel_idx(String::from_utf8(InstrChannel::harmony_name));
+            int h_ch_idx = instr->channel_idx(muse::text_ops::from_utf8(InstrChannel::harmony_name));
             if (h_ch_idx != -1) {
                 InstrChannel *h_chan = instr->channel(h_ch_idx);
                 instr->remove_channel(h_chan);
@@ -866,7 +866,7 @@ void Part::update_harmony_channels(bool is_do_on_instrument_changed, bool check_
         if (c->bank() == 128) { // drumset?
             c->set_bank(0);
         }
-        c->set_name(String::from_utf8(InstrChannel::harmony_name));
+        c->set_name(muse::text_ops::from_utf8(InstrChannel::harmony_name));
         instr->append_channel(loia::move(c));
         on_instrument_changed();
     }
@@ -882,7 +882,7 @@ const InstrChannel *Part::harmony_channel() const {
         return nullptr;
     }
 
-    int chan_idx = instr->channel_idx(String::from_utf8(InstrChannel::harmony_name));
+    int chan_idx = instr->channel_idx(muse::text_ops::from_utf8(InstrChannel::harmony_name));
     if (chan_idx == -1) {
         return nullptr;
     }

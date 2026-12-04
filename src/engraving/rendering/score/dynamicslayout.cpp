@@ -27,6 +27,7 @@
 #include "../dom/staff.h"
 #include "../dom/system.h"
 #include "../types/typesconv.h"
+#include "global/types/text_ops.h"
 #include "layoutcontext.h"
 #include "textlayout.h"
 #include "tlayout.h"
@@ -101,7 +102,7 @@ double DynamicsLayout::compute_custom_text_offset(Dynamic *item, Dynamic::Layout
         return 0.0;
     }
 
-    String reference_string = String::from_utf8(Dynamic::dyn_info(item->dynamic_type()).text);
+    loia::String reference_string = muse::text_ops::from_utf8(Dynamic::dyn_info(item->dynamic_type()).text);
     if (item->xml_text() == reference_string) {
         return 0.0;
     }

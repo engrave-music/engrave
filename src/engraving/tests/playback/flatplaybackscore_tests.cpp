@@ -12,6 +12,7 @@
 #include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/time.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.h"
@@ -25,6 +26,7 @@
 #include "engraving/playback/flatplaybackscore.h"
 #include "engraving/playback/playbackeventsrenderer.h"
 #include "engraving/playback/playbackwalk.h"
+#include "global/types/text_ops.h"
 #include "mpe/tests/utils/articulationutils.h"
 #include "playback_projection_flat.h"
 #include "utils/scorerw.h"
@@ -68,7 +70,7 @@ void emit_fixture_note(TrackEvents &track, const timestamp_t at, const pitch_lev
 
 TextArticulationEvent make_text(const char *text, const layer_idx_t layer) {
     TextArticulationEvent event;
-    event.text = String(text);
+    event.text = loia::String(text);
     event.layer_idx = layer;
     event.flags.set_flag(TextArticulationEvent::STARTS_AT_PLAYBACK_POSITION);
     return event;
@@ -76,14 +78,14 @@ TextArticulationEvent make_text(const char *text, const layer_idx_t layer) {
 
 SoundPresetChangeEvent make_preset(const char *code, const layer_idx_t layer) {
     SoundPresetChangeEvent event;
-    event.code = String(code);
+    event.code = loia::String(code);
     event.layer_idx = layer;
     return event;
 }
 
 SyllableEvent make_syllable(const char *text, const layer_idx_t layer) {
     SyllableEvent event;
-    event.text = String(text);
+    event.text = loia::String(text);
     event.layer_idx = layer;
     event.flags.set_flag(SyllableEvent::HYPHENED_TO_NEXT);
     return event;
@@ -109,7 +111,7 @@ DynamicAutomationLayers make_dynamics() {
 struct FlatFixture {
     FreezeProgress progress;
     PlaybackScore flat;
-    InstrumentTrackId id{ID(7), String("violin")};
+    InstrumentTrackId id{ID(7), loia::String("violin")};
 
     template <class Event>
     void emit_context(const timestamp_t key, const std::vector<Event> &events) {
@@ -118,7 +120,8 @@ struct FlatFixture {
 
     void build() {
         auto &track = flat.track(id);
-        track.setup = PlaybackSetupData(String("violin"), SoundCategory::STRINGS, loia::Vec<String>::of(String("orchestral")));
+        track.setup =
+            PlaybackSetupData(loia::String("violin"), SoundCategory::STRINGS, loia::Vec<loia::String>::of(loia::String("orchestral")));
         track.setup.score_id = "score-1";
         freeze_dynamics(track, make_dynamics(), progress);
 
@@ -213,14 +216,14 @@ TEST(FlatPlaybackStoreTests, EmissionPreservesOrderAndFields) {
     EXPECT_EQ(expression.back().value, 6500);
 
     const auto &preset = loia::get<SoundPresetChangeEvent>(track.cold[0].event);
-    EXPECT_EQ(preset.code, String("Engrave.Preset.Δ"));
+    EXPECT_EQ(preset.code, loia::String("Engrave.Preset.Δ"));
     EXPECT_EQ(preset.layer_idx, 3u);
     EXPECT_TRUE(loia::holds_alternative<SyllableEvent>(track.cold[2].event));
 
     ASSERT_EQ(track.dynamic_layers.size(), 2u);
     EXPECT_EQ(track.dynamic_layers[0].layer, 1u);
     EXPECT_EQ(track.layer_points(track.dynamic_layers[1]).size(), 2u);
-    EXPECT_EQ(track.setup.id, String("violin"));
+    EXPECT_EQ(track.setup.id, loia::String("violin"));
 
     // Dynamics are assigned, not appended
     freeze_dynamics(fixture.flat.track(fixture.id), make_dynamics(), fixture.progress);
@@ -405,7 +408,7 @@ TEST(FlatPlaybackStoreTests, ProjectionDetectsCorruptedRecords) {
         {"curve span", [](TrackEvents &t) { t.notes[0].pitch_curve.count -= 1; }},
         {"group", [](TrackEvents &t) { t.notes[3].group_timestamp = 1; }},
         {"order", [](TrackEvents &t) { std::swap(t.notes[0].seq, t.notes[1].seq); }},
-        {"cold text", [](TrackEvents &t) { loia::get<TextArticulationEvent>(t.cold[1].event).text = String("mutf"); }},
+        {"cold text", [](TrackEvents &t) { loia::get<TextArticulationEvent>(t.cold[1].event).text = loia::String("mutf"); }},
         {"cold layer", [](TrackEvents &t) { loia::get<SoundPresetChangeEvent>(t.cold[0].event).layer_idx = 4; }},
         {"empty group", [](TrackEvents &t) { t.empty_groups.pop_back(); }},
         {"dynamics", [](TrackEvents &t) { t.dynamic_points[1].point.out_value = 0.875; }},
@@ -434,7 +437,7 @@ TEST(FlatPlaybackStoreTests, SequencerLowersRecordsInGroupOrder) {
     };
     for (const std::uint32_t count : {1u, 6000u}) {
         TrackEvents emitted;
-        emitted.setup = PlaybackSetupData(String("piano"), SoundCategory::KEYBOARDS, loia::Vec<String>{});
+        emitted.setup = PlaybackSetupData(loia::String("piano"), SoundCategory::KEYBOARDS, loia::Vec<loia::String>{});
         FreezeProgress progress;
         // Emit higher group keys first. Every note sounds at the same timestamp.
         for (std::uint32_t i = 0; i < count; ++i) {
@@ -481,8 +484,8 @@ protected:
 namespace {
 constexpr duration_t quarter_at_120 = 500000;
 
-std::unique_ptr<MasterScore> read_model_fixture(const String &file) {
-    std::unique_ptr<MasterScore> score(ScoreRW::read_score(String("playback/playbackmodel_data/") + file));
+std::unique_ptr<MasterScore> read_model_fixture(const loia::String &file) {
+    std::unique_ptr<MasterScore> score(ScoreRW::read_score(loia::String("playback/playbackmodel_data/") + file));
     if (score) score->init_automation();
     return score;
 }
@@ -492,8 +495,8 @@ const TrackEvents *first_part_track(const PlaybackScore &playback, const MasterS
     return playback.find({part->id(), part->instrument_id()});
 }
 
-const std::vector<std::pair<String, bool>> &builder_fixtures() {
-    static const std::vector<std::pair<String, bool>> fixtures{
+const std::vector<std::pair<loia::String, bool>> &builder_fixtures() {
+    static const std::vector<std::pair<loia::String, bool>> fixtures{
         {"playback/playbackmodel_data/dynamics/dynamics.mscx", false},
         {"playback/playbackmodel_data/spanners/spanners.mscx", false},
         {"playback/playbackmodel_data/repeat_and_tremolo/repeat_and_tremolo.mscx", false},
@@ -510,7 +513,7 @@ const std::vector<std::pair<String, bool>> &builder_fixtures() {
 } // namespace
 
 TEST_F(PlaybackScoreBuilderTests, UnrollsRepeatsAndJumps) {
-    const std::pair<String, size_t> fixtures[]{
+    const std::pair<loia::String, size_t> fixtures[]{
         {"repeat_range/repeat_range.mscx", 6 * 4},
         {"repeat_with_2_voltas/repeat_with_2_voltas.mscx", 7 * 4},
         {"da_capo_al_fine/da_capo_al_fine.mscx", 8 * 4},
@@ -521,7 +524,7 @@ TEST_F(PlaybackScoreBuilderTests, UnrollsRepeatsAndJumps) {
         {"multi_measure_repeat/multi_measure_repeat.mscx", 8 * 4 + 1},
     };
     for (const auto &[file, count] : fixtures) {
-        SCOPED_TRACE(file.to_std_string());
+        SCOPED_TRACE(file.c_str());
         const auto score = read_model_fixture(file);
         ASSERT_TRUE(score);
         const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
@@ -694,7 +697,7 @@ TEST_F(PlaybackScoreBuilderTests, ResolvesSetupDataForMultiInstrumentScore) {
         const SoundSubCategory arr[] = {items...};
         return SoundSubCategories::from_span(arr);
     };
-    using SetupMap = loia::HashMap<String, PlaybackSetupData>;
+    using SetupMap = loia::HashMap<loia::String, PlaybackSetupData>;
     const SetupMap::value_type expected_entries[] = {
         {"sopranissimo-saxophone", {SoundId::SAXOPHONE, SoundCategory::WINDS, subs(SoundSubCategory::SOPRANISSIMO), supports_snd}},
         {"marching-tenor-drums",
@@ -720,10 +723,10 @@ TEST_F(PlaybackScoreBuilderTests, ResolvesSetupDataForMultiInstrumentScore) {
     const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
     for (const Part *part : score->parts()) {
         for (const auto &pair : part->instruments()) {
-            const String &instrument_id = pair.second->id();
+            const loia::String &instrument_id = pair.second->id();
             const TrackEvents *track = playback.find({part->id(), instrument_id});
-            ASSERT_TRUE(track) << instrument_id.to_std_string();
-            EXPECT_EQ(track->setup, expected_setup_data.at(instrument_id)) << instrument_id.to_std_string();
+            ASSERT_TRUE(track) << instrument_id.c_str();
+            EXPECT_EQ(track->setup, expected_setup_data.at(instrument_id)) << instrument_id.c_str();
         }
     }
 }
@@ -745,7 +748,7 @@ TEST_F(PlaybackScoreBuilderTests, FallsBackToStandardArticulationWhenUnsupported
 
     const auto playback = PlaybackScoreBuilder{standard_only_bundle}.build(score.get());
     for (const Part *part : {winds_part, voice_part}) {
-        const std::string instrument_id = part->instrument_id().to_std_string();
+        const std::string instrument_id(part->instrument_id().data(), part->instrument_id().size());
         const TrackEvents *track = playback.find({part->id(), part->instrument_id()});
         ASSERT_TRUE(track) << instrument_id;
         ASSERT_EQ(track->notes.size(), 8u) << instrument_id;
@@ -761,24 +764,25 @@ TEST_F(PlaybackScoreBuilderTests, FallsBackToStandardArticulationWhenUnsupported
 TEST_F(PlaybackScoreBuilderTests, RendersFixtureNotesAndOptionalMetronome) {
     for (const auto &[path, metronome] : builder_fixtures()) {
         const std::unique_ptr<MasterScore> score(ScoreRW::read_score(path));
-        ASSERT_TRUE(score) << path.to_std_string();
+        ASSERT_TRUE(score) << path.c_str();
         score->init_automation();
         PlaybackScoreBuilder builder{profiles_};
         builder.metronome_enabled = metronome;
         const auto flat = builder.build(score.get());
 
         const auto *clicks = flat.find(playback_metronome_track_id());
-        ASSERT_TRUE(clicks) << path.to_std_string();
-        EXPECT_EQ(clicks->notes.size(), metronome ? 6u * 5u : 0u) << path.to_std_string();
+        ASSERT_TRUE(clicks) << path.c_str();
+        EXPECT_EQ(clicks->notes.size(), metronome ? 6u * 5u : 0u) << path.c_str();
         std::size_t notes = 0;
         for (const auto &[id, track] : flat.tracks)
             if (id != playback_metronome_track_id()) notes += track.notes.size();
-        EXPECT_GT(notes, 0u) << path.to_std_string();
+        EXPECT_GT(notes, 0u) << path.c_str();
     }
 }
 
 TEST_F(PlaybackScoreBuilderTests, BuilderCarriesDistinctPresets) {
-    const String fixture = String::from_utf8(ENGRAVING_TESTS_DATA_ROOT) + "/../../../tests/data/playback_dod/cold_preset.mscx";
+    const loia::String fixture =
+        muse::text_ops::from_utf8(ENGRAVING_TESTS_DATA_ROOT) + "/../../../tests/data/playback_dod/cold_preset.mscx";
     const std::unique_ptr<MasterScore> score(ScoreRW::read_score(fixture, true));
     ASSERT_TRUE(score);
     score->init_automation();
@@ -787,7 +791,7 @@ TEST_F(PlaybackScoreBuilderTests, BuilderCarriesDistinctPresets) {
     const Part *part = score->parts().front();
     const TrackEvents *track = flat.find(InstrumentTrackId{part->id(), part->instrument_id()});
     ASSERT_TRUE(track);
-    std::vector<String> presets;
+    std::vector<loia::String> presets;
     bool text = false, syllable = false;
     for (const ColdEvent &cold : track->cold) {
         if (const auto *preset = loia::get_if<SoundPresetChangeEvent>(&cold.event)) {
@@ -798,9 +802,9 @@ TEST_F(PlaybackScoreBuilderTests, BuilderCarriesDistinctPresets) {
     }
     // Both presets of the first flag (in order) at tick 0, then the beat-3 flag's
     ASSERT_GE(presets.size(), 3u);
-    EXPECT_EQ(presets[0], String("Engrave.Preset.Δ1"));
-    EXPECT_EQ(presets[1], String("Second.Preset"));
-    EXPECT_EQ(presets.back(), String("Third.Preset"));
+    EXPECT_EQ(presets[0], loia::String("Engrave.Preset.Δ1"));
+    EXPECT_EQ(presets[1], loia::String("Second.Preset"));
+    EXPECT_EQ(presets.back(), loia::String("Third.Preset"));
     EXPECT_TRUE(text);
     EXPECT_TRUE(syllable);
     // At tick 0 the cold events precede the chord's notes, even though they use a separate store
@@ -879,7 +883,7 @@ TEST_F(PlaybackScoreBuilderTests, RendererEmitsEmptyGroupsAndAppendsToExistingKe
 
     Harmony harmony(segment);
     harmony.set_track(chord->track());
-    harmony.set_harmony(String("C"));
+    harmony.set_harmony(loia::String("C"));
     ASSERT_TRUE(harmony.is_realizable());
     // Use a valid chord symbol with an empty realized voicing.
     harmony.realized_harmony().set_dirty(false);
@@ -900,7 +904,7 @@ struct PlaybackContextReleaseTestAccess {
             context.dynamics_curve_by_track_.emplace(track, &curves[track]);
             for (int i = 0; i < 50000; ++i) {
                 const int tick = i * 4 + track;
-                context.syllables_by_track_[track].emplace(tick, SyllableEvent{String("lyric")});
+                context.syllables_by_track_[track].emplace(tick, SyllableEvent{loia::String("lyric")});
                 context.text_articulations_by_track_[track].emplace(tick, TextArticulationEvent{});
                 // A large group requires per-event polls beyond the cursor scans.
                 if (i == 0) context.sound_presets_by_track_[track].emplace(tick, SoundPresetChangeEventList(50000));
@@ -916,7 +920,7 @@ struct PlaybackContextReleaseTestAccess {
         }
         auto &syllables = context.syllables_by_track_[0];
         for (int i = 0; i < 200000; ++i) {
-            syllables.emplace(i, SyllableEvent{String::from_utf8(std::to_string(i))});
+            syllables.emplace(i, SyllableEvent{muse::text_ops::number(i)});
         }
     }
 
@@ -935,9 +939,9 @@ TEST(FlatPlaybackStoreTests, ReleaseBoundsColdOwnersAndFinishesAfterCancellation
         PlaybackContextReleaseTestAccess::populate(*score.context);
         const std::weak_ptr<PlaybackContext> owner = score.context;
         for (int t = 0; t < 4; ++t) {
-            auto &events = score.track({static_cast<std::uint64_t>(t + 1), String("test")});
+            auto &events = score.track({static_cast<std::uint64_t>(t + 1), loia::String("test")});
             for (int i = 0; i < 50000; ++i) {
-                events.cold.push_back({i, static_cast<std::uint32_t>(i), SyllableEvent{String::from_utf8(std::to_string(i))}});
+                events.cold.push_back({i, static_cast<std::uint32_t>(i), SyllableEvent{muse::text_ops::number(i)}});
             }
         }
         std::size_t previous = 600000, polls = 0;
@@ -987,7 +991,7 @@ TEST(FlatPlaybackStoreTests, PartColdCopiesReleaseInPolledStridesEvenDuringUnwin
                 for (int i = 0; i < 50000; ++i) {
                     data.sound_presets[i].push_back(SoundPresetChangeEvent{});
                     data.text_articulations[i].push_back(TextArticulationEvent{});
-                    data.syllables[i].push_back(SyllableEvent{String("lyric")});
+                    data.syllables[i].push_back(SyllableEvent{loia::String("lyric")});
                 }
                 previous = 150000;
                 if (unwind) throw Cancelled{};

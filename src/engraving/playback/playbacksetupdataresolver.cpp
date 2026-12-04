@@ -40,7 +40,7 @@ void PlaybackSetupDataResolver::resolve_setup_data(const Instrument *instrument,
     if (!instrument->sound_id().empty()) {
         result = PlaybackSetupData::from_string(instrument->sound_id());
         result.supports_single_note_dynamics = instrument->single_note_dynamics();
-        result.music_xml_sound_id = loia::Optional(instrument->music_xml_id().to_loia_string());
+        result.music_xml_sound_id = loia::Optional(instrument->music_xml_id());
         return;
     }
 

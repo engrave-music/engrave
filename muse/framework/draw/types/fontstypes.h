@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <cstdint>
+
 #include <loia/hash.h>
 #include <loia/span.h>
 

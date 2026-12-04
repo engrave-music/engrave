@@ -64,8 +64,8 @@ bool BracketItem::set_property(Pid id, const PropertyValue &v) {
             break;
         case Pid::BRACKET_SPAN: bracket_span_ = static_cast<size_t>(v.to_int()); break;
         case Pid::VISIBLE: set_visible(v.to_bool()); break;
-        case Pid::STAFF_LONG_NAME: name_.set_long_name(v.value<String>()); break;
-        case Pid::STAFF_SHORT_NAME: name_.set_short_name(v.value<String>()); break;
+        case Pid::STAFF_LONG_NAME: name_.set_long_name(v.value<loia::String>()); break;
+        case Pid::STAFF_SHORT_NAME: name_.set_short_name(v.value<loia::String>()); break;
         case Pid::GROUP_BRACKET_SHOW_TEXT: show_text_ = v.to_bool(); break;
         case Pid::GROUP_BRACKET_SHOW_BRACKET: show_bracket_ = v.to_bool(); break;
         default: return EngravingItem::set_property(id, v);

@@ -38,7 +38,7 @@
 #include "global/types/number.h"
 #include "global/types/ratio.h"
 #include "global/types/secs.h"
-#include "global/types/string.h"
+#include "global/types/text_ops.h"
 #include "mpe/playbacksetupdata.h"
 
 // Forward-declared audioplugins aliases; audio must not depend on that module.
@@ -165,7 +165,7 @@ inline AudioResourceIdList to_audio_resource_id_list(const muse::audioplugins::P
 // audioplugins::PluginMeta is the cache-domain twin of AudioResourceMeta;
 // kept separate so neither module depends on the other.
 using AudioResourceVendor = loia::String;
-using AudioResourceAttributes = muse::FlatMap<String, String>;
+using AudioResourceAttributes = muse::FlatMap<loia::String, loia::String>;
 
 struct AudioResourceMeta {
     AudioResourceId id;
@@ -173,7 +173,7 @@ struct AudioResourceMeta {
     AudioResourceAttributes attributes;
     loia::String type; // wire-string format identifier; see AudioResourceType enum below
 
-    String attribute_val(const String &key) const {
+    loia::String attribute_val(const loia::String &key) const {
         auto search = attributes.find(key);
         if (search != attributes.cend()) {
             return search->second;
@@ -206,21 +206,21 @@ struct AudioResourceMeta {
 using AudioResourceMetaList = loia::Vec<AudioResourceMeta>;
 using AudioResourceMetaSet = loia::BTreeSet<AudioResourceMeta>;
 
-inline bool bool_attribute(const AudioResourceMeta &meta, const String &key, bool fallback = false) {
-    const String &v = meta.attribute_val(key);
+inline bool bool_attribute(const AudioResourceMeta &meta, const loia::String &key, bool fallback = false) {
+    const loia::String v = meta.attribute_val(key);
     if (v.empty()) {
         return fallback;
     }
     return v == "true" || v == "1";
 }
 
-inline int int_attribute(const AudioResourceMeta &meta, const String &key, int fallback = 0) {
-    const String &v = meta.attribute_val(key);
+inline int int_attribute(const AudioResourceMeta &meta, const loia::String &key, int fallback = 0) {
+    const loia::String v = meta.attribute_val(key);
     if (v.empty()) {
         return fallback;
     }
     bool ok = true;
-    int n = v.to_int(&ok);
+    int n = text_ops::to_int(v, &ok);
     return ok ? n : fallback;
 }
 
@@ -268,15 +268,15 @@ inline AudioResourceType resource_type_from_string(loia::StrView name) {
 
 inline bool is_resource_type(const AudioResourceMeta &meta, AudioResourceType type) { return resource_type_from_string(meta.type) == type; }
 
-static const String playback_setup_data_attribute("playbackSetupData");
-static const String has_native_editor_support_attribute("hasNativeEditorSupport");
+static const loia::String playback_setup_data_attribute("playbackSetupData");
+static const loia::String has_native_editor_support_attribute("hasNativeEditorSupport");
 
 inline bool has_native_editor_support(const AudioResourceMeta &meta) {
     return bool_attribute(meta, ::muse::audio::has_native_editor_support_attribute);
 }
 
-inline const loia::HashMap<AudioResourceType, String> resource_type_map = [] {
-    using Map = loia::HashMap<AudioResourceType, String>;
+inline const loia::HashMap<AudioResourceType, loia::String> resource_type_map = [] {
+    using Map = loia::HashMap<AudioResourceType, loia::String>;
     const Map::value_type entries[] = {
         {AudioResourceType::UNDEFINED, "undefined"},
         {AudioResourceType::MUSE_SAMPLER_SOUND_PACK, "muse_sampler_sound_pack"},
@@ -314,8 +314,8 @@ enum class AudioFxCategory {
     FX_OTHER,
 };
 
-inline const loia::HashMap<AudioFxCategory, String> audio_fx_category_to_string_map = [] {
-    using Map = loia::HashMap<AudioFxCategory, String>;
+inline const loia::HashMap<AudioFxCategory, loia::String> audio_fx_category_to_string_map = [] {
+    using Map = loia::HashMap<AudioFxCategory, loia::String>;
     const Map::value_type entries[] = {
         {AudioFxCategory::FX_EQUALIZER, "EQ"},
         {AudioFxCategory::FX_ANALYZER, "Analyzer"},
@@ -462,12 +462,12 @@ struct AudioDevice {
 
 using AudioDeviceList = loia::Vec<AudioDevice>;
 
-using SoundPresetAttributes = muse::FlatMap<String, String>;
-static const String playing_techniques_attribute("playing_techniques");
+using SoundPresetAttributes = muse::FlatMap<loia::String, loia::String>;
+static const loia::String playing_techniques_attribute("playing_techniques");
 
 struct SoundPreset {
-    String code;
-    String name;
+    loia::String code;
+    loia::String name;
     bool is_default = false;
     SoundPresetAttributes attributes;
 

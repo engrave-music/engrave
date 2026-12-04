@@ -25,6 +25,7 @@
 #include "engraving/dom/dummyparent.h"
 #include "engraving/rendering/score/scorerenderer.h"
 #include "factory.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "score.h"
 #include "system.h"
@@ -144,9 +145,9 @@ static constexpr loia::Array<Pid, 45> text_line_base_property_id = {{Pid::LINE_V
 const loia::Array<Pid, 45> &TextLineBase::text_line_base_property_ids() { return ::mu::engraving::text_line_base_property_id; }
 
 void TextLineBase::reset() {
-    String begin_text = begin_text_value;
-    String cont_text = continue_text_value;
-    String end_text = end_text_value;
+    loia::String begin_text = begin_text_value;
+    loia::String cont_text = continue_text_value;
+    loia::String end_text = end_text_value;
     bool begin_styled = is_styled(Pid::BEGIN_TEXT);
     bool cont_styled = is_styled(Pid::CONTINUE_TEXT);
     bool end_styled = is_styled(Pid::END_TEXT);
@@ -267,10 +268,10 @@ bool TextLineBase::set_property(Pid id, const PropertyValue &v) {
         case Pid::BEGIN_TEXT_PLACE: begin_text_place_value = v.value<TextPlace>(); break;
         case Pid::BEGIN_TEXT_ALIGN: begin_text_align_value = v.value<Align>(); break;
         case Pid::BEGIN_TEXT_POSITION: begin_text_position_value = v.value<AlignH>(); break;
-        case Pid::BEGIN_FONT_FACE: set_begin_font_family(v.value<String>()); break;
+        case Pid::BEGIN_FONT_FACE: set_begin_font_family(v.value<loia::String>()); break;
         case Pid::BEGIN_FONT_SIZE:
             if (v.to_real() <= 0) {
-                ASSERT_X(String("font size is %1").arg(v.to_real()));
+                ASSERT_X(muse::text_ops::arg("font size is %1", v.to_real()));
             }
             set_begin_font_size(v.to_real());
             break;
@@ -288,10 +289,10 @@ bool TextLineBase::set_property(Pid id, const PropertyValue &v) {
         case Pid::END_TEXT_POSITION: end_text_position_value = v.value<AlignH>(); break;
         case Pid::CONTINUE_TEXT_PLACE: continue_text_place_value = v.value<TextPlace>(); break;
         case Pid::END_TEXT_PLACE: end_text_place_value = v.value<TextPlace>(); break;
-        case Pid::CONTINUE_FONT_FACE: set_continue_font_family(v.value<String>()); break;
+        case Pid::CONTINUE_FONT_FACE: set_continue_font_family(v.value<loia::String>()); break;
         case Pid::CONTINUE_FONT_SIZE: set_continue_font_size(v.to_real()); break;
         case Pid::CONTINUE_FONT_STYLE: set_continue_font_style(FontStyle(v.to_int())); break;
-        case Pid::END_FONT_FACE: set_end_font_family(v.value<String>()); break;
+        case Pid::END_FONT_FACE: set_end_font_family(v.value<loia::String>()); break;
         case Pid::END_FONT_SIZE: set_end_font_size(v.to_real()); break;
         case Pid::END_FONT_STYLE: set_end_font_style(FontStyle(v.to_int())); break;
 
@@ -308,13 +309,13 @@ bool TextLineBase::set_property(Pid id, const PropertyValue &v) {
         case Pid::BEGIN_LINE_ARROW_WIDTH: begin_line_arrow_width_value = v.value<Spatium>(); break;
         case Pid::END_LINE_ARROW_HEIGHT: end_line_arrow_height_value = v.value<Spatium>(); break;
         case Pid::END_LINE_ARROW_WIDTH: end_line_arrow_width_value = v.value<Spatium>(); break;
-        case Pid::BEGIN_TEXT: set_begin_text(v.value<String>()); break;
+        case Pid::BEGIN_TEXT: set_begin_text(v.value<loia::String>()); break;
         case Pid::BEGIN_TEXT_OFFSET: set_begin_text_offset(v.value<PointF>()); break;
         case Pid::GAP_BETWEEN_TEXT_AND_LINE: gap_between_text_and_line_value = v.value<Spatium>(); break;
         case Pid::CONTINUE_TEXT_OFFSET: set_continue_text_offset(v.value<PointF>()); break;
         case Pid::END_TEXT_OFFSET: set_end_text_offset(v.value<PointF>()); break;
-        case Pid::CONTINUE_TEXT: set_continue_text(v.value<String>()); break;
-        case Pid::END_TEXT: set_end_text(v.value<String>()); break;
+        case Pid::CONTINUE_TEXT: set_continue_text(v.value<loia::String>()); break;
+        case Pid::END_TEXT: set_end_text(v.value<loia::String>()); break;
         case Pid::LINE_VISIBLE: set_line_visible(v.to_bool()); break;
         case Pid::TEXT_SIZE_SPATIUM_DEPENDENT: set_text_size_spatium_dependent(v.to_bool()); break;
 
@@ -337,7 +338,7 @@ bool TextLineBase::set_property(Pid id, const PropertyValue &v) {
             break;
         }
         case Pid::FONT_FACE: {
-            const String face(v.value<String>());
+            const loia::String face(v.value<loia::String>());
             set_begin_font_family(face);
             set_continue_font_family(face);
             set_end_font_family(face);
@@ -346,7 +347,7 @@ bool TextLineBase::set_property(Pid id, const PropertyValue &v) {
         case Pid::FONT_SIZE: {
             const double size(v.to_real());
             if (size <= 0) {
-                ASSERT_X(String("font size is %1").arg(size));
+                ASSERT_X(muse::text_ops::arg("font size is %1", size));
             }
             set_begin_font_size(size);
             set_continue_font_size(size);

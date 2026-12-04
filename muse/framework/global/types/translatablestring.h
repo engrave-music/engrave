@@ -23,39 +23,40 @@
 
 #include <cstring>
 
+#include <loia/string.h>
 #include <loia/traits.h>
 
+#include "text_ops.h"
 #include "translation.h"
-#include "types/string.h"
 
 namespace muse {
 //! Note: in order to make the string visible for `lupdate`,
 //! you must write TranslatableString(...) explicitly.
 struct TranslatableString {
     const char *context = nullptr;
-    String str;
+    loia::String str;
     const char *disambiguation = nullptr;
     int default_n = -1;
 
     TranslatableString() = default;
 
     TranslatableString(const char *context, const char *str, const char *disambiguation = nullptr, int n = -1)
-        : context(context), str(String::from_utf8(str)), disambiguation(disambiguation), default_n(n) {}
+        : context(context), str(text_ops::from_utf8(str)), disambiguation(disambiguation), default_n(n) {}
 
-    TranslatableString(const char *context, const String &str, const char *disambiguation = nullptr, int n = -1)
+    TranslatableString(const char *context, const loia::String &str, const char *disambiguation = nullptr, int n = -1)
         : context(context), str(str), disambiguation(disambiguation), default_n(n) {}
 
     static TranslatableString untranslatable(const char *str) { return TranslatableString(nullptr, str); }
 
-    static TranslatableString untranslatable(const String &str) { return TranslatableString(nullptr, str); }
+    static TranslatableString untranslatable(const loia::String &str) { return TranslatableString(nullptr, str); }
 
     inline bool is_empty() const { return str.empty() && !formatted_; }
 
     inline bool is_translatable() const { return context && context[0]; }
 
-    inline String translated() const { return translated(default_n); }
+    inline loia::String translated() const { return translated(default_n); }
 
-    inline String translated(int n) const {
+    inline loia::String translated(int n) const {
         return !formatted_ && !str.empty() && is_translatable() ? mtrc(context, str, disambiguation, n) : str;
     }
 
@@ -77,7 +78,7 @@ struct TranslatableString {
         result.context = context;
         result.disambiguation = disambiguation;
         result.default_n = default_n;
-        result.str = translated().arg(resolve(args)...);
+        result.str = text_ops::arg(translated(), resolve(args)...);
         result.formatted_ = true;
         return result;
     }

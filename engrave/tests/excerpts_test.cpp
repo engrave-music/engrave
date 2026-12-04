@@ -33,6 +33,7 @@
 #include "engraving/playback/playbackcontext.h"
 #include "engraving/playback/renderingcontext.h"
 #include "global/io/buffer.h"
+#include "global/types/text_ops.h"
 #include "global/types/translatablestring.h"
 #include "importexport/midi/internal/midiexport/exportmidi.h"
 #include "importexport/musicxml/internal/export/exportmusicxml.h"
@@ -316,15 +317,15 @@ int main(int argc, char **argv) {
         expect(music::generate_score_excerpts(hidden->master_score()), "Visible excerpt missing");
         expect(music::list_score_excerpts(hidden->master_score()).size() == 1, "Hidden part generated excerpt");
         // No title Text exists in this fixture, so workTitle is the selected title source.
-        master->set_meta_tag("workTitle", muse::String::from_utf8("\xE4\xB8\xAD\xE6\x96\x87 /\xC2\xA0\xE3\x80\x80"
-                                                                  "A.B\xEF\xBB\xBF"
-                                                                  "C"));
+        master->set_meta_tag("workTitle", muse::text_ops::from_utf8("\xE4\xB8\xAD\xE6\x96\x87 /\xC2\xA0\xE3\x80\x80"
+                                                                    "A.B\xEF\xBB\xBF"
+                                                                    "C"));
         expect(music::score_title_filename_safe(master) == "\xE4\xB8\xAD\xE6\x96\x87"
                                                            "_A_B_C",
                "Unicode filename-safe title mismatch");
         music::MetadataTrack binding;
         binding.part_id = master->parts()[0]->id().to_string();
-        binding.instrument_id = master->parts()[0]->instrument_id().to_std_string();
+        binding.instrument_id = master->parts()[0]->instrument_id();
         binding.type = "fluid_soundfont";
         binding.name = "Test preset";
         binding.sound_id = "test-resource-id";
@@ -348,9 +349,9 @@ int main(int argc, char **argv) {
         tracks_score->parts()[1]->set_id(muse::ID(uint64_t(2)));
         music::MetadataTrack upper = binding, lower = binding;
         upper.part_id = "10";
-        upper.instrument_id = tracks_score->parts()[0]->instrument_id().to_std_string();
+        upper.instrument_id = tracks_score->parts()[0]->instrument_id();
         lower.part_id = "2";
-        lower.instrument_id = tracks_score->parts()[1]->instrument_id().to_std_string();
+        lower.instrument_id = tracks_score->parts()[1]->instrument_id();
         lower.type = "vst_plugin";
         lower.vendor = "Actual test vendor";
         lower.sound_id = lower.name;
@@ -385,9 +386,9 @@ int main(int argc, char **argv) {
             instrument_rejected = true;
         }
         expect(instrument_rejected, "Invalid metadata instrument accepted");
-        tracks_score->set_meta_tag("workTitle", muse::String::from_utf8("A\xC2\x85\xE1\xA0\x8E"
-                                                                        "B\xE2\x80\xA8"
-                                                                        "C"));
+        tracks_score->set_meta_tag("workTitle", muse::text_ops::from_utf8("A\xC2\x85\xE1\xA0\x8E"
+                                                                          "B\xE2\x80\xA8"
+                                                                          "C"));
         expect(music::score_title_filename_safe(tracks_score) == "A\xC2\x85\xE1\xA0\x8E"
                                                                  "B_C",
                "Non-JS whitespace was replaced");

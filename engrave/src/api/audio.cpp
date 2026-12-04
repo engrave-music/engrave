@@ -149,8 +149,7 @@ Result<MixContext> resolve_mix(const music::ScoreAudioMixDefaults &audio_default
 loia::String excerpt_name_of(const music::ScoreProject &project, int excerpt_id) {
     if (excerpt_id < 0) return {};
     const auto &excerpts = project->master_score()->excerpts();
-    if (static_cast<loia::usize>(excerpt_id) < excerpts.size() && excerpts[excerpt_id])
-        return excerpts[excerpt_id]->name().to_loia_string();
+    if (static_cast<loia::usize>(excerpt_id) < excerpts.size() && excerpts[excerpt_id]) return excerpts[excerpt_id]->name();
     return {};
 }
 

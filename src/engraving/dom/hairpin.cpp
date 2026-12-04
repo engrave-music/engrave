@@ -464,7 +464,7 @@ PropertyValue Hairpin::property_default(Pid id) const {
             if (hairpin_type_ == HairpinType::DIM_LINE) {
                 return style().style_v(Sid::HAIRPIN_DECRESC_TEXT);
             }
-            return String();
+            return loia::String();
 
         case Pid::CONTINUE_TEXT:
             if (hairpin_type_ == HairpinType::CRESC_LINE) {
@@ -473,9 +473,9 @@ PropertyValue Hairpin::property_default(Pid id) const {
             if (hairpin_type_ == HairpinType::DIM_LINE) {
                 return style().style_v(Sid::HAIRPIN_DECRESC_CONT_TEXT);
             }
-            return String();
+            return loia::String();
 
-        case Pid::END_TEXT: return String();
+        case Pid::END_TEXT: return loia::String();
 
         case Pid::BEGIN_TEXT_PLACE:
         case Pid::CONTINUE_TEXT_PLACE:

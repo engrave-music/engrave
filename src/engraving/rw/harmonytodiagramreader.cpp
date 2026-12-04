@@ -25,8 +25,8 @@
 
 using namespace mu::engraving::rw;
 
-loia::HashMap<muse::String, HarmonyToDiagramReader::FretDiagramInfo> HarmonyToDiagramReader::read(XmlReader &reader) {
-    loia::HashMap<String, HarmonyToDiagramReader::FretDiagramInfo> result;
+loia::HashMap<loia::String, HarmonyToDiagramReader::FretDiagramInfo> HarmonyToDiagramReader::read(XmlReader &reader) {
+    loia::HashMap<loia::String, HarmonyToDiagramReader::FretDiagramInfo> result;
 
     while (reader.read_next_start_element()) {
         if (reader.name() != "Data") {
@@ -35,9 +35,9 @@ loia::HashMap<muse::String, HarmonyToDiagramReader::FretDiagramInfo> HarmonyToDi
 
         while (reader.read_next_start_element()) {
             if (reader.name() == "HarmonyToDiagram") {
-                String harmony;
-                String diagram;
-                String pattern;
+                loia::String harmony;
+                loia::String diagram;
+                loia::String pattern;
                 while (reader.read_next_start_element()) {
                     if (reader.name() == "Harmony") {
                         while (reader.read_next_start_element()) {
@@ -57,7 +57,7 @@ loia::HashMap<muse::String, HarmonyToDiagramReader::FretDiagramInfo> HarmonyToDi
                     }
                 }
 
-                if (!harmony.is_empty() && !diagram.is_empty()) {
+                if (!harmony.empty() && !diagram.empty()) {
                     result.insert({std::move(harmony), {std::move(diagram), std::move(pattern)}});
                 }
             } else {

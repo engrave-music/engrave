@@ -22,16 +22,17 @@
 #pragma once
 
 #include <loia/hash_map.h>
+#include <loia/string.h>
 
 #include "xmlreader.h"
 
 namespace mu::engraving::rw {
 struct HarmonyToDiagramReader {
     struct FretDiagramInfo {
-        String xml;
-        String pattern;
+        loia::String xml;
+        loia::String pattern;
     };
 
-    static loia::HashMap<String, FretDiagramInfo> read(XmlReader &reader);
+    static loia::HashMap<loia::String, FretDiagramInfo> read(XmlReader &reader);
 };
 } // namespace mu::engraving::rw

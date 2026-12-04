@@ -28,7 +28,6 @@
 #include <loia/vec.h>
 
 #include "global/flatmap.h"
-#include "global/types/string.h"
 #include "midi/miditypes.h"
 
 namespace muse::audio::synth {
@@ -120,8 +119,8 @@ struct SoundFontMeta {
 
 using SoundFontsMap = FlatMap<SoundFontUri, SoundFontMeta>;
 
-inline const String soundfont_name_attribute("soundFontName");
-inline const String preset_name_attribute("presetName");
-inline const String preset_bank_attribute("presetBank");
-inline const String preset_program_attribute("presetProgram");
+inline const loia::String soundfont_name_attribute("soundFontName");
+inline const loia::String preset_name_attribute("presetName");
+inline const loia::String preset_bank_attribute("presetBank");
+inline const loia::String preset_program_attribute("presetProgram");
 } // namespace muse::audio::synth

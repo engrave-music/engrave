@@ -12,18 +12,20 @@
 
 #include <loia/fmt.h>
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/tuple.h>
 #include <loia/variant.h>
 
 #include "engraving/playback/flatplaybackscore.h"
+#include "global/types/text_ops.h"
 
 namespace music::test {
 struct FlatProjection {
     loia::StrBuf out;
 
-    void units(const muse::String &text) {
+    void units(const loia::String &text) {
         // Dump UTF-16 code units to keep Dump B identical across UTF-16/UTF-8 String representations.
-        const std::u16string u16 = text.to_std_u16_string();
+        const loia::Vec<char16_t> u16 = muse::text_ops::to_u16_vec(text);
         loia::format_to(out, " {}:", u16.size());
         for (const char16_t ch : u16) loia::format_to(out, "{:04x}", static_cast<unsigned>(ch));
     }
@@ -96,7 +98,7 @@ struct FlatProjection {
         loia::format_to(out, "setup {} {}", static_cast<int>(setup.category), setup.supports_single_note_dynamics ? 1 : 0);
         units(setup.id);
         loia::format_to(out, " {}", setup.sub_categories.size());
-        for (const muse::String &sub : setup.sub_categories) units(sub);
+        for (const loia::String &sub : setup.sub_categories) units(sub);
         bytes(setup.score_id);
         bytes(setup.music_xml_sound_id);
         out.push_back('\n');

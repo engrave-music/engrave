@@ -24,6 +24,7 @@
 
 #include <loia/span.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/types.h>
 
 #include "../types/types.h"
@@ -61,20 +62,20 @@ struct XmlReader : muse::XmlStreamReader {
     RectF read_rect();
     Color read_color();
     Fraction read_fraction();
-    String read_xml();
+    loia::String read_xml();
 
-    void set_doc_name(const String &s) { doc_name_ = s; }
+    void set_doc_name(const loia::String &s) { doc_name_ = s; }
 
-    String doc_name() const { return doc_name_; }
+    loia::String doc_name() const { return doc_name_; }
 
     // for reading old files (< 3.01)
     void set_byte_offset_adjustment(int64_t val) { byte_offset_adjustment_ = val; }
 
 private:
 
-    void html_to_string(int level, String *);
+    void html_to_string(int level, loia::String *);
 
-    String doc_name_; // used for error reporting
+    loia::String doc_name_; // used for error reporting
     int64_t byte_offset_adjustment_ = 0;
 };
 } // namespace mu::engraving

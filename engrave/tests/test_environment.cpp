@@ -189,7 +189,7 @@ void setup_test_environment([[maybe_unused]] const TestEnvironmentConfig &config
     mu::engraving::MScore::test_mode = true;
 
     // 3. Configure ScoreRW root path for resolving relative test score paths (e.g. playback/...)
-    mu::engraving::ScoreRW::set_root_path(muse::String::from_std_string(config.engraving_data_dir));
+    mu::engraving::ScoreRW::set_root_path(loia::String(config.engraving_data_dir.data(), config.engraving_data_dir.size()));
 
     // Configure the context-owned service directly; no mock or leaked service.
     (*s_context)->engraving().configuration->read_external_images = true;

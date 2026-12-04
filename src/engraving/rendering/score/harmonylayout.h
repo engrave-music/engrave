@@ -21,6 +21,7 @@
  */
 #pragma once
 
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "dom/harmony.h"
@@ -75,6 +76,6 @@ private:
     static void render_action_pop(const RenderActionPopPtr &a, HarmonyRenderCtx &harmony_ctx);
     static void render_action_paren(Harmony *item, const RenderActionParenPtr &a, HarmonyRenderCtx &harmony_ctx);
 
-    static void kern_characters(const Harmony *item, const String &text, HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx);
+    static void kern_characters(const Harmony *item, const loia::String &text, HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx);
 };
 } // namespace mu::engraving::rendering::score

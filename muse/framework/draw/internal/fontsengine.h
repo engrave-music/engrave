@@ -21,9 +21,8 @@
  */
 #pragma once
 
-#include <string>
-
 #include <loia/box.h>
+#include <loia/span.h>
 #include <loia/vec.h>
 
 #include "draw/types/font.h"
@@ -60,11 +59,11 @@ public:
     bool in_font(const Font &f, char32_t ucs4) const;
 
     double horizontal_advance(const Font &f, const char32_t &ch) const;
-    double horizontal_advance(const Font &f, const std::u32string &text) const;
+    double horizontal_advance(const Font &f, loia::Span<const char32_t> text) const;
 
     RectF bounding_rect(const Font &f, const char32_t &ch) const;
-    RectF bounding_rect(const Font &f, const std::u32string &text) const;
-    RectF tight_bounding_rect(const Font &f, const std::u32string &text) const;
+    RectF bounding_rect(const Font &f, loia::Span<const char32_t> text) const;
+    RectF tight_bounding_rect(const Font &f, loia::Span<const char32_t> text) const;
 
 private:
 

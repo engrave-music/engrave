@@ -30,6 +30,7 @@
 
 #include <loia/array.h>
 
+#include "global/types/text_ops.h"
 #include "key.h"
 #include "log.h"
 #include "translation.h"
@@ -120,12 +121,12 @@ int tpc2step_by_key(int tpc, Key key, int &alter) {
 //   step2tpc
 //---------------------------------------------------------
 
-int step2tpc(const String &step_name, AccidentalVal alter) {
-    if (step_name.is_empty()) {
+int step2tpc(const loia::String &step_name, AccidentalVal alter) {
+    if (step_name.empty()) {
         return Tpc::TPC_INVALID;
     }
     int r;
-    switch (step_name.at(0).to_lower().to_ascii()) {
+    switch (muse::text_ops::ascii_lower(step_name[0])) {
         case 'c': r = 0; break;
         case 'd': r = 1; break;
         case 'e': r = 2; break;
@@ -222,9 +223,9 @@ int tpc2alter_by_key(int tpc, Key key) {
 //    return note name
 //---------------------------------------------------------
 
-String tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, bool explicit_accidental, bool full) {
-    String s;
-    String acc;
+loia::String tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, bool explicit_accidental, bool full) {
+    loia::String s;
+    loia::String acc;
     tpc2name(tpc, note_spelling, note_case, s, acc, explicit_accidental, full);
     return s + (explicit_accidental ? " " : "") + acc;
 }
@@ -233,7 +234,7 @@ String tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case,
 //   tpc2name
 //---------------------------------------------------------
 
-void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, String &s, String &acc, bool explicit_accidental,
+void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, loia::String &s, loia::String &acc, bool explicit_accidental,
               bool full) {
     AccidentalVal acc_val;
     tpc2name(tpc, note_spelling, note_case, s, acc_val);
@@ -306,17 +307,17 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, S
 //   tpc2name
 //---------------------------------------------------------
 
-void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, String &s, AccidentalVal &acc) {
+void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, loia::String &s, AccidentalVal &acc) {
     const char names[] = "FCGDAEB";
     const char gnames[] = "FCGDAEH";
-    const String snames[] = {"Fa", "Do", "Sol", "Re", "La", "Mi", "Si"};
+    const loia::String snames[] = {"Fa", "Do", "Sol", "Re", "La", "Mi", "Si"};
 
     acc = tpc2alter(tpc);
     int idx = (tpc - Tpc::TPC_MIN) % ::mu::engraving::tpc_delta_semitone;
     switch (note_spelling) {
         case NoteSpellingType::GERMAN:
         case NoteSpellingType::GERMAN_PURE:
-            s = String(Char::from_ascii(gnames[idx]));
+            s = loia::String(&gnames[idx], 1);
             if (s == "H" && acc == AccidentalVal::FLAT) {
                 s = "B";
                 if (note_spelling == NoteSpellingType::GERMAN_PURE) {
@@ -331,11 +332,11 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, S
                 s = "Ré";
             }
             break;
-        default: s = String(Char::from_ascii(names[idx])); break;
+        default: s = loia::String(&names[idx], 1); break;
     }
     switch (note_case) {
-        case NoteCaseType::LOWER: s = s.to_lower(); break;
-        case NoteCaseType::UPPER: s = s.to_upper(); break;
+        case NoteCaseType::LOWER: s = muse::text_ops::to_lower(s); break;
+        case NoteCaseType::UPPER: s = muse::text_ops::to_upper(s); break;
         case NoteCaseType::CAPITAL:
         case NoteCaseType::AUTO:
         default: break;
@@ -346,19 +347,20 @@ void tpc2name(int tpc, NoteSpellingType note_spelling, NoteCaseType note_case, S
 //   tpc2stepName
 //---------------------------------------------------------
 
-Char tpc2step_name(int tpc) {
-    static const String names = "FCGDAEB";
-    return names.at((tpc - Tpc::TPC_MIN) % 7);
+char tpc2step_name(int tpc) {
+    static constexpr loia::StrView names = "FCGDAEB";
+    return names.get(static_cast<loia::usize>((tpc - Tpc::TPC_MIN) % 7)).value_or('\0');
 }
 
-String tpc_user_name(int tpc, int pitch, bool explicit_accidental, bool full) {
-    String pitch_str = tpc2name(tpc, NoteSpellingType::STANDARD, NoteCaseType::AUTO, explicit_accidental, full);
+loia::String tpc_user_name(int tpc, int pitch, bool explicit_accidental, bool full) {
+    loia::String pitch_str = tpc2name(tpc, NoteSpellingType::STANDARD, NoteCaseType::AUTO, explicit_accidental, full);
     if (!explicit_accidental) {
-        pitch_str.replace("b", "♭");
-        pitch_str.replace("#", "♯");
+        muse::text_ops::replace_in_place(pitch_str, "b", "♭");
+        muse::text_ops::replace_in_place(pitch_str, "#", "♯");
     }
 
-    const String octave_str = String::number(((pitch - static_cast<int>(tpc2alter(tpc))) / ::mu::engraving::pitch_delta_octave) - 1);
+    const loia::String octave_str =
+        muse::text_ops::number(((pitch - static_cast<int>(tpc2alter(tpc))) / ::mu::engraving::pitch_delta_octave) - 1);
 
     return pitch_str + octave_str;
 }
@@ -488,7 +490,7 @@ int jianpu_tonic_tpc(Key relative_major_key, KeyMode mode) {
 }
 
 JianpuSpelling tpc2_jianpu(int tpc, int tonic_tpc, KeyMode mode) {
-    static const String step_names = "1234567";
+    static constexpr loia::StrView step_names = "1234567";
 
     tpc = clamp_enharmonic(tpc);
     tonic_tpc = clamp_enharmonic(tonic_tpc);
@@ -503,10 +505,10 @@ JianpuSpelling tpc2_jianpu(int tpc, int tonic_tpc, KeyMode mode) {
     const int alteration = int(tpc2alter(tpc)) - expected_alteration;
 
     JianpuSpelling spelling;
-    spelling.step_name = String(step_names.at(jianpu_degree));
-    const Char accidental = alteration < 0 ? Char('b') : Char('#');
+    spelling.step_name = loia::String::repeated(step_names[jianpu_degree], 1);
+    const char accidental = alteration < 0 ? 'b' : '#';
     for (int i = 0; i < std::abs(alteration); ++i) {
-        spelling.accidental.append(accidental);
+        spelling.accidental.push_back(accidental);
     }
     return spelling;
 }
@@ -546,20 +548,20 @@ JianpuKeyMapping jianpu_key_mapping(const KeySigEvent &ks) {
     return {mode, jianpu_tonic_tpc(ks.key(), mode)};
 }
 
-String jianpu_accidental_mark(const String &acc_name) {
-    String mark = acc_name;
-    mark.replace("b", "♭");
-    mark.replace("#", "♯");
+loia::String jianpu_accidental_mark(const loia::String &acc_name) {
+    loia::String mark = acc_name;
+    muse::text_ops::replace_in_place(mark, "b", "♭");
+    muse::text_ops::replace_in_place(mark, "#", "♯");
     return mark;
 }
 
 // An UNKNOWN or atonal (NONE) mode under score-key numbering maps like major, as the
 // note digits do: a key signature alone cannot tell a major key from its relative minor.
-String jianpu_key_label(const KeySigEvent &ks) {
+loia::String jianpu_key_label(const KeySigEvent &ks) {
     const JianpuKeyMapping mapping = jianpu_key_mapping(ks);
     const int degree = jianpu_mode_degree_offset(mapping.mode) + 1;
-    const String tonic_name = jianpu_accidental_mark(tpc2name(mapping.tonic_tpc, NoteSpellingType::STANDARD, NoteCaseType::AUTO));
-    return String("%1=%2").arg(String::number(degree), tonic_name);
+    const loia::String tonic_name = jianpu_accidental_mark(tpc2name(mapping.tonic_tpc, NoteSpellingType::STANDARD, NoteCaseType::AUTO));
+    return muse::text_ops::arg("%1=%2", muse::text_ops::number(degree), tonic_name);
 }
 
 //---------------------------------------------------------
@@ -588,11 +590,11 @@ int abs_step2pitch_by_key(int step, Key key) {
 //---------------------------------------------------------
 
 int tpc2degree(int tpc, Key key) {
-    static const String names("CDEFGAB");
-    static const String scales("CGDAEBFCGDAEBFC");
-    Char scale = scales.at(int(key) + 7);
-    Char step_name = tpc2step_name(tpc);
-    return (names.index_of(step_name) - names.index_of(scale) + 28) % 7;
+    static constexpr loia::StrView names("CDEFGAB");
+    static constexpr loia::StrView scales("CGDAEBFCGDAEBFC");
+    const char scale = scales.get(static_cast<loia::usize>(int(key) + 7)).value_or('\0');
+    const char step_name = tpc2step_name(tpc);
+    return static_cast<int>((names.find(step_name).value_or(muse::nidx) - names.find(scale).value_or(muse::nidx) + 28) % 7);
 }
 
 //---------------------------------------------------------
@@ -629,28 +631,28 @@ int step2pitch_interval(int step, int alter) {
     return intervals[(step - 1) % 7] + alter;
 }
 
-void tpc2_function(int tpc, Key key, String &acc_name, String &step_name) {
+void tpc2_function(int tpc, Key key, loia::String &acc_name, loia::String &step_name) {
     if (key == Key::INVALID) {
         LOGD() << "Invalid key";
         return;
     }
     int step = tpc2degree(tpc, key);
-    static const String step_names = "1234567";
+    static constexpr loia::StrView step_names = "1234567";
     assert(step < (int) step_names.size());
-    step_name = step_names.at(step);
+    step_name = loia::String::repeated(step_names.get(static_cast<loia::usize>(step)).value_or('\0'), 1);
 
     int alter = tpc2alter_by_key(tpc, key);
     int accidental_no = std::abs(alter);
-    acc_name = String();
+    acc_name = loia::String();
     bool flat = alter < 0;
     for (int i = 0; i < accidental_no; i++) {
         acc_name.append(flat ? "b" : "#");
     }
 }
 
-String tpc2_function(int tpc, Key key) {
-    String acc_str;
-    String step_str;
+loia::String tpc2_function(int tpc, Key key) {
+    loia::String acc_str;
+    loia::String step_str;
     tpc2_function(tpc, key, acc_str, step_str);
     return acc_str + step_str;
 }
@@ -661,12 +663,12 @@ String tpc2_function(int tpc, Key key) {
 ///
 //----------------------------------------------
 
-int function2_tpc(const String &s, Key key) {
+int function2_tpc(const loia::String &s, Key key) {
     size_t idx = 0;
     return function2_tpc(s, key, idx);
 }
 
-int function2_tpc(const String &s, Key key, size_t &idx) {
+int function2_tpc(const loia::String &s, Key key, size_t &idx) {
     // Parse an optional leading ASCII or Unicode accidental longest-first, followed
     // by a scale-degree digit, keeping idx on an exact UTF-8 scalar boundary.
     int alter = 0;
@@ -698,12 +700,12 @@ int function2_tpc(const String &s, Key key, size_t &idx) {
         acc_len = 3;
     }
 
-    if (acc_len >= s.size() || !s.at(acc_len).is_digit()) {
+    if (acc_len >= s.size() || !muse::text_ops::is_unicode_digit(static_cast<unsigned char>(s[acc_len]))) {
         idx = 0;
         return Tpc::TPC_INVALID;
     }
 
-    const int step = s.at(acc_len).digit_value();
+    const int step = muse::text_ops::digit_value(static_cast<unsigned char>(s[acc_len]));
     if (step <= 0) {
         idx = 0;
         return Tpc::TPC_INVALID;
@@ -718,7 +720,7 @@ int function2_tpc(const String &s, Key key, size_t &idx) {
 //   convertNote
 //    convert something like "C#" into tpc 21
 //---------------------------------------------------------
-int convert_note(const String &s, NoteSpellingType note_spelling, NoteCaseType &note_case, size_t &idx) {
+int convert_note(const loia::String &s, NoteSpellingType note_spelling, NoteCaseType &note_case, size_t &idx) {
     bool use_german = false;
     bool use_solfeggio = false;
     static const int spellings[] = {
@@ -734,17 +736,17 @@ int convert_note(const String &s, NoteSpellingType note_spelling, NoteCaseType &
     if (s.empty()) {
         return Tpc::TPC_INVALID;
     }
-    const auto first = s.decode_at(0);
-    note_case = Char(first.cp).is_lower() ? NoteCaseType::LOWER : NoteCaseType::CAPITAL;
+    const auto first = muse::text_ops::decode_at(s, 0);
+    note_case = muse::text_ops::is_lower_char(first.cp) ? NoteCaseType::LOWER : NoteCaseType::CAPITAL;
     size_t acci;
     switch (note_spelling) {
         case NoteSpellingType::SOLFEGGIO:
         case NoteSpellingType::FRENCH:
             use_solfeggio = true;
-            if (s.starts_with("sol", muse::CASE_INSENSITIVE)) {
+            if (muse::text_ops::starts_with_ignore_case(s, "sol")) {
                 acci = 3;
-            } else if (s.starts_with("ré", muse::CASE_INSENSITIVE)) {
-                acci = String("ré").size();
+            } else if (muse::text_ops::starts_with_ignore_case(s, "ré")) {
+                acci = loia::StrView("ré").size();
             } else {
                 acci = 2;
             }
@@ -757,7 +759,7 @@ int convert_note(const String &s, NoteSpellingType note_spelling, NoteCaseType &
     idx = acci;
     int alter = 0;
     size_t n = s.size();
-    String acc = n > acci ? s.mid(acci) : String();
+    loia::StrView acc = n > acci ? muse::text_ops::mid(s, acci) : loia::StrView();
     if (!acc.empty()) {
         if (acc.starts_with("bb")) {
             alter = -2;
@@ -796,7 +798,7 @@ int convert_note(const String &s, NoteSpellingType note_spelling, NoteCaseType &
     }
     int r;
     if (use_german) {
-        switch (Char(first.cp).to_lower().to_ascii()) {
+        switch (muse::text_ops::to_ascii_char(muse::text_ops::to_lower_char(first.cp))) {
             case 'c': r = 0; break;
             case 'd': r = 1; break;
             case 'e': r = 2; break;
@@ -814,32 +816,32 @@ int convert_note(const String &s, NoteSpellingType note_spelling, NoteCaseType &
             default: return Tpc::TPC_INVALID;
         }
     } else if (use_solfeggio) {
-        const auto second = s.decode_at(first.len);
+        const auto second = muse::text_ops::decode_at(s, first.len);
         if (second.len == 0) {
             return Tpc::TPC_INVALID;
         }
-        if (Char(second.cp).is_upper()) {
+        if (muse::text_ops::is_upper_char(second.cp)) {
             note_case = NoteCaseType::UPPER;
         }
-        if (s.starts_with("do", muse::CASE_INSENSITIVE)) {
+        if (muse::text_ops::starts_with_ignore_case(s, "do")) {
             r = 0;
-        } else if (s.starts_with("re", muse::CASE_INSENSITIVE) || s.starts_with("ré", muse::CASE_INSENSITIVE)) {
+        } else if (muse::text_ops::starts_with_ignore_case(s, "re") || muse::text_ops::starts_with_ignore_case(s, "ré")) {
             r = 1;
-        } else if (s.starts_with("mi", muse::CASE_INSENSITIVE)) {
+        } else if (muse::text_ops::starts_with_ignore_case(s, "mi")) {
             r = 2;
-        } else if (s.starts_with("fa", muse::CASE_INSENSITIVE)) {
+        } else if (muse::text_ops::starts_with_ignore_case(s, "fa")) {
             r = 3;
-        } else if (s.starts_with("so", muse::CASE_INSENSITIVE)) { // sol, but only check first 2 characters
+        } else if (muse::text_ops::starts_with_ignore_case(s, "so")) { // sol, but only check first 2 characters
             r = 4;
-        } else if (s.starts_with("la", muse::CASE_INSENSITIVE)) {
+        } else if (muse::text_ops::starts_with_ignore_case(s, "la")) {
             r = 5;
-        } else if (s.starts_with("si", muse::CASE_INSENSITIVE)) {
+        } else if (muse::text_ops::starts_with_ignore_case(s, "si")) {
             r = 6;
         } else {
             return Tpc::TPC_INVALID;
         }
     } else {
-        switch (Char(first.cp).to_lower().to_ascii()) {
+        switch (muse::text_ops::to_ascii_char(muse::text_ops::to_lower_char(first.cp))) {
             case 'c': r = 0; break;
             case 'd': r = 1; break;
             case 'e': r = 2; break;

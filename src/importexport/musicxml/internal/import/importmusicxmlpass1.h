@@ -25,6 +25,7 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -93,7 +94,7 @@ struct MusicXmlPartGroup {
 };
 
 using MusicXmlPartGroupList = loia::Vec<MusicXmlPartGroup>;
-typedef loia::HashMap<muse::String, engraving::Part *> PartMap;
+typedef loia::HashMap<loia::String, engraving::Part *> PartMap;
 using MusicXmlPartGroupMap = loia::BTreeMap<int, MusicXmlPartGroup>;
 
 //---------------------------------------------------------
@@ -103,16 +104,16 @@ using MusicXmlPartGroupMap = loia::BTreeMap<int, MusicXmlPartGroup>;
 
 struct CreditWords {
     int page = 0;
-    muse::String type;
+    loia::String type;
     double default_x = 0.0;
     double default_y = 0.0;
     double font_size = 0.0;
-    muse::String justify;
-    muse::String h_align;
-    muse::String v_align;
-    muse::String words;
+    loia::String justify;
+    loia::String h_align;
+    loia::String v_align;
+    loia::String words;
 
-    CreditWords(int p, muse::String tp, double dx, double dy, double fs, muse::String j, muse::String ha, muse::String va, muse::String w) {
+    CreditWords(int p, loia::String tp, double dx, double dy, double fs, loia::String j, loia::String ha, loia::String va, loia::String w) {
         page = p;
         type = tp;
         default_x = dx;
@@ -131,8 +132,8 @@ typedef loia::Vec<CreditWords *> CreditWordsList;
 //   declarations
 //---------------------------------------------------------
 
-bool is_likely_credit_text(const muse::String &text, const bool case_insensitive);
-bool is_likely_subtitle_text(const muse::String &text, const bool case_insensitive);
+bool is_likely_credit_text(const loia::String &text, const bool case_insensitive);
+bool is_likely_subtitle_text(const loia::String &text, const bool case_insensitive);
 
 //---------------------------------------------------------
 //   MusicXmlParserPass1
@@ -149,11 +150,11 @@ struct MusicXmlParserPass1 {
 
     const MusicXmlConfiguration *configuration() const { return &configuration_; }
 
-    void init_part_state(const muse::String &part_id);
+    void init_part_state(const loia::String &part_id);
     engraving::Err parse(loia::Span<const loia::u8> data);
     engraving::Err parse();
 
-    muse::String errors() const { return errors_; }
+    loia::String errors() const { return errors_; }
 
     void score_partwise();
     void identification();
@@ -162,26 +163,26 @@ struct MusicXmlParserPass1 {
     void page_layout(PageFormat &pf, const double conversion);
     void part_list(MusicXmlPartGroupList &part_group_list);
     void part_group(const int score_parts, MusicXmlPartGroupList &part_group_list, MusicXmlPartGroupMap &part_groups,
-                    muse::String &cur_part_group_name);
-    void score_part(const muse::String &cur_part_group_name);
-    void score_instrument(const muse::String &part_id, const muse::String &cur_part_group_name);
-    void set_style(const muse::String &type, const double val);
-    void midi_instrument(const muse::String &part_id);
+                    loia::String &cur_part_group_name);
+    void score_part(const loia::String &cur_part_group_name);
+    void score_instrument(const loia::String &part_id, const loia::String &cur_part_group_name);
+    void set_style(const loia::String &type, const double val);
+    void midi_instrument(const loia::String &part_id);
     void part();
-    void measure(const muse::String &part_id, const engraving::Fraction c_time, engraving::Fraction &mdur, VoiceOverlapDetector &vod,
+    void measure(const loia::String &part_id, const engraving::Fraction c_time, engraving::Fraction &mdur, VoiceOverlapDetector &vod,
                  const int measure_nr);
     void print(const int measure_nr);
-    void attributes(const muse::String &part_id, const engraving::Fraction c_time);
-    void clef(const muse::String &part_id);
+    void attributes(const loia::String &part_id, const engraving::Fraction c_time);
+    void clef(const loia::String &part_id);
     void time(const engraving::Fraction c_time);
-    void transpose(const muse::String &part_id, const engraving::Fraction &tick);
+    void transpose(const loia::String &part_id, const engraving::Fraction &tick);
     void divisions();
-    void direction(const muse::String &part_id, const engraving::Fraction &c_time);
+    void direction(const loia::String &part_id, const engraving::Fraction &c_time);
     void direction_type(const engraving::Fraction c_time, loia::Vec<MusicXmlOctaveShiftDesc> &starts,
                         loia::Vec<MusicXmlOctaveShiftDesc> &stops);
-    void handle_octave_shift(const engraving::Fraction &c_time, const muse::String &type, short size, MusicXmlOctaveShiftDesc &desc);
+    void handle_octave_shift(const engraving::Fraction &c_time, const loia::String &type, short size, MusicXmlOctaveShiftDesc &desc);
     void notations(MusicXmlStartStop &tuplet_start_stop);
-    void note(const muse::String &part_id, const engraving::Fraction &c_time, engraving::Fraction &missing_prev, engraving::Fraction &dura,
+    void note(const loia::String &part_id, const engraving::Fraction &c_time, engraving::Fraction &missing_prev, engraving::Fraction &dura,
               engraving::Fraction &missing_curr, VoiceOverlapDetector &vod, MusicXmlTupletStates &tuplet_states);
     void note_print_spacing_no(engraving::Fraction &dura);
     engraving::Fraction calc_ticks(const int &int_ticks, const int &input_divisions, const muse::XmlStreamReader *xml_reader);
@@ -199,16 +200,16 @@ struct MusicXmlParserPass1 {
     void rest();
     void skip_log_curr_elem();
     bool determine_measure_length(loia::Vec<engraving::Fraction> &ml) const;
-    VoiceList get_voice_list(const muse::String &id) const;
-    bool determine_staff_move_voice(const muse::String &id, const int mx_staff, const int &mx_voice, int &ms_move, int &ms_track,
+    VoiceList get_voice_list(const loia::String &id) const;
+    bool determine_staff_move_voice(const loia::String &id, const int mx_staff, const int &mx_voice, int &ms_move, int &ms_track,
                                     int &ms_voice) const;
-    int voice_to_int(const muse::String &voice);
-    engraving::track_idx_t track_for_part(const muse::String &id) const;
-    bool has_part(const muse::String &id) const;
+    int voice_to_int(const loia::String &voice);
+    engraving::track_idx_t track_for_part(const loia::String &id) const;
+    bool has_part(const loia::String &id) const;
 
-    engraving::Part *get_part(const muse::String &id) const { return muse::value(part_map_, id); }
+    engraving::Part *get_part(const loia::String &id) const { return muse::value(part_map_, id); }
 
-    const MusicXmlPart &get_music_xml_part(const muse::String &id) const {
+    const MusicXmlPart &get_music_xml_part(const loia::String &id) const {
         static const MusicXmlPart empty;
         auto it = parts_.find(id);
         return it != parts_.end() ? it->second : empty;
@@ -216,22 +217,22 @@ struct MusicXmlParserPass1 {
 
     size_t nparts() const { return parts_.size(); }
 
-    MusicXmlInstruments get_instruments(const muse::String &id) const { return muse::value(instruments_, id); }
+    MusicXmlInstruments get_instruments(const loia::String &id) const { return muse::value(instruments_, id); }
 
-    void set_drumset_default(const muse::String &id, const muse::String &instr_id, const engraving::NoteHeadGroup hg, const int line,
+    void set_drumset_default(const loia::String &id, const loia::String &instr_id, const engraving::NoteHeadGroup hg, const int line,
                              const engraving::DirectionV sd);
-    MusicXmlInstrList get_instr_list(const muse::String &id) const;
-    MusicXmlIntervalList get_intervals(const muse::String &id) const;
+    MusicXmlInstrList get_instr_list(const loia::String &id) const;
+    MusicXmlIntervalList get_intervals(const loia::String &id) const;
     engraving::Fraction get_measure_start(const size_t i) const;
-    int octave_shift(const muse::String &id, const engraving::staff_idx_t staff, const engraving::Fraction &f) const;
+    int octave_shift(const loia::String &id, const engraving::staff_idx_t staff, const engraving::Fraction &f) const;
 
     const CreditWordsList &credits() const { return credits_; }
 
     bool has_beaming_info() const { return has_beaming_info_; }
 
-    bool is_vocal_staff(const muse::String &part_id) const { return parts_.at(part_id).is_vocal_staff(); }
+    bool is_vocal_staff(const loia::String &part_id) const { return parts_.at(part_id).is_vocal_staff(); }
 
-    bool is_percussion_staff(const muse::String &part_id) const { return parts_.at(part_id).is_percussion_staff(); }
+    bool is_percussion_staff(const loia::String &part_id) const { return parts_.at(part_id).is_percussion_staff(); }
 
     static engraving::VBox *create_and_add_v_box_for_credit_words(engraving::Score *score, engraving::Fraction tick);
     void create_default_header(engraving::Score *const score);
@@ -259,26 +260,26 @@ struct MusicXmlParserPass1 {
 
 private:
     // functions
-    void add_error(const muse::String &error); // Add an error to be shown in the GUI
-    void set_exporter_software(muse::String &exporter);
+    void add_error(const loia::String &error); // Add an error to be shown in the GUI
+    void set_exporter_software(loia::String &exporter);
     void set_exporter_styles();
 
     // generic pass 1 data
     muse::XmlStreamReader e_;
     MusicXmlExporterSoftware exporter_software_ = MusicXmlExporterSoftware::OTHER; // Software which exported the file
     int divs_ = 0;                                                                 // Current MusicXML divisions value
-    loia::SegmentedHashMap<muse::String, MusicXmlPart> parts_;                     // Parts data, mapped on part id
+    loia::SegmentedHashMap<loia::String, MusicXmlPart> parts_;                     // Parts data, mapped on part id
     loia::HashSet<int> system_start_measure_nrs_;                                  // Measure numbers of measures starting a page
     loia::HashSet<int> page_start_measure_nrs_;                                    // Measure numbers of measures starting a page
     loia::Vec<engraving::Fraction> measure_length_;                                // Length of each measure
     loia::Vec<engraving::Fraction> measure_start_;                                 // Start time of each measure
     CreditWordsList credits_;                                                      // All credits collected
     PartMap part_map_;                                                             // TODO merge into MusicXmlPart ??
-    loia::SegmentedHashMap<muse::String, MusicXmlInstruments> instruments_;        // instruments for each part, mapped on part id
+    loia::SegmentedHashMap<loia::String, MusicXmlInstruments> instruments_;        // instruments for each part, mapped on part id
     engraving::Score *score_ = nullptr;                                            // MuseScore score
     const MusicXmlConfiguration &configuration_;
     MusicXmlLogger *logger_ = nullptr; // Error logger
-    muse::String errors_;              // Errors to present to the user
+    loia::String errors_;              // Errors to present to the user
     bool has_beaming_info_ = false;    // Whether the score supports or contains beaming info
     bool has_inferred_header_text_ = false;
 

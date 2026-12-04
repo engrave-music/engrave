@@ -31,7 +31,6 @@
 #include <loia/vec.h>
 
 #include "../types/types.h"
-#include "global/types/string.h"
 
 namespace muse::io {
 struct IODevice;
@@ -73,7 +72,7 @@ struct HDegree {
 
     HDegreeType type() const { return type_; }
 
-    String text() const;
+    loia::String text() const;
 
 private:
     int value_ = 0;
@@ -91,7 +90,7 @@ struct HChord {
     HChord(int k) { keys_ = k; }
 
     HChord(int a, int b, int c = -1, int d = -1, int e = -1, int f = -1, int g = -1, int h = -1, int i = -1, int k = -1, int l = -1);
-    HChord(const String &);
+    HChord(const loia::String &);
 
     void rotate(int semi_tones);
 
@@ -118,15 +117,15 @@ struct HChord {
 
     void print() const;
 
-    String name(int tpc) const;
-    String voicing() const;
+    loia::String name(int tpc) const;
+    loia::String voicing() const;
     void add(const loia::Vec<HDegree> &degree_list);
 
 protected:
     int keys_ = 0;
 
 private:
-    String str_;
+    loia::String str_;
 };
 
 //---------------------------------------------------------
@@ -144,7 +143,7 @@ struct RenderAction {
     virtual ~RenderAction() {}
 
 protected:
-    void print(RenderActionType type, const String &info) const;
+    void print(RenderActionType type, const loia::String &info) const;
 };
 
 struct RenderActionMove : RenderAction {
@@ -204,26 +203,26 @@ struct RenderActionMoveXHeightScaled : RenderActionMoveXHeight {
 struct RenderActionSet : RenderAction {
     RenderActionSet() {}
 
-    RenderActionSet(String s) : text_(s) {}
+    RenderActionSet(loia::String s) : text_(s) {}
 
     RenderActionType action_type() const override { return RenderActionType::SET; }
 
     void print() const override;
 
-    const String &text() const { return text_; }
+    const loia::String &text() const { return text_; }
 
     bool render_text() const { return render_text_; }
 
 protected:
-    RenderActionSet(String s, bool render_text) : text_(s), render_text_(render_text) {}
+    RenderActionSet(loia::String s, bool render_text) : text_(s), render_text_(render_text) {}
 
 private:
-    String text_;
+    loia::String text_;
     bool render_text_ = true;
 };
 
 struct RenderActionMoveTextWidth : RenderActionSet {
-    RenderActionMoveTextWidth(String s) : RenderActionSet(s, false) {}
+    RenderActionMoveTextWidth(loia::String s) : RenderActionSet(s, false) {}
 };
 
 struct RenderActionPush : RenderAction {
@@ -326,7 +325,7 @@ enum class ChordTokenClass : char { ALL, QUALITY, EXTENSION, MODIFIER, TYPE, ACC
 
 struct ChordToken {
     ChordTokenClass token_class;
-    loia::Vec<String> names;
+    loia::Vec<loia::String> names;
     loia::Vec<RenderActionPtr> render_list;
     void read(XmlReader &, int msc_version);
     void write(XmlWriter &) const;
@@ -344,39 +343,40 @@ struct ParsedChord {
     friend struct ChordList;
     ParsedChord() = default;
 
-    bool parse(const String &, const ChordList *, bool syntax_only = false, bool prefer_minor = false);
-    String from_xml(const String &, const String &, const String &, const String &, const loia::Vec<HDegree> &, const ChordList *);
+    bool parse(const loia::String &, const ChordList *, bool syntax_only = false, bool prefer_minor = false);
+    loia::String from_xml(const loia::String &, const loia::String &, const loia::String &, const loia::String &,
+                          const loia::Vec<HDegree> &, const ChordList *);
     const loia::Vec<RenderActionPtr> &render_list(const ChordList *cl, bool stacked);
 
     bool parseable() const { return parseable_; }
 
     bool understandable() const { return understandable_; }
 
-    const String &name() const { return name_; }
+    const loia::String &name() const { return name_; }
 
-    const String &quality() const { return quality_; }
+    const loia::String &quality() const { return quality_; }
 
-    const String &extension() const { return extension_; }
+    const loia::String &extension() const { return extension_; }
 
-    const String &modifiers() const { return modifiers_; }
+    const loia::String &modifiers() const { return modifiers_; }
 
-    const loia::Vec<String> &modifier_list() const { return modifier_list_; }
+    const loia::Vec<loia::String> &modifier_list() const { return modifier_list_; }
 
-    const String &xml_kind() const { return xml_kind_; }
+    const loia::String &xml_kind() const { return xml_kind_; }
 
-    const String &xml_text() const { return xml_text_; }
+    const loia::String &xml_text() const { return xml_text_; }
 
-    const String &xml_symbols() const { return xml_symbols_; }
+    const loia::String &xml_symbols() const { return xml_symbols_; }
 
-    const String &xml_parens() const { return xml_parens_; }
+    const loia::String &xml_parens() const { return xml_parens_; }
 
-    const loia::Vec<String> &xml_degrees() const { return xml_degrees_; }
+    const loia::Vec<loia::String> &xml_degrees() const { return xml_degrees_; }
 
     int keys() const { return chord_.get_keys(); }
 
-    const String &handle() const { return handle_; }
+    const loia::String &handle() const { return handle_; }
 
-    operator String() const { return handle_; }
+    operator loia::String() const { return handle_; }
 
     bool operator==(const ParsedChord &c) const noexcept { return this->handle_ == c.handle_; }
 
@@ -384,23 +384,23 @@ struct ParsedChord {
 
 private:
     void configure(const ChordList *);
-    void correct_xml_text(const String &s = String());
-    void add_token(String, ChordTokenClass);
+    void correct_xml_text(const loia::String &s = loia::String());
+    void add_token(loia::String, ChordTokenClass);
 
-    String name_;
-    String handle_;
-    String quality_;
-    String extension_;
-    String modifiers_;
-    loia::Vec<String> modifier_list_;
+    loia::String name_;
+    loia::String handle_;
+    loia::String quality_;
+    loia::String extension_;
+    loia::String modifiers_;
+    loia::Vec<loia::String> modifier_list_;
     loia::Vec<ChordToken> token_list_;
     loia::Vec<RenderActionPtr> render_list_;
-    String xml_kind_;
-    String xml_text_;
-    String xml_symbols_;
-    String xml_parens_;
-    loia::Vec<String> xml_degrees_;
-    loia::Vec<String> major_, minor_, diminished_, augmented_, lower_, raise_, mod_, symbols_;
+    loia::String xml_kind_;
+    loia::String xml_text_;
+    loia::String xml_symbols_;
+    loia::String xml_parens_;
+    loia::Vec<loia::String> xml_degrees_;
+    loia::Vec<loia::String> major_, minor_, diminished_, augmented_, lower_, raise_, mod_, symbols_;
     HChord chord_;
     bool parseable_ = false;
     bool understandable_ = false;
@@ -412,17 +412,17 @@ private:
 //---------------------------------------------------------
 
 struct ChordDescription {
-    int id = 0;              // Chord id number (Band In A Box Chord Number)
-    loia::Vec<String> names; // list of alternative chord names
-                             // that will by recognized from keyboard entry (without root/base)
+    int id = 0;                    // Chord id number (Band In A Box Chord Number)
+    loia::Vec<loia::String> names; // list of alternative chord names
+                                   // that will by recognized from keyboard entry (without root/base)
     loia::Vec<ParsedChord> parsed_chords;
     // parsed forms of primary name (optionally also include parsed forms of other names)
-    String xml_kind;               // MusicXML: kind
-    String xml_text;               // MusicXML: kind text=
-    String xml_symbols;            // MusicXML: kind use-symbols=
-    String xml_parens;             // MusicXML: kind parentheses-degrees=
-    loia::Vec<String> xml_degrees; // MusicXML: list of degrees (if any)
-    HChord chord;                  // C based chord
+    loia::String xml_kind;               // MusicXML: kind
+    loia::String xml_text;               // MusicXML: kind text=
+    loia::String xml_symbols;            // MusicXML: kind use-symbols=
+    loia::String xml_parens;             // MusicXML: kind parentheses-degrees=
+    loia::Vec<loia::String> xml_degrees; // MusicXML: list of degrees (if any)
+    HChord chord;                        // C based chord
     loia::Vec<RenderActionPtr> render_list;
     loia::Vec<RenderActionPtr> render_list_stacked;
     bool generated = false;
@@ -432,16 +432,16 @@ struct ChordDescription {
     ChordDescription() {}
 
     ChordDescription(int);
-    ChordDescription(const String &);
+    ChordDescription(const loia::String &);
 
-    String quality() const { return quality_; }
+    loia::String quality() const { return quality_; }
 
     void complete(ParsedChord *pc, const ChordList *);
     void read(XmlReader &, int msc_version);
     void write(XmlWriter &) const;
 
 private:
-    String quality_;
+    loia::String quality_;
 };
 
 //---------------------------------------------------------
@@ -451,9 +451,9 @@ private:
 
 struct ChordSymbol {
     int font_idx = -1;
-    String name;
-    String value;
-    Char code;
+    loia::String name;
+    loia::String value;
+    char32_t code = 0;
 
     bool is_valid() const { return font_idx != -1; }
 };
@@ -464,8 +464,8 @@ struct ChordSymbol {
 //---------------------------------------------------------
 
 struct ChordFont {
-    String family;
-    String font_class;
+    loia::String family;
+    loia::String font_class;
     double mag = 1.0;
     bool music_symbol_text = false;
 };
@@ -514,15 +514,15 @@ public:
     const ChordStylePreset &chord_preset() const { return chord_preset_; }
 
     void configure_auto_adjust(double emag = 1.0, double eadjust = 0.0, double mmag = 1.0, double madjust = 0.0, double stackedmmag = 0.0,
-                               bool stack_modifiers = false, bool exclude_mods_h_align = false, String symbol_font = "",
+                               bool stack_modifiers = false, bool exclude_mods_h_align = false, loia::String symbol_font = "",
                                const ChordStylePreset &preset = ChordStylePreset::STANDARD);
-    double position(const loia::Vec<String> &names, bool stack_modifiers, bool super_script, ChordTokenClass ctc, size_t modifier_idx,
+    double position(const loia::Vec<loia::String> &names, bool stack_modifiers, bool super_script, ChordTokenClass ctc, size_t modifier_idx,
                     size_t nmodifiers) const;
 
     void check_chord_list(const MStyle &style);
-    bool read(const String &name);
+    bool read(const loia::String &name);
     bool read(muse::io::IODevice *device);
-    bool write(const String &) const;
+    bool write(const loia::String &) const;
     bool write(muse::io::IODevice *device, bool transaction_snapshot = false) const;
 
     // A 4.70 export carries only a custom list that defines something.
@@ -544,8 +544,8 @@ public:
     void unload();
 
     const ChordDescription *description(int id) const;
-    ChordSymbol symbol(const String &s) const;
-    ChordToken token(const String &s, ChordTokenClass) const;
+    ChordSymbol symbol(const loia::String &s) const;
+    ChordToken token(const loia::String &s, ChordTokenClass) const;
 
     void set_custom_chord_list(bool t) { custom_chord_list_ = t; }
 
@@ -562,7 +562,7 @@ private:
     bool plan_470(Plan470 &plan, bool inline_preset_diff, const Score *embedded_excerpt) const;
     bool subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt) const;
 
-    loia::BTreeMap<String, ChordSymbol> symbols_;
+    loia::BTreeMap<loia::String, ChordSymbol> symbols_;
     bool auto_adjust_ = false;
     bool stack_modifiers_ = false;
     bool exclude_mods_h_align_ = false;
@@ -570,7 +570,7 @@ private:
     double nmag_ = 1.0, nadjust_ = 0.0; // adjust values are measured in percentage
     double emag_ = 1.0, eadjust_ = 0.0; // (which is then applied to the height of the font)
     double mmag_ = 1.0, madjust_ = 0.0, stackedmmag_ = 0.0;
-    String symbol_text_font_ = "";
+    loia::String symbol_text_font_ = "";
 
     bool custom_chord_list_ = false; // if true, chordlist will be saved as part of score
 };

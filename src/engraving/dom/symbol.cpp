@@ -24,6 +24,7 @@
 
 #include "draw/fontmetrics.h"
 #include "engraving/internal/engravingfont.h"
+#include "global/types/text_ops.h"
 #include "image.h"
 #include "log.h"
 #include "score.h"
@@ -76,9 +77,9 @@ PropertyValue Symbol::get_property(Pid property_id) const {
         case Pid::SYMBOL: return PropertyValue::from_value(sym_);
         case Pid::SCORE_FONT:
             if (score_font_) {
-                return PropertyValue::from_value(String::from_utf8(score_font_->name()));
+                return PropertyValue::from_value(muse::text_ops::from_utf8(score_font_->name()));
             } else {
-                return PropertyValue::from_value(String());
+                return PropertyValue::from_value(loia::String());
             }
         case Pid::SYMBOLS_SIZE: return PropertyValue::from_value(symbols_size_);
         case Pid::SYMBOL_ANGLE: return PropertyValue::from_value(sym_angle_);
@@ -94,7 +95,7 @@ PropertyValue Symbol::get_property(Pid property_id) const {
 bool Symbol::set_property(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::SYMBOL: sym_ = v.value<SymId>(); break;
-        case Pid::SCORE_FONT: score_font_ = score()->engraving_fonts()->font_by_name(v.value<String>().to_loia_string()); break;
+        case Pid::SCORE_FONT: score_font_ = score()->engraving_fonts()->font_by_name(v.value<loia::String>()); break;
         case Pid::SYMBOLS_SIZE: symbols_size_ = v.to_double(); break;
         case Pid::SYMBOL_ANGLE: sym_angle_ = v.to_double(); break;
         default: break;
@@ -116,7 +117,7 @@ PropertyValue Symbol::property_default(Pid property_id) const {
             if (score_font_) {
                 return style().style_st(Sid::MUSICAL_SYMBOL_FONT);
             } else {
-                return String();
+                return loia::String();
             }
         default: break;
     }
@@ -143,7 +144,7 @@ FSymbol::FSymbol(const FSymbol &s) : BSymbol(s) {
 
 // A supplementary code point requires two UTF-16 code units, so return a String.
 
-String FSymbol::to_string() const { return String::from_ucs4(code_); }
+loia::String FSymbol::to_string() const { return muse::text_ops::from_ucs4(code_); }
 
 //---------------------------------------------------------
 //   setFont

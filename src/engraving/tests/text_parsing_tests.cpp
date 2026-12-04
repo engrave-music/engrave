@@ -12,6 +12,7 @@
 #include "engraving/dom/factory.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/tempotext.h"
+#include "global/types/text_ops.h"
 #include "importexport/musicxml/internal/import/importmusicxmlpass1.h"
 #include "importexport/musicxml/internal/import/importmusicxmltext.h"
 #include "importexport/musicxml/internal/shared/musicxmlsupport.h"
@@ -23,13 +24,13 @@ using namespace mu::engraving;
 namespace mx = mu::iex::musicxml;
 
 TEST(TextParsing, DecimalXmlEntities) {
-    EXPECT_EQ(String::decode_xml_entities("é &#65;&#00066; &#65; &#9837;"), "é AB A ♭");
-    EXPECT_EQ(String::decode_xml_entities("&#; &#x41; &amp; &#-1; &#65 &#１２;"), "&#; &#x41; &amp; &#-1; &#65 &#１２;");
-    EXPECT_EQ(String::decode_xml_entities("&#2147483648;&#999999999999999999999;&#67;"), "&#2147483648;&#999999999999999999999;C");
-    EXPECT_EQ(String::decode_xml_entities("&#38;#68;"), "&#68;");
-    EXPECT_EQ(String::decode_xml_entities("&#38;#68; &#68;"), "&#68; D");
-    EXPECT_EQ(String::decode_xml_entities("&#119070; &#55296; &#1114112;"), "\U0001D11E &#55296; &#1114112;");
-    const auto zero = String::decode_xml_entities("a&#0;b");
+    EXPECT_EQ(muse::text_ops::decode_xml_entities("é &#65;&#00066; &#65; &#9837;"), "é AB A ♭");
+    EXPECT_EQ(muse::text_ops::decode_xml_entities("&#; &#x41; &amp; &#-1; &#65 &#１２;"), "&#; &#x41; &amp; &#-1; &#65 &#１２;");
+    EXPECT_EQ(muse::text_ops::decode_xml_entities("&#2147483648;&#999999999999999999999;&#67;"), "&#2147483648;&#999999999999999999999;C");
+    EXPECT_EQ(muse::text_ops::decode_xml_entities("&#38;#68;"), "&#68;");
+    EXPECT_EQ(muse::text_ops::decode_xml_entities("&#38;#68; &#68;"), "&#68; D");
+    EXPECT_EQ(muse::text_ops::decode_xml_entities("&#119070; &#55296; &#1114112;"), "\U0001D11E &#55296; &#1114112;");
+    const auto zero = muse::text_ops::decode_xml_entities("a&#0;b");
     EXPECT_EQ(zero.view(), loia::StrView("a\0b", 3));
 }
 
@@ -65,7 +66,7 @@ TEST(TextParsing, DynamicSymbolsAndWordBoundaries) {
     const auto score = std::make_unique<MasterScore>(ScoreRW::services());
     const std::unique_ptr<Dynamic> dynamic(Factory::create_dynamic(score->dummy()));
 
-    const String forte_piano = "Léger <sym>dynamicForte</sym><sym>dynamicPiano</sym> pp";
+    const loia::String forte_piano = "Léger <sym>dynamicForte</sym><sym>dynamicPiano</sym> pp";
     dynamic->set_dynamic_type(forte_piano);
     EXPECT_EQ(dynamic->dynamic_type(), DynamicType::FP);
     EXPECT_EQ(dynamic->xml_text(), forte_piano);
@@ -139,7 +140,7 @@ TEST(TextParsing, MusicXmlCreditsAndSubtitles) {
 TEST(TextParsing, MusicXmlTempoSubstitutionUsesCurrentFont) {
     for (const bool met_first : {false, true}) {
         const auto check_met_times = [] {
-            String words = "Ó. = c. 30";
+            loia::String words = "Ó. = c. 30";
             const auto tempo = mx::substitute_tempo_note(words, false, "MetTimes Plain");
             ASSERT_TRUE(tempo);
             EXPECT_DOUBLE_EQ(*tempo, 90.0);
@@ -148,7 +149,7 @@ TEST(TextParsing, MusicXmlTempoSubstitutionUsesCurrentFont) {
         if (met_first) {
             check_met_times();
         }
-        String words = "q = 90, e = 160";
+        loia::String words = "q = 90, e = 160";
         const auto tempo = mx::substitute_tempo_note(words, true, "");
         ASSERT_TRUE(tempo);
         EXPECT_DOUBLE_EQ(*tempo, 80.0);
@@ -157,26 +158,26 @@ TEST(TextParsing, MusicXmlTempoSubstitutionUsesCurrentFont) {
             check_met_times();
         }
     }
-    String multiline = "q = 60\ne = 120";
+    loia::String multiline = "q = 60\ne = 120";
     const auto tempo = mx::substitute_tempo_note(multiline, true, "");
     ASSERT_TRUE(tempo);
     EXPECT_DOUBLE_EQ(*tempo, 60.0);
     EXPECT_EQ(multiline, "<sym>metNoteQuarterUp</sym> = 60\n<sym>metNote8thUp</sym> = 120");
 
-    String dotted_multiline = "q = 60\ne. = 120";
+    loia::String dotted_multiline = "q = 60\ne. = 120";
     const auto dotted_tempo = mx::substitute_tempo_note(dotted_multiline, true, "");
     ASSERT_TRUE(dotted_tempo);
     EXPECT_DOUBLE_EQ(*dotted_tempo, 60.0);
     EXPECT_EQ(dotted_multiline,
               "<sym>metNoteQuarterUp</sym> = 60\n<sym>metNote8thUp</sym><sym>space</sym><sym>metAugmentationDot</sym> = 120");
 
-    String incomplete_line = "q =\ne = 120";
+    loia::String incomplete_line = "q =\ne = 120";
     const auto incomplete_line_tempo = mx::substitute_tempo_note(incomplete_line, true, "");
     ASSERT_TRUE(incomplete_line_tempo);
     EXPECT_DOUBLE_EQ(*incomplete_line_tempo, 60.0);
     EXPECT_EQ(incomplete_line, "q =\n<sym>metNote8thUp</sym> = 120");
 
-    String words = "q = 120";
+    loia::String words = "q = 120";
     EXPECT_FALSE(mx::substitute_tempo_note(words, false, "MetTimes Plain"));
     EXPECT_EQ(words, "q = 120");
 }

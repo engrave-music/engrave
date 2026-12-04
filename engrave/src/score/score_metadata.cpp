@@ -60,7 +60,7 @@
 #include "engraving/style/style.h"
 #include "global/flatmap.h"
 #include "global/realfn.h"
-#include "global/types/string.h"
+#include "global/types/text_ops.h"
 
 namespace music {
 namespace {
@@ -78,10 +78,10 @@ bool should_try_recognize_text(const Text *text) {
            static_cast<int>(type) <= static_cast<int>(TextStyleType::USER12);
 }
 
-muse::String recognize_title(const Score *score) {
+loia::String recognize_title(const Score *score) {
     const MeasureBase *mb = score->first();
     if (!mb || !mb->is_v_box()) {
-        return muse::String();
+        return {};
     }
 
     const Text *title_text = nullptr;
@@ -104,13 +104,13 @@ muse::String recognize_title(const Score *score) {
         max_font_size = text->size();
     }
 
-    return title_text ? title_text->plain_text() : muse::String();
+    return title_text ? title_text->plain_text() : loia::String();
 }
 
-muse::String recognize_composer(const Score *score) {
+loia::String recognize_composer(const Score *score) {
     const MeasureBase *mb = score->first();
     if (!mb || !mb->is_v_box()) {
-        return muse::String();
+        return {};
     }
 
     // Explicit style and metadata tags take priority. For untyped header text,
@@ -120,32 +120,32 @@ muse::String recognize_composer(const Score *score) {
         const Text *text = to_text(item);
         if (should_try_recognize_text(text) && text->align().horizontal == AlignH::RIGHT) return text->plain_text();
     }
-    return muse::String();
+    return {};
 }
 
-muse::String title_string(const Score *score) {
-    muse::String title;
+loia::String title_string(const Score *score) {
+    loia::String title;
     const Text *text = score->get_text(TextStyleType::TITLE);
     if (text) {
         title = text->plain_text();
     }
 
-    if (title.is_empty()) {
+    if (title.empty()) {
         title = score->meta_tag("workTitle");
     }
 
-    if (title.is_empty()) {
+    if (title.empty()) {
         title = recognize_title(score);
     }
 
-    if (title.is_empty()) {
+    if (title.empty()) {
         title = score->name();
     }
 
     return title;
 }
 
-loia::String title(const Score *score) { return title_string(score).to_loia_string(); }
+loia::String title(const Score *score) { return title_string(score); }
 
 // Exactly the character set of the JS regex
 // /[\s<>:{}"/\\|?*~.\0\cA-\cZ]+/g. The JS class includes NUL, the control range
@@ -184,45 +184,45 @@ bool is_filename_unsafe(char32_t c) {
 }
 
 loia::String subtitle(const Score *score) {
-    muse::String subtitle;
+    loia::String subtitle;
     const Text *text = score->get_text(TextStyleType::SUBTITLE);
     if (text) {
         subtitle = text->plain_text();
     }
 
-    return subtitle.to_loia_string();
+    return subtitle;
 }
 
 loia::String composer(const Score *score) {
-    muse::String composer;
+    loia::String composer;
     const Text *text = score->get_text(TextStyleType::COMPOSER);
     if (text) {
         composer = text->plain_text();
     }
 
-    if (composer.is_empty()) {
+    if (composer.empty()) {
         composer = score->meta_tag("composer");
     }
 
-    if (composer.is_empty()) {
+    if (composer.empty()) {
         composer = recognize_composer(score);
     }
 
-    return composer.to_loia_string();
+    return composer;
 }
 
 loia::String poet(const Score *score) {
-    muse::String poet;
+    loia::String poet;
     const Text *text = score->get_text(TextStyleType::LYRICIST);
     if (text) {
         poet = text->plain_text();
     }
 
-    if (poet.is_empty()) {
+    if (poet.empty()) {
         poet = score->meta_tag("lyricist");
     }
 
-    return poet.to_loia_string();
+    return poet;
 }
 
 loia::String timesig(const Score *score) {
@@ -252,7 +252,7 @@ loia::String timesig(const Score *score) {
 
 loia::Pair<int, loia::String> tempo(const Score *score) {
     int tempo = 0;
-    muse::String tempo_text;
+    loia::String tempo_text;
     for (const Segment *segment = score->first_segment(SegmentType::ALL); segment; segment = segment->next1()) {
         auto annotations = segment->annotations();
         for (const EngravingItem *annotation : annotations) {
@@ -264,7 +264,7 @@ loia::Pair<int, loia::String> tempo(const Score *score) {
         }
     }
 
-    return {tempo, tempo_text.to_loia_string()};
+    return {tempo, tempo_text};
 }
 
 bool parse_part_id(loia::StrView text, loia::u64 &value) {
@@ -341,9 +341,8 @@ Json tracks_json_array(const Score *score, loia::Span<const MetadataTrack> track
         }
 
         const InstrumentTrackIdSet ids = part->instrument_track_id_set();
-        const auto match = loia::find_if(ids.begin(), ids.end(), [&track](const InstrumentTrackId &id) {
-            return id.instrument_id.to_loia_string() == track.instrument_id;
-        });
+        const auto match = loia::find_if(ids.begin(), ids.end(),
+                                         [&track](const InstrumentTrackId &id) { return id.instrument_id == track.instrument_id; });
         if (match == ids.end()) {
             throw std::invalid_argument(
                 loia::format("score_metadata: unknown instrument id '{}' for part '{}'", track.instrument_id, track.part_id).c_str());
@@ -370,8 +369,9 @@ Json parts_json_array(const Score *score) {
     for (const Part *part : score->parts()) {
         loia::JsonObject json_part = loia::JsonObject::sorted();
         json_part.set("id", part->id().to_string());
-        muse::String name = part->long_name();
-        json_part.set("name", name.replace("\n", "").view());
+        loia::String name = part->long_name();
+        muse::text_ops::replace_in_place(name, "\n", "");
+        json_part.set("name", name.view());
         int midi_program = part->midi_program();
         json_part.set("program", midi_program);
         json_part.set("instrumentId", part->instrument_id().view());
@@ -398,7 +398,7 @@ Json page_format_json(const MStyle &style) {
     return Json(loia::move(format));
 }
 
-void find_text_by_type(TextStyleType text_style_type, loia::Vec<muse::String> &strings, EngravingItem *element) {
+void find_text_by_type(TextStyleType text_style_type, loia::Vec<loia::String> &strings, EngravingItem *element) {
     if (!element || !element->is_text_base()) {
         return;
     }
@@ -420,7 +420,7 @@ Json type_data_json(Score *score) {
 
     for (const auto &name_type : names_types_list) {
         loia::JsonArray type_data;
-        loia::Vec<muse::String> type_text_strings;
+        loia::Vec<loia::String> type_text_strings;
         score->scan_elements([&](EngravingItem *item) { find_text_by_type(name_type.second, type_text_strings, item); });
         for (const auto &type_str : type_text_strings) {
             type_data.push_back(type_str.view());
@@ -572,19 +572,19 @@ loia::String score_title_filename_safe(const mu::engraving::Score *score) {
     // Work on Unicode code points. UTF-8 is not a fixed-width encoding, so a
     // byte-wise character class would corrupt multibyte text (and would also
     // be unable to match U+FEFF, U+2028, etc. correctly).
-    const muse::String input = title_string(score);
-    muse::String output;
+    const loia::String input = title_string(score);
+    loia::String output;
     output.reserve(input.size());
 
     bool in_replacement_run = false;
-    for (const muse::CodePointStep step : input.codepoints()) {
+    for (const auto step : loia::utf8::codepoints(input.view())) {
         if (is_filename_unsafe(step.cp)) {
             if (!in_replacement_run) {
-                output.append(muse::Char(U'_'));
+                output.push_back('_');
                 in_replacement_run = true;
             }
         } else {
-            output.append(muse::Char(step.cp));
+            loia::utf8::append(output, step.cp);
             in_replacement_run = false;
         }
     }
@@ -593,7 +593,7 @@ loia::String score_title_filename_safe(const mu::engraving::Score *score) {
         return loia::String();
     }
 
-    return output.to_loia_string();
+    return output;
 }
 
 loia::String score_title(const mu::engraving::Score *score) {
@@ -601,6 +601,6 @@ loia::String score_title(const mu::engraving::Score *score) {
         return loia::String();
     }
 
-    return title_string(score).to_loia_string();
+    return title_string(score);
 }
 } // namespace music

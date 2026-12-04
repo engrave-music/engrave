@@ -25,6 +25,7 @@
 #include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "dom/sharedpart.h"
@@ -115,10 +116,10 @@ private:
 
     static void make_stave_sharing_labels(StaveSharingContext &ctx);
     static bool unison_note_needs_label(Note *unison_note, bool &is_for_new_system, StaveSharingContext &ctx);
-    static String format_unison_label(Note *unison_note, const SharedTrackMap &track_map, bool is_for_new_system,
-                                      const StaveSharingContext &ctx);
-    static String format_instrument_change_lable(const InstrumentChange *origin_change, const InstrumentChange *shared_change,
-                                                 const StaveSharingContext &ctx);
+    static loia::String format_unison_label(Note *unison_note, const SharedTrackMap &track_map, bool is_for_new_system,
+                                            const StaveSharingContext &ctx);
+    static loia::String format_instrument_change_lable(const InstrumentChange *origin_change, const InstrumentChange *shared_change,
+                                                       const StaveSharingContext &ctx);
 
     static void manage_voice_property_and_track_for_shared_items(loia::Span<EngravingItem *const> shared_items,
                                                                  track_idx_t start_origin_track, track_idx_t end_origin_track,

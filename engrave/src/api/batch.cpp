@@ -38,6 +38,7 @@
 #include "engraving/editing/transaction/transaction.h"
 #include "engraving/engravingproject.h"
 #include "engraving/style/style.h"
+#include "global/types/text_ops.h"
 
 namespace engrave {
 Result<EditResult> Document::edit(const Batch &batch, loia::Optional<loia::u64> expected_revision) {
@@ -252,7 +253,7 @@ DeltaBatchClassification classify_delta_batch(MasterScore &master, const Batch &
         } else if (const auto *reset_prop = loia::get_if<ResetProperty>(&op)) {
             if (!check_property_op(reset_prop->target, reset_prop->property)) return {};
         } else if (const auto *set_style = loia::get_if<SetStyle>(&op)) {
-            const auto sid = mu::engraving::MStyle::style_idx(muse::String::from_utf8(set_style->style));
+            const auto sid = mu::engraving::MStyle::style_idx(muse::text_ops::from_utf8(set_style->style));
             if (!is_delta_eligible_sid(sid)) return {};
         } else if (const auto *brk = loia::get_if<SetLayoutBreak>(&op)) {
             if (++layout_break_ops > 1 || !brk->on || brk->kind == "section") return {};

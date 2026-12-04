@@ -8,6 +8,7 @@
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/utf8.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -32,6 +33,7 @@
 #include "engraving/types/propertyvalue.h"
 #include "engraving/types/types.h"
 #include "engraving/types/typesconv.h"
+#include "global/types/text_ops.h"
 
 namespace engrave::api {
 namespace {
@@ -177,7 +179,7 @@ mu::engraving::TempoText *add_tempo_text(Score &score, Segment &segment, const l
     mu::engraving::TempoText *tempo = mu::engraving::Factory::create_tempo_text(&segment);
     tempo->set_track(0);
     tempo->set_follow_text(true);
-    tempo->set_xml_text(muse::String::from_utf8(text));
+    tempo->set_xml_text(muse::text_ops::from_utf8(text));
     score.undo_add_element(tempo);
     tempo->update_tempo();
     return tempo;
@@ -215,7 +217,7 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
             if (!added) return rejected(loia::format("the engine did not add a '{}' text here", name));
             // addText creates the item but writes no text; the engine's text edit changes
             // it as a property, which also reaches its linked copies (editing/textedit.cpp:237).
-            added->undo_change_property(Pid::TEXT, PropertyValue(muse::String::from_utf8(text)));
+            added->undo_change_property(Pid::TEXT, PropertyValue(muse::text_ops::from_utf8(text)));
         }
         context.created(added);
         return {};
@@ -239,12 +241,14 @@ Result<Step> prepare(EditContext &context, const Add &op) {
         }
         if (!last_text) return invalid("a harmony requires nonempty initial text");
         // Parsing creates authored parentheses, so reject empty tokens before running setters.
-        auto text = last_text->value.value<muse::String>().trimmed();
-        if (text.starts_with('(')) text.remove(0, 1);
-        if (text.ends_with(')') && text.count('(') < text.count(')')) text.remove(text.size() - 1, 1);
+        loia::String text(muse::text_ops::trim_unicode(last_text->value.value<loia::String>()));
+        if (text.starts_with('(')) muse::text_ops::remove_range(text, 0, 1);
+        if (text.ends_with(')') && muse::text_ops::count(text, U'(') < muse::text_ops::count(text, U')')) {
+            muse::text_ops::remove_range(text, text.size() - 1, 1);
+        }
         bool has_content = false;
-        for (const muse::CodePointStep step : text.codepoints()) {
-            if (step.cp != U'|' && !muse::Char::is_space(step.cp)) {
+        for (const auto step : loia::utf8::codepoints(text.view())) {
+            if (step.cp != U'|' && !muse::text_ops::is_unicode_space(step.cp)) {
                 has_content = true;
                 break;
             }
@@ -294,7 +298,7 @@ Result<Step> prepare(EditContext &context, const Add &op) {
             if (type != ElementType::HARMONY || setting.pid != Pid::HARMONY_TYPE) set_setting(*created, setting);
         if (type == ElementType::HARMONY) {
             const auto *harmony = mu::engraving::to_harmony(created);
-            if (harmony->chords().empty() || harmony->xml_text().trimmed().empty())
+            if (harmony->chords().empty() || muse::text_ops::trim_unicode(harmony->xml_text()).empty())
                 return invalid("a harmony requires nonempty initial text");
         }
         Score *score = created->score();

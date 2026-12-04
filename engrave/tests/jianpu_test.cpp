@@ -182,7 +182,7 @@ TEST(Jianpu, DigitsAndOctavesFollowTheTonicAndMode) {
 
     const auto spelled = [](int tpc, int tonic, KeyMode mode) {
         const auto spelling = tpc2_jianpu(tpc, tonic, mode);
-        return spelling.accidental.to_std_string() + spelling.step_name.to_std_string();
+        return to_std(spelling.accidental) + to_std(spelling.step_name);
     };
     // C Dorian numbers from its second degree: C is 2, E flat is 4, E natural is #4.
     const int c_dorian = jianpu_tonic_tpc(Key::B_B, KeyMode::DORIAN);
@@ -234,7 +234,7 @@ TEST(Jianpu, KeySignatureNumberingMapsTheTonicAndLabel) {
         KeySigEvent ks;
         ks.set_concert_key(key);
         if (mode) ks.set_mode(*mode);
-        return jianpu_key_label(ks).to_std_string();
+        return to_std(jianpu_key_label(ks));
     };
     EXPECT_EQ(label(Key::C, loia::nullopt), "1=C");
     EXPECT_EQ(label(Key::G, loia::nullopt), "1=G");
@@ -248,7 +248,7 @@ TEST(Jianpu, KeySignatureNumberingMapsTheTonicAndLabel) {
     custom.set_jianpu_numbering(JianpuNumbering::CUSTOM);
     custom.set_jianpu_tonic_key(Key::C);
     custom.set_jianpu_tonic_mode(KeyMode::MAJOR);
-    EXPECT_EQ(jianpu_key_label(custom).to_std_string(), "1=C");
+    EXPECT_EQ(jianpu_key_label(custom), "1=C");
 
     EXPECT_EQ(TConv::to_xml(JianpuNumbering::CUSTOM), "custom");
     EXPECT_EQ(TConv::to_xml(JianpuNumbering::FOLLOW_SCORE_KEY), "followScoreKey");
@@ -305,7 +305,7 @@ TEST(Jianpu, KeySignatureNumberingRoundTripsAndFollowsEdits) {
 
     // Eb Phrygian numbers its tonic 3.
     render(**document);
-    EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "3=E♭");
+    EXPECT_EQ(keysig->ldata()->jianpu_label, "3=E♭");
     EXPECT_TRUE(keysig->ldata()->key_symbols.empty());
 
     const auto id = engine_id(*keysig);
@@ -314,14 +314,14 @@ TEST(Jianpu, KeySignatureNumberingRoundTripsAndFollowsEdits) {
                                                          engrave::SetProperty{id, "jianpuTonicMode", engrave::Enum{"major"}})});
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     render(**document);
-    EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "1=D");
+    EXPECT_EQ(keysig->ldata()->jianpu_label, "1=D");
     EXPECT_EQ(master.staff(0)->key_sig_event(Fraction(0, 1)).jianpu_tonic_key(), Key::D);
     edited = (*document)->edit(
         engrave::Batch{.ops = loia::Vec<engrave::Op>::of(engrave::SetProperty{id, "jianpuNumbering", engrave::Enum{"followScoreKey"}})});
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     render(**document);
     // Follow the signature: two sharps, D major.
-    EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "1=D");
+    EXPECT_EQ(keysig->ldata()->jianpu_label, "1=D");
     EXPECT_EQ(export_mscx(**document).find("<jianpuNumbering>"), std::string::npos);
 
     const auto rejected = (*document)->edit(
@@ -354,7 +354,7 @@ TEST(Jianpu, LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads) {
                 // The fixture's half rest is "0 -": one augmentation line after the zero.
                 const size_t lines = rest->duration_type().type() == DurationType::V_HALF ? 1 : 0;
                 ASSERT_EQ(rest->jianpu_duration_lines().size(), lines);
-                const double zero_width = muse::draw::FontMetrics(type->jianpu_font()).width(muse::String("0"));
+                const double zero_width = muse::draw::FontMetrics(type->jianpu_font()).width(loia::String("0"));
                 EXPECT_DOUBLE_EQ(rest->ldata()->jianpu_digit_box.width(), zero_width);
                 for (const JianpuDurationLine *line : rest->jianpu_duration_lines()) {
                     ++lined;
@@ -392,8 +392,8 @@ TEST(Jianpu, LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads) {
             }
             for (const Note *note : chord->notes()) {
                 // The fixture's notes are naturals in C major.
-                EXPECT_EQ(note->jianpu_digit().to_std_string(), c_major_digit(note->pitch())) << note->pitch();
-                EXPECT_TRUE(note->jianpu_accidental().is_empty());
+                EXPECT_EQ(to_std(note->jianpu_digit()), c_major_digit(note->pitch())) << note->pitch();
+                EXPECT_TRUE(note->jianpu_accidental().empty());
                 EXPECT_TRUE(!note->accidental() || note->accidental()->ldata()->is_skip_draw());
                 const int octave = c_major_octave(note->pitch());
                 ASSERT_EQ(note->jianpu_octave_dots().size(), size_t(loia::abs(octave))) << note->pitch();
@@ -419,7 +419,7 @@ TEST(Jianpu, LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads) {
     ASSERT_NE(keysig_segment, nullptr);
     const auto *keysig = to_key_sig(keysig_segment->effective_element(0));
     ASSERT_NE(keysig, nullptr);
-    EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "1=C");
+    EXPECT_EQ(keysig->ldata()->jianpu_label, "1=C");
 }
 
 TEST(Jianpu, ChordDigitsStackHighestOnTopInOneColumn) {
@@ -440,7 +440,7 @@ TEST(Jianpu, ChordDigitsStackHighestOnTopInOneColumn) {
         EXPECT_LT(note->y(), above);
         above = note->y();
     }
-    EXPECT_EQ(chord->up_note()->jianpu_digit().to_std_string(), "5");
+    EXPECT_EQ(chord->up_note()->jianpu_digit(), "5");
 }
 
 TEST(Jianpu, SingleGraceNoteGetsItsOwnDiminutionBeam) {
@@ -552,7 +552,7 @@ TEST(Jianpu, RenderingLeavesTheSourceHandlesAndQueriesUntouched) {
             if (cr->is_chord())
                 for (Note *note : to_chord(cr)->notes()) {
                     EXPECT_TRUE(note->jianpu_octave_dots().empty());
-                    EXPECT_TRUE(note->jianpu_digit().is_empty());
+                    EXPECT_TRUE(note->jianpu_digit().empty());
                 }
         }
         EXPECT_EQ(source_native(master), cold_source);
@@ -655,7 +655,7 @@ TEST(Jianpu, RestDotsFollowTheDrawnZeroOnAScaledStaff) {
     // TDraw draws the zero in the staff's Jianpu font at mag_s.
     muse::draw::Font font(master.staff(0)->staff_type_for_element(r)->jianpu_font());
     font.set_point_size_f(font.point_size_f() * r->mag_s());
-    const double zero_width = muse::draw::FontMetrics(font).width(muse::String("0"));
+    const double zero_width = muse::draw::FontMetrics(font).width(loia::String("0"));
     EXPECT_DOUBLE_EQ(r->ldata()->jianpu_digit_box.width(), zero_width);
     ASSERT_EQ(r->dot_list().size(), 1u);
     EXPECT_DOUBLE_EQ(r->dot_list().front()->pos().x(), zero_width + master.style().style_absolute(Sid::DOT_NOTE_DISTANCE) * r->mag());
@@ -986,7 +986,7 @@ TEST(Jianpu, TheJianpuGroupAloneMakesAJianpuStaff) {
     for (ChordRest *cr : chord_rests(master, 0)) {
         const auto *chord = to_chord(cr);
         EXPECT_EQ(chord->stem(), nullptr);
-        EXPECT_EQ(chord->up_note()->jianpu_digit().to_std_string(), "2");
+        EXPECT_EQ(chord->up_note()->jianpu_digit(), "2");
         EXPECT_EQ(chord->jianpu_duration_lines().size(), 1u);
     }
     EXPECT_NE(export_mscx(**document).find("<StaffType group=\"jianpu\">"), std::string::npos);
@@ -1267,7 +1267,7 @@ TEST(Jianpu, InvalidKeysNumberFromCAndLowSharpsKeepTheirOctave) {
     }
     // A key signature event without a key labels C, not F flat.
     EXPECT_EQ(KeySigEvent().key(), Key::INVALID);
-    EXPECT_EQ(jianpu_key_label(KeySigEvent()).to_std_string(), "1=C");
+    EXPECT_EQ(jianpu_key_label(KeySigEvent()), "1=C");
 
     // B sharp of pitch 0 is a "7" an octave below the "1" of C at pitch 0.
     EXPECT_EQ(pitch2_jianpu_octave(0, Tpc::TPC_C, Tpc::TPC_C, KeyMode::MAJOR), -4);
@@ -1292,7 +1292,7 @@ TEST(Jianpu, DetachedKeySignatureTakesItsProperties) {
     EXPECT_EQ(keysig->key(), Key::E);
     EXPECT_EQ(keysig->mode(), KeyMode::DORIAN);
     // A flat Lydian numbers its tonic 4.
-    EXPECT_EQ(jianpu_key_label(keysig->key_sig_event()).to_std_string(), "4=A♭");
+    EXPECT_EQ(jianpu_key_label(keysig->key_sig_event()), "4=A♭");
 }
 
 // A shared tie whose start note has no shared copy has no start note; the digit then
@@ -1314,7 +1314,7 @@ TEST(Jianpu, ATieWithoutAStartNoteKeepsTheAccidental) {
     EXPECT_EQ(end->ldata()->jianpu_accidental, "♯");
     tie->set_note_span(start, end);
     rendering::score::TLayout::layout_note(end, end->mutldata());
-    EXPECT_TRUE(end->ldata()->jianpu_accidental.is_empty()) << "tied from the same spelling";
+    EXPECT_TRUE(end->ldata()->jianpu_accidental.empty()) << "tied from the same spelling";
     end->set_tie_back(nullptr);
 }
 
@@ -1332,7 +1332,7 @@ TEST(Jianpu, AccidentalsTakeTheirSpaceBeforeTheDigit) {
     for (ChordRest *cr : chord_rests(master, 0)) {
         const Note *note = to_chord(cr)->up_note();
         const Note::LayoutData *ldata = note->ldata();
-        if (!ldata->jianpu_accidental.is_empty()) {
+        if (!ldata->jianpu_accidental.empty()) {
             ++sharps;
             EXPECT_EQ(ldata->jianpu_accidental, "♯");
             const RectF accidental = ldata->jianpu_accidental_box;
@@ -1358,7 +1358,7 @@ RectF jianpu_note_ink(const Note *note) {
     font.set_point_size_f(font.point_size_f() * note->mag_s());
     const Note::LayoutData *ldata = note->ldata();
     RectF ink = muse::draw::FontMetrics(font).tight_bounding_rect(ldata->jianpu_digit).translated(ldata->jianpu_digit_baseline);
-    if (!ldata->jianpu_accidental.is_empty()) {
+    if (!ldata->jianpu_accidental.empty()) {
         font.set_point_size_f(font.point_size_f() * Note::LayoutData::jianpu_accidental_mag);
         ink = ink.united(
             muse::draw::FontMetrics(font).tight_bounding_rect(ldata->jianpu_accidental).translated(ldata->jianpu_accidental_baseline));
@@ -1547,7 +1547,7 @@ TEST(Jianpu, KeyEditsKeepTheCustomNumbering) {
         EXPECT_EQ(keysig->jianpu_tonic_mode(), KeyMode::PHRYGIAN);
         EXPECT_EQ(master.staff(0)->key_sig_event(Fraction(0, 1)), keysig->key_sig_event());
         render(**document);
-        EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "3=E♭");
+        EXPECT_EQ(keysig->ldata()->jianpu_label, "3=E♭");
 
         auto reopened = reopen(**document);
         ASSERT_TRUE(reopened);
@@ -1566,7 +1566,7 @@ TEST(Jianpu, KeyEditsKeepTheScoreKeyMode) {
     auto &master = master_of(**document);
     auto *keysig = to_key_sig(master.first_measure()->find_segment(SegmentType::KEY_SIG, Fraction(0, 1))->element(0));
     render(**document);
-    ASSERT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "6=B");
+    ASSERT_EQ(keysig->ldata()->jianpu_label, "6=B");
     const auto id = engine_id(*keysig);
 
     // Three sharps are F# minor, four C# minor.
@@ -1584,7 +1584,7 @@ TEST(Jianpu, KeyEditsKeepTheScoreKeyMode) {
         EXPECT_EQ(keysig->mode(), KeyMode::MINOR);
         EXPECT_EQ(master.staff(0)->key_sig_event(Fraction(0, 1)).mode(), KeyMode::MINOR);
         render(**document);
-        EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), label);
+        EXPECT_EQ(keysig->ldata()->jianpu_label, label);
 
         auto reopened = reopen(**document);
         ASSERT_TRUE(reopened);
@@ -1613,7 +1613,7 @@ TEST(Jianpu, InactiveTonicIsSavedAndDefaultsWriteNothing) {
     auto *keysig = to_key_sig(master.first_measure()->find_segment(SegmentType::KEY_SIG, Fraction(0, 1))->element(0));
     EXPECT_EQ(keysig->jianpu_numbering(), JianpuNumbering::FOLLOW_SCORE_KEY);
     render(**document);
-    EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "1=D") << "the inactive tonic leaves the score key in charge";
+    EXPECT_EQ(keysig->ldata()->jianpu_label, "1=D") << "the inactive tonic leaves the score key in charge";
 
     const auto written = keysig_xml(export_mscx(**document));
     EXPECT_EQ(written.find("<jianpuNumbering>"), std::string::npos) << written;
@@ -1628,7 +1628,7 @@ TEST(Jianpu, InactiveTonicIsSavedAndDefaultsWriteNothing) {
         .ops = loia::Vec<engrave::Op>::of(engrave::SetProperty{engine_id(*keysig), "jianpuNumbering", engrave::Enum{"custom"}})});
     ASSERT_TRUE(edited) << edited.error().message.c_str();
     render(**document);
-    EXPECT_EQ(keysig->ldata()->jianpu_label.to_std_string(), "3=E♭");
+    EXPECT_EQ(keysig->ldata()->jianpu_label, "3=E♭");
 }
 
 TEST(Jianpu, DescribeListsTheJianpuKeySignatureProperties) {

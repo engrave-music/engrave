@@ -26,10 +26,10 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_n
         return Set::from_span(entries);
     }();
 
-    int track_idx = xml_attr(track_node, "id").to_int();
+    int track_idx = muse::text_ops::to_int(xml_attr(track_node, "id"));
     auto track = loia::make_box<GPTrack>(track_idx);
     pugi::xml_node track_child_node = track_node.first_child();
-    String version = xml_text(version_node);
+    loia::String version = xml_text(version_node);
 
     while (track_child_node) {
         loia::StrView node_name = xml_node_name(track_child_node);
@@ -70,13 +70,13 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_n
         } else if (node_name == "NotationPatch") {
             pugi::xml_node inner_node = track_child_node.child("LineCount");
             if (inner_node) {
-                track->set_line_count(xml_text(inner_node).to_int());
+                track->set_line_count(muse::text_ops::to_int(xml_text(inner_node)));
             }
         } else if (node_name == "Transpose") {
             pugi::xml_node octave_node = track_child_node.child("Octave");
-            int octave = xml_text(octave_node).to_int();
+            int octave = muse::text_ops::to_int(xml_text(octave_node));
             pugi::xml_node chromatic_node = track_child_node.child("Chromatic");
-            int chromatic = xml_text(chromatic_node).to_int();
+            int chromatic = muse::text_ops::to_int(xml_text(chromatic_node));
             int transpose = 12 * octave + chromatic;
             track->set_transpose(transpose);
         } else if (node_name == "Lyrics") {
@@ -85,7 +85,7 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_n
             pugi::xml_node automation_node = track_child_node.first_child();
             while (automation_node) {
                 GPTrack::SoundAutomation automation = read_track_automation(automation_node);
-                if (!automation.type.is_empty()) {
+                if (!automation.type.empty()) {
                     track->add_sound_automation(automation);
                 }
                 automation_node = automation_node.next_sibling();
@@ -101,13 +101,13 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_n
 }
 
 int GP67DomBuilder::read_midi_channel(pugi::xml_node track_child_node) const {
-    int channel = xml_text(track_child_node.child("PrimaryChannel")).to_int();
+    int channel = muse::text_ops::to_int(xml_text(track_child_node.child("PrimaryChannel")));
 
     return channel;
 }
 
 int GP67DomBuilder::read_midi_programm(pugi::xml_node track_child_node) const {
-    int programm = xml_text(track_child_node.first_child().child("MIDI").child("Program")).to_int();
+    int programm = muse::text_ops::to_int(xml_text(track_child_node.first_child().child("MIDI").child("Program")));
 
     return programm;
 }
@@ -115,7 +115,7 @@ int GP67DomBuilder::read_midi_programm(pugi::xml_node track_child_node) const {
 GPTrack::Sound GP67DomBuilder::read_sounds(pugi::xml_node sound_node) const {
     GPTrack::Sound result;
 
-    result.programm = xml_text(sound_node.child("MIDI").child("Program")).to_int();
+    result.programm = muse::text_ops::to_int(xml_text(sound_node.child("MIDI").child("Program")));
     result.name = xml_text(sound_node.child("Name"));
     result.label = xml_text(sound_node.child("Label"));
     result.path = xml_text(sound_node.child("Path"));
@@ -127,16 +127,16 @@ GPTrack::Sound GP67DomBuilder::read_sounds(pugi::xml_node sound_node) const {
 GPTrack::SoundAutomation GP67DomBuilder::read_track_automation(pugi::xml_node automation_node) const {
     GPTrack::SoundAutomation result;
 
-    String type = xml_text(automation_node.child("Type"));
+    loia::String type = xml_text(automation_node.child("Type"));
     if (type != "Sound") {
         return result;
     }
 
     result.type = type;
     result.linear = xml_text(automation_node.child("Linear")) == "true";
-    result.bar = xml_text(automation_node.child("Bar")).to_int();
+    result.bar = muse::text_ops::to_int(xml_text(automation_node.child("Bar")));
     result.value = xml_text(automation_node.child("Value"));
-    result.position = xml_text(automation_node.child("Position")).to_float();
+    result.position = muse::text_ops::to_float(xml_text(automation_node.child("Position")));
 
     return result;
 }

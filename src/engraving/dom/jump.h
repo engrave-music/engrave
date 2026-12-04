@@ -24,6 +24,7 @@
 #define MU_ENGRAVING_JUMP_H
 
 #include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -53,17 +54,17 @@ public:
 
     Measure *measure() const { return to_measure(ownership_parent()); }
 
-    String jump_to() const { return jump_to_; }
+    loia::String jump_to() const { return jump_to_; }
 
-    String play_until() const { return play_until_; }
+    loia::String play_until() const { return play_until_; }
 
-    String continue_at() const { return continue_at_; }
+    loia::String continue_at() const { return continue_at_; }
 
-    void set_jump_to(const String &s) { jump_to_ = s; }
+    void set_jump_to(const loia::String &s) { jump_to_ = s; }
 
-    void set_play_until(const String &s) { play_until_ = s; }
+    void set_play_until(const loia::String &s) { play_until_ = s; }
 
-    void set_continue_at(const String &s) { continue_at_ = s; }
+    void set_continue_at(const loia::String &s) { continue_at_ = s; }
 
     bool play_repeats() const { return play_repeats_; }
 
@@ -76,9 +77,9 @@ public:
     bool position_relative_to_notehead_rest() const override { return false; }
 
 private:
-    String jump_to_;
-    String play_until_;
-    String continue_at_;
+    loia::String jump_to_;
+    loia::String play_until_;
+    loia::String continue_at_;
     bool play_repeats_ = false;
 };
 

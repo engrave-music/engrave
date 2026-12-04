@@ -34,6 +34,7 @@
 #include "draw/types/fontstypes.h"
 #include "fonts_database.h"
 #include "fonts_engine_proxy.h"
+#include "global/types/text_ops.h"
 
 namespace music {
 namespace {
@@ -433,7 +434,7 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
         return loia::Unexpected(loia::String("Retained runtime resource bytes exceed the 256 MiB limit"));
     }
 
-    const muse::draw::FontDataKey key(muse::draw::Font::FontFamily(muse::String::from_utf8(parsed.family)), parsed.bold, parsed.italic);
+    const muse::draw::FontDataKey key(muse::draw::Font::FontFamily(muse::text_ops::from_utf8(parsed.family)), parsed.bold, parsed.italic);
 
     // Non-cryptographic content identity only; this is not a security hash.
     const loia::String content_hash_value = content_fingerprint(bytes);

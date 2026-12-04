@@ -23,12 +23,13 @@ from MuseScore core and consumed by `engrave-mcp` as `vendor/engrave`.
   - Strip desktop, GUI, and interactive leftovers (`UndoStack`/`UndoCommand`,
     interactive cursor/selection/palette, accessibility, messageboxes, UI-only
     properties, dead compat/DI layers).
-  - Dissolve `muse/framework/global` shims into `@loia`, retire legacy
-    `muse::String` (now UTF-8 `loia::String`-backed, awaiting dissolution) and
-    `std::` containers (`std::vector`, `std::string`,
-    `std::shared_ptr`, node-based maps/sets) in favor of direct UTF-8 `@loia`
-    everywhere (isolating UTF-16 strictly at Win32 OS and XML/legacy importer
-    ingress seams).
+  - Dissolve remaining `muse/framework/global` shims into `@loia`, keep
+    production code on direct UTF-8 `loia::String`/`loia::StrView` +
+    `muse::text_ops` (legacy `muse::String`, `muse::Char`, `UtfCodec`,
+    `ByteArray`, and `std::` containers are retired from production), and
+    replace remaining `std::unique_ptr`/`std::shared_ptr` ownership with
+    `@loia` (`loia::Box`/`loia::Arc`), isolating UTF-16 strictly at Win32 OS
+    and XML/legacy importer ingress seams.
   - Collapse artificial adapter boundaries between `engrave/`, `muse/`, and
     `src/`.
   - Incrementally replace `src/engraving/dom` and `rendering`

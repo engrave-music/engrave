@@ -75,7 +75,7 @@ bool MMRestRange::set_property(Pid id, const PropertyValue &val) {
 ///   This is reimplemented from TextBase::setXmlText to take care of the brackets
 //---------------------------------------------------------
 
-void MMRestRange::set_xml_text(const String &s) {
+void MMRestRange::set_xml_text(const loia::String &s) {
     switch (bracket_type()) {
         case MMRestRangeBracketType::BRACKETS: TextBase::set_xml_text("[" + s + "]"); break;
         case MMRestRangeBracketType::PARENTHESES: TextBase::set_xml_text("(" + s + ")"); break;

@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_BRACKET_ITEM_H
 #define MU_ENGRAVING_BRACKET_ITEM_H
 
+#include <loia/string.h>
+
 #include "../types/types.h"
 #include "engravingitem.h"
 #include "stafflabel.h"
@@ -65,9 +67,9 @@ public:
 
     const StaffLabel &label() const { return name_; }
 
-    const String &long_name() const { return name_.long_name(); }
+    const loia::String &long_name() const { return name_.long_name(); }
 
-    const String &short_name() const { return name_.short_name(); }
+    const loia::String &short_name() const { return name_.short_name(); }
 
     bool show_text() const { return show_text_; }
 

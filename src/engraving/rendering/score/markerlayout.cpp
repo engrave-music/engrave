@@ -127,7 +127,7 @@ void MarkerLayout::do_layout_marker(Marker *item, TextBase::LayoutData *ldata, L
 }
 
 double MarkerLayout::compute_custom_text_offset(const Marker *item, TextBase::LayoutData *ldata, LayoutContext &ctx) {
-    String reference_string = item->symbol_string();
+    loia::String reference_string = item->symbol_string();
 
     bool center_on_symbol = item->center_on_symbol() && !reference_string.empty();
     if (!center_on_symbol) {

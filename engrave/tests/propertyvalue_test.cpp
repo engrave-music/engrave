@@ -11,6 +11,7 @@
 #include <loia/fmt.h>
 #include <loia/limits.h>
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/vec.h>
@@ -20,7 +21,7 @@
 #include "engraving/dom/utils.h"
 #include "engraving/types/fraction.h"
 #include "global/io/buffer.h"
-#include "global/types/textscan.h"
+#include "global/types/text_ops.h"
 #include "importexport/musicxml/internal/import/importmusicxmltext.h"
 #include "importexport/musicxml/internal/shared/musicxmlfonthandler.h"
 #include "importexport/musicxml/internal/shared/musicxmlsupport.h"
@@ -42,14 +43,14 @@ TEST(PropertyValue, ConversionsAndEquality) {
     EXPECT_EQ(PropertyValue(size_t(7)).to_int(), 7);
     EXPECT_EQ(PropertyValue(2.5).value<Spatium>().val(), 2.5);
     EXPECT_EQ(PropertyValue(Spatium(2.5)).to_real(), 2.5);
-    EXPECT_EQ(PropertyValue(Fraction(1, 2)).value<String>(), Fraction(1, 2).to_string());
+    EXPECT_EQ(PropertyValue(Fraction(1, 2)).value<loia::String>(), Fraction(1, 2).to_string());
     EXPECT_EQ(PropertyValue(true), PropertyValue(2));
     EXPECT_EQ(PropertyValue(BeamMode::AUTO), PropertyValue(static_cast<int>(BeamMode::AUTO)));
     EXPECT_EQ(PropertyValue(Spatium(2.5)), PropertyValue(2.5));
     EXPECT_NE(PropertyValue(Fraction(1, 2)), PropertyValue(Fraction(2, 4)));
 #ifdef NDEBUG
     EXPECT_EQ(PropertyValue(2.5).to_int(), 0);
-    EXPECT_EQ(PropertyValue(2).value<String>(), String());
+    EXPECT_EQ(PropertyValue(2).value<loia::String>(), loia::String());
     EXPECT_EQ(PropertyValue(BeamMode::AUTO).value<PlacementV>(), PlacementV{});
 #endif
 }
@@ -156,45 +157,42 @@ TEST(PropertyValue, EveryEnumRetainsItsTag) {
 }
 
 TEST(StringValue, IndependentStorageAndMoves) {
-    String original("a long string beyond the short buffer");
+    loia::String original("a long string beyond the short buffer");
     char &first = original[0];
-    String copy = original;
+    loia::String copy = original;
     first = 'A';
     EXPECT_EQ(copy, "a long string beyond the short buffer");
     copy.append(copy);
     EXPECT_EQ(original, "A long string beyond the short buffer");
     EXPECT_EQ(copy.size(), 2 * original.size());
-    String moved = std::move(copy);
+    loia::String moved = std::move(copy);
     copy = "reused";
     EXPECT_EQ(copy, "reused");
     EXPECT_EQ(moved.size(), 2 * original.size());
-    String empty;
-    empty.append('x');
+    loia::String empty;
+    empty.push_back('x');
     EXPECT_EQ(empty, "x");
-    std::printf("sizeof(String)=%zu sizeof(PropertyValue)=%zu\n", sizeof(String), sizeof(PropertyValue));
+    std::printf("sizeof(loia::String)=%zu sizeof(PropertyValue)=%zu\n", sizeof(loia::String), sizeof(PropertyValue));
 }
 
 TEST(StringValue, CharWideningAndAsciiNarrowingGuards) {
-    static_assert(sizeof(muse::Char) == sizeof(char32_t));
-
     // Supplementary codepoint and unsigned-char widening from signed char.
-    constexpr muse::Char g_clef(U'\U0001D11E');
-    EXPECT_EQ(g_clef.unicode(), U'\U0001D11E');
-    EXPECT_EQ(muse::Char('\xA0').unicode(), char32_t(0x00A0));
-    EXPECT_EQ(muse::Char::from_ascii('\xA0').unicode(), char32_t(0x00A0));
-    EXPECT_EQ(muse::Char('A').unicode(), U'A');
+    constexpr char32_t g_clef = U'\U0001D11E';
+    EXPECT_EQ(g_clef, U'\U0001D11E');
+    EXPECT_EQ(muse::text_ops::first_codepoint(muse::text_ops::from_ascii("\xA0", 1)), char32_t(0x00A0));
+    EXPECT_EQ(muse::text_ops::first_codepoint(muse::text_ops::from_ascii("A", 1)), U'A');
 
     // Non-ASCII codepoints whose low byte matches ASCII letters/punctuation must not narrow.
-    const muse::Char flat(U'\u266D');  // low byte 0x6D == 'm'
-    const muse::Char sharp(U'\u266F'); // low byte 0x6F == 'o'
-    const muse::Char peace(U'\u262E'); // low byte 0x2E == '.'
-    EXPECT_FALSE(flat.is_letter());
-    EXPECT_FALSE(sharp.is_letter());
-    EXPECT_FALSE(peace.is_punct());
-    EXPECT_EQ(flat.to_lower(), flat);
-    EXPECT_EQ(flat.to_upper(), flat);
-    EXPECT_EQ(String("B\u266D Trumpet").to_lower(), "b\u266D trumpet");
-    EXPECT_EQ(String("b\u266D trumpet").to_upper(), "B\u266D TRUMPET");
+    const char32_t flat = U'\u266D';  // low byte 0x6D == 'm'
+    const char32_t sharp = U'\u266F'; // low byte 0x6F == 'o'
+    const char32_t peace = U'\u262E'; // low byte 0x2E == '.'
+    EXPECT_FALSE(muse::text_ops::is_unicode_letter(flat));
+    EXPECT_FALSE(muse::text_ops::is_unicode_letter(sharp));
+    EXPECT_FALSE(muse::text_ops::is_unicode_punct(peace));
+    EXPECT_EQ(muse::text_ops::to_lower_char(flat), flat);
+    EXPECT_EQ(muse::text_ops::to_upper_char(flat), flat);
+    EXPECT_EQ(muse::text_ops::to_lower("B\u266D Trumpet"), "b\u266D trumpet");
+    EXPECT_EQ(muse::text_ops::to_upper("b\u266D trumpet"), "B\u266D TRUMPET");
 }
 
 TEST(StringValue, SupplementaryCharOperationsAndCodepointCursors) {
@@ -202,92 +200,98 @@ TEST(StringValue, SupplementaryCharOperationsAndCodepointCursors) {
     constexpr char32_t f_clef = U'\U0001D122';
 
     // Construction, append, prepend emit UTF-8 byte sequences.
-    String s{muse::Char(g_clef)};
+    loia::String s = muse::text_ops::from_ucs4(g_clef);
     EXPECT_EQ(s.size(), 4u);
     EXPECT_EQ(s.view(), loia::StrView("\xF0\x9D\x84\x9E", 4));
-    EXPECT_EQ(s.to_std_u32_string(), std::u32string({g_clef}));
+    EXPECT_EQ(muse::text_ops::to_u32_vec(s), loia::Vec<char32_t>::of(g_clef));
 
-    s.prepend(muse::Char('A'));
-    s.append(muse::Char(f_clef));
-    s.append(muse::Char('Z'));
+    muse::text_ops::prepend_char(s, U'A');
+    muse::text_ops::append_char(s, f_clef);
+    muse::text_ops::append_char(s, U'Z');
     // Layout: [0]='A'(1), [1..4]=g_clef(4), [5..8]=f_clef(4), [9]='Z'(1)
     EXPECT_EQ(s.size(), 10u);
-    EXPECT_EQ(s.codepoint_count(), 4u);
-    EXPECT_EQ(s.codepoint_count(1, 8), 2u);
-    EXPECT_EQ(s.codepoint_count(1, 100), 3u);
-    EXPECT_EQ(s.codepoint_count(10, 5), 0u);
-    EXPECT_EQ(s.first_codepoint(), muse::Char('A'));
-    EXPECT_EQ(String(muse::Char(g_clef)).first_codepoint(), muse::Char(g_clef));
-    EXPECT_EQ(String().first_codepoint(), muse::Char());
+    EXPECT_EQ(muse::text_ops::codepoint_count(s), 4u);
+    EXPECT_EQ(muse::text_ops::codepoint_count(s, 1, 8), 2u);
+    EXPECT_EQ(muse::text_ops::codepoint_count(s, 1, 100), 3u);
+    EXPECT_EQ(muse::text_ops::codepoint_count(s, 10, 5), 0u);
+    EXPECT_EQ(muse::text_ops::first_codepoint(s), U'A');
+    EXPECT_EQ(muse::text_ops::first_codepoint(muse::text_ops::from_ucs4(g_clef)), g_clef);
+    EXPECT_EQ(muse::text_ops::first_codepoint(loia::String()), char32_t(0));
 
-    EXPECT_EQ(s.offset_for_codepoint(0), 0u);
-    EXPECT_EQ(s.offset_for_codepoint(1), 1u);
-    EXPECT_EQ(s.offset_for_codepoint(2), 5u);
-    EXPECT_EQ(s.offset_for_codepoint(3), 9u);
-    EXPECT_EQ(s.offset_for_codepoint(4), 10u);
-    EXPECT_EQ(s.offset_for_codepoint(99), 10u);
+    EXPECT_EQ(muse::text_ops::offset_for_codepoint(s, 0), 0u);
+    EXPECT_EQ(muse::text_ops::offset_for_codepoint(s, 1), 1u);
+    EXPECT_EQ(muse::text_ops::offset_for_codepoint(s, 2), 5u);
+    EXPECT_EQ(muse::text_ops::offset_for_codepoint(s, 3), 9u);
+    EXPECT_EQ(muse::text_ops::offset_for_codepoint(s, 4), 10u);
+    EXPECT_EQ(muse::text_ops::offset_for_codepoint(s, 99), 10u);
 
     // Forward iteration via codepoints() range.
-    const muse::CodePointStep expected[] = {
+    const loia::utf8::Codepoint expected[] = {
         {U'A', 0, 1},
         {g_clef, 1, 4},
         {f_clef, 5, 4},
         {U'Z', 9, 1},
     };
+    const auto expect_step = [](const loia::utf8::Codepoint &a, const loia::utf8::Codepoint &b) {
+        EXPECT_EQ(a.cp, b.cp);
+        EXPECT_EQ(a.pos, b.pos);
+        EXPECT_EQ(a.len, b.len);
+    };
     size_t idx = 0;
-    for (const muse::CodePointStep step : s.codepoints()) {
+    for (const loia::utf8::Codepoint step : loia::utf8::codepoints(s.view())) {
         ASSERT_LT(idx, 4u);
-        EXPECT_EQ(step, expected[idx++]);
+        expect_step(step, expected[idx++]);
     }
     EXPECT_EQ(idx, 4u);
-    EXPECT_EQ(s.decode_at(10), (muse::CodePointStep{0, 10, 0}));
-    EXPECT_EQ(s.decode_at(99), (muse::CodePointStep{0, 99, 0}));
+    expect_step(muse::text_ops::decode_at(s, 10), loia::utf8::Codepoint{0, 10, 0});
+    expect_step(muse::text_ops::decode_at(s, 99), loia::utf8::Codepoint{0, 99, 0});
 
     // Backward iteration via decode_before().
-    EXPECT_EQ(s.decode_before(0), (muse::CodePointStep{0, 0, 0}));
+    expect_step(muse::text_ops::decode_before(s, 0), loia::utf8::Codepoint{0, 0, 0});
     size_t back_pos = s.size();
     for (size_t k = 4; k > 0; --k) {
-        const muse::CodePointStep step = s.decode_before(back_pos);
-        EXPECT_EQ(step, expected[k - 1]);
+        const loia::utf8::Codepoint step = muse::text_ops::decode_before(s, back_pos);
+        expect_step(step, expected[k - 1]);
         back_pos = step.pos;
     }
     EXPECT_EQ(back_pos, 0u);
 
     // Search, split, replace, and first-occurrence-only remove with supplementary codepoints.
-    String dup = String(muse::Char(g_clef)) + "-" + muse::Char(g_clef) + "-" + muse::Char(g_clef);
-    EXPECT_TRUE(dup.contains(muse::Char(g_clef)));
-    EXPECT_EQ(dup.count(muse::Char(g_clef)), 3);
-    EXPECT_EQ(dup.index_of(muse::Char(g_clef)), 0u);
-    EXPECT_EQ(dup.index_of(muse::Char(g_clef), 1), 5u);
-    EXPECT_EQ(dup.last_index_of(muse::Char(g_clef)), 10u);
-    EXPECT_EQ(dup.split(muse::Char(g_clef)).size(), 4u);
+    loia::String dup =
+        muse::text_ops::from_ucs4(g_clef) + "-" + muse::text_ops::from_ucs4(g_clef) + "-" + muse::text_ops::from_ucs4(g_clef);
+    EXPECT_TRUE(muse::text_ops::contains_char(dup, g_clef));
+    EXPECT_EQ(muse::text_ops::count(dup, g_clef), 3);
+    EXPECT_EQ(muse::text_ops::find_char(dup, g_clef), 0u);
+    EXPECT_EQ(muse::text_ops::find_char(dup, g_clef, 1), 5u);
+    EXPECT_EQ(muse::text_ops::rfind_char(dup, g_clef), 10u);
+    EXPECT_EQ(muse::text_ops::split(dup, g_clef).size(), 4u);
 
-    String removed = dup;
-    removed.remove(muse::Char(g_clef));
-    EXPECT_EQ(removed.count(muse::Char(g_clef)), 2);
-    EXPECT_EQ(removed.index_of(muse::Char(g_clef)), 1u);
+    loia::String removed = dup;
+    muse::text_ops::remove_first_char(removed, g_clef);
+    EXPECT_EQ(muse::text_ops::count(removed, g_clef), 2);
+    EXPECT_EQ(muse::text_ops::find_char(removed, g_clef), 1u);
 
-    String removed_bmp("a=b=c");
-    removed_bmp.remove('=');
+    loia::String removed_bmp("a=b=c");
+    muse::text_ops::remove_first_char(removed_bmp, U'=');
     EXPECT_EQ(removed_bmp, "ab=c");
-    removed_bmp.remove('=');
+    muse::text_ops::remove_first_char(removed_bmp, U'=');
     EXPECT_EQ(removed_bmp, "abc");
 
-    String replaced = dup;
-    replaced.replace(muse::Char(g_clef), muse::Char(f_clef));
-    EXPECT_EQ(replaced.count(muse::Char(g_clef)), 0);
-    EXPECT_EQ(replaced.count(muse::Char(f_clef)), 3);
+    loia::String replaced = dup;
+    muse::text_ops::replace_char(replaced, g_clef, f_clef);
+    EXPECT_EQ(muse::text_ops::count(replaced, g_clef), 0);
+    EXPECT_EQ(muse::text_ops::count(replaced, f_clef), 3);
 
-    // textscan codepoint & UTF-8 prefix helpers.
-    EXPECT_TRUE(muse::textscan::is_musicxml_space(U'\u00A0'));
-    EXPECT_FALSE(muse::textscan::is_musicxml_space(U'\U00010020'));
-    EXPECT_TRUE(muse::textscan::is_line_break(U'\u2028'));
-    EXPECT_TRUE(muse::textscan::is_line_break(U'\u2029'));
-    EXPECT_FALSE(muse::textscan::is_line_break(U'\U0001000A'));
-    EXPECT_EQ(muse::textscan::consume_musicxml_space("\u00A0x"), 2u);
-    EXPECT_EQ(muse::textscan::consume_musicxml_space("x"), 0u);
-    EXPECT_EQ(muse::textscan::find_line_break("ab\u2028cd"), 2u);
-    EXPECT_EQ(muse::textscan::find_line_break("abcd"), muse::nidx);
+    // text_ops codepoint & UTF-8 prefix helpers.
+    EXPECT_TRUE(muse::text_ops::is_musicxml_space(U'\u00A0'));
+    EXPECT_FALSE(muse::text_ops::is_musicxml_space(U'\U00010020'));
+    EXPECT_TRUE(muse::text_ops::is_line_break(U'\u2028'));
+    EXPECT_TRUE(muse::text_ops::is_line_break(U'\u2029'));
+    EXPECT_FALSE(muse::text_ops::is_line_break(U'\U0001000A'));
+    EXPECT_EQ(muse::text_ops::consume_musicxml_space("\u00A0x"), 2u);
+    EXPECT_EQ(muse::text_ops::consume_musicxml_space("x"), 0u);
+    EXPECT_EQ(muse::text_ops::find_line_break("ab\u2028cd"), 2u);
+    EXPECT_EQ(muse::text_ops::find_line_break("abcd"), muse::nidx);
 }
 
 TEST(FractionValue, NegativeIntMinWidensBeforeNegating) {
@@ -362,54 +366,43 @@ TEST(TextBlockFragments, NothrowMoveAndMultiFragmentEditing) {
 
 TEST(StringValue, NumberParsingAndFormattingBounds) {
     bool ok = false;
-    EXPECT_EQ(String("2147483647").to_int(&ok), loia::max_value<int>());
+    EXPECT_EQ(muse::text_ops::to_int("2147483647", &ok), loia::max_value<int>());
     EXPECT_TRUE(ok);
-    EXPECT_EQ(String("-2147483648").to_int(&ok), loia::min_value<int>());
+    EXPECT_EQ(muse::text_ops::to_int("-2147483648", &ok), loia::min_value<int>());
     EXPECT_TRUE(ok);
-    EXPECT_EQ(String("2147483648").to_int(&ok), 0);
+    EXPECT_EQ(muse::text_ops::to_int("2147483648", &ok), 0);
     EXPECT_FALSE(ok);
-    EXPECT_EQ(String("-2147483649").to_int(&ok), 0);
+    EXPECT_EQ(muse::text_ops::to_int("-2147483649", &ok), 0);
     EXPECT_FALSE(ok);
-    EXPECT_EQ(String("4294967296").to_int(&ok), 0);
-    EXPECT_FALSE(ok);
-
-    EXPECT_EQ(muse::to_int("2147483647", &ok), loia::max_value<int>());
-    EXPECT_TRUE(ok);
-    EXPECT_EQ(muse::to_int("-2147483648", &ok), loia::min_value<int>());
-    EXPECT_TRUE(ok);
-    EXPECT_EQ(muse::to_int("2147483648", &ok), 0);
-    EXPECT_FALSE(ok);
-    EXPECT_EQ(muse::to_int("-2147483649", &ok), 0);
+    EXPECT_EQ(muse::text_ops::to_int("4294967296", &ok), 0);
     EXPECT_FALSE(ok);
 
-    EXPECT_EQ(String("0").to_u_int(&ok), 0u);
+    EXPECT_EQ(muse::text_ops::to_u_int("0", &ok), 0u);
     EXPECT_TRUE(ok);
-    EXPECT_EQ(String("4294967295").to_u_int(&ok), loia::max_value<unsigned int>());
+    EXPECT_EQ(muse::text_ops::to_u_int("4294967295", &ok), loia::max_value<unsigned int>());
     EXPECT_TRUE(ok);
-    EXPECT_EQ(String("-1").to_u_int(&ok), 0u);
+    EXPECT_EQ(muse::text_ops::to_u_int("-1", &ok), 0u);
     EXPECT_FALSE(ok);
-    EXPECT_EQ(String("4294967296").to_u_int(&ok), 0u);
-    EXPECT_FALSE(ok);
-
-    EXPECT_DOUBLE_EQ(String("0x1p2").to_double(&ok), 4.0);
-    EXPECT_TRUE(ok);
-    EXPECT_DOUBLE_EQ(String("-0x1.8p1").to_double(&ok), -3.0);
-    EXPECT_TRUE(ok);
-    EXPECT_DOUBLE_EQ(muse::to_double("0x1p2", &ok), 4.0);
-    EXPECT_TRUE(ok);
-    EXPECT_DOUBLE_EQ(String("1e999").to_double(&ok), 0.0);
-    EXPECT_FALSE(ok);
-    EXPECT_DOUBLE_EQ(String("bad").to_double(&ok), 0.0);
+    EXPECT_EQ(muse::text_ops::to_u_int("4294967296", &ok), 0u);
     EXPECT_FALSE(ok);
 
-    EXPECT_EQ(String::number(42), "42");
-    EXPECT_EQ(String::number(255, 16), "ff");
-    EXPECT_EQ(String::number(-1, 16), "ffffffff");
-    EXPECT_EQ(String::number(5, 2), "101");
-    EXPECT_EQ(String::number(35, 36), "z");
+    EXPECT_DOUBLE_EQ(muse::text_ops::to_double("0x1p2", &ok), 4.0);
+    EXPECT_TRUE(ok);
+    EXPECT_DOUBLE_EQ(muse::text_ops::to_double("-0x1.8p1", &ok), -3.0);
+    EXPECT_TRUE(ok);
+    EXPECT_DOUBLE_EQ(muse::text_ops::to_double("1e999", &ok), 0.0);
+    EXPECT_FALSE(ok);
+    EXPECT_DOUBLE_EQ(muse::text_ops::to_double("bad", &ok), 0.0);
+    EXPECT_FALSE(ok);
+
+    EXPECT_EQ(muse::text_ops::number(42), "42");
+    EXPECT_EQ(muse::text_ops::number(255, 16), "ff");
+    EXPECT_EQ(muse::text_ops::number(-1, 16), "ffffffff");
+    EXPECT_EQ(muse::text_ops::number(5, 2), "101");
+    EXPECT_EQ(muse::text_ops::number(35, 36), "z");
 #ifdef NDEBUG
-    EXPECT_EQ(String::number(42, 1), "42");
-    EXPECT_EQ(String::number(42, 99), "42");
+    EXPECT_EQ(muse::text_ops::number(42, 1), "42");
+    EXPECT_EQ(muse::text_ops::number(42, 99), "42");
 #endif
 }
 
@@ -433,63 +426,62 @@ loia::StrView view_of(const std::string &bytes) { return {bytes.data(), bytes.si
 
 std::vector<std::string> texts_of(const loia::Vec<TextFragment> &fragments) {
     std::vector<std::string> texts;
-    for (const TextFragment &fragment : fragments) texts.push_back(fragment.text.to_std_string());
+    for (const TextFragment &fragment : fragments) texts.emplace_back(fragment.text.data(), fragment.text.size());
     return texts;
 }
 } // namespace
 
 TEST(Utf8Text, TrimmedStripsUnicodeSpacesOnly) {
-    EXPECT_EQ(String(" \t\u00A0\u3000\u2028日本\u00A0語\u2029\u3000\u00A0 \n").trimmed(), "日本\u00A0語");
-    EXPECT_EQ(String("\u00A0\u3000 ").trimmed(), "");
+    EXPECT_EQ(muse::text_ops::trim_unicode(" \t\u00A0\u3000\u2028日本\u00A0語\u2029\u3000\u00A0 \n"), "日本\u00A0語");
+    EXPECT_EQ(muse::text_ops::trim_unicode("\u00A0\u3000 "), "");
     // U+3001 and U+00A1 differ from U+3000 and U+00A0 only in their last byte.
-    EXPECT_EQ(String("\u3001a\u3001").trimmed(), "\u3001a\u3001");
-    EXPECT_EQ(String("\u00A1a\u00A1").trimmed(), "\u00A1a\u00A1");
-    EXPECT_EQ(String("\u200Ba\u200B").trimmed(), "\u200Ba\u200B");
+    EXPECT_EQ(muse::text_ops::trim_unicode("\u3001a\u3001"), "\u3001a\u3001");
+    EXPECT_EQ(muse::text_ops::trim_unicode("\u00A1a\u00A1"), "\u00A1a\u00A1");
+    EXPECT_EQ(muse::text_ops::trim_unicode("\u200Ba\u200B"), "\u200Ba\u200B");
 }
 
 TEST(Utf8Text, CaseInsensitiveSearchMatchesAcrossMultibyteScalars) {
-    const String text("Très VITE \u2013 日本語 \U0001D11E Ré");
-    EXPECT_TRUE(text.contains("vite \u2013 日本語", muse::CASE_INSENSITIVE));
-    EXPECT_TRUE(text.starts_with("très", muse::CASE_INSENSITIVE));
-    EXPECT_TRUE(text.ends_with("\U0001D11E ré", muse::CASE_INSENSITIVE));
-    EXPECT_TRUE(String("STRASSE 日").is_equal_ignore_case("strasse 日"));
-    EXPECT_FALSE(String("STRASSE 日").is_equal_ignore_case("strasse 本"));
-    EXPECT_EQ(String("%1\u2013%2").arg(String("日"), String("\U0001D11E")), "日\u2013\U0001D11E");
-    EXPECT_EQ(String::from_ascii("Stra\xDF"
-                                 "e",
-                                 6),
+    const loia::String text("Très VITE \u2013 日本語 \U0001D11E Ré");
+    EXPECT_TRUE(muse::text_ops::contains_ignore_case(text, "vite \u2013 日本語"));
+    EXPECT_TRUE(muse::text_ops::starts_with_ignore_case(text, "très"));
+    EXPECT_TRUE(muse::text_ops::ends_with_ignore_case(text, "\U0001D11E ré"));
+    EXPECT_TRUE(muse::text_ops::equals_ignore_case("STRASSE 日", "strasse 日"));
+    EXPECT_FALSE(muse::text_ops::equals_ignore_case("STRASSE 日", "strasse 本"));
+    EXPECT_EQ(muse::text_ops::arg("%1\u2013%2", loia::String("日"), loia::String("\U0001D11E")), "日\u2013\U0001D11E");
+    EXPECT_EQ(muse::text_ops::from_ascii("Stra\xDF"
+                                         "e",
+                                         6),
               "Straße");
 }
 
 TEST(Utf8Text, XmlEntitiesDecodeSupplementaryScalarsAndNul) {
-    const String decoded = String::decode_xml_entities("日&#119070;本&#9837;&#1114111;");
+    const loia::String decoded = muse::text_ops::decode_xml_entities("日&#119070;本&#9837;&#1114111;");
     EXPECT_EQ(decoded, "日\U0001D11E本\u266D\U0010FFFF");
-    EXPECT_EQ(decoded.codepoint_count(), 5u);
+    EXPECT_EQ(muse::text_ops::codepoint_count(decoded), 5u);
     EXPECT_TRUE(loia::utf8::is_valid(decoded.view()));
     // A surrogate or out-of-range reference stays literal rather than becoming ill-formed UTF-8.
-    EXPECT_EQ(String::decode_xml_entities("&#55357;&#56832;&#1114112;"), "&#55357;&#56832;&#1114112;");
+    EXPECT_EQ(muse::text_ops::decode_xml_entities("&#55357;&#56832;&#1114112;"), "&#55357;&#56832;&#1114112;");
 
-    const String nul = String::decode_xml_entities("a&#0;b");
+    const loia::String nul = muse::text_ops::decode_xml_entities("a&#0;b");
     EXPECT_EQ(nul.view(), loia::StrView("a\0b", 3));
-    EXPECT_EQ(nul.codepoint_count(), 3u);
+    EXPECT_EQ(muse::text_ops::codepoint_count(nul), 3u);
     // XML 1.0 has no NUL: serialization drops it and keeps what follows.
-    EXPECT_EQ(nul.to_xml_escaped(), "ab");
+    EXPECT_EQ(muse::text_ops::xml_escape(nul), "ab");
     EXPECT_EQ(muse::XmlStreamWriter::escape_string(nul.view()), "ab");
 
-    const String raw(loia::StrView("a\0\U0001D11E", 6));
+    const loia::String raw(loia::StrView("a\0\U0001D11E", 6));
     EXPECT_EQ(raw.size(), 6u);
-    EXPECT_EQ(raw.decode_at(2).cp, U'\U0001D11E');
-    EXPECT_EQ(raw.to_xml_escaped(), "a\U0001D11E");
+    EXPECT_EQ(muse::text_ops::decode_at(raw, 2).cp, U'\U0001D11E');
+    EXPECT_EQ(muse::text_ops::xml_escape(raw), "a\U0001D11E");
 }
 
 TEST(Utf8Text, Utf16CodecReplacesBrokenSurrogatesAndOddTail) {
-    using muse::UtfCodec;
     constexpr char16_t high = 0xD834;
     constexpr char16_t low = 0xDD1E;
     for (const bool little_endian : {true, false}) {
         SCOPED_TRACE(little_endian ? "UTF-16LE" : "UTF-16BE");
         const auto decode_bytes = [&](const std::string &bytes) {
-            return little_endian ? UtfCodec::utf16le_to_utf8(view_of(bytes)) : UtfCodec::utf16be_to_utf8(view_of(bytes));
+            return little_endian ? muse::text_ops::utf16le_to_utf8(view_of(bytes)) : muse::text_ops::utf16be_to_utf8(view_of(bytes));
         };
         const auto decode = [&](const std::u16string &units, bool bom = false) {
             return decode_bytes(utf16_bytes(units, little_endian, bom));
@@ -512,8 +504,8 @@ TEST(Utf8Text, Utf16CodecReplacesBrokenSurrogatesAndOddTail) {
 }
 
 TEST(Utf8Text, XmlEncodingIsDetectedFromBomOrFirstUnit) {
-    using Encoding = muse::UtfCodec::Encoding;
-    const auto detect = [](const std::string &bytes) { return muse::UtfCodec::xml_encoding(view_of(bytes)); };
+    using Encoding = muse::text_ops::XmlEncoding;
+    const auto detect = [](const std::string &bytes) { return muse::text_ops::xml_encoding(view_of(bytes)); };
     EXPECT_EQ(detect("<?xml"), Encoding::UTF_8);
     EXPECT_EQ(detect("\xEF\xBB\xBF<a/>"), Encoding::UTF_8);
     for (const bool bom : {false, true}) {
@@ -532,7 +524,7 @@ TEST(Utf8Text, XmlReaderDecodesUtf16LeAndBe) {
             SCOPED_TRACE(loia::format("little_endian={} bom={}", little_endian, bom).c_str());
             const std::string bytes = utf16_bytes(document, little_endian, bom);
             muse::XmlStreamReader reader(view_of(bytes));
-            ASSERT_TRUE(reader.read_next_start_element()) << reader.error_string().to_std_string();
+            ASSERT_TRUE(reader.read_next_start_element()) << reader.error_string().c_str();
             EXPECT_TRUE(reader.name() == "r");
             EXPECT_EQ(reader.attribute("a"), "日\u266D\U0001D11E");
             EXPECT_EQ(reader.read_text(), "\u00E9\U0001D11E\u00A0本");
@@ -561,7 +553,7 @@ TEST(Utf8Text, XmlWriterEscapesScalarsAndRepairsInvalidBytes) {
     auto buffer = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &out);
     {
         XmlStreamWriter xml(&buffer);
-        xml.element("t", {{"a", String("日\"\U0001D11E")}}, String("<é\xFF>"));
+        xml.element("t", {{"a", loia::String("日\"\U0001D11E")}}, loia::String("<é\xFF>"));
     }
     EXPECT_EQ(std::string(reinterpret_cast<const char *>(out.data()), out.size()), "<t a=\"日&quot;\U0001D11E\">&lt;é\uFFFD&gt;</t>\n");
 }
@@ -574,8 +566,8 @@ TEST(Utf8Text, TextFragmentColumnsAndSplitCountScalars) {
     EXPECT_EQ(tail.text, "語é");
     EXPECT_EQ(fragment.columns(), 3);
     EXPECT_EQ(tail.columns(), 2);
-    EXPECT_TRUE(tail.split(0).text.is_empty());
-    EXPECT_TRUE(tail.split(2).text.is_empty());
+    EXPECT_TRUE(tail.split(0).text.empty());
+    EXPECT_TRUE(tail.split(2).text.empty());
     EXPECT_EQ(tail.text, "語é");
 
     CharFormat plain;
@@ -614,7 +606,7 @@ TEST(Utf8Text, TextFragmentColumnsAndSplitCountScalars) {
 }
 
 TEST(Utf8Text, TextScanUnicodeSpacesAndLineBreaks) {
-    using namespace muse::textscan;
+    using namespace muse::text_ops;
     EXPECT_EQ(consume_musicxml_space("\u3000x"), 3u);
     EXPECT_EQ(consume_musicxml_space("\u3001x"), 0u);
     EXPECT_EQ(consume_musicxml_space("\u00A1x"), 0u);
@@ -648,20 +640,20 @@ TEST(Utf8Text, MusicXmlTextHelpersScanMultibyteNeighbors) {
     // A parenthesized remark may not span a line or paragraph separator.
     EXPECT_TRUE(mx::parse_repeat_direction("dal segno ii (第\u2028次) al fine").type.empty());
 
-    String nbsp = "\U0001D11E\u00A0q\u00A0=\u00A090";
+    loia::String nbsp = "\U0001D11E\u00A0q\u00A0=\u00A090";
     auto tempo = mx::substitute_tempo_note(nbsp, true, "");
     ASSERT_TRUE(tempo);
     EXPECT_DOUBLE_EQ(*tempo, 90.0);
     EXPECT_EQ(nbsp, "\U0001D11E\u00A0<sym>metNoteQuarterUp</sym>\u00A0=\u00A090");
 
-    String separated = "Très\u2028q = 60";
+    loia::String separated = "Très\u2028q = 60";
     tempo = mx::substitute_tempo_note(separated, true, "");
     ASSERT_TRUE(tempo);
     EXPECT_DOUBLE_EQ(*tempo, 60.0);
     EXPECT_EQ(separated, "Très\u2028<sym>metNoteQuarterUp</sym> = 60");
 
     // A dotted quarter at 72 is 108 quarter notes per minute.
-    String met_times = "日本語 Œ. = 72";
+    loia::String met_times = "日本語 Œ. = 72";
     tempo = mx::substitute_tempo_note(met_times, false, "MetTimes Plain");
     ASSERT_TRUE(tempo);
     EXPECT_DOUBLE_EQ(*tempo, 108.0);
@@ -730,22 +722,22 @@ TEST(Utf8Text, FrenchReConsumesBothBytesOfEAcute) {
 
 TEST(Utf8Text, FromUtf8RepairsIllFormedSequencesAndPreservesEmbeddedNul) {
     const loia::StrView with_nul("a\0日\U0001D11E", 9);
-    const String preserved = String::from_utf8(with_nul);
+    const loia::String preserved = muse::text_ops::from_utf8(with_nul);
     EXPECT_EQ(preserved.view(), with_nul);
     EXPECT_EQ(preserved.size(), 9u);
 
-    EXPECT_TRUE(String::from_utf8(static_cast<const char *>(nullptr)).empty());
+    EXPECT_TRUE(muse::text_ops::from_utf8(static_cast<const char *>(nullptr)).empty());
 
-    const String from_cstr = String::from_utf8("Caf\xE9");
+    const loia::String from_cstr = muse::text_ops::from_utf8("Caf\xE9");
     EXPECT_TRUE(loia::utf8::is_valid(from_cstr.view()));
     EXPECT_EQ(from_cstr, "Caf\uFFFD");
 
-    const String from_view = String::from_utf8(loia::StrView("\xF0\x9D\x84 fin", 7));
+    const loia::String from_view = muse::text_ops::from_utf8(loia::StrView("\xF0\x9D\x84 fin", 7));
     EXPECT_TRUE(loia::utf8::is_valid(from_view.view()));
     EXPECT_EQ(from_view, "\uFFFD fin");
 
     const loia::u8 raw_bytes[] = {'P', 'n', 'o', ' ', 0xFF};
-    const String from_bytes = String::from_utf8(loia::Span<const loia::u8>(raw_bytes));
+    const loia::String from_bytes = muse::text_ops::from_utf8(loia::Span<const loia::u8>(raw_bytes));
     EXPECT_TRUE(loia::utf8::is_valid(from_bytes.view()));
     EXPECT_EQ(from_bytes, "Pno \uFFFD");
 }
@@ -767,13 +759,13 @@ TEST(Utf8Text, NashvilleFunction2TpcHandlesAsciiAndUnicodeAccidentals) {
 
     for (const Case &c : cases) {
         SCOPED_TRACE(c.input);
-        const String input(c.input);
+        const loia::String input(c.input);
         size_t idx = 99u;
         EXPECT_EQ(function2_tpc(input, Key::C, idx), c.expected_tpc);
         EXPECT_EQ(idx, c.expected_idx);
-        const String tail = input.mid(idx);
+        const loia::String tail(muse::text_ops::mid(input, idx));
         EXPECT_TRUE(loia::utf8::is_valid(tail.view()));
-        EXPECT_FALSE(tail.contains(muse::Char::REPLACEMENT_CHARACTER));
+        EXPECT_FALSE(muse::text_ops::contains_char(tail, muse::text_ops::SpecialChar::REPLACEMENT_CHARACTER));
         EXPECT_EQ(tail, c.expected_tail);
     }
 }

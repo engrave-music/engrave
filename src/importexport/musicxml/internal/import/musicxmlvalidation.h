@@ -23,14 +23,14 @@
 #pragma once
 
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/types.h>
 
 #include "engraving/engravingerrors.h"
-#include "types/string.h"
 
 namespace mu::iex::musicxml {
 struct MusicXmlValidation {
 
-    static engraving::Err validate(const muse::String &name, loia::Span<const loia::u8> data);
+    static engraving::Err validate(const loia::String &name, loia::Span<const loia::u8> data);
 };
 } // namespace mu::iex::musicxml

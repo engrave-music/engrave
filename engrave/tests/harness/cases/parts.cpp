@@ -44,7 +44,7 @@ bool live(Document &document, const ElementId &id) {
 
 const InstrumentTemplate *template_of(std::string_view instrument_id) {
     const mu::engraving::InstrumentIndex found =
-        mu::engraving::search_template_index_for_id(muse::String::from_std_string(std::string(instrument_id)));
+        mu::engraving::search_template_index_for_id(loia::String(instrument_id.data(), instrument_id.size()));
     return found.instr_template;
 }
 

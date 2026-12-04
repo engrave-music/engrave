@@ -42,7 +42,7 @@ static void change_chord_style(Score *score) {
     double stackedmmag = style.style_d(Sid::CHORD_STACKED_MODIFIER_MAG);
     bool mstack_modifiers = style.style_b(Sid::VERTICALLY_STACK_MODIFIERS);
     bool mexclude_mods_h_align = style.style_b(Sid::CHORD_ALIGNMENT_EXCLUDE_MODIFIERS);
-    String msymbol_font = style.style_st(Sid::MUSICAL_TEXT_FONT);
+    loia::String msymbol_font = style.style_st(Sid::MUSICAL_TEXT_FONT);
     ChordStylePreset preset = style.style_v(Sid::CHORD_STYLE).value<ChordStylePreset>();
     score->chord_list()->configure_auto_adjust(emag, eadjust, mmag, madjust, stackedmmag, mstack_modifiers, mexclude_mods_h_align,
                                                msymbol_font, preset);

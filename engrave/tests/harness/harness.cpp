@@ -59,8 +59,7 @@ std::string externals(MasterScore &master) {
             to_std(loia::format("midi part={} port={} channel={}\n", part - parts.begin(), int(mapping.port()), int(mapping.channel())));
     }
     for (const Score *score : master.score_list()) {
-        for (const auto &[key, value] : score->meta_tags())
-            text += to_std(loia::format("tag {}={}\n", key.to_std_string(), value.to_std_string()));
+        for (const auto &[key, value] : score->meta_tags()) text += to_std(loia::format("tag {}={}\n", key, value));
     }
     return text;
 }

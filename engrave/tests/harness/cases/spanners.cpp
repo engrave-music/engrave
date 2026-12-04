@@ -65,8 +65,7 @@ std::pair<ChordRest *, ChordRest *> neighbours(Document &document) {
             if (rests[i - 1]->tick() + rests[i - 1]->ticks() == rests[i]->tick()) return {rests[i - 1], rests[i]};
         }
         for (const ChordRest *rest : rests) {
-            found += to_std(loia::format(" {}@{}+{}", rest->track(), rest->tick().to_string().to_std_string(),
-                                         rest->ticks().to_string().to_std_string()));
+            found += to_std(loia::format(" {}@{}+{}", rest->track(), rest->tick().to_string(), rest->ticks().to_string()));
         }
     }
     throw std::invalid_argument("the fixture has no two neighbouring chord rests to span:" + found);
@@ -80,8 +79,8 @@ Note *tiable_note(Document &document) {
             if (!rest->is_chord()) continue;
             for (Note *note : mu::engraving::to_chord(rest)->notes()) {
                 Note *end = mu::engraving::search_tie_note(note);
-                found += to_std(loia::format(" {}@{},{} tie={} search={}", rest->track(), rest->tick().to_string().to_std_string(),
-                                             note->pitch(), note->tie_for() != nullptr, end != nullptr));
+                found += to_std(loia::format(" {}@{},{} tie={} search={}", rest->track(), rest->tick().to_string(), note->pitch(),
+                                             note->tie_for() != nullptr, end != nullptr));
                 if (!note->tie_for() && !note->tie_back() && end && !end->tie_back()) return note;
             }
         }
@@ -271,7 +270,7 @@ OpCase tuplet_case(std::string name, std::string fixture, std::size_t count, int
                         found = tuplet;
                         break;
                     }
-                    if (!found) return to_std(loia::format("a score has no tuplet at tick {}", tick.to_string().to_std_string()));
+                    if (!found) return to_std(loia::format("a score has no tuplet at tick {}", tick.to_string()));
                     if (found->ratio() != mu::engraving::Fraction(tupleted->actual, tupleted->normal)) {
                         return "the tuplet has another ratio";
                     }

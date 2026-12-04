@@ -1798,7 +1798,7 @@ TremoloChordType Chord::tremolo_chord_type() const {
         } else if (tremolo_two_chord_->chord2() == this) {
             return TremoloChordType::TREMOLO_SECOND_CHORD;
         } else {
-            ASSERT_X(String("Chord::tremoloChordType(): inconsistency"));
+            ASSERT_X("Chord::tremoloChordType(): inconsistency");
         }
     } else if (tremolo_single_chord_) {
         return TremoloChordType::TREMOLO_SINGLE;

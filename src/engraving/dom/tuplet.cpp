@@ -373,7 +373,7 @@ PropertyValue Tuplet::get_property(Pid property_id) const {
 
 bool Tuplet::set_property(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
-        case Pid::FONT_FACE: number_style_.font_face = v.value<String>(); break;
+        case Pid::FONT_FACE: number_style_.font_face = v.value<loia::String>(); break;
         case Pid::FONT_SIZE: number_style_.font_size = v.to_double(); break;
         case Pid::FONT_STYLE: number_style_.font_style = v.to_int(); break;
         case Pid::ALIGN: number_style_.align = v.value<Align>(); break;
@@ -410,7 +410,7 @@ PropertyValue Tuplet::property_default(Pid id) const {
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::TUPLET;
         case Pid::SYSTEM_FLAG: return false;
-        case Pid::TEXT: return String();
+        case Pid::TEXT: return loia::String();
         case Pid::NORMAL_NOTES:
         case Pid::ACTUAL_NOTES: return 0;
         case Pid::P1:

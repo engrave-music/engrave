@@ -463,7 +463,7 @@ TEST(MusicRead, LinkedAndGeneratedCopiesDoNotCreateEditableMarkings) {
     auto *staff_text = mu::engraving::to_engraving_item(staff->object);
     master.eid_register()->remove_item(staff_text);
     auto *generated = mu::engraving::to_text_base(staff_text->clone());
-    generated->set_plain_text(muse::String("layout copy"));
+    generated->set_plain_text(loia::String("layout copy"));
     generated->set_generated(true);
     mu::engraving::to_segment(staff_text->ownership_parent())->add(generated);
     loia::ignore = generated->assign_new_eid();
@@ -617,7 +617,7 @@ TEST(MusicRead, LinkedSystemTextCopiesConsumeTheScanBudget) {
     auto *original = mu::engraving::to_text_base(item->object);
     auto *segment = mu::engraving::to_segment(original->ownership_parent());
     const std::string text(8 * 1024, 'a');
-    original->set_plain_text(muse::String::from_std_string(text));
+    original->set_plain_text(loia::String(text.data(), text.size()));
     for (int i = 0; i < 1024; ++i) {
         auto *copy = original->clone();
         copy->set_track(mu::engraving::staff2track(1));
@@ -652,7 +652,7 @@ TEST(MusicRead, MarkingRowsAndUtf8TextConsumeTheWindowBudget) {
     for (const auto &[rows, text] : {std::pair{260, std::string("marked")}, std::pair{17, std::move(utf8)}}) {
         auto document = open_fixture(xml);
         ASSERT_TRUE(document) << document.error().message.c_str();
-        const auto content = muse::String::from_std_string(text);
+        const auto content = loia::String(text.data(), text.size());
         auto &master = read_test::master_of(**document);
         for (auto *measure = master.first_measure(); measure; measure = measure->next_measure()) {
             auto *segment = measure->first(mu::engraving::SegmentType::CHORD_REST);
@@ -924,7 +924,7 @@ TEST(MusicRead, NarrowWindowKeepsDistantEndpointsWithoutReadingTheirTempoText) {
     ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
 
     auto &score = read_test::master_of(**document);
-    const auto content = muse::String::from_std_string(std::string(tempo_bytes, 'a'));
+    const auto content = loia::String::repeated('a', tempo_bytes);
     auto *measure = score.first_measure();
     for (int bar = 0; measure; ++bar, measure = measure->next_measure()) {
         if (bar == 1) continue;
@@ -1547,7 +1547,7 @@ TEST(MusicWrite, RestSplitWithLyricsRejectsAtomically) {
         ASSERT_NE(rest, nullptr);
         ASSERT_TRUE(rest->is_rest());
         ASSERT_EQ(rest->lyrics().size(), 1u);
-        EXPECT_EQ(rest->lyrics().front()->plain_text().to_std_string(), "onset");
+        EXPECT_EQ(rest->lyrics().front()->plain_text(), "onset");
     };
     check_lyrics();
     const auto attempts = loia::Vec<PhraseLane>::of(

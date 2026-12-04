@@ -21,6 +21,7 @@
  */
 #include "textlayout.h"
 
+#include <loia/utf8.h>
 #include <loia/vec.h>
 
 #include "dom/box.h"
@@ -29,6 +30,7 @@
 #include "dom/part.h"
 #include "dom/staff.h"
 #include "dom/textlinebase.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "tlayout.h"
 #include "types/typesconv.h"
@@ -62,7 +64,7 @@ void TextLayout::layout_base_text_base1(const TextBase *item, TextBase::LayoutDa
 
     if (item->is_capo() && (to_capo(item)->should_automatically_generate_text() || item->empty()) && item->origin_part() && item->staff()) {
         const auto *strings = item->origin_part()->string_data(item->tick(), item->staff()->idx());
-        const String display = strings ? to_capo(item)->generate_text(strings->strings()) : item->xml_text();
+        const loia::String display = strings ? to_capo(item)->generate_text(strings->strings()) : item->xml_text();
         item->create_blocks(ldata, false, &display);
     } else if (ldata->layout_invalid || item->is_capo()) {
         item->create_blocks(ldata);
@@ -166,8 +168,8 @@ void TextLayout::compute_text_high_res_shape(const TextBase *item, TextBase::Lay
             FontMetrics font_metrics = FontMetrics(fragment.font(item));
             double x = fragment.pos.x();
             const size_t text_size = fragment.text.size();
-            for (const muse::CodePointStep step : fragment.text.codepoints()) {
-                const String text(Char(step.cp));
+            for (const auto step : loia::utf8::codepoints(fragment.text.view())) {
+                const loia::String text = muse::text_ops::from_ucs4(step.cp);
                 RectF character_bounding_rect = font_metrics.tight_bounding_rect(text);
                 character_bounding_rect.translate(x, y);
                 shape.add(character_bounding_rect, item);
@@ -256,25 +258,24 @@ void TextLayout::text_horizontal_layout(const TextBase *item, Shape &shape, doub
 
 void TextLayout::justify_line(const TextBase *item, TextBlock *text_block, double max_block_width) {
     struct SubFragment {
-        String text;
+        loia::String text;
         CharFormat format;
         double width;
     };
 
     loia::Vec<SubFragment> subfrags;
     for (const TextFragment &f : text_block->fragments()) {
-        String current;
+        loia::String current;
         FontMetrics fm(f.font(item));
-        for (const muse::CodePointStep step : f.text.codepoints()) {
-            const Char c(step.cp);
-            current += c;
-            if (c.is_space()) {
+        for (const auto step : loia::utf8::codepoints(f.text.view())) {
+            muse::text_ops::append_char(current, step.cp);
+            if (muse::text_ops::is_unicode_space(step.cp)) {
                 double w = fm.width(current);
                 subfrags.push_back({current, f.format, w});
                 current.clear();
             }
         }
-        if (!current.is_empty()) {
+        if (!current.empty()) {
             double w = fm.width(current);
             subfrags.push_back({current, f.format, w});
         }
@@ -314,7 +315,7 @@ void TextLayout::layout_text_block(TextBlock *item, const TextBase *t) {
         FontMetrics fm = t->font_metrics();
         shape.add(RectF(0.0, -fm.ascent(), 1.0, fm.ascent()), t);
         line_spacing = fm.line_spacing();
-    } else if (fragments.size() == 1 && fragments.front().text.is_empty()) {
+    } else if (fragments.size() == 1 && fragments.front().text.empty()) {
         TextFragment &f = fragments.front();
         f.pos.set_x(x);
         Font font = f.font(t);
@@ -395,7 +396,7 @@ void TextLayout::layout_text_block(TextBlock *item, const TextBase *t) {
 
 void TextLayout::substitute_music_font(Font &font, double size) {
     if (font.type() == Font::Type::MUSIC_SYMBOL) {
-        String text_font_id(font.family().id() + String(" Text"));
+        loia::String text_font_id(font.family().id() + loia::String(" Text"));
         font.set_family(text_font_id, Font::Type::MUSIC_SYMBOL_TEXT);
         font.set_point_size_f(size);
     } else if (font.type() == Font::Type::MUSIC_SYMBOL_TEXT) {

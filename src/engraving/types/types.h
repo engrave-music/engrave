@@ -26,14 +26,15 @@
 #include <loia/btree.h>
 #include <loia/hash.h>
 #include <loia/hash_map.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "draw/types/color.h"
 #include "draw/types/geometry.h"
 #include "draw/types/painterpath.h"
+#include "global/containers.h"
 #include "global/types/flags.h"
 #include "global/types/id.h"
-#include "global/types/string.h"
 #include "global/types/translatablestring.h"
 
 // IWYU pragma: begin_exports
@@ -373,9 +374,7 @@ using ElementTypeSet = loia::HashSet<ElementType>;
 // ========================================
 // ========================================
 // --- Common ---
-using String = muse::String;
 using TranslatableString = muse::TranslatableString;
-using Char = muse::Char;
 using real_t = muse::real_t;
 using ID = muse::ID;
 
@@ -1081,7 +1080,7 @@ enum class LHTappingShowItems : unsigned char {
 
 struct InstrumentTrackId {
     muse::ID part_id = 0;
-    String instrument_id;
+    loia::String instrument_id;
 
     bool operator==(const InstrumentTrackId &other) const noexcept {
         return part_id == other.part_id && instrument_id == other.instrument_id;
@@ -1359,7 +1358,7 @@ template <>
 struct std::hash<mu::engraving::InstrumentTrackId> {
     std::size_t operator()(const mu::engraving::InstrumentTrackId &s) const noexcept {
         std::size_t h1 = std::hash<int>{}(static_cast<int>(s.part_id.to_uint64()));
-        std::size_t h2 = std::hash<muse::String>{}(s.instrument_id);
+        std::size_t h2 = static_cast<std::size_t>(s.instrument_id.hash());
         return h1 ^ (h2 << 1);
     }
 };
@@ -1370,7 +1369,7 @@ struct Hash<mu::engraving::InstrumentTrackId> {
     using is_avalanching = void;
 
     [[nodiscard]] u64 operator()(const mu::engraving::InstrumentTrackId &s) const noexcept {
-        return hash_combine(hash_u64(s.part_id.to_uint64()), Hash<muse::String>{}(s.instrument_id));
+        return hash_combine(hash_u64(s.part_id.to_uint64()), Hash<loia::String>{}(s.instrument_id));
     }
 };
 } // namespace loia

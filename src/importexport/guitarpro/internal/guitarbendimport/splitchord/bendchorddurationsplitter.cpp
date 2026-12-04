@@ -144,7 +144,7 @@ static loia::Vec<Fraction> brute_force_split_in_three(const Fraction &target, co
 
 static loia::Vec<Fraction> generate_durations(int input_max_denominator) {
     loia::Vec<Fraction> durations;
-    for (int denom = 1; denom <= std::min(input_max_denominator, ::mu::iex::guitarpro::max_denominator_constant); denom *= 2) {
+    for (int denom = 1; denom <= loia::min(input_max_denominator, ::mu::iex::guitarpro::max_denominator_constant); denom *= 2) {
         durations.emplace_back(1, denom);
         durations.emplace_back(::mu::iex::guitarpro::one_dot_duration_multiplier * denom);
         durations.emplace_back(::mu::iex::guitarpro::two_dots_duration_multiplier * denom);
@@ -170,8 +170,8 @@ static Fraction find_closest_displayable_duration(const Fraction &total_duration
 
         if (difference < min_difference) {
             Fraction result_candidate_fraction(candidate_numerator, requested_denominator);
-            result_candidate_fraction = std::max(result_candidate_fraction, smallest_fraction);
-            result_candidate_fraction = std::min(result_candidate_fraction, total_duration - smallest_fraction);
+            result_candidate_fraction = loia::max(result_candidate_fraction, smallest_fraction);
+            result_candidate_fraction = loia::min(result_candidate_fraction, total_duration - smallest_fraction);
 
             if (can_be_represented_as_dotted_note(result_candidate_fraction, requested_denominator)) {
                 if (skip_first_best && !first_best_skipped) {
@@ -189,7 +189,7 @@ static Fraction find_closest_displayable_duration(const Fraction &total_duration
 
 static bool can_be_represented_as_dotted_note(const Fraction &duration, int input_max_denominator) {
     int denom = 1;
-    while (denom <= std::min(input_max_denominator, ::mu::iex::guitarpro::max_denominator_constant)) {
+    while (denom <= loia::min(input_max_denominator, ::mu::iex::guitarpro::max_denominator_constant)) {
         Fraction base(1, denom);
         if (duration == base || duration == base * ::mu::iex::guitarpro::one_dot_duration_multiplier ||
             duration == base * ::mu::iex::guitarpro::two_dots_duration_multiplier) {

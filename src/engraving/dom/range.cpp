@@ -31,6 +31,7 @@
 #include "engraving/infrastructure/eidregister.h"
 #include "excerpt.h"
 #include "factory.h"
+#include "global/types/text_ops.h"
 #include "linkedobjects.h"
 #include "log.h"
 #include "marker.h"
@@ -529,9 +530,8 @@ Tuplet *TrackList::write_tuplet(Tuplet *parent, Tuplet *tuplet, Measure *&measur
                         }
                     }
                 } else {
-                    ASSERT_X(String("premature end of measure list in track %1, rest %2/%3")
-                                 .arg(track_)
-                                 .arg(duration.numerator(), duration.denominator()));
+                    ASSERT_X(muse::text_ops::arg("premature end of measure list in track %1, rest %2/%3", track_, duration.numerator(),
+                                                 duration.denominator()));
                 }
             }
             if (e->is_chord_rest()) {

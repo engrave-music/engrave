@@ -48,7 +48,7 @@ StaffState::~StaffState() { delete instrument_; }
 //   setStaffStateType
 //---------------------------------------------------------
 
-void StaffState::set_staff_state_type(const String &s) {
+void StaffState::set_staff_state_type(const loia::String &s) {
     if (s == "instrument") {
         set_staff_state_type(StaffStateType::INSTRUMENT);
     } else if (s == "type") {
@@ -64,7 +64,7 @@ void StaffState::set_staff_state_type(const String &s) {
 //   staffStateTypeName
 //---------------------------------------------------------
 
-String StaffState::staff_state_type_name() const {
+loia::String StaffState::staff_state_type_name() const {
     switch (staff_state_type()) {
         case StaffStateType::INSTRUMENT: return "instrument";
         case StaffStateType::TYPE: return "type";

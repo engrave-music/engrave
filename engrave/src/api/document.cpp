@@ -28,6 +28,7 @@
 #include "global/io/byteview.h"
 #include "global/io/writebudget.h"
 #include "global/serialization/zipreader.h"
+#include "global/types/text_ops.h"
 
 namespace engrave {
 
@@ -176,7 +177,7 @@ Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(loia::Optional
         const auto scores = master.score_list();
         if (!reserve(scores.size(), sizeof(Snapshot::Versions))) return stopped();
         for (const auto *score : scores) {
-            if (!budget.poll() || !reserve(score->mscore_version().to_loia_string().size()) || !reserve(1)) return stopped();
+            if (!budget.poll() || !reserve(score->mscore_version().size()) || !reserve(1)) return stopped();
         }
         budget.output = remaining;
         budget.archive_entry = loia::min<loia::usize>(remaining, max_uncompressed_file_bytes);
@@ -205,7 +206,7 @@ Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(loia::Optional
         snapshot.meta.versions.reserve(scores.size());
         for (const auto *score : scores) {
             if (!budget.poll()) return stopped();
-            snapshot.meta.versions.push_back({score->mscore_version().to_loia_string(), score->mscore_revision(), score->msc_version()});
+            snapshot.meta.versions.push_back({score->mscore_version(), score->mscore_revision(), score->msc_version()});
         }
         snapshot.byte_count = byte_limit - remaining + snapshot.bytes.size();
         if (!budget.poll()) return stopped();
@@ -248,7 +249,7 @@ Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapsh
         const auto scores = master.score_list();
         if (!reserve(scores.size(), sizeof(SnapshotMeta::Versions))) return stopped();
         for (const auto *score : scores) {
-            if (!budget.poll() || !reserve(score->mscore_version().to_loia_string().size()) || !reserve(1)) return stopped();
+            if (!budget.poll() || !reserve(score->mscore_version().size()) || !reserve(1)) return stopped();
         }
         budget.output = remaining;
         budget.archive_entry = loia::min<loia::usize>(remaining, max_uncompressed_file_bytes);
@@ -266,7 +267,7 @@ Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapsh
         snapshot.meta.versions.reserve(scores.size());
         for (const auto *score : scores) {
             if (!budget.poll()) return stopped();
-            snapshot.meta.versions.push_back({score->mscore_version().to_loia_string(), score->mscore_revision(), score->msc_version()});
+            snapshot.meta.versions.push_back({score->mscore_version(), score->mscore_revision(), score->msc_version()});
         }
         if (!budget.poll()) return stopped();
         return snapshot;
@@ -320,7 +321,7 @@ Result<void> Document::Impl::apply_restored_project(music::ScoreProject restored
         return loia::Unexpected(Error{ErrorCode::IO, "the restored snapshot has a different number of linked scores"});
     auto versions = meta.versions.begin();
     for (auto *score : scores) {
-        score->set_mscore_version(muse::String::from_utf8(versions->version));
+        score->set_mscore_version(muse::text_ops::from_utf8(versions->version));
         score->set_mscore_revision(versions->revision);
         score->set_msc_version(versions->msc_version);
         mu::engraving::invalidate_normalization(*score);

@@ -28,7 +28,7 @@
 #include "../types/typesconv.h"
 #include "engraving/style/styletypes.h"
 #include "expression.h"
-#include "global/types/textscan.h"
+#include "global/types/text_ops.h"
 #include "hairpin.h"
 #include "log.h"
 #include "measure.h"
@@ -168,18 +168,18 @@ bool Dynamic::is_velocity_change_available() const {
     }
 }
 
-void Dynamic::set_dynamic_type(const String &tag) {
+void Dynamic::set_dynamic_type(const loia::String &tag) {
     const auto dynamic_info = parse_dynamic_text(tag);
 
     if (dynamic_info.first == DynamicType::OTHER) {
-        LOGD("setDynamicType: other <%s>", muPrintable(tag));
+        LOGD("setDynamicType: other <%s>", tag.c_str());
     }
 
     set_dynamic_type(dynamic_info.first);
     set_xml_text(dynamic_info.second);
 }
 
-loia::Pair<DynamicType, String> Dynamic::parse_dynamic_text(const String &tag) const {
+loia::Pair<DynamicType, loia::String> Dynamic::parse_dynamic_text(const loia::String &tag) const {
     const loia::StrView text = tag.view();
     constexpr loia::StrView symbols = "fmnprsz";
     constexpr loia::StrView open = "<sym>";
@@ -204,9 +204,10 @@ loia::Pair<DynamicType, String> Dynamic::parse_dynamic_text(const String &tag) c
             if (!close_pos) break;
             end = *close_pos + close.size();
         }
-        if (end == start && symbols.contains(text[start]) && (start == 0 || !muse::textscan::is_word(text[start - 1]))) {
+        if (end == start && symbols.contains(text[start]) &&
+            (start == 0 || !muse::text_ops::is_word_char(static_cast<unsigned char>(text[start - 1])))) {
             end = text.find_first_not_of(symbols, start).value_or(text.size());
-            if (end < text.size() && (text[end] == '>' || muse::textscan::is_word(text[end]))) {
+            if (end < text.size() && (text[end] == '>' || muse::text_ops::is_word_char(static_cast<unsigned char>(text[end])))) {
                 start = end;
                 continue;
             }
@@ -225,7 +226,7 @@ loia::Pair<DynamicType, String> Dynamic::parse_dynamic_text(const String &tag) c
                 replaced.append(text.substr(0, start));
                 replaced.append(replacement);
                 replaced.append(text.substr(end));
-                return {DynamicType(i), String(loia::move(replaced))};
+                return {DynamicType(i), loia::move(replaced)};
             }
         }
         start = end;
@@ -233,7 +234,7 @@ loia::Pair<DynamicType, String> Dynamic::parse_dynamic_text(const String &tag) c
     return {DynamicType::OTHER, tag};
 }
 
-String Dynamic::dynamic_text(DynamicType t) { return String::from_utf8(::mu::engraving::Dynamic::dyn_list[int(t)].text); }
+loia::String Dynamic::dynamic_text(DynamicType t) { return muse::text_ops::from_utf8(::mu::engraving::Dynamic::dyn_list[int(t)].text); }
 
 Expression *Dynamic::snapped_expression() const {
     EngravingItem *item = ldata()->item_snapped_after();
@@ -308,7 +309,7 @@ bool Dynamic::set_property(Pid property_id, const PropertyValue &v) {
                 set_dynamic_type(v.value<DynamicType>());
                 break;
             }
-            set_dynamic_type(v.value<String>());
+            set_dynamic_type(v.value<loia::String>());
             break;
         case Pid::VELOCITY: velocity_ = v.to_int(); break;
         case Pid::VELO_CHANGE:

@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include "global/types/text_ops.h"
 #include "rest.h"
 #include "utils.h"
 
@@ -65,7 +66,7 @@ public:
 
         ld_field<double> rest_width = {"[MMRest] restWidth", 0.0}; // width of multimeasure rest
 
-        void set_number_sym(int n) { number_sym = time_sig_sym_ids_from_string(String::number(n)); }
+        void set_number_sym(int n) { number_sym = time_sig_sym_ids_from_string(muse::text_ops::number(n)); }
     };
     DECLARE_LAYOUTDATA_METHODS(MMRest)
 

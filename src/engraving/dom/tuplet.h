@@ -25,6 +25,7 @@
 #include <loia/btree.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -196,7 +197,7 @@ private:
     PointF user_p1_, user_p2_; // user offset
 
     struct NumberStyle {
-        String font_face;
+        loia::String font_face;
         double font_size = 0.0;
         int font_style = 0;
         Align align;

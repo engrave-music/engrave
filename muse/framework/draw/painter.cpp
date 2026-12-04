@@ -57,6 +57,7 @@
 #include "engrave/src/render/cairo_font_cache.h"
 #include "engrave/src/runtime/fonts_database.h"
 #include "global/flatmap.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 
 namespace muse::draw {
@@ -73,7 +74,7 @@ bool finite_transform(const Transform &t) {
            is_finite(t.m23()) && is_finite(t.m31()) && is_finite(t.m32()) && is_finite(t.m33());
 }
 
-bool is_space_char(char32_t c) { return muse::Char::is_space(c); }
+bool is_space_char(char32_t c) { return muse::text_ops::is_unicode_space(c); }
 
 void unique_coordinates(loia::Vec<double> &values) {
     loia::sort(values.begin(), values.end());
@@ -609,8 +610,8 @@ struct Painter::Impl {
 
     void draw_path(const PainterPath &path);
     void draw_polygon(const PointF *points, size_t point_count, PolygonMode mode);
-    void draw_text(const PointF &point, const String &text);
-    void draw_text(const RectF &rect, Alignment alignment, TextFlags text_flags, const String &text);
+    void draw_text(const PointF &point, loia::StrView text);
+    void draw_text(const RectF &rect, Alignment alignment, TextFlags text_flags, loia::StrView text);
     void draw_symbol(const PointF &point, char32_t ucs4_code);
     void draw_pixmap(const PointF &point, const Pixmap &pm);
 
@@ -649,8 +650,8 @@ private:
     void draw_text_decorations(const FtFaceEntry &entry, const Font &font, double pixel_size, double x, double baseline, double width);
     void draw_shaped_line(const CachedFont &cached, const Font &font, const ShapedLine &line, double x, double baseline, bool justify,
                           double target_width);
-    void draw_text_at_point(const Font &font, const PointF &point, const String &text);
-    void draw_text_in_rect(const Font &font, const RectF &rect, Alignment alignment, TextFlags text_flags, const String &text);
+    void draw_text_at_point(const Font &font, const PointF &point, loia::StrView text);
+    void draw_text_in_rect(const Font &font, const RectF &rect, Alignment alignment, TextFlags text_flags, loia::StrView text);
 
     cairo_surface_t *pixmap_surface(const Pixmap &pm);
 };
@@ -1678,13 +1679,13 @@ void Painter::Impl::draw_shaped_line(const CachedFont &cached, const Font &font,
     draw_text_decorations(*cached.entry, font, pixel_size, x, baseline, drawn_width);
 }
 
-void Painter::Impl::draw_text_at_point(const Font &font, const PointF &point, const String &text) {
+void Painter::Impl::draw_text_at_point(const Font &font, const PointF &point, loia::StrView text) {
     const auto cached = face_for(font);
     const auto &entry = cached->entry;
     const double pixel_size = font_size_pixels(font);
     const double line_height = line_height_for(*entry, pixel_size);
 
-    const loia::String prepared = normalize_text(text.view(), true);
+    const loia::String prepared = normalize_text(text, true);
     const loia::Vec<loia::String> paragraphs = split_paragraphs(prepared);
 
     double baseline = point.y();
@@ -1695,11 +1696,11 @@ void Painter::Impl::draw_text_at_point(const Font &font, const PointF &point, co
     }
 }
 
-void Painter::Impl::draw_text_in_rect(const Font &font, const RectF &rect, Alignment alignment, TextFlags text_flags, const String &text) {
+void Painter::Impl::draw_text_in_rect(const Font &font, const RectF &rect, Alignment alignment, TextFlags text_flags, loia::StrView text) {
     const auto cached = face_for(font);
     const auto &entry = cached->entry;
     const double pixel_size = font_size_pixels(font);
-    const loia::String prepared = normalize_text(text.view(), true);
+    const loia::String prepared = normalize_text(text, true);
     loia::Vec<ShapedLine> lines = layout_lines(*entry, font, prepared, rect, text_flags);
     if (lines.empty()) {
         return;
@@ -1745,7 +1746,7 @@ void Painter::Impl::draw_text_in_rect(const Font &font, const RectF &rect, Align
     }
 }
 
-void Painter::Impl::draw_text(const PointF &point, const String &text) {
+void Painter::Impl::draw_text(const PointF &point, loia::StrView text) {
     if (!active) {
         return;
     }
@@ -1761,7 +1762,7 @@ void Painter::Impl::draw_text(const PointF &point, const String &text) {
     ensure_ok("drawText");
 }
 
-void Painter::Impl::draw_text(const RectF &rect, Alignment alignment, TextFlags text_flags, const String &text) {
+void Painter::Impl::draw_text(const RectF &rect, Alignment alignment, TextFlags text_flags, loia::StrView text) {
     if (!active) {
         return;
     }
@@ -1786,7 +1787,7 @@ void Painter::Impl::draw_symbol(const PointF &point, char32_t ucs4_code) {
     if (!active) {
         return;
     }
-    draw_text(point, String::from_ucs4(ucs4_code));
+    draw_text(point, text_ops::from_ucs4(ucs4_code));
 }
 
 cairo_surface_t *Painter::Impl::pixmap_surface(const Pixmap &pm) {
@@ -2042,12 +2043,12 @@ void Painter::apply_font_size_scaling() {
     set_font(f);
 }
 
-void Painter::draw_text(const PointF &point, const String &text) {
+void Painter::draw_text(const PointF &point, loia::StrView text) {
     apply_font_size_scaling();
     impl_->draw_text(point, text);
 }
 
-void Painter::draw_text(const RectF &rect, Alignment alignment, TextFlags text_flags, const String &text) {
+void Painter::draw_text(const RectF &rect, Alignment alignment, TextFlags text_flags, loia::StrView text) {
     apply_font_size_scaling();
     impl_->draw_text(rect, alignment, text_flags, text);
 }

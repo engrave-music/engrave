@@ -33,6 +33,7 @@
 #include "dom/segment.h"
 #include "dom/staff.h"
 #include "global/appinfo.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "staffwrite.h"
 #include "twrite.h"
@@ -61,7 +62,7 @@ bool Writer::write_score(Score *score, io::IODevice *device, rw::WriteInOutData 
     xml.start_element("museScore", {{"version", ctx.is_470() ? "4.70" : Constants::msc_version_str}});
 
     if (!MScore::test_mode) {
-        xml.tag("programVersion", String::from_ascii(muse::appinfo::version_string()));
+        xml.tag("programVersion", muse::text_ops::from_ascii(muse::appinfo::version_string()));
         xml.tag("programRevision", muse::appinfo::revision());
     }
 
@@ -87,7 +88,7 @@ bool Writer::write_score_470(Score *score, io::IODevice *device, const Write470P
     ctx.msc_version = 470;
     ctx.plan_470 = &plan;
 
-    loia::BTreeMap<muse::String, muse::String> merged_metadata;
+    loia::BTreeMap<loia::String, loia::String> merged_metadata;
     if (!score->is_master()) {
         ctx.set_standalone(true);
         if (!ctx.metadata_override) {
@@ -109,7 +110,7 @@ bool Writer::write_score_470(Score *score, io::IODevice *device, const Write470P
     xml.start_element("museScore", {{"version", "4.70"}});
 
     if (!MScore::test_mode) {
-        xml.tag("programVersion", String::from_ascii(muse::appinfo::version_string()));
+        xml.tag("programVersion", muse::text_ops::from_ascii(muse::appinfo::version_string()));
         xml.tag("programRevision", muse::appinfo::revision());
     }
 
@@ -214,7 +215,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
     for (const auto &t : ctx.metadata_override ? *ctx.metadata_override : score->meta_tags_) {
         // do not output "platform" and "creationDate" in test and save template mode
         if ((!MScore::test_mode && !MScore::save_template_mode) || (t.first != "platform" && t.first != "creationDate")) {
-            xml.tag("metaTag", {{"name", t.first.to_xml_escaped()}}, t.second);
+            xml.tag("metaTag", {{"name", muse::text_ops::xml_escape(t.first)}}, t.second);
         }
     }
 

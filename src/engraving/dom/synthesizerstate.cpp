@@ -40,7 +40,7 @@ void SynthesizerState::write(XmlWriter &xml, bool force /* = false */) const {
 
     xml.start_element("Synthesizer");
     for (const SynthesizerGroup &g : *this) {
-        if (!g.name().is_empty()) {
+        if (!g.name().empty()) {
             xml.start_element(g.name().view());
             for (const IdValue &v : g) {
                 xml.tag("val", {{"id", v.id}}, v.data);
@@ -59,7 +59,7 @@ void SynthesizerState::read(XmlReader &e) {
     loia::Vec<SynthesizerGroup> temp_groups;
     while (e.read_next_start_element()) {
         SynthesizerGroup group;
-        group.set_name(String::from_ascii(e.name()));
+        group.set_name(muse::text_ops::from_ascii(e.name()));
 
         while (e.read_next_start_element()) {
             if (e.name() == "val") {
@@ -84,7 +84,7 @@ void SynthesizerState::read(XmlReader &e) {
 ///  Get SynthesizerGroup by name
 //---------------------------------------------------------
 
-SynthesizerGroup SynthesizerState::group(const String &name) const {
+SynthesizerGroup SynthesizerState::group(const loia::String &name) const {
     for (const SynthesizerGroup &g : *this) {
         if (g.name() == name) {
             return g;
@@ -122,14 +122,14 @@ int SynthesizerState::cc_to_use() const {
 
     for (const IdValue &id_val : g) {
         if (id_val.id == 4) {
-            method = id_val.data.to_int();
+            method = muse::text_ops::to_int(id_val.data);
         } else if (id_val.id == 5) {
-            switch (id_val.data.to_int()) {
+            switch (muse::text_ops::to_int(id_val.data)) {
                 case 0: cc = 1; break;
                 case 1: cc = 2; break;
                 case 2: cc = 4; break;
                 case 3: cc = 11; break;
-                default: LOGW("Unrecognised CCToUse index from synthesizer: %d", id_val.data.to_int());
+                default: LOGW("Unrecognised CCToUse index from synthesizer: %d", muse::text_ops::to_int(id_val.data));
             }
         }
     }
@@ -152,7 +152,7 @@ int SynthesizerState::method() const {
 
     for (const IdValue &id_val : g) {
         if (id_val.id == 4) {
-            method = id_val.data.to_int();
+            method = muse::text_ops::to_int(id_val.data);
             break;
         }
     }

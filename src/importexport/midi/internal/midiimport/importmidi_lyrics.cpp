@@ -37,7 +37,7 @@
 #include "engraving/dom/measurebase.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/text.h"
-#include "global/types/string.h"
+#include "global/types/text_ops.h"
 #include "importmidi_chord.h"
 #include "importmidi_fraction.h"
 #include "importmidi_inner.h"
@@ -146,11 +146,9 @@ BestTrack find_best_track(const loia::Vec<MTrack> &tracks, const loia::BTreeMult
     return best_track;
 }
 
-bool is_title_prefix(const muse::String &text) {
-    return text.left(::mu::iex::midi::MidiLyrics::text_prefix.size()) == muse::String::from_utf8(::mu::iex::midi::MidiLyrics::text_prefix);
-}
+bool is_title_prefix(loia::StrView text) { return text.starts_with(::mu::iex::midi::MidiLyrics::text_prefix); }
 
-void add_title_to_score(Score *score, const muse::String &string, int text_counter) {
+void add_title_to_score(Score *score, const loia::String &string, int text_counter) {
     TextStyleType ssid = TextStyleType::DEFAULT;
     if (text_counter == 1) {
         ssid = TextStyleType::TITLE;
@@ -160,7 +158,7 @@ void add_title_to_score(Score *score, const muse::String &string, int text_count
 
     MeasureBase *measure = score->first();
     Text *text = mu::engraving::Factory::create_text(measure, ssid);
-    text->set_plain_text(string.right(string.size() - ::mu::iex::midi::MidiLyrics::text_prefix.size()));
+    text->set_plain_text(loia::String(muse::text_ops::mid(string, ::mu::iex::midi::MidiLyrics::text_prefix.size())));
 
     if (!measure->is_v_box()) {
         measure = mu::engraving::Factory::create_v_box(score);
@@ -172,13 +170,6 @@ void add_title_to_score(Score *score, const muse::String &string, int text_count
 }
 
 // remove slashes in kar format
-
-muse::String remove_slashes(const muse::String &text) {
-    muse::String new_text = text;
-    new_text = new_text.replace("/", "");
-    new_text = new_text.replace("\\", "");
-    return new_text;
-}
 
 loia::String remove_slashes(loia::StrView text) {
     loia::String str;
@@ -195,7 +186,7 @@ void add_title_if_any(const loia::BTreeMultiMap<ReducedFraction, loia::String> &
     int text_counter = 0;
     for (const auto &lyric : lyric_track) {
         if (lyric.first == ReducedFraction(0, 1)) {
-            muse::String text = MidiCharset::convert_to_charset(lyric.second);
+            loia::String text = MidiCharset::convert_to_charset(lyric.second);
             if (is_title_prefix(text)) {
                 ++text_counter;
                 add_title_to_score(score, text, text_counter);
@@ -219,9 +210,9 @@ void add_lyrics_to_score(const loia::BTreeMultiMap<ReducedFraction, loia::String
 
         assert(it != lyric_track.end());
 
-        muse::String text = MidiCharset::convert_to_charset(it->second);
+        loia::String text = MidiCharset::convert_to_charset(it->second);
         if (original_time != ReducedFraction(0, 1) || !is_title_prefix(text)) { // not title
-            score->add_lyrics(quantized_time.fraction(), staff_add_to->idx(), remove_slashes(text).to_xml_escaped());
+            score->add_lyrics(quantized_time.fraction(), staff_add_to->idx(), muse::text_ops::xml_escape(remove_slashes(text)));
         }
     }
 }

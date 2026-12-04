@@ -56,7 +56,7 @@ namespace mu::iex::musicxml {
 //   importMusicXmlfromBuffer
 //---------------------------------------------------------
 
-Err import_music_xmlfrom_buffer(Score *score, const String & /*name*/, loia::Span<const loia::u8> data,
+Err import_music_xmlfrom_buffer(Score *score, const loia::String & /*name*/, loia::Span<const loia::u8> data,
                                 const MusicXmlConfiguration &configuration) {
     MusicXmlLogger logger;
     logger.set_logging_level(MusicXmlLogger::Level::MXML_ERROR); // errors only
@@ -66,7 +66,7 @@ Err import_music_xmlfrom_buffer(Score *score, const String & /*name*/, loia::Spa
     // pass 1
     MusicXmlParserPass1 pass1(score, configuration, &logger);
     Err res = pass1.parse(data);
-    const String pass1_errors = pass1.errors();
+    const loia::String pass1_errors = pass1.errors();
 
     // pass 2
     MusicXmlParserPass2 pass2(score, pass1, &logger);
@@ -81,8 +81,8 @@ Err import_music_xmlfrom_buffer(Score *score, const String & /*name*/, loia::Spa
     }
 
     // report result
-    const String pass2_errors = pass2.errors();
-    if (!(pass1_errors.is_empty() && pass2_errors.is_empty())) {}
+    const loia::String pass2_errors = pass2.errors();
+    if (!(pass1_errors.empty() && pass2_errors.empty())) {}
 
     return res;
 }
@@ -114,14 +114,14 @@ static_assert(int(DurationType::V_BREVE) == int(DurationType::V_LONG) + 1 && int
 Extract rootfile from compressed MusicXML file \a qf, return true if OK and false on error.
 */
 
-static bool extract_rootfile(const String &name, loia::Vec<loia::u8> &data) {
-    ZipReader zip(name.to_loia_string());
+static bool extract_rootfile(const loia::String &name, loia::Vec<loia::u8> &data) {
+    ZipReader zip(name);
 
     loia::Vec<loia::u8> ba = zip.file_data("META-INF/container.xml");
 
     XmlStreamReader e(ba);
 
-    String rootfile;
+    loia::String rootfile;
     while (e.read_next_start_element()) {
         if (e.name() != "container") {
             break;
@@ -151,7 +151,7 @@ static bool extract_rootfile(const String &name, loia::Vec<loia::u8> &data) {
  Validate and import MusicXML data from file \a name contained in \a data into score \a score.
  */
 
-static Err do_validate_and_import(Score *score, const String &name, loia::Span<const loia::u8> data, bool force_mode,
+static Err do_validate_and_import(Score *score, const loia::String &name, loia::Span<const loia::u8> data, bool force_mode,
                                   const MusicXmlConfiguration &configuration) {
     Err res;
 
@@ -174,17 +174,14 @@ static Err do_validate_and_import(Score *score, const String &name, loia::Span<c
 //    return Err::File* errors
 //---------------------------------------------------------
 
-Err import_music_xml(MasterScore *score, const String &name, bool force_mode, const MusicXmlConfiguration &configuration) {
+Err import_music_xml(MasterScore *score, const loia::String &name, bool force_mode, const MusicXmlConfiguration &configuration) {
     ScoreLoad sl; // suppress warnings for undo push/pop
 
-    //LOGD("importMusicXml(%p, %s)", score, muPrintable(name));
-
-    const loia::String path = name.to_loia_string();
-    if (!io::file_system()->exists(path)) {
+    if (!io::file_system()->exists(name)) {
         return Err::FILE_NOT_FOUND;
     }
 
-    const auto data = io::file_system()->read_file(path);
+    const auto data = io::file_system()->read_file(name);
     if (!data) {
         LOGE() << "could not open MusicXML file: " << name;
         return Err::FILE_OPEN_ERROR;
@@ -203,10 +200,8 @@ Err import_music_xml(MasterScore *score, const String &name, bool force_mode, co
  Import compressed MusicXML file \a name into the Score.
  */
 
-Err import_compressed_music_xml(MasterScore *score, const String &name, bool force_mode, const MusicXmlConfiguration &configuration) {
-    //LOGD("importCompressedMusicXml(%p, %s)", score, muPrintable(name));
-
-    if (!io::file_system()->exists(name.to_loia_string())) {
+Err import_compressed_music_xml(MasterScore *score, const loia::String &name, bool force_mode, const MusicXmlConfiguration &configuration) {
+    if (!io::file_system()->exists(name)) {
         return Err::FILE_NOT_FOUND;
     }
 

@@ -40,6 +40,7 @@
 #include "dom/staff.h"
 #include "editing/editmeasures.h"
 #include "engraving/dom/dummyparent.h"
+#include "global/types/text_ops.h"
 #include "layoutdatastore.h"
 #include "log.h"
 #include "measurelayout.h"
@@ -680,14 +681,14 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
         return;
     }
 
-    String s;
+    loia::String s;
     if (m->mm_rest_count() > 1) {
         // middle char is an en dash (not em)
-        s = String("%1–%2").arg(m->measure_number() + 1).arg(m->measure_number() + m->mm_rest_count());
+        s = muse::text_ops::arg("%1–%2", m->measure_number() + 1, m->measure_number() + m->mm_rest_count());
     } else {
         // If the minimum range to create a mmrest is set to 1,
         // then simply show the measure number as there is no range
-        s = String::number(m->measure_number() + 1);
+        s = muse::text_ops::number(m->measure_number() + 1);
     }
 
     for (unsigned staff_idx = 0; staff_idx < m->mstaves().size(); ++staff_idx) {

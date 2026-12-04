@@ -27,7 +27,6 @@
 
 #include "../dom/property.h"
 #include "../types/propertyvalue.h"
-#include "global/types/string.h"
 #include "sid.h"
 
 namespace mu::engraving {

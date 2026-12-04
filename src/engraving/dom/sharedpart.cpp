@@ -24,6 +24,7 @@
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
 
+#include "global/types/text_ops.h"
 #include "rendering/score/layoutdatastore.h"
 #include "rendering/score/scorerenderer.h"
 #include "score.h"
@@ -180,11 +181,11 @@ bool SharedPart::is_same_instruments_at_tick(const Fraction &tick) {
 
 void SharedPart::compute_is_same_instruments() { is_same_instruments_ = is_same_instruments_at_tick(Fraction(0, 1)); }
 
-mu::engraving::String mu::engraving::SharedPart::part_name() const {
+loia::String mu::engraving::SharedPart::part_name() const {
     const Instrument *i = instrument();
-    String full_name = plain_part_name(i);
+    loia::String full_name = plain_part_name(i);
 
-    const String &transp = i->transposition();
+    const loia::String &transp = i->transposition();
     if (!transp.empty()) {
         //: For instrument transposition, e.g. Horn in F
         full_name += " " + muse::mtrc("engraving", "in") + " " + transp;
@@ -203,7 +204,7 @@ mu::engraving::String mu::engraving::SharedPart::part_name() const {
         return full_name;
     }
 
-    full_name += " " + String::number(first_number) + "-" + String::number(last_number);
+    full_name += " " + muse::text_ops::number(first_number) + "-" + muse::text_ops::number(last_number);
 
     return full_name;
 }

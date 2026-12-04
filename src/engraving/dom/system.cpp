@@ -772,7 +772,7 @@ staff_idx_t System::first_visible_sys_staff_of_part(const Part *part) const {
     return muse::nidx; // No visible staves on this part.
 }
 
-staff_idx_t System::first_visible_sys_staff_with_instrument(const String &instrument_id, staff_idx_t start_from) {
+staff_idx_t System::first_visible_sys_staff_with_instrument(const loia::String &instrument_id, staff_idx_t start_from) {
     Fraction tick = first()->tick();
     for (staff_idx_t idx = start_from; idx < staves_.size(); ++idx) {
         Part *part = score()->staff(idx)->part();

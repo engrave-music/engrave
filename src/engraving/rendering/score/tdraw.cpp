@@ -124,6 +124,7 @@
 #include "draw/painter.h"
 #include "editing/navigation.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
+#include "global/types/text_ops.h"
 #include "infrastructure/rtti.h"
 #include "log.h"
 #include "stemlayout.h"
@@ -1005,7 +1006,7 @@ void TDraw::draw(const FiguredBassItem *item, Painter *painter) {
         int x = line_end_x > 0.0 ? line_end_x : ldata->text_width;
         painter->draw_text(RectF(x, 0, ldata->bbox().width(), ldata->bbox().height()), muse::draw::ALIGN_LEFT | muse::draw::ALIGN_TOP,
                            muse::draw::TEXT_DONT_CLIP,
-                           Char(FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth5())].unicode()));
+                           muse::text_ops::from_ucs4(FiguredBass::fb_fonts()[font].display_parenthesis[int(item->parenth5())]));
     }
 }
 
@@ -1156,7 +1157,7 @@ void TDraw::draw(const FretDiagram *item, Painter *painter) {
         Font scaled_font(item->fret_num_font());
         scaled_font.set_point_size_f(scaled_font.point_size_f() * (item->spatium() / item->default_spatium()));
         painter->set_font(scaled_font);
-        String text = ldata->fret_text;
+        loia::String text = ldata->fret_text;
 
         if (item->orientation() == Orientation::VERTICAL) {
             if (item->num_pos() == 0) {
@@ -1677,7 +1678,7 @@ void TDraw::draw(const KeySig *item, Painter *painter) {
     painter->set_pen(item->cur_color());
 
     if (item->staff() && item->staff()->is_jianpu_staff(item->tick())) {
-        if (ldata->jianpu_label.is_empty()) {
+        if (ldata->jianpu_label.empty()) {
             return;
         }
         Font f(item->staff()->staff_type_for_element(item)->jianpu_font());
@@ -1878,7 +1879,7 @@ void TDraw::draw(const Note *item, Painter *painter) {
         // Same fonts and positions as TLayout::layout_note measured.
         Font f(staff_type->jianpu_font());
         f.set_point_size_f(f.point_size_f() * item->mag_s());
-        if (!ldata->jianpu_accidental.is_empty()) {
+        if (!ldata->jianpu_accidental.empty()) {
             Font acc_font(f);
             acc_font.set_point_size_f(f.point_size_f() * Note::LayoutData::jianpu_accidental_mag);
             painter->set_font(acc_font);
@@ -1995,7 +1996,7 @@ void TDraw::draw(const Rest *item, Painter *painter) {
         Font f(staff_type->jianpu_font());
         f.set_point_size_f(f.point_size_f() * item->mag_s());
         painter->set_font(f);
-        painter->draw_text(PointF(ldata->jianpu_digit_box.x(), height * .5), String("0"));
+        painter->draw_text(PointF(ldata->jianpu_digit_box.x(), height * .5), loia::String("0"));
         return;
     }
 

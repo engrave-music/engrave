@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_TEMPOTEXT_H
 #define MU_ENGRAVING_TEMPOTEXT_H
 
+#include <loia/string.h>
+
 #include "durationtype.h"
 #include "textbase.h"
 
@@ -96,7 +98,7 @@ public:
     TDuration duration() const;
 
     static int find_tempo_duration(loia::StrView text, int &len, TDuration &dur);
-    static String duration2tempo_text_string(const TDuration dur);
+    static loia::String duration2tempo_text_string(const TDuration dur);
 
     PropertyValue get_property(Pid property_id) const override;
     bool set_property(Pid property_id, const PropertyValue &) override;

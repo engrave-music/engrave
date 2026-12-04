@@ -3,9 +3,8 @@
 
 #include <stddef.h>
 
+#include <loia/string.h>
 #include <loia/vec.h>
-
-#include "types/string.h"
 
 namespace mu::iex::guitarpro {
 struct GPMasterTracks {
@@ -17,7 +16,7 @@ struct GPMasterTracks {
         bool linear{false};
         double value{0};
         int tempo_unit{0};
-        muse::String text;
+        loia::String text;
 
         friend bool operator<(const Automation &l, const Automation &r) noexcept { return l.bar < r.bar; }
     };

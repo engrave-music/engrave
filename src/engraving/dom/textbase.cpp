@@ -55,7 +55,7 @@ namespace mu::engraving {
 static const char *fallback_symbol_font = "Bravura";
 static const char *fallback_symboltext_font = "Bravura Text";
 
-const String TextBase::undefined_font_family = String("Undefined");
+const loia::String TextBase::undefined_font_family = loia::String("Undefined");
 const double TextBase::undefined_font_size = -1.0;
 
 bool CharFormat::operator==(const CharFormat &cf) const {
@@ -64,7 +64,7 @@ bool CharFormat::operator==(const CharFormat &cf) const {
 
 void TextBase::init_base_format() {
     PropertyValue family = property_default(Pid::FONT_FACE);
-    base_format_.set_font_family(family.value<String>());
+    base_format_.set_font_family(family.value<loia::String>());
 
     PropertyValue size = property_default(Pid::FONT_SIZE);
     base_format_.set_font_size(size.to_real());
@@ -77,8 +77,8 @@ void TextBase::init_base_format() {
 }
 
 CharFormat TextBase::fragments_format() const {
-    const String source_text = xml_text();
-    if (!source_text.is_empty() && !source_text.contains("<") && !source_text.contains("&")) {
+    const loia::String source_text = xml_text();
+    if (!source_text.empty() && !source_text.contains("<") && !source_text.contains("&")) {
         return base_format_;
     }
 
@@ -127,7 +127,7 @@ CharFormat TextBase::fragments_format() const {
 
     CharFormat default_format;
     default_format.set_style(FontStyle(property_default(Pid::FONT_STYLE).value<int>()));
-    default_format.set_font_family(property_default(Pid::FONT_FACE).value<String>());
+    default_format.set_font_family(property_default(Pid::FONT_FACE).value<loia::String>());
     default_format.set_font_size(property_default(Pid::FONT_SIZE).to_double());
     default_format.set_valign(VerticalAlignment(property_default(Pid::TEXT_SCRIPT_ALIGN).to_int()));
 
@@ -139,9 +139,9 @@ void TextBase::set_format(FormatId id, const FormatValue &val) {
     trigger_layout();
 }
 
-TextFragment::TextFragment(const String &s) { text = s; }
+TextFragment::TextFragment(const loia::String &s) { text = s; }
 
-TextFragment::TextFragment(const CharFormat &f, const String &s) : format(f), text(s) {}
+TextFragment::TextFragment(const CharFormat &f, const loia::String &s) : format(f), text(s) {}
 
 TextFragment TextFragment::split(int column) {
     TextFragment f;
@@ -150,15 +150,15 @@ TextFragment TextFragment::split(int column) {
         return f;
     }
 
-    const size_t idx = text.offset_for_codepoint(static_cast<size_t>(column));
+    const size_t idx = muse::text_ops::offset_for_codepoint(text, static_cast<size_t>(column));
     if (idx > 0 && idx < text.size()) {
-        f.text = text.mid(idx);
-        text = text.left(idx);
+        f.text = loia::String(muse::text_ops::mid(text, idx));
+        text = loia::String(muse::text_ops::left(text, idx));
     }
     return f;
 }
 
-int TextFragment::columns() const { return static_cast<int>(text.codepoint_count()); }
+int TextFragment::columns() const { return static_cast<int>(muse::text_ops::codepoint_count(text)); }
 
 //   operator ==
 
@@ -169,13 +169,13 @@ Font TextFragment::font(const TextBase *t) const {
 
     double m = calculated_font_size(t);
 
-    String family;
+    loia::String family;
     Font::Type font_type = Font::Type::UNKNOWN;
     if (format.font_family() == "ScoreText") {
         if (t->has_symbol_scale()) {
             const loia::String &font_name =
-                t->score()->engraving_fonts()->font_by_name(t->style().style_st(Sid::MUSICAL_SYMBOL_FONT).to_loia_string())->family();
-            family = String::from_utf8(font_name);
+                t->score()->engraving_fonts()->font_by_name(t->style().style_st(Sid::MUSICAL_SYMBOL_FONT))->family();
+            family = muse::text_ops::from_utf8(font_name);
             font_type = Font::Type::MUSIC_SYMBOL;
 
             m = StyleDef::default_smufl_point_size();
@@ -186,8 +186,8 @@ Font TextFragment::font(const TextBase *t) const {
 
             if (t->style().style_b(Sid::DYNAMICS_OVERRIDE_FONT)) {
                 const loia::String &font_name2 =
-                    t->score()->engraving_fonts()->font_by_name(t->style().style_st(Sid::DYNAMICS_FONT).to_loia_string())->family();
-                family = String::from_utf8(font_name2);
+                    t->score()->engraving_fonts()->font_by_name(t->style().style_st(Sid::DYNAMICS_FONT))->family();
+                family = muse::text_ops::from_utf8(font_name2);
             }
 
             m *= t->mag();
@@ -235,16 +235,16 @@ double TextFragment::calculated_font_size(const TextBase *t) const {
     return size * t->mag();
 }
 
-void TextFragment::resolve_fallback(muse::draw::Font::Type font_type, const muse::draw::FontMetrics &fm, String &family) const {
+void TextFragment::resolve_fallback(muse::draw::Font::Type font_type, const muse::draw::FontMetrics &fm, loia::String &family) const {
     loia::Vec<char32_t> missing_chars;
-    for (const muse::CodePointStep step : text.codepoints()) {
+    for (const auto step : loia::utf8::codepoints(text.view())) {
         if (!fm.in_font(step.cp)) {
             missing_chars.push_back(step.cp);
         }
     }
 
-    static String fallback_symbol_font_family = String::from_utf8(fallback_symbol_font);
-    static String fallback_symbol_text_font_family = String::from_utf8(fallback_symboltext_font);
+    static loia::String fallback_symbol_font_family = muse::text_ops::from_utf8(fallback_symbol_font);
+    static loia::String fallback_symbol_text_font_family = muse::text_ops::from_utf8(fallback_symboltext_font);
     static FontMetrics fallback_symbol_fm(Font(fallback_symbol_font_family, Font::Type::MUSIC_SYMBOL));
     static FontMetrics fallback_symbol_text_fm(Font(fallback_symbol_text_font_family, Font::Type::MUSIC_SYMBOL_TEXT));
 
@@ -271,11 +271,11 @@ double TextBlock::xpos(size_t column, const TextBase *t) const {
         if (column == col) {
             return f.pos.x();
         }
-        const size_t frag_cols = f.text.codepoint_count();
+        const size_t frag_cols = muse::text_ops::codepoint_count(f.text);
         if (column <= col + frag_cols) {
             FontMetrics fm(f.font(t));
-            const size_t idx = f.text.offset_for_codepoint(column - col);
-            return f.pos.x() + fm.width(f.text.left(idx));
+            const size_t idx = muse::text_ops::offset_for_codepoint(f.text, column - col);
+            return f.pos.x() + fm.width(muse::text_ops::left(f.text, idx));
         }
         col += frag_cols;
     }
@@ -288,7 +288,7 @@ const TextFragment *TextBlock::fragment(int column) const {
     }
     int col = 0;
     for (const TextFragment &f : fragments_) {
-        const int frag_cols = static_cast<int>(f.text.codepoint_count());
+        const int frag_cols = static_cast<int>(muse::text_ops::codepoint_count(f.text));
         if (column < col + frag_cols) {
             return &f;
         }
@@ -303,12 +303,12 @@ const TextFragment *TextBlock::fragment(int column) const {
 size_t TextBlock::columns() const {
     size_t col = 0;
     for (const TextFragment &f : fragments_) {
-        col += f.text.codepoint_count();
+        col += muse::text_ops::codepoint_count(f.text);
     }
     return col;
 }
 
-void TextBlock::insert(size_t column, const CharFormat &format, const String &s) {
+void TextBlock::insert(size_t column, const CharFormat &format, const loia::String &s) {
     int rcol, ridx;
     remove_empty_fragment(); // since we are going to write text, we don't need an empty fragment to hold format info. if such exists, delete it
     auto i = fragment(static_cast<int>(column), &rcol, &ridx);
@@ -322,14 +322,14 @@ void TextBlock::insert(size_t column, const CharFormat &format, const String &s)
                 fragments_.insert(std::next(i), std::move(f2));
             }
         } else {
-            i->text.insert(ridx, s);
+            muse::text_ops::insert_at(i->text, static_cast<loia::usize>(ridx), s);
         }
     } else {
         append(format, s);
     }
 }
 
-void TextBlock::append(const CharFormat &format, const String &s) {
+void TextBlock::append(const CharFormat &format, const loia::String &s) {
     if (!fragments_.empty() && fragments_.back().format == format) {
         fragments_.back().text.append(s);
     } else {
@@ -339,13 +339,13 @@ void TextBlock::append(const CharFormat &format, const String &s) {
 
 // Preserve per-line formatting (most importantly font size) on empty lines.
 void TextBlock::insert_empty_fragment_if_needed(const CharFormat &format) {
-    if (fragments_.size() == 0 || fragments_.front().text.is_empty()) {
+    if (fragments_.size() == 0 || fragments_.front().text.empty()) {
         fragments_.insert(fragments_.begin(), TextFragment(format, ""));
     }
 }
 
 void TextBlock::remove_empty_fragment() {
-    if (fragments_.size() > 0 && fragments_.front().text.is_empty()) {
+    if (fragments_.size() > 0 && fragments_.front().text.empty()) {
         fragments_.pop_back();
     }
 }
@@ -362,7 +362,7 @@ TextFragments::iterator TextBlock::fragment(int column, int *rcol, int *ridx) {
     for (auto it = fragments_.begin(); it != fragments_.end(); ++it) {
         *rcol = 0;
         *ridx = 0;
-        for (const muse::CodePointStep step : it->text.codepoints()) {
+        for (const auto step : loia::utf8::codepoints(it->text.view())) {
             if (col == column) {
                 *ridx = static_cast<int>(step.pos);
                 return it;
@@ -444,7 +444,7 @@ void CharFormat::set_format_value(FormatId id, const FormatValue &val) {
         case FormatId::STRIKE: set_strike(loia::get<bool>(val)); break;
         case FormatId::VALIGN: valign_ = static_cast<VerticalAlignment>(loia::get<int>(val)); break;
         case FormatId::FONT_SIZE: font_size_ = loia::get<double>(val); break;
-        case FormatId::FONT_FAMILY: font_family_ = loia::get<String>(val); break;
+        case FormatId::FONT_FAMILY: font_family_ = loia::get<loia::String>(val); break;
     }
 }
 
@@ -455,28 +455,29 @@ void TextFragment::change_format(FormatId id, const FormatValue &data) { format.
 static constexpr char32_t source_symbol_base = 0xF0000;
 static_assert(static_cast<char32_t>(SymId::LAST_SYM) < 0xFFFE);
 
-static String to_symbol_xml(Char c, const TextBase *t) {
-    SymId sym_id = t->score()->engraving_font()->from_code(c.unicode());
+static loia::String to_symbol_xml(char32_t c, const TextBase *t) {
+    SymId sym_id = t->score()->engraving_font()->from_code(c);
     if (sym_id == SymId::NO_SYM) {
-        sym_id = t->score()->engraving_fonts()->fallback_font()->from_code(c.unicode());
+        sym_id = t->score()->engraving_fonts()->fallback_font()->from_code(c);
     }
-    return "<sym>" + String::from_ascii(SymNames::name_for_sym_id(sym_id)) + "</sym>";
+    return "<sym>" + muse::text_ops::from_ascii(SymNames::name_for_sym_id(sym_id)) + "</sym>";
 }
 
-static String symbol_fragment_xml(const TextFragment &fragment, const TextBase *text, bool source_only) {
-    String result;
+static loia::String symbol_fragment_xml(const TextFragment &fragment, const TextBase *text, bool source_only) {
+    loia::String result;
     if (source_only) {
-        for (const muse::CodePointStep step : fragment.text.codepoints()) {
+        for (const auto step : loia::utf8::codepoints(fragment.text.view())) {
             const char32_t code = step.cp;
             if (code >= source_symbol_base && code <= source_symbol_base + static_cast<char32_t>(SymId::LAST_SYM)) {
-                result += "<sym>" + String::from_ascii(SymNames::name_for_sym_id(static_cast<SymId>(code - source_symbol_base))) + "</sym>";
+                result += "<sym>" + muse::text_ops::from_ascii(SymNames::name_for_sym_id(static_cast<SymId>(code - source_symbol_base))) +
+                          "</sym>";
             } else {
-                result += XmlWriter::xml_string(String::from_ucs4(code));
+                result += XmlWriter::xml_string(muse::text_ops::from_ucs4(code));
             }
         }
     } else {
-        for (const muse::CodePointStep step : fragment.text.codepoints()) {
-            result += to_symbol_xml(Char(step.cp), text);
+        for (const auto step : loia::utf8::codepoints(fragment.text.view())) {
+            result += to_symbol_xml(step.cp, text);
         }
     }
     return result;
@@ -535,19 +536,19 @@ TextBase::TextBase(ElementType type, const TextBase &st) : EngravingItem(type, s
 
 TextBase::~TextBase() = default;
 
-static String parse_string_property(const String &s) {
-    const size_t quote = s.index_of('"');
-    return quote == muse::nidx ? s : s.left(quote);
+static loia::StrView parse_string_property(loia::StrView s) {
+    const auto quote = s.find('"');
+    return quote ? s.substr(0, *quote) : s;
 }
 
-static double parse_num_property(const String &s) { return parse_string_property(s).to_double(); }
+static double parse_num_property(loia::StrView s) { return muse::text_ops::to_double(parse_string_property(s)); }
 
 //    create layout from text
 void TextBase::create_blocks() { create_blocks(mutldata()); }
 
-void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *display_text) const {
+void TextBase::create_blocks(LayoutData *ldata, bool source_only, const loia::String *display_text) const {
     // Capture markup before clearing blocks in case text_invalid_ reads ldata().
-    const String source = display_text ? *display_text : xml_text();
+    const loia::String source = display_text ? *display_text : xml_text();
     ldata->blocks.clear();
     ldata->blocks.emplace_back();
     CharFormat format = base_format_;
@@ -555,23 +556,23 @@ void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *
     auto append_character = [&](char32_t code) {
         auto &block = ldata->blocks.back();
         block.remove_empty_fragment();
-        block.append(format, String::from_ucs4(code == U'\t' ? U' ' : code));
+        block.append(format, muse::text_ops::from_ucs4(code == U'\t' ? U' ' : code));
     };
 
     int state = 0;
-    String token;
-    String sym;
+    loia::String token;
+    loia::String sym;
     bool sym_state = false;
-    for (const muse::CodePointStep step : source.codepoints()) {
-        const Char c(step.cp);
+    for (const auto step : loia::utf8::codepoints(source.view())) {
+        const char32_t c = step.cp;
         if (state == 0) {
-            if (c == '<') {
+            if (c == U'<') {
                 state = 1;
                 token.clear();
-            } else if (c == '&') {
+            } else if (c == U'&') {
                 state = 2;
                 token.clear();
-            } else if (c == '\n') {
+            } else if (c == U'\n') {
                 auto &block = ldata->blocks.back();
                 if (block.fragments().empty()) {
                     block.insert_empty_fragment_if_needed(format);
@@ -580,13 +581,13 @@ void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *
                 ldata->blocks.emplace_back().insert_empty_fragment_if_needed(format);
             } else {
                 if (sym_state) {
-                    sym += c;
+                    muse::text_ops::append_char(sym, c);
                 } else {
                     append_character(step.cp);
                 }
             }
         } else if (state == 1) {
-            if (c == '>') {
+            if (c == U'>') {
                 state = 0;
                 prepare_format(token, format);
                 if (token == "sym") {
@@ -611,14 +612,14 @@ void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *
                         append_character(code);
                         format = fmt;
                     } else {
-                        LOGD("unknown symbol <%s>", muPrintable(sym));
+                        LOGD("unknown symbol <%s>", sym.c_str());
                     }
                 }
             } else {
-                token += c;
+                muse::text_ops::append_char(token, c);
             }
         } else if (state == 2) {
-            if (c == ';') {
+            if (c == U';') {
                 state = 0;
                 if (token == "lt") {
                     append_character('<');
@@ -630,7 +631,7 @@ void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *
                     append_character('"');
                 }
             } else {
-                token += c;
+                muse::text_ops::append_char(token, c);
             }
         }
     }
@@ -638,7 +639,7 @@ void TextBase::create_blocks(LayoutData *ldata, bool source_only, const String *
 }
 
 //   prepareFormat - used when reading from XML and when pasting from clipboard
-bool TextBase::prepare_format(const String &token, CharFormat &format) const {
+bool TextBase::prepare_format(const loia::String &token, CharFormat &format) const {
     if (token == "b") {
         format.set_bold(true);
         return true;
@@ -668,17 +669,17 @@ bool TextBase::prepare_format(const String &token, CharFormat &format) const {
     } else if (token == "/sup") {
         format.set_valign(VerticalAlignment::ALIGN_NORMAL);
     } else if (token.starts_with("font ")) {
-        String remainder = token.mid(5);
+        loia::StrView remainder = muse::text_ops::mid(token, 5);
         if (remainder.starts_with("size=\"")) {
-            format.set_font_size(parse_num_property(remainder.mid(6)));
+            format.set_font_size(parse_num_property(muse::text_ops::mid(remainder, 6)));
             return true;
         } else if (remainder.starts_with("face=\"")) {
-            String face = parse_string_property(remainder.mid(6));
+            loia::String face(parse_string_property(muse::text_ops::mid(remainder, 6)));
             face = un_escape(face);
             format.set_font_family(face);
             return true;
         } else {
-            LOGD("cannot parse html property <%s> in text <%s>", muPrintable(token), muPrintable(text_));
+            LOGD("cannot parse html property <%s> in text <%s>", token.c_str(), text_.c_str());
         }
     }
     return false;
@@ -728,7 +729,7 @@ double TextBase::base_line() const { return font_metrics().ascent(); }
 
 FontStyle TextBase::font_style() const { return base_format_.style(); }
 
-String TextBase::family() const { return base_format_.font_family(); }
+loia::String TextBase::family() const { return base_format_.font_family(); }
 
 double TextBase::size() const { return base_format_.font_size(); }
 
@@ -739,12 +740,12 @@ void TextBase::set_font_style(const FontStyle &val) {
     set_format(FormatId::STRIKE, val & FontStyle::STRIKE);
 }
 
-void TextBase::set_family(const String &val) { set_format(FormatId::FONT_FAMILY, val); }
+void TextBase::set_family(const loia::String &val) { set_format(FormatId::FONT_FAMILY, val); }
 
 void TextBase::set_size(const double &val) { set_format(FormatId::FONT_SIZE, val); }
 
 void TextBase::set_output_format(FormatId id, const FormatValue &value) {
-    if (!xml_text().is_empty()) {
+    if (!xml_text().empty()) {
         LayoutData blocks;
         create_blocks(&blocks, true);
         bool changed = false;
@@ -766,15 +767,15 @@ void TextBase::set_output_format(FormatId id, const FormatValue &value) {
 struct XmlNesting {
 private:
 
-    loia::Vec<String> stack_;
-    String *s_value;
+    loia::Vec<loia::String> stack_;
+    loia::String *s_value;
 
 public:
-    XmlNesting(String *s) : s_value(s) {}
+    XmlNesting(loia::String *s) : s_value(s) {}
 
     bool empty() const noexcept { return stack_.empty(); }
 
-    void push_token(const String &t) {
+    void push_token(const loia::String &t) {
         *s_value += "<";
         *s_value += t;
         *s_value += ">";
@@ -789,8 +790,8 @@ public:
 
     void push_s() { push_token("s"); }
 
-    String pop_token() {
-        String s = loia::move(stack_.back());
+    loia::String pop_token() {
+        loia::String s = loia::move(stack_.back());
         stack_.pop_back();
         *s_value += "</";
         *s_value += s;
@@ -799,15 +800,15 @@ public:
     }
 
     void pop_token(const char *t) {
-        loia::Vec<String> ps;
+        loia::Vec<loia::String> ps;
         for (;;) {
-            String s = pop_token();
+            loia::String s = pop_token();
             if (s == t) {
                 break;
             }
             ps.push_back(s);
         }
-        for (const String &s : ps) {
+        for (const loia::String &s : ps) {
             push_token(s);
         }
     }
@@ -821,16 +822,16 @@ public:
     void pop_s() { pop_token("s"); }
 };
 
-String TextBase::gen_text(const LayoutData *ldata, bool source_only) const {
+loia::String TextBase::gen_text(const LayoutData *ldata, bool source_only) const {
     if (!ldata) {
-        return String();
+        return loia::String();
     }
 
-    String text;
+    loia::String text;
     XmlNesting xml_nesting(&text);
 
     CharFormat fmt;
-    fmt.set_font_family(property_default(Pid::FONT_FACE).value<String>());
+    fmt.set_font_family(property_default(Pid::FONT_FACE).value<loia::String>());
     fmt.set_font_size(property_default(Pid::FONT_SIZE).to_real());
     fmt.set_style(static_cast<FontStyle>(property_default(Pid::FONT_STYLE).to_int()));
 
@@ -908,10 +909,10 @@ String TextBase::gen_text(const LayoutData *ldata, bool source_only) const {
             }
 
             if (format.font_size() != fmt.font_size()) {
-                text += String("<font size=\"%1\"/>").arg(format.font_size());
+                text += muse::text_ops::arg("<font size=\"%1\"/>", format.font_size());
             }
             if (format.font_family() != "ScoreText" && format.font_family() != fmt.font_family()) {
-                text += String("<font face=\"%1\"/>").arg(TextBase::escape(format.font_family()));
+                text += muse::text_ops::arg("<font face=\"%1\"/>", TextBase::escape(format.font_family()));
             }
 
             VerticalAlignment va = format.valign();
@@ -934,7 +935,7 @@ String TextBase::gen_text(const LayoutData *ldata, bool source_only) const {
             fmt = format;
         }
         if (block.eol()) {
-            text += Char::LINE_FEED;
+            text += '\n';
         }
     }
     while (!xml_nesting.empty()) {
@@ -950,18 +951,19 @@ void TextBase::gen_text() {
     text_invalid_ = false;
 }
 
-void TextBase::set_xml_text(const String &s) {
+void TextBase::set_xml_text(const loia::String &s) {
     text_ = s;
     text_invalid_ = false;
     mutldata()->blocks.clear();
     mutldata()->layout_invalid = true;
 }
 
-void TextBase::check_custom_formatting(const String &s) {
+void TextBase::check_custom_formatting(const loia::String &s) {
     // Import records source formatting flags; parsing/reading never changes them.
-    const String face_tag = "<font face=\"";
-    for (size_t pos = s.index_of(face_tag); pos != muse::nidx; pos = s.index_of(face_tag, pos + face_tag.size())) {
-        if (un_escape(parse_string_property(s.mid(pos + face_tag.size()))) != property_default(Pid::FONT_FACE).value<String>()) {
+    static constexpr loia::StrView face_tag = "<font face=\"";
+    for (auto pos = s.find(face_tag); pos; pos = s.find(face_tag, *pos + face_tag.size())) {
+        if (un_escape(loia::String(parse_string_property(muse::text_ops::mid(s, *pos + face_tag.size())))) !=
+            property_default(Pid::FONT_FACE).value<loia::String>()) {
             set_property_flags(Pid::FONT_FACE, PropertyFlags::UNSTYLED);
             break;
         }
@@ -1016,8 +1018,8 @@ loia::Vec<TextFragment> TextBase::fragment_list() const {
 
 //    return plain text with symbols
 
-String TextBase::plain_text() const {
-    String s;
+loia::String TextBase::plain_text() const {
+    loia::String s;
 
     const TextBase *text = this;
     std::unique_ptr<TextBase> tmp_text;
@@ -1040,20 +1042,20 @@ String TextBase::plain_text() const {
             s += f.text;
         }
         if (block.eol()) {
-            s += Char::LINE_FEED;
+            s += '\n';
         }
     }
     return s;
 }
 
-String TextBase::xml_text() const {
-    String generated;
+loia::String TextBase::xml_text() const {
+    loia::String generated;
     const auto &source = xml_text(generated);
     if (&source == &generated) return generated;
     return source;
 }
 
-const String &TextBase::xml_text(String &generated) const {
+const loia::String &TextBase::xml_text(loia::String &generated) const {
     if (is_capo() || !text_invalid_) {
         return text_;
     }
@@ -1062,21 +1064,21 @@ const String &TextBase::xml_text(String &generated) const {
     return generated;
 }
 
-String TextBase::un_escape(String s) {
-    s.replace("&lt;", "<");
-    s.replace("&gt;", ">");
-    s.replace("&amp;", "&");
-    s.replace("&apos;", "'");
-    s.replace("&quot;", "\"");
+loia::String TextBase::un_escape(loia::String s) {
+    muse::text_ops::replace_in_place(s, "&lt;", "<");
+    muse::text_ops::replace_in_place(s, "&gt;", ">");
+    muse::text_ops::replace_in_place(s, "&amp;", "&");
+    muse::text_ops::replace_in_place(s, "&apos;", "'");
+    muse::text_ops::replace_in_place(s, "&quot;", "\"");
     return s;
 }
 
-String TextBase::escape(String s) {
-    s.replace("<", "&lt;");
-    s.replace(">", "&gt;");
-    s.replace("&", "&amp;");
-    s.replace("'", "&apos;");
-    s.replace("\"", "&quot;");
+loia::String TextBase::escape(loia::String s) {
+    muse::text_ops::replace_in_place(s, "<", "&lt;");
+    muse::text_ops::replace_in_place(s, ">", "&gt;");
+    muse::text_ops::replace_in_place(s, "&", "&amp;");
+    muse::text_ops::replace_in_place(s, "'", "&apos;");
+    muse::text_ops::replace_in_place(s, "\"", "&quot;");
     return s;
 }
 
@@ -1159,7 +1161,7 @@ bool TextBase::set_property(Pid pid, const PropertyValue &v) {
             EngravingItem::set_property(pid, v);
             break;
         case Pid::TEXT_STYLE: init_text_style_type(v.value<TextStyleType>()); break;
-        case Pid::FONT_FACE: set_family(v.value<String>()); break;
+        case Pid::FONT_FACE: set_family(v.value<loia::String>()); break;
         case Pid::FONT_SIZE: set_size(v.to_real()); break;
         case Pid::FONT_STYLE: set_font_style(FontStyle(v.to_int())); break;
         case Pid::TEXT_LINE_SPACING: set_text_line_spacing(v.to_real()); break;
@@ -1169,7 +1171,7 @@ bool TextBase::set_property(Pid pid, const PropertyValue &v) {
         case Pid::FRAME_ROUND: set_frame_round(v.value<Spatium>()); break;
         case Pid::FRAME_FG_COLOR: set_frame_color(v.value<Color>()); break;
         case Pid::FRAME_BG_COLOR: set_bg_color(v.value<Color>()); break;
-        case Pid::TEXT: set_xml_text(v.value<String>()); break;
+        case Pid::TEXT: set_xml_text(v.value<loia::String>()); break;
         case Pid::ALIGN: set_align(v.value<Align>()); break;
         case Pid::POSITION: set_position(v.value<AlignH>()); break;
         case Pid::TEXT_SCRIPT_ALIGN: set_format(FormatId::VALIGN, v.to_int()); break;
@@ -1214,7 +1216,7 @@ PropertyValue TextBase::property_default(Pid id) const {
 
     switch (id) {
         case Pid::TEXT_STYLE: return TextStyleType::DEFAULT;
-        case Pid::TEXT: return String();
+        case Pid::TEXT: return loia::String();
         case Pid::TEXT_SCRIPT_ALIGN: return static_cast<int>(VerticalAlignment::ALIGN_NORMAL);
         case Pid::TEXT_LINKED_TO_MASTER: return true;
         case Pid::DIRECTION: return DirectionV::AUTO;
@@ -1383,8 +1385,8 @@ bool TextBase::has_custom_formatting() const {
 
     for (const TextBlock &block : ldata->blocks) {
         for (const TextFragment &f : block.fragments()) {
-            if (f.text.is_empty()) { // skip empty fragments, not to
-                continue;            // insert extra HTML formatting
+            if (f.text.empty()) { // skip empty fragments, not to
+                continue;         // insert extra HTML formatting
             }
             const CharFormat &format = f.format;
             if (fmt.style() != format.style()) {
@@ -1410,12 +1412,12 @@ bool TextBase::has_custom_formatting() const {
 //    remove some custom text formatting and return
 //    result as xml string
 
-String TextBase::strip_text(bool remove_style, bool remove_size, bool remove_face) const {
+loia::String TextBase::strip_text(bool remove_style, bool remove_size, bool remove_face) const {
     LayoutData source;
     create_blocks(&source, true);
     const LayoutData *ldata = &source;
 
-    String txt;
+    loia::String txt;
     bool bold_value = false;
     bool italic_value = false;
     bool underline_value = false;
@@ -1461,8 +1463,8 @@ String TextBase::strip_text(bool remove_style, bool remove_size, bool remove_fac
 
     for (const TextBlock &block : ldata->blocks) {
         for (const TextFragment &f : block.fragments()) {
-            if (f.text.is_empty()) { // skip empty fragments, not to
-                continue;            // insert extra HTML formatting
+            if (f.text.empty()) { // skip empty fragments, not to
+                continue;         // insert extra HTML formatting
             }
             const CharFormat &format = f.format;
             if (!remove_style) {
@@ -1497,10 +1499,10 @@ String TextBase::strip_text(bool remove_style, bool remove_size, bool remove_fac
             }
 
             if (!remove_size && (format.font_size() != fmt.font_size())) {
-                txt += String("<font size=\"%1\"/>").arg(format.font_size());
+                txt += muse::text_ops::arg("<font size=\"%1\"/>", format.font_size());
             }
             if (!remove_face && (format.font_family() != fmt.font_family())) {
-                txt += String("<font face=\"%1\"/>").arg(TextBase::escape(format.font_family()));
+                txt += muse::text_ops::arg("<font face=\"%1\"/>", TextBase::escape(format.font_family()));
             }
 
             VerticalAlignment va = format.valign();
@@ -1523,7 +1525,7 @@ String TextBase::strip_text(bool remove_style, bool remove_size, bool remove_fac
             fmt = format;
         }
         if (block.eol()) {
-            txt += Char::LINE_FEED;
+            txt += '\n';
         }
     }
     while (!xml_nesting.empty()) {

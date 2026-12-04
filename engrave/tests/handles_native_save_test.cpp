@@ -234,7 +234,7 @@ TEST(NativeSave, FBoxS13SynchronizesColdAndSurvivesRender) {
     ASSERT_NE(box, nullptr);
     const auto names = [](const FBox &frame) {
         std::vector<std::string> result;
-        for (const auto *child : frame.el()) result.push_back(to_fret_diagram(child)->harmony()->display_name().to_std_string());
+        for (const auto *child : frame.el()) result.push_back(to_std(to_fret_diagram(child)->harmony()->display_name()));
         return result;
     };
     EXPECT_EQ(names(*box), (std::vector<std::string>{"C", "G"}));

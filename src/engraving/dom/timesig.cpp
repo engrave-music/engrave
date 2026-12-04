@@ -29,6 +29,7 @@
 #include "../editing/edittimesig.h"
 #include "../editing/transaction/transaction.h"
 #include "engraving/style/styletypes.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "measure.h"
 #include "score.h"
@@ -75,7 +76,7 @@ void TimeSig::set_sig(const Fraction &f, TimeSigType st) {
 
 //    setSig() has to be called first
 
-void TimeSig::set_numerator_string(const String &a) {
+void TimeSig::set_numerator_string(const loia::String &a) {
     if (time_sig_type_ == TimeSigType::NORMAL) {
         numerator_string_ = a;
     }
@@ -83,7 +84,7 @@ void TimeSig::set_numerator_string(const String &a) {
 
 //    setSig() has to be called first
 
-void TimeSig::set_denominator_string(const String &a) {
+void TimeSig::set_denominator_string(const loia::String &a) {
     if (time_sig_type_ == TimeSigType::NORMAL) {
         denominator_string_ = a;
     }
@@ -97,13 +98,13 @@ void TimeSig::set_from(const TimeSig *ts) {
     stretch_ = ts->stretch_;
 }
 
-String TimeSig::ssig() const { return String("%1/%2").arg(sig_.numerator()).arg(sig_.denominator()); }
+loia::String TimeSig::ssig() const { return muse::text_ops::arg("%1/%2", sig_.numerator(), sig_.denominator()); }
 
-void TimeSig::set_s_sig(const String &s) {
-    loia::Vec<String> sl = s.split('/');
+void TimeSig::set_s_sig(const loia::String &s) {
+    loia::Vec<loia::StrView> sl = muse::text_ops::split(s, '/');
     if (sl.size() == 2) {
-        sig_.set_numerator(sl[0].to_int());
-        sig_.set_denominator(sl[1].to_int());
+        sig_.set_numerator(muse::text_ops::to_int(sl[0]));
+        sig_.set_denominator(muse::text_ops::to_int(sl[1]));
     }
 }
 
@@ -132,8 +133,8 @@ bool TimeSig::set_property(Pid property_id, const PropertyValue &v) {
             }
             set_show_courtesy_sig(v.to_bool());
             break;
-        case Pid::NUMERATOR_STRING: set_numerator_string(v.value<String>()); break;
-        case Pid::DENOMINATOR_STRING: set_denominator_string(v.value<String>()); break;
+        case Pid::NUMERATOR_STRING: set_numerator_string(v.value<loia::String>()); break;
+        case Pid::DENOMINATOR_STRING: set_denominator_string(v.value<loia::String>()); break;
         case Pid::GROUP_NODES: set_groups(v.value<GroupNodes>()); break;
         case Pid::TIMESIG: set_sig(v.value<Fraction>()); break;
         case Pid::TIMESIG_STRETCH: set_stretch(v.value<Fraction>()); break;
@@ -154,8 +155,8 @@ bool TimeSig::set_property(Pid property_id, const PropertyValue &v) {
 PropertyValue TimeSig::property_default(Pid id) const {
     switch (id) {
         case Pid::SHOW_COURTESY: return true;
-        case Pid::NUMERATOR_STRING: return String();
-        case Pid::DENOMINATOR_STRING: return String();
+        case Pid::NUMERATOR_STRING: return loia::String();
+        case Pid::DENOMINATOR_STRING: return loia::String();
         case Pid::TIMESIG: return PropertyValue::from_value(Fraction(4, 4));
         case Pid::TIMESIG_TYPE: return int(TimeSigType::NORMAL);
         case Pid::PLACEMENT: return PlacementV::ABOVE;

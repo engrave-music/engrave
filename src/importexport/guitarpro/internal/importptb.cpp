@@ -51,6 +51,7 @@
 #include "engraving/dom/timesig.h"
 #include "engraving/dom/tuplet.h"
 #include "engraving/types/symid.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 
 using namespace mu::engraving;
@@ -685,7 +686,7 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, loia:
 
                 if (false && n.slide) {
                     Text *st = Factory::create_text(chord->notes().front(), TextStyleType::HARMONY_A);
-                    st->set_xml_text(String("SLIDE %1").arg(n.slide));
+                    st->set_xml_text(muse::text_ops::arg("SLIDE %1", n.slide));
                     st->set_track(staff * ::mu::engraving::voices);
                     chord->notes().front()->add(st);
                 }
@@ -786,12 +787,12 @@ void PowerTab::add_to_score(PtSection &sec) {
             Staff *s = Factory::create_staff(part);
             auto info = &cur_track->infos[i];
             loia::String ss = info->name;
-            String staff_name;
+            loia::String staff_name;
             if (loia::utf8::is_valid(ss)) {
-                staff_name = muse::String::from_utf8(ss);
+                staff_name = ss;
             } else {
                 // invalid utf most likely windows-125x used
-                staff_name = muse::String(loia::format("part {}", i + 1));
+                staff_name = loia::format("part {}", i + 1);
             }
             part->set_plain_long_name(staff_name);
 
@@ -837,7 +838,7 @@ void PowerTab::add_to_score(PtSection &sec) {
         Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
         TempoText *tt = new TempoText(segment);
         tt->set_tempo(double(sec.tempo) / 60.0f);
-        tt->set_xml_text(String("<sym>metNoteQuarterUp</sym> = %1").arg(sec.tempo));
+        tt->set_xml_text(muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", sec.tempo));
         tt->set_track(0);
         segment->add(tt);
     }
@@ -846,13 +847,13 @@ void PowerTab::add_to_score(PtSection &sec) {
         auto seg = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
         RehearsalMark *t = new RehearsalMark(seg);
         t->set_frame_type(FrameType::RECTANGLE);
-        t->set_plain_text(String(Char::from_ascii(sec.part_marker)));
+        t->set_plain_text(muse::text_ops::from_ascii(&sec.part_marker, 1));
         t->set_track(0);
         seg->add(t);
 
         t = new RehearsalMark(seg);
         t->set_frame_type(FrameType::NO_FRAME);
-        t->set_plain_text(String::from_utf8(sec.part_name));
+        t->set_plain_text(muse::text_ops::from_utf8(sec.part_name));
         t->set_offset(PointF(10.0, 0.0));
         t->set_track(0);
         seg->add(t);
@@ -1274,7 +1275,7 @@ Err PowerTab::read() {
         loia::String name = song.info.name;
         if (!name.empty()) {
             Text *s = Factory::create_text(m, TextStyleType::TITLE);
-            s->set_plain_text(String::from_utf8(name));
+            s->set_plain_text(muse::text_ops::from_utf8(name));
             m->add(s);
         }
         for (Part *part : score->parts()) {

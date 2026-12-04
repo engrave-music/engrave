@@ -545,7 +545,7 @@ SymId Note::note_head(int direction, NoteHeadGroup group, NoteHeadType t, int tp
             group = NoteHeadGroup::HEAD_TI_NAME;
         }
     } else if (scheme == NoteHeadScheme::HEAD_SOLFEGE_FIXED) {
-        Char step_name = tpc2step_name(tpc);
+        char step_name = tpc2step_name(tpc);
         if (step_name == 'C') {
             group = NoteHeadGroup::HEAD_DO_NAME;
         } else if (step_name == 'D') {

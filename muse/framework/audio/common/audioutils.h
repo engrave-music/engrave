@@ -38,7 +38,7 @@ inline AudioResourceMeta make_reverb_meta() {
     return meta;
 }
 
-inline String audio_resource_type_to_string(const muse::audioplugins::PluginType &meta_type) {
+inline loia::String audio_resource_type_to_string(const muse::audioplugins::PluginType &meta_type) {
     AudioResourceType type = resource_type_from_string(meta_type);
     auto search = ::muse::audio::resource_type_map.find(type);
 
@@ -49,35 +49,35 @@ inline String audio_resource_type_to_string(const muse::audioplugins::PluginType
     return ::muse::audio::resource_type_map.at(AudioResourceType::UNDEFINED);
 }
 
-inline String audio_source_name(const AudioInputParams &params) {
+inline loia::String audio_source_name(const AudioInputParams &params) {
     if (params.type() == AudioSourceType::MUSE_SAMPLER) {
         return params.resource_meta.attribute_val("museName");
     }
 
     if (is_resource_type(params.resource_meta, AudioResourceType::FLUID_SOUNDFONT)) {
-        const String &preset_name = params.resource_meta.attribute_val(synth::preset_name_attribute);
+        const loia::String preset_name = params.resource_meta.attribute_val(synth::preset_name_attribute);
         if (!preset_name.empty()) {
             return preset_name;
         }
 
-        const String &sound_font_name = params.resource_meta.attribute_val(synth::soundfont_name_attribute);
+        const loia::String sound_font_name = params.resource_meta.attribute_val(synth::soundfont_name_attribute);
         if (!sound_font_name.empty()) {
             return sound_font_name;
         }
     }
 
-    return String(params.resource_meta.id.view());
+    return params.resource_meta.id;
 }
 
-inline String audio_source_pack_name(const AudioInputParams &params) {
+inline loia::String audio_source_pack_name(const AudioInputParams &params) {
     if (params.type() == AudioSourceType::MUSE_SAMPLER) {
         return params.resource_meta.attribute_val("musePack");
     }
 
-    return String();
+    return {};
 }
 
-inline String audio_source_category_name(const AudioInputParams &params) {
+inline loia::String audio_source_category_name(const AudioInputParams &params) {
     if (params.type() == AudioSourceType::MUSE_SAMPLER) {
         return params.resource_meta.attribute_val("museCategory");
     }
@@ -86,18 +86,18 @@ inline String audio_source_category_name(const AudioInputParams &params) {
         return params.resource_meta.attribute_val(synth::soundfont_name_attribute);
     }
 
-    return String(params.resource_meta.id.view());
+    return params.resource_meta.id;
 }
 
-inline AudioFxCategories audio_fx_categories_from_string(const String &str) {
+inline AudioFxCategories audio_fx_categories_from_string(loia::StrView str) {
     if (str.empty()) {
         return {};
     }
 
-    loia::Vec<String> list = str.split('|');
+    loia::Vec<loia::StrView> list = text_ops::split(str, '|');
 
     AudioFxCategories result;
-    for (const String &name : list) {
+    for (const loia::StrView name : list) {
         result.insert(muse::key(::muse::audio::audio_fx_category_to_string_map, name, AudioFxCategory::FX_OTHER));
     }
 

@@ -234,7 +234,7 @@ public:
     const loia::String &file_path() const;
     void set_file_path(loia::StrView path);
 
-    String name() const override;
+    loia::String name() const override;
 
     EngravingResult<void> sanity_check();
 

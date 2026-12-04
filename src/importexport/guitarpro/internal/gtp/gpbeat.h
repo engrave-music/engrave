@@ -161,9 +161,9 @@ struct GPBeat {
 
     GraceNotes grace_notes() const { return grace_notes_value; }
 
-    void set_free_text(const muse::String &s) { free_text_value = s; }
+    void set_free_text(const loia::String &s) { free_text_value = s; }
 
-    const muse::String &free_text() const { return free_text_value; }
+    const loia::String &free_text() const { return free_text_value; }
 
     void set_time(int t) { time_value = t; }
 
@@ -305,7 +305,7 @@ private:
     Brush brush_value = Brush::NONE;
     GraceNotes grace_notes_value = GraceNotes::NONE;
     int time_value = -1;
-    muse::String free_text_value;
+    loia::String free_text_value;
     VibratoWTremBar vibrato_w_trem_bar_value = VibratoWTremBar::NONE;
     VibratoLeftHand vibrato_left_hand_value = VibratoLeftHand::NONE;
     Fadding fadding_value = Fadding::NONE;

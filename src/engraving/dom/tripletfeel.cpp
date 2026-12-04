@@ -23,86 +23,87 @@
 #include "tripletfeel.h"
 
 #include <loia/hash_map.h>
+#include <loia/string.h>
 
 #include "engraving/style/styletypes.h"
+#include "global/types/text_ops.h"
 #include "score.h"
-#include "types/string.h"
 
 namespace mu::engraving {
 static const ElementStyle triplet_feel_style =
     ElementStyle::of(StyledProperty{Sid::SUB_TITLE_FONT_SIZE, Pid::FONT_SIZE}, // TODO: add styles
                      StyledProperty{Sid::TEMPO_FONT_STYLE, Pid::FONT_STYLE});
 
-static const loia::HashMap<TripletFeelType, String> tuplet_symbols = [] {
-    const loia::Pair<TripletFeelType, String> vals[] = {
-        {TripletFeelType::TRIPLET_8TH, String("%1textBlackNoteShortStem%2"
-                                              "%1textCont8thBeamShortStem%2"
-                                              "%1textBlackNoteFrac8thShortStem%2"
-                                              " = "
-                                              "%1textBlackNoteShortStem%2"
-                                              "%1textTupletBracketStartShortStem%2"
-                                              "%1textTuplet3ShortStem%2"
-                                              "%1note8thUp%2"
-                                              "%1textTupletBracketEndShortStem%2")},
+static const loia::HashMap<TripletFeelType, loia::String> tuplet_symbols = [] {
+    const loia::Pair<TripletFeelType, loia::String> vals[] = {
+        {TripletFeelType::TRIPLET_8TH, loia::String("%1textBlackNoteShortStem%2"
+                                                    "%1textCont8thBeamShortStem%2"
+                                                    "%1textBlackNoteFrac8thShortStem%2"
+                                                    " = "
+                                                    "%1textBlackNoteShortStem%2"
+                                                    "%1textTupletBracketStartShortStem%2"
+                                                    "%1textTuplet3ShortStem%2"
+                                                    "%1note8thUp%2"
+                                                    "%1textTupletBracketEndShortStem%2")},
 
-        {TripletFeelType::TRIPLET_16TH, String("%1textBlackNoteShortStem%2"
-                                               "%1textCont16thBeamShortStem%2"
-                                               "%1textBlackNoteFrac16thShortStem%2"
-                                               " = "
-                                               "%1textBlackNoteShortStem%2"
-                                               "%1textTupletBracketStartShortStem%2"
-                                               "%1textCont8thBeamShortStem%2"
-                                               "%1textTuplet3ShortStem%2"
-                                               "%1textBlackNoteFrac16thShortStem%2"
-                                               "%1textTupletBracketEndShortStem%2")},
+        {TripletFeelType::TRIPLET_16TH, loia::String("%1textBlackNoteShortStem%2"
+                                                     "%1textCont16thBeamShortStem%2"
+                                                     "%1textBlackNoteFrac16thShortStem%2"
+                                                     " = "
+                                                     "%1textBlackNoteShortStem%2"
+                                                     "%1textTupletBracketStartShortStem%2"
+                                                     "%1textCont8thBeamShortStem%2"
+                                                     "%1textTuplet3ShortStem%2"
+                                                     "%1textBlackNoteFrac16thShortStem%2"
+                                                     "%1textTupletBracketEndShortStem%2")},
 
-        {TripletFeelType::DOTTED_8TH, String("%1textBlackNoteShortStem%2"
+        {TripletFeelType::DOTTED_8TH, loia::String("%1textBlackNoteShortStem%2"
+                                                   "%1textCont8thBeamShortStem%2"
+                                                   "%1textBlackNoteFrac8thShortStem%2"
+                                                   " = "
+                                                   "%1textBlackNoteShortStem%2"
+                                                   "%1textCont8thBeamShortStem%2"
+                                                   "%1textAugmentationDot%2"
+                                                   "%1textCont8thBeamShortStem%2"
+                                                   "%1textBlackNoteFrac16thShortStem%2")},
+
+        {TripletFeelType::DOTTED_16TH, loia::String("%1textBlackNoteShortStem%2"
+                                                    "%1textCont16thBeamShortStem%2"
+                                                    "%1textBlackNoteFrac16thShortStem%2"
+                                                    " = "
+                                                    "%1textBlackNoteLongStem%2"
+                                                    "%1textCont16thBeamLongStem%2"
+                                                    "%1textAugmentationDot%2"
+                                                    "%1textCont16thBeamLongStem%2"
+                                                    "%1textBlackNoteFrac32ndLongStem%2")},
+
+        {TripletFeelType::SCOTTISH_8TH, loia::String("%1textBlackNoteShortStem%2"
+                                                     "%1textCont8thBeamShortStem%2"
+                                                     "%1textBlackNoteFrac8thShortStem%2"
+                                                     " = "
+                                                     "%1textBlackNoteShortStem%2"
+                                                     "%1textCont16thBeamShortStem%2"
+                                                     "%1textBlackNoteFrac8thShortStem%2"
+                                                     "%1textAugmentationDot%2")},
+
+        {TripletFeelType::SCOTTISH_16TH, loia::String("%1textBlackNoteShortStem%2"
+                                                      "%1textCont16thBeamShortStem%2"
+                                                      "%1textBlackNoteFrac16thShortStem%2"
+                                                      " = "
+                                                      "%1textBlackNoteLongStem%2"
+                                                      "%1textCont32ndBeamLongStem%2"
+                                                      "%1textBlackNoteFrac16thLongStem%2"
+                                                      "%1textAugmentationDot%2")},
+
+        {TripletFeelType::NONE, loia::String("%1textBlackNoteShortStem%2"
                                              "%1textCont8thBeamShortStem%2"
                                              "%1textBlackNoteFrac8thShortStem%2"
                                              " = "
                                              "%1textBlackNoteShortStem%2"
                                              "%1textCont8thBeamShortStem%2"
-                                             "%1textAugmentationDot%2"
-                                             "%1textCont8thBeamShortStem%2"
-                                             "%1textBlackNoteFrac16thShortStem%2")},
-
-        {TripletFeelType::DOTTED_16TH, String("%1textBlackNoteShortStem%2"
-                                              "%1textCont16thBeamShortStem%2"
-                                              "%1textBlackNoteFrac16thShortStem%2"
-                                              " = "
-                                              "%1textBlackNoteLongStem%2"
-                                              "%1textCont16thBeamLongStem%2"
-                                              "%1textAugmentationDot%2"
-                                              "%1textCont16thBeamLongStem%2"
-                                              "%1textBlackNoteFrac32ndLongStem%2")},
-
-        {TripletFeelType::SCOTTISH_8TH, String("%1textBlackNoteShortStem%2"
-                                               "%1textCont8thBeamShortStem%2"
-                                               "%1textBlackNoteFrac8thShortStem%2"
-                                               " = "
-                                               "%1textBlackNoteShortStem%2"
-                                               "%1textCont16thBeamShortStem%2"
-                                               "%1textBlackNoteFrac8thShortStem%2"
-                                               "%1textAugmentationDot%2")},
-
-        {TripletFeelType::SCOTTISH_16TH, String("%1textBlackNoteShortStem%2"
-                                                "%1textCont16thBeamShortStem%2"
-                                                "%1textBlackNoteFrac16thShortStem%2"
-                                                " = "
-                                                "%1textBlackNoteLongStem%2"
-                                                "%1textCont32ndBeamLongStem%2"
-                                                "%1textBlackNoteFrac16thLongStem%2"
-                                                "%1textAugmentationDot%2")},
-
-        {TripletFeelType::NONE, String("%1textBlackNoteShortStem%2"
-                                       "%1textCont8thBeamShortStem%2"
-                                       "%1textBlackNoteFrac8thShortStem%2"
-                                       " = "
-                                       "%1textBlackNoteShortStem%2"
-                                       "%1textCont8thBeamShortStem%2"
-                                       "%1textBlackNoteFrac8thShortStem%2")},
+                                             "%1textBlackNoteFrac8thShortStem%2")},
     };
-    return loia::HashMap<TripletFeelType, String>::from_span(vals);
+    return loia::HashMap<TripletFeelType, loia::String>::from_span(vals);
 }();
 
 TripletFeel::TripletFeel(DummyParentOr<Segment> parent, TripletFeelType triplet_fill_type)
@@ -152,7 +153,7 @@ void TripletFeel::set_triplet_property() {
     }
 
     if (auto it = ::mu::engraving::tuplet_symbols.find(triplet_feel_type_); it != ::mu::engraving::tuplet_symbols.end()) {
-        set_xml_text(it->second.arg(String("<sym>staffPosLower3</sym><sym>"), String("</sym>")));
+        set_xml_text(muse::text_ops::arg(it->second, "<sym>staffPosLower3</sym><sym>", "</sym>"));
     }
 }
 

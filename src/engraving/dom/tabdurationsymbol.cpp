@@ -30,7 +30,7 @@ using namespace mu::engraving;
 TabDurationSymbol::TabDurationSymbol(DummyParentOr<ChordRest> parent) : EngravingItem(ElementType::TAB_DURATION_SYMBOL, parent) {
     set_generated(true);
     tab_ = 0;
-    text_ = String();
+    text_ = loia::String();
 }
 
 TabDurationSymbol::TabDurationSymbol(DummyParentOr<ChordRest> parent, const StaffType *tab, DurationType type, int dots)

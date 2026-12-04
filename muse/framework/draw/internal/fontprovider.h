@@ -30,7 +30,6 @@
 #include "engrave/src/runtime/fonts_database.h"
 #include "engrave/src/runtime/fonts_engine_proxy.h"
 #include "global/io/iodevice.h"
-#include "global/types/string.h"
 
 namespace muse::draw {
 struct FontProvider {
@@ -42,8 +41,8 @@ private:
 public:
     FontProvider(music::RuntimeFontsDatabase &database, music::RuntimeFontsEngine &engine) : database_(database), engine_(engine) {}
 
-    int add_symbol_font(const String &family, loia::StrView path);
-    int add_symbol_font(const String &family, std::shared_ptr<io::IODevice> device);
+    int add_symbol_font(loia::StrView family, loia::StrView path);
+    int add_symbol_font(loia::StrView family, std::shared_ptr<io::IODevice> device);
 
     double line_spacing(const Font &f) const;
     double x_height(const Font &f) const;
@@ -59,12 +58,12 @@ public:
     bool in_font(const Font &f, char32_t ucs4) const;
 
     // Text
-    double horizontal_advance(const Font &f, const String &string) const;
+    double horizontal_advance(const Font &f, loia::StrView string) const;
     double horizontal_advance(const Font &f, char32_t ucs4) const;
 
-    RectF bounding_rect(const Font &f, const String &string) const;
+    RectF bounding_rect(const Font &f, loia::StrView string) const;
     RectF bounding_rect(const Font &f, char32_t ucs4) const;
 
-    RectF tight_bounding_rect(const Font &f, const String &string) const;
+    RectF tight_bounding_rect(const Font &f, loia::StrView string) const;
 };
 } // namespace muse::draw

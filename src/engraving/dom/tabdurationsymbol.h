@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/string.h>
+
 #include "engravingitem.h"
 
 namespace mu::engraving {
@@ -45,7 +47,7 @@ public:
 
     const StaffType *tab() const { return tab_; }
 
-    const String &text() const { return text_; }
+    const loia::String &text() const { return text_; }
 
     void set_duration(DurationType type, int dots, const StaffType *tab);
 
@@ -62,7 +64,7 @@ public:
 
 private:
     const StaffType *tab_ = nullptr;
-    String text_;
+    loia::String text_;
     bool repeat_ = false;
 };
 } // namespace mu::engraving

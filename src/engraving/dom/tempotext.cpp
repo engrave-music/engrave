@@ -27,7 +27,7 @@
 
 #include "containers.h"
 #include "engraving/style/styletypes.h"
-#include "global/types/textscan.h"
+#include "global/types/text_ops.h"
 #include "log.h"
 #include "score.h"
 #include "segment.h"
@@ -66,20 +66,20 @@ TempoText::TempoText(DummyParentOr<Segment> parent)
 void TempoText::set_tempo_text_type(TempoTextType ttt) { tempo_text_type_ = ttt; }
 
 static loia::StrView tempo_number(loia::StrView text) {
-    size_t size = muse::textscan::digit_count(text);
+    size_t size = muse::text_ops::digit_count(text);
     if (size != 0 && size < text.size() && text[size] == '.') {
-        size += 1 + muse::textscan::digit_count(text.substr(size + 1));
+        size += 1 + muse::text_ops::digit_count(text.substr(size + 1));
     }
     return text.substr(0, size);
 }
 
 double TempoText::tempo_bpm() const {
-    const String xml = xml_text();
+    const loia::String xml = xml_text();
     const auto text = xml.view();
     for (auto eq = text.find('='); eq; eq = text.find('=', *eq + 1)) {
-        const auto number = tempo_number(muse::textscan::trim_ascii_start(text.substr(*eq + 1)));
+        const auto number = tempo_number(muse::text_ops::trim_ascii_start(text.substr(*eq + 1)));
         if (!number.empty()) {
-            return String(number).to_double();
+            return muse::text_ops::to_double(number);
         }
     }
     return 0;
@@ -107,7 +107,7 @@ struct TempoPattern {
         auto tail = text;
         tail.remove_prefix(glyph.size());
         for (int i = 0; i < duration.dots(); ++i) {
-            tail = muse::textscan::trim_ascii_start(tail);
+            tail = muse::text_ops::trim_ascii_start(tail);
             if (!tail.starts_with(dot_glyph)) {
                 return 0;
             }
@@ -211,10 +211,10 @@ static const TempoMarkup tempo_markups[] = {
 //    find the tempoText string representation for duration
 //---------------------------------------------------------
 
-String TempoText::duration2tempo_text_string(const TDuration dur) {
+loia::String TempoText::duration2tempo_text_string(const TDuration dur) {
     for (const auto &markup : tempo_markups) {
         if (markup.duration == dur) {
-            return String(markup.text);
+            return loia::String(markup.text);
         }
     }
     return {};
@@ -253,15 +253,15 @@ void TempoText::undo_change_property(Pid id, const PropertyValue &v, PropertyFla
 //---------------------------------------------------------
 
 void TempoText::update_tempo() {
-    String s = plain_text();
-    s.replace(",", ".");
-    s.replace("<sym>space</sym>", " ");
-    s.replace("≒", "=");
-    s.replace("≈", "=");
-    s.replace("~", "=");
-    s.replace("ca.", "");
-    s.replace("c.", "");
-    s.replace("approx.", "");
+    loia::String s = plain_text();
+    muse::text_ops::replace_in_place(s, ",", ".");
+    muse::text_ops::replace_in_place(s, "<sym>space</sym>", " ");
+    muse::text_ops::replace_in_place(s, "≒", "=");
+    muse::text_ops::replace_in_place(s, "≈", "=");
+    muse::text_ops::replace_in_place(s, "~", "=");
+    muse::text_ops::replace_in_place(s, "ca.", "");
+    muse::text_ops::replace_in_place(s, "c.", "");
+    muse::text_ops::replace_in_place(s, "approx.", "");
     const auto text = s.view();
     for (const TempoPattern &left : tempo_patterns) {
         const TempoPattern *relative_right = std::end(tempo_patterns);
@@ -270,13 +270,13 @@ void TempoText::update_tempo() {
             if (length == 0) {
                 continue;
             }
-            auto right = muse::textscan::trim_ascii_start(text.substr(*pos + length));
+            auto right = muse::text_ops::trim_ascii_start(text.substr(*pos + length));
             if (right.empty() || right.front() != '=') {
                 continue;
             }
-            right = muse::textscan::trim_ascii_start(right.substr(1));
+            right = muse::text_ops::trim_ascii_start(right.substr(1));
             if (const auto number = tempo_number(right); !number.empty()) {
-                const BeatsPerSecond tempo(String(number).to_double() * left.factor);
+                const BeatsPerSecond tempo(muse::text_ops::to_double(number) * left.factor);
                 if (is_relative_ || tempo != tempo_) {
                     undo_change_property(Pid::TEMPO, PropertyValue(tempo), property_flags(Pid::TEMPO));
                     relative_ = 1.0;

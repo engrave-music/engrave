@@ -26,4 +26,4 @@ using namespace mu;
 using namespace mu::iex::musicxml;
 using namespace mu::engraving;
 
-Err MusicXmlValidation::validate(const muse::String &, loia::Span<const loia::u8>) { return Err::NO_ERROR; }
+Err MusicXmlValidation::validate(const loia::String &, loia::Span<const loia::u8>) { return Err::NO_ERROR; }
