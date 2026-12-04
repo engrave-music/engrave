@@ -24,6 +24,7 @@
 #include "../inoutdata.h"
 #include "../types/types.h"
 #include "../xmlwriter.h"
+#include "dom/chordlist.h"
 #include "dom/excerpt.h"
 #include "dom/masterscore.h"
 #include "dom/part.h"
@@ -35,6 +36,7 @@
 #include "log.h"
 #include "staffwrite.h"
 #include "twrite.h"
+#include "write470plan.h"
 
 using namespace muse;
 using namespace mu::engraving;
@@ -56,14 +58,14 @@ bool Writer::write_score(Score *score, io::IODevice *device, rw::WriteInOutData 
 
     xml.start_document();
 
-    xml.start_element("museScore", {{"version", Constants::msc_version_str}});
+    xml.start_element("museScore", {{"version", ctx.is_470() ? "4.70" : Constants::msc_version_str}});
 
     if (!MScore::test_mode) {
         xml.tag("programVersion", String::from_ascii(muse::appinfo::version_string()));
         xml.tag("programRevision", muse::appinfo::revision());
     }
 
-    write(score, xml, ctx);
+    write(score, xml, ctx, ctx.inline_style());
 
     xml.end_element();
     xml.flush();
@@ -75,11 +77,59 @@ bool Writer::write_score(Score *score, io::IODevice *device, rw::WriteInOutData 
     return true;
 }
 
-void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx) {
+bool Writer::write_score_470(Score *score, io::IODevice *device, const Write470Plan &plan, bool inline_master_chord_list,
+                             const rw::WriteInOutData *inout) {
+    XmlWriter xml(device);
+    WriteContext ctx(score);
+    if (inout) {
+        ctx = inout->ctx;
+    }
+    ctx.msc_version = 470;
+    ctx.plan_470 = &plan;
+
+    loia::BTreeMap<muse::String, muse::String> merged_metadata;
+    if (!score->is_master()) {
+        ctx.set_standalone(true);
+        if (!ctx.metadata_override) {
+            merged_metadata = score->master_score()->meta_tags();
+            for (const auto &[key, value] : score->meta_tags()) {
+                merged_metadata[key] = value;
+            }
+            ctx.metadata_override = &merged_metadata;
+        }
+    }
+
     if (ctx.transaction_snapshot()) {
         xml.set_indent(false);
         xml.set_round_trip_doubles(true);
     }
+
+    xml.start_document();
+
+    xml.start_element("museScore", {{"version", "4.70"}});
+
+    if (!MScore::test_mode) {
+        xml.tag("programVersion", String::from_ascii(muse::appinfo::version_string()));
+        xml.tag("programRevision", muse::appinfo::revision());
+    }
+
+    write(score, xml, ctx, inline_master_chord_list);
+
+    xml.end_element();
+    xml.flush();
+
+    return true;
+}
+
+void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx) { write(score, xml, ctx, ctx.inline_style()); }
+
+void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_chord_list) {
+    if (ctx.transaction_snapshot()) {
+        xml.set_indent(false);
+        xml.set_round_trip_doubles(true);
+    }
+
+    const Write470ScorePlan *sp = ctx.is_470() ? &ctx.plan_470->scores.at(score) : nullptr;
 
     xml.start_element(score);
 
@@ -91,10 +141,16 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx) {
         }
 
         if (!ctx.standalone()) {
-            const TracksMap &tracks = e->tracks_mapping();
-            if (!(tracks.size() == e->nstaves() * ::mu::engraving::voices) && !tracks.empty()) {
-                for (auto it = tracks.begin(); it != tracks.end(); ++it) {
-                    xml.tag("Tracklist", {{"sTrack", it->first}, {"dstTrack", it->second}});
+            if (sp) {
+                for (const auto &[src, dst] : sp->legacy_excerpt_tracks) {
+                    xml.tag("Tracklist", {{"sTrack", src}, {"dstTrack", dst}});
+                }
+            } else {
+                const TracksMap &tracks = e->tracks_mapping();
+                if (!(tracks.size() == e->nstaves() * ::mu::engraving::voices) && !tracks.empty()) {
+                    for (auto it = tracks.begin(); it != tracks.end(); ++it) {
+                        xml.tag("Tracklist", {{"sTrack", it->first}, {"dstTrack", it->second}});
+                    }
                 }
             }
 
@@ -121,7 +177,16 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx) {
     xml.tag("Division", Constants::division);
     ctx.set_cur_track(muse::nidx);
 
-    if (ctx.inline_style()) {
+    if (sp) {
+        const bool force_show_one = sp->features.force_names && score->visible_part_count() == 1;
+        if (const auto *cl = score->chord_list(); inline_chord_list && cl && cl->has_470_content()) {
+            const Score *embedded_excerpt = ctx.standalone() ? nullptr : score;
+            auto write_chords = [embedded_excerpt, cl](XmlWriter &w) { cl->write_470(w, true, embedded_excerpt); };
+            score->style().save_470(xml, sp->features, force_show_one, loia::FnRef<void(XmlWriter &)>(write_chords));
+        } else {
+            score->style().save_470(xml, sp->features, force_show_one);
+        }
+    } else if (ctx.inline_style()) {
         // A standalone file has no style file beside it. Its reader starts from the
         // current defaults, while an optimized style omits values that equal the
         // defaults of the score's defaultsVersion, so every value is written.
@@ -231,18 +296,23 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx) {
     }
     ctx.set_cur_track(muse::nidx);
 
-    TWrite::write_score_spanners(score, xml, ctx);
+    if (!ctx.is_470()) {
+        TWrite::write_score_spanners(score, xml, ctx);
+    }
 
     // Test mode always embeds the parts: its reference files are single .mscx documents.
-    if ((ctx.inline_excerpts() || MScore::test_mode) && score->is_master() && !ctx.should_write_range()) {
+    // 4.70 embeds excerpts inline inside the master score for both MSCX and MSCZ.
+    if ((ctx.is_470() || ctx.inline_excerpts() || MScore::test_mode) && score->is_master() && !ctx.should_write_range()) {
         for (const Excerpt *excerpt : static_cast<MasterScore *>(score)->excerpts()) {
-            if (excerpt->excerpt_score() != score) {
-                write(excerpt->excerpt_score(), xml, ctx);
+            if (excerpt->excerpt_score() && excerpt->excerpt_score() != score) {
+                write(excerpt->excerpt_score(), xml, ctx, /*inline_chord_list=*/true);
             }
         }
     }
 
-    TWrite::write_page_locks(score, xml);
+    if (!ctx.is_470()) {
+        TWrite::write_page_locks(score, xml);
+    }
     TWrite::write_system_locks(score, xml);
     TWrite::write_system_dividers(score, xml, ctx);
 

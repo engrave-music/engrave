@@ -8,9 +8,11 @@
 #include "engrave/src/score/export_options.h"
 #include "engraving/infrastructure/mscio.h"
 #include <engrave/error.h>
+#include <engrave/output.h>
 
 namespace mu::engraving {
 struct EngravingProject;
+struct Score;
 } // namespace mu::engraving
 
 namespace music {
@@ -28,4 +30,5 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
                                                   int page);
 engrave::Result<loia::String> export_native_score(const EngineContext &context, const ScoreProject &project, loia::StrView format,
                                                   const ExportOptions &options);
+engrave::Result<engrave::ExportOutput> export_native_score_470(mu::engraving::Score &selected, loia::StrView format);
 } // namespace music

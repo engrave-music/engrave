@@ -25,6 +25,8 @@
 #include <memory>
 
 #include <loia/btree.h>
+#include <loia/optional.h>
+#include <loia/string.h>
 
 #include "../types/types.h"
 #include "global/types/string.h"
@@ -37,9 +39,14 @@ namespace mu::engraving::compat {
 struct ReadChordListHook;
 } // namespace mu::engraving::compat
 
+namespace mu::engraving::write {
+struct Write470Features;
+} // namespace mu::engraving::write
+
 namespace mu::engraving {
 struct ChordList;
 struct MStyle;
+struct Score;
 struct XmlWriter;
 struct XmlReader;
 
@@ -515,6 +522,19 @@ public:
     bool read(muse::io::IODevice *device);
     bool write(const String &) const;
     bool write(muse::io::IODevice *device, bool transaction_snapshot = false) const;
+
+    // A 4.70 export carries only a custom list that defines something.
+    bool has_470_content() const;
+    // 4.7.6 reads an inline list on top of a preset it loaded earlier, so an inline list is valid only when
+    // it restates or extends that preset. `embedded_excerpt` is the excerpt whose list is written inside its
+    // master's file and whose preset follows the master style; null selects the default-style preset of a
+    // top-level score, including an excerpt exported on its own.
+    loia::Optional<loia::String> validate_470(bool inline_preset_diff, const Score *embedded_excerpt = nullptr) const;
+    bool valid_470(bool inline_preset_diff, const Score *embedded_excerpt = nullptr) const;
+    // Writes nothing and returns false when valid_470 fails. Without `inline_preset_diff` the output is a
+    // complete chordlist.xml document; with it, a ChordList element holding only what the preset lacks.
+    bool write_470(XmlWriter &xml, bool inline_preset_diff, const Score *embedded_excerpt = nullptr) const;
+
     bool loaded() const;
 
     bool has_symbols() const { return !symbols_.empty(); }
@@ -536,6 +556,10 @@ private:
     void read(XmlReader &xml, int msc_version);
     void write(XmlWriter &xml) const;
 
+    struct Plan470;
+    bool plan_470(Plan470 &plan, bool inline_preset_diff, const Score *embedded_excerpt) const;
+    bool subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt) const;
+
     loia::BTreeMap<String, ChordSymbol> symbols_;
     bool auto_adjust_ = false;
     bool stack_modifiers_ = false;
@@ -547,5 +571,14 @@ private:
     String symbol_text_font_ = "";
 
     bool custom_chord_list_ = false; // if true, chordlist will be saved as part of score
+};
+
+// Callable as write::Write470Validator. An MSCZ export keeps the selected score's list in chordlist.xml;
+// every other list is written inline and must agree with its preset.
+struct ChordList470Validator {
+    const Score *selected = nullptr;
+    bool sidecar = false;
+
+    loia::Optional<loia::String> operator()(const Score &score, const write::Write470Features &features) const;
 };
 } // namespace mu::engraving

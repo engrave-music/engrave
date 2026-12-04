@@ -55,6 +55,7 @@ struct XmlWriter : muse::XmlStreamWriter {
     void tag_point(const AsciiStringView &name, const PointF &v);
 
     void write_xml(const String &name, const String &text, bool line_breaks = false);
+    void write_xml(const String &name, const Attributes &attrs, const String &text, bool line_breaks = false);
 
     void comment(const String &text);
 

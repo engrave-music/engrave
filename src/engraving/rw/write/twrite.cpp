@@ -25,6 +25,8 @@
 
 #include <loia/charconv.h>
 #include <loia/hash_map.h>
+#include <loia/span.h>
+#include <loia/vec.h>
 
 #include "../../infrastructure/rtti.h"
 #include "../../style/textstyle.h"
@@ -153,6 +155,7 @@
 #include "infrastructure/eidregister.h"
 #include "log.h"
 #include "types/types.h"
+#include "write470plan.h"
 #include "writecontext.h"
 
 using namespace muse;
@@ -281,6 +284,92 @@ void TWrite::write_items(const ElementList &items, XmlWriter &xml, WriteContext 
 //-----------------------------------------------------------------------------
 
 namespace {
+const Write470ScorePlan *score_plan_470(const Score *score, const WriteContext &ctx) {
+    if (!ctx.is_470() || !ctx.plan_470 || !score) return nullptr;
+    const auto it = ctx.plan_470->scores.find(score);
+    return it != ctx.plan_470->scores.end() ? &it->second : nullptr;
+}
+
+EID resolve_parenthesis_alias(EID eid, const Score *target_score, const Score *owner_score, const WriteContext &ctx) {
+    if (!ctx.is_470() || !ctx.plan_470 || !eid.is_valid()) return eid;
+    auto lookup = [&](const Score *score) {
+        if (const auto *sp = score_plan_470(score, ctx)) {
+            for (auto it = sp->parenthesis_aliases.find(eid); it != sp->parenthesis_aliases.end() && it->second != eid;
+                 it = sp->parenthesis_aliases.find(eid)) {
+                eid = it->second;
+            }
+        }
+    };
+    lookup(target_score);
+    if (owner_score && owner_score != target_score) lookup(owner_score);
+    return eid;
+}
+
+bool is_neutral_mask_470(AutoOnOff mask, bool is_slur, const MStyle &style) {
+    if (mask == AutoOnOff::AUTO) return true;
+    return mask == AutoOnOff::OFF && !style.style_b(is_slur ? Sid::MASK_SLURS : Sid::MASK_TIES);
+}
+
+int legacy_note_case(NoteCaseType c) {
+    switch (c) {
+        case NoteCaseType::AUTO: return -1;
+        case NoteCaseType::CAPITAL: return 0;
+        case NoteCaseType::LOWER: return 1;
+        case NoteCaseType::UPPER: return 2;
+    }
+    return 0;
+}
+
+int legacy_guitar_bend_type(GuitarBendType t) {
+    switch (t) {
+        case GuitarBendType::BEND: return 0;
+        case GuitarBendType::PRE_BEND: return 1;
+        case GuitarBendType::GRACE_NOTE_BEND: return 2;
+        case GuitarBendType::SLIGHT_BEND: return 3;
+        case GuitarBendType::DIVE: return 4;
+        case GuitarBendType::PRE_DIVE: return 5;
+        case GuitarBendType::DIP: return 6;
+        case GuitarBendType::SCOOP: return 7;
+    }
+    return 0;
+}
+
+void write_spanner_connector(const Write470SpannerPlacement &placement, XmlWriter &xml, WriteContext &ctx) {
+    xml.start_element("Spanner", {{"type", placement.spanner->type_name()}});
+    if (placement.start) {
+        const Fraction saved_tick = ctx.cur_tick();
+        const track_idx_t saved_track = ctx.cur_track();
+        ctx.set_cur_track(static_cast<track_idx_t>(placement.location.track()));
+        TWrite::write_item(placement.spanner, xml, ctx);
+        ctx.set_cur_tick(saved_tick);
+        ctx.set_cur_track(saved_track);
+    }
+    xml.start_element(placement.start ? "next" : "prev");
+    TWrite::write(&placement.relative_destination, xml, ctx);
+    xml.end_element();
+    xml.end_element();
+}
+
+void write_470_chordrest_connectors(const ChordRest *item, XmlWriter &xml, WriteContext &ctx) {
+    if (const auto *sp = score_plan_470(item->score(), ctx)) {
+        if (const auto it = sp->chordrest_connectors.find(item); it != sp->chordrest_connectors.end()) {
+            for (const Write470SpannerPlacement &placement : it->second) {
+                write_spanner_connector(placement, xml, ctx);
+            }
+        }
+    }
+}
+
+void write_470_note_connectors(const Note *item, XmlWriter &xml, WriteContext &ctx) {
+    if (const auto *sp = score_plan_470(item->score(), ctx)) {
+        if (const auto it = sp->note_connectors.find(item); it != sp->note_connectors.end()) {
+            for (const Write470SpannerPlacement &placement : it->second) {
+                write_spanner_connector(placement, xml, ctx);
+            }
+        }
+    }
+}
+
 void write_property_value(XmlWriter &xml, Pid pid, PropertyValue p, PropertyValue d, double spatium, double point_unit) {
     if (pid == Pid::FONT_STYLE) {
         FontStyle ds = FontStyle(d.is_valid() ? d.to_int() : 0);
@@ -343,10 +432,11 @@ double source_spatium(const EngravingItem &item) {
     return staff->spatium(at->tick());
 }
 
-void write_authored_property(const EngravingItem *owner, AuthoredChildKey child, XmlWriter &xml, Pid pid) {
+void write_authored_property(const EngravingItem *owner, AuthoredChildKey child, XmlWriter &xml, const WriteContext &ctx, Pid pid) {
     const auto *table = authored_override_table(owner);
     const auto *entry = table ? table->find(child, pid) : nullptr;
     if (!entry || entry->flags == PropertyFlags::STYLED || !entry->value.is_valid()) return;
+    if (ctx.is_470() && pid == Pid::MASK_SLURTIE && is_neutral_mask_470(entry->value.value<AutoOnOff>(), false, owner->style())) return;
     PropertyValue value = entry->value;
     PropertyValue d;
     const double unit = entry->unit == AuthoredOverrideUnit::SPATIUM    ? owner->style().spatium() :
@@ -411,37 +501,45 @@ void write_authored_unit(const EngravingItem *owner, AuthoredChildKey child, Xml
     }
 }
 
+EID resolve_authored_link(const EngravingItem *owner, AuthoredChildKey child, const AuthoredOverrideCarrier *carrier,
+                          const WriteContext &ctx) {
+    if (!owner->links() || ctx.clipboardmode() || ctx.standalone()) return EID::invalid();
+    const auto *main = owner->links()->main_element();
+    if (main == owner || !main->is_engraving_item()) return EID::invalid();
+    const auto *main_table = authored_override_table(to_engraving_item(main));
+    auto matching = child;
+    if (owner->is_chord() && main->is_chord() && child.subordinal == 1 &&
+        (child.role == AuthoredChildRole::PAREN_LEFT || child.role == AuthoredChildRole::PAREN_RIGHT)) {
+        const auto &groups = to_chord(owner)->note_parentheses();
+        matching.ordinal = UINT32_MAX;
+        if (child.ordinal < groups.size()) {
+            const auto *main_chord = to_chord(main);
+            matching.ordinal =
+                static_cast<uint32_t>(main_chord->parenthesis_group_index(main_chord->matching_parenthesis_group(*groups[child.ordinal])));
+        }
+    }
+    const auto *target = main_table ? main_table->carrier(matching) : nullptr;
+    bool emitted = true;
+    if (main->is_chord()) {
+        const auto *chord = to_chord(main);
+        if (child.role == AuthoredChildRole::STEM)
+            emitted = main_table && (main_table->has_entries(matching) || !chord->stem_user_length().is_zero());
+        if (child.role == AuthoredChildRole::HOOK || child.role == AuthoredChildRole::STEM_SLASH)
+            emitted = main_table && main_table->has_entries(matching);
+    }
+    if (!emitted || !target || !target->legacy_eid.is_valid()) return EID::invalid();
+    const EID target_eid = resolve_parenthesis_alias(target->legacy_eid, main->score(), owner->score(), ctx);
+    if (ctx.is_470() && carrier && carrier->legacy_eid.is_valid() && target_eid == carrier->legacy_eid) return EID::invalid();
+    return target_eid;
+}
+
 void write_authored_common(const EngravingItem *owner, AuthoredChildKey child, XmlWriter &xml, WriteContext &ctx) {
     const auto &table = *authored_override_table(owner);
     const auto *carrier = table.carrier(child);
     if (carrier && carrier->legacy_eid.is_valid()) xml.tag("eid", carrier->legacy_eid.to_std_string());
-    write_authored_property(owner, child, xml, Pid::AUTOPLACE);
-    if (owner->links() && !ctx.clipboardmode() && !ctx.standalone()) {
-        const auto *main = owner->links()->main_element();
-        if (main != owner && main->is_engraving_item()) {
-            const auto *main_table = authored_override_table(to_engraving_item(main));
-            auto matching = child;
-            if (owner->is_chord() && main->is_chord() && child.subordinal == 1 &&
-                (child.role == AuthoredChildRole::PAREN_LEFT || child.role == AuthoredChildRole::PAREN_RIGHT)) {
-                const auto &groups = to_chord(owner)->note_parentheses();
-                matching.ordinal = UINT32_MAX;
-                if (child.ordinal < groups.size()) {
-                    const auto *main_chord = to_chord(main);
-                    matching.ordinal = static_cast<uint32_t>(
-                        main_chord->parenthesis_group_index(main_chord->matching_parenthesis_group(*groups[child.ordinal])));
-                }
-            }
-            const auto *target = main_table ? main_table->carrier(matching) : nullptr;
-            bool emitted = true;
-            if (main->is_chord()) {
-                const auto *chord = to_chord(main);
-                if (child.role == AuthoredChildRole::STEM)
-                    emitted = main_table && (main_table->has_entries(matching) || !chord->stem_user_length().is_zero());
-                if (child.role == AuthoredChildRole::HOOK || child.role == AuthoredChildRole::STEM_SLASH)
-                    emitted = main_table && main_table->has_entries(matching);
-            }
-            if (emitted && target && target->legacy_eid.is_valid()) xml.tag("linkedTo", target->legacy_eid.to_std_string());
-        }
+    write_authored_property(owner, child, xml, ctx, Pid::AUTOPLACE);
+    if (const EID linked = resolve_authored_link(owner, child, carrier, ctx); linked.is_valid()) {
+        xml.tag("linkedTo", linked.to_std_string());
     }
     if (carrier) {
         const auto track = carrier->track == muse::nidx ? owner->track() : carrier->track;
@@ -452,7 +550,7 @@ void write_authored_common(const EngravingItem *owner, AuthoredChildKey child, X
          {Pid::COLOR, Pid::VISIBLE, Pid::Z, Pid::OFFSET, Pid::PLACEMENT, Pid::POSITION_LINKED_TO_MASTER, Pid::APPEARANCE_LINKED_TO_MASTER})
         if (pid != Pid::OFFSET || child.role != AuthoredChildRole::SPANNER_SEGMENT ||
             (table.find(child, pid) && !table.find(child, pid)->value.value<PointF>().is_null()))
-            write_authored_property(owner, child, xml, pid);
+            write_authored_property(owner, child, xml, ctx, pid);
 }
 
 void write_authored_child(const EngravingItem *owner, AuthoredChildKey child, const char *tag, XmlWriter &xml, WriteContext &ctx) {
@@ -460,7 +558,7 @@ void write_authored_child(const EngravingItem *owner, AuthoredChildKey child, co
     const auto &table = *authored_override_table(owner);
     if (child.role == AuthoredChildRole::PAREN_LEFT || child.role == AuthoredChildRole::PAREN_RIGHT) {
         if (table.find(child, Pid::HORIZONTAL_DIRECTION))
-            write_authored_property(owner, child, xml, Pid::HORIZONTAL_DIRECTION);
+            write_authored_property(owner, child, xml, ctx, Pid::HORIZONTAL_DIRECTION);
         else if (child.role == AuthoredChildRole::PAREN_RIGHT)
             xml.tag_property(Pid::HORIZONTAL_DIRECTION, PropertyValue::from_value(DirectionH::RIGHT),
                              PropertyValue::from_value(DirectionH::LEFT));
@@ -473,7 +571,7 @@ void write_authored_child(const EngravingItem *owner, AuthoredChildKey child, co
     if (child.role == AuthoredChildRole::STEM) {
         const auto length = static_cast<const Chord *>(owner)->stem_user_length();
         if (!length.is_zero()) xml.tag("userLen", length.val());
-        write_authored_property(owner, child, xml, Pid::LINE_WIDTH);
+        write_authored_property(owner, child, xml, ctx, Pid::LINE_WIDTH);
     }
     for (const auto &entry : table.entries) {
         if (entry.child != child || common_authored_property(entry.pid) ||
@@ -482,7 +580,99 @@ void write_authored_child(const EngravingItem *owner, AuthoredChildKey child, co
             (child.role == AuthoredChildRole::STEM && entry.pid == Pid::LINE_WIDTH) ||
             (child.role == AuthoredChildRole::HOOK && (entry.pid == Pid::SYMBOL || entry.pid == Pid::SCORE_FONT)))
             continue;
-        write_authored_property(owner, child, xml, entry.pid);
+        write_authored_property(owner, child, xml, ctx, entry.pid);
+    }
+    xml.end_element();
+}
+
+void write_merged_authored_paren(const Chord *owner, AuthoredChildRole role, loia::Span<const unsigned> source_ordinals, XmlWriter &xml,
+                                 WriteContext &ctx) {
+    if (source_ordinals.empty()) return;
+    if (source_ordinals.size() == 1) {
+        write_authored_child(owner, {role, source_ordinals[0], 0, 1}, "Parenthesis", xml, ctx);
+        return;
+    }
+
+    const auto &table = owner->authored_overrides;
+    auto has_authored = [&](AuthoredChildKey key, Pid pid) {
+        const auto *entry = table.find(key, pid);
+        return entry && entry->flags != PropertyFlags::STYLED && entry->value.is_valid();
+    };
+    auto write_first_authored = [&](Pid pid) {
+        for (unsigned ord : source_ordinals) {
+            const AuthoredChildKey key{role, ord, 0, 1};
+            if (has_authored(key, pid)) {
+                write_authored_property(owner, key, xml, ctx, pid);
+                return true;
+            }
+        }
+        return false;
+    };
+
+    xml.start_element("Parenthesis");
+    if (!write_first_authored(Pid::HORIZONTAL_DIRECTION) && role == AuthoredChildRole::PAREN_RIGHT) {
+        xml.tag_property(Pid::HORIZONTAL_DIRECTION, PropertyValue::from_value(DirectionH::RIGHT),
+                         PropertyValue::from_value(DirectionH::LEFT));
+    }
+
+    EID self_eid = EID::invalid();
+    for (unsigned ord : source_ordinals) {
+        if (const auto *carrier = table.carrier({role, ord, 0, 1}); carrier && carrier->legacy_eid.is_valid()) {
+            self_eid = carrier->legacy_eid;
+            xml.tag("eid", self_eid.to_std_string());
+            break;
+        }
+    }
+
+    write_first_authored(Pid::AUTOPLACE);
+
+    for (unsigned ord : source_ordinals) {
+        const AuthoredChildKey key{role, ord, 0, 1};
+        const EID linked = resolve_authored_link(owner, key, table.carrier(key), ctx);
+        if (linked.is_valid() && linked != self_eid) {
+            xml.tag("linkedTo", linked.to_std_string());
+            break;
+        }
+    }
+
+    for (unsigned ord : source_ordinals) {
+        if (const auto *carrier = table.carrier({role, ord, 0, 1})) {
+            const auto track = carrier->track == muse::nidx ? owner->track() : carrier->track;
+            if (track != ctx.cur_track() && track != muse::nidx) {
+                xml.tag("track", static_cast<int>(track) + ctx.track_diff());
+                break;
+            }
+        }
+    }
+
+    bool wrote_unit = false;
+    for (unsigned ord : source_ordinals) {
+        const AuthoredChildKey key{role, ord, 0, 1};
+        for (const auto &entry : table.entries) {
+            if (entry.child == key && property_type(entry.pid) == PType::POINT && entry.unit == AuthoredOverrideUnit::MILLIMETRE) {
+                xml.tag_property(Pid::SIZE_SPATIUM_DEPENDENT, PropertyValue(false), PropertyValue());
+                wrote_unit = true;
+                break;
+            }
+        }
+        if (wrote_unit) break;
+    }
+
+    for (Pid pid :
+         {Pid::COLOR, Pid::VISIBLE, Pid::Z, Pid::OFFSET, Pid::PLACEMENT, Pid::POSITION_LINKED_TO_MASTER, Pid::APPEARANCE_LINKED_TO_MASTER})
+        write_first_authored(pid);
+
+    loia::Vec<Pid> emitted;
+    for (unsigned ord : source_ordinals) {
+        const AuthoredChildKey key{role, ord, 0, 1};
+        for (const auto &entry : table.entries) {
+            if (entry.child != key || entry.flags == PropertyFlags::STYLED || !entry.value.is_valid() ||
+                common_authored_property(entry.pid) || entry.pid == Pid::HORIZONTAL_DIRECTION ||
+                std::find(emitted.begin(), emitted.end(), entry.pid) != emitted.end())
+                continue;
+            write_authored_property(owner, key, xml, ctx, entry.pid);
+            emitted.push_back(entry.pid);
+        }
     }
     xml.end_element();
 }
@@ -504,14 +694,14 @@ void write_authored_segment_text(const EngravingItem *owner, const AuthoredOverr
     std::vector<Pid> written;
     for (const auto &property : *text_style(text_style_type)) {
         if (common_authored_property(property.pid) || property.pid == Pid::TEXT_STYLE) continue;
-        write_authored_property(owner, key, xml, property.pid);
+        write_authored_property(owner, key, xml, ctx, property.pid);
         written.push_back(property.pid);
     }
     for (const auto &entry : table.entries) {
         if (entry.child != key || common_authored_property(entry.pid) || entry.pid == Pid::TEXT_STYLE || entry.pid == Pid::TEXT ||
             std::find(written.begin(), written.end(), entry.pid) != written.end())
             continue;
-        write_authored_property(owner, key, xml, entry.pid);
+        write_authored_property(owner, key, xml, ctx, entry.pid);
     }
     if (const auto *text = table.find(key, Pid::TEXT)) {
         if (const auto *value = text->value.string_value())
@@ -529,7 +719,24 @@ void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &x
     for (const auto &carrier : table.carriers) {
         const auto key = carrier.child;
         if (key.role != role || (nested_spanner_role(role) && key.subordinal != 1)) continue;
-        if (slur)
+        if (ctx.is_470() && !slur) {
+            const Spanner *line = nullptr;
+            if (role == AuthoredChildRole::HOLD_LINE && owner->is_guitar_bend()) {
+                line = to_guitar_bend(owner)->hold_line();
+            } else if (owner->is_spanner()) {
+                line = to_spanner(owner);
+            }
+            const auto segments = line ? loia::Span<SpannerSegment *const>(line->spanner_segments()) : loia::Span<SpannerSegment *const>{};
+            for (; next < key.ordinal; ++next) {
+                const auto subtype = (!segments.empty() && next < segments.size()) ? segments[next]->spanner_segment_type() :
+                                     next == 0                                     ? SpannerSegmentType::BEGIN :
+                                                                                     SpannerSegmentType::MIDDLE;
+                xml.start_element("Segment");
+                xml.tag("subtype", static_cast<int>(subtype));
+                xml.end_element();
+            }
+            xml.start_element("Segment");
+        } else if (slur)
             xml.start_element(TConv::to_xml(carrier.type), {{"no", key.ordinal}});
         else if (key.ordinal != next)
             xml.start_element("Segment", {{"no", key.ordinal}});
@@ -547,12 +754,12 @@ void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &x
                 if (ctx.transaction_snapshot() || xml.round_trip_doubles()) point *= owner->style().spatium();
                 xml.tag_point(pid == Pid::OFFSET ? "offset" : "off2", point);
             }
-            write_authored_property(owner, key, xml, Pid::BEND_VERTEX_OFF);
+            write_authored_property(owner, key, xml, ctx, Pid::BEND_VERTEX_OFF);
         } else {
             for (auto pid : {Pid::SLUR_UOFF1, Pid::SLUR_UOFF2, Pid::SLUR_UOFF3, Pid::SLUR_UOFF4})
-                write_authored_property(owner, key, xml, pid);
+                write_authored_property(owner, key, xml, ctx, pid);
         }
-        write_authored_property(owner, key, xml, Pid::MIN_DISTANCE);
+        write_authored_property(owner, key, xml, ctx, Pid::MIN_DISTANCE);
         for (const auto &text : table.carriers)
             if (role == AuthoredChildRole::SPANNER_SEGMENT && text.child.role == AuthoredChildRole::SEGMENT_TEXT &&
                 text.child.ordinal == key.ordinal)
@@ -562,7 +769,7 @@ void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &x
             if (entry.child != key || common_authored_property(entry.pid) || entry.pid == Pid::SUBTYPE || entry.pid == Pid::OFFSET2 ||
                 entry.pid == Pid::MIN_DISTANCE || entry.pid == Pid::BEND_VERTEX_OFF || legacy_grip_property(entry.pid))
                 continue;
-            write_authored_property(owner, key, xml, entry.pid);
+            write_authored_property(owner, key, xml, ctx, entry.pid);
         }
         xml.end_element();
     }
@@ -577,7 +784,7 @@ void write_authored_spanner(const EngravingItem *owner, AuthoredChildRole role, 
     if (slur) xml.tag("isHalfSlurAbove", role == AuthoredChildRole::TAPPING_SLUR_ABOVE);
     write_authored_common(owner, key, xml, ctx);
     for (const auto &entry : table.entries) {
-        if (entry.child == key && !common_authored_property(entry.pid)) write_authored_property(owner, key, xml, entry.pid);
+        if (entry.child == key && !common_authored_property(entry.pid)) write_authored_property(owner, key, xml, ctx, entry.pid);
     }
     write_authored_segments(owner, slur, xml, ctx, role);
     xml.end_element();
@@ -728,6 +935,13 @@ void TWrite::write_item_link(const EngravingObject *item, XmlWriter &xml, WriteC
         return;
     }
 
+    if (ctx.is_470() && item->is_spanner() && !item->is_partial_tie() && !item->is_laissez_vib() &&
+        item->type() != ElementType::LYRICSLINE) {
+        const EID first = ctx.first_emitted_spanner_link(item->links(), item->type(), item->eid());
+        if (first != item->eid()) xml.tag("linkedTo", first.to_std_string());
+        return;
+    }
+
     if (ctx.standalone()) {
         const EID first = ctx.standalone_link(item->links(), item->eid());
         if (first != item->eid()) xml.tag("linkedTo", first.to_std_string());
@@ -738,6 +952,10 @@ void TWrite::write_item_link(const EngravingObject *item, XmlWriter &xml, WriteC
     if (main_element != item) {
         EID eid_of_main_element = main_element->eid();
         DO_ASSERT(eid_of_main_element.is_valid());
+        if (ctx.is_470() && item->is_parenthesis()) {
+            eid_of_main_element = resolve_parenthesis_alias(eid_of_main_element, main_element->score(), item->score(), ctx);
+            if (eid_of_main_element == item->eid()) return;
+        }
         xml.tag("linkedTo", eid_of_main_element.to_std_string());
     }
 }
@@ -773,10 +991,13 @@ void TWrite::write_item_properties(const EngravingItem *item, XmlWriter &xml, Wr
 
     write_item_link(item, xml, ctx);
 
-    bool write_spanner_track = item->is_spanner() && (to_spanner(item)->anchor() == Spanner::Anchor::NOTE ||
-                                                      (to_spanner(item)->anchor() == Spanner::Anchor::SEGMENT && ctx.clipboardmode()));
-    if ((item->track() != ctx.cur_track() && item->track() != muse::nidx && !item->is_beam() && !item->is_tuplet()) ||
-        write_spanner_track) {
+    const bool write_spanner_track = !ctx.is_470() && item->is_spanner() &&
+                                     (to_spanner(item)->anchor() == Spanner::Anchor::NOTE ||
+                                      (to_spanner(item)->anchor() == Spanner::Anchor::SEGMENT && ctx.clipboardmode()));
+    const bool suppress_470_lyrics_line_track = ctx.is_470() && item->type() == ElementType::LYRICSLINE;
+    if (!suppress_470_lyrics_line_track &&
+        ((item->track() != ctx.cur_track() && item->track() != muse::nidx && !item->is_beam() && !item->is_tuplet()) ||
+         write_spanner_track)) {
         // Writing track number for beams and tuplets is redundant as it is calculated
         // during layout.
         int t = static_cast<int>(item->track()) + ctx.track_diff();
@@ -973,7 +1194,9 @@ void TWrite::write(const Beam *item, XmlWriter &xml, WriteContext &ctx) {
         for (const auto &entry : item->authored_overrides.entries) {
             if (entry.child.role != AuthoredChildRole::BEAM_FRAGMENT || entry.child.direction != direction || entry.pid != Pid::BEAM_POS)
                 continue;
-            if (direction != idx)
+            if (ctx.is_470() && direction == idx)
+                xml.start_element("Fragment");
+            else if (direction != idx)
                 xml.start_element("Fragment", {{"no", entry.child.ordinal}, {"direction", direction}});
             else if (entry.child.ordinal != next)
                 xml.start_element("Fragment", {{"no", entry.child.ordinal}});
@@ -1175,24 +1398,43 @@ void TWrite::write(const Chord *item, XmlWriter &xml, WriteContext &ctx) {
         write(note, xml, ctx);
     }
 
-    uint32_t paren_ordinal = 0;
-    for (const NoteParenthesisInfo *paren_pair : item->note_parentheses()) {
-        xml.start_element("NoteParenGroup");
-
-        for (auto role : {AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
-            const AuthoredChildKey key{role, paren_ordinal, 0, 1};
-            write_authored_child(item, key, "Parenthesis", xml, ctx);
+    if (ctx.is_470()) {
+        if (const auto *sp = score_plan_470(item->score(), ctx)) {
+            if (const auto it = sp->note_paren_groups.find(item); it != sp->note_paren_groups.end()) {
+                for (const Write470NoteParenMerge &group : it->second) {
+                    xml.start_element("NoteParenGroup");
+                    for (auto role : {AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
+                        write_merged_authored_paren(item, role, group.source_ordinals, xml, ctx);
+                    }
+                    xml.start_element("Notes");
+                    for (int idx : group.note_indices) {
+                        xml.tag("NoteIdx", idx);
+                    }
+                    xml.end_element();
+                    xml.end_element();
+                }
+            }
         }
-        ++paren_ordinal;
+    } else {
+        uint32_t paren_ordinal = 0;
+        for (const NoteParenthesisInfo *paren_pair : item->note_parentheses()) {
+            xml.start_element("NoteParenGroup");
 
-        xml.start_element("Notes");
-        for (const Note *note : paren_pair->notes()) {
-            const EID note_eid = note->eid();
-            if (!note_eid.is_valid()) throw std::logic_error("native writer: missing parenthesized note EID");
-            xml.tag("NoteEID", note_eid.to_std_string());
+            for (auto role : {AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
+                const AuthoredChildKey key{role, paren_ordinal, 0, 1};
+                write_authored_child(item, key, "Parenthesis", xml, ctx);
+            }
+            ++paren_ordinal;
+
+            xml.start_element("Notes");
+            for (const Note *note : paren_pair->notes()) {
+                const EID note_eid = note->eid();
+                if (!note_eid.is_valid()) throw std::logic_error("native writer: missing parenthesized note EID");
+                xml.tag("NoteEID", note_eid.to_std_string());
+            }
+            xml.end_element();
+            xml.end_element();
         }
-        xml.end_element();
-        xml.end_element();
     }
 
     if (item->arpeggio()) {
@@ -1212,6 +1454,9 @@ void TWrite::write(const Chord *item, XmlWriter &xml, WriteContext &ctx) {
             continue;
         }
         write_item(e, xml, ctx);
+    }
+    if (ctx.is_470()) {
+        write_470_chordrest_connectors(item, xml, ctx);
     }
     xml.end_element();
 }
@@ -1301,12 +1546,16 @@ void TWrite::write(const ChordLine *item, XmlWriter &xml, WriteContext &ctx) {
     write_item_properties(item, xml, ctx);
     if (item->has_source_offsets()) {
         const auto offsets = item->xml_source_offsets();
-        // Emit all four, including zeros and dormant straight/wavy controls.
-        // Serialization never depends on whether a layout has run.
-        xml.tag("o1", {{"x", chord_line_number_text(offsets[0].x())}, {"y", chord_line_number_text(offsets[0].y())}});
-        xml.tag("o2", {{"x", chord_line_number_text(offsets[1].x())}, {"y", chord_line_number_text(offsets[1].y())}});
-        xml.tag("o3", {{"x", chord_line_number_text(offsets[2].x())}, {"y", chord_line_number_text(offsets[2].y())}});
-        xml.tag("o4", {{"x", chord_line_number_text(offsets[3].x())}, {"y", chord_line_number_text(offsets[3].y())}});
+        // Emit all four in 5.00, including zeros and dormant straight/wavy controls.
+        // In 4.70, omit inactive or zero controls.
+        static constexpr const char *names[4]{"o1", "o2", "o3", "o4"};
+        for (size_t i = 0; i < 4; ++i) {
+            if (ctx.is_470() && (item->chord_line_type() == ChordLineType::NOTYPE || item->is_wavy() ||
+                                 (item->is_straight() && (i == 1 || i == 2)) || (offsets[i].x() == 0.0 && offsets[i].y() == 0.0))) {
+                continue;
+            }
+            xml.tag(names[i], {{"x", chord_line_number_text(offsets[i].x())}, {"y", chord_line_number_text(offsets[i].y())}});
+        }
     } else if (item->modified()) {
         const PainterPath &path = item->legacy_absolute_path();
         size_t n = path.element_count();
@@ -1561,7 +1810,11 @@ void TWrite::write(const Glissando *item, XmlWriter &xml, WriteContext &ctx) {
 
 void TWrite::write(const GuitarBend *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
-    xml.tag("guitarBendType", TConv::to_xml(item->bend_type()));
+    if (ctx.is_470()) {
+        xml.tag("guitarBendType", legacy_guitar_bend_type(item->bend_type()));
+    } else {
+        xml.tag("guitarBendType", TConv::to_xml(item->bend_type()));
+    }
     xml.tag("bendStartTimeFactor", item->start_time_factor());
     xml.tag("bendEndTimeFactor", item->end_time_factor());
 
@@ -1606,31 +1859,33 @@ void TWrite::write_properties(const SLine *item, XmlWriter &xml, WriteContext &c
 
 void TWrite::write_properties(const Spanner *item, XmlWriter &xml, WriteContext &ctx) {
     write_property(item, xml, Pid::PLAY);
-    if (item->anchor() == Spanner::Anchor::SEGMENT) {
-        int t2 = static_cast<int>(item->track2()) + ctx.track_diff();
-        xml.tag("track2", t2);
-        xml.tag_fraction("startTick", item->tick(),
-                         /* default = */ Fraction(-1, 0)); // Need to be able to write start of score, so a different default is needed
-        xml.tag_fraction("ticks", item->ticks());
-    } else if (!item->is_guitar_bend_hold()) {
-        /* GuitarBendHold lines are regenerated during layout by GuitarBend::updateHoldLine(),
-         * which recomputes their endpoints, so there is no point in serializing them */
+    if (!ctx.is_470()) {
+        if (item->anchor() == Spanner::Anchor::SEGMENT) {
+            int t2 = static_cast<int>(item->track2()) + ctx.track_diff();
+            xml.tag("track2", t2);
+            xml.tag_fraction("startTick", item->tick(),
+                             /* default = */ Fraction(-1, 0)); // Need to be able to write start of score, so a different default is needed
+            xml.tag_fraction("ticks", item->ticks());
+        } else if (!item->is_guitar_bend_hold()) {
+            /* GuitarBendHold lines are regenerated during layout by GuitarBend::updateHoldLine(),
+             * which recomputes their endpoints, so there is no point in serializing them */
 
-        const bool is_partial_tie_or_lv = item->is_partial_tie() || item->is_laissez_vib();
-        const bool has_start_end_elements = item->start_element() && item->end_element();
-        IF_ASSERT_FAILED(is_partial_tie_or_lv || has_start_end_elements) {
-            write_item_properties(item, xml, ctx);
-            return;
-        }
-        if (EngravingItem *start_el = item->start_element()) {
-            const EID start_el_eid = start_el->eid();
-            if (!start_el_eid.is_valid()) throw std::logic_error("native writer: missing spanner start EID");
-            xml.tag("startElement", start_el_eid.to_std_string());
-        }
-        if (EngravingItem *end_el = item->end_element()) {
-            const EID end_el_eid = end_el->eid();
-            if (!end_el_eid.is_valid()) throw std::logic_error("native writer: missing spanner end EID");
-            xml.tag("endElement", end_el_eid.to_std_string());
+            const bool is_partial_tie_or_lv = item->is_partial_tie() || item->is_laissez_vib();
+            const bool has_start_end_elements = item->start_element() && item->end_element();
+            IF_ASSERT_FAILED(is_partial_tie_or_lv || has_start_end_elements) {
+                write_item_properties(item, xml, ctx);
+                return;
+            }
+            if (EngravingItem *start_el = item->start_element()) {
+                const EID start_el_eid = start_el->eid();
+                if (!start_el_eid.is_valid()) throw std::logic_error("native writer: missing spanner start EID");
+                xml.tag("startElement", start_el_eid.to_std_string());
+            }
+            if (EngravingItem *end_el = item->end_element()) {
+                const EID end_el_eid = end_el->eid();
+                if (!end_el_eid.is_valid()) throw std::logic_error("native writer: missing spanner end EID");
+                xml.tag("endElement", end_el_eid.to_std_string());
+            }
         }
     }
     write_item_properties(item, xml, ctx);
@@ -1745,11 +2000,19 @@ void TWrite::write(const Harmony *item, XmlWriter &xml, WriteContext &ctx) {
 
     // check tpcs valid?
     if (item->root_case() != NoteCaseType::CAPITAL) {
-        xml.tag("rootCase", TConv::to_xml(item->root_case()));
+        if (ctx.is_470()) {
+            xml.tag("rootCase", legacy_note_case(item->root_case()));
+        } else {
+            xml.tag("rootCase", TConv::to_xml(item->root_case()));
+        }
     }
 
     if (item->bass_case() != NoteCaseType::CAPITAL) {
-        xml.tag("bassCase", TConv::to_xml(item->bass_case()));
+        if (ctx.is_470()) {
+            xml.tag("bassCase", legacy_note_case(item->bass_case()));
+        } else {
+            xml.tag("bassCase", TConv::to_xml(item->bass_case()));
+        }
     }
 
     for (const HarmonyInfo *info : item->chords()) {
@@ -1773,7 +2036,9 @@ void TWrite::write(const Harmony *item, XmlWriter &xml, WriteContext &ctx) {
     }
 
     write_property(item, xml, Pid::HARMONY_DO_NOT_STACK_MODIFIERS);
-    write_property(item, xml, Pid::EXCLUDE_VERTICAL_ALIGN);
+    if (!ctx.is_470() || item->get_property(Pid::EXCLUDE_VERTICAL_ALIGN).to_bool()) {
+        write_property(item, xml, Pid::EXCLUDE_VERTICAL_ALIGN);
+    }
     write_properties(to_text_base(item), xml, ctx, false);
     //Pid::HARMONY_VOICE_LITERAL, Pid::HARMONY_VOICING, Pid::HARMONY_DURATION
     //written by the above function call because they are part of element style
@@ -1832,7 +2097,7 @@ void TWrite::write(const Image *item, XmlWriter &xml, WriteContext &ctx) {
     xml.end_element();
 }
 
-void TWrite::write(const Instrument *item, XmlWriter &xml, WriteContext &, const Part *part) {
+void TWrite::write(const Instrument *item, XmlWriter &xml, WriteContext &ctx, const Part *part, const EngravingObject *owner) {
     if (item->id().is_empty()) {
         xml.start_element("Instrument");
     } else {
@@ -1843,7 +2108,22 @@ void TWrite::write(const Instrument *item, XmlWriter &xml, WriteContext &, const
         xml.tag("soundId", item->sound_id());
     }
 
-    if (!item->instrument_label().empty()) {
+    if (ctx.is_470()) {
+        const EngravingObject *name_owner = owner ? owner : static_cast<const EngravingObject *>(part);
+        if (const auto *sp = name_owner ? score_plan_470(name_owner->score(), ctx) : nullptr) {
+            if (const auto it = sp->legacy_instrument_names.find(name_owner); it != sp->legacy_instrument_names.end()) {
+                for (const Write470InstrumentName &name : it->second) {
+                    const char *tag = name.long_name ? "longName" : "shortName";
+                    const String text(name.xml_text.view());
+                    if (name.position) {
+                        xml.write_xml(tag, {{"pos", name.position}}, text);
+                    } else {
+                        xml.write_xml(tag, text);
+                    }
+                }
+            }
+        }
+    } else if (!item->instrument_label().empty()) {
         write(item->instrument_label(), xml);
     }
 
@@ -2120,7 +2400,7 @@ void TWrite::write(const NamedEventList *item, XmlWriter &xml, const AsciiString
 
 void TWrite::write(const InstrumentChange *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
-    write(item->instrument(), xml, ctx, item->part());
+    write(item->instrument(), xml, ctx, item->part(), item);
     if (item->init()) {
         xml.tag("init", item->init());
     }
@@ -2169,10 +2449,10 @@ void TWrite::write(const KeySig *item, XmlWriter &xml, WriteContext &ctx) {
     if (custom_numbering) {
         xml.tag("jianpuNumbering", TConv::to_xml(item->jianpu_numbering()));
     }
-    if (custom_numbering || item->jianpu_tonic_key() != Key::C) {
+    if (custom_numbering || (!ctx.is_470() && item->jianpu_tonic_key() != Key::C)) {
         xml.tag("jianpuTonicKey", TConv::to_xml(item->jianpu_tonic_key()));
     }
-    if (custom_numbering || item->jianpu_tonic_mode() != KeyMode::MAJOR) {
+    if (custom_numbering || (!ctx.is_470() && item->jianpu_tonic_mode() != KeyMode::MAJOR)) {
         xml.tag("jianpuTonicMode", TConv::to_xml(item->jianpu_tonic_mode()));
     }
 
@@ -2277,7 +2557,9 @@ void TWrite::write(const MeasureRepeat *item, XmlWriter &xml, WriteContext &ctx)
     xml.start_element(item);
     write_property(item, xml, Pid::SUBTYPE);
     write_properties(to_rest(item), xml, ctx);
-    write_property(item, xml, Pid::MEASURE_REPEAT_NUMBER_OFFSET);
+    if (!ctx.is_470() || !item->number_offset().is_zero()) {
+        write_property(item, xml, Pid::MEASURE_REPEAT_NUMBER_OFFSET);
+    }
     write_items(item->el(), xml, ctx);
     xml.end_element();
 }
@@ -2324,8 +2606,10 @@ void TWrite::write(const Note *item, XmlWriter &xml, WriteContext &ctx) {
         write(item->outgoing_partial_tie(), xml, ctx);
     }
 
-    if (Tie *tie_back = item->tie_back_non_partial()) {
-        TWrite::write_item(tie_back, xml, ctx);
+    if (!ctx.is_470()) {
+        if (Tie *tie_back = item->tie_back_non_partial()) {
+            TWrite::write_item(tie_back, xml, ctx);
+        }
     }
 
     if ((item->chord() == 0 || item->chord()->play_event_type() != PlayEventType::AUTO) && !item->play_events().empty()) {
@@ -2341,8 +2625,10 @@ void TWrite::write(const Note *item, XmlWriter &xml, WriteContext &ctx) {
         write_property(item, xml, id);
     }
 
-    for (Spanner *e : item->spanner_back()) {
-        TWrite::write_item(e, xml, ctx);
+    if (!ctx.is_470()) {
+        for (Spanner *e : item->spanner_back()) {
+            TWrite::write_item(e, xml, ctx);
+        }
     }
 
     for (EngravingItem *e : item->chord()->el()) {
@@ -2356,6 +2642,10 @@ void TWrite::write(const Note *item, XmlWriter &xml, WriteContext &ctx) {
     }
 
     write_property(item, xml, Pid::HIDE_GENERATED_PARENTHESES);
+
+    if (ctx.is_470()) {
+        write_470_note_connectors(item, xml, ctx);
+    }
 
     xml.end_element();
 }
@@ -2415,26 +2705,36 @@ void TWrite::write(const Parenthesis *item, XmlWriter &xml, WriteContext &ctx) {
 }
 
 void TWrite::write(const Part *item, XmlWriter &xml, WriteContext &ctx) {
-    if (item->is_shared_part()) {
+    if (!ctx.is_470() && item->is_shared_part()) {
         write(to_shared_part(item), xml, ctx);
         return;
     }
 
-    xml.start_element(item, {{"id", item->id().to_uint64()}});
-
-    write_item_eid(item, xml);
+    if (ctx.is_470()) {
+        xml.start_element("Part", item, {{"id", item->id().to_uint64()}});
+    } else {
+        xml.start_element(item, {{"id", item->id().to_uint64()}});
+        write_item_eid(item, xml);
+    }
 
     write_properties(item, xml, ctx);
 
-    if (SharedPart *shared_part = item->shared_part()) {
-        DO_ASSERT(shared_part->eid().is_valid());
-        xml.tag("sharedPart", shared_part->eid().to_std_string());
+    if (!ctx.is_470()) {
+        if (SharedPart *shared_part = item->shared_part()) {
+            DO_ASSERT(shared_part->eid().is_valid());
+            xml.tag("sharedPart", shared_part->eid().to_std_string());
+        }
     }
 
     xml.end_element();
 }
 
 void TWrite::write(const SharedPart *item, XmlWriter &xml, WriteContext &ctx) {
+    if (ctx.is_470()) {
+        write(static_cast<const Part *>(item), xml, ctx);
+        return;
+    }
+
     xml.start_element(item, {{"id", item->id().to_uint64()}});
 
     write_item_eid(item, xml);
@@ -2500,7 +2800,11 @@ void TWrite::write_properties(const Part *item, XmlWriter &xml, WriteContext &ct
         }
     }
 
-    write(item->instrument(), xml, ctx, item);
+    if (ctx.is_470()) {
+        xml.tag("trackName", item->part_name());
+    }
+
+    write(item->instrument(), xml, ctx, item, item);
 }
 
 void TWrite::write(const PartialTie *item, XmlWriter &xml, WriteContext &ctx) {
@@ -2514,6 +2818,10 @@ void TWrite::write(const PartialTie *item, XmlWriter &xml, WriteContext &ctx) {
 void TWrite::write(const PartialLyricsLine *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
     for (Pid pid : {Pid::VERSE, Pid::CENTER_BETWEEN_STAVES}) {
+        if (ctx.is_470() && pid == Pid::CENTER_BETWEEN_STAVES &&
+            (item->center_between_staves() != AutoOnOff::ON || item->score()->nstaves() < 2)) {
+            continue;
+        }
         if (item->property_flags(pid) == PropertyFlags::NOSTYLE) {
             write_property(item, xml, pid);
         }
@@ -2578,6 +2886,10 @@ void TWrite::write(const Rest *item, XmlWriter &xml, WriteContext &ctx) {
         if (carrier.child.role == AuthoredChildRole::DOT) write_authored_child(item, carrier.child, "NoteDot", xml, ctx);
     }
 
+    if (ctx.is_470()) {
+        write_470_chordrest_connectors(item, xml, ctx);
+    }
+
     xml.end_element();
 }
 
@@ -2607,7 +2919,9 @@ void TWrite::write_properties(const SlurTie *item, XmlWriter &xml, WriteContext 
     write_authored_segments(item, true, xml, ctx);
     write_property(item, xml, Pid::SLUR_DIRECTION);
     write_property(item, xml, Pid::SLUR_STYLE_TYPE);
-    write_property(item, xml, Pid::MASK_SLURTIE);
+    if (!ctx.is_470() || !is_neutral_mask_470(item->mask_slur_tie(), item->is_slur(), item->score()->style())) {
+        write_property(item, xml, Pid::MASK_SLURTIE);
+    }
 }
 
 void TWrite::write(const Spacer *item, XmlWriter &xml, WriteContext &ctx) {
@@ -2666,7 +2980,7 @@ void TWrite::write(const Staff *item, XmlWriter &xml, WriteContext &ctx) {
     }
 
     for (const BracketItem *i : item->score()->brackets(item->idx())) {
-        write(i, xml);
+        write(i, xml, ctx);
     }
 
     write_property(item, xml, Pid::STAFF_BARLINE_SPAN);
@@ -2682,8 +2996,35 @@ void TWrite::write(const Staff *item, XmlWriter &xml, WriteContext &ctx) {
     xml.end_element();
 }
 
-void TWrite::write(const BracketItem *item, XmlWriter &xml) {
+void TWrite::write(const BracketItem *item, XmlWriter &xml, WriteContext &ctx) {
     if (item->bracket_type() == BracketType::NO_BRACKET) {
+        return;
+    }
+
+    if (ctx.is_470()) {
+        if (item->bracket_type() == BracketType::GROUP) {
+            return;
+        }
+        int type = -1;
+        switch (item->bracket_type()) {
+            case BracketType::NORMAL: type = 0; break;
+            case BracketType::BRACE: type = 1; break;
+            case BracketType::SQUARE: type = 2; break;
+            case BracketType::LINE: type = 3; break;
+            default: return;
+        }
+        XmlWriter::Attributes attrs{
+            {"type", type},
+            {"span", static_cast<int>(item->bracket_span())},
+            {"col", static_cast<int>(item->column())},
+            {"visible", item->visible() ? 1 : 0},
+        };
+        if (const auto *sp = score_plan_470(item->score(), ctx)) {
+            if (const auto it = sp->bracket_colors.find(item); it != sp->bracket_colors.end()) {
+                attrs.push_back({"color", String(it->second.view())});
+            }
+        }
+        xml.tag("bracket", attrs);
         return;
     }
 
@@ -2707,7 +3048,7 @@ void TWrite::write(const StaffState *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
     xml.tag("subtype", int(item->staff_state_type()));
     if (item->staff_state_type() == StaffStateType::INSTRUMENT) {
-        write(item->instrument(), xml, ctx, nullptr);
+        write(item->instrument(), xml, ctx, nullptr, item);
     }
     write_item_properties(item, xml, ctx);
     xml.end_element();
@@ -2726,6 +3067,9 @@ void TWrite::write(const StaffText *item, XmlWriter &xml, WriteContext &ctx) {
 }
 
 void TWrite::write(const StaveSharingLabel *item, XmlWriter &xml, WriteContext &ctx) {
+    if (ctx.is_470()) {
+        return;
+    }
     xml.start_element(item);
 
     write_properties(static_cast<const StaffTextBase *>(item), xml, ctx);
@@ -2777,7 +3121,7 @@ void TWrite::write(const StaffType *item, XmlWriter &xml, WriteContext &ctx) {
     if (!item->xml_name().is_empty()) {
         xml.tag("name", item->xml_name());
     }
-    if (!item->staff_label().empty()) {
+    if (!ctx.is_470() && !item->staff_label().empty()) {
         write(item->staff_label(), xml);
     }
     if (item->lines() != 5) {
@@ -2822,8 +3166,10 @@ void TWrite::write(const StaffType *item, XmlWriter &xml, WriteContext &ctx) {
             xml.tag("jianpuTextStyle", TConv::to_xml(item->jianpu_text_style()));
         }
     }
-    xml.tag("instrumentLabelVisibility", TConv::to_xml(item->instrument_label_visibility()),
-            TConv::to_xml(InstrumentLabelVisibility::AUTO));
+    if (!ctx.is_470()) {
+        xml.tag("instrumentLabelVisibility", TConv::to_xml(item->instrument_label_visibility()),
+                TConv::to_xml(InstrumentLabelVisibility::AUTO));
+    }
     if (item->group() == StaffGroup::STANDARD || item->group() == StaffGroup::JIANPU || item->group() == StaffGroup::PERCUSSION) {
         if (!item->gen_keysig()) {
             xml.tag("keysig", item->gen_keysig());
@@ -3166,7 +3512,7 @@ void TWrite::write(const Tuplet *item, XmlWriter &xml, WriteContext &ctx) {
         }
         write_authored_common(item, number_key, xml, ctx);
         if (overrides.find(number_key, Pid::TEXT)) {
-            write_authored_property(item, number_key, xml, Pid::TEXT);
+            write_authored_property(item, number_key, xml, ctx, Pid::TEXT);
         } else {
             String text = item->number_type() == TupletNumberType::SHOW_NUMBER ?
                               String("%1").arg(item->ratio().numerator()) :
@@ -3184,7 +3530,7 @@ void TWrite::write(const Tuplet *item, XmlWriter &xml, WriteContext &ctx) {
         }
         for (const auto &entry : overrides.entries) {
             if (entry.child == number_key && entry.pid != Pid::TEXT && entry.pid != Pid::TEXT_STYLE && !common_authored_property(entry.pid))
-                write_authored_property(item, number_key, xml, entry.pid);
+                write_authored_property(item, number_key, xml, ctx, entry.pid);
         }
         xml.end_element();
     }
@@ -3221,9 +3567,8 @@ void TWrite::write(const WhammyBar *item, XmlWriter &xml, WriteContext &ctx) {
 //    Returns true if <voice> tag was written.
 //---------------------------------------------------------
 
-static bool write_voice_move(XmlWriter &xml, WriteContext &ctx, Segment *seg, const Fraction &start_tick, track_idx_t track,
-                             int *last_track_written_ptr) {
-    bool voice_tag_written = false;
+static bool ensure_voice_open(XmlWriter &xml, WriteContext &ctx, const Fraction &start_tick, track_idx_t track,
+                              int *last_track_written_ptr) {
     int &last_track_written = *last_track_written_ptr;
     if ((last_track_written < static_cast<int>(track)) && !ctx.clipboardmode()) {
         while (last_track_written < (static_cast<int>(track) - 1)) {
@@ -3234,8 +3579,14 @@ static bool write_voice_move(XmlWriter &xml, WriteContext &ctx, Segment *seg, co
         ctx.set_cur_tick(start_tick);
         ctx.set_cur_track(track);
         ++last_track_written;
-        voice_tag_written = true;
+        return true;
     }
+    return false;
+}
+
+static bool write_voice_move(XmlWriter &xml, WriteContext &ctx, Segment *seg, const Fraction &start_tick, track_idx_t track,
+                             int *last_track_written_ptr) {
+    const bool voice_tag_written = ensure_voice_open(xml, ctx, start_tick, track, last_track_written_ptr);
 
     if ((ctx.cur_tick() != seg->tick()) || (track != ctx.cur_track())) {
         Location curr = Location::absolute();
@@ -3254,6 +3605,33 @@ static bool write_voice_move(XmlWriter &xml, WriteContext &ctx, Segment *seg, co
     }
 
     return voice_tag_written;
+}
+
+static void write_470_voice_location(XmlWriter &xml, WriteContext &ctx, const Fraction &target_tick, track_idx_t target_track,
+                                     bool time_tick) {
+    if (ctx.cur_tick() == target_tick && ctx.cur_track() == target_track && !time_tick) {
+        return;
+    }
+    Location curr = Location::absolute();
+    Location dest = Location::absolute();
+    curr.set_frac(ctx.cur_tick());
+    dest.set_frac(target_tick);
+    curr.set_track(static_cast<int>(ctx.cur_track()));
+    dest.set_track(static_cast<int>(target_track));
+
+    dest.to_relative(curr);
+    dest.set_is_time_tick(time_tick);
+    TWrite::write(&dest, xml, ctx);
+
+    ctx.set_cur_tick(target_tick);
+    ctx.set_cur_track(target_track);
+}
+
+static bool is_emitted_duration_item(const EngravingItem *e) {
+    if (!e || e->generated() || !e->is_chord_rest()) return false;
+    if (e->is_rest() && to_rest(e)->is_gap()) return false;
+    if (e->is_chord() && to_chord(e)->notes().empty() && !to_chord(e)->tuplet()) return false;
+    return true;
 }
 
 static void write_time_sig(Score *score, const Fraction &tick, XmlWriter &xml, WriteContext &ctx) {
@@ -3313,6 +3691,8 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
     Segment *sseg = segments.front();
     Score *score = sseg->score();
     Fraction start_tick = ctx.cur_tick();
+    const Measure *measure = sseg->measure();
+    const Write470ScorePlan *sp = (!ctx.clipboardmode() && measure) ? score_plan_470(score, ctx) : nullptr;
 
     int last_track_written = static_cast<int>(strack - 1); // for counting necessary <voice> tags
     for (track_idx_t track = strack; track < etrack; ++track) {
@@ -3320,6 +3700,31 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
         bool time_sig_written = false; // for forceTimeSig
         bool cr_written = false;       // for forceTimeSig
         bool key_sig_written = false;  // for forceTimeSig
+
+        const loia::Vec<Write470SpannerPlacement> *voice_events = nullptr;
+        if (sp) {
+            if (const auto it = sp->voice_events.find({measure, track}); it != sp->voice_events.end()) {
+                voice_events = &it->second;
+            }
+        }
+        size_t event_idx = 0;
+
+        auto flush_unanchored_events = [&](const Fraction &before_tick, bool flush_all) -> bool {
+            if (!voice_events) return false;
+            bool emitted = false;
+            while (event_idx < voice_events->size()) {
+                const Fraction target_tick = measure->tick() + (*voice_events)[event_idx].location.frac();
+                if (!flush_all && !(target_tick < before_tick)) break;
+                voice_tag_written |= ensure_voice_open(xml, ctx, start_tick, track, &last_track_written);
+                write_470_voice_location(xml, ctx, target_tick, track, /*time_tick=*/true);
+                while (event_idx < voice_events->size() && measure->tick() + (*voice_events)[event_idx].location.frac() == target_tick) {
+                    write_spanner_connector((*voice_events)[event_idx], xml, ctx);
+                    ++event_idx;
+                }
+                emitted = true;
+            }
+            return emitted;
+        };
 
         for (Segment *segment : segments) {
             if (track == 0) {
@@ -3349,6 +3754,9 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
                 if (e1->generated()) {
                     continue;
                 }
+                if (ctx.is_470() && e1->is_stave_sharing_label()) {
+                    continue;
+                }
                 bool write_system = write_system_elements;
                 if (!write_system) {
                     ElementType et = e1->type();
@@ -3362,6 +3770,9 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
                 if (e1->track() != track || (e1->system_flag() && !write_system)) {
                     continue;
                 }
+                if (flush_unanchored_events(segment->tick(), /*flush_all=*/false)) {
+                    need_move = true;
+                }
                 if (need_move) {
                     voice_tag_written |= write_voice_move(xml, ctx, segment, start_tick, track, &last_track_written);
                     need_move = false;
@@ -3373,6 +3784,9 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
                 continue;
             }
             if (e->generated()) {
+                continue;
+            }
+            if (ctx.is_470() && e->is_stave_sharing_label()) {
                 continue;
             }
             if (force_time_sig && track2voice(track) == 0 && segment->segment_type() == SegmentType::CHORD_REST && !time_sig_written &&
@@ -3394,9 +3808,19 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
                 write_time_sig(score, segment->tick(), xml, ctx);
                 time_sig_written = true;
             }
+            if (flush_unanchored_events(segment->tick(), /*flush_all=*/false)) {
+                need_move = true;
+            }
             if (need_move) {
                 voice_tag_written |= write_voice_move(xml, ctx, segment, start_tick, track, &last_track_written);
-                // needMove = false; //! NOTE Not necessary, because needMove is currently never read again.
+                need_move = false;
+            }
+            if (voice_events && is_emitted_duration_item(e)) {
+                while (event_idx < voice_events->size() &&
+                       measure->tick() + (*voice_events)[event_idx].location.frac() == segment->tick()) {
+                    write_spanner_connector((*voice_events)[event_idx], xml, ctx);
+                    ++event_idx;
+                }
             }
             if (e->is_chord_rest()) {
                 ChordRest *cr = to_chord_rest(e);
@@ -3422,6 +3846,15 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
                 if (segment->segment_type() == SegmentType::CHORD_REST) {
                     cr_written = true;
                 }
+            }
+        }
+
+        flush_unanchored_events(Fraction{}, /*flush_all=*/true);
+
+        if (!voice_tag_written && sp && sp->empty_voice_tracks.contains({measure, track})) {
+            while (last_track_written < static_cast<int>(track)) {
+                xml.tag("voice");
+                ++last_track_written;
             }
         }
 

@@ -79,8 +79,8 @@ struct Write470Plan {
 };
 
 // Validators run after feature discovery and may capture the selected score and archive format.
-// A false result refuses the owning score. An active WriteBudget may interrupt traversal with WriteBudgetStop.
-using Write470Validator = loia::FnRef<bool(const Score &, const Write470Features &) const>;
+// A non-empty result refuses the owning score with that diagnostic detail. An active WriteBudget may interrupt traversal with WriteBudgetStop.
+using Write470Validator = loia::FnRef<loia::Optional<loia::String>(const Score &, const Write470Features &) const>;
 Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470Validator> style = loia::nullopt,
                                  loia::Optional<Write470Validator> chord_list = loia::nullopt);
 } // namespace mu::engraving::write

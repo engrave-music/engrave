@@ -27,13 +27,17 @@
 #include "defaultstyle.h"
 #include "dom/mscore.h"
 #include "dom/pedal.h"
+#include "dom/score.h"
 #include "engraving/internal/engravingfontsprovider.h"
 #include "engraving/style/styletypes.h"
+#include "global/io/writebudget.h"
 #include "log.h"
 #include "rw/compat/compatutils.h"
 #include "rw/compat/readchordlisthook.h"
+#include "rw/write/write470plan.h"
 #include "rw/xmlreader.h"
 #include "rw/xmlwriter.h"
+#include "style470.h"
 #include "types/constants.h"
 #include "types/typesconv.h"
 
@@ -734,6 +738,151 @@ void MStyle::save(XmlWriter &xml, bool optimize) {
     xml.tag("spatium", value(Sid::SPATIUM).to_real() / ::mu::engraving::dpmm);
     xml.end_element();
 }
+
+namespace {
+static_assert(StyleDef::style_values.size() == style470_dispositions.size());
+static_assert(loia::is_constructible_v<write::Write470Validator, decltype(&validate_style_470)>);
+static_assert(loia::is_constructible_v<write::Write470Validator, decltype(validate_style_470) &>);
+static_assert(loia::is_constructible_v<loia::Optional<write::Write470Validator>, decltype(&validate_style_470)>);
+static_assert(loia::is_constructible_v<loia::Optional<write::Write470Validator>, decltype(validate_style_470) &>);
+
+void poll_write_budget() {
+    if (auto *budget = muse::io::active_write_budget; budget && !budget->poll()) {
+        throw muse::io::WriteBudgetStop{};
+    }
+}
+
+bool is_active_five_only(Style470Disposition disposition, const MStyle &style, const write::Write470Features &features) noexcept {
+    switch (disposition) {
+        case Style470Disposition::LEGACY:
+        case Style470Disposition::DROP_ALWAYS: return false;
+        case Style470Disposition::CHECK_IF_JIANPU: return features.jianpu;
+        case Style470Disposition::CHECK_IF_NAMES: return features.names;
+        case Style470Disposition::CHECK_IF_DASHED_BARS: return features.dashed_bars;
+        case Style470Disposition::CHECK_IF_LYRICS_AND_DYNAMICS: return features.lyrics && features.dynamics;
+        case Style470Disposition::CHECK_IF_LYRICS_AND_GRAND_STAFF: return features.lyrics && features.grand_staff;
+        case Style470Disposition::CHECK_IF_LYRICS_AND_VOCAL_STAVES: return features.lyrics && features.vocal_staves;
+        case Style470Disposition::CHECK_IF_DYNAMICS_AND_VOCAL_STAVES: return features.dynamics && features.vocal_staves;
+        case Style470Disposition::CHECK_IF_SLURS_EXPLICIT: return features.slurs && style.has_explicit_value(Sid::MASK_SLURS);
+        case Style470Disposition::CHECK_IF_TIES_EXPLICIT: return features.ties && style.has_explicit_value(Sid::MASK_TIES);
+    }
+    return false;
+}
+
+bool is_neutral_five_only(const MStyle &style, Sid sid) {
+    const PropertyValue &actual = style.value(sid);
+    switch (sid) {
+        case Sid::MASK_SLURS:
+        case Sid::MASK_TIES: return !actual.to_bool();
+        case Sid::LYRICS_STACKING_ORDER: return actual.to_int() == int(LyricsStackingOrder::LYRICS_AFTER_PEDALS);
+        // 4.70 draws dashed barlines with barWidth; compat load mirrors BAR_WIDTH into DASH_BAR_WIDTH.
+        case Sid::DASH_BAR_WIDTH: return actual == style.value(Sid::BAR_WIDTH);
+        default: return actual == StyleDef::style_values[size_t(sid)].default_value;
+    }
+}
+
+void write_style_tag_470(XmlWriter &xml, const StyleDef::StyleValue &st, const PropertyValue &val) {
+    switch (st.value_type()) {
+        case PType::SPATIUM: xml.tag(st.xml_name, val.value<Spatium>().val()); break;
+        case PType::DIRECTION_V: xml.tag(st.xml_name, int(val.value<DirectionV>())); break;
+        case PType::ORIENTATION: xml.tag(st.xml_name, TConv::to_xml(val.value<Orientation>())); break;
+        case PType::SHARED_LABEL_ORIENTATION: xml.tag(st.xml_name, TConv::to_xml(val.value<SharedLabelOrientation>())); break;
+        case PType::ALIGN: xml.tag(st.xml_name, TConv::to_xml(val.value<Align>())); break;
+        case PType::ALIGN_H: xml.tag(st.xml_name, TConv::to_xml(val.value<AlignH>())); break;
+        case PType::LINE_TYPE: xml.tag_property(st.xml_name, val); break;
+        case PType::TIE_PLACEMENT: xml.tag(st.xml_name, TConv::to_xml(val.value<TiePlacement>())); break;
+        case PType::TIE_DOTS_PLACEMENT: xml.tag(st.xml_name, TConv::to_xml(val.value<TieDotsPlacement>())); break;
+        case PType::TIMESIG_PLACEMENT: xml.tag(st.xml_name, TConv::to_xml(val.value<TimeSigPlacement>())); break;
+        case PType::TIMESIG_STYLE: xml.tag(st.xml_name, TConv::to_xml(val.value<TimeSigStyle>())); break;
+        case PType::TIMESIG_MARGIN: xml.tag(st.xml_name, TConv::to_xml(val.value<TimeSigVSMargin>())); break;
+        case PType::CHORD_PRESET_TYPE: xml.tag(st.xml_name, TConv::to_xml(val.value<ChordStylePreset>())); break;
+        case PType::NOTE_SPELLING_TYPE: xml.tag(st.xml_name, TConv::to_xml(val.value<NoteSpellingType>())); break;
+        case PType::LH_TAPPING_SYMBOL: xml.tag(st.xml_name, TConv::to_xml(val.value<LHTappingSymbol>())); break;
+        case PType::RH_TAPPING_SYMBOL: xml.tag(st.xml_name, TConv::to_xml(val.value<RHTappingSymbol>())); break;
+        case PType::TEXT_STYLE: xml.tag(st.xml_name, TConv::to_xml(val.value<TextStyleType>())); break;
+        case PType::PARENTHESES_MODE: xml.tag(st.xml_name, TConv::to_xml(val.value<ParenthesesMode>())); break;
+        case PType::PLAY_COUNT_PRESET: xml.tag(st.xml_name, TConv::to_xml(val.value<RepeatPlayCountPreset>())); break;
+        case PType::MEASURE_NUMBER_PLACEMENT: xml.tag(st.xml_name, TConv::to_xml(val.value<MeasureNumberPlacement>())); break;
+        case PType::INSTRUMENT_NAMES_ALIGN: xml.tag(st.xml_name, TConv::to_xml(val.value<InstrumentNamesAlign>())); break;
+        case PType::INSTRUMENT_NAMES_FORMAT: xml.tag(st.xml_name, TConv::to_xml(val.value<InstrumentNamesFormat>())); break;
+        case PType::AUTO_ON_OFF: xml.tag(st.xml_name, TConv::to_xml(val.value<AutoOnOff>())); break;
+        default: {
+            PropertyValue emitted = val;
+            if (emitted.is_enum()) {
+                emitted = emitted.value<int>();
+            }
+            xml.tag_property(st.xml_name, emitted);
+        } break;
+    }
+}
+} // namespace
+
+void MStyle::save_470(XmlWriter &xml, [[maybe_unused]] const write::Write470Features &features, bool force_show_one_instrument,
+                      loia::Optional<loia::FnRef<void(XmlWriter &)>> write_inline_chord_list) const {
+    xml.start_element("Style");
+
+    for (const StyleDef::StyleValue &st : StyleDef::style_values) {
+        poll_write_budget();
+        const Sid idx = st.sid;
+        if (idx == Sid::SPATIUM || !is_legacy_style_470(idx)) {
+            continue;
+        }
+        if (idx == Sid::DEFAULTS_VERSION) {
+            xml.tag(st.xml_name, 470);
+            continue;
+        }
+        if (idx == Sid::HIDE_INSTRUMENT_NAME_IF_ONE_INSTRUMENT && force_show_one_instrument) {
+            xml.tag(st.xml_name, 0);
+            continue;
+        }
+        write_style_tag_470(xml, st, value(idx));
+    }
+
+    xml.tag("spatium", value(Sid::SPATIUM).to_real() / ::mu::engraving::dpmm);
+    if (write_inline_chord_list) {
+        (*write_inline_chord_list)(xml);
+    }
+    xml.end_element();
+}
+
+namespace mu::engraving {
+bool style_sid_is_470_compatible(const MStyle &style, Sid sid, const write::Write470Features &features) {
+    const Style470Disposition disposition = style470_disposition(sid);
+    if (!is_active_five_only(disposition, style, features)) {
+        return true;
+    }
+    return is_neutral_five_only(style, sid);
+}
+
+bool is_style_470_compatible(const MStyle &style, const write::Write470Features &features) {
+    for (size_t i = 0; i < size_t(Sid::STYLES); ++i) {
+        poll_write_budget();
+        if (!style_sid_is_470_compatible(style, static_cast<Sid>(i), features)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+loia::Optional<loia::String> validate_style_470(const Score &score, const write::Write470Features &features) {
+    const MStyle &style = score.style();
+    loia::String rejected;
+    for (const StyleDef::StyleValue &st : StyleDef::style_values) {
+        poll_write_budget();
+        if (!style_sid_is_470_compatible(style, st.sid, features)) {
+            if (!rejected.empty()) {
+                rejected += ", ";
+            }
+            rejected += "style ";
+            rejected += st.xml_name.ascii();
+        }
+    }
+    if (rejected.empty()) {
+        return loia::nullopt;
+    }
+    return rejected;
+}
+} // namespace mu::engraving
 
 // ====================================================
 // Static

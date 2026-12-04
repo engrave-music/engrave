@@ -336,7 +336,6 @@ cc_library(
         ],
     ),
     copts = ENGINE_COPTS,
-    implementation_deps = ["@pugixml"],
     textual_hdrs = glob(
         ["engrave/src/**/*.inc"],
         allow_empty = True,

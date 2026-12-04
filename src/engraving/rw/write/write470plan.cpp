@@ -36,6 +36,14 @@
 #include "global/io/writebudget.h"
 #include "write470diagnostics.h"
 
+namespace engrave::testing {
+Write470Progress write470_progress() noexcept {
+    auto result = progress;
+    if (auto *budget = muse::io::active_write_budget) result.working_bytes = budget->charged;
+    return result;
+}
+} // namespace engrave::testing
+
 namespace mu::engraving::write {
 namespace {
 using ::engrave::ExportWarning;
@@ -280,12 +288,14 @@ ExportWarningObject identity(const EngravingObject &item) {
     throw std::invalid_argument("4.70 source warning has no addressable enclosing object");
 }
 
-void unsupported(loia::Vec<ExportWarning> &warnings, ExportWarningObject owner) {
+void unsupported(loia::Vec<ExportWarning> &warnings, ExportWarningObject owner, loia::StrView detail) {
     charge(2 * sizeof(ExportWarning) + 192);
-    warnings.push_back({"B470_UNSUPPORTED_FEATURE", "Cannot write 4.70: the source feature has no defined downgrade.", loia::move(owner)});
+    warnings.push_back({"B470_UNSUPPORTED_FEATURE", loia::format("4.70 cannot represent {}", detail), loia::move(owner)});
 }
 
-void unsupported(loia::Vec<ExportWarning> &warnings, const EngravingObject &item) { unsupported(warnings, identity(item)); }
+void unsupported(loia::Vec<ExportWarning> &warnings, const EngravingObject &item, loia::StrView detail) {
+    unsupported(warnings, identity(item), detail);
+}
 
 struct LegacyNote {
     const Note *note;
@@ -349,7 +359,7 @@ struct ScorePlanner {
     loia::HashSet<const EngravingItem *> visited;
     loia::HashSet<Write470Voice> occupied;
 
-    void reject(const EngravingObject &item) { unsupported(blocked, item); }
+    void reject(const EngravingObject &item, loia::StrView detail) { unsupported(blocked, item, detail); }
 
     void merge_parentheses(const Chord &chord, Write470NoteParenMerge &group, unsigned ordinal) {
         const auto &table = chord.authored_overrides;
@@ -357,10 +367,11 @@ struct ScorePlanner {
             AuthoredChildKey incoming{role, ordinal, 0, 1};
             const auto *carrier = table.carrier(incoming);
             auto conflict = [&] {
+                constexpr loia::StrView detail = "duplicate NoteParenGroup with conflicting parenthesis properties";
                 if (carrier && carrier->legacy_eid.is_valid()) {
-                    unsupported(blocked, ExportWarningObject{"parenthesis", eid_to_string(carrier->legacy_eid)});
+                    unsupported(blocked, ExportWarningObject{"parenthesis", eid_to_string(carrier->legacy_eid)}, detail);
                 } else
-                    reject(chord);
+                    reject(chord, detail);
             };
             EID kept = EID::invalid();
             for (auto prior : group.source_ordinals) {
@@ -398,7 +409,7 @@ struct ScorePlanner {
                 poll();
                 auto found = locations.find(note);
                 if (found == locations.end() || note->chord() != &chord)
-                    reject(chord);
+                    reject(chord, "NoteParenGroup/NoteEID");
                 else
                     indices.push_back(found->second.note());
             }
@@ -413,7 +424,7 @@ struct ScorePlanner {
                     break;
                 }
             if (indices.empty())
-                reject(chord);
+                reject(chord, "empty NoteParenGroup");
             else if (existing < 0) {
                 for (auto index : members) covering[index] = static_cast<int>(groups.size());
                 member_sets.push_back(loia::move(members));
@@ -421,7 +432,7 @@ struct ScorePlanner {
             } else if (member_sets[existing] == members)
                 merge_parentheses(chord, groups[existing], ordinal);
             else
-                reject(chord);
+                reject(chord, "overlapping NoteParenGroups with different note sets");
             ++ordinal;
         }
     }
@@ -436,7 +447,8 @@ struct ScorePlanner {
         }
         locations.emplace(&chord, at);
         auto notes = legacy_notes(chord);
-        if (!chord.note_parentheses().empty() && !sort_legacy_percussion_notes(notes, chord)) reject(chord);
+        if (!chord.note_parentheses().empty() && !sort_legacy_percussion_notes(notes, chord))
+            reject(chord, "NoteParenGroup on percussion unisons with ambiguous incoming ties");
         int ordinal = 0;
         for (const auto &entry : notes) {
             at.set_note(ordinal++);
@@ -448,9 +460,9 @@ struct ScorePlanner {
 
     void check_staff_type(const StaffType &type, const EngravingObject &owner) {
         plan.features.jianpu |= type.is_jianpu_staff();
-        if (type.is_jianpu_staff() ||
-            (type.is_tab_staff() && type.fret_use_text_style() && type.fret_text_style() == TextStyleType::JIANPU_NUMBER))
-            reject(owner);
+        if (type.is_jianpu_staff()) reject(owner, "Jianpu StaffType");
+        if (type.is_tab_staff() && type.fret_use_text_style() && type.fret_text_style() == TextStyleType::JIANPU_NUMBER)
+            reject(owner, "StaffType/fretTextStyle jianpu_number");
     }
 
     void instrument(const EngravingObject &owner, const Instrument &instrument, const Part &part, Fraction tick) {
@@ -494,7 +506,7 @@ struct ScorePlanner {
                 if (i < 3)
                     add(long_name, static_cast<int>(2 * i + 1), value);
                 else if (!value.empty())
-                    reject(owner);
+                    reject(owner, "StaffLabel position");
             }
         }
     }
@@ -524,7 +536,8 @@ struct ScorePlanner {
                             {"B470_GROUP_BRACKET_DROPPED", "Group bracket was removed.",
                              ExportWarningObject{"group_bracket", loia::format("{}:{}", eid_to_string(staff->eid()), bracket->column())}});
                     } else if (bracket->bracket_type() != BracketType::NO_BRACKET) {
-                        if (bracket->bracket_type() < BracketType::NORMAL || bracket->bracket_type() > BracketType::LINE) reject(*staff);
+                        if (bracket->bracket_type() < BracketType::NORMAL || bracket->bracket_type() > BracketType::LINE)
+                            reject(*staff, "BracketItem/type");
                         const auto color = bracket->color();
                         if (color != bracket->property_default(Pid::COLOR).value<muse::Color>())
                             plan.bracket_colors.emplace(
@@ -544,8 +557,12 @@ struct ScorePlanner {
         for (const auto &entry : table.entries) {
             poll();
             if (entry.child.role != AuthoredChildRole::BEAM_FRAGMENT || entry.pid != Pid::BEAM_POS) continue;
-            if (entry.child.direction != direction || entry.child.ordinal != next++) {
-                reject(owner);
+            if (entry.child.direction != direction) {
+                reject(owner, loia::format("{}/Fragment@direction", owner.type_name()));
+                return;
+            }
+            if (entry.child.ordinal != next++) {
+                reject(owner, "nonconsecutive Beam/Fragment overrides");
                 return;
             }
         }
@@ -555,30 +572,31 @@ struct ScorePlanner {
         const auto *table = authored_override_table(&sp);
         if (!table) return;
         const Spanner *line = role == AuthoredChildRole::HOLD_LINE ? to_guitar_bend(&sp)->hold_line() : &sp;
+        const auto detail = [&] { return loia::format("{}/Segment overrides", sp.type_name()); };
         loia::usize next = 0;
         for (const auto &carrier : table->carriers) {
             poll();
             auto key = carrier.child;
             if (key.role != role || (role == AuthoredChildRole::HOLD_LINE && key.subordinal != 1)) continue;
             if (key.ordinal < next) {
-                reject(sp);
+                reject(sp, detail());
                 return;
             }
             if (key.ordinal > next) {
                 if (line && !line->spanner_segments().empty()) {
                     if (key.ordinal >= line->spanner_segments().size()) {
-                        reject(sp);
+                        reject(sp, detail());
                         return;
                     }
                 } else {
                     if (key.ordinal >= measures.size()) {
-                        reject(sp);
+                        reject(sp, detail());
                         return;
                     }
                     if (auto *subtype = table->find(key, Pid::SUBTYPE)) {
                         auto value = static_cast<SpannerSegmentType>(subtype->value.to_int());
                         if (value != SpannerSegmentType::MIDDLE && value != SpannerSegmentType::END) {
-                            reject(sp);
+                            reject(sp, detail());
                             return;
                         }
                     }
@@ -601,28 +619,34 @@ struct ScorePlanner {
             for (const auto &entry : table->entries) {
                 poll();
                 if (entry.flags == PropertyFlags::STYLED || !entry.value.is_valid()) continue;
-                bool invalid = entry.pid == Pid::TEXT_STYLE && entry.value.value<TextStyleType>() == TextStyleType::JIANPU_NUMBER;
+                const bool bad_jianpu = entry.pid == Pid::TEXT_STYLE && entry.value.value<TextStyleType>() == TextStyleType::JIANPU_NUMBER;
+                bool bad_mask = false;
                 if (entry.pid == Pid::MASK_SLURTIE) {
                     const auto mask = entry.value.value<AutoOnOff>();
-                    invalid |= mask != AutoOnOff::AUTO && !(mask == AutoOnOff::OFF && !score.style().style_b(Sid::MASK_TIES));
+                    bad_mask = mask != AutoOnOff::AUTO && !(mask == AutoOnOff::OFF && !score.style().style_b(Sid::MASK_TIES));
                 }
-                if (invalid) {
-                    if (auto *carrier = table->carrier(entry.child); carrier && carrier->legacy_eid.is_valid()) {
+                if (bad_jianpu || bad_mask) {
+                    const auto *carrier = table->carrier(entry.child);
+                    const char *owner_type = carrier ? TConv::to_xml(carrier->type).ascii() : item->type_name();
+                    const loia::String detail =
+                        bad_jianpu ? loia::format("{}/style jianpu_number", owner_type) : loia::format("{}/maskSlurTie", owner_type);
+                    if (carrier && carrier->legacy_eid.is_valid()) {
                         // The authored child is the source object even after its transient DOM item is gone.
                         auto kind = warning_kind(TConv::to_xml(carrier->type).ascii());
-                        unsupported(blocked, ExportWarningObject{loia::move(kind), eid_to_string(carrier->legacy_eid)});
+                        unsupported(blocked, ExportWarningObject{loia::move(kind), eid_to_string(carrier->legacy_eid)}, detail);
                     } else
-                        reject(*item);
+                        reject(*item, detail);
                 }
             }
         }
         auto &features = plan.features;
-        if (item->is_text_base() && to_text_base(item)->text_style_type() == TextStyleType::JIANPU_NUMBER) reject(*item);
+        if (item->is_text_base() && to_text_base(item)->text_style_type() == TextStyleType::JIANPU_NUMBER)
+            reject(*item, loia::format("{}/style jianpu_number", item->type_name()));
         if (item->is_slur_tie()) {
             auto mask = to_slur_tie(item)->mask_slur_tie();
             if (mask != AutoOnOff::AUTO &&
                 !(mask == AutoOnOff::OFF && !score.style().style_b(item->is_slur() ? Sid::MASK_SLURS : Sid::MASK_TIES)))
-                reject(*item);
+                reject(*item, loia::format("{}/maskSlurTie", item->type_name()));
         }
         if (item->is_spanner() && !item->is_hairpin() && !item->is_ottava() && !item->is_pedal() && !item->is_volta()) {
             constexpr auto pid = Pid::TEXT_SIZE_SPATIUM_DEPENDENT;
@@ -630,7 +654,8 @@ struct ScorePlanner {
                 item->is_text_line_base() ||
                 loia::any_of(item->styled_properties()->begin(), item->styled_properties()->end(),
                              [](const StyledProperty &p) noexcept { return p.pid == Pid::TEXT_SIZE_SPATIUM_DEPENDENT; });
-            if (writes_property && !item->is_styled(pid) && item->get_property(pid) != item->property_default(pid)) reject(*item);
+            if (writes_property && !item->is_styled(pid) && item->get_property(pid) != item->property_default(pid))
+                reject(*item, loia::format("{}/textSizeIsSpatiumDependent", item->type_name()));
         }
         if (item->is_spanner() && !item->is_slur_tie()) {
             line_segments(*to_spanner(item), AuthoredChildRole::SPANNER_SEGMENT);
@@ -640,13 +665,14 @@ struct ScorePlanner {
             case ElementType::LYRICS: {
                 features.lyrics = true;
                 const auto *lyrics = to_lyrics(item);
-                if (lyrics_center_between_staves(*lyrics)) reject(*item);
+                if (lyrics_center_between_staves(*lyrics)) reject(*item, "Lyrics/centerBetweenStaves");
                 if (const auto *line = lyrics->separator(); line && !line->generated()) inspect(line);
                 break;
             }
             case ElementType::PARTIAL_LYRICSLINE:
                 features.lyrics = true;
-                if (score.nstaves() > 1 && to_partial_lyrics_line(item)->center_between_staves() == AutoOnOff::ON) reject(*item);
+                if (score.nstaves() > 1 && to_partial_lyrics_line(item)->center_between_staves() == AutoOnOff::ON)
+                    reject(*item, "PartialLyricsLine/centerBetweenStaves");
                 break;
             case ElementType::SLUR:
             case ElementType::HAMMER_ON_PULL_OFF: features.slurs = true; break;
@@ -665,14 +691,16 @@ struct ScorePlanner {
             }
             case ElementType::TREMOLO_SINGLECHORD: {
                 auto type = static_cast<const TremoloSingleChord *>(item)->tremolo_type();
-                if (!(type >= TremoloType::R8 && type <= TremoloType::R64) && type != TremoloType::BUZZ_ROLL) reject(*item);
+                if (!(type >= TremoloType::R8 && type <= TremoloType::R64) && type != TremoloType::BUZZ_ROLL)
+                    reject(*item, loia::format("TremoloSingleChord subtype {}", TConv::to_xml(type).ascii()));
                 break;
             }
             case ElementType::TREMOLO_TWOCHORD: {
                 auto *t = static_cast<const TremoloTwoChord *>(item);
-                if (t->tremolo_type() < TremoloType::C8 || t->tremolo_type() > TremoloType::C64 ||
-                    t->get_property(Pid::STEM_DIRECTION) != t->property_default(Pid::STEM_DIRECTION))
-                    reject(*item);
+                if (t->tremolo_type() < TremoloType::C8 || t->tremolo_type() > TremoloType::C64)
+                    reject(*item, loia::format("TremoloTwoChord subtype {}", TConv::to_xml(t->tremolo_type()).ascii()));
+                if (t->get_property(Pid::STEM_DIRECTION) != t->property_default(Pid::STEM_DIRECTION))
+                    reject(*item, "TremoloTwoChord/StemDirection");
                 fragments(t->authored_overrides, t->direction_idx(), *item);
                 break;
             }
@@ -686,27 +714,26 @@ struct ScorePlanner {
                 if (line->chord_line_type() != ChordLineType::NOTYPE && !line->is_wavy() && line->has_source_offsets()) {
                     const auto offsets = line->xml_source_offsets();
                     for (unsigned i = 0; i < 4; ++i)
-                        if ((!line->is_straight() || i == 0 || i == 3) && !offsets[i].is_null()) {
-                            reject(*item);
-                            break;
-                        }
+                        if ((!line->is_straight() || i == 0 || i == 3) && !offsets[i].is_null())
+                            reject(*item, loia::format("ChordLine/o{}", i + 1));
                 }
                 break;
             }
             case ElementType::KEYSIG:
-                if (to_key_sig(item)->jianpu_numbering() != JianpuNumbering::FOLLOW_SCORE_KEY) reject(*item);
+                if (to_key_sig(item)->jianpu_numbering() != JianpuNumbering::FOLLOW_SCORE_KEY) reject(*item, "KeySig Jianpu numbering");
                 break;
             case ElementType::HARMONY:
-                if (item->get_property(Pid::EXCLUDE_VERTICAL_ALIGN).to_bool() || to_harmony(item)->root_case() < NoteCaseType::AUTO ||
-                    to_harmony(item)->root_case() > NoteCaseType::UPPER || to_harmony(item)->bass_case() < NoteCaseType::AUTO ||
-                    to_harmony(item)->bass_case() > NoteCaseType::UPPER)
-                    reject(*item);
+                if (item->get_property(Pid::EXCLUDE_VERTICAL_ALIGN).to_bool()) reject(*item, "Harmony/excludeVerticalAlign");
+                if (to_harmony(item)->root_case() < NoteCaseType::AUTO || to_harmony(item)->root_case() > NoteCaseType::UPPER)
+                    reject(*item, "Harmony/rootCase");
+                if (to_harmony(item)->bass_case() < NoteCaseType::AUTO || to_harmony(item)->bass_case() > NoteCaseType::UPPER)
+                    reject(*item, "Harmony/bassCase");
                 break;
             case ElementType::MEASURE_REPEAT:
-                if (!to_measure_repeat(item)->number_offset().is_zero()) reject(*item);
+                if (!to_measure_repeat(item)->number_offset().is_zero()) reject(*item, "MeasureRepeat/measureRepeatNumberOffset");
                 break;
             case ElementType::GUITAR_BEND:
-                if (to_guitar_bend(item)->bend_type() > GuitarBendType::SCOOP) reject(*item);
+                if (to_guitar_bend(item)->bend_type() > GuitarBendType::SCOOP) reject(*item, "GuitarBend/guitarBendType");
                 break;
             case ElementType::STAFFTYPE_CHANGE: {
                 auto *change = to_staff_type_change(item);
@@ -715,7 +742,7 @@ struct ScorePlanner {
                     auto *initial = change->staff()->staff_type(Fraction(0, 1));
                     if (type->staff_label() != initial->staff_label() ||
                         type->instrument_label_visibility() != initial->instrument_label_visibility())
-                        reject(*item);
+                        reject(*item, "StaffTypeChange staff label or instrument label visibility");
                 }
                 break;
             }
@@ -804,7 +831,9 @@ struct ScorePlanner {
             case ElementType::VOLTA:
             case ElementType::WHAMMY_BAR:
             case ElementType::DEAD_SLAPPED: break;
-            default: reject(*item); return;
+            default:
+                reject(*item, loia::format("{}/{}", item->parent() ? item->parent()->type_name() : "Score", item->type_name()));
+                return;
         }
         if (item->is_chord_rest()) {
             const auto *cr = to_chord_rest(item);
@@ -895,7 +924,7 @@ struct ScorePlanner {
                         auto visit = [&](const EngravingItem *item) {
                             if (!item || item->generated() || item->is_layout_copy()) return;
                             occupied.insert({measure, track});
-                            if (!voice_item(item->type())) reject(*item);
+                            if (!voice_item(item->type())) reject(*item, loia::format("voice/{}", item->type_name()));
                             inspect(item);
                         };
                         for (auto *a : seg->annotations())
@@ -977,34 +1006,35 @@ struct ScorePlanner {
                              (start == end && to_slur(&sp)->partial_spanner_direction() == PartialSpannerDirection::NONE)))
             return;
         inspect(&sp);
+        const auto endpoint_detail = [&] { return loia::format("{} endpoint mapping", sp.type_name()); };
         if (sp.score() != &score || !sp.eid().is_valid()) {
-            reject(sp);
+            reject(sp, endpoint_detail());
             return;
         }
         auto anchor = sp.anchor();
         if (anchor == Spanner::Anchor::NOTE || anchor == Spanner::Anchor::CHORDREST) {
             auto a = locations.find(start), b = locations.find(end);
             if (a == locations.end() || b == locations.end() || !start->eid().is_valid() || !end->eid().is_valid()) {
-                reject(sp);
+                reject(sp, endpoint_detail());
                 return;
             }
             if (anchor == Spanner::Anchor::NOTE) {
                 if (!start->is_note() || !end->is_note() ||
                     !(sp.type() == ElementType::TIE || sp.is_glissando() || sp.is_note_line() || sp.is_guitar_bend() ||
                       sp.type() == ElementType::TEXTLINE)) {
-                    reject(sp);
+                    reject(sp, endpoint_detail());
                     return;
                 }
                 const auto *first = to_note(start);
                 if (back && (back != end || (sp.is_tie() ? first->tie_for_non_partial() != &sp :
                                                            loia::find(first->spanner_for().begin(), first->spanner_for().end(), &sp) ==
                                                                first->spanner_for().end()))) {
-                    reject(sp);
+                    reject(sp, endpoint_detail());
                     return;
                 }
             } else if (!start->is_chord_rest() || !end->is_chord_rest() ||
                        (sp.type() != ElementType::SLUR && sp.type() != ElementType::HAMMER_ON_PULL_OFF)) {
-                reject(sp);
+                reject(sp, endpoint_detail());
                 return;
             }
             place(sp, true, start, a->second, b->second);
@@ -1012,14 +1042,14 @@ struct ScorePlanner {
             return;
         }
         if (back || !voice_spanner(sp.type())) {
-            reject(sp);
+            reject(sp, endpoint_detail());
             return;
         }
         auto a = voice_endpoint(sp.tick(), sp.track());
         auto b =
             voice_endpoint(sp.is_volta() && end && end->is_measure() ? to_measure(end)->end_tick() : sp.tick2(), sp.effective_track2());
         if (!a || !b) {
-            reject(sp);
+            reject(sp, endpoint_detail());
             return;
         }
         place(sp, true, nullptr, *a, *b);
@@ -1045,16 +1075,18 @@ struct ScorePlanner {
             poll();
             if (const auto *tie = note->tie_for_non_partial()) {
                 const auto *end = tie->end_element();
-                if (!end || !end->is_note() || !locations.contains(end) || to_note(end)->tie_back_non_partial() != tie) reject(*tie);
+                if (!end || !end->is_note() || !locations.contains(end) || to_note(end)->tie_back_non_partial() != tie)
+                    reject(*tie, "Tie endpoint mapping");
             }
             for (const auto *sp : note->spanner_for()) {
                 const auto *end = sp->end_element();
                 if (!end || !end->is_note() || !locations.contains(end)) {
-                    reject(*sp);
+                    reject(*sp, loia::format("{} endpoint mapping", sp->type_name()));
                     continue;
                 }
                 const auto &back = to_note(end)->spanner_back();
-                if (loia::find(back.begin(), back.end(), sp) == back.end()) reject(*sp);
+                if (loia::find(back.begin(), back.end(), sp) == back.end())
+                    reject(*sp, loia::format("{} endpoint mapping", sp->type_name()));
             }
             if (auto *tie = note->tie_back_non_partial()) pair(*tie, note);
             for (auto *sp : note->spanner_back()) pair(*sp, note);
@@ -1176,7 +1208,7 @@ Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470V
             }
             if (authored) break;
         }
-        if (authored) unsupported(blocked, selected);
+        if (authored) unsupported(blocked, selected, "an authored automation curve");
     }
     for (const auto &[score, excerpt] : scores) {
         poll();
@@ -1185,20 +1217,39 @@ Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470V
         ScorePlanner planner{*score, plan, result.warnings, blocked};
         if (excerpt) {
             auto id = excerpt->initial_part_id();
-            if ((id.is_valid() && id.to_uint64() > INT_MAX) || !legacy_excerpt_tracks(*excerpt, plan)) planner.reject(*score);
+            if (id.is_valid() && id.to_uint64() > INT_MAX) planner.reject(*score, "initialPartId outside the legacy integer range");
+            if (!legacy_excerpt_tracks(*excerpt, plan))
+                planner.reject(*score, "embedded excerpt Tracklist that changes when read by 4.7.6");
         }
         planner.parts();
         planner.notation();
         planner.connectors();
-        if (style && !(*style)(*score, plan.features)) planner.reject(*score);
-        if (chord_list && !(*chord_list)(*score, plan.features)) planner.reject(*score);
+        if (style) {
+            if (auto detail = (*style)(*score, plan.features)) planner.reject(*score, *detail);
+        }
+        if (chord_list) {
+            if (auto detail = (*chord_list)(*score, plan.features)) planner.reject(*score, *detail);
+        }
         if (score != &selected) page_locks(*score, result.warnings);
     }
     page_locks(selected, result.warnings);
     for (const auto &[score, excerpt] : scores) warn_active_instrument_groups(*score, result.warnings);
     if (!blocked.empty()) {
-        result.refusal = Write470Refusal{ErrorCode::UNSUPPORTED, "This score contains content the 4.70 writer cannot convert."};
-        for (auto &warning : blocked) result.warnings.push_back(loia::move(warning));
+        loia::String message = "This score contains content the 4.70 writer cannot convert.";
+        for (const auto &warning : result.warnings) {
+            poll();
+            message.push_back('\n');
+            message.append(warning.message);
+        }
+        for (auto &warning : blocked) {
+            poll();
+            message.push_back('\n');
+            message.append(warning.message);
+            if (warning.code == "B470_UNSUPPORTED_FEATURE")
+                warning.message = "Cannot write 4.70: the source feature has no defined downgrade.";
+            result.warnings.push_back(loia::move(warning));
+        }
+        result.refusal = Write470Refusal{ErrorCode::UNSUPPORTED, loia::move(message)};
     }
     normalize_warnings(result.warnings);
     return result;

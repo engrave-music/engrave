@@ -9,4 +9,6 @@ inline thread_local Write470Progress progress;
 
 namespace engrave::write470 {
 inline thread_local loia::Optional<ExportWarning> warning_identity_test_fault;
+
+inline void set_warning_identity_test_fault(ExportWarning warning) { warning_identity_test_fault = loia::move(warning); }
 } // namespace engrave::write470

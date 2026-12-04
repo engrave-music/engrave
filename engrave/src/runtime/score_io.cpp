@@ -14,6 +14,7 @@
 #include "engrave/src/score/score_excerpts.h"
 #include "engrave/src/score/score_metadata.h"
 #include "engrave/src/score/score_positions.h"
+#include "engraving/dom/chordlist.h"
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/instrtemplate.h"
 #include "engraving/dom/instrument.h"
@@ -23,7 +24,11 @@
 #include "engraving/engravingerrors.h"
 #include "engraving/engravingproject.h"
 #include "engraving/rw/inoutdata.h"
+#include "engraving/rw/write/write470diagnostics.h"
+#include "engraving/rw/write/write470plan.h"
 #include "engraving/rw/write/writer.h"
+#include "engraving/rw/xmlwriter.h"
+#include "engraving/style/style.h"
 #include "global/io/buffer.h"
 #include "global/io/writebudget.h"
 #include "global/log.h"
@@ -43,13 +48,54 @@ using namespace mu;
 namespace {
 
 struct CaptureOutputBuffer final : io::Buffer {
-    explicit CaptureOutputBuffer(ByteArray *data) : Buffer(data) {}
+    explicit CaptureOutputBuffer(ByteArray *data, bool limit_output = true) : Buffer(data), limit_output_(limit_output) {}
 
 protected:
     bool resize_data(size_t size) override {
-        if (io::active_write_budget && !io::active_write_budget->output_size(size)) return false;
+        if (limit_output_ && io::active_write_budget && !io::active_write_budget->output_size(size)) return false;
         return Buffer::resize_data(size);
     }
+
+private:
+    bool limit_output_;
+};
+
+struct ChunkedWrite470Device final : io::IODevice {
+    explicit ChunkedWrite470Device(io::IODevice &inner) : inner_(inner) {}
+
+protected:
+    bool do_open(OpenMode) override { return true; }
+
+    size_t data_size() const override { return inner_.size(); }
+
+    const uint8_t *raw_data() const override { return nullptr; }
+
+    bool resize_data(size_t) override { return true; }
+
+    size_t write_data(const uint8_t *data, size_t len) override {
+        size_t written = 0;
+        while (written < len) {
+            if (engrave::testing::progress.stage != engrave::testing::Write470Progress::Stage::NONE) {
+                ++engrave::testing::progress.units;
+            }
+            if (auto *budget = io::active_write_budget; budget && !budget->poll()) return written;
+            const size_t chunk = loia::min<size_t>(4096, len - written);
+            if (inner_.write(data + written, chunk) != chunk) return written;
+            written += chunk;
+        }
+        return written;
+    }
+
+private:
+    io::IODevice &inner_;
+};
+
+struct Write470SerializeScope {
+    engrave::testing::Write470Progress saved = engrave::testing::progress;
+
+    Write470SerializeScope() { engrave::testing::progress = {engrave::testing::Write470Progress::Stage::SERIALIZING}; }
+
+    ~Write470SerializeScope() { engrave::testing::progress = saved; }
 };
 
 void check(const engraving::EngravingResult<> &result) {
@@ -342,5 +388,73 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
         return result;
     }
     return bytes(data);
+}
+
+engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score &selected, loia::StrView format) {
+    const bool archive = format == "mscz";
+    const auto style_validator = [](const engraving::Score &score, const engraving::write::Write470Features &features) {
+        return engraving::validate_style_470(score, features);
+    };
+    const engraving::ChordList470Validator chord_validator{&selected, archive};
+    auto plan = engraving::write::build_write470_plan(selected, engraving::write::Write470Validator(style_validator),
+                                                      engraving::write::Write470Validator(chord_validator));
+    if (plan.refusal) {
+        engrave::Error error{plan.refusal->code, loia::move(plan.refusal->message)};
+        error.export_warnings = loia::move(plan.warnings);
+        return loia::Unexpected(loia::move(error));
+    }
+
+    auto *budget = io::active_write_budget;
+    Write470SerializeScope serialize_scope;
+
+    ByteArray xml_data;
+    CaptureOutputBuffer xml_buffer(&xml_data, !archive);
+    xml_buffer.open(io::IODevice::WRITE_ONLY);
+    ChunkedWrite470Device xml_device(xml_buffer);
+    xml_device.open(io::IODevice::WRITE_ONLY);
+    const bool ok = engraving::write::Writer().write_score_470(&selected, &xml_device, plan, !archive);
+    xml_device.close();
+    xml_buffer.close();
+    if (budget && budget->failure != io::WriteBudget::Failure::NONE) throw io::WriteBudgetStop{};
+    if (!ok) throw std::runtime_error("could not write 4.70 score");
+
+    ByteArray data;
+    if (!archive) {
+        if (budget && !budget->output_size(xml_data.size())) throw io::WriteBudgetStop{};
+        data = loia::move(xml_data);
+    } else {
+        CaptureOutputBuffer output(&data, true);
+        output.open(io::IODevice::WRITE_ONLY);
+        engraving::MscWriter::Params params;
+        params.device = &output;
+        params.main_file_name = "score.mscx";
+        engraving::MscWriter msc_writer(params);
+        if (!msc_writer.open()) throw std::runtime_error("could not open 4.70 archive writer");
+        msc_writer.write_score_file(xml_data);
+        if (const auto *cl = selected.chord_list(); cl && cl->has_470_content()) {
+            ByteArray chord_data;
+            CaptureOutputBuffer chord_buffer(&chord_data, false);
+            chord_buffer.open(io::IODevice::WRITE_ONLY);
+            ChunkedWrite470Device chord_device(chord_buffer);
+            chord_device.open(io::IODevice::WRITE_ONLY);
+            {
+                engraving::XmlWriter chord_xml(&chord_device);
+                if (!cl->write_470(chord_xml, false)) throw std::runtime_error("could not write 4.70 chord list");
+                chord_xml.flush();
+            }
+            chord_device.close();
+            chord_buffer.close();
+            if (budget && budget->failure != io::WriteBudget::Failure::NONE) throw io::WriteBudgetStop{};
+            msc_writer.write_chord_list_file(chord_data);
+        }
+        msc_writer.close();
+        if (budget && budget->failure != io::WriteBudget::Failure::NONE) throw io::WriteBudgetStop{};
+        if (msc_writer.has_error()) throw std::runtime_error("could not write 4.70 archive");
+        output.close();
+    }
+    const auto *first = reinterpret_cast<const loia::u8 *>(data.const_data());
+    loia::Vec<loia::u8> out_bytes;
+    out_bytes.append_range(loia::Span<const loia::u8>(first, data.size()));
+    return engrave::ExportOutput{loia::move(out_bytes), loia::move(plan.warnings)};
 }
 } // namespace music

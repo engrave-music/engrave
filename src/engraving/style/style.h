@@ -25,6 +25,9 @@
 #include <cassert>
 
 #include <loia/array.h>
+#include <loia/fn.h>
+#include <loia/optional.h>
+#include <loia/string.h>
 
 #include "../types/propertyvalue.h"
 #include "../types/spatium.h"
@@ -36,8 +39,13 @@ struct ReadChordListHook;
 } // namespace mu::engraving::compat
 
 namespace mu::engraving {
+struct Score;
 struct XmlReader;
 struct XmlWriter;
+
+namespace write {
+struct Write470Features;
+} // namespace write
 
 struct MStyle {
     MStyle() = default;
@@ -94,6 +102,8 @@ struct MStyle {
     void read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook, int msc_version);
     bool write(muse::io::IODevice *device, bool transaction_snapshot = false);
     void save(XmlWriter &xml, bool optimize);
+    void save_470(XmlWriter &xml, const write::Write470Features &features, bool force_show_one_instrument,
+                  loia::Optional<loia::FnRef<void(XmlWriter &)>> write_inline_chord_list = loia::nullopt) const;
     static bool is_valid(muse::io::IODevice *device);
 
     void precompute_values();
@@ -112,4 +122,6 @@ private:
     loia::Array<PropertyValue, size_t(Sid::STYLES)> values_;
     loia::Array<double, size_t(Sid::STYLES)> precomputed_values_;
 };
+
+loia::Optional<loia::String> validate_style_470(const Score &score, const write::Write470Features &features);
 } // namespace mu::engraving

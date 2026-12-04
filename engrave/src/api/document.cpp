@@ -20,7 +20,6 @@
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/state.h"
 #include "engrave/src/score/export_options.h"
-#include "engrave/src/score/write470.h"
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/textbase.h"
@@ -440,8 +439,7 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
     backend.midi_expand_repeats = options.midi_expand_repeats;
     backend.midi_export_rpns = options.midi_rpns;
     if (!options.capture.max_bytes && !options.capture.max_working_bytes && !options.capture.cancelled) {
-        if (options.native_version == "4.70")
-            return write470::export_score(**impl_->engine->context, impl_->project, **selected, name, backend);
+        if (options.native_version == "4.70") return music::export_native_score_470(**selected, name);
         auto data = music::export_native_score(**impl_->engine->context, impl_->project, name, backend);
         if (!data) return loia::Unexpected(loia::move(data.error()));
         const auto *bytes = reinterpret_cast<const loia::u8 *>(data->data());
@@ -467,7 +465,7 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
     std::exception_ptr caught;
     try {
         if (options.native_version == "4.70") {
-            auto result = write470::export_score(**impl_->engine->context, impl_->project, **selected, name, backend);
+            auto result = music::export_native_score_470(**selected, name);
             if (!budget.poll()) return stopped();
             if (result && !budget.output_size(result->bytes.size())) return stopped();
             return result;

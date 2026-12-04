@@ -48,17 +48,17 @@ struct ExportOutput {
   `{ "request", "version:<requested value>" }`). Host schemas must require
   `{ kind, id }` on every `B470_*` warning and allow both EIDs and non-EID
   composite/locator forms.
-- **Ordering on success**: `convert_degradations` first collects serialized XML
-  degradations (`B470_SHARED_PART_DROPPED`, `B470_STAVE_SHARING_LABEL_DROPPED`,
-  `B470_PAGE_LOCK_DROPPED`, `B470_GROUP_BRACKET_DROPPED`, and
-  `B470_INSTRUMENT_GROUP_NAME_DROPPED` for `<InstrumentLabel>` group-name
-  overrides) in pre-order XML traversal, then `warn_active_instrument_groups`
-  walks active grouped source parts to append any remaining
-  `B470_INSTRUMENT_GROUP_NAME_DROPPED` warnings.
-- **Ordering on refusal**: When refusal reaches post-serialization checks,
-  degradation warnings precede unsupported-feature warnings. An invalid tie
-  returns early before degradation and style scans run, so only
-  `B470_INVALID_TIE` is reported until it is fixed.
+- **Ordering on success**: The pure-DOM 4.70 planner (`build_write470_plan`)
+  walks each score's parts, staves, notation, and page locks to collect
+  degradations (`B470_SHARED_PART_DROPPED`, `B470_GROUP_BRACKET_DROPPED`,
+  `B470_INSTRUMENT_GROUP_NAME_DROPPED` for authored group-name overrides,
+  `B470_STAVE_SHARING_LABEL_DROPPED`, and `B470_PAGE_LOCK_DROPPED`), then
+  `warn_active_instrument_groups` walks active grouped source parts to append
+  any remaining `B470_INSTRUMENT_GROUP_NAME_DROPPED` warnings.
+- **Ordering on refusal**: When refusal reaches planning checks, degradation
+  warnings precede unsupported-feature warnings. An invalid tie returns early
+  before degradation and style scans run, so only `B470_INVALID_TIE` is
+  reported until it is fixed.
 - **Deduplication and excerpt indices**: Identical warnings are deduplicated in
   first-occurrence order. Non-EID warning locators retain document-wide score
   indices (master score `0`, then excerpts in source order) even when exporting
@@ -186,33 +186,39 @@ all five components plus the trailing `tieFor` field.
 
 ## 5. Style Compatibility Guard
 
-The writer saves each score's full effective style, including each embedded
+The streaming writer (`MStyle::save_470`) emits each score's full effective
+legacy style in its normal post-`<Division>` slot, including each embedded
 excerpt's style, and sets `defaultsVersion` to `470`. Canonical 4.7.6
-properties retain their values. This includes explicit instrument-name
-alignments, geometry, typography, and header and footer settings. The style
-catalog rejects unknown or repeated tags from the intermediate writer.
+properties retain their values, including explicit instrument-name alignments,
+geometry, typography, and header and footer settings.
 
-Settings for dropped group brackets and stave sharing are omitted. Instrument
-name format settings are reflected in the emitted labels. Other 5.00-only
-settings are omitted when neutral or when the affected notation is absent: the
-24 `jianpu*` styles are inactive in a score or excerpt without a Jianpu staff.
-Unspecified slur and tie masking uses the 4.70 default. An authored active
-setting without a legacy representation refuses export and names the owning
-score or excerpt.
-
-An omitted setting takes its line break with it. The 5.00-only settings that
-the writer omitted before the upstream 5.0 ports still leave a blank line, so
-earlier 4.70 output keeps its bytes; the style catalog marks them.
+Every `Sid` is classified at compile time in `src/engraving/style/style470.h`
+(checked by `static_assert` against `Sid::STYLES`), so adding or reordering a
+style key without assigning its 4.70 disposition fails compilation. Settings
+for dropped group brackets, stave sharing, and projected instrument-name
+formatting are omitted. Feature-gated 5.00-only settings are omitted when
+neutral or when the affected notation is absent: the 24 `jianpu*` styles are
+inactive in a score or excerpt without a Jianpu staff, and unspecified slur and
+tie masking uses the 4.70 default. An authored active 5.00-only setting without
+a legacy representation refuses export in `validate_style_470` and names the
+owning score or excerpt. Omitted keys are simply not written, leaving no blank
+lines in the emitted `<Style>` block.
 
 ## 6. Cooperative Cancellation and Budgets
 
-The 4.70 writer polls `CaptureOptions::cancelled` at traversal steps during
-preflight and conversion, and at intervals of at most 4 KiB in chunked
-serialization and output loops. Score, style, and chord-list XML each use a
-single `pugi::load_buffer` call. The writer polls and charges their input
-against the working-byte budget before parsing, and resumes polling after each
-call returns.
+4.70 export streams directly from the score DOM in two stages without an
+intermediate 5.00 XML parse:
+
+1. **Planning (`CONVERTING`)**: `build_write470_plan` traverses the DOM,
+   validates styles and custom chord lists, and builds `Write470Plan`, polling
+   `CaptureOptions::cancelled` and charging working structures against
+   `CaptureOptions::max_working_bytes` throughout traversal.
+2. **Serialization (`SERIALIZING`)**: `Writer::write_score_470` (and
+   `ChordList::write_470` for an MSCZ `chordlist.xml` sidecar) streams 4.70 XML
+   directly through a 4 KiB chunk-polling `IODevice`, polling cancellation and
+   enforcing both `CaptureOptions::max_working_bytes` and
+   `CaptureOptions::max_bytes` on every chunk.
 
 - Observed cancellation returns `ErrorCode::CANCELLED` and publishes no bytes.
 - `CaptureOptions::max_working_bytes` and `CaptureOptions::max_bytes` remain
-  enforced throughout conversion.
+  enforced throughout both stages.

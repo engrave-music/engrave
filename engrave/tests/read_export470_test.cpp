@@ -4,7 +4,6 @@
 #include <pugixml.hpp>
 
 #include "digest.h"
-#include "engrave/src/score/write470_spanners.h"
 #include "engraving/dom/bracketitem.h"
 #include "engraving/dom/chordlist.h"
 #include "engraving/dom/linkedobjects.h"
@@ -777,8 +776,8 @@ std::string legacy_digest_without_build_metadata(std::string xml) {
     return to_std_string(music::test::sha256_hex(as_bytes(xml)));
 }
 
-// The 4.70 writer at 98d232fda7 produced these bytes for the minimal fixture.
-constexpr std::string_view minimal_legacy_digest = "c241e4fe7f37850778151963125ecb429db0966dd5bc7c2e1a914a2332a498d1";
+// Pinned digest of the minimal fixture emitted by the native streaming 4.70 writer.
+constexpr std::string_view minimal_legacy_digest = "40fd7b2b696461b6fb6396fb0bec88b01cf797c60852c583302248c687228124";
 } // namespace
 
 TEST(Export470, StaveSharingChangeStyleIsInactiveWithoutSharedParts) {
@@ -2089,29 +2088,47 @@ TEST(Export470, PreservesSpatiumDependentPedalTextOverride) {
 }
 
 TEST(Export470, RejectsMismatchedNoteConnectorEndpoints) {
-    auto document = open_path(write470_sibling("staff_type_change_tie.mscx"));
-    ASSERT_TRUE(document);
-    const auto native = (*document)->export_score({.format = engrave::Format::MSCX});
-    ASSERT_TRUE(native) << native.error().message.c_str();
+    using namespace mu::engraving;
     for (const auto *mutation : {"missing start", "foreign end", "wrong receiver"}) {
         SCOPED_TRACE(mutation);
-        pugi::xml_document xml;
-        ASSERT_TRUE(xml.load_buffer(native->data(), native->size()));
-        auto tie = xml.select_node("//Note/Tie").node();
-        ASSERT_TRUE(tie);
+        auto document = open_path(write470_sibling("staff_type_change_tie.mscx"));
+        ASSERT_TRUE(document);
+        auto &master = master_of(**document);
+        const auto find_note = [&](std::string_view id) { return to_note(master.eid_register()->item_from_eid(EID::from_std_string(id))); };
+        auto *start = find_note("C_C");
+        auto *end = find_note("E_E");
+        auto *other = find_note("F_F");
+        ASSERT_TRUE(start && end && other);
+        auto *tie = start->tie_for_non_partial();
+        ASSERT_TRUE(tie && tie->end_note() == end);
+        const int original_other_pitch = other->pitch();
         if (std::string_view(mutation) == "missing start")
-            tie.remove_child("startElement");
-        else if (std::string_view(mutation) == "foreign end")
-            tie.child("endElement").text().set("F_F");
-        else {
-            auto other = xml.select_node("//Note[eid='F_F']").node();
-            ASSERT_TRUE(other.append_move(tie));
+            tie->set_start_element(nullptr);
+        else if (std::string_view(mutation) == "foreign end") {
+            // Keep the pitch equal so tie-pitch preflight passes and endpoint validation rejects the tie.
+            other->set_pitch(start->pitch());
+            tie->set_end_element(other);
+        } else {
+            end->set_tie_back(nullptr);
+            other->set_tie_back(tie);
         }
-        std::array<mu::engraving::Score *, 1> scores{&master_of(**document)};
-        const auto issues = engrave::write470::reconstruct_connectors(xml.child("museScore"), scores, [] {});
-        ASSERT_EQ(issues.size(), 1u);
-        EXPECT_EQ(issues.front().detail, "Tie endpoint mapping");
-        EXPECT_FALSE(xml.select_node("//Spanner[@type='Tie']"));
+        const auto plan = write::build_write470_plan(master);
+        ASSERT_TRUE(plan.refusal);
+        EXPECT_EQ(plan.refusal->code, ErrorCode::UNSUPPORTED);
+        ASSERT_EQ(plan.warnings.size(), 1u);
+        EXPECT_EQ(plan.warnings.front().code, "B470_UNSUPPORTED_FEATURE");
+        EXPECT_NE(plan.refusal->message.find("Tie endpoint mapping"), std::string::npos) << plan.refusal->message.c_str();
+        EXPECT_FALSE(plan.scores.at(&master).note_connectors.contains(start));
+        const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+        ASSERT_FALSE(result);
+        EXPECT_EQ(result.error().code, ErrorCode::UNSUPPORTED);
+        EXPECT_NE(result.error().message.find("Tie endpoint mapping"), std::string::npos);
+        // Restore valid link state before document destruction.
+        other->set_pitch(original_other_pitch);
+        tie->set_start_element(start);
+        tie->set_end_element(end);
+        other->set_tie_back(nullptr);
+        end->set_tie_back(tie);
     }
 }
 
@@ -2175,31 +2192,58 @@ TEST(Export470, PreservesCursorForInteriorMovesAndCreatesAnEmptyVoiceAnchor) {
 }
 
 TEST(Export470, ValidatesAndTranslatesAllGuitarBendTokens) {
+    using namespace mu::engraving;
     const auto path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/bend.gp");
     auto document = open_path(path);
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
-    const auto native = (*document)->export_score({.format = engrave::Format::MSCX});
-    ASSERT_TRUE(native) << native.error().message.c_str();
+    GuitarBend *bend = nullptr;
+    for (auto *m = master.first_measure(); m && !bend; m = m->next_measure()) {
+        for (auto *seg = m->first(); seg && !bend; seg = seg->next()) {
+            if (!seg->is_chord_rest_type()) continue;
+            for (auto *item : seg->elist()) {
+                if (!item || !item->is_chord()) continue;
+                for (auto *note : to_chord(item)->notes()) {
+                    for (auto *sp : note->spanner_for()) {
+                        if (sp->is_guitar_bend()) {
+                            bend = to_guitar_bend(sp);
+                            break;
+                        }
+                    }
+                    if (bend) break;
+                }
+                if (bend) break;
+            }
+        }
+    }
+    ASSERT_NE(bend, nullptr);
+    const std::string bend_eid = bend->eid().to_std_string();
+    const auto original_type = bend->bend_type();
     constexpr std::array tokens{"bend", "pre-bend", "grace-note-bend", "slight-bend", "dive", "pre-dive", "dip", "scoop", "unknown"};
     for (std::size_t i = 0; i < tokens.size(); ++i) {
         SCOPED_TRACE(tokens[i]);
-        pugi::xml_document xml;
-        ASSERT_TRUE(xml.load_buffer(native->data(), native->size()));
-        auto bend = xml.select_node("//Note/GuitarBend").node();
-        ASSERT_TRUE(bend);
-        bend.child("guitarBendType").text().set(tokens[i]);
-        std::array<mu::engraving::Score *, 1> scores{&master};
-        const auto issues = engrave::write470::reconstruct_connectors(xml.child("museScore"), scores, [] {});
+        bend->set_bend_type(static_cast<GuitarBendType>(i));
+        const auto plan = write::build_write470_plan(master);
+        const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         if (i == tokens.size() - 1) {
-            ASSERT_EQ(issues.size(), 1u);
-            EXPECT_EQ(issues.front().detail, "GuitarBend/guitarBendType");
+            ASSERT_TRUE(plan.refusal);
+            ASSERT_EQ(plan.warnings.size(), 1u);
+            EXPECT_NE(plan.refusal->message.find("GuitarBend/guitarBendType"), std::string::npos);
+            ASSERT_FALSE(result);
+            EXPECT_EQ(result.error().code, ErrorCode::UNSUPPORTED);
+            EXPECT_NE(result.error().message.find("GuitarBend/guitarBendType"), std::string::npos);
         } else {
-            ASSERT_TRUE(issues.empty());
-            EXPECT_STREQ(bend.parent().attribute("type").value(), "GuitarBend");
-            EXPECT_EQ(bend.child("guitarBendType").text().as_int(-1), i);
+            ASSERT_FALSE(plan.refusal) << plan.refusal->message.c_str();
+            ASSERT_TRUE(result) << result.error().message.c_str();
+            pugi::xml_document xml;
+            ASSERT_TRUE(parse_export(xml, *result));
+            const auto node = xml.select_node(loia::format("//GuitarBend[eid='{}']", bend_eid).c_str()).node();
+            ASSERT_TRUE(node);
+            EXPECT_STREQ(node.parent().attribute("type").value(), "GuitarBend");
+            EXPECT_EQ(node.child("guitarBendType").text().as_int(-1), static_cast<int>(i));
         }
     }
+    bend->set_bend_type(original_type);
 }
 
 TEST(Export470, RebasesLinkedStartsToTheFirstEmittedMember) {

@@ -24,7 +24,9 @@
 
 #include "dom/engravingitem.h"
 #include "dom/property.h"
+#include "global/io/buffer.h"
 #include "global/io/writebudget.h"
+#include "global/serialization/textstream.h"
 #include "log.h"
 #include "types/typesconv.h"
 
@@ -287,11 +289,8 @@ void XmlWriter::tag_fraction(const AsciiStringView &name, const Fraction &v, con
     element(name, v.to_string());
 }
 
-void XmlWriter::write_xml(const String &name, const String &text, bool line_breaks) {
-    if (const auto *budget = muse::io::active_write_budget; budget && budget->archive_entry) {
-        element_text_raw(name, text.view(), line_breaks);
-        return;
-    }
+namespace {
+String sanitize_xml_text(const String &text, bool line_breaks) {
     String s = text;
     // XML readers can strip newlines adjacent to formatting tags.
     if (line_breaks) s.replace("\n", "<br/>");
@@ -314,8 +313,70 @@ void XmlWriter::write_xml(const String &name, const String &text, bool line_brea
         }
         s = std::move(sanitized);
     }
+    return s;
+}
 
-    element_string_raw(name, s);
+String format_element_with_attrs(const String &name, const XmlWriter::Attributes &attrs, bool compact, bool round_trip_doubles) {
+    if (attrs.empty()) return name;
+    muse::ByteArray data;
+    auto buffer = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &data);
+    muse::TextStream stream(&buffer);
+    stream.set_round_trip_doubles(round_trip_doubles);
+    stream << name;
+    for (const XmlWriter::Attribute &a : attrs) {
+        stream << ' ' << loia::StrView(a.first.data(), a.first.size()) << "=\"";
+        switch (a.second.index()) {
+            case 0: break;
+            case 1: stream << int32_t{loia::get<int>(a.second)}; break;
+            case 2: stream << uint32_t{loia::get<unsigned int>(a.second)}; break;
+            case 3: stream << int64_t{loia::get<signed long int>(a.second)}; break;
+            case 4: stream << uint64_t{loia::get<unsigned long int>(a.second)}; break;
+            case 5: stream << int64_t{loia::get<signed long long>(a.second)}; break;
+            case 6: stream << uint64_t{loia::get<unsigned long long>(a.second)}; break;
+            case 7: stream << loia::get<double>(a.second); break;
+            case 8: {
+                const std::string escaped = muse::XmlStreamWriter::escape_string(loia::get<const char *>(a.second), compact);
+                stream << loia::StrView(escaped.data(), escaped.size());
+                break;
+            }
+            case 9: {
+                const auto v = loia::get<std::string_view>(a.second);
+                const std::string escaped = muse::XmlStreamWriter::escape_string(loia::StrView(v.data(), v.size()), compact);
+                stream << loia::StrView(escaped.data(), escaped.size());
+                break;
+            }
+            case 10: {
+                const std::string escaped = muse::XmlStreamWriter::escape_string(loia::get<String>(a.second).view(), compact);
+                stream << loia::StrView(escaped.data(), escaped.size());
+                break;
+            }
+            default: UNREACHABLE; break;
+        }
+        stream << '\"';
+    }
+    stream.flush();
+    buffer.close();
+    return String(loia::StrView(data.const_char(), data.size()));
+}
+} // namespace
+
+void XmlWriter::write_xml(const String &name, const String &text, bool line_breaks) {
+    if (const auto *budget = muse::io::active_write_budget; budget && budget->archive_entry) {
+        element_text_raw(name, text.view(), line_breaks);
+        return;
+    }
+
+    element_string_raw(name, sanitize_xml_text(text, line_breaks));
+}
+
+void XmlWriter::write_xml(const String &name, const Attributes &attrs, const String &text, bool line_breaks) {
+    if (attrs.empty()) {
+        write_xml(name, text, line_breaks);
+        return;
+    }
+
+    const String open = format_element_with_attrs(name, attrs, !indent(), round_trip_doubles());
+    element_string_raw(open, sanitize_xml_text(text, line_breaks));
 }
 
 void XmlWriter::comment(const String &text) { XmlStreamWriter::comment(text); }

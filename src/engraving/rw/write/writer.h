@@ -39,6 +39,7 @@ struct Segment;
 } // namespace mu::engraving
 
 namespace mu::engraving::write {
+struct Write470Plan;
 struct WriteContext;
 } // namespace mu::engraving::write
 
@@ -71,10 +72,13 @@ struct Writer {
     Writer();
 
     bool write_score(Score *score, muse::io::IODevice *device, rw::WriteInOutData *out = nullptr);
+    bool write_score_470(Score *score, muse::io::IODevice *device, const Write470Plan &plan, bool inline_master_chord_list,
+                         const rw::WriteInOutData *inout = nullptr);
 
     static void write(Score *score, XmlWriter &xml, WriteContext &ctx);
 
 private:
+    static void write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_chord_list);
     void do_write_item(const EngravingItem *item, XmlWriter &xml);
 };
 } // namespace mu::engraving::write

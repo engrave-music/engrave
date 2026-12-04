@@ -217,7 +217,7 @@ struct TWrite {
     static void write(const Hook *item, XmlWriter &xml, WriteContext &ctx);
 
     static void write(const Image *item, XmlWriter &xml, WriteContext &ctx);
-    static void write(const Instrument *item, XmlWriter &xml, WriteContext &ctx, const Part *part);
+    static void write(const Instrument *item, XmlWriter &xml, WriteContext &ctx, const Part *part, const EngravingObject *owner = nullptr);
     static void write(const InstrChannel *item, XmlWriter &xml, const Part *part);
     static void write(const InstrumentChange *item, XmlWriter &xml, WriteContext &ctx);
 
@@ -362,6 +362,6 @@ private:
     static void write_properties(const StaffLabel &item, XmlWriter &xml);
     static void write_properties(const InstrumentLabel &item, XmlWriter &xml);
 
-    static void write(const BracketItem *item, XmlWriter &xml);
+    static void write(const BracketItem *item, XmlWriter &xml, WriteContext &ctx);
 };
 } // namespace mu::engraving::write
