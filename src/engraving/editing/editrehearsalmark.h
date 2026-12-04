@@ -27,7 +27,6 @@
 namespace mu::engraving {
 struct RehearsalMark;
 struct Score;
-struct Transaction;
 
 struct EditRehearsalMark {
 

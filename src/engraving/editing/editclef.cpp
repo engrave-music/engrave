@@ -87,7 +87,7 @@ void mu::engraving::apply_change_clef_type(Clef *clef, ClefType concert_clef, Cl
 //    change clef if e is a clef
 //    create a clef before element e
 
-void EditClef::undo_change_clef(Transaction &, Score *score, Staff *ostaff, EngravingItem *e, ClefType ct, bool for_instrument_change,
+void EditClef::undo_change_clef(Score *score, Staff *ostaff, EngravingItem *e, ClefType ct, bool for_instrument_change,
                                 Clef *clef_to_relink) {
     IF_ASSERT_FAILED(ostaff && e) { return; }
 

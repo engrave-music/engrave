@@ -32,7 +32,6 @@
 #include <iterator>
 
 #include "../editing/addremoveelement.h"
-#include "../editing/transaction/transaction.h"
 #include "chord.h"
 #include "clonedispatch.h"
 #include "containers.h"

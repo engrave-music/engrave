@@ -26,7 +26,6 @@
 
 namespace mu::engraving {
 struct Chord;
-struct Transaction;
 
 struct Stem final : EngravingItem {
 private:

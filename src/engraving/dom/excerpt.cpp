@@ -28,7 +28,6 @@
 #include <loia/vec.h>
 
 #include "../editing/addremoveelement.h"
-#include "../editing/transaction/transaction.h"
 #include "../editing/transpose.h"
 #include "barline.h"
 #include "beam.h"
@@ -36,7 +35,6 @@
 #include "capo.h"
 #include "chord.h"
 #include "containers.h"
-#include "editing/transaction/transaction.h"
 #include "engraving/dom/dummyparent.h"
 #include "factory.h"
 #include "fret.h"
@@ -305,7 +303,6 @@ void Excerpt::set_voice_visible(Staff *staff, voice_idx_t voice_index, bool visi
 void Excerpt::create_excerpt(Excerpt *excerpt) {
     MasterScore *master_score = excerpt->master_score();
     Score *score = excerpt->excerpt_score();
-    Transaction &tx = master_score->transaction_manager()->current_or_dummy_transaction();
 
     loia::Vec<Part *> &parts = excerpt->parts();
     loia::Vec<staff_idx_t> src_staves;
@@ -398,7 +395,7 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
             if (score->last_segment()) {
                 end_tick = score->last_segment()->tick();
             }
-            Transpose::transpose_keys(tx, score, staff_idx, staff_idx + 1, Fraction(0, 1), end_tick, flip);
+            Transpose::transpose_keys(score, staff_idx, staff_idx + 1, Fraction(0, 1), end_tick, flip);
 
             for (auto segment = score->first_segment(SegmentType::CHORD_REST); segment; segment = segment->next1(SegmentType::CHORD_REST)) {
                 interval = staff->transpose(segment->tick());
@@ -423,7 +420,7 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
                         if (hh->staff() != h->staff()) {
                             continue;
                         }
-                        Transpose::undo_transpose_harmony(tx, hh, interval);
+                        Transpose::undo_transpose_harmony(hh, interval);
                     }
                 }
             }
@@ -1405,8 +1402,6 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
     Score *oscore = src_staff->score();
     Score *score = dst_staff->score();
 
-    Transaction &tx = score->transaction_manager()->current_or_dummy_transaction();
-
     Excerpt *oex = oscore->excerpt();
     Excerpt *ex = score->excerpt();
     TracksMap otracks, tracks;
@@ -1673,7 +1668,7 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
                 interval.flip();
             }
 
-            Transpose::transpose_keys(tx, score, dst_staff_idx, dst_staff_idx + 1, start_tick, end_tick, !score_concert_pitch);
+            Transpose::transpose_keys(score, dst_staff_idx, dst_staff_idx + 1, start_tick, end_tick, !score_concert_pitch);
         }
     }
 

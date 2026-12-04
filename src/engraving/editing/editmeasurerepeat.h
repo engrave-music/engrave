@@ -29,12 +29,11 @@ struct Fraction;
 struct Measure;
 struct MeasureRepeat;
 struct Score;
-struct Transaction;
 
 struct EditMeasureRepeat {
 
     // Creates one MeasureRepeat at tick of subtype numMeasures, creating a segment if necessary.
     // Does NOT set measureRepeatCount or do anything else with the measure(s)!
-    static MeasureRepeat *add_measure_repeat(Transaction &tx, Score *score, const Fraction &tick, track_idx_t track, int num_measures);
+    static MeasureRepeat *add_measure_repeat(Score *score, const Fraction &tick, track_idx_t track, int num_measures);
 };
 } // namespace mu::engraving

@@ -106,7 +106,6 @@ struct Excerpt {
 
 private:
     friend struct MasterScore;
-    friend struct Transaction;
 
     static void promote_gap_rests_to_real_rests(const Measure *measure, staff_idx_t staff_idx);
 

@@ -29,11 +29,10 @@
 namespace mu::engraving {
 struct Score;
 struct Staff;
-struct Transaction;
 
 void apply_change_key_sig(KeySig *k, KeySigEvent new_key_sig, bool sc, bool add_evt_to_staff = true);
 
 struct EditKeySig {
-    static void undo_change_key_sig(Transaction &tx, Score *score, Staff *ostaff, const Fraction &tick, KeySigEvent key);
+    static void undo_change_key_sig(Score *score, Staff *ostaff, const Fraction &tick, KeySigEvent key);
 };
 } // namespace mu::engraving

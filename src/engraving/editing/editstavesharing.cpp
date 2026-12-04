@@ -29,21 +29,21 @@
 #include "dom/sharedpart.h"
 #include "dom/staff.h"
 #include "engraving/editing/cmd.h"
-#include "transaction/transaction.h"
+#include "mutationsession.h"
 
 using namespace mu::engraving;
 
-void EditStaveSharing::disconnect_shared_part(Transaction &tx, SharedPart *shared_part, Part *origin_part) {
+void EditStaveSharing::disconnect_shared_part(SharedPart *shared_part, Part *origin_part) {
     Score *score = origin_part->score();
-    tx.change_shared_origin(shared_part, origin_part, false);
+    mutate_shared_origin(shared_part, origin_part, false);
     score->undo_remove_staff(shared_part->staves().back());
 }
 
-void EditStaveSharing::handle_remove_part(Transaction &tx, Part *part) {
+void EditStaveSharing::handle_remove_part(Part *part) {
     Score *score = part->score();
 
     if (SharedPart *shared_part = part->shared_part()) {
-        disconnect_shared_part(tx, shared_part, part);
+        disconnect_shared_part(shared_part, part);
         if (shared_part->origin_parts().empty()) {
             score->cmd_remove_part(shared_part);
         }
@@ -51,7 +51,7 @@ void EditStaveSharing::handle_remove_part(Transaction &tx, Part *part) {
         shared_part = to_shared_part(part);
         loia::Vec<Part *> origin_parts = shared_part->origin_parts();
         for (Part *origin_part : origin_parts) {
-            tx.change_shared_origin(shared_part, origin_part, false);
+            mutate_shared_origin(shared_part, origin_part, false);
         }
     }
 }

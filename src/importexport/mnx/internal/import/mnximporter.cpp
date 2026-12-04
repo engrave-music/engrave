@@ -55,7 +55,7 @@
 #include "engraving/dom/timesig.h"
 #include "engraving/dom/volta.h"
 #include "engraving/editing/editstaffbrackets.h"
-#include "engraving/editing/transaction/transaction.h"
+#include "engraving/editing/mutationsession.h"
 #include "engraving/types/symnames.h"
 #include "global/types/text_ops.h"
 #include "internal/shared/mnxtypesconv.h"
@@ -769,12 +769,11 @@ void MnxImporter::create_clefs(loia::usize part_index, const loia::Vec<model::Po
 
 void MnxImporter::import_mnx() {
     // The document was validated when it was loaded, so importing it reports no input errors.
-    // TransactionManager::transaction() runs endTransaction() only on the normal path, and
-    // Transaction is a non-owning handle with no destructor, so an unexpected exception (an
+    // MutationSession::run() runs end() only on the normal path, so an unexpected exception (an
     // engine bug or an allocation failure) escaping this callback would leave the score holding
-    // an open transaction. Keep it inside, let the transaction close, then rethrow.
+    // an open mutation session. Keep it inside, let the session close, then rethrow.
     std::exception_ptr failure;
-    score_->transaction_manager()->transaction(muse::TranslatableString::untranslatable("MNX import"), [&](Transaction &) {
+    score_->mutation_session()->run([&] {
         try {
             if (const auto &support = root().mnx.support) {
                 use_beams_ = support->use_beams_or_default();

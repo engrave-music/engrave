@@ -31,7 +31,7 @@
 
 #include "anchors.h"
 #include "draw/fontmetrics.h"
-#include "engraving/editing/transaction/transaction.h"
+#include "editing/mutationsession.h"
 #include "engraving/internal/engravingfont.h"
 #include "engraving/rendering/score/scorerenderer.h"
 #include "engraving/style/styletypes.h"
@@ -1564,7 +1564,7 @@ void TextBase::undo_change_property(Pid id, const PropertyValue &v, PropertyFlag
         return;
     }
 
-    score()->transaction_manager()->current_or_dummy_transaction().change_text_format(*this, id, v, ps);
+    mutate_text_format(*this, id, v, ps);
 
     const auto linked_objects = link_list_for_property_propagation();
     for (EngravingObject *linked_object : linked_objects) {
@@ -1573,13 +1573,10 @@ void TextBase::undo_change_property(Pid id, const PropertyValue &v, PropertyFlag
             continue;
         }
 
-        Score *linked_score = linked_text->score();
         PropertyPropagation property_propagate = property_propagation(linked_text, id);
 
         switch (property_propagate) {
-            case PropertyPropagation::PROPAGATE:
-                linked_score->transaction_manager()->current_or_dummy_transaction().change_text_format(*linked_text, id, v, ps);
-                break;
+            case PropertyPropagation::PROPAGATE: mutate_text_format(*linked_text, id, v, ps); break;
             case PropertyPropagation::UNLINK: unlink_property_from_master(id); break;
             default: break;
         }
@@ -1587,11 +1584,11 @@ void TextBase::undo_change_property(Pid id, const PropertyValue &v, PropertyFlag
 
     for (EngravingItem *origin_item : origin_items()) {
         // This is a shared item: propagate to all origin items
-        score()->transaction_manager()->current_or_dummy_transaction().change_text_format(*to_text_base(origin_item), id, v, ps);
+        mutate_text_format(*to_text_base(origin_item), id, v, ps);
     }
     if (EngravingItem *shared_el = shared_item(); shared_el && shared_el->origin_items().front() == this) {
         // This is the first origin item of the shared item: propagate to shared item
-        score()->transaction_manager()->current_or_dummy_transaction().change_text_format(*to_text_base(shared_el), id, v, ps);
+        mutate_text_format(*to_text_base(shared_el), id, v, ps);
     }
 }
 

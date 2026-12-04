@@ -25,6 +25,7 @@
 #include "../editing/edittie.h"
 #include "barline.h"
 #include "chord.h"
+#include "editing/mutationsession.h"
 #include "engraving/dom/dummyparent.h"
 #include "factory.h"
 #include "global/types/text_ops.h"
@@ -114,14 +115,14 @@ void TieJumpPointList::toggle_jump_point(const loia::String &id) {
         return;
     }
 
-    score->start_cmd(TranslatableString("engraving", "Toggle partial tie"));
+    score->mutation_session()->begin();
     const bool checked = end->active();
     if (checked) {
         undo_remove_tie_from_score(end);
     } else {
         undo_add_tie_to_score(end);
     }
-    score->end_cmd();
+    score->mutation_session()->end();
 }
 
 void TieJumpPointList::undo_add_tie_to_score(TieJumpPoint *jump_point) {

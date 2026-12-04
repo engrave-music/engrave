@@ -26,7 +26,6 @@
 
 namespace mu::engraving {
 struct Score;
-struct Transaction;
 
 struct EditStaffBrackets {
     static void undo_add_bracket(Score *score, Staff *staff, size_t level, BracketType type, size_t span);

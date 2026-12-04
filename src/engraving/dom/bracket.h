@@ -30,7 +30,6 @@
 namespace mu::engraving {
 struct Factory;
 struct System;
-struct Transaction;
 enum class BracketType : signed char;
 enum class InstrumentNameType : char;
 

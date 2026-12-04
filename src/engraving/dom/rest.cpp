@@ -27,7 +27,6 @@
 #include "../editing/addremoveelement.h"
 #include "../editing/editchord.h"
 #include "../editing/editmeasurerepeat.h"
-#include "../editing/transaction/transaction.h"
 #include "articulation.h"
 #include "chord.h"
 #include "containers.h"

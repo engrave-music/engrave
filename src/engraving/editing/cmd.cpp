@@ -87,7 +87,6 @@
 #include "noteinput.h"
 #include "rw/xmlreader.h"
 #include "style/style.h"
-#include "transaction/transaction.h"
 #include "transpose.h"
 
 using namespace muse::io;
@@ -205,22 +204,6 @@ void CmdState::flush_postponed_deletions() {
         }
     }
 }
-
-///   Start a GUI command by clearing the redraw area
-///   and starting a user-visible undo.
-
-void Score::start_cmd(const TranslatableString &action_name) { master_score()->transaction_manager()->begin_transaction(action_name); }
-
-///   End a GUI command by (if \a undo) ending a user-visible undo
-///   and (always) updating the redraw area.
-
-void Score::end_cmd(bool failed) { master_score()->transaction_manager()->end_transaction(failed); }
-
-//    Deprecated: use Transaction::push instead.
-
-#ifndef NDEBUG
-
-#endif
 
 //    layout & update
 

@@ -25,10 +25,9 @@
 #include "global/io/iodevice.h"
 
 namespace mu::engraving {
-struct Transaction;
 struct Score;
 
 struct EditStyle {
-    static bool load_style(Transaction &tx, Score *score, muse::io::IODevice &dev, bool ign = false, bool overlap = false);
+    static bool load_style(Score *score, muse::io::IODevice &dev, bool ign = false, bool overlap = false);
 };
 } // namespace mu::engraving

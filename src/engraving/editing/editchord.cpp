@@ -36,7 +36,7 @@
 #include "../dom/tapping.h"
 #include "../dom/tremolotwochord.h"
 #include "../dom/utils.h"
-#include "transaction/transaction.h"
+#include "mutationsession.h"
 
 using namespace mu::engraving;
 

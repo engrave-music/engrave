@@ -34,7 +34,6 @@
 #include "../dom/utils.h"
 #include "editchord.h"
 #include "log.h"
-#include "transaction/transaction.h"
 
 using namespace mu::engraving;
 

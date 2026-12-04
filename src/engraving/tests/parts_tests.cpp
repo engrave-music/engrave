@@ -48,7 +48,7 @@
 #include "engraving/dom/staff.h"
 #include "engraving/dom/stem.h"
 #include "engraving/editing/editmeasurerepeat.h"
-#include "engraving/editing/transaction/transaction.h"
+#include "engraving/editing/mutationsession.h"
 #include "utils/scorecomp.h"
 #include "utils/scorerw.h"
 #include "utils/testutils.h"
@@ -86,14 +86,14 @@ struct EngravingPartsTests : ::testing::Test {
 };
 
 void EngravingPartsTests::create_linked_staff(MasterScore *master_score) {
-    master_score->start_cmd(TranslatableString::untranslatable("Engraving parts tests"));
+    master_score->mutation_session()->begin();
     Staff *source_staff = master_score->staff(0);
     ASSERT_TRUE(source_staff);
     Staff *linked_staff = Factory::create_staff(source_staff->part());
     linked_staff->set_part(source_staff->part());
     master_score->undo_insert_staff(linked_staff, 1, false);
     Excerpt::clone_staff(source_staff, linked_staff);
-    master_score->end_cmd();
+    master_score->mutation_session()->end();
     ASSERT_TRUE(master_score->staff(1));
 }
 
@@ -199,9 +199,9 @@ TEST_F(EngravingPartsTests, append_measure) {
 
     TestUtils::create_parts(score, 2);
 
-    score->start_cmd(TranslatableString::untranslatable("Engraving parts tests"));
+    score->mutation_session()->begin();
     score->insert_measure(0);
-    score->end_cmd();
+    score->mutation_session()->end();
 
     EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-all-appendmeasures.mscx", ::parts_data_dir + "part-all-appendmeasures.mscx"));
 
@@ -214,10 +214,10 @@ TEST_F(EngravingPartsTests, insert_measure) {
 
     TestUtils::create_parts(score, 2);
 
-    score->start_cmd(TranslatableString::untranslatable("Engraving parts tests"));
+    score->mutation_session()->begin();
     Measure *m = score->first_measure();
     score->insert_measure(m);
-    score->end_cmd();
+    score->mutation_session()->end();
 
     EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-all-insertmeasures.mscx", ::parts_data_dir + "part-all-insertmeasures.mscx"));
 
@@ -294,7 +294,7 @@ MasterScore *EngravingPartsTests::do_add_breath() {
     Breath *b = Factory::create_breath(score->dummy());
     b->set_sym_id(SymId::BREATH_MARK_COMMA);
 
-    score->transaction_manager()->transaction(TranslatableString::untranslatable("Engraving parts tests"), [&](Transaction &) {
+    score->mutation_session()->run([&] {
         b->set_track(note->track());
         b->set_pos(PointF());
         b->set_placement(b->track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE);
@@ -323,10 +323,10 @@ MasterScore *EngravingPartsTests::do_remove_breath() {
     Segment *s = m->first()->next(SegmentType::BREATH);
     Breath *b = to_breath(s->element(0));
 
-    score->start_cmd(TranslatableString::untranslatable("Engraving parts tests"));
+    score->mutation_session()->begin();
     remove_public_item(b);
     score->set_layout_all();
-    score->end_cmd();
+    score->mutation_session()->end();
     return score;
 }
 
@@ -353,7 +353,7 @@ MasterScore *EngravingPartsTests::do_add_fingering() {
     Fingering *b = Factory::create_fingering(note);
     b->set_xml_text("3");
 
-    score->transaction_manager()->transaction(TranslatableString::untranslatable("Engraving parts tests"), [&](Transaction &) {
+    score->mutation_session()->run([&] {
         b->set_track(note->track());
         b->set_ownership_parent(note);
         score->undo_add_element(b);
@@ -387,10 +387,10 @@ MasterScore *EngravingPartsTests::do_remove_fingering() {
         }
     }
 
-    score->start_cmd(TranslatableString::untranslatable("Engraving parts tests"));
+    score->mutation_session()->begin();
     remove_public_item(fingering);
     score->set_layout_all();
-    score->end_cmd();
+    score->mutation_session()->end();
     return score;
 }
 
@@ -417,7 +417,7 @@ MasterScore *EngravingPartsTests::do_add_symbol() {
     Symbol *b = new Symbol(note);
     b->set_sym(SymId::G_CLEF);
 
-    score->transaction_manager()->transaction(TranslatableString::untranslatable("Engraving parts tests"), [&](Transaction &) {
+    score->mutation_session()->run([&] {
         b->set_track(note->track());
         b->set_ownership_parent(note);
         score->undo_add_element(b);
@@ -451,10 +451,10 @@ MasterScore *EngravingPartsTests::do_remove_symbol() {
         }
     }
 
-    score->start_cmd(TranslatableString::untranslatable("Engraving parts tests"));
+    score->mutation_session()->begin();
     remove_public_item(se);
     score->set_layout_all();
-    score->end_cmd();
+    score->mutation_session()->end();
     return score;
 }
 
@@ -481,7 +481,7 @@ MasterScore *EngravingPartsTests::do_add_chordline() {
     ChordLine *b = Factory::create_chord_line(chord);
     b->set_chord_line_type(ChordLineType::FALL);
 
-    score->transaction_manager()->transaction(TranslatableString::untranslatable("Engraving parts tests"), [&](Transaction &) {
+    score->mutation_session()->run([&] {
         b->set_track(note->track());
         b->set_note(note);
         b->set_ownership_parent(chord);
@@ -516,10 +516,10 @@ MasterScore *EngravingPartsTests::do_remove_chordline() {
         }
     }
 
-    score->start_cmd(TranslatableString::untranslatable("Engraving parts tests"));
+    score->mutation_session()->begin();
     remove_public_item(se);
     score->set_layout_all();
-    score->end_cmd();
+    score->mutation_session()->end();
     return score;
 }
 
@@ -542,10 +542,10 @@ MasterScore *EngravingPartsTests::do_remove_measure_repeat() {
     Measure *m = score->first_measure()->next_measure()->next_measure();
     MeasureRepeat *mr = m->measure_repeat_element(0);
 
-    score->start_cmd(TranslatableString::untranslatable("Engraving parts tests"));
+    score->mutation_session()->begin();
     remove_public_item(mr);
     score->set_layout_all();
-    score->end_cmd();
+    score->mutation_session()->end();
     return score;
 }
 

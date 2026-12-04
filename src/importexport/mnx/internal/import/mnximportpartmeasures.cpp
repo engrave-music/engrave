@@ -66,7 +66,6 @@
 #include "engraving/dom/utils.h"
 #include "engraving/dom/volta.h"
 #include "engraving/editing/editmeasurerepeat.h"
-#include "engraving/editing/transaction/transaction.h"
 #include "global/types/text_ops.h"
 #include "internal/shared/mnxtypesconv.h"
 #include "log.h"
@@ -1460,8 +1459,7 @@ void MnxImporter::create_measure_repeats(loia::usize part_index) {
                 score_->make_gap(measure->first(SegmentType::CHORD_REST), track, measure->stretched_len(score_->staff(staff_idx)), 0);
 
                 if (offset == anchor_offset) {
-                    EditMeasureRepeat::add_measure_repeat(score_->transaction_manager()->current_or_dummy_transaction(), score_,
-                                                          measure->tick(), track, num_measures);
+                    EditMeasureRepeat::add_measure_repeat(score_, measure->tick(), track, num_measures);
                 } else {
                     // The rest of the group carries undisplayed full-measure rests.
                     score_->add_rest(measure->tick(), track, TDuration(DurationType::V_MEASURE), 0);

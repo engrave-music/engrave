@@ -39,7 +39,6 @@
 #include "editsystemlocks.h"
 #include "global/containers.h"
 #include "log.h"
-#include "transaction/transaction.h"
 
 using namespace mu;
 using namespace muse;
@@ -96,7 +95,7 @@ static void reset_child_positions(Score &score) {
     }
 }
 
-void Reset::reset_all_positions(Transaction &, Score *score) {
+void Reset::reset_all_positions(Score *score) {
     score->scan_elements(reset_element_position);
     reset_child_positions(*score);
 }

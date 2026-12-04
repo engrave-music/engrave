@@ -30,17 +30,16 @@ struct Part;
 struct Score;
 struct SharedPart;
 struct StaffType;
-struct Transaction;
 
 using StaveSharingGroup = loia::Vec<Part *>;
 using StaveSharingGroups = loia::Vec<StaveSharingGroup>;
 
 struct EditStaveSharing {
 
-    static void handle_remove_part(Transaction &tx, Part *part);
+    static void handle_remove_part(Part *part);
 
 private:
 
-    static void disconnect_shared_part(Transaction &tx, SharedPart *shared_part, Part *origin_part);
+    static void disconnect_shared_part(SharedPart *shared_part, Part *origin_part);
 };
 } // namespace mu::engraving

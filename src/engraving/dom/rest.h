@@ -31,7 +31,6 @@
 
 namespace mu::engraving {
 struct TDuration;
-struct Transaction;
 
 struct RestVerticalClearance {
 public:

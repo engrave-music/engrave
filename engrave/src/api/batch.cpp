@@ -35,7 +35,7 @@
 #include "engraving/dom/tempotimeline.h"
 #include "engraving/dom/tie.h"
 #include "engraving/editing/cmd.h"
-#include "engraving/editing/transaction/transaction.h"
+#include "engraving/editing/mutationsession.h"
 #include "engraving/engravingproject.h"
 #include "engraving/style/style.h"
 #include "global/types/text_ops.h"
@@ -680,7 +680,7 @@ Result<void> BatchGuard::admit(loia::Optional<loia::u64> expected_revision) cons
         return fail(ErrorCode::REVISION_CONFLICT,
                     loia::format("the document is at revision {}, not {}", document.revision, *expected_revision));
     const auto &master = context_.master();
-    if (master.read_only() || master.cmd_state().locked() || master.transaction_manager()->current_transaction())
+    if (master.read_only() || master.cmd_state().locked() || master.mutation_session()->is_active())
         return fail(ErrorCode::EDIT_REJECTED, "the score cannot be edited now");
     return {};
 }
@@ -824,7 +824,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
     if (steps.empty()) return result;
     if (document.revision == loia::max_value<loia::u64>()) return fail(ErrorCode::RESOURCE_LIMIT, "document revision exhausted");
     auto &master = context_.master();
-    auto *manager = master.transaction_manager();
+    auto *session = master.mutation_session();
     auto &registry = *master.eid_register();
     registry.begin_id_diff();
 
@@ -845,7 +845,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
             ++document.revision;
             master.invalidate_repeat_list();
         }
-        manager->end_transaction(true);
+        session->end(true);
         master.cmd_state().clear_error();
     };
     const auto report_failure = [&](Error error) -> Result<EditResult> {
@@ -864,7 +864,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
     };
     std::exception_ptr outer_unknown;
     try {
-        master.start_cmd(muse::TranslatableString::untranslatable("engrave edit"));
+        session->begin();
         for (loia::usize i = 0; i < steps.size(); ++i) {
             context_.op_ = i;
             if (!defer_leaf_semantics_ && (!defer_note_entry_ || master.need_update_ticks_and_time_sig_map())) {
@@ -911,7 +911,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
         }
         if (!failure) {
             context_.op_ = steps.size();
-            manager->prepare_commit();
+            session->prepare_commit();
             if (check_engine({})) {
                 assign_missing_ids(master);
                 warn_mismatched_ties(master, context_.repitched_, result.diagnostics);
@@ -927,7 +927,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
                                                             loia::nullopt);
                     }
                 const bool changed = master.cmd_state().mutation_count != 0;
-                manager->commit_prepared();
+                session->commit_prepared();
                 if (changed) ++document.revision;
                 result.applied = applied_ops.size();
                 result.ops.resize(result.applied);

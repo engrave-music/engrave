@@ -33,7 +33,7 @@
 #include "../dom/system.h"
 #include "editpagelocks.h"
 #include "engraving/editing/cmd.h"
-#include "transaction/transaction.h"
+#include "mutationsession.h"
 
 using namespace mu::engraving;
 
@@ -52,14 +52,14 @@ static void apply_remove_system_lock(const RangeLock *lock) {
     score->remove_system_lock(lock);
 }
 
-void EditSystemLocks::undo_add_system_lock(Transaction &tx, const RangeLock *lock) {
-    update_layout_breaks_on_add_system_lock(tx, lock);
+void EditSystemLocks::undo_add_system_lock(const RangeLock *lock) {
+    update_layout_breaks_on_add_system_lock(lock);
     apply_add_system_lock(lock);
 }
 
-void EditSystemLocks::undo_remove_system_lock(Transaction &tx, const RangeLock *lock) { apply_remove_system_lock(lock); }
+void EditSystemLocks::undo_remove_system_lock(const RangeLock *lock) { apply_remove_system_lock(lock); }
 
-void EditSystemLocks::update_layout_breaks_on_add_system_lock(Transaction &tx, const RangeLock *lock) {
+void EditSystemLocks::update_layout_breaks_on_add_system_lock(const RangeLock *lock) {
     bool move_section_break = false;
     bool move_page_break = false;
     MeasureBase *page_lock_start_mb_value = nullptr;
@@ -85,9 +85,9 @@ void EditSystemLocks::update_layout_breaks_on_add_system_lock(Transaction &tx, c
             MeasureBase *page_lock_end_mb = page_lock->end_mb();
 
             if (page_lock_end_mb->is_after(lock->end_mb()) && lock->end_mb()->next()) {
-                EditPageLocks::undo_remove_page_lock(tx, page_lock);
+                EditPageLocks::undo_remove_page_lock(page_lock);
                 RangeLock *new_page_lock = new RangeLock(lock->end_mb()->next(), page_lock_end_mb);
-                EditPageLocks::undo_add_page_lock(tx, new_page_lock);
+                EditPageLocks::undo_add_page_lock(new_page_lock);
             }
         }
 
@@ -97,13 +97,13 @@ void EditSystemLocks::update_layout_breaks_on_add_system_lock(Transaction &tx, c
             if (!page_lock_start_mb_value) {
                 page_lock_start_mb_value = page_lock->start_mb();
             }
-            EditPageLocks::undo_remove_page_lock(tx, page_lock);
+            EditPageLocks::undo_remove_page_lock(page_lock);
         }
     }
 
     if (page_lock_start_mb_value) {
         RangeLock *new_page_lock = new RangeLock(page_lock_start_mb_value, lock->end_mb());
-        EditPageLocks::undo_add_page_lock(tx, new_page_lock);
+        EditPageLocks::undo_add_page_lock(new_page_lock);
     }
     if (move_section_break) {
         lock->end_mb()->undo_set_break(true, LayoutBreakType::SECTION);
@@ -113,7 +113,7 @@ void EditSystemLocks::update_layout_breaks_on_add_system_lock(Transaction &tx, c
     }
 }
 
-void EditSystemLocks::remove_system_locks_on_remove_measures(Transaction &tx, Score *score, const MeasureBase *m1, const MeasureBase *m2) {
+void EditSystemLocks::remove_system_locks_on_remove_measures(Score *score, const MeasureBase *m1, const MeasureBase *m2) {
     loia::Vec<const RangeLock *> all_sys_locks = score->system_locks()->all_locks();
     for (const RangeLock *lock : all_sys_locks) {
         MeasureBase *lock_start = lock->start_mb();
@@ -121,28 +121,28 @@ void EditSystemLocks::remove_system_locks_on_remove_measures(Transaction &tx, Sc
         bool lock_start_is_in_range = lock_start->is_after_or_equal(m1) && lock_start->is_before_or_equal(m2);
         bool lock_end_is_in_range = lock_end->is_after_or_equal(m1) && lock_end->is_before_or_equal(m2);
         if (lock_start_is_in_range || lock_end_is_in_range) {
-            undo_remove_system_lock(tx, lock);
+            undo_remove_system_lock(lock);
         }
         if (lock_start_is_in_range && !lock_end_is_in_range) {
             MeasureBase *new_lock_start = m2->next_measure();
             if (new_lock_start) {
-                undo_add_system_lock(tx, new RangeLock(new_lock_start, lock_end));
+                undo_add_system_lock(new RangeLock(new_lock_start, lock_end));
             }
         } else if (!lock_start_is_in_range && lock_end_is_in_range) {
             MeasureBase *new_lock_end = m1->prev_measure();
             if (new_lock_end) {
-                undo_add_system_lock(tx, new RangeLock(lock_start, new_lock_end));
+                undo_add_system_lock(new RangeLock(lock_start, new_lock_end));
             }
         }
     }
 }
 
-void EditSystemLocks::remove_system_locks_containing_mm_rests(Transaction &tx, Score *score) {
+void EditSystemLocks::remove_system_locks_containing_mm_rests(Score *score) {
     loia::Vec<const RangeLock *> all_locks = score->system_locks()->all_locks(); // copy
     for (const RangeLock *lock : all_locks) {
         for (MeasureBase *mb = lock->start_mb(); mb; mb = mb->next()) {
             if (mb->is_measure() && to_measure(mb)->mm_rest()) {
-                undo_remove_system_lock(tx, lock);
+                undo_remove_system_lock(lock);
                 break;
             }
             if (mb->is_after(lock->end_mb())) {
@@ -152,12 +152,12 @@ void EditSystemLocks::remove_system_locks_containing_mm_rests(Transaction &tx, S
     }
 }
 
-void EditSystemLocks::update_system_locks_on_create_mm_rests(Transaction &tx, Score *score, Measure *first, Measure *last) {
+void EditSystemLocks::update_system_locks_on_create_mm_rests(Score *score, Measure *first, Measure *last) {
     // NOTE: this must be done during layout as the mmRests get created.
 
     for (const RangeLock *lock : score->system_locks()->locks_contained_in_range(first, last)) {
         // These locks are inside the range of the mmRest so remove them
-        undo_remove_system_lock(tx, lock);
+        undo_remove_system_lock(lock);
     }
 
     const RangeLock *lock_on_first = score->system_locks()->lock_containing(first);
@@ -178,8 +178,8 @@ void EditSystemLocks::update_system_locks_on_create_mm_rests(Transaction &tx, Sc
         }
 
         if (start_mb != lock_on_first->start_mb() || end_mb != lock_on_first->end_mb()) {
-            undo_remove_system_lock(tx, lock_on_first);
-            undo_add_system_lock(tx, new RangeLock(start_mb, end_mb));
+            undo_remove_system_lock(lock_on_first);
+            undo_add_system_lock(new RangeLock(start_mb, end_mb));
         }
     }
 
@@ -191,7 +191,7 @@ void EditSystemLocks::update_system_locks_on_create_mm_rests(Transaction &tx, Sc
     MeasureBase *end_mb = lock_on_last->end_mb();
     assert(start_mb->is_after(first) && end_mb->is_after(last));
 
-    undo_remove_system_lock(tx, lock_on_last);
+    undo_remove_system_lock(lock_on_last);
     start_mb = last->next_mm();
-    undo_add_system_lock(tx, new RangeLock(start_mb, end_mb));
+    undo_add_system_lock(new RangeLock(start_mb, end_mb));
 }

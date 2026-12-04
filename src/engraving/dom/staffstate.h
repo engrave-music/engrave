@@ -30,8 +30,6 @@
 #include "instrument.h"
 
 namespace mu::engraving {
-struct Transaction;
-
 enum class StaffStateType : char { INSTRUMENT, TYPE, VISIBLE, INVISIBLE };
 
 //---------------------------------------------------------

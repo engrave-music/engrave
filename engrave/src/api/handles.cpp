@@ -33,7 +33,7 @@
 #include "engraving/dom/system.h"
 #include "engraving/dom/textbase.h"
 #include "engraving/dom/tie.h"
-#include "engraving/editing/transaction/transaction.h"
+#include "engraving/editing/mutationsession.h"
 #include "engraving/infrastructure/eidregister.h"
 
 namespace engrave {
@@ -326,7 +326,7 @@ void assign_missing_ids(MasterScore &master) {
     // An element the walk does not hand out but that is still in a score (a guitar bend
     // on its note) keeps the id the file gave it, so that a save writes the same id again.
     // Detached roots retain their EIDs until reinsertion or batch cleanup.
-    if (!master.transaction_manager()->current_transaction()) {
+    if (!master.mutation_session()->is_active()) {
         for (const auto &[eid, object] : master.eid_register()->entries()) {
             if (!document.contains(object) && !in_score(master, object)) master.eid_register()->remove_item(object);
         }

@@ -1,4 +1,4 @@
-#include "transaction.h"
+#include "mutationsession.h"
 
 #include <algorithm>
 #include <exception>
@@ -60,7 +60,6 @@ loia::Vec<EngravingObject *> compound_objects(EngravingObject *object) {
 }
 
 void apply_property(EngravingObject &object, Pid id, const PropertyValue &value, PropertyFlags flags, bool reset_path) {
-
     if (reset_path && id == Pid::BEAM_POS && (object.is_beam() || object.type() == ElementType::TREMOLO_TWOCHORD)) {
         auto &owner = static_cast<EngravingItem &>(object);
         const auto direction =
@@ -125,13 +124,13 @@ void apply_staff_tracks(Measure &measure, staff_idx_t first, staff_idx_t last, b
         measure.remove_staves(first, last);
 }
 
-void Transaction::change_property(EngravingObject *object, Pid id, const PropertyValue &value, PropertyFlags flags, bool reset_path) {
+void mutate_property(EngravingObject *object, Pid id, const PropertyValue &value, PropertyFlags flags, bool reset_path) {
     if (note_change(object)) object->master_score()->cmd_state().changes.changed_property_id_set.insert(id);
 
     apply_property(*object, id, value, flags, reset_path);
 }
 
-void Transaction::change_style_values(Score &score, loia::Span<const StyleValue> values) {
+void mutate_style_values(Score &score, loia::Span<const StyleValue> values) {
     bool changed = false;
     for (const auto &entry : values) changed |= score.style().style_v(entry.id) != entry.value;
     if (!changed) return;
@@ -140,19 +139,19 @@ void Transaction::change_style_values(Score &score, loia::Span<const StyleValue>
     apply_style_values(score, values);
 }
 
-void Transaction::replace_style(Score &score, const MStyle &style, bool overlap) {
+void mutate_replace_style(Score &score, const MStyle &style, bool overlap) {
     note_change(&score);
 
     apply_style_replacement(score, style, overlap);
 }
 
-void Transaction::insert_time(Score &score, Fraction tick, Fraction length, bool unmanaged) {
+void mutate_insert_time(Score &score, Fraction tick, Fraction length, bool unmanaged) {
     note_change(&score);
 
     apply_time_insertion(score, tick, length, unmanaged);
 }
 
-void Transaction::change_measures(MeasureBase *first, MeasureBase *last, bool adding, bool move_staff_type_changes) {
+void mutate_measures(MeasureBase *first, MeasureBase *last, bool adding, bool move_staff_type_changes) {
     note_change(first);
     note_change(last);
     if (!adding) {
@@ -168,13 +167,13 @@ void Transaction::change_measures(MeasureBase *first, MeasureBase *last, bool ad
         remove_measure_chain(first, last, move_staff_type_changes);
 }
 
-void Transaction::change_measure_repeat_count(Measure *measure, int count, staff_idx_t staff) {
+void mutate_measure_repeat_count(Measure *measure, int count, staff_idx_t staff) {
     note_change(measure);
 
     apply_measure_repeat_count(measure, count, staff);
 }
 
-void Transaction::change_mstaff(Measure *measure, MStaff *row, staff_idx_t index, bool adding) {
+void mutate_change_mstaff(Measure *measure, MStaff *row, staff_idx_t index, bool adding) {
     note_change(measure);
     if (adding)
         measure->insert_m_staff(row, index);
@@ -184,7 +183,7 @@ void Transaction::change_mstaff(Measure *measure, MStaff *row, staff_idx_t index
     }
 }
 
-void Transaction::add_mstaff(Measure *measure, std::unique_ptr<MStaff> row, staff_idx_t index) {
+void mutate_add_mstaff(Measure *measure, std::unique_ptr<MStaff> row, staff_idx_t index) {
     note_change(measure);
 
     struct MStaffGuard {
@@ -202,39 +201,39 @@ void Transaction::add_mstaff(Measure *measure, std::unique_ptr<MStaff> row, staf
     row.release();
 }
 
-void Transaction::change_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding) {
+void mutate_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding) {
     note_change(measure);
 
     apply_staff_tracks(*measure, first, last, adding);
 }
 
-void Transaction::change_staff_brackets(Staff *staff, size_t level, BracketType type, size_t span, bool adding) {
+void mutate_staff_brackets(Staff *staff, size_t level, BracketType type, size_t span, bool adding) {
     note_change(staff);
 
     apply_staff_brackets(*staff, level, type, span, adding);
 }
 
-void Transaction::change_staff_membership(Staff *staff, staff_idx_t index, bool adding) {
+void mutate_staff_membership(Staff *staff, staff_idx_t index, bool adding) {
     note_change(staff);
     if (!adding) defer_root(*staff, staff->master_score()->eid_register()->enroll(*staff));
 
     apply_staff_membership(*staff, index, adding);
 }
 
-void Transaction::change_part_membership(Part *part, size_t index, bool adding) {
+void mutate_part_membership(Part *part, size_t index, bool adding) {
     note_change(part);
     if (!adding) defer_root(*part, part->master_score()->eid_register()->enroll(*part));
 
     apply_part_membership(*part, index, adding);
 }
 
-void Transaction::change_part_label(Fraction tick, Part *part, const loia::String &value, bool long_name) {
+void mutate_part_label(Fraction tick, Part *part, const loia::String &value, bool long_name) {
     note_change(part);
 
     apply_part_label(*part, tick, value, long_name);
 }
 
-void Transaction::change_shared_origin(SharedPart *shared, Part *origin, bool connecting) {
+void mutate_shared_origin(SharedPart *shared, Part *origin, bool connecting) {
     note_change(shared);
 
     if (connecting)
@@ -243,7 +242,7 @@ void Transaction::change_shared_origin(SharedPart *shared, Part *origin, bool co
         shared->remove_origin_part(origin);
 }
 
-void Transaction::change_stave_sharing_state(SharedPart &part, const Fraction &tick, const AuthoredStaveSharingState *state) {
+void mutate_stave_sharing_state(SharedPart &part, const Fraction &tick, const AuthoredStaveSharingState *state) {
     const auto *old = part.exact_authored_state(tick);
     if (state ? old && *old == *state : !old) return;
 
@@ -264,7 +263,7 @@ void Transaction::change_stave_sharing_state(SharedPart &part, const Fraction &t
     }
 }
 
-void Transaction::change_excerpt_membership(Excerpt *excerpt, bool adding) {
+void mutate_excerpt_membership(Excerpt *excerpt, bool adding) {
     auto &master = *excerpt->master_score();
     note_change(&master);
     if (adding)
@@ -275,14 +274,14 @@ void Transaction::change_excerpt_membership(Excerpt *excerpt, bool adding) {
     }
 }
 
-void Transaction::add_element(EngravingItem *item) {
+void mutate_add_element(EngravingItem *item) {
     validate_element_add(*item);
     note_change(item);
 
     apply_element_add(*item);
 }
 
-void Transaction::remove_element(EngravingItem *item) {
+void mutate_remove_element(EngravingItem *item) {
     note_change(item);
     defer_root(*item, item->master_score()->eid_register()->enroll(*item));
     prepare_element_removal(*item);
@@ -290,7 +289,7 @@ void Transaction::remove_element(EngravingItem *item) {
     apply_element_remove(*item);
 }
 
-void Transaction::replace_element(EngravingItem *before, EngravingItem *after) {
+void mutate_replace_element(EngravingItem *before, EngravingItem *after) {
     note_change(before);
     note_change(after);
     defer_root(*before, before->master_score()->eid_register()->enroll(*before));
@@ -298,32 +297,32 @@ void Transaction::replace_element(EngravingItem *before, EngravingItem *after) {
     apply_element_replace(*before, *after);
 }
 
-void Transaction::reparent_element(EngravingItem *item, EngravingItem *parent, staff_idx_t staff) {
+void mutate_reparent_element(EngravingItem *item, EngravingItem *parent, staff_idx_t staff) {
     note_change(item);
     note_change(parent);
 
     apply_element_reparent(*item, *parent, staff * voices + item->voice());
 }
 
-void Transaction::reparent_segment(Segment *item, Measure *parent, Fraction tick) {
+void mutate_reparent_segment(Segment *item, Measure *parent, Fraction tick) {
     note_change(item);
 
     apply_segment_reparent(*item, *parent, tick);
 }
 
-void Transaction::link_objects(EngravingObject *item, EngravingObject *peer) {
+void mutate_link_objects(EngravingObject *item, EngravingObject *peer) {
     note_change(item);
 
     item->link_to(peer);
 }
 
-void Transaction::unlink_object(EngravingObject *item) {
+void mutate_unlink_object(EngravingObject *item) {
     note_change(item);
 
     item->unlink();
 }
 
-void Transaction::change_bracket_property(BracketItem &item, Pid id, const PropertyValue &value, PropertyFlags flags) {
+void mutate_bracket_property(BracketItem &item, Pid id, const PropertyValue &value, PropertyFlags flags) {
     if (note_change(item.score())) item.master_score()->cmd_state().changes.changed_property_id_set.insert(id);
 
     // Immediate edits still avoid writing flags through a deleted bracket.
@@ -331,88 +330,74 @@ void Transaction::change_bracket_property(BracketItem &item, Pid id, const Prope
     item.set_property(id, value);
 }
 
-void Transaction::change_text_line_property(EngravingObject &object, const PropertyValue &value) {
+void mutate_text_line_property(EngravingObject &object, const PropertyValue &value) {
     if (note_change(&object)) object.master_score()->cmd_state().changes.changed_property_id_set.insert(Pid::SYSTEM_FLAG);
 
     apply_text_line_property(object, value);
 }
 
-void Transaction::change_text_format(TextBase &text, Pid id, const PropertyValue &value, PropertyFlags flags) {
+void mutate_text_format(TextBase &text, Pid id, const PropertyValue &value, PropertyFlags flags) {
     note_change(&text);
 
     apply_text_format(text, id, value, flags);
 }
 
-void Score::apply_element_add(EngravingItem *item) { transaction_manager()->current_or_dummy_transaction().add_element(item); }
+void Score::apply_element_add(EngravingItem *item) { mutate_add_element(item); }
 
-void Score::apply_element_remove(EngravingItem *item) { transaction_manager()->current_or_dummy_transaction().remove_element(item); }
+void Score::apply_element_remove(EngravingItem *item) { mutate_remove_element(item); }
 
-void Score::apply_element_replace(EngravingItem *before, EngravingItem *after) {
-    transaction_manager()->current_or_dummy_transaction().replace_element(before, after);
-}
+void Score::apply_element_replace(EngravingItem *before, EngravingItem *after) { mutate_replace_element(before, after); }
 
 void Score::apply_parent_change(EngravingItem *item, EngravingItem *parent, staff_idx_t staff) {
-    transaction_manager()->current_or_dummy_transaction().reparent_element(item, parent, staff);
+    mutate_reparent_element(item, parent, staff);
 }
 
-void Score::apply_segment_parent_change(Segment *item, Measure *parent, Fraction tick) {
-    transaction_manager()->current_or_dummy_transaction().reparent_segment(item, parent, tick);
-}
+void Score::apply_segment_parent_change(Segment *item, Measure *parent, Fraction tick) { mutate_reparent_segment(item, parent, tick); }
 
-void Score::apply_link(EngravingObject *item, EngravingObject *peer) {
-    transaction_manager()->current_or_dummy_transaction().link_objects(item, peer);
-}
+void Score::apply_link(EngravingObject *item, EngravingObject *peer) { mutate_link_objects(item, peer); }
 
-void Score::apply_unlink(EngravingObject *item) { transaction_manager()->current_or_dummy_transaction().unlink_object(item); }
+void Score::apply_unlink(EngravingObject *item) { mutate_unlink_object(item); }
 
 void Score::apply_mstaff(Measure *measure, MStaff *row, staff_idx_t index, bool adding) {
-    transaction_manager()->current_or_dummy_transaction().change_mstaff(measure, row, index, adding);
+    mutate_change_mstaff(measure, row, index, adding);
 }
 
 void Score::apply_mstaff_add(Measure *measure, std::unique_ptr<MStaff> row, staff_idx_t index) {
-    transaction_manager()->current_or_dummy_transaction().add_mstaff(measure, std::move(row), index);
+    mutate_add_mstaff(measure, std::move(row), index);
 }
 
 void Score::apply_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding) {
-    transaction_manager()->current_or_dummy_transaction().change_staff_tracks(measure, first, last, adding);
+    mutate_staff_tracks(measure, first, last, adding);
 }
 
-void Score::apply_part_membership(Part *part, size_t index, bool adding) {
-    transaction_manager()->current_or_dummy_transaction().change_part_membership(part, index, adding);
-}
+void Score::apply_part_membership(Part *part, size_t index, bool adding) { mutate_part_membership(part, index, adding); }
 
-void Score::apply_excerpt(Excerpt *excerpt, bool adding) {
-    transaction_manager()->current_or_dummy_transaction().change_excerpt_membership(excerpt, adding);
-}
+void Score::apply_excerpt(Excerpt *excerpt, bool adding) { mutate_excerpt_membership(excerpt, adding); }
 
 void Score::apply_bracket_add(Staff *staff, size_t level, BracketType type, size_t span) {
-    transaction_manager()->current_or_dummy_transaction().change_staff_brackets(staff, level, type, span, true);
+    mutate_staff_brackets(staff, level, type, span, true);
 }
 
-void Score::apply_bracket_remove(Staff *staff, size_t level) {
-    transaction_manager()->current_or_dummy_transaction().change_staff_brackets(staff, level, BracketType::NO_BRACKET, 0, false);
-}
+void Score::apply_bracket_remove(Staff *staff, size_t level) { mutate_staff_brackets(staff, level, BracketType::NO_BRACKET, 0, false); }
 
-void Score::apply_staff_membership(Staff *staff, staff_idx_t index, bool adding) {
-    transaction_manager()->current_or_dummy_transaction().change_staff_membership(staff, index, adding);
-}
+void Score::apply_staff_membership(Staff *staff, staff_idx_t index, bool adding) { mutate_staff_membership(staff, index, adding); }
 
 void Score::apply_time_insertion(Score *target, Fraction tick, Fraction length, bool unmanaged) {
-    transaction_manager()->current_or_dummy_transaction().insert_time(*target, tick, length, unmanaged);
+    mutate_insert_time(*target, tick, length, unmanaged);
 }
 
 void Score::apply_measures(MeasureBase *first, MeasureBase *last, bool adding, bool move_staff_type_changes) {
-    transaction_manager()->current_or_dummy_transaction().change_measures(first, last, adding, move_staff_type_changes);
+    mutate_measures(first, last, adding, move_staff_type_changes);
 }
 
 void Score::apply_measure_repeat_count(Measure *measure, int count, staff_idx_t staff) {
-    transaction_manager()->current_or_dummy_transaction().change_measure_repeat_count(measure, count, staff);
+    mutate_measure_repeat_count(measure, count, staff);
 }
 
 bool note_change(EngravingObject *object) {
     if (!object) return false;
     auto *master = object->master_score();
-    if (!master || !master->transaction_manager()->current_transaction() || master->cmd_state().locked()) return false;
+    if (!master || !master->mutation_session()->is_active() || master->cmd_state().locked()) return false;
     auto &state = master->cmd_state();
     master->eid_register()->touch(*object);
     ++state.mutation_count;
@@ -425,15 +410,15 @@ bool note_change(EngravingObject *object) {
 
 void defer_root(EngravingObject &owner, decltype(DetachedRoot::object) object) {
     auto *master = owner.master_score();
-    auto &roots = master->transaction_manager()->detached_roots;
+    auto &roots = master->mutation_session()->detached_roots;
     auto handle = master->eid_register()->enroll(owner);
     if (std::ranges::none_of(roots, [&](const auto &root) { return root.owner == handle && root.object == object; }))
         roots.push_back({handle, object});
 }
 
-TransactionManager::~TransactionManager() { cleanup_detached(); }
+MutationSession::~MutationSession() { cleanup_detached(); }
 
-void TransactionManager::cleanup_detached() {
+void MutationSession::cleanup_detached() {
     auto roots = std::move(detached_roots);
     detached_roots.clear();
     auto &registry = *master_score_->eid_register();
@@ -470,33 +455,33 @@ void TransactionManager::cleanup_detached() {
             if (!muse::contains(master_score_->excerpts(), *excerpt)) delete *excerpt;
 }
 
-void TransactionManager::transaction(const muse::TranslatableString &description, loia::FnRef<void(Transaction &)> func) {
+void MutationSession::run(loia::FnRef<void()> func) {
     if (active_) {
-        func(transaction_);
+        func();
         return;
     }
-    begin_transaction(description);
+    begin();
     std::exception_ptr error;
     try {
-        func(transaction_);
-        end_transaction();
+        func();
+        end();
     } catch (...) {
         error = std::current_exception();
     }
     if (error) {
-        end_transaction(true);
+        end(true);
         std::rethrow_exception(error);
     }
 }
 
-void TransactionManager::begin_transaction([[maybe_unused]] const muse::TranslatableString &description) {
+void MutationSession::begin() {
     if (active_) return;
     cleanup_detached();
     master_score_->cmd_state().reset();
     active_ = true;
 }
 
-void TransactionManager::prepare_commit() {
+void MutationSession::prepare_commit() {
     if (!active_) throw std::logic_error("no active mutation batch");
     auto &state = master_score_->cmd_state();
     if (master_score_->read_only() || (state.error != MsError::MS_NO_ERROR && !state.error_is_warning))
@@ -519,7 +504,7 @@ void TransactionManager::prepare_commit() {
     master_score_->update_automation(changes);
 }
 
-void TransactionManager::commit_prepared() {
+void MutationSession::commit_prepared() {
     const auto &state = master_score_->cmd_state();
     const bool changed = state.mutation_count != 0;
     if (changed) {
@@ -532,7 +517,7 @@ void TransactionManager::commit_prepared() {
     master_score_->cmd_state().reset();
 }
 
-void TransactionManager::end_transaction(bool failed) {
+void MutationSession::end(bool failed) {
     if (!active_) {
         cleanup_detached();
         return;

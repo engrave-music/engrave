@@ -66,7 +66,7 @@
 #include "engraving/dom/tuplet.h"
 #include "engraving/editing/editstaffbrackets.h"
 #include "engraving/editing/editstyle.h"
-#include "engraving/editing/transaction/transaction.h"
+#include "engraving/editing/mutationsession.h"
 #include "engraving/infrastructure/mscreader.h"
 #include "engraving/style/style.h"
 #include "global/io/buffer.h"
@@ -520,10 +520,10 @@ TEST(Edit, RemovingTimeSigRejectsTupletAcrossRestoredBarBoundary) {
         ASSERT_FALSE(tuplet->rejection);
         auto *signature = measure->first(mu::engraving::SegmentType::TIME_SIG)->element(0);
         if (at_end) {
-            master.start_cmd(muse::TranslatableString::untranslatable("end-of-measure fixture"));
+            master.mutation_session()->begin();
             auto *previous = measure->prev_measure();
             master.apply_segment_parent_change(mu::engraving::to_time_sig(signature)->segment(), previous, previous->ticks());
-            master.end_cmd();
+            master.mutation_session()->end();
         }
         const auto signature_id = engrave::from_engine(signature->eid());
         const auto note = find_id(**document, "Note");

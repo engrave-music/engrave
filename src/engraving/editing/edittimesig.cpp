@@ -53,7 +53,7 @@
 #include "engraving/dom/dummyparent.h"
 #include "global/containers.h"
 #include "log.h"
-#include "transaction/transaction.h"
+#include "mutationsession.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -107,8 +107,8 @@ bool tuplets_fit_rewrite(Score *score, Measure *first, const Fraction &length, c
 //    timesig change.
 //---------------------------------------------------------
 
-bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *start_measure, Measure *end_measure,
-                                   const Fraction &new_time_sig, staff_idx_t staff_idx) {
+bool EditTimeSig::rewrite_measures(Score *score, Measure *start_measure, Measure *end_measure, const Fraction &new_time_sig,
+                                   staff_idx_t staff_idx) {
     if (staff_idx != muse::nidx) {
         // local timesig
         // don't actually rewrite, just update measure rest durations
@@ -281,9 +281,9 @@ bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *start
         //
         new_first_measure->set_prev(m1->prev());
         new_last_measure->set_next(m2->next());
-        tx.change_measures(new_first_measure, new_last_measure, true);
+        mutate_measures(new_first_measure, new_last_measure, true);
         for (const auto &[part, states] : preserved_states) {
-            for (const auto &[state_tick, state] : states) tx.change_stave_sharing_state(*part, state_tick, &state);
+            for (const auto &[state_tick, state] : states) mutate_stave_sharing_state(*part, state_tick, &state);
         }
     }
     if (!fill.is_zero()) {
@@ -318,7 +318,7 @@ bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *start
 //    rewrite all measures up to the next time signature or section break
 //---------------------------------------------------------
 
-bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *fm, const Fraction &ns, staff_idx_t staff_idx) {
+bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns, staff_idx_t staff_idx) {
     Measure *lm = fm;
     Measure *fm1 = fm;
     Measure *nm = nullptr;
@@ -355,7 +355,7 @@ bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *fm, c
                 section_break = Factory::copy_layout_break(*layout_break);
             }
 
-            if (!rewrite_measures(tx, score, fm1, lm, ns, staff_idx)) {
+            if (!rewrite_measures(score, fm1, lm, ns, staff_idx)) {
                 if (staff_idx != muse::nidx) {
                     if (auto *master = score->master_score())
                         master->cmd_state().set_error(MsError::CANNOT_CHANGE_LOCAL_TIMESIG_MEASURE_NOT_EMPTY);
@@ -482,7 +482,7 @@ bool EditTimeSig::rewrite_measures(Transaction &tx, Score *score, Measure *fm, c
 //    to gui command (drop timesig on measure or timesig)
 //---------------------------------------------------------
 
-void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff_idx_t staff_idx, TimeSig *ts, bool local) {
+void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx, TimeSig *ts, bool local) {
     std::unique_ptr<TimeSig> owned_signature(ts);
 
     if (fm->is_mm_rest()) {
@@ -603,7 +603,7 @@ void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff
                 // but we need to rewrite any staves with local time signatures
                 for (size_t i = 0; i < score->nstaves(); ++i) {
                     if (score->staff(i)->time_sig(tick) && score->staff(i)->time_sig(tick)->is_local()) {
-                        if (!rewrite_measures(tx, m_score, mf, ns, i)) {
+                        if (!rewrite_measures(m_score, mf, ns, i)) {
                             throw std::runtime_error("the engine could not rewrite measures");
                         }
                     }
@@ -618,7 +618,7 @@ void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff
         if (mf) {
             auto staff_idx_range_on_master = get_staff_idx_range(m_score);
             if (staff_idx_range_on_master.second != staff_idx_range_on_master.first &&
-                !rewrite_measures(tx, m_score, mf, ns, local ? staff_idx_range_on_master.first : muse::nidx)) {
+                !rewrite_measures(m_score, mf, ns, local ? staff_idx_range_on_master.first : muse::nidx)) {
                 throw std::runtime_error("the engine could not rewrite measures");
             }
         }
@@ -644,7 +644,7 @@ void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff
                         const track_idx_t master_track = muse::key(lscore->excerpt()->tracks_mapping(), nsig->track());
                         TimeSig *master_time_sig = master_time_sigs[master_track];
                         if (master_time_sig) {
-                            tx.link_objects(master_time_sig, nsig);
+                            mutate_link_objects(master_time_sig, nsig);
                         }
                     }
                 } else {
@@ -672,7 +672,7 @@ void EditTimeSig::add_time_sig(Transaction &tx, Score *score, Measure *fm, staff
 //   removeTimeSig
 //---------------------------------------------------------
 
-void EditTimeSig::remove_time_sig(Transaction &tx, Score *score, TimeSig *ts) {
+void EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
     Measure *m = ts->measure();
     Segment *s = ts->segment();
 
@@ -708,7 +708,7 @@ void EditTimeSig::remove_time_sig(Transaction &tx, Score *score, TimeSig *ts) {
         }
     }
 
-    if (!rewrite_measures(tx, r_score, rm, ns, muse::nidx)) {
+    if (!rewrite_measures(r_score, rm, ns, muse::nidx)) {
         throw std::runtime_error("the engine could not rewrite measures while removing the time signature");
     } else {
         m = score->tick2measure(tick); // old m may have been replaced

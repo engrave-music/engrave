@@ -28,13 +28,13 @@
 #include "engraving/dom/staff.h"
 #include "engraving/dom/text.h"
 #include "engraving/editing/editnote.h"
+#include "engraving/editing/mutationsession.h"
 #include "engraving/engravingproject.h"
 #include "engraving/playback/metaparsers/chordarticulationsparser.h"
 #include "engraving/playback/playbackcontext.h"
 #include "engraving/playback/renderingcontext.h"
 #include "global/io/buffer.h"
 #include "global/types/text_ops.h"
-#include "global/types/translatablestring.h"
 #include "importexport/midi/internal/midiexport/exportmidi.h"
 #include "importexport/musicxml/internal/export/exportmusicxml.h"
 #include <engrave/fs.h>
@@ -160,7 +160,7 @@ mu::engraving::Note *first_measure_note(mu::engraving::Score *score, mu::engravi
     return chord->notes().front();
 }
 
-// No view ever opens a headless excerpt, so end_cmd alone has to carry a linked
+// No view ever opens a headless excerpt, so MutationSession::end alone has to carry a linked
 // master edit into it. Reading the excerpt's own export back checks the written
 // spelling that the master note's in-memory pitch cannot show.
 void test_unopened_excerpt_follows_master_edit(const music::EngineContext &context) {
@@ -173,9 +173,9 @@ void test_unopened_excerpt_follows_master_edit(const music::EngineContext &conte
 
     Note *clarinet_note = first_measure_note(master, staff2track(master->parts()[1]->staff(0)->idx()));
     expect(clarinet_note->pitch() == 72, "Clarinet fixture note does not sound C5");
-    master->start_cmd(muse::TranslatableString::untranslatable("Raise the clarinet note a semitone"));
+    master->mutation_session()->begin();
     EditNote::undo_change_pitch(master, clarinet_note, 73, Tpc::TPC_C_S, Tpc::TPC_D_S);
-    master->end_cmd();
+    master->mutation_session()->end();
 
     music::ExportOptions clarinet_excerpt;
     clarinet_excerpt.excerpt_id = 1;

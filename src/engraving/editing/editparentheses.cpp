@@ -90,7 +90,7 @@ static loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> get_notes
 }
 } // namespace
 
-void EditParentheses::add_parentheses_to_notes(Transaction &, const loia::Vec<Note *> &notes) {
+void EditParentheses::add_parentheses_to_notes(const loia::Vec<Note *> &notes) {
     loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> notes_by_chord = get_notes_by_chord(notes);
 
     for (auto &[chord, note_set] : notes_by_chord) {

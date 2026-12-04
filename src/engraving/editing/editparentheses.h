@@ -28,10 +28,9 @@ namespace mu::engraving {
 struct EngravingItem;
 struct Note;
 struct Score;
-struct Transaction;
 
 struct EditParentheses {
 
-    static void add_parentheses_to_notes(Transaction &tx, const loia::Vec<Note *> &notes);
+    static void add_parentheses_to_notes(const loia::Vec<Note *> &notes);
 };
 } // namespace mu::engraving

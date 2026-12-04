@@ -26,7 +26,6 @@
 #include "chord.h"
 #include "editing/editchord.h"
 #include "editing/editparentheses.h"
-#include "editing/transaction/transaction.h"
 #include "editing/transpose.h"
 #include "engraving/dom/dummyparent.h"
 #include "engravingitem.h"
@@ -359,8 +358,7 @@ void Ornament::update_cue_note() {
         cue_note_chord_->add(cue_note);
         cue_note->set_ownership_parent(cue_note_chord_);
 
-        Transaction &tx = score()->transaction_manager()->current_or_dummy_transaction();
-        EditParentheses::add_parentheses_to_notes(tx, loia::Vec<Note *>::of(cue_note));
+        EditParentheses::add_parentheses_to_notes(loia::Vec<Note *>::of(cue_note));
     }
     cue_note_chord_->set_track(track());
     cue_note_chord_->set_ownership_parent(parent_chord->segment());

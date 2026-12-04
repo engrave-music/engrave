@@ -39,7 +39,6 @@
 #include "dom/stringdata.h"
 #include "dom/utils.h"
 #include "editchord.h"
-#include "editing/transaction/transaction.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/normalization/normalize.h"
 #include "log.h"
@@ -194,9 +193,7 @@ void EditNote::change_accidental(Score *score, Note *note, AccidentalType accide
     }
 }
 
-void EditNote::undo_change_pitch(Score *score, Note *note, int pitch, int tpc1, int tpc2) {
-    Transaction &tx = score->transaction_manager()->current_or_dummy_transaction();
-
+void EditNote::undo_change_pitch(Score *, Note *note, int pitch, int tpc1, int tpc2) {
     for (EngravingObject *e : note->link_list()) {
         Note *n = to_note(e);
         apply_change_pitch(n, pitch, tpc1, tpc2);

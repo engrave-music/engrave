@@ -27,7 +27,6 @@
 #include <loia/vec.h>
 
 #include "../editing/edittimesig.h"
-#include "../editing/transaction/transaction.h"
 #include "engraving/style/styletypes.h"
 #include "global/types/text_ops.h"
 #include "log.h"

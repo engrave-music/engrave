@@ -38,7 +38,6 @@ namespace mu::engraving {
 struct ChordDescription;
 struct ParsedChord;
 struct Score;
-struct Transaction;
 
 enum class HarmonyType : unsigned char { STANDARD, ROMAN, NASHVILLE };
 

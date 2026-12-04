@@ -24,7 +24,6 @@
 #include <loia/optional.h>
 #include <loia/str_view.h>
 
-#include "../editing/transaction/transaction.h"
 #include "../types/typesconv.h"
 #include "engraving/style/styletypes.h"
 #include "expression.h"

@@ -27,6 +27,7 @@
 #include <loia/vec.h>
 
 #include "chord.h"
+#include "editing/mutationsession.h"
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/rendering/score/scorerenderer.h"
@@ -537,10 +538,10 @@ void FiguredBass::regenerate_text() {
         FiguredBassItem *p_item = new FiguredBassItem(this, idx++);
         if (!p_item->parse(str)) { // if any item fails parsing
             clear_items();
-            // TODO: this `startCmd` call is possibly invalid
-            score()->start_cmd(TranslatableString("undoableAction", "Regenerate figured bass text"));
+            // TODO: this mutation session begin call is possibly invalid
+            score()->mutation_session()->begin();
             trigger_layout();
-            score()->end_cmd();
+            score()->mutation_session()->end();
             delete p_item;
             return;
         }
@@ -557,10 +558,10 @@ void FiguredBass::regenerate_text() {
         undo_change_property(Pid::TEXT, normalized_text);
     }
 
-    // TODO: this `startCmd` call is possibly invalid
-    score()->start_cmd(TranslatableString("undoableAction", "Regenerate figured bass text"));
+    // TODO: this mutation session begin call is possibly invalid
+    score()->mutation_session()->begin();
     trigger_layout();
-    score()->end_cmd();
+    score()->mutation_session()->end();
 }
 
 void FiguredBass::set_visible(bool flag) {

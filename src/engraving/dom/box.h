@@ -30,8 +30,6 @@
 #include "property.h"
 
 namespace mu::engraving {
-struct Transaction;
-
 //   virtual base class for frames "boxes"
 
 struct Box : MeasureBase {

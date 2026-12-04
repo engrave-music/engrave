@@ -27,18 +27,17 @@ struct Measure;
 struct MeasureBase;
 struct Score;
 struct System;
-struct Transaction;
 struct RangeLock;
 
 enum class LayoutBreakType : unsigned char;
 
 struct EditSystemLocks {
-    static void undo_add_system_lock(Transaction &tx, const RangeLock *lock);
-    static void undo_remove_system_lock(Transaction &tx, const RangeLock *lock);
+    static void undo_add_system_lock(const RangeLock *lock);
+    static void undo_remove_system_lock(const RangeLock *lock);
 
-    static void update_layout_breaks_on_add_system_lock(Transaction &tx, const RangeLock *lock);
-    static void remove_system_locks_on_remove_measures(Transaction &tx, Score *score, const MeasureBase *m1, const MeasureBase *m2);
-    static void remove_system_locks_containing_mm_rests(Transaction &tx, Score *score);
-    static void update_system_locks_on_create_mm_rests(Transaction &tx, Score *score, Measure *first, Measure *last);
+    static void update_layout_breaks_on_add_system_lock(const RangeLock *lock);
+    static void remove_system_locks_on_remove_measures(Score *score, const MeasureBase *m1, const MeasureBase *m2);
+    static void remove_system_locks_containing_mm_rests(Score *score);
+    static void update_system_locks_on_create_mm_rests(Score *score, Measure *first, Measure *last);
 };
 } // namespace mu::engraving

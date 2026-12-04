@@ -39,8 +39,7 @@ using namespace mu::engraving;
 //    create segment if necessary
 //    does NOT set measureRepeatCount or do anything else with measure(s)!
 
-MeasureRepeat *EditMeasureRepeat::add_measure_repeat(Transaction &, Score *score, const Fraction &tick, track_idx_t track,
-                                                     int num_measures) {
+MeasureRepeat *EditMeasureRepeat::add_measure_repeat(Score *score, const Fraction &tick, track_idx_t track, int num_measures) {
     Measure *measure = score->tick2measure(tick);
     MeasureRepeat *mr = Factory::create_measure_repeat(score->dummy());
     mr->set_num_measures(num_measures);

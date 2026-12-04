@@ -37,7 +37,6 @@ struct ChordRest;
 struct Factory;
 struct Skyline;
 struct System;
-struct Transaction;
 enum class SpannerSegmentType : unsigned char;
 
 struct TremAnchor {

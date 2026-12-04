@@ -29,14 +29,13 @@ struct Fraction;
 struct Measure;
 struct Score;
 struct TimeSig;
-struct Transaction;
 
 struct EditTimeSig {
-    static void add_time_sig(Transaction &tx, Score *score, Measure *fm, staff_idx_t staff_idx, TimeSig *ts, bool local);
-    static void remove_time_sig(Transaction &tx, Score *score, TimeSig *ts);
+    static void add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx, TimeSig *ts, bool local);
+    static void remove_time_sig(Score *score, TimeSig *ts);
 
-    static bool rewrite_measures(Transaction &tx, Score *score, Measure *start_measure, Measure *end_measure, const Fraction &new_time_sig,
+    static bool rewrite_measures(Score *score, Measure *start_measure, Measure *end_measure, const Fraction &new_time_sig,
                                  staff_idx_t staff_idx);
-    static bool rewrite_measures(Transaction &tx, Score *score, Measure *fm, const Fraction &ns, staff_idx_t staff_idx);
+    static bool rewrite_measures(Score *score, Measure *fm, const Fraction &ns, staff_idx_t staff_idx);
 };
 } // namespace mu::engraving

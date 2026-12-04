@@ -33,7 +33,7 @@
 #include "dom/staff.h"
 #include "engraving/dom/dummyparent.h"
 #include "log.h"
-#include "transaction/transaction.h"
+#include "mutationsession.h"
 #include "transpose.h"
 
 using namespace mu::engraving;
@@ -77,7 +77,7 @@ void mu::engraving::apply_change_key_sig(KeySig *keysig, KeySigEvent ks, bool sh
 //   EditKeySig
 //---------------------------------------------------------
 
-void EditKeySig::undo_change_key_sig(Transaction &tx, Score *score, Staff *ostaff, const Fraction &tick, KeySigEvent key) {
+void EditKeySig::undo_change_key_sig(Score *score, Staff *ostaff, const Fraction &tick, KeySigEvent key) {
     KeySig *lks = 0;
     bool needs_update = false;
 
@@ -119,7 +119,7 @@ void EditKeySig::undo_change_key_sig(Transaction &tx, Score *score, Staff *ostaf
             nks->set_key_sig_event(nkey);
             staff_score->do_undo_add_element(nks);
             if (lks) {
-                tx.link_objects(lks, nks);
+                mutate_link_objects(lks, nks);
             } else {
                 lks = nks;
             }
@@ -130,6 +130,6 @@ void EditKeySig::undo_change_key_sig(Transaction &tx, Score *score, Staff *ostaf
     }
     if (needs_update) {
         Fraction tick_end = Fraction::from_ticks(ostaff->key_list()->next_key_tick(tick.ticks()));
-        Transpose::transposition_changed(tx, score, ostaff->part(), ostaff->transpose(tick), tick, tick_end);
+        Transpose::transposition_changed(score, ostaff->part(), ostaff->transpose(tick), tick, tick_end);
     }
 }

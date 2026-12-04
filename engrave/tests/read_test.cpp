@@ -622,9 +622,9 @@ TEST(Read, BeamDetachmentDoesNotRenderItemsDuringEdit) {
     ASSERT_NE(beamed, nullptr);
     const auto count = master.layout_state.whole_count + master.layout_state.range_count;
     ItemLayoutSpy spy;
-    master.start_cmd(muse::TranslatableString::untranslatable("detach beam"));
+    master.mutation_session()->begin();
     beamed->remove_delete_beam(false);
-    master.end_cmd(false);
+    master.mutation_session()->end(false);
     EXPECT_EQ(ItemLayoutSpy::count, 0u);
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, count);
     EXPECT_TRUE(master.layout_state.dirty);
@@ -1023,7 +1023,7 @@ TEST(Read, NormalizeRepairsNoteOwnedLinesAfterMeasureInsertion) {
         EXPECT_TRUE(end->chord()->ends_note_anchored_line());
         EXPECT_TRUE(master.spanner_map().empty());
         const Fraction old_tick = start->tick();
-        master.start_cmd(muse::TranslatableString::untranslatable("insert before note-owned line"));
+        master.mutation_session()->begin();
         master.insert_measure(measure);
         const auto count = master.layout_state.whole_count + master.layout_state.range_count;
         normalize_score(master);
@@ -1034,7 +1034,7 @@ TEST(Read, NormalizeRepairsNoteOwnedLinesAfterMeasureInsertion) {
         EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, count);
         start->remove(line.get());
         EXPECT_FALSE(end->chord()->ends_note_anchored_line());
-        master.end_cmd(false);
+        master.mutation_session()->end(false);
     }
 }
 
@@ -1276,7 +1276,7 @@ TEST(Read, ScoreRangeWriteDiscardsCrossBoundaryNoteLinesWithDisposedStart) {
         replacement->set_timesig(Fraction(4, 4));
         replacement->set_ticks(Fraction(4, 4));
         replacement->set_tick(Fraction(0, 1));
-        master.transaction_manager()->current_or_dummy_transaction().change_measures(replacement, replacement, true);
+        mutate_measures(replacement, replacement, true);
         ASSERT_TRUE(range.write(&master, Fraction(0, 1)));
         cmd.commit();
     }
@@ -2252,11 +2252,10 @@ constexpr std::string_view split_tuplet_xml = R"(<museScore version="4.60"><Scor
 bool split_tuplet_into_two_four(mu::engraving::MasterScore &master) {
     using namespace mu::engraving;
     Command cmd(master);
-    Transaction &tx = master.transaction_manager()->current_or_dummy_transaction();
     Measure *m1 = master.first_measure();
     Segment *old_ts = m1->find_segment(SegmentType::TIME_SIG, Fraction(0, 1));
     if (old_ts) master.undo_remove_element(old_ts);
-    if (!EditTimeSig::rewrite_measures(tx, &master, m1, m1, Fraction(2, 4), muse::nidx)) return false;
+    if (!EditTimeSig::rewrite_measures(&master, m1, m1, Fraction(2, 4), muse::nidx)) return false;
     Measure *new_m1 = master.first_measure();
     Segment *ts_seg = new_m1->undo_get_segment(SegmentType::TIME_SIG, Fraction(0, 1));
     TimeSig *ts = Factory::create_time_sig(ts_seg);
@@ -2538,7 +2537,7 @@ TEST(Read, NormalizeRepairsGraceTieTicksAfterMeasureInsertion) {
     tie->set_end_note(after->notes().front());
     start->add(tie.get());
     const Fraction old_tick = tie->tick();
-    master.start_cmd(muse::TranslatableString::untranslatable("insert before grace tie"));
+    master.mutation_session()->begin();
     master.insert_measure(measure);
     const auto count = master.layout_state.whole_count + master.layout_state.range_count;
     normalize_score(master);
@@ -2547,7 +2546,7 @@ TEST(Read, NormalizeRepairsGraceTieTicksAfterMeasureInsertion) {
     EXPECT_FALSE(tie->has_layout_data());
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, count);
     start->remove(tie.get());
-    master.end_cmd(false);
+    master.mutation_session()->end(false);
 }
 
 TEST(Read, NormalizeCleansInvalidMelismaBeforeRepairingLyricTicks) {
@@ -3598,7 +3597,7 @@ TEST(Read, RepeatRepairPublishesExplicitChanges) {
     auto opened = g_engine->open(as_bytes(repeat_edit_xml), {.format = engrave::Format::MUSIC_XML});
     ASSERT_TRUE(opened);
     auto &master = master_of(**opened);
-    auto *manager = master.transaction_manager();
+    auto *session = master.mutation_session();
     auto *first = master.first_measure()->first(SegmentType::CHORD_REST)->element(0);
     auto *second_measure = master.first_measure()->next_measure();
     auto *second = second_measure->first(SegmentType::CHORD_REST)->element(0);
@@ -3610,15 +3609,15 @@ TEST(Read, RepeatRepairPublishesExplicitChanges) {
     slur->set_tick(first->tick());
     slur->set_ticks(second->tick() - first->tick());
     slur->set_incoming(true);
-    manager->begin_transaction(muse::TranslatableString::untranslatable("partial slur setup"));
+    session->begin();
     master.undo_add_element(slur);
-    manager->end_transaction();
+    session->end();
     ASSERT_TRUE(slur->is_incoming());
-    manager->begin_transaction(muse::TranslatableString::untranslatable("remove repeat"));
+    session->begin();
     master.apply_property_change(second_measure, Pid::REPEAT_END, false);
-    manager->prepare_commit();
+    session->prepare_commit();
     EXPECT_FALSE(slur->is_incoming());
-    manager->end_transaction();
+    session->end();
     EXPECT_FALSE(second_measure->repeat_end());
     EXPECT_FALSE(slur->is_incoming());
 }
@@ -3705,7 +3704,7 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
     ASSERT_TRUE(opened);
     auto &document = **opened;
     auto &master = master_of(document);
-    auto *manager = master.transaction_manager();
+    auto *session = master.mutation_session();
     const auto before = music::dump_json(music::semantic_dump(&master), 1);
     const AutomationCurveMap automation = master.automation_data()->curves();
     const auto count = layout_count(master);
@@ -3725,9 +3724,9 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
     EXPECT_EQ(layout_count(master), count);
     EXPECT_EQ(music::dump_json(music::semantic_dump(&master), 1), before);
 
-    manager->begin_transaction(muse::TranslatableString::untranslatable("repeat edit"));
+    session->begin();
     master.apply_property_change(master.first_measure(), Pid::REPEAT_COUNT, 3);
-    manager->end_transaction();
+    session->end();
     EXPECT_EQ(master.repeat_list(true).ticks(), 5760);
     EXPECT_EQ(master.repeat_list(false).ticks(), 1920);
 
@@ -3738,9 +3737,9 @@ TEST(Read, PlaybackFinalizationPublishesStableReadsAndReplay) {
     ASSERT_NE(mark, nullptr);
     const auto midi_before = document.export_score({.format = engrave::Format::MIDI});
     ASSERT_TRUE(midi_before);
-    manager->begin_transaction(muse::TranslatableString::untranslatable("tempo edit"));
+    session->begin();
     master.apply_property_change(mark, Pid::TEMPO, BeatsPerSecond(1.0));
-    manager->end_transaction();
+    session->end();
     EXPECT_DOUBLE_EQ(master.tempo_timeline(true).utick2utime(1920), 4.0);
     EXPECT_DOUBLE_EQ(master.tempo_timeline(false).utick2utime(1920), 4.0);
     const auto midi_after = document.export_score({.format = engrave::Format::MIDI});
@@ -3812,10 +3811,10 @@ TEST(Read, VoltaAndJumpReplayPublishesRepeatState) {
             return result;
         };
         const auto before = signature();
-        auto *manager = master.transaction_manager();
-        manager->begin_transaction(muse::TranslatableString::untranslatable("repeat navigation edit"));
+        auto *session = master.mutation_session();
+        session->begin();
         master.apply_property_change(target, property, replacement);
-        manager->end_transaction();
+        session->end();
         const auto after = signature();
         EXPECT_NE(after, before) << type;
         // An explicit independent rebuild must agree with the already published state.
@@ -6199,7 +6198,7 @@ TEST(Read, BulkPositionResetRemovesColdSparseSegmentOffsetsAndGrips) {
         ASSERT_TRUE(opened);
         auto &master = master_of(**opened);
         if (warm) master.ensure_layout();
-        Reset::reset_all_positions(master.transaction_manager()->current_or_dummy_transaction(), &master);
+        Reset::reset_all_positions(&master);
         auto saved = (*opened)->export_score({.format = engrave::Format::MSCX});
         ASSERT_TRUE(saved);
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
@@ -9260,7 +9259,7 @@ TEST(Read, ColdChildPositionResetAndRecreationRestorePinnedDefaults) {
             ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
             EXPECT_EQ(chord->stem()->offset() / master.style().spatium(), PointF(0.75, -0.5));
         }
-        Reset::reset_all_positions(master.transaction_manager()->current_or_dummy_transaction(), &master);
+        Reset::reset_all_positions(&master);
         auto saved = document.export_score({.format = engrave::Format::MSCX});
         ASSERT_TRUE(saved);
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
@@ -9343,7 +9342,7 @@ TEST(Read, GenericParenthesisPositionsResetColdAndWarmWithoutClearingAppearance)
             EXPECT_EQ(rest->right_paren()->offset() / master.style().spatium(), PointF(-1.25, 0.75));
             EXPECT_FALSE(rest->left_paren()->autoplace());
             if (warm) ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
-            Reset::reset_all_positions(master.transaction_manager()->current_or_dummy_transaction(), &master);
+            Reset::reset_all_positions(&master);
             auto saved = (*opened)->export_score({.format = engrave::Format::MSCX});
             ASSERT_TRUE(saved);
             auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});

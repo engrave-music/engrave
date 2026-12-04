@@ -1,0 +1,99 @@
+#pragma once
+#include <memory>
+
+#include <loia/fn.h>
+#include <loia/span.h>
+#include <loia/string.h>
+#include <loia/variant.h>
+#include <loia/vec.h>
+
+#include "dom/score.h"
+
+namespace mu::engraving {
+struct Part;
+struct Staff;
+struct MStaff;
+struct SharedPart;
+struct StringTunings;
+struct StringData;
+struct Instrument;
+struct Excerpt;
+struct BracketItem;
+struct TextBase;
+struct Segment;
+struct Measure;
+struct MeasureBase;
+struct NoteParenthesisInfo;
+struct AuthoredStaveSharingState;
+
+struct StyleValue {
+    Sid id;
+    PropertyValue value;
+};
+
+struct DetachedRoot {
+    SourceHandle owner;
+    loia::Variant<SourceHandle, MStaff *, Excerpt *, NoteParenthesisInfo *, const RangeLock *> object;
+};
+
+void defer_root(EngravingObject &owner, decltype(DetachedRoot::object) object);
+
+void apply_property(EngravingObject &object, Pid id, const PropertyValue &value, PropertyFlags flags, bool reset_path);
+void apply_text_line_property(EngravingObject &object, const PropertyValue &value);
+void apply_text_format(TextBase &text, Pid id, const PropertyValue &value, PropertyFlags flags);
+void apply_part_membership(Part &part, size_t index, bool adding);
+void apply_part_label(Part &part, Fraction tick, const loia::String &value, bool long_name);
+void apply_staff_membership(Staff &staff, staff_idx_t index, bool adding);
+void apply_staff_brackets(Staff &staff, size_t level, BracketType type, size_t span, bool adding);
+void apply_staff_tracks(Measure &measure, staff_idx_t first, staff_idx_t last, bool adding);
+bool style_value_refreshes_chords(Sid id);
+void apply_style_values(Score &score, loia::Span<const StyleValue> values);
+void apply_style_replacement(Score &score, const MStyle &style, bool overlap = false);
+
+void mutate_property(EngravingObject *object, Pid id, const PropertyValue &value, PropertyFlags flags = PropertyFlags::NOSTYLE,
+                     bool reset_path = false);
+void mutate_style_values(Score &score, loia::Span<const StyleValue> values);
+void mutate_replace_style(Score &score, const MStyle &style, bool overlap = false);
+void mutate_bracket_property(BracketItem &item, Pid id, const PropertyValue &value, PropertyFlags flags);
+void mutate_text_line_property(EngravingObject &object, const PropertyValue &value);
+void mutate_text_format(TextBase &text, Pid id, const PropertyValue &value, PropertyFlags flags);
+void mutate_add_element(EngravingItem *item);
+void mutate_remove_element(EngravingItem *item);
+void mutate_replace_element(EngravingItem *before, EngravingItem *after);
+void mutate_reparent_element(EngravingItem *item, EngravingItem *parent, staff_idx_t staff);
+void mutate_reparent_segment(Segment *item, Measure *parent, Fraction tick);
+void mutate_link_objects(EngravingObject *item, EngravingObject *peer);
+void mutate_unlink_object(EngravingObject *item);
+void mutate_change_mstaff(Measure *measure, MStaff *row, staff_idx_t index, bool adding);
+void mutate_add_mstaff(Measure *measure, std::unique_ptr<MStaff> row, staff_idx_t index);
+void mutate_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding);
+void mutate_staff_brackets(Staff *staff, size_t level, BracketType type, size_t span, bool adding);
+void mutate_staff_membership(Staff *staff, staff_idx_t index, bool adding);
+void mutate_part_membership(Part *part, size_t index, bool adding);
+void mutate_part_label(Fraction tick, Part *part, const loia::String &value, bool long_name);
+void mutate_shared_origin(SharedPart *shared, Part *origin, bool connecting);
+void mutate_stave_sharing_state(SharedPart &part, const Fraction &tick, const AuthoredStaveSharingState *state);
+void mutate_excerpt_membership(Excerpt *excerpt, bool adding);
+void mutate_insert_time(Score &score, Fraction tick, Fraction length, bool unmanaged = false);
+void mutate_measures(MeasureBase *first, MeasureBase *last, bool adding, bool move_staff_type_changes = true);
+void mutate_measure_repeat_count(Measure *measure, int count, staff_idx_t staff);
+
+struct MutationSession {
+    explicit MutationSession(MasterScore *master) : master_score_(master) {}
+
+    ~MutationSession();
+    void run(loia::FnRef<void()> func);
+    void begin();
+    void end(bool failed = false);
+    void prepare_commit();
+    void commit_prepared();
+    void cleanup_detached();
+
+    bool is_active() const noexcept { return active_; }
+
+    loia::Vec<DetachedRoot> detached_roots;
+private:
+    MasterScore *master_score_;
+    bool active_ = false;
+};
+} // namespace mu::engraving

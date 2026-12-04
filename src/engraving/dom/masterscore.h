@@ -42,7 +42,7 @@ struct EngravingProject;
 struct MscReader;
 struct MscWriter;
 struct MscLoader;
-struct TransactionManager;
+struct MutationSession;
 } // namespace mu::engraving
 
 namespace mu::engraving {
@@ -107,7 +107,7 @@ public:
 
     void set_read_only(bool ro) { read_only_ = ro; }
 
-    TransactionManager *transaction_manager() const { return transaction_manager_ ? transaction_manager_->get() : nullptr; }
+    MutationSession *mutation_session() const { return mutation_session_ ? mutation_session_->get() : nullptr; }
 
     uint64_t source_revision() const { return source_revision_; }
 
@@ -254,12 +254,12 @@ private:
                                 Part *part, InstrChannel *channel, bool use_drumset);
 
     friend struct EngravingProject;
-    friend struct TransactionManager;
+    friend struct MutationSession;
 
     void init_parts(Excerpt *);
 
     EIDRegister eid_register_;
-    mutable loia::Optional<loia::Box<TransactionManager>> transaction_manager_;
+    mutable loia::Optional<loia::Box<MutationSession>> mutation_session_;
     uint64_t source_revision_ = 0;
     uint64_t saved_revision_ = 0;
     TimeSigMap *sigmap_ = nullptr;

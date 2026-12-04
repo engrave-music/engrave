@@ -28,7 +28,6 @@
 #include "clef.h"
 
 #include "../editing/editclef.h"
-#include "../editing/transaction/transaction.h"
 #include "ambitus.h"
 #include "factory.h"
 #include "instrument.h"
@@ -287,8 +286,7 @@ void Clef::manage_exclusion_from_parts(bool exclude) {
                 anchor = segment();
             }
         }
-        Transaction &tx = score()->transaction_manager()->current_or_dummy_transaction();
-        EditClef::undo_change_clef(tx, score(), staff(), anchor, clef_type(), false, this);
+        EditClef::undo_change_clef(score(), staff(), anchor, clef_type(), false, this);
     }
 }
 

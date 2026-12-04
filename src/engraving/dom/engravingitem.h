@@ -56,8 +56,6 @@ struct LayoutDataStore;
 namespace mu::engraving {
 struct EngravingConfiguration;
 
-struct Transaction;
-
 template <typename T>
 inline void dump(const ld_field<T> &f, loia::String &out) {
     if (f.has_value()) {

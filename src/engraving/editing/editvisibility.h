@@ -28,7 +28,6 @@ namespace mu::engraving {
 struct Chord;
 struct EngravingItem;
 struct Score;
-struct Transaction;
 
 struct EditVisibility {
 

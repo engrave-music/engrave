@@ -26,20 +26,17 @@
 #include "../dom/interval.h"
 
 namespace mu::engraving {
-struct Transaction;
-
 struct Transpose {
 
-    static void transpose_keys(Transaction &tx, Score *score, staff_idx_t staff_start, staff_idx_t staff_end, const Fraction &ts,
-                               const Fraction &tick_end, bool flip);
+    static void transpose_keys(Score *score, staff_idx_t staff_start, staff_idx_t staff_end, const Fraction &ts, const Fraction &tick_end,
+                               bool flip);
 
-    static void transposition_changed(Transaction &tx, Score *score, Part *part, Interval old_v, Fraction tick_start = {0, 1},
-                                      Fraction tick_end = {-1, 1});
+    static void transposition_changed(Score *score, Part *part, Interval old_v, Fraction tick_start = {0, 1}, Fraction tick_end = {-1, 1});
 
     static Key transpose_key(Key old_key, const Interval &interval, PreferSharpFlat prefer = PreferSharpFlat::NONE);
     static int transpose_tpc(int tpc, Interval interval, bool use_double_sharps_flats);
 
-    static void undo_transpose_harmony(Transaction &tx, Harmony *harmony, Interval interval, bool double_sharp_flat = true);
+    static void undo_transpose_harmony(Harmony *harmony, Interval interval, bool double_sharp_flat = true);
     static void do_undo_transpose_harmony(Harmony *harmony, Interval interval, bool double_sharp_flat = true);
 };
 } // namespace mu::engraving

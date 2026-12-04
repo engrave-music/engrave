@@ -49,7 +49,6 @@ struct Spanner;
 struct StaffType;
 struct Text;
 struct Tie;
-struct Transaction;
 enum class AccidentalType : unsigned char;
 enum class NoteType : unsigned char;
 struct NoteParenthesisInfo;

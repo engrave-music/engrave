@@ -48,7 +48,6 @@ struct Note;
 struct NoteEventList;
 struct Stem;
 struct StemSlash;
-struct Transaction;
 struct TremoloSingleChord;
 struct TremoloTwoChord;
 

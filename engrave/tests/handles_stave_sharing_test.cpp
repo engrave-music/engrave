@@ -1029,13 +1029,13 @@ static void expect_stave_sharing_after_meter_rewrite(mu::engraving::Fraction met
     };
     expect_original_score();
     ASSERT_TRUE((*document)->checkpoint("before rewrite"));
-    auto *manager = master.transaction_manager();
-    manager->begin_transaction(muse::TranslatableString::untranslatable("rewrite meter"));
+    auto *session = master.mutation_session();
+    session->begin();
     auto *first = master.first_measure();
     auto *signature = Factory::create_time_sig(first->find_segment(SegmentType::TIME_SIG, first->tick()));
     signature->set_sig(meter);
-    EditTimeSig::add_time_sig(manager->current_or_dummy_transaction(), &master, first, 2, signature, false);
-    manager->end_transaction();
+    EditTimeSig::add_time_sig(&master, first, 2, signature, false);
+    session->end();
     engrave::assign_missing_ids(master);
     expect_rewritten_score(**document);
 
@@ -1103,10 +1103,10 @@ TEST(StaveSharingOutput, StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAn
     const auto edit = [&](auto operation, const SharedTrackMap &before, const SharedTrackMap &after) {
         ASSERT_TRUE((*document)->checkpoint("before"));
         auto &master = master_of(**document);
-        auto *manager = master.transaction_manager();
-        manager->begin_transaction(muse::TranslatableString::untranslatable("change staff order"));
+        auto *session = master.mutation_session();
+        session->begin();
         operation(master);
-        manager->end_transaction();
+        session->end();
         engrave::assign_missing_ids(master);
         check(**document, after);
         auto reopened = open_text(source_native(master));
@@ -1433,10 +1433,10 @@ TEST(StaveSharingOutput, RemovingSharedStaffKeepsIncompatibleOriginVoicesVisible
     fourth->set_pitch(81);
     fourth->set_tpc1(17);
     fourth->set_tpc2(17);
-    auto *manager = master.transaction_manager();
-    manager->begin_transaction(muse::TranslatableString::untranslatable("remove a shared staff"));
+    auto *session = master.mutation_session();
+    session->begin();
     master.cmd_remove_staff(1);
-    manager->end_transaction();
+    session->end();
     ASSERT_EQ(part->staves().size(), 1u);
     master.style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
     master.style().set(Sid::MIN_EMPTY_MEASURES, 1);
@@ -1500,10 +1500,10 @@ TEST(StaveSharingOutput, LateIncompatibleSystemRetiresOutputAndPreservesSourceQu
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
     auto *part = master.shared_parts().front();
-    auto *manager = master.transaction_manager();
-    manager->begin_transaction(muse::TranslatableString::untranslatable("remove a shared staff"));
+    auto *session = master.mutation_session();
+    session->begin();
     master.cmd_remove_staff(1);
-    manager->end_transaction();
+    session->end();
     ASSERT_EQ(part->staves().size(), 1u);
 
     auto *first = master.first_measure();

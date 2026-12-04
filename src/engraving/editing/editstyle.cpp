@@ -26,7 +26,7 @@
 #include "../dom/score.h"
 #include "editing/editpagelocks.h"
 #include "editing/editsystemlocks.h"
-#include "editing/transaction/transaction.h"
+#include "editing/mutationsession.h"
 #include "engraving/internal/engravingfontsprovider.h"
 #include "log.h"
 
@@ -101,9 +101,8 @@ static void change_style_value(Score *score, Sid idx, const PropertyValue &old_v
         case Sid::DEFAULTS_VERSION: score->style().set_default_style_version(new_value.to_int()); break;
         case Sid::CREATE_MULTI_MEASURE_RESTS:
             if (old_value.to_bool() == true && new_value.to_bool() == false) {
-                Transaction &tx = score->transaction_manager()->current_or_dummy_transaction();
-                EditSystemLocks::remove_system_locks_containing_mm_rests(tx, score);
-                EditPageLocks::remove_page_locks_containing_mm_rests(tx, score);
+                EditSystemLocks::remove_system_locks_containing_mm_rests(score);
+                EditPageLocks::remove_page_locks_containing_mm_rests(score);
             }
             break;
         default: break;
@@ -125,7 +124,7 @@ void mu::engraving::apply_style_values(Score &score, loia::Span<const StyleValue
 //   EditStyle
 //---------------------------------------------------------
 
-bool EditStyle::load_style(Transaction &tx, Score *score, muse::io::IODevice &dev, bool ign, bool overlap) {
+bool EditStyle::load_style(Score *score, muse::io::IODevice &dev, bool ign, bool overlap) {
 
     if (!dev.open(muse::io::IODevice::READ_ONLY)) {
         LOGE() << "The style data is not available.";
@@ -135,7 +134,7 @@ bool EditStyle::load_style(Transaction &tx, Score *score, muse::io::IODevice &de
     bool success = false;
     MStyle st = score->style();
     if (st.read(&dev, ign)) {
-        tx.replace_style(*score, st, overlap);
+        mutate_replace_style(*score, st, overlap);
         success = true;
     } else {
         LOGE() << "The style data is not compatible with this version of MuseScore Studio.";

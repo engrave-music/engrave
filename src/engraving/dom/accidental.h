@@ -30,7 +30,6 @@
 namespace mu::engraving {
 struct Factory;
 struct Note;
-struct Transaction;
 enum class AccidentalVal : signed char;
 
 // NOTE: keep this in sync with accList array in accidentals.cpp

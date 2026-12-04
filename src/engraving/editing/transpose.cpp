@@ -33,20 +33,20 @@
 #include "../dom/measure.h"
 #include "../dom/note.h"
 #include "../dom/part.h"
+#include "../dom/score.h"
 #include "../dom/segment.h"
 #include "../dom/staff.h"
 #include "../dom/utils.h"
 #include "editkeysig.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "log.h"
-#include "transaction/transaction.h"
 
 using namespace mu::engraving;
 
 //    key -   -7(Cb) - +7(C#)
 
-void Transpose::transpose_keys(Transaction &tx, Score *score, staff_idx_t staff_start, staff_idx_t staff_end, const Fraction &ts,
-                               const Fraction &tick_end, bool flip) {
+void Transpose::transpose_keys(Score *score, staff_idx_t staff_start, staff_idx_t staff_end, const Fraction &ts, const Fraction &tick_end,
+                               bool flip) {
     Fraction tick_start(ts);
     if (tick_start < Fraction(0, 1)) { // -1 and 0 are valid values to indicate start of score
         tick_start = Fraction(0, 1);
@@ -85,7 +85,7 @@ void Transpose::transpose_keys(Transaction &tx, Score *score, staff_idx_t staff_
     }
 }
 
-void Transpose::transposition_changed(Transaction &tx, Score *score, Part *part, Interval old_v, Fraction tick_start, Fraction tick_end) {
+void Transpose::transposition_changed(Score *score, Part *part, Interval old_v, Fraction tick_start, Fraction tick_end) {
     if (tick_start == Fraction(-1, 1)) {
         tick_start = Fraction(0, 1);
     }
@@ -103,8 +103,7 @@ void Transpose::transposition_changed(Transaction &tx, Score *score, Part *part,
         Part *lp = ls->part();
         if (!ls_score->style().style_b(Sid::CONCERT_PITCH)) {
             const TrackRange track_range = lp->track_range();
-            transpose_keys(tx, ls_score, track2staff(track_range.start_track), track2staff(track_range.end_track), tick_start, tick_end,
-                           true);
+            transpose_keys(ls_score, track2staff(track_range.start_track), track2staff(track_range.end_track), tick_start, tick_end, true);
         }
     }
 
@@ -148,7 +147,7 @@ void Transpose::transposition_changed(Transaction &tx, Score *score, Part *part,
                     Harmony *h = to_harmony(element);
                     for (EngravingObject *score_element : h->link_list()) {
                         if (!score_element->style().style_b(Sid::CONCERT_PITCH)) {
-                            undo_transpose_harmony(tx, to_harmony(score_element), diff_v, false);
+                            undo_transpose_harmony(to_harmony(score_element), diff_v, false);
                         }
                     }
                 }
@@ -190,7 +189,7 @@ static void apply_transpose_harmony(Harmony *harmony, Interval interval, bool us
 }
 } // namespace
 
-void Transpose::undo_transpose_harmony(Transaction &tx, Harmony *harmony, Interval interval, bool double_sharp_flat) {
+void Transpose::undo_transpose_harmony(Harmony *harmony, Interval interval, bool double_sharp_flat) {
     apply_transpose_harmony(harmony, interval, double_sharp_flat);
 }
 

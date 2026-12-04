@@ -102,7 +102,6 @@
 #include "engraving/dom/utils.h"
 #include "engraving/dom/volta.h"
 #include "engraving/editing/editmeasurerepeat.h"
-#include "engraving/editing/transaction/transaction.h"
 #include "engraving/editing/transpose.h"
 #include "engraving/engravingerrors.h"
 #include "engraving/internal/engravingfont.h"
@@ -3243,8 +3242,7 @@ void MusicXmlParserPass2::set_measure_repeats(const staff_idx_t score_rel_staff,
                 (!(measure_repeat_num_measures_[i] % 2) && (measure_repeat_count_[i] == measure_repeat_num_measures_[i] / 2))) {
                 // MeasureRepeat element goes in center measure of group if odd-numbered,
                 // or last measure of first half of group if even-numbered
-                Transaction &tx = score_->transaction_manager()->current_or_dummy_transaction();
-                EditMeasureRepeat::add_measure_repeat(tx, score_, measure->tick(), track, measure_repeat_num_measures_[i]);
+                EditMeasureRepeat::add_measure_repeat(score_, measure->tick(), track, measure_repeat_num_measures_[i]);
             } else {
                 // measures that are part of group but do not contain the element have undisplayed whole rests
                 score_->add_rest(measure->tick(), track, TDuration(DurationType::V_MEASURE), 0);

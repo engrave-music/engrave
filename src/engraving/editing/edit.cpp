@@ -115,8 +115,8 @@
 #include "global/flatmap.h"
 #include "inserttime.h"
 #include "log.h"
+#include "mutationsession.h"
 #include "navigation.h"
-#include "transaction/transaction.h"
 #include "transpose.h"
 
 using namespace mu;
@@ -831,16 +831,14 @@ void Score::delete_item(EngravingItem *el) {
     }
     //      LOGD("%s", el->typeName());
 
-    Transaction &tx = transaction_manager()->current_or_dummy_transaction();
-
     switch (el->type()) {
         case ElementType::INSTRUMENT_NAME: {
             Part *part = el->part();
             InstrumentName *in = to_instrument_name(el);
             if (in->instrument_name_type() == InstrumentNameType::LONG) {
-                tx.change_part_label(Fraction(0, 1), part, loia::String(), true);
+                mutate_part_label(Fraction(0, 1), part, loia::String(), true);
             } else if (in->instrument_name_type() == InstrumentNameType::SHORT) {
-                tx.change_part_label(Fraction(0, 1), part, loia::String(), false);
+                mutate_part_label(Fraction(0, 1), part, loia::String(), false);
             }
         } break;
 
@@ -854,7 +852,7 @@ void Score::delete_item(EngravingItem *el) {
                 LOGD("deleteItem: not found");
                 break;
             }
-            EditTimeSig::remove_time_sig(tx, this, ts);
+            EditTimeSig::remove_time_sig(this, ts);
         } break;
 
         case ElementType::KEYSIG: {
@@ -876,7 +874,7 @@ void Score::delete_item(EngravingItem *el) {
                 }
                 ke.set_concert_key(c_key);
                 ke.set_key(t_key);
-                EditKeySig::undo_change_key_sig(tx, this, k->staff(), k->tick(), ke);
+                EditKeySig::undo_change_key_sig(this, k->staff(), k->tick(), ke);
             }
             for (size_t i = 0; i < k->part()->nstaves(); i++) {
                 for (Staff *staff : k->part()->staff(i)->staff_list()) {
@@ -1261,7 +1259,7 @@ void Score::delete_item(EngravingItem *el) {
                 } else {
                     tick_end = Fraction::from_ticks(i->first);
                 }
-                Transpose::transposition_changed(tx, this, part, old_v, tick_start, tick_end);
+                Transpose::transposition_changed(this, part, old_v, tick_start, tick_end);
             }
         } break;
         case ElementType::PARENTHESIS: {
@@ -1874,12 +1872,12 @@ void Score::check_spanner(const Fraction &start_tick, const Fraction &end_tick, 
 }
 
 void Score::apply_property_change(EngravingObject *object, Pid id, const PropertyValue &value, PropertyFlags flags, bool reset_path) {
-    master_score()->transaction_manager()->current_or_dummy_transaction().change_property(object, id, value, flags, reset_path);
+    mutate_property(object, id, value, flags, reset_path);
 }
 
 void Score::undo_change_style_val(Sid idx, const PropertyValue &v) {
     const StyleValue value{idx, v};
-    master_score()->transaction_manager()->current_or_dummy_transaction().change_style_values(*this, {&value, 1});
+    mutate_style_values(*this, {&value, 1});
 }
 
 void Score::undo_change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff_idx, bool change_links_parents) {
@@ -2431,8 +2429,6 @@ static void propagate_section_break(LayoutBreak *lb, MeasureBase *target_mb) {
 }
 
 void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, bool ctrl_modifier, EngravingItem *element_to_relink) {
-    Transaction &tx = transaction_manager()->current_or_dummy_transaction();
-
     Staff *ostaff = element->staff();
     track_idx_t strack = element->track();
 
@@ -2857,7 +2853,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
                         if (!score->style().style_b(Sid::CONCERT_PITCH)) {
                             interval.flip();
                         }
-                        Transpose::undo_transpose_harmony(tx, h, interval);
+                        Transpose::undo_transpose_harmony(h, interval);
                     }
                 }
             }
@@ -3017,7 +3013,7 @@ void Score::undo_add_element(EngravingItem *element, bool add_to_linked_staves, 
             if (score->is_master() && nis->staff()->transpose(tick_start) != old_v) {
                 auto i = part->instruments().upper_bound(tick_start.ticks());
                 Fraction tick_end = i == part->instruments().end() ? Fraction(-1, 1) : Fraction::from_ticks(i->first);
-                Transpose::transposition_changed(tx, this, part, old_v, tick_start, tick_end);
+                Transpose::transposition_changed(this, part, old_v, tick_start, tick_end);
             }
         } else if (element->is_breath()) {
             Breath *breath = to_breath(element);
@@ -3449,8 +3445,6 @@ void Score::undo_insert_time(const Fraction &tick, const Fraction &len) {
 void Score::undo_remove_measures(Measure *m1, Measure *m2, bool preserve_ties, bool move_staff_type_changes) {
     assert(m1 && m2);
 
-    Transaction &tx = transaction_manager()->current_or_dummy_transaction();
-
     const Fraction start_tick = m1->tick();
     const Fraction end_tick = m2->end_tick();
     loia::Vec<Spanner *> spanners_to_remove;
@@ -3552,8 +3546,8 @@ void Score::undo_remove_measures(Measure *m1, Measure *m2, bool preserve_ties, b
         }
     }
 
-    EditSystemLocks::remove_system_locks_on_remove_measures(tx, this, m1, m2);
-    EditPageLocks::remove_page_locks_on_remove_measures(tx, this, m1, m2);
+    EditSystemLocks::remove_system_locks_on_remove_measures(this, m1, m2);
+    EditPageLocks::remove_page_locks_on_remove_measures(this, m1, m2);
 
     apply_measures(m1, m2, false, move_staff_type_changes);
 }
@@ -3574,13 +3568,13 @@ void Score::undo_change_measure_repeat_count(Measure *m, int new_count, staff_id
 void Score::do_undo_remove_stale_tie_jump_points(Tie *tie, bool undo) {
     auto remove_tie = [&](Tie *tie) {
         if (undo) {
-            if (transaction_manager()->current_transaction() != nullptr) {
+            if (mutation_session()->is_active()) {
                 undo_remove_element(tie);
                 return;
             }
-            start_cmd(TranslatableString("engraving", "Remove stale partial tie"));
+            mutation_session()->begin();
             undo_remove_element(tie);
-            end_cmd();
+            mutation_session()->end();
         } else {
             remove_element(tie);
         }
@@ -3624,7 +3618,7 @@ void Score::do_undo_remove_stale_tie_jump_points(Tie *tie, bool undo) {
 }
 
 void Score::do_undo_reset_partial_slur(Slur *slur, bool undo) {
-    const bool owns_transaction = undo && !transaction_manager()->current_transaction();
+    const bool owns_session = undo && !mutation_session()->is_active();
 
     const ChordRest *start_cr = slur ? slur->start_cr() : nullptr;
     // Slurs can only have the same start & end element when they are partial.
@@ -3634,18 +3628,18 @@ void Score::do_undo_reset_partial_slur(Slur *slur, bool undo) {
     else if (!start_cr->has_preceding_jump_item() && slur->is_incoming()) {
         if (should_remove) {
             if (undo) {
-                if (owns_transaction) start_cmd(TranslatableString("engraving", "Remove invalid incoming partial slur"));
+                if (owns_session) mutation_session()->begin();
                 undo_remove_element(slur);
-                if (owns_transaction) end_cmd();
+                if (owns_session) mutation_session()->end();
             } else {
                 remove_element(slur);
             }
             return;
         } else {
             if (undo) {
-                if (owns_transaction) start_cmd(TranslatableString("engraving", "Reset incoming partial slur"));
+                if (owns_session) mutation_session()->begin();
                 slur->undo_set_incoming(false);
-                if (owns_transaction) end_cmd();
+                if (owns_session) mutation_session()->end();
             } else {
                 slur->set_incoming(false);
             }
@@ -3657,24 +3651,24 @@ void Score::do_undo_reset_partial_slur(Slur *slur, bool undo) {
     else if (!end_cr->has_following_jump_item() && slur->is_outgoing()) {
         if (should_remove) {
             if (undo) {
-                if (owns_transaction) start_cmd(TranslatableString("engraving", "Remove invalid outgoing partial slur"));
+                if (owns_session) mutation_session()->begin();
                 undo_remove_element(slur);
-                if (owns_transaction) end_cmd();
+                if (owns_session) mutation_session()->end();
             } else {
                 remove_element(slur);
             }
         } else {
             if (undo) {
-                if (owns_transaction) start_cmd(TranslatableString("engraving", "Reset outgoing partial slur"));
+                if (owns_session) mutation_session()->begin();
                 slur->undo_set_outgoing(false);
-                if (owns_transaction) end_cmd();
+                if (owns_session) mutation_session()->end();
             } else {
                 slur->set_outgoing(false);
             }
         }
     }
 
-    if (!owns_transaction) {
+    if (!owns_session) {
         return;
     }
 }
@@ -3739,13 +3733,13 @@ void Score::undo_remove_stale_tie_jump_points(bool undo) {
             continue;
         }
         if (undo) {
-            if (transaction_manager()->current_transaction() != nullptr) {
+            if (mutation_session()->is_active()) {
                 undo_remove_element(incoming_pt);
                 continue;
             }
-            start_cmd(TranslatableString("engraving", "Remove stale partial tie"));
+            mutation_session()->begin();
             undo_remove_element(incoming_pt);
-            end_cmd();
+            mutation_session()->end();
         } else {
             remove_element(incoming_pt);
         }

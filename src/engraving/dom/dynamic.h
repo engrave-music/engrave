@@ -34,7 +34,6 @@ struct Painter;
 } // namespace muse::draw
 
 namespace mu::engraving {
-struct Transaction;
 struct Measure;
 struct Segment;
 

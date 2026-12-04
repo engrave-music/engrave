@@ -26,9 +26,8 @@
 
 namespace mu::engraving {
 struct Score;
-struct Transaction;
 
 struct Reset {
-    static void reset_all_positions(Transaction &tx, Score *score);
+    static void reset_all_positions(Score *score);
 };
 } // namespace mu::engraving

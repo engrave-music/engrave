@@ -25,7 +25,6 @@
 #include "../editing/editnote.h"
 #include "../editing/navigation.h"
 #include "../editing/noteinput.h"
-#include "../editing/transaction/transaction.h"
 #include "../editing/transpose.h"
 #include "accidental.h"
 #include "chord.h"

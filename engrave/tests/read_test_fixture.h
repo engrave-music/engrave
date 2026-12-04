@@ -129,8 +129,8 @@
 #include "engraving/dom/tuplet.h"
 #include "engraving/editing/addremoveelement.h"
 #include "engraving/editing/editpart.h"
+#include "engraving/editing/mutationsession.h"
 #include "engraving/editing/reset.h"
-#include "engraving/editing/transaction/transaction.h"
 #include "engraving/infrastructure/eidregister.h"
 #include "engraving/normalization/normalize.h"
 #include "engraving/normalization/notes.h"
@@ -219,23 +219,23 @@ void expect_code(const engrave::Result<T> &result, ErrorCode expected, std::stri
     EXPECT_EQ(result.error().code, expected) << what << ": " << result.error().message.c_str();
 }
 
-/// One transaction on the score, so that an engine command may run (the batch API is
+/// One mutation session on the score, so that an engine command may run (the batch API is
 /// S6's; a read test drives the primitive the same way the handle tests do).
 struct Command {
     explicit Command(MasterScore &score) : score_(score) {
         score_.cmd_state().clear_error();
-        score_.start_cmd(muse::TranslatableString::untranslatable("engrave read test"));
+        score_.mutation_session()->begin();
     }
 
     ~Command() {
-        if (open_) score_.end_cmd(false);
+        if (open_) score_.mutation_session()->end(false);
     }
 
     Command(const Command &) = delete;
     Command &operator=(const Command &) = delete;
 
     void commit() {
-        score_.end_cmd(false);
+        score_.mutation_session()->end(false);
         open_ = false;
         engrave::assign_missing_ids(score_);
     }

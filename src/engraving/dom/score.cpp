@@ -48,7 +48,6 @@
 #include "editing/editkeysig.h"
 #include "editing/editstaffbrackets.h"
 #include "editing/editstavesharing.h"
-#include "editing/transaction/transaction.h"
 #include "editing/transpose.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/internal/engravingfont.h"
@@ -1001,8 +1000,7 @@ void Score::split_staff(staff_idx_t staff_idx, int split_point) {
     clef->set_track((staff_idx + 1) * ::mu::engraving::voices);
     undo_add_element(clef);
 
-    Transaction &tx = transaction_manager()->current_or_dummy_transaction();
-    EditKeySig::undo_change_key_sig(tx, this, ns, Fraction(0, 1), st->key_sig_event(Fraction(0, 1)));
+    EditKeySig::undo_change_key_sig(this, ns, Fraction(0, 1), st->key_sig_event(Fraction(0, 1)));
 
     master_score()->rebuild_midi_mapping();
     cmd_state().instruments_changed = true;
@@ -1146,8 +1144,7 @@ void Score::cmd_remove_part(Part *part) {
         return;
     }
 
-    Transaction &tx = transaction_manager()->current_or_dummy_transaction();
-    EditStaveSharing::handle_remove_part(tx, part);
+    EditStaveSharing::handle_remove_part(part);
 
     staff_idx_t sidx = staff_idx(part);
     size_t n = part->nstaves();
@@ -1615,8 +1612,6 @@ void Score::cmd_concert_pitch_changed(bool flag) {
         return;
     }
 
-    Transaction &tx = transaction_manager()->current_or_dummy_transaction();
-
     undo_change_style_val(Sid::CONCERT_PITCH, flag); // change style flag
 
     for (Staff *staff : staves_) {
@@ -1636,7 +1631,7 @@ void Score::cmd_concert_pitch_changed(bool flag) {
         track_idx_t start_track = staff_idx * ::mu::engraving::voices;
         track_idx_t end_track = start_track + ::mu::engraving::voices;
 
-        Transpose::transpose_keys(tx, this, staff_idx, staff_idx + 1, Fraction(0, 1), last_segment()->tick(), !flag);
+        Transpose::transpose_keys(this, staff_idx, staff_idx + 1, Fraction(0, 1), last_segment()->tick(), !flag);
 
         for (Segment *segment = first_segment(SegmentType::CHORD_REST); segment; segment = segment->next1(SegmentType::CHORD_REST)) {
             interval = staff->transpose(segment->tick());
@@ -1653,7 +1648,7 @@ void Score::cmd_concert_pitch_changed(bool flag) {
                     // just ones resulting from mmrests
                     Harmony *he = to_harmony(se); // toHarmony() does not work as e is an ScoreElement
                     if (he->staff() == h->staff()) {
-                        Transpose::undo_transpose_harmony(tx, he, interval);
+                        Transpose::undo_transpose_harmony(he, interval);
                     }
                 }
                 //realized harmony should be invalid after a transpose command
@@ -2978,7 +2973,7 @@ size_t Score::bracket_levels(staff_idx_t staff_idx) const {
 
 AutomationDataConstPtr Score::automation_data() const { return master_score_->automation_data(); }
 
-TransactionManager *Score::transaction_manager() const { return master_score_->transaction_manager(); }
+MutationSession *Score::mutation_session() const { return master_score_->mutation_session(); }
 
 const RepeatList &Score::repeat_list() const { return master_score_->repeat_list(); }
 

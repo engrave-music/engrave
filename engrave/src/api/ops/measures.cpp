@@ -26,7 +26,6 @@
 #include "engraving/editing/editclef.h"
 #include "engraving/editing/editkeysig.h"
 #include "engraving/editing/edittimesig.h"
-#include "engraving/editing/transaction/transaction.h"
 #include "engraving/types/typesconv.h"
 
 namespace engrave::api {
@@ -48,14 +47,10 @@ using mu::engraving::Staff;
 using mu::engraving::TConv;
 using mu::engraving::TimeSig;
 using mu::engraving::TimeSigType;
-using mu::engraving::Transaction;
 
 loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
 
 loia::Unexpected<Error> refused(loia::String message) { return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, loia::move(message)}); }
-
-// The transaction the batch runs in; the guard has it open while a step runs.
-Transaction &transaction(EditContext &context) { return context.master().transaction_manager()->current_or_dummy_transaction(); }
 
 loia::usize pushed(EditContext &context) { return context.master().cmd_state().mutation_count; }
 
@@ -210,7 +205,7 @@ Result<Step> prepare(EditContext &context, const SetTimeSig &op) {
         TimeSig *temp = mu::engraving::Factory::create_time_sig(score->dummy());
         temp->set_sig(sig, TimeSigType::NORMAL);
         const loia::usize before = pushed(context);
-        mu::engraving::EditTimeSig::add_time_sig(transaction(context), score, *target, 0, temp, false);
+        mu::engraving::EditTimeSig::add_time_sig(score, *target, 0, temp, false);
         if (context.master().cmd_state().error != mu::engraving::MsError::MS_NO_ERROR) return {};
         if (pushed(context) <= before) return refused("the engine kept the existing time signature");
         return {};
@@ -237,16 +232,15 @@ Result<Step> prepare(EditContext &context, const SetKeySig &op) {
         auto target = measure_of(context, measure);
         if (!target) return loia::Unexpected(target.error());
         Score *score = (*target)->score();
-        Transaction &tx = transaction(context);
         if (staff) {
             auto object = context.object(*staff);
             if (!object) return loia::Unexpected(object.error());
             if (!(*object)->is_staff()) return invalid(loia::format("a {} is not a staff", (*object)->type_name()));
             Staff *one = mu::engraving::to_staff(*object);
             if (one->score() != score) return invalid("the staff is not in the measure's score");
-            mu::engraving::EditKeySig::undo_change_key_sig(tx, score, one, (*target)->tick(), event);
+            mu::engraving::EditKeySig::undo_change_key_sig(score, one, (*target)->tick(), event);
         } else {
-            for (Staff *each : score->staves()) mu::engraving::EditKeySig::undo_change_key_sig(tx, score, each, (*target)->tick(), event);
+            for (Staff *each : score->staves()) mu::engraving::EditKeySig::undo_change_key_sig(score, each, (*target)->tick(), event);
         }
         return {};
     };
@@ -273,7 +267,7 @@ Result<Step> prepare(EditContext &context, const InsertClef &op) {
         if (!before) before = segment;
         const mu::engraving::Fraction tick = before->tick();
         Clef *was = clef_in_effect(score, tick, mu::engraving::staff2track(mu::engraving::staff_idx_t(staff)));
-        mu::engraving::EditClef::undo_change_clef(transaction(context), score, staff_of, before, clef);
+        mu::engraving::EditClef::undo_change_clef(score, staff_of, before, clef);
         // A clef that the change put in place of nothing, or of another clef, is what
         // the operation created; a clef that changed in place was already the caller's.
         if (Clef *now = clef_in_effect(score, tick, mu::engraving::staff2track(mu::engraving::staff_idx_t(staff))); now && now != was) {

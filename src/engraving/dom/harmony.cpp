@@ -24,7 +24,6 @@
 
 #include <loia/vec.h>
 
-#include "../editing/transaction/transaction.h"
 #include "../editing/transpose.h"
 #include "chordlist.h"
 #include "containers.h"

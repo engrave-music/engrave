@@ -22,6 +22,7 @@
 #include "engraving/dom/ornament.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/tremolosinglechord.h"
+#include "engraving/editing/mutationsession.h"
 #include "engraving/playback/metaparsers/chordarticulationsparser.h"
 #include "engraving/playback/playbackeventsrenderer.h"
 #include "engraving/playback/renderers/bendsrenderer.h"
@@ -90,9 +91,9 @@ const Chord *find_chord(const Score *score, const int tick, const track_idx_t tr
 }
 
 void add_grace(Score *score, const Chord *chord, const int pitch, const NoteType type, const int ticks) {
-    score->start_cmd(TranslatableString::untranslatable("Articulation precedence tests"));
+    score->mutation_session()->begin();
     score->set_grace_note(const_cast<Chord *>(chord), pitch, type, ticks);
-    score->end_cmd();
+    score->mutation_session()->end();
 }
 
 // The common articulations the renderers see for this chord
@@ -478,7 +479,7 @@ TEST(EngravingArticulationPrecedenceTests, ArpeggioOverOrnamentAndTremolo) {
         Chord *chord = const_cast<Chord *>(find_chord(score, 0, 0));
         ASSERT_TRUE(chord);
         ASSERT_TRUE(chord->arpeggio());
-        score->start_cmd(TranslatableString::untranslatable("Articulation precedence tests"));
+        score->mutation_session()->begin();
         if (tremolo) {
             TremoloSingleChord *t = Factory::create_tremolo_single_chord(chord);
             t->set_tremolo_type(TremoloType::R16);
@@ -492,7 +493,7 @@ TEST(EngravingArticulationPrecedenceTests, ArpeggioOverOrnamentAndTremolo) {
             trill->set_ownership_parent(chord);
             score->undo_add_element(trill);
         }
-        score->end_cmd();
+        score->mutation_session()->end();
         const ArticulationType other = tremolo ? ArticulationType::TREMOLO16TH : ArticulationType::TRILL;
         ASSERT_EQ(tremolo, chord->tremolo_single_chord() != nullptr);
 
@@ -705,12 +706,12 @@ TEST(EngravingArticulationPrecedenceTests, MultibendInheritedGraceMarker) {
         second_note->set_pitch(67);
         second_note->set_tpc_from_pitch();
 
-        score->start_cmd(TranslatableString::untranslatable("Articulation precedence tests"));
+        score->mutation_session()->begin();
         ASSERT_TRUE(score->add_guitar_bend(GuitarBendType::GRACE_NOTE_BEND, first->notes().front(), nullptr));
-        score->end_cmd();
-        score->start_cmd(TranslatableString::untranslatable("Articulation precedence tests"));
+        score->mutation_session()->end();
+        score->mutation_session()->begin();
         ASSERT_TRUE(score->add_guitar_bend(GuitarBendType::BEND, first->notes().front(), second_note));
-        score->end_cmd();
+        score->mutation_session()->end();
 
         // the later principal has only after-graces (2 eighths), or only an acciaccatura before
         if (after_only) {

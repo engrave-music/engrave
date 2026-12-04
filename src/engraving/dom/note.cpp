@@ -33,7 +33,6 @@
 #include "../editing/editchord.h"
 #include "../editing/editnote.h"
 #include "../editing/editparentheses.h"
-#include "../editing/transaction/transaction.h"
 #include "../editing/transpose.h"
 #include "accidental.h"
 #include "articulation.h"

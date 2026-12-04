@@ -22,7 +22,7 @@
 
 #include "durationelement.h"
 
-#include "editing/transaction/transaction.h"
+#include "editing/mutationsession.h"
 #include "property.h"
 #include "score.h"
 #include "staff.h"
@@ -111,7 +111,7 @@ Fraction DurationElement::actual_ticks() const { return actual_ticks_at(tick());
 
 void DurationElement::read_add_tuplet(Tuplet *t) {
     set_tuplet(t);
-    if (!score()->transaction_manager()->current_transaction()) { // HACK, also added in Undo::AddElement()
+    if (!score()->mutation_session()->is_active()) { // HACK, also added in Undo::AddElement()
         t->add(this);
     }
 }

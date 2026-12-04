@@ -27,7 +27,6 @@
 namespace mu::engraving {
 struct Chord;
 struct Factory;
-struct Transaction;
 
 //---------------------------------------------------------
 //   @@ Arpeggio

@@ -29,7 +29,7 @@
 #include "dom/spanner.h"
 #include "dom/system.h"
 #include "dumplayoutdata.h"
-#include "editing/transaction/transaction.h"
+#include "editing/mutationsession.h"
 #include "layoutcontext.h"
 #include "layoutdatastore.h"
 #include "log.h"
@@ -48,7 +48,7 @@ public:
 
     ~CmdStateLocker() {
         score_->cmd_state().unlock();
-        score_->transaction_manager()->cleanup_detached();
+        score_->mutation_session()->cleanup_detached();
     }
 };
 

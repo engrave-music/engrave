@@ -23,7 +23,6 @@
 #include "keysig.h"
 
 #include "editing/editkeysig.h"
-#include "editing/transaction/transaction.h"
 #include "editing/transpose.h"
 #include "log.h"
 #include "masterscore.h"

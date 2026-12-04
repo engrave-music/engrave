@@ -32,7 +32,7 @@
 #include "dom/trill.h"
 #include "dom/utils.h"
 #include "editing/addremoveelement.h"
-#include "editing/transaction/transaction.h"
+#include "editing/mutationsession.h"
 #include "notes.h"
 
 using namespace mu::engraving;
@@ -674,8 +674,8 @@ static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scor
     master.invalidate_repeat_list();
     master.update_repeat_list(false);
     // Tie-jump cleanup can mark lyrics for repair or remove partial slurs.
-    // Do it before content normalization, in the same recording transaction.
-    if (options.mode == NormalizeMode::TRANSACTION && master.transaction_manager()->current_transaction()) {
+    // Do it before content normalization, in the same mutation session.
+    if (options.mode == NormalizeMode::TRANSACTION && master.mutation_session()->is_active()) {
         master.update_repeat_list(true);
         for (auto *score : work) score->spanner_map().update();
     }

@@ -43,7 +43,6 @@ struct Score;
 struct Segment;
 struct Slur;
 struct TabDurationSymbol;
-struct Transaction;
 enum class SegmentType;
 
 //    Virtual base class. Chords and rests can be part of a beam

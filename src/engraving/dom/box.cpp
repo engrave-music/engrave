@@ -24,7 +24,7 @@
 
 #include <cmath>
 
-#include "editing/transaction/transaction.h"
+#include "editing/mutationsession.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/style/styletypes.h"
 #include "factory.h"

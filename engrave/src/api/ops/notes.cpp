@@ -34,7 +34,6 @@
 #include "engraving/dom/utils.h"
 #include "engraving/editing/editnote.h"
 #include "engraving/editing/noteinput.h"
-#include "engraving/editing/transaction/transaction.h"
 #include "engraving/editing/transpose.h"
 
 namespace engrave::api {

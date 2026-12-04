@@ -30,7 +30,6 @@
 namespace mu::engraving {
 struct Factory;
 struct Segment;
-struct Transaction;
 
 static constexpr int min_barline_fromto_dist = 2;
 static constexpr int min_barline_span_fromto = -2;

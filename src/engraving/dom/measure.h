@@ -53,7 +53,6 @@ struct Spacer;
 struct Staff;
 struct System;
 struct TieMap;
-struct Transaction;
 
 enum class MeasureNumberMode : char {
     AUTO, // show measure number depending on style
@@ -118,8 +117,6 @@ struct MStaff {
     void set_measure_repeat_count(int n) { measure_repeat_count_ = n; }
 
 private:
-    friend struct Transaction;
-
     MeasureNumber *measure_number_ = nullptr; // Measure number text object
     MMRestRange *mm_range_text_ = nullptr;    // Multi measure rest range text object
     StaffLines *lines_ = nullptr;

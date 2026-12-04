@@ -33,7 +33,7 @@
 #include "clef.h"
 #include "editing/editkeysig.h"
 #include "editing/editmeasures.h"
-#include "editing/transaction/transaction.h"
+#include "editing/mutationsession.h"
 #include "engraving/dom/dummyparent.h"
 #include "engravingproject.h"
 #include "excerpt.h"
@@ -66,7 +66,7 @@ using namespace mu::engraving;
 
 MasterScore::MasterScore(const EngravingServices &services, std::weak_ptr<engraving::EngravingProject> project) : Score(services) {
     project_ = project;
-    transaction_manager_ = loia::make_box<TransactionManager>(this);
+    mutation_session_ = loia::make_box<MutationSession>(this);
     sigmap_ = new TimeSigMap();
     automation_controller_ = new ScoreAutomationController();
     expanded_repeat_list_ = new RepeatList(this);
@@ -106,7 +106,7 @@ MasterScore::~MasterScore() {
     }
 
     cmd_state_.flush_postponed_deletions();
-    (*transaction_manager_)->cleanup_detached();
+    (*mutation_session_)->cleanup_detached();
     delete expanded_repeat_list_;
     delete non_expanded_repeat_list_;
     delete sigmap_;
@@ -125,8 +125,7 @@ AutomationDataConstPtr MasterScore::automation_data() const { return automation_
 void MasterScore::set_automation_data(AutomationDataPtr data) { automation_controller_->set_automation_data(std::move(data)); }
 
 void MasterScore::apply_automation_points(const AutomationCurveKey &key, AutomationPointEdits &edits) {
-    if ((*transaction_manager_)->current_transaction() != nullptr)
-        throw std::logic_error("automation source setup requires no active batch");
+    if ((*mutation_session_)->is_active()) throw std::logic_error("automation source setup requires no active batch");
     IF_ASSERT_FAILED(key.is_valid() && !edits.empty()) { return; }
     automation_controller_->edit_points(key, edits);
 }
@@ -686,8 +685,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
                             if (ic) {
                                 KeySigEvent ke = ks->key_sig_event();
                                 ke.set_for_instrument_change(true);
-                                EditKeySig::undo_change_key_sig(transaction_manager()->current_or_dummy_transaction(), this, ks->staff(),
-                                                                e->tick(), ke);
+                                EditKeySig::undo_change_key_sig(this, ks->staff(), e->tick(), ke);
                             } else {
                                 ee = e;
                             }

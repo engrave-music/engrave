@@ -99,7 +99,7 @@
 #include "engraving/editing/editmeasures.h"
 #include "engraving/editing/editpagelocks.h"
 #include "engraving/editing/edittremolo.h"
-#include "engraving/editing/transaction/transaction.h"
+#include "engraving/editing/mutationsession.h"
 #include "engraving/infrastructure/eidregister.h"
 #include "engraving/rendering/score/layoutdatastore.h"
 #include "engraving/rw/inoutdata.h"
@@ -177,15 +177,15 @@ mu::engraving::ChordRest *first_chord_rest(Score &score);
 /// The first element of a type that the walk hands an id out for.
 EngravingObject *first_live(MasterScore &master, ElementType type);
 
-/// One transaction on the score, so that the engine's undo commands may run.
+/// One mutation session on the score, so that the engine's edit commands may run.
 struct Command {
     explicit Command(MasterScore &score) : score_(score) {
         score_.cmd_state().clear_error();
-        score_.start_cmd(muse::TranslatableString::untranslatable("engrave handles test"));
+        score_.mutation_session()->begin();
     }
 
     ~Command() {
-        if (open_) score_.end_cmd(true);
+        if (open_) score_.mutation_session()->end(true);
     }
 
     Command(const Command &) = delete;
@@ -193,7 +193,7 @@ struct Command {
 
     // Publish identities after source finalization.
     void commit() {
-        score_.end_cmd(false);
+        score_.mutation_session()->end(false);
         open_ = false;
         engrave::assign_missing_ids(score_);
     }

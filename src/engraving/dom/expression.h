@@ -27,7 +27,6 @@
 
 namespace mu::engraving {
 struct Dynamic;
-struct Transaction;
 
 struct Expression final : TextBase {
 private:

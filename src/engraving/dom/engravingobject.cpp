@@ -25,12 +25,12 @@
 #include <algorithm>
 
 #include "../editing/addremoveelement.h"
-#include "../editing/transaction/transaction.h"
 #include "beam.h"
 #include "bracketitem.h"
 #include "chord.h"
 #include "chordline.h"
 #include "dummyparent.h"
+#include "editing/mutationsession.h"
 #include "engraving/style/styletypes.h"
 #include "global/containers.h"
 #include "linkedobjects.h"
@@ -478,7 +478,7 @@ static void change_property(EngravingObject *e, Pid t, const PropertyValue &st, 
         e->property_flags(t) != ps) {
         if (e->is_bracket_item()) {
             BracketItem *bi = to_bracket_item(e);
-            e->score()->transaction_manager()->current_or_dummy_transaction().change_bracket_property(*bi, t, st, ps);
+            mutate_bracket_property(*bi, t, st, ps);
         } else {
             e->score()->apply_property_change(e, t, st, ps, reset_path);
         }
@@ -545,10 +545,8 @@ void EngravingObject::undo_change_property(Pid id, const PropertyValue &v, Prope
     }
     if (is_bracket_item()) {
         auto &item = *to_bracket_item(this);
-        auto &transaction = score()->transaction_manager()->current_or_dummy_transaction();
-        if (id != Pid::GENERATED && item.generated())
-            transaction.change_bracket_property(item, Pid::GENERATED, false, PropertyFlags::NOSTYLE);
-        transaction.change_bracket_property(item, id, v, ps);
+        if (id != Pid::GENERATED && item.generated()) mutate_bracket_property(item, Pid::GENERATED, false, PropertyFlags::NOSTYLE);
+        mutate_bracket_property(item, id, v, ps);
         // SYSTEM_BRACKET can delete this display item. Its source owner/slot
         // addresses the inverse; no propagation or generated-flag access follows.
         return;

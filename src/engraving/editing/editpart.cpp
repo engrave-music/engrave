@@ -38,7 +38,6 @@
 #include "../dom/utils.h"
 #include "engraving/dom/dummyparent.h"
 #include "log.h"
-#include "transaction/transaction.h"
 #include "transpose.h"
 
 using namespace mu::engraving;

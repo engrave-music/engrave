@@ -37,7 +37,6 @@
 #include "../editing/editsystemlocks.h"
 #include "../editing/edittimesig.h"
 #include "../editing/inserttime.h"
-#include "../editing/transaction/transaction.h"
 #include "accidental.h"
 #include "anchors.h"
 #include "barline.h"

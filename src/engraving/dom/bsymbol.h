@@ -28,8 +28,6 @@
 #include "engravingitem.h"
 
 namespace mu::engraving {
-struct Transaction;
-
 //---------------------------------------------------------
 //   @@ BSymbol
 ///    base class for Symbol and Image

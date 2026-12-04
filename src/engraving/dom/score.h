@@ -93,6 +93,7 @@ struct Lyrics;
 struct MasterScore;
 struct Measure;
 struct MeasureBase;
+struct MutationSession;
 struct Note;
 struct Page;
 struct Part;
@@ -113,8 +114,6 @@ struct TempoTimeline;
 struct Text;
 struct TimeSig;
 struct TimeSigMap;
-struct Transaction;
-struct TransactionManager;
 struct Tuplet;
 
 struct Interval;
@@ -246,7 +245,7 @@ public:
     void undo_remove_staff(Staff *staff);
     void undo_insert_staff(Staff *staff, staff_idx_t idx, bool create_rests = true);
 
-    TransactionManager *transaction_manager() const;
+    MutationSession *mutation_session() const;
     void undo_remove_measures(Measure *, Measure *, bool preserve_ties = false, bool move_staff_type_changes = true);
     void undo_change_measure_repeat_count(Measure *m, int count, staff_idx_t staff_idx);
     void undo_insert_time(const Fraction &tick, const Fraction &len);
@@ -326,8 +325,6 @@ public:
     void restore_initial_key_sig_and_time_sig();
     void reconnect_slurs(MeasureBase *mb_start, MeasureBase *mb_last);
 
-    void start_cmd(const TranslatableString &action_name); // start undoable command
-    void end_cmd(bool failed = false);
     void update();
 
     virtual void set_update_all();
@@ -532,7 +529,7 @@ public:
 
     bool auto_layout_enabled() const;
 
-    // Persistent geometry state: CmdState is reset after each transaction.
+    // Persistent geometry state: CmdState is reset after each mutation session.
     struct LayoutState {
         bool dirty = true;
         Fraction start{0, 1};

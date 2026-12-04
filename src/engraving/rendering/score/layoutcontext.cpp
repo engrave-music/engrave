@@ -31,7 +31,6 @@
 #include "editing/addremoveelement.h"
 #include "editing/editpagelocks.h"
 #include "editing/editsystemlocks.h"
-#include "editing/transaction/transaction.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/rendering/paddingtable.h"
 #include "log.h"
@@ -336,9 +335,8 @@ void DomAccessor::remove_element(EngravingItem *item) {
 
 void DomAccessor::update_locks_on_create_mm_rest(Measure *first, Measure *last) {
     IF_ASSERT_FAILED(score()) { return; }
-    Transaction &tx = score()->transaction_manager()->current_or_dummy_transaction();
-    EditPageLocks::update_page_locks_on_create_mm_rests(tx, score(), first, last);
-    EditSystemLocks::update_system_locks_on_create_mm_rests(tx, score(), first, last);
+    EditPageLocks::update_page_locks_on_create_mm_rests(score(), first, last);
+    EditSystemLocks::update_system_locks_on_create_mm_rests(score(), first, last);
 }
 
 void DomAccessor::undo_change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff, bool change_links_parents) {

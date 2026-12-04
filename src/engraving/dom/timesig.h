@@ -29,7 +29,6 @@
 
 namespace mu::engraving {
 struct Segment;
-struct Transaction;
 
 enum class TimeSigType : unsigned char {
     NORMAL,     // use sz/sn text

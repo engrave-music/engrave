@@ -36,7 +36,7 @@
 #include "engraving/dom/part.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/staff.h"
-#include "engraving/editing/transaction/transaction.h"
+#include "engraving/editing/mutationsession.h"
 #include "engraving/infrastructure/mscreader.h"
 #include "engraving/infrastructure/mscwriter.h"
 #include "engraving/rw/mscloader.h"
@@ -78,7 +78,7 @@ struct EngravingSaveHiddenPartsTests : ::testing::Test {
         }
         score->append_measures(::EngravingSaveHiddenPartsTests::num_measures);
 
-        score->start_cmd(TranslatableString::untranslatable("Save hidden parts tests"));
+        score->mutation_session()->begin();
         auto add_note = [score](int measure_number, staff_idx_t staff_idx) {
             Segment *segment = score->cr_measure(measure_number - 1)->first(SegmentType::CHORD_REST);
             score->set_note_rest(segment, staff_idx * ::mu::engraving::voices, NoteVal(60), Fraction(1, 4));
@@ -88,7 +88,7 @@ struct EngravingSaveHiddenPartsTests : ::testing::Test {
         add_note(hidden_note_measure, 1);
         score->undo_change_style_val(Sid::CREATE_MULTI_MEASURE_RESTS, true);
         set_public_visibility(score->parts().back(), false);
-        score->end_cmd();
+        score->mutation_session()->end();
 
         return std::unique_ptr<MasterScore>(score);
     }
@@ -145,11 +145,11 @@ struct EngravingSaveHiddenPartsTests : ::testing::Test {
     }
 
     void show_all_parts(MasterScore *score) {
-        score->start_cmd(TranslatableString::untranslatable("Save hidden parts tests"));
+        score->mutation_session()->begin();
         for (Part *part : score->parts()) {
             set_public_visibility(part, true);
         }
-        score->end_cmd();
+        score->mutation_session()->end();
     }
 };
 

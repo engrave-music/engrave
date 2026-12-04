@@ -30,7 +30,6 @@
 namespace mu::engraving {
 struct Factory;
 struct Segment;
-struct Transaction;
 
 struct KeySig final : EngravingItem {
 private:

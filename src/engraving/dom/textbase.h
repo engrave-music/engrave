@@ -38,7 +38,6 @@
 namespace mu::engraving {
 struct TextBase;
 struct TextBlock;
-struct Transaction;
 
 static constexpr double subscript_size = 0.6;
 static constexpr double subscript_offset = 0.5;    // of x-height

@@ -31,7 +31,6 @@
 #include "engravingitem.h"
 
 namespace mu::engraving {
-struct Transaction;
 struct Factory;
 struct Segment;
 
