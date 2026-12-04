@@ -238,7 +238,7 @@ void FretDiagram::update_diagram(const String &harmony_name) {
     clear();
 
     read::ReadContext ctx(score(), /* format_version = */ 470);
-    XmlReader reader(diagram_xml.to_utf8());
+    XmlReader reader(diagram_xml.view());
 
     read::TRead::read(this, reader, ctx);
 

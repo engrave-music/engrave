@@ -319,8 +319,7 @@ loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::
         EXPECT_NE(xml.find(loia::format("<text>{}</text>", expected_text).c_str()), std::string::npos);
     }
     if (format == engrave::Format::MSCX) {
-        const muse::ByteArray bytes(reinterpret_cast<const char *>(saved->data()), saved->size());
-        muse::XmlStreamReader reader(bytes);
+        muse::XmlStreamReader reader(*saved);
         while (!reader.at_end()) reader.read_next();
         EXPECT_FALSE(reader.is_error()) << reader.error_string().to_std_string();
     }
@@ -342,7 +341,7 @@ std::vector<mu::engraving::ChordLine *> offset_test_lines(mu::engraving::Score &
 }
 
 std::string offset_test_write(const mu::engraving::ChordLine *line) {
-    muse::ByteArray bytes;
+    loia::Vec<loia::u8> bytes;
     muse::io::Buffer buffer(&bytes);
     buffer.open(muse::io::IODevice::WRITE_ONLY);
     {
@@ -350,11 +349,11 @@ std::string offset_test_write(const mu::engraving::ChordLine *line) {
         mu::engraving::write::WriteContext ctx(line->score());
         mu::engraving::write::TWrite::write(line, xml, ctx);
     }
-    return {reinterpret_cast<const char *>(bytes.const_data()), bytes.size()};
+    return {reinterpret_cast<const char *>(bytes.data()), bytes.size()};
 }
 
 std::string legacy_override_write(const mu::engraving::EngravingItem *item, bool standalone) {
-    muse::ByteArray bytes;
+    loia::Vec<loia::u8> bytes;
     muse::io::Buffer buffer(&bytes);
     buffer.open(muse::io::IODevice::WRITE_ONLY);
     {
@@ -363,7 +362,7 @@ std::string legacy_override_write(const mu::engraving::EngravingItem *item, bool
         ctx.set_standalone(standalone);
         mu::engraving::write::TWrite::write_item(item, xml, ctx);
     }
-    return {reinterpret_cast<const char *>(bytes.const_data()), bytes.size()};
+    return {reinterpret_cast<const char *>(bytes.data()), bytes.size()};
 }
 
 std::string legacy_segment_fixture(std::string_view spanners) {

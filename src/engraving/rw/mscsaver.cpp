@@ -21,6 +21,9 @@
  */
 #include "mscsaver.h"
 
+#include <loia/types.h>
+#include <loia/vec.h>
+
 #include "dom/excerpt.h"
 #include "dom/imageStore.h"
 #include "dom/masterscore.h"
@@ -40,7 +43,7 @@ using namespace mu::engraving::rw;
 
 namespace {
 struct EntryBuffer final : Buffer {
-    EntryBuffer(OpenMode mode, ByteArray &data) : Buffer(&data) { open(mode); }
+    EntryBuffer(OpenMode mode, loia::Vec<loia::u8> &data) : Buffer(&data) { open(mode); }
 protected:
     bool resize_data(size_t size) override {
         if (active_write_budget && !active_write_budget->entry_size(size)) return false;
@@ -59,7 +62,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
     {
         //! NOTE The style is writing to a separate file only for the master score.
         //! At the moment, the style for the parts is still writing to the score file.
-        ByteArray style_data;
+        loia::Vec<loia::u8> style_data;
         EntryBuffer style_buf(IODevice::WRITE_ONLY, style_data);
         score->style().write(&style_buf, transaction_snapshot);
         msc_writer.write_style_file(style_data);
@@ -73,7 +76,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
 
     // Write MasterScore
     {
-        ByteArray score_data;
+        loia::Vec<loia::u8> score_data;
         EntryBuffer score_buf(IODevice::READ_WRITE, score_data);
 
         write::Writer().write_score(score, &score_buf, &master_write_out_data);
@@ -88,8 +91,8 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
 
             struct ExcerptData {
                 String file_name;
-                ByteArray style_data;
-                ByteArray score_data;
+                loia::Vec<loia::u8> style_data;
+                loia::Vec<loia::u8> score_data;
             };
 
             auto serialize_excerpt = [master_write_out_data, score, transaction_snapshot](Excerpt *excerpt,
@@ -124,7 +127,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
     {
         ChordList *chord_list = score->chord_list();
         if (chord_list->custom_chord_list() && !chord_list->empty()) {
-            ByteArray chl_data;
+            loia::Vec<loia::u8> chl_data;
             EntryBuffer chl_buf(IODevice::WRITE_ONLY, chl_data);
             chord_list->write(&chl_buf, transaction_snapshot);
             msc_writer.write_chord_list_file(chl_data);
@@ -137,15 +140,14 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
             if (!ip->is_used(score)) {
                 continue;
             }
-            ByteArray data = ip->buffer();
-            msc_writer.add_image_file(String::from_std_string(ip->hash_name()), data);
+            msc_writer.add_image_file(String::from_std_string(ip->hash_name()), ip->buffer());
         }
     }
 
     // Write automation
     {
         if (score->automation_data()) {
-            ByteArray data = AutomationRW::write(*score->automation_data(), false /*writeGenerated*/);
+            loia::Vec<loia::u8> data = AutomationRW::write(*score->automation_data(), false /*writeGenerated*/);
             if (!data.empty()) {
                 msc_writer.write_automation_json_file(data);
             }

@@ -23,6 +23,7 @@
 #include "importmusicxml.h"
 
 #include <loia/string.h>
+#include <loia/vec.h>
 
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/masterscore.h"
@@ -55,7 +56,8 @@ namespace mu::iex::musicxml {
 //   importMusicXmlfromBuffer
 //---------------------------------------------------------
 
-Err import_music_xmlfrom_buffer(Score *score, const String & /*name*/, const ByteArray &data, const MusicXmlConfiguration &configuration) {
+Err import_music_xmlfrom_buffer(Score *score, const String & /*name*/, loia::Span<const loia::u8> data,
+                                const MusicXmlConfiguration &configuration) {
     MusicXmlLogger logger;
     logger.set_logging_level(MusicXmlLogger::Level::MXML_ERROR); // errors only
     //logger.setLoggingLevel(MusicXmlLogger::Level::MXML_INFO);
@@ -112,10 +114,10 @@ static_assert(int(DurationType::V_BREVE) == int(DurationType::V_LONG) + 1 && int
 Extract rootfile from compressed MusicXML file \a qf, return true if OK and false on error.
 */
 
-static bool extract_rootfile(const String &name, ByteArray &data) {
+static bool extract_rootfile(const String &name, loia::Vec<loia::u8> &data) {
     ZipReader zip(name.to_loia_string());
 
-    ByteArray ba = zip.file_data("META-INF/container.xml");
+    loia::Vec<loia::u8> ba = zip.file_data("META-INF/container.xml");
 
     XmlStreamReader e(ba);
 
@@ -146,10 +148,10 @@ static bool extract_rootfile(const String &name, ByteArray &data) {
 //---------------------------------------------------------
 
 /**
- Validate and import MusicXML data from file \a name contained in ByteArray \a data into score \a score.
+ Validate and import MusicXML data from file \a name contained in \a data into score \a score.
  */
 
-static Err do_validate_and_import(Score *score, const String &name, const ByteArray &data, bool force_mode,
+static Err do_validate_and_import(Score *score, const String &name, loia::Span<const loia::u8> data, bool force_mode,
                                   const MusicXmlConfiguration &configuration) {
     Err res;
 
@@ -209,7 +211,7 @@ Err import_compressed_music_xml(MasterScore *score, const String &name, bool for
     }
 
     // extract the root file
-    ByteArray data;
+    loia::Vec<loia::u8> data;
     if (!extract_rootfile(name, data)) {
         return Err::FILE_BAD_FORMAT; // appropriate error message has been printed by extractRootfile
     }

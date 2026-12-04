@@ -52,17 +52,19 @@ XmlStreamReader::XmlStreamReader(IODevice *device) : xml_(loia::make_box<Xml>())
             return;
         }
     }
-    ByteArray data = device->read_all();
+    loia::Vec<loia::u8> data = device->read_all();
     set_data(data);
 }
 
-XmlStreamReader::XmlStreamReader(const ByteArray &data) : xml_(loia::make_box<Xml>()) { set_data(data); }
+XmlStreamReader::XmlStreamReader(loia::Span<const loia::u8> data) : xml_(loia::make_box<Xml>()) { set_data(data); }
 
 XmlStreamReader::XmlStreamReader(loia::StrView data) : XmlStreamReader() { set_data(data); }
 
 XmlStreamReader::~XmlStreamReader() = default;
 
-void XmlStreamReader::set_data(const ByteArray &data) { set_data(loia::StrView(data.const_char(), data.size())); }
+void XmlStreamReader::set_data(loia::Span<const loia::u8> data) {
+    set_data(loia::StrView(reinterpret_cast<const char *>(data.data()), data.size()));
+}
 
 void XmlStreamReader::set_data(loia::StrView input_data) {
 

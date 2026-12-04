@@ -23,6 +23,8 @@
 
 #include <loia/hash_map.h>
 #include <loia/json.h>
+#include <loia/types.h>
+#include <loia/vec.h>
 
 #include "../style/styledef.h"
 #include "dom/mscore.h"
@@ -135,10 +137,10 @@ void EngravingFont::ensure_load() {
     }
 
     metadata_device_->seek(0);
-    const ByteArray metadata = metadata_device_->read_all();
+    const loia::Vec<loia::u8> metadata = metadata_device_->read_all();
     metadata_device_->close();
 
-    const loia::StrView source(metadata.const_char(), metadata.size());
+    const loia::StrView source(reinterpret_cast<const char *>(metadata.data()), metadata.size());
     Metadata parsed;
     loia::JsonReader reader(source);
     bool ok = reader.begin_object();

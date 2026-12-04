@@ -74,13 +74,13 @@ bool GuitarPro7::read(IODevice *io) {
         return false;
     }
 
-    ByteArray file_data = zip.file_data("Content/score.gpif");
+    loia::Vec<loia::u8> file_data = zip.file_data("Content/score.gpif");
     if (zip.has_error() || file_data.empty() || file_data.size() > ::mu::iex::guitarpro::g_p7_max_entry_bytes) {
         LOGE() << "Invalid Content/score.gpif in Guitar Pro 7 archive";
         return false;
     }
 
-    ByteArray parts_data;
+    loia::Vec<loia::u8> parts_data;
     if (zip.file_exists("Content/PartConfiguration")) {
         parts_data = zip.file_data("Content/PartConfiguration");
         if (parts_data.size() > ::mu::iex::guitarpro::g_p7_max_entry_bytes) {
@@ -100,7 +100,7 @@ bool GuitarPro7::read(IODevice *io) {
 //   readProperties
 //---------------------------------------------------------
 
-GuitarPro::GPProperties GuitarPro7::read_properties(ByteArray *data) {
+GuitarPro::GPProperties GuitarPro7::read_properties(loia::Vec<loia::u8> *data) {
     GPProperties properties;
     size_t parts_info_size = data->size();
     const size_t num_instr_offset = 8;
@@ -109,7 +109,7 @@ GuitarPro::GPProperties GuitarPro7::read_properties(ByteArray *data) {
         return properties;
     }
 
-    size_t number_of_instruments = static_cast<size_t>(data->at(num_instr_offset));
+    size_t number_of_instruments = static_cast<size_t>((*data)[num_instr_offset]);
     if (parts_info_size <= num_instr_offset + number_of_instruments) {
         LOGE() << "failed to read gp properties";
         return properties;
@@ -118,7 +118,7 @@ GuitarPro::GPProperties GuitarPro7::read_properties(ByteArray *data) {
     std::vector<TabImportOption> parts_import_opts = properties.parts_import_options;
 
     for (size_t i = num_instr_offset + 1; i <= num_instr_offset + number_of_instruments; i++) {
-        parts_import_opts.push_back(static_cast<TabImportOption>(data->at(static_cast<int>(i))));
+        parts_import_opts.push_back(static_cast<TabImportOption>((*data)[i]));
     }
 
     return properties;

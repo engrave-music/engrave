@@ -22,14 +22,19 @@
 
 #pragma once
 
+#include <loia/span.h>
+#include <loia/types.h>
+#include <loia/vec.h>
+
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/score.h"
 
 namespace mu::engraving {
 struct ScoreComp {
-    static muse::ByteArray canonical_ids(const muse::ByteArray &xml);
+    static loia::Vec<loia::u8> canonical_ids(loia::Span<const loia::u8> xml);
     static bool save_compare_score(Score *, const String &save_name, const String &compare_with_local_path);
-    static bool save_compare_mime_data(muse::ByteArray mime_data, const String &save_name, const String &compare_with_local_path);
+    static bool save_compare_mime_data(loia::Span<const loia::u8> mime_data, const String &save_name,
+                                       const String &compare_with_local_path);
     static bool compare_files(const String &full_path1, const String &full_path2);
 };
 } // namespace mu::engraving

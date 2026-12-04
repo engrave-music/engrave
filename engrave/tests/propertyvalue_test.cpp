@@ -10,7 +10,10 @@
 #include <gtest/gtest.h>
 #include <loia/fmt.h>
 #include <loia/limits.h>
+#include <loia/span.h>
+#include <loia/types.h>
 #include <loia/utf8.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/pitchspelling.h"
 #include "engraving/dom/textbase.h"
@@ -554,13 +557,13 @@ TEST(Utf8Text, XmlWriterEscapesScalarsAndRepairsInvalidBytes) {
     EXPECT_EQ(XmlStreamWriter::escape_string("\xC0\xAF"), "\uFFFD\uFFFD");
     EXPECT_EQ(XmlStreamWriter::escape_string("\xF4\x90\x80\x80"), "\uFFFD\uFFFD\uFFFD\uFFFD");
 
-    muse::ByteArray out;
+    loia::Vec<loia::u8> out;
     auto buffer = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &out);
     {
         XmlStreamWriter xml(&buffer);
         xml.element("t", {{"a", String("日\"\U0001D11E")}}, String("<é\xFF>"));
     }
-    EXPECT_EQ(std::string(out.const_char(), out.size()), "<t a=\"日&quot;\U0001D11E\">&lt;é\uFFFD&gt;</t>\n");
+    EXPECT_EQ(std::string(reinterpret_cast<const char *>(out.data()), out.size()), "<t a=\"日&quot;\U0001D11E\">&lt;é\uFFFD&gt;</t>\n");
 }
 
 TEST(Utf8Text, TextFragmentColumnsAndSplitCountScalars) {
@@ -741,7 +744,8 @@ TEST(Utf8Text, FromUtf8RepairsIllFormedSequencesAndPreservesEmbeddedNul) {
     EXPECT_TRUE(loia::utf8::is_valid(from_view.view()));
     EXPECT_EQ(from_view, "\uFFFD fin");
 
-    const String from_bytes = String::from_utf8(muse::ByteArray("Pno \xFF", 5));
+    const loia::u8 raw_bytes[] = {'P', 'n', 'o', ' ', 0xFF};
+    const String from_bytes = String::from_utf8(loia::Span<const loia::u8>(raw_bytes));
     EXPECT_TRUE(loia::utf8::is_valid(from_bytes.view()));
     EXPECT_EQ(from_bytes, "Pno \uFFFD");
 }

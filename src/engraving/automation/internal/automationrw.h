@@ -21,13 +21,15 @@
  */
 #pragma once
 
-#include "global/types/bytearray.h"
+#include <loia/span.h>
+#include <loia/types.h>
+#include <loia/vec.h>
 
 namespace mu::engraving {
 struct AutomationData;
 
 struct AutomationRW {
-    static void read(AutomationData &data, const muse::ByteArray &json);
-    static muse::ByteArray write(const AutomationData &data, bool write_generated);
+    static void read(AutomationData &data, loia::Span<const loia::u8> json);
+    static loia::Vec<loia::u8> write(const AutomationData &data, bool write_generated);
 };
 } // namespace mu::engraving

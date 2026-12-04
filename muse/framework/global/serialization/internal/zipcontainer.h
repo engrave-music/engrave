@@ -26,13 +26,14 @@
 
 #include <loia/box.h>
 #include <loia/span.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "io/iodevice.h"
 
 namespace muse {
 struct ZipContainer {
-    static bool starts_with_entry(const uint8_t *data, size_t size, loia::Span<const uint8_t> name);
+    static bool starts_with_entry(const loia::u8 *data, size_t size, loia::Span<const loia::u8> name);
 
     explicit ZipContainer(io::IODevice *device);
     ~ZipContainer();
@@ -63,7 +64,7 @@ struct ZipContainer {
     int count() const;
 
     bool file_exists(const std::string &file_name) const;
-    ByteArray file_data(const std::string &file_name) const;
+    loia::Vec<loia::u8> file_data(const std::string &file_name) const;
 
     // Write
     enum CompressionPolicy { ALWAYS_COMPRESS, NEVER_COMPRESS, AUTO_COMPRESS };
@@ -71,7 +72,7 @@ struct ZipContainer {
     void set_compression_policy(CompressionPolicy policy);
     CompressionPolicy compression_policy() const;
 
-    void add_file(const std::string &file_name, const ByteArray &data);
+    void add_file(const std::string &file_name, loia::Span<const loia::u8> data);
     void add_directory(const std::string &dir_name);
 
 private:

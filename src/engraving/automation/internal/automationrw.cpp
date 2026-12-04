@@ -191,10 +191,10 @@ void write_point(loia::JsonWriter &writer, utick_t tick, const AutomationPoint &
 
 } // namespace
 
-void AutomationRW::read(AutomationData &data, const muse::ByteArray &bytes) {
+void AutomationRW::read(AutomationData &data, loia::Span<const loia::u8> bytes) {
     if (bytes.empty()) return;
 
-    const loia::StrView source(bytes.const_char(), bytes.size());
+    const loia::StrView source(reinterpret_cast<const char *>(bytes.data()), bytes.size());
     const auto parsed = loia::parse_json(source);
     if (!parsed) {
         LOGE() << "Failed to parse automation JSON: " << loia::format_json_error(parsed.error(), source).view();
@@ -225,7 +225,7 @@ void AutomationRW::read(AutomationData &data, const muse::ByteArray &bytes) {
     data.set_curves(std::move(curves));
 }
 
-muse::ByteArray AutomationRW::write(const AutomationData &data, bool write_generated) {
+loia::Vec<loia::u8> AutomationRW::write(const AutomationData &data, bool write_generated) {
     auto *budget = muse::io::active_write_budget;
     if (budget && !budget->archive_entry) budget = nullptr;
     // Each point can materialize four fixed decimals of up to 320 bytes,
@@ -287,5 +287,5 @@ muse::ByteArray AutomationRW::write(const AutomationData &data, bool write_gener
     writer.end_array();
     loia::String text = writer.take();
     text.push_back('\n');
-    return muse::ByteArray(text.data(), text.size());
+    return loia::Vec<loia::u8>::from_span({reinterpret_cast<const loia::u8 *>(text.data()), text.size()});
 }

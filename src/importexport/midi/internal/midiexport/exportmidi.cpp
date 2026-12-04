@@ -35,6 +35,7 @@
 #include <loia/span.h>
 #include <loia/types.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/chordrest.h"
@@ -529,9 +530,10 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
 
             const Staff *staff = score_->staff(local_staff);
             if (staff) {
-                muse::ByteArray part_name = staff->part_name().to_utf8();
+                const muse::String part_name = staff->part_name();
+                const auto *raw = reinterpret_cast<const unsigned char *>(part_name.c_str());
                 const size_t len = part_name.size() + 1;
-                std::vector<unsigned char> data(part_name.const_data(), part_name.const_data() + len);
+                std::vector<unsigned char> data(raw, raw + len);
                 MidiEvent name_ev;
                 name_ev.set_type(ME_META);
                 name_ev.set_meta_type(META_TRACK_NAME);
@@ -567,9 +569,10 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             tracks[staff_idx].set_out_channel(part->midi_channel());
 
             // Track name
-            muse::ByteArray part_name = staff->part_name().to_utf8();
-            size_t len = part_name.size() + 1;
-            std::vector<unsigned char> data(part_name.const_data(), part_name.const_data() + len);
+            const muse::String part_name = staff->part_name();
+            const auto *raw = reinterpret_cast<const unsigned char *>(part_name.c_str());
+            const size_t len = part_name.size() + 1;
+            std::vector<unsigned char> data(raw, raw + len);
             MidiEvent name_ev;
             name_ev.set_type(ME_META);
             name_ev.set_meta_type(META_TRACK_NAME);
@@ -689,13 +692,14 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                         if (!cr) continue;
                         for (const auto &lyric : cr->lyrics()) {
                             const LyricsSyllabic syllabic = lyric->syllabic();
-                            muse::ByteArray lyric_text = lyric->plain_text().to_utf8();
+                            muse::String lyric_text = lyric->plain_text();
                             if ((syllabic == LyricsSyllabic::SINGLE || syllabic == LyricsSyllabic::END) &&
-                                (lyric_text.empty() || lyric_text[lyric_text.size() - 1] != ' ')) {
-                                lyric_text.push_back(' ');
+                                (lyric_text.empty() || lyric_text.view().back() != ' ')) {
+                                lyric_text += " ";
                             }
+                            const auto *l_raw = reinterpret_cast<const unsigned char *>(lyric_text.c_str());
                             const size_t l_len = lyric_text.size() + 1;
-                            std::vector<unsigned char> l_data(lyric_text.const_data(), lyric_text.const_data() + l_len);
+                            std::vector<unsigned char> l_data(l_raw, l_raw + l_len);
                             MidiEvent l_ev;
                             l_ev.set_type(ME_META);
                             l_ev.set_meta_type(META_LYRIC);
@@ -713,9 +717,10 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                         for (EngravingItem *e : seg->annotations()) {
                             if (!e->is_rehearsal_mark()) continue;
                             RehearsalMark *r = to_rehearsal_mark(e);
-                            muse::ByteArray r_text = r->plain_text().to_utf8();
+                            const muse::String r_text = r->plain_text();
+                            const auto *r_raw = reinterpret_cast<const unsigned char *>(r_text.c_str());
                             const size_t r_len = r_text.size() + 1;
-                            std::vector<unsigned char> r_data(r_text.const_data(), r_text.const_data() + r_len);
+                            std::vector<unsigned char> r_data(r_raw, r_raw + r_len);
                             MidiEvent m_ev;
                             m_ev.set_type(ME_META);
                             m_ev.set_meta_type(META_MARKER);
@@ -1157,7 +1162,7 @@ bool ExportMidi::write(loia::StrView name, bool midi_expand_repeats, bool export
     if (!write(&buffer, midi_expand_repeats, export_rp_ns) || buffer.has_error()) {
         return false;
     }
-    const muse::ByteArray &bytes = buffer.data();
-    return muse::io::file_system()->write_file(name, loia::Span<const loia::u8>(bytes.const_data(), bytes.size())).has_value();
+    const loia::Vec<loia::u8> &bytes = buffer.data();
+    return muse::io::file_system()->write_file(name, bytes.as_span()).has_value();
 }
 } // namespace mu::iex::midi

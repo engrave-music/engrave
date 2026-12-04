@@ -274,7 +274,7 @@ MasterScore *MasterScore::clone() {
 
     buffer.close();
 
-    muse::ByteArray score_data = buffer.data();
+    const loia::Vec<loia::u8> &score_data = buffer.data();
     MasterScore *score = new MasterScore(services(), style(), project_);
 
     XmlReader r(score_data);

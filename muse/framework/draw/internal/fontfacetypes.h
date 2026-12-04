@@ -21,8 +21,9 @@
  */
 #pragma once
 
+#include <cstdint>
+
 #include "draw/types/fontstypes.h"
-#include "global/types/bytearray.h"
 
 namespace muse::draw {
 using f26dot6_t = long; // A signed 26.6 fixed-point type used for vectorial pixel coordinates.

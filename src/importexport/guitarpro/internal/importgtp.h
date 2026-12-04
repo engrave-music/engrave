@@ -27,6 +27,8 @@
 #include <vector>
 
 #include <loia/hash_map.h>
+#include <loia/str_view.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "continiouselementsbuilder.h"
@@ -38,7 +40,6 @@
 #include "guitarbendimport/guitarbendimporter.h"
 #include "importexport/guitarpro/internal/gtp/gp67dombuilder.h"
 #include "io/iodevice.h"
-#include "types/bytearray.h"
 #include "types/string.h"
 
 namespace mu::engraving {
@@ -449,16 +450,16 @@ private:
     // a constant storing the amount of bits per byte
     const int bits_in_byte = 8;
 
-    void parse_file(const char *filename, muse::ByteArray *data);
+    void parse_file(loia::StrView filename, loia::Vec<loia::u8> *data);
 
-    int read_bit(muse::ByteArray *buffer);
-    muse::ByteArray get_bytes(muse::ByteArray *buffer, int offset, int length);
-    void read_gpx(muse::ByteArray *buffer);
-    void read_gpx(muse::ByteArray *buffer, int depth);
-    int read_integer(muse::ByteArray *buffer, int offset);
-    muse::ByteArray read_string(muse::ByteArray *buffer, int offset, int length);
-    int read_bits(muse::ByteArray *buffer, int bits_to_read);
-    int read_bits_reversed(muse::ByteArray *buffer, int bits_to_read);
+    int read_bit(loia::Vec<loia::u8> *buffer);
+    loia::Vec<loia::u8> get_bytes(loia::Vec<loia::u8> *buffer, int offset, int length);
+    void read_gpx(loia::Vec<loia::u8> *buffer);
+    void read_gpx(loia::Vec<loia::u8> *buffer, int depth);
+    int read_integer(loia::Vec<loia::u8> *buffer, int offset);
+    loia::Vec<loia::u8> read_string(loia::Vec<loia::u8> *buffer, int offset, int length);
+    int read_bits(loia::Vec<loia::u8> *buffer, int bits_to_read);
+    int read_bits_reversed(loia::Vec<loia::u8> *buffer, int bits_to_read);
     void read_drum_note(Note *note, int element, int variation);
     void make_tie(Note *note);
 
@@ -469,7 +470,7 @@ private:
 protected:
     bool gpif_read_ = false;
     const static loia::HashMap<std::string, std::string> instrument_mapping;
-    void read_gpif(muse::ByteArray *data);
+    void read_gpif(loia::Vec<loia::u8> *data);
 
     virtual std::unique_ptr<GP67DomBuilder> create_gp_dom_builder() const override;
 
@@ -489,6 +490,6 @@ public:
     GuitarPro7(mu::engraving::MasterScore *s) : GuitarPro6(s, 7) {}
 
     bool read(muse::io::IODevice *) override;
-    GPProperties read_properties(muse::ByteArray *data);
+    GPProperties read_properties(loia::Vec<loia::u8> *data);
 };
 } // namespace mu::iex::guitarpro

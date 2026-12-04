@@ -17,6 +17,7 @@
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
@@ -1057,13 +1058,15 @@ TEST(EditAtomic, DeltaEligiblePidSweepRestoresExactSourceWithoutSnapshot) {
 
 TEST(EditAtomic, MasterReadLeavesTheExactAggregateZipBudgetAvailable) {
     constexpr std::size_t entry_limit = 64 * 1024 * 1024;
-    const muse::ByteArray master("<museScore version=\"5.00\"><Score/></museScore>");
-    muse::ByteArray archive;
+    constexpr loia::StrView master_xml("<museScore version=\"5.00\"><Score/></museScore>");
+    const loia::Vec<loia::u8> master(reinterpret_cast<const loia::u8 *>(master_xml.data()),
+                                     reinterpret_cast<const loia::u8 *>(master_xml.data()) + master_xml.size());
+    loia::Vec<loia::u8> archive;
     {
         auto out = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &archive);
         muse::ZipWriter writer(&out);
         writer.add_file("score.mscx", master);
-        muse::ByteArray padding(entry_limit);
+        loia::Vec<loia::u8> padding(entry_limit);
         for (const auto *name : {"Pictures/one", "Pictures/two", "Pictures/three"}) writer.add_file(name, padding);
         padding.resize(entry_limit - master.size());
         writer.add_file("Pictures/last", padding);
@@ -1089,12 +1092,15 @@ TEST(Checkpoint, UnreadableExcerptLeavesTheLiveDocumentIntact) {
     auto &snapshot = engrave::DocumentAccess::impl(**document).checkpoints.front().snapshot;
     const auto before = native_source(**document);
     const auto revision = (*document)->revision();
-    auto original = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, muse::ByteArray(snapshot.bytes.data(), snapshot.bytes.size()));
+    auto original =
+        muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY,
+                                 loia::Vec<loia::u8>(reinterpret_cast<const loia::u8 *>(snapshot.bytes.data()),
+                                                     reinterpret_cast<const loia::u8 *>(snapshot.bytes.data()) + snapshot.bytes.size()));
     muse::ZipReader source(&original);
     const auto entries = source.file_info_list();
     for (bool corrupt : {false, true}) {
         SCOPED_TRACE(corrupt);
-        muse::ByteArray archive;
+        loia::Vec<loia::u8> archive;
         auto out = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &archive);
         muse::ZipWriter writer(&out, muse::ZipWriter::Compression::STORE);
         const std::string marker = "damaged excerpt payload";
@@ -1102,7 +1108,9 @@ TEST(Checkpoint, UnreadableExcerptLeavesTheLiveDocumentIntact) {
         for (const auto &entry : entries) {
             const std::string name(entry.file_path.data(), entry.file_path.size());
             if (!replaced && name.starts_with("Excerpts/") && name.ends_with(".mscx")) {
-                writer.add_file(name, corrupt ? muse::ByteArray(marker.data(), marker.size()) : muse::ByteArray());
+                writer.add_file(name, corrupt ?
+                                          loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(marker.data()), marker.size()) :
+                                          loia::Span<const loia::u8>{});
                 replaced = true;
             } else {
                 writer.add_file(name, source.file_data(name));
@@ -1111,7 +1119,7 @@ TEST(Checkpoint, UnreadableExcerptLeavesTheLiveDocumentIntact) {
         writer.close();
         ASSERT_TRUE(replaced);
         ASSERT_FALSE(writer.has_error());
-        std::string raw(archive.const_char(), archive.size());
+        std::string raw(reinterpret_cast<const char *>(archive.data()), archive.size());
         if (corrupt) {
             const auto payload = raw.find(marker);
             ASSERT_NE(payload, std::string::npos);

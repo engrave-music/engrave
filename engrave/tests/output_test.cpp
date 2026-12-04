@@ -920,27 +920,34 @@ TEST(Pen, ReadingDashPatternDoesNotChangeValueEquality) {
     EXPECT_EQ(pen.dash_pattern(), (std::vector<double>{1, 2}));
 }
 
+namespace {
+loia::Vec<loia::u8> to_byte_vec(loia::StrView text) {
+    const auto *ptr = reinterpret_cast<const loia::u8 *>(text.data());
+    return loia::Vec<loia::u8>(ptr, ptr + text.size());
+}
+} // namespace
+
 TEST(Pixmap, OwnsInputAndCopiesIndependentBytes) {
-    muse::ByteArray bytes("png-bytes");
+    loia::Vec<loia::u8> bytes = to_byte_vec("png-bytes");
     muse::draw::Pixmap pixmap(bytes, muse::Size(2, 3));
     const auto copy = pixmap;
     bytes[0] = 'x';
-    EXPECT_EQ(pixmap.data(), muse::ByteArray("png-bytes"));
+    EXPECT_EQ(pixmap.data(), to_byte_vec("png-bytes"));
     EXPECT_EQ(pixmap, copy);
-    EXPECT_NE(pixmap.data().const_data(), copy.data().const_data());
-    muse::draw::Pixmap moved(std::move(bytes), muse::Size(2, 3));
-    EXPECT_EQ(moved.data(), muse::ByteArray("xng-bytes"));
+    EXPECT_NE(pixmap.data().data(), copy.data().data());
+    muse::draw::Pixmap moved(loia::move(bytes), muse::Size(2, 3));
+    EXPECT_EQ(moved.data(), to_byte_vec("xng-bytes"));
 }
 
 TEST(FontResources, RegistryViewsAreStableAcrossLookupReplacementAndRemoval) {
     muse::draw::FontsDatabase database;
     const muse::draw::FontDataKey key("test resource");
-    auto first = std::make_shared<muse::io::Buffer>(muse::ByteArray("first font"));
+    auto first = std::make_shared<muse::io::Buffer>(to_byte_vec("first font"));
     ASSERT_GE(database.add_font(key, first), 0);
     const auto before = database.font_data(key, muse::draw::Font::Type::TEXT);
     EXPECT_EQ(before.data.data(), database.font_data(key, muse::draw::Font::Type::TEXT).data.data());
     first.reset();
-    auto second = std::make_shared<muse::io::Buffer>(muse::ByteArray("second font"));
+    auto second = std::make_shared<muse::io::Buffer>(to_byte_vec("second font"));
     ASSERT_GE(database.add_font(key, second), 0);
     const auto after = database.font_data(key, muse::draw::Font::Type::TEXT);
     EXPECT_NE(before.data.data(), after.data.data());
@@ -953,7 +960,7 @@ TEST(FontResources, CairoLeaseKeepsRegistryBytesAliveAfterRegistryDestruction) {
     loia::Optional<loia::Box<music::RuntimeFontsDatabase>> database =
         loia::make_box<music::RuntimeFontsDatabase>(loia::make_arc<music::ActiveTable>());
     const muse::draw::FontDataKey key("retained resource");
-    ASSERT_GE((*database)->add_font(key, std::make_shared<muse::io::Buffer>(muse::ByteArray("retained bytes"))), 0);
+    ASSERT_GE((*database)->add_font(key, std::make_shared<muse::io::Buffer>(to_byte_vec("retained bytes"))), 0);
     const auto view = (*database)->font_data(key, muse::draw::Font::Type::TEXT);
     const auto lease = (*database)->retain_font(view.key);
     database.reset();

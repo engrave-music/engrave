@@ -28,8 +28,9 @@
 #include <loia/path.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
+#include <loia/vec.h>
 
-#include "types/bytearray.h"
 #include "types/string.h"
 
 namespace mu::engraving {
@@ -63,7 +64,7 @@ enum class MscIoMode : unsigned char { UNKNOWN = 0, ZIP, DIR, XML_FILE, MEMORY }
 struct MscMemoryArchive {
     struct Entry {
         muse::String name;
-        muse::ByteArray data;
+        loia::Vec<loia::u8> data;
     };
 
     std::vector<Entry> entries;

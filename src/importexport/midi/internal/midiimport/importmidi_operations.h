@@ -28,9 +28,10 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
+#include <loia/vec.h>
 
 #include "../midishared/midifile.h"
-#include "global/types/bytearray.h"
 #include "global/types/string.h"
 #include "importmidi_inner.h"
 #include "importmidi_operation.h"
@@ -208,8 +209,8 @@ struct FileData {
     int processings_of_opened_file = 0;
     int64_t file_modification_time = 0;
     bool has_tempo_text = false;
-    muse::ByteArray h_header_data;
-    muse::ByteArray v_header_data;
+    loia::Vec<loia::u8> h_header_data;
+    loia::Vec<loia::u8> v_header_data;
     int track_count = 0;
     Opers track_opers;
     std::string charset = MidiCharset::default_charset();

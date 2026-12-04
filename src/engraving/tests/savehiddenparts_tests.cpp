@@ -23,6 +23,8 @@
 #include <memory>
 
 #include <gtest/gtest.h>
+#include <loia/types.h>
+#include <loia/vec.h>
 
 #include "engrave/src/api/batch.h"
 #include "engrave/src/api/handles.h"
@@ -91,9 +93,9 @@ struct EngravingSaveHiddenPartsTests : ::testing::Test {
         return std::unique_ptr<MasterScore>(score);
     }
 
-    ByteArray save_score(MasterScore *score) {
+    loia::Vec<loia::u8> save_score(MasterScore *score) {
         score->ensure_layout();
-        ByteArray data;
+        loia::Vec<loia::u8> data;
         Buffer buffer(&data);
 
         MscWriter::Params params;
@@ -107,7 +109,7 @@ struct EngravingSaveHiddenPartsTests : ::testing::Test {
         return data;
     }
 
-    std::unique_ptr<MasterScore> load_score(ByteArray data) {
+    std::unique_ptr<MasterScore> load_score(loia::Vec<loia::u8> data) {
         Buffer buffer(&data);
 
         MscReader::Params params;

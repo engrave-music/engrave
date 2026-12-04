@@ -22,7 +22,6 @@
 #include "translation.h"
 
 #include "log.h"
-#include "types/bytearray.h"
 #include "types/string.h"
 
 using namespace muse;
@@ -41,12 +40,9 @@ String muse::mtrc(const char *context, const char *key, const char *disambiguati
 }
 
 String muse::mtrc(const char *context, const String &key, const char *disambiguation, int n) {
-    ByteArray keyutf8 = key.to_utf8();
-    return translate(context, keyutf8.const_char(), disambiguation, n);
+    return translate(context, key.c_str(), disambiguation, n);
 }
 
 String muse::mtrc(const char *context, const String &key, const String &disambiguation, int n) {
-    ByteArray keyutf8 = key.to_utf8();
-    ByteArray disutf8 = disambiguation.to_utf8();
-    return translate(context, keyutf8.const_char(), disutf8.empty() ? nullptr : disutf8.const_char(), n);
+    return translate(context, key.c_str(), disambiguation.empty() ? nullptr : disambiguation.c_str(), n);
 }

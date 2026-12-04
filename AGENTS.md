@@ -24,8 +24,8 @@ from MuseScore core and consumed by `engrave-mcp` as `vendor/engrave`.
     interactive cursor/selection/palette, accessibility, messageboxes, UI-only
     properties, dead compat/DI layers).
   - Dissolve `muse/framework/global` shims into `@loia`, retire legacy
-    `muse::String` (now UTF-8 `loia::String`-backed, awaiting dissolution) /
-    `ByteArray` and `std::` containers (`std::vector`, `std::string`,
+    `muse::String` (now UTF-8 `loia::String`-backed, awaiting dissolution) and
+    `std::` containers (`std::vector`, `std::string`,
     `std::shared_ptr`, node-based maps/sets) in favor of direct UTF-8 `@loia`
     everywhere (isolating UTF-16 strictly at Win32 OS and XML/legacy importer
     ingress seams).

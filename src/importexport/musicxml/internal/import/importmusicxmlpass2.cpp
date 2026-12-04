@@ -648,7 +648,7 @@ static InstrumentChange *create_instrument_change(Score *score, const MusicXmlIn
 
     // for text use instrument name (if known) else use "Instrument change"
     const String text = mxml_instr.name;
-    instr_change->set_xml_text(text.empty() ? "Instrument change" : text.to_utf8().const_char());
+    instr_change->set_xml_text(text.empty() ? String("Instrument change") : text);
     instr_change->set_visible(false);
 
     return instr_change;
@@ -2215,7 +2215,7 @@ void MusicXmlParserPass2::skip_log_curr_elem() {
  Parse MusicXML in \a device and extract pass 2 data.
  */
 
-Err MusicXmlParserPass2::parse(const ByteArray &data) {
+Err MusicXmlParserPass2::parse(loia::Span<const loia::u8> data) {
     //LOGD("MusicXmlParserPass2::parse()");
     e_.set_data(data);
     Err res = parse();

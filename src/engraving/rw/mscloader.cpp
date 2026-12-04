@@ -24,6 +24,7 @@
 #include <memory>
 
 #include <loia/path.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../dom/excerpt.h"
@@ -71,7 +72,7 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
     if (msc_reader.is_container()) {
         // Read style
         {
-            ByteArray style_data = msc_reader.read_style_file();
+            loia::Vec<loia::u8> style_data = msc_reader.read_style_file();
             if (!style_data.empty()) {
                 auto buf = Buffer::opened(IODevice::READ_ONLY, &style_data);
                 master_score->style().read(&buf);
@@ -84,7 +85,7 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
         // Read ChordList
         {
             bool chord_list_ok = false;
-            ByteArray chord_list_data = msc_reader.read_chord_list_file();
+            loia::Vec<loia::u8> chord_list_data = msc_reader.read_chord_list_file();
             if (!chord_list_data.empty()) {
                 auto buf = Buffer::opened(IODevice::READ_ONLY, &chord_list_data);
 
@@ -126,7 +127,7 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
 
     // Read score
     {
-        ByteArray score_data = msc_reader.read_score_file();
+        loia::Vec<loia::u8> score_data = msc_reader.read_score_file();
         if (msc_reader.has_error()) return make_error(Err::FILE_CRITICALLY_CORRUPTED, loia::String("cannot read native ZIP score data"));
         String doc_name = String::from_utf8(loia::path::filename(master_score->file_path()));
 
@@ -140,8 +141,8 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
     if (ret && msc_reader.is_container()) {
         std::vector<String> excerpt_file_names = msc_reader.excerpt_file_names();
         for (const String &excerpt_file_name : excerpt_file_names) {
-            ByteArray excerpt_style_data = msc_reader.read_excerpt_style_file(excerpt_file_name);
-            ByteArray excerpt_data = msc_reader.read_excerpt_file(excerpt_file_name);
+            loia::Vec<loia::u8> excerpt_style_data = msc_reader.read_excerpt_style_file(excerpt_file_name);
+            loia::Vec<loia::u8> excerpt_data = msc_reader.read_excerpt_file(excerpt_file_name);
             if (msc_reader.has_error() || excerpt_data.empty())
                 return make_error(Err::FILE_CRITICALLY_CORRUPTED, "cannot read excerpt " + excerpt_file_name);
 
@@ -200,7 +201,7 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
 
     // Read automation
     {
-        ByteArray ba = msc_reader.read_automation_json_file();
+        loia::Vec<loia::u8> ba = msc_reader.read_automation_json_file();
         if (msc_reader.has_error())
             return make_error(Err::FILE_CRITICALLY_CORRUPTED, loia::String("cannot read native ZIP automation data"));
         AutomationDataPtr automation_data = std::make_shared<AutomationData>();

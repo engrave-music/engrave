@@ -36,6 +36,5 @@
 #include <loia/vec.h>
 
 #include "global/log.h"
-#include "global/types/bytearray.h"
 #include "global/types/string.h"
 #endif

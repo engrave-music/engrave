@@ -3,6 +3,9 @@
 #include <memory>
 
 #include <gtest/gtest.h>
+#include <loia/str_view.h>
+#include <loia/types.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/dynamic.h"
@@ -16,7 +19,6 @@
 #include "utils/scorerw.h"
 
 using namespace mu::engraving;
-using muse::ByteArray;
 
 namespace mx = mu::iex::musicxml;
 
@@ -180,12 +182,15 @@ TEST(TextParsing, MusicXmlTempoSubstitutionUsesCurrentFont) {
 }
 
 TEST(TextParsing, ScoreComparisonCanonicalizesDefinedIdentities) {
-    const ByteArray xml("<linkedTo>A+_z/</linkedTo><eid>Q_1</eid><eid>A+_z/</eid><sharedPart>Q_1</sharedPart>"
-                        "<endElement>X_Y</endElement><eid>X_Y</NoteEID><eid>A_Z_Z</eid><eid>_Z</eid>"
-                        "<eid attr='a'>Q_1</eid><id>Q_1</id>");
-    const ByteArray expected("<linkedTo>id0</linkedTo><eid>id1</eid><eid>id0</eid><sharedPart>id1</sharedPart>"
-                             "<endElement>X_Y</endElement><eid>X_Y</NoteEID><eid>A_Z_Z</eid><eid>_Z</eid>"
-                             "<eid attr='a'>Q_1</eid><id>Q_1</id>");
+    const auto bytes = [](loia::StrView sv) {
+        return loia::Vec<loia::u8>::from_span({reinterpret_cast<const loia::u8 *>(sv.data()), sv.size()});
+    };
+    const loia::Vec<loia::u8> xml = bytes("<linkedTo>A+_z/</linkedTo><eid>Q_1</eid><eid>A+_z/</eid><sharedPart>Q_1</sharedPart>"
+                                          "<endElement>X_Y</endElement><eid>X_Y</NoteEID><eid>A_Z_Z</eid><eid>_Z</eid>"
+                                          "<eid attr='a'>Q_1</eid><id>Q_1</id>");
+    const loia::Vec<loia::u8> expected = bytes("<linkedTo>id0</linkedTo><eid>id1</eid><eid>id0</eid><sharedPart>id1</sharedPart>"
+                                               "<endElement>X_Y</endElement><eid>X_Y</NoteEID><eid>A_Z_Z</eid><eid>_Z</eid>"
+                                               "<eid attr='a'>Q_1</eid><id>Q_1</id>");
     EXPECT_EQ(ScoreComp::canonical_ids(xml), expected);
 }
 

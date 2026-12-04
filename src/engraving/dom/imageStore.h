@@ -25,7 +25,10 @@
 #include <string>
 #include <vector>
 
-#include "types/bytearray.h"
+#include <loia/span.h>
+#include <loia/types.h>
+#include <loia/vec.h>
+
 #include "types/string.h"
 
 namespace mu::engraving {
@@ -41,9 +44,9 @@ struct ImageStoreItem {
     void dereference(Image *);
     void reference(Image *);
 
-    muse::ByteArray &buffer() { return buffer_; }
+    loia::Vec<loia::u8> &buffer() { return buffer_; }
 
-    const muse::ByteArray &buffer() const { return buffer_; }
+    const loia::Vec<loia::u8> &buffer() const { return buffer_; }
 
     bool loaded() const { return !buffer_.empty(); }
 
@@ -53,21 +56,21 @@ struct ImageStoreItem {
 
     std::string hash_name() const;
 
-    const muse::ByteArray &hash() const { return hash_; }
+    const loia::Vec<loia::u8> &hash() const { return hash_; }
 
     const std::string &type() const { return type_; }
 
-    void set(const muse::ByteArray &b, const muse::ByteArray &h) {
-        buffer_ = b;
-        hash_ = h;
+    void set(loia::Span<const loia::u8> b, loia::Span<const loia::u8> h) {
+        buffer_.assign(b);
+        hash_.assign(h);
     }
 
 private:
 
     std::vector<Image *> references_;
     std::string type_; // image type (file extension)
-    muse::ByteArray buffer_;
-    muse::ByteArray hash_; // 16 byte content key of buffer_
+    loia::Vec<loia::u8> buffer_;
+    loia::Vec<loia::u8> hash_; // 16 byte content key of buffer_
 };
 
 //---------------------------------------------------------
@@ -81,7 +84,7 @@ struct ImageStore {
     ~ImageStore();
 
     ImageStoreItem *get_image(std::string name) const;
-    ImageStoreItem *add(const std::string &name, const muse::ByteArray &);
+    ImageStoreItem *add(const std::string &name, loia::Span<const loia::u8>);
     void clear_unused();
 
     typedef std::vector<ImageStoreItem *> ItemList;

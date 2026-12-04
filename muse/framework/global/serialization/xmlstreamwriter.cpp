@@ -181,8 +181,8 @@ void XmlStreamWriter::start_element(loia::StrView name, const Attributes &attrs)
 }
 
 void XmlStreamWriter::start_element(const String &name, const Attributes &attrs) {
-    ByteArray ba = name.to_ascii();
-    start_element(loia::StrView(ba.const_char(), ba.size()), attrs);
+    loia::Vec<loia::u8> ba = name.to_ascii();
+    start_element(loia::StrView(reinterpret_cast<const char *>(ba.data()), ba.size()), attrs);
 }
 
 void XmlStreamWriter::start_element_raw(const String &name) {

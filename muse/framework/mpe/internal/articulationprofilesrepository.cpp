@@ -147,14 +147,14 @@ ArticulationsProfilePtr ArticulationProfilesRepository::default_profile(const Ar
 }
 
 ArticulationsProfilePtr ArticulationProfilesRepository::load_profile(loia::StrView path) const {
-    loia::IoResult<ByteArray> file_reading = file_system()->read_file(path);
+    loia::IoResult<loia::Vec<loia::u8>> file_reading = file_system()->read_file(path);
 
     if (!file_reading) {
         LOGE() << "Unable to read profile, path: " << path;
         return nullptr;
     }
 
-    const loia::StrView source(file_reading->const_char(), file_reading->size());
+    const loia::StrView source(reinterpret_cast<const char *>(file_reading->data()), file_reading->size());
     const auto parsed = loia::parse_json(source, {.sort_keys = true});
     if (!parsed) {
         LOGE() << loia::format_json_error(parsed.error(), source).view();

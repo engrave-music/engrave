@@ -4,13 +4,14 @@
 
 #include <gtest/gtest.h>
 #include <loia/span.h>
+#include <loia/types.h>
+#include <loia/vec.h>
 
 #include "global/io/buffer.h"
 #include "global/serialization/internal/zipcontainer.h"
 #include "global/serialization/textstream.h"
 #include "global/serialization/xmlstreamreader.h"
 #include "global/serialization/xmlstreamwriter.h"
-#include "global/types/bytearray.h"
 #include "io/byteview.h"
 
 static_assert(!std::is_polymorphic_v<muse::TextStream>);
@@ -124,57 +125,16 @@ TEST(StreamingFile, FinalizationFailurePropagates) {
 }
 #endif
 
-TEST(ByteArray, CopiesOwnBytesEvenWhenMutablePointerWasLentBeforeCopy) {
-    muse::ByteArray original("abc");
-    uint8_t *borrowed = original.data();
-    muse::ByteArray copy = original;
-    ASSERT_NE(original.const_data(), copy.const_data());
-    borrowed[0] = 'x';
-    EXPECT_EQ(copy, muse::ByteArray("abc"));
-    copy[1] = 'y';
-    EXPECT_EQ(original, muse::ByteArray("xbc"));
-    EXPECT_EQ(copy.const_data()[copy.size()], 0);
-}
-
-TEST(ByteArray, BinarySlicesAndSelfAppendPreserveBytesAcrossReallocation) {
-    const uint8_t bytes[]{0, 0xff, 1, 2};
-    muse::ByteArray value(bytes, 4);
-    value.push_back(value);
-    EXPECT_EQ(value.size(), 8u);
-    EXPECT_EQ(value.left(4), value.right(4));
-    const auto slice = value.const_data() + 1;
-    value.push_back(slice, 3);
-    EXPECT_EQ(value.right(3), muse::ByteArray(bytes + 1, 3));
-    EXPECT_EQ(value.const_data()[value.size()], 0);
-    EXPECT_EQ(value.left(100), value);
-    EXPECT_EQ(value.right(100), value);
-}
-
-TEST(ByteArray, EmptyAndMovedFromValuesRemainReadableAndReusable) {
-    muse::ByteArray empty;
-    EXPECT_EQ(empty.const_data()[0], 0);
-    empty.reserve(100);
-    EXPECT_TRUE(empty.empty());
-    muse::ByteArray value("abc");
-    muse::ByteArray moved(std::move(value));
-    EXPECT_EQ(moved, muse::ByteArray("abc"));
-    value.clear();
-    EXPECT_EQ(value.const_data()[0], 0);
-    value.push_back('z');
-    EXPECT_EQ(value, muse::ByteArray("z"));
-    value.resize(4);
-    EXPECT_EQ(value.const_data()[4], 0);
-    EXPECT_EQ(value[1], 0);
-}
-
 TEST(XmlBuffer, ParsesBorrowedBytesAtCurrentPositionWithoutReadAll) {
     struct BorrowOnlyBuffer : muse::io::Buffer {
         using Buffer::Buffer;
 
-        muse::ByteArray do_read_all() override { throw std::runtime_error("unexpected owning read"); }
+        loia::Vec<loia::u8> do_read_all() override { throw std::runtime_error("unexpected owning read"); }
     };
 
-    muse::ByteArray bytes("skip<root>value</root>");
+    const loia::StrView text("skip<root>value</root>");
+    loia::Vec<loia::u8> bytes(reinterpret_cast<const loia::u8 *>(text.data()),
+                              reinterpret_cast<const loia::u8 *>(text.data()) + text.size());
     const auto expected = bytes;
     BorrowOnlyBuffer device(&bytes);
     ASSERT_TRUE(device.open());
@@ -190,7 +150,9 @@ TEST(XmlBuffer, ParsesBorrowedBytesAtCurrentPositionWithoutReadAll) {
 TEST(ZipBuffer, StoredSelfAliasingEntrySurvivesHeaderWritesAndReallocation) {
     for (const auto policy : {muse::ZipContainer::NEVER_COMPRESS, muse::ZipContainer::AUTO_COMPRESS}) {
         for (const auto input : {"", "input bytes"}) {
-            muse::ByteArray archive(input);
+            const loia::StrView text(input);
+            loia::Vec<loia::u8> archive(reinterpret_cast<const loia::u8 *>(text.data()),
+                                        reinterpret_cast<const loia::u8 *>(text.data()) + text.size());
             const auto expected = archive;
             muse::io::Buffer device(&archive);
             ASSERT_TRUE(device.open(muse::io::IODevice::READ_WRITE));

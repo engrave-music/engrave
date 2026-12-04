@@ -22,6 +22,9 @@
 
 #include "xmlwriter.h"
 
+#include <loia/types.h>
+#include <loia/vec.h>
+
 #include "dom/engravingitem.h"
 #include "dom/property.h"
 #include "global/io/buffer.h"
@@ -316,7 +319,7 @@ String sanitize_xml_text(const String &text, bool line_breaks) {
 
 String format_element_with_attrs(const String &name, const XmlWriter::Attributes &attrs, bool compact, bool round_trip_doubles) {
     if (attrs.empty()) return name;
-    muse::ByteArray data;
+    loia::Vec<loia::u8> data;
     auto buffer = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &data);
     muse::TextStream stream(&buffer);
     stream.set_round_trip_doubles(round_trip_doubles);
@@ -354,7 +357,7 @@ String format_element_with_attrs(const String &name, const XmlWriter::Attributes
     }
     stream.flush();
     buffer.close();
-    return String(loia::StrView(data.const_char(), data.size()));
+    return String(loia::StrView(reinterpret_cast<const char *>(data.data()), data.size()));
 }
 } // namespace
 

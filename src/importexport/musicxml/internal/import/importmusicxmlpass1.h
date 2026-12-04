@@ -26,6 +26,8 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/span.h>
+#include <loia/types.h>
 
 #include "engraving/engravingerrors.h"
 #include "global/serialization/xmlstreamreader.h"
@@ -148,7 +150,7 @@ struct MusicXmlParserPass1 {
     const MusicXmlConfiguration *configuration() const { return &configuration_; }
 
     void init_part_state(const muse::String &part_id);
-    engraving::Err parse(const muse::ByteArray &data);
+    engraving::Err parse(loia::Span<const loia::u8> data);
     engraving::Err parse();
 
     muse::String errors() const { return errors_; }

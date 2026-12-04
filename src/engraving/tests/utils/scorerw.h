@@ -23,9 +23,12 @@
 #ifndef MU_ENGRAVING_SCORERW_H
 #define MU_ENGRAVING_SCORERW_H
 
+#include <loia/span.h>
+#include <loia/types.h>
+#include <loia/vec.h>
+
 #include "engraving/dom/masterscore.h"
 #include "engraving/engravingerrors.h"
-#include "types/bytearray.h"
 #include "types/string.h"
 
 namespace mu::engraving {
@@ -51,9 +54,9 @@ struct ScoreRW {
     // Explicit source-snapshot serialization: deliberately does not request geometry.
     static bool save_source_score(Score *score, const String &name);
     static bool save_score(Score *score, const String &name, ExportFunc export_func);
-    static muse::ByteArray write_element(const EngravingItem *element);
+    static loia::Vec<loia::u8> write_element(const EngravingItem *element);
     static EngravingItem *write_read_element(EngravingItem *element);
-    static bool save_mime_data(muse::ByteArray mime_data, const String &save_name);
+    static bool save_mime_data(loia::Span<const loia::u8> mime_data, const String &save_name);
 
     // The path a save name resolves to; callers that read a saved file back use this.
     static String scratch_path(const String &name);

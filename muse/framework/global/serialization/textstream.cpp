@@ -28,7 +28,6 @@
 #include "global/io/iodevice.h"
 #include "global/io/writebudget.h"
 #include "global/log.h"
-#include "global/types/bytearray.h"
 #include "global/types/string.h"
 
 using namespace muse;
@@ -122,8 +121,8 @@ TextStream &TextStream::operator<<(const loia::StrView str) {
     return *this;
 }
 
-TextStream &TextStream::operator<<(const ByteArray &b) {
-    write(reinterpret_cast<const char *>(b.const_data()), b.size());
+TextStream &TextStream::operator<<(loia::Span<const loia::u8> b) {
+    write(reinterpret_cast<const char *>(b.data()), b.size());
     return *this;
 }
 

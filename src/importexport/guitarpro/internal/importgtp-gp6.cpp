@@ -260,7 +260,7 @@ std::unique_ptr<GP67DomBuilder> GuitarPro6::create_gp_dom_builder() const {
 //   readBit
 //---------------------------------------------------------
 
-int GuitarPro6::read_bit(ByteArray *buffer) {
+int GuitarPro6::read_bit(loia::Vec<loia::u8> *buffer) {
     // calculate the byte index by dividing the position in bits by the bits per byte
     size_t byte_index = static_cast<size_t>(position) / bits_in_byte;
     if (byte_index >= buffer->size()) {
@@ -271,8 +271,8 @@ int GuitarPro6::read_bit(ByteArray *buffer) {
     int byte_offset = ((bits_in_byte - 1) - (position % bits_in_byte));
 
     // calculate the bit which we want to read
-    char byte = (*buffer)[byte_index];
-    int bit = (((byte & 0xff) >> byte_offset) & 0x01);
+    const loia::u8 byte = (*buffer)[byte_index];
+    int bit = ((byte >> byte_offset) & 0x01);
 
     // increment our current position so we know this bit has been read
     position++;
@@ -283,7 +283,7 @@ int GuitarPro6::read_bit(ByteArray *buffer) {
 //   readBits
 //---------------------------------------------------------
 
-int GuitarPro6::read_bits(ByteArray *buffer, int bits_to_read) {
+int GuitarPro6::read_bits(loia::Vec<loia::u8> *buffer, int bits_to_read) {
     if (bits_to_read < 0 || bits_to_read > 32) {
         throw std::runtime_error("Invalid bit count in Guitar Pro data");
     }
@@ -298,7 +298,7 @@ int GuitarPro6::read_bits(ByteArray *buffer, int bits_to_read) {
 //   readBitsReversed
 //---------------------------------------------------------
 
-int GuitarPro6::read_bits_reversed(ByteArray *buffer, int bits_to_read) {
+int GuitarPro6::read_bits_reversed(loia::Vec<loia::u8> *buffer, int bits_to_read) {
     if (bits_to_read < 0 || bits_to_read > 32) {
         throw std::runtime_error("Invalid bit count in Guitar Pro data");
     }
@@ -313,19 +313,19 @@ int GuitarPro6::read_bits_reversed(ByteArray *buffer, int bits_to_read) {
 //   getBytes
 //---------------------------------------------------------
 
-ByteArray GuitarPro6::get_bytes(ByteArray *buffer, int offset, int length) {
+loia::Vec<loia::u8> GuitarPro6::get_bytes(loia::Vec<loia::u8> *buffer, int offset, int length) {
     if (offset < 0 || length < 0) {
         throw std::runtime_error("Invalid Guitar Pro file range");
     }
     const size_t start = static_cast<size_t>(offset);
     if (length == 0) {
-        return ByteArray();
+        return {};
     }
     if (start >= buffer->size()) {
         throw std::runtime_error("Guitar Pro file block is outside the archive");
     }
 
-    ByteArray new_bytes;
+    loia::Vec<loia::u8> new_bytes;
     // compute new bytes from our buffer and return byte array
     for (int i = 0; i < length && start + static_cast<size_t>(i) < buffer->size(); i++) {
         new_bytes.push_back((*buffer)[start + static_cast<size_t>(i)]);
@@ -337,12 +337,12 @@ ByteArray GuitarPro6::get_bytes(ByteArray *buffer, int offset, int length) {
 //   readInteger
 //---------------------------------------------------------
 
-int GuitarPro6::read_integer(ByteArray *buffer, int offset) {
+int GuitarPro6::read_integer(loia::Vec<loia::u8> *buffer, int offset) {
     if (offset < 0 || static_cast<size_t>(offset) > buffer->size() || buffer->size() - static_cast<size_t>(offset) < 4) {
         throw std::runtime_error("Unexpected end of compressed Guitar Pro data");
     }
     // assign four bytes and take them from the buffer
-    char bytes[4];
+    loia::u8 bytes[4];
     bytes[0] = (*buffer)[static_cast<size_t>(offset) + 0];
     bytes[1] = (*buffer)[static_cast<size_t>(offset) + 1];
     bytes[2] = (*buffer)[static_cast<size_t>(offset) + 2];
@@ -350,8 +350,8 @@ int GuitarPro6::read_integer(ByteArray *buffer, int offset) {
     // increment positioning so we keep track of where we are
     position += sizeof(int) * bits_in_byte;
     // bit shift in order to compute our integer value and return
-    const uint32_t value = (static_cast<uint32_t>(bytes[3]) & 0xff) << 24 | (static_cast<uint32_t>(bytes[2]) & 0xff) << 16 |
-                           (static_cast<uint32_t>(bytes[1]) & 0xff) << 8 | (static_cast<uint32_t>(bytes[0]) & 0xff);
+    const uint32_t value = (static_cast<uint32_t>(bytes[3]) << 24) | (static_cast<uint32_t>(bytes[2]) << 16) |
+                           (static_cast<uint32_t>(bytes[1]) << 8) | static_cast<uint32_t>(bytes[0]);
     return static_cast<int>(value);
 }
 
@@ -359,33 +359,33 @@ int GuitarPro6::read_integer(ByteArray *buffer, int offset) {
 //   readString
 //---------------------------------------------------------
 
-ByteArray GuitarPro6::read_string(ByteArray *buffer, int offset, int length) {
+loia::Vec<loia::u8> GuitarPro6::read_string(loia::Vec<loia::u8> *buffer, int offset, int length) {
     if (offset < 0 || length < 0 || static_cast<size_t>(offset) > buffer->size()) {
         throw std::runtime_error("Unexpected end of compressed Guitar Pro data");
     }
 
-    ByteArray filename;
+    loia::Vec<loia::u8> filename;
     const size_t start = static_cast<size_t>(offset);
     const size_t available = buffer->size() - start;
     const size_t limit = std::min(static_cast<size_t>(length), available);
     // compute the string by iterating through the buffer
     for (size_t i = 0; i < limit; i++) {
-        int char_value = ((*buffer)[start + i] & 0xff);
+        const loia::u8 char_value = (*buffer)[start + i];
         if (char_value == 0) {
             break;
         }
-        filename.push_back((char) char_value);
+        filename.push_back(char_value);
     }
     return filename;
 }
 
-void GuitarPro6::read_gpif(ByteArray *data) {
+void GuitarPro6::read_gpif(loia::Vec<loia::u8> *data) {
     if (!data || data->empty()) {
         throw std::runtime_error("Guitar Pro file has no score.gpif data");
     }
 
     pugi::xml_document dom_doc;
-    const pugi::xml_parse_result parse_result = dom_doc.load_buffer(data->const_data(), data->size());
+    const pugi::xml_parse_result parse_result = dom_doc.load_buffer(data->data(), data->size());
     if (!parse_result) {
         LOGE() << String::from_utf8(parse_result.description());
         throw std::runtime_error("Malformed Guitar Pro score.gpif");
@@ -410,9 +410,9 @@ void GuitarPro6::read_gpif(ByteArray *data) {
 //   parseFile
 //---------------------------------------------------------
 
-void GuitarPro6::parse_file(const char *filename, ByteArray *data) {
+void GuitarPro6::parse_file(loia::StrView filename, loia::Vec<loia::u8> *data) {
     // test to check if we are dealing with the score
-    if (!strcmp(filename, "score.gpif")) {
+    if (filename == "score.gpif") {
         read_gpif(data);
     }
 }
@@ -421,9 +421,9 @@ void GuitarPro6::parse_file(const char *filename, ByteArray *data) {
 //   readGPX
 //---------------------------------------------------------
 
-void GuitarPro6::read_gpx(ByteArray *buffer) { read_gpx(buffer, 0); }
+void GuitarPro6::read_gpx(loia::Vec<loia::u8> *buffer) { read_gpx(buffer, 0); }
 
-void GuitarPro6::read_gpx(ByteArray *buffer, int depth) {
+void GuitarPro6::read_gpx(loia::Vec<loia::u8> *buffer, int depth) {
     if (!buffer || buffer->size() < sizeof(int)) {
         throw std::runtime_error("Unexpected end of Guitar Pro data");
     }
@@ -446,7 +446,7 @@ void GuitarPro6::read_gpx(ByteArray *buffer, int depth) {
             throw std::runtime_error("Invalid compressed Guitar Pro data length");
         }
 
-        ByteArray bcfs_buffer;
+        loia::Vec<loia::u8> bcfs_buffer;
         bcfs_buffer.reserve(std::min<size_t>(static_cast<size_t>(length), 1024 * 1024));
         while (bcfs_buffer.size() < static_cast<size_t>(length)) {
             try {
@@ -492,7 +492,7 @@ void GuitarPro6::read_gpx(ByteArray *buffer, int depth) {
         read_gpx(&bcfs_buffer, depth + 1);
     } else if (file_header == gpx_header_uncompressed) {
         // this is an uncompressed file - strip the header off
-        *buffer = buffer->right(buffer->size() - sizeof(int));
+        buffer->erase(buffer->begin(), buffer->begin() + sizeof(int));
         const size_t sector_size = 0x1000;
         int offset = 0;
         while ((offset = (offset + static_cast<int>(sector_size))) + 3 < static_cast<int>(buffer->size())) {
@@ -503,7 +503,7 @@ void GuitarPro6::read_gpx(ByteArray *buffer, int depth) {
                 const int index_of_block = (offset + 0x94);
 
                 // create a byte array and put information about files found in it
-                ByteArray file_bytes;
+                loia::Vec<loia::u8> file_bytes;
                 int block_count = 0;
                 while (true) {
                     const int block = read_integer(buffer, index_of_block + (4 * block_count));
@@ -514,7 +514,7 @@ void GuitarPro6::read_gpx(ByteArray *buffer, int depth) {
                     if (block < 0 || static_cast<size_t>(block) > buffer->size() / sector_size) {
                         throw std::runtime_error("Invalid Guitar Pro file block");
                     }
-                    file_bytes.push_back(get_bytes(buffer, block * static_cast<int>(sector_size), static_cast<int>(sector_size)));
+                    file_bytes.append_range(get_bytes(buffer, block * static_cast<int>(sector_size), static_cast<int>(sector_size)));
                     if (file_bytes.size() > static_cast<size_t>(::mu::iex::guitarpro::gpx_max_file_bytes)) {
                         throw std::runtime_error("Guitar Pro file is too large");
                     }
@@ -525,11 +525,9 @@ void GuitarPro6::read_gpx(ByteArray *buffer, int depth) {
                     throw std::runtime_error("Invalid Guitar Pro file size");
                 }
                 if (file_bytes.size() >= static_cast<size_t>(file_size)) {
-                    ByteArray filename_bytes = read_string(buffer, index_file_name, 127);
-                    // readString() does not append a terminator; parseFile() uses strcmp().
-                    filename_bytes.push_back(static_cast<uint8_t>(0));
-                    const char *filename = filename_bytes.const_char();
-                    ByteArray data = get_bytes(&file_bytes, 0, file_size);
+                    loia::Vec<loia::u8> filename_bytes = read_string(buffer, index_file_name, 127);
+                    const loia::StrView filename(reinterpret_cast<const char *>(filename_bytes.data()), filename_bytes.size());
+                    loia::Vec<loia::u8> data = get_bytes(&file_bytes, 0, file_size);
                     parse_file(filename, &data);
                 }
             }
@@ -547,7 +545,7 @@ bool GuitarPro6::read(IODevice *io) {
     position = 0;
     gpif_read_ = false;
     // decompress and read files contained within GPX file
-    ByteArray ba = io->read_all();
+    loia::Vec<loia::u8> ba = io->read_all();
     if (ba.empty()) {
         return false;
     }

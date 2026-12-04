@@ -100,7 +100,7 @@ size_t IODevice::read(uint8_t *data, size_t len) {
     IF_ASSERT_FAILED(pos_ <= size()) { return 0; }
 
     if (pos_ == size()) {
-        memset(data, 0, len);
+        if (len > 0) std::memset(data, 0, len);
         return 0;
     }
 
@@ -109,19 +109,23 @@ size_t IODevice::read(uint8_t *data, size_t len) {
         len = left;
     }
 
-    std::memcpy(data, cdata_offsetted(), len);
+    if (len > 0) {
+        const uint8_t *src = cdata_offsetted();
+        if (!src) return 0;
+        std::memcpy(data, src, len);
+    }
 
     pos_ += len;
     return len;
 }
 
-ByteArray IODevice::read(size_t len) {
-    IF_ASSERT_FAILED(is_open_mode_readable()) { return ByteArray(); }
+loia::Vec<loia::u8> IODevice::read(size_t len) {
+    IF_ASSERT_FAILED(is_open_mode_readable()) { return {}; }
 
-    IF_ASSERT_FAILED(pos_ <= size()) { return ByteArray(); }
+    IF_ASSERT_FAILED(pos_ <= size()) { return {}; }
 
-    if (pos_ == size()) {
-        return ByteArray();
+    if (pos_ == size() || len == 0) {
+        return {};
     }
 
     size_t left = size() - pos_;
@@ -129,7 +133,11 @@ ByteArray IODevice::read(size_t len) {
         len = left;
     }
 
-    ByteArray result(cdata_offsetted(), len);
+    const loia::u8 *src = cdata_offsetted();
+    if (!src) {
+        return {};
+    }
+    auto result = loia::Vec<loia::u8>::from_span({src, len});
 
     pos_ += len;
 
@@ -142,9 +150,9 @@ const uint8_t *IODevice::cdata_offsetted() const {
     return d + pos_;
 }
 
-ByteArray IODevice::read_all() { return do_read_all(); }
+loia::Vec<loia::u8> IODevice::read_all() { return do_read_all(); }
 
-ByteArray IODevice::do_read_all() { return read(size()); }
+loia::Vec<loia::u8> IODevice::do_read_all() { return read(size()); }
 
 const uint8_t *IODevice::read_data() {
     IF_ASSERT_FAILED(is_open()) { return nullptr; }
@@ -169,7 +177,7 @@ size_t IODevice::write(const uint8_t *data, size_t len) {
     return len;
 }
 
-size_t IODevice::write(const ByteArray &ba) { return write(ba.const_data(), ba.size()); }
+size_t IODevice::write(loia::Span<const loia::u8> ba) { return write(ba.data(), ba.size()); }
 
 bool IODevice::has_error() const { return error_ != 0; }
 

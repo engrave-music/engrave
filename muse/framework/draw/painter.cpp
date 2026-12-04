@@ -44,6 +44,7 @@
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -497,7 +498,7 @@ private:
     struct ActualKey {
         FontDataKey key;
         Font::Type type;
-        std::shared_ptr<const muse::ByteArray> bytes;
+        std::shared_ptr<const loia::Vec<loia::u8>> bytes;
 
         friend bool operator<(const ActualKey &a, const ActualKey &b) noexcept {
             if (a.key < b.key) return true;
@@ -1794,8 +1795,8 @@ cairo_surface_t *Painter::Impl::pixmap_surface(const Pixmap &pm) {
         throw std::runtime_error("Painter: cannot draw an empty Pixmap");
     }
 
-    const ByteArray &data = pm.data();
-    const uint64_t hash = fnv1a(data.const_data(), data.size());
+    const loia::Vec<loia::u8> &data = pm.data();
+    const uint64_t hash = fnv1a(data.data(), data.size());
     const unsigned int key = pm.key();
 
     auto existing = surfaces.find(key);
@@ -1811,7 +1812,7 @@ cairo_surface_t *Painter::Impl::pixmap_surface(const Pixmap &pm) {
 
 #if CAIRO_HAS_PNG_FUNCTIONS
     PngReadClosure closure;
-    closure.data = data.const_data();
+    closure.data = data.data();
     closure.size = data.size();
     closure.pos = 0;
 

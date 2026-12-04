@@ -179,7 +179,7 @@ void InstrumentGroup::read(XmlReader &e) {
                 InstrumentTemplate *t = new InstrumentTemplate(*ttt);
                 instrument_templates.push_back(t);
             } else {
-                LOGD("instrument reference not found <%s>", e.text().to_utf8().data());
+                LOGD("instrument reference not found <%s>", e.text().c_str());
             }
         } else if (tag == "name") {
             name = muse::mtrc("engraving/instruments/group", String::from_ascii(e.read_ascii_text()));

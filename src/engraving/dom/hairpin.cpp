@@ -351,8 +351,7 @@ DynamicType Hairpin::dynamic_type_from() const {
         return DynamicType::N;
     }
 
-    muse::ByteArray ba = begin_text().to_ascii();
-    return TConv::dynamic_type(ba.const_char());
+    return TConv::dynamic_type(begin_text().view());
 }
 
 DynamicType Hairpin::dynamic_type_to() const {
@@ -360,8 +359,7 @@ DynamicType Hairpin::dynamic_type_to() const {
         return DynamicType::N;
     }
 
-    muse::ByteArray ba = end_text().to_ascii();
-    return TConv::dynamic_type(ba.const_char());
+    return TConv::dynamic_type(end_text().view());
 }
 
 const Dynamic *Hairpin::dynamic_snapped_before() const {

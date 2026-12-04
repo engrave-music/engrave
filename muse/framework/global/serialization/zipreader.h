@@ -27,6 +27,8 @@
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
+#include <loia/vec.h>
 
 #include "global/io/iodevice.h"
 
@@ -43,7 +45,7 @@ struct ZipReader {
         bool is_valid() const { return is_dir || is_file || is_sym_link; }
     };
 
-    static bool starts_with_entry(const ByteArray &data, loia::Span<const uint8_t> name);
+    static bool starts_with_entry(loia::Span<const loia::u8> data, loia::Span<const loia::u8> name);
 
     explicit ZipReader(loia::StrView file_path);
     explicit ZipReader(io::IODevice *device);
@@ -58,7 +60,7 @@ struct ZipReader {
 
     std::vector<FileInfo> file_info_list() const;
     bool file_exists(const std::string &file_name) const;
-    ByteArray file_data(const std::string &file_name) const;
+    loia::Vec<loia::u8> file_data(const std::string &file_name) const;
 
 private:
     struct Impl;

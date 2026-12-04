@@ -168,7 +168,7 @@ bool ScoreRW::save_source_score(Score *score, const String &name) {
     output.close();
 
     const auto &data = output.data();
-    return muse::io::file_system()->write_file(path, {data.const_data(), data.size()}).has_value();
+    return muse::io::file_system()->write_file(path, data).has_value();
 }
 
 bool ScoreRW::save_score(Score *score, const String &name, ExportFunc export_func) {
@@ -184,7 +184,7 @@ bool ScoreRW::save_score(Score *score, const String &name, ExportFunc export_fun
     }
 }
 
-muse::ByteArray ScoreRW::write_element(const EngravingItem *element) {
+loia::Vec<loia::u8> ScoreRW::write_element(const EngravingItem *element) {
     auto buffer = Buffer::opened(IODevice::WRITE_ONLY);
     XmlWriter xml(&buffer);
     xml.start_document();
@@ -202,8 +202,6 @@ EngravingItem *ScoreRW::write_read_element(EngravingItem *element) {
     return element;
 }
 
-bool ScoreRW::save_mime_data(muse::ByteArray mime_data, const String &save_name) {
-    return muse::io::file_system()
-        ->write_file(scratch_path(save_name).to_loia_string(), {mime_data.const_data(), mime_data.size()})
-        .has_value();
+bool ScoreRW::save_mime_data(loia::Span<const loia::u8> mime_data, const String &save_name) {
+    return muse::io::file_system()->write_file(scratch_path(save_name).to_loia_string(), mime_data).has_value();
 }

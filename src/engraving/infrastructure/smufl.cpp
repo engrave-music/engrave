@@ -65,7 +65,7 @@ bool Smufl::load_glyph_names_json() {
         return false;
     }
 
-    const loia::StrView source(bytes->const_char(), bytes->size());
+    const loia::StrView source(reinterpret_cast<const char *>(bytes->data()), bytes->size());
     const auto glyph_names = loia::parse_json(source, {.sort_keys = true});
     if (!glyph_names) {
         LOGE() << "JSON parse error in glyph names file: " << loia::format_json_error(glyph_names.error(), source).view();

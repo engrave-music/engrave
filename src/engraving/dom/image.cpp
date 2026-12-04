@@ -46,7 +46,7 @@ static bool default_auto_scale = false;
 static bool default_lock_aspect_ratio = true;
 static bool default_size_is_spatium = true;
 
-static muse::SizeF svg_intrinsic_size(const muse::ByteArray &data) {
+static muse::SizeF svg_intrinsic_size(loia::Span<const loia::u8> data) {
     muse::XmlStreamReader xml(data);
     if (!xml.read_next_start_element() || xml.name() != "svg") return {};
     const auto length = [](muse::String value) {
@@ -256,7 +256,7 @@ bool Image::load_from_file(loia::StrView path) {
     return true;
 }
 
-bool Image::load_from_data(const std::string &name, const muse::ByteArray &ba) {
+bool Image::load_from_data(const std::string &name, loia::Span<const loia::u8> ba) {
     set_store_item(image_store().add(name, ba));
 
     if (is_svg_path(name)) {

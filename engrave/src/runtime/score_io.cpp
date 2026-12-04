@@ -5,8 +5,11 @@
 
 #include <loia/algo.h>
 #include <loia/fmt.h>
+#include <loia/span.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "engine_context.h"
 #include "engrave/src/io/score_imports.h"
@@ -48,7 +51,7 @@ using namespace mu;
 namespace {
 
 struct CaptureOutputBuffer final : io::Buffer {
-    explicit CaptureOutputBuffer(ByteArray *data, bool limit_output = true) : Buffer(data), limit_output_(limit_output) {}
+    explicit CaptureOutputBuffer(loia::Vec<loia::u8> *data, bool limit_output = true) : Buffer(data), limit_output_(limit_output) {}
 
 protected:
     bool resize_data(size_t size) override {
@@ -102,9 +105,12 @@ void check(const engraving::EngravingResult<> &result) {
     if (!result) throw std::runtime_error(result.error().message.c_str());
 }
 
-loia::String bytes(const ByteArray &data) { return loia::String(reinterpret_cast<const char *>(data.const_data()), data.size()); }
+loia::String bytes(loia::Span<const loia::u8> data) { return loia::String(reinterpret_cast<const char *>(data.data()), data.size()); }
 
-ByteArray byte_array(loia::StrView data) { return ByteArray(data.data(), data.size()); }
+loia::Vec<loia::u8> byte_vec(loia::StrView data) {
+    const auto *ptr = reinterpret_cast<const loia::u8 *>(data.data());
+    return loia::Vec<loia::u8>(ptr, ptr + data.size());
+}
 
 bool write_excerpt_score(engraving::Score *score, io::IODevice &device, const ExportOptions &options, bool inline_style) {
     auto effective_tags = score->master_score()->meta_tags();
@@ -191,7 +197,7 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
         finish_load(*project);
         return project;
     }
-    ByteArray data = byte_array(input);
+    loia::Vec<loia::u8> data = byte_vec(input);
     if (format == "mxl" || format == "mscz") {
         io::Buffer buffer(&data);
         buffer.open(io::IODevice::READ_ONLY);
@@ -217,7 +223,7 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
         }
     }
     if (format == "mscz" || format == "mscx") {
-        ByteArray archive;
+        loia::Vec<loia::u8> archive;
         if (format == "mscx") {
             io::Buffer out(&archive);
             out.open(io::IODevice::WRITE_ONLY);
@@ -328,7 +334,7 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
         return music::dump_json(score_positions(score, format == "segmentPositions"));
     if (format == "svg" || format == "png" || format == "pdf") return render_score(context, score, format, options);
 
-    ByteArray data;
+    loia::Vec<loia::u8> data;
     CaptureOutputBuffer buffer(&data);
     buffer.open(io::IODevice::WRITE_ONLY);
     bool success = false;
@@ -358,7 +364,7 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
             write_ctx.set_transaction_snapshot(options.transaction_snapshot);
             success = project->write_mscz(writer, options.transaction_snapshot ? &write_ctx : nullptr);
         } else {
-            ByteArray style_data, score_data;
+            loia::Vec<loia::u8> style_data, score_data;
             io::Buffer style_buffer(&style_data), score_buffer(&score_data);
             style_buffer.open(io::IODevice::WRITE_ONLY);
             score_buffer.open(io::IODevice::WRITE_ONLY);
@@ -382,7 +388,7 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
         for (loia::usize offset = 0; offset < data.size();) {
             if (!budget->poll()) throw io::WriteBudgetStop{};
             const auto count = loia::min<loia::usize>(4096, data.size() - offset);
-            result.append(data.const_char() + offset, count);
+            result.append(reinterpret_cast<const char *>(data.data()) + offset, count);
             offset += count;
         }
         return result;
@@ -407,7 +413,7 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
     auto *budget = io::active_write_budget;
     Write470SerializeScope serialize_scope;
 
-    ByteArray xml_data;
+    loia::Vec<loia::u8> xml_data;
     CaptureOutputBuffer xml_buffer(&xml_data, !archive);
     xml_buffer.open(io::IODevice::WRITE_ONLY);
     ChunkedWrite470Device xml_device(xml_buffer);
@@ -418,7 +424,7 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
     if (budget && budget->failure != io::WriteBudget::Failure::NONE) throw io::WriteBudgetStop{};
     if (!ok) throw std::runtime_error("could not write 4.70 score");
 
-    ByteArray data;
+    loia::Vec<loia::u8> data;
     if (!archive) {
         if (budget && !budget->output_size(xml_data.size())) throw io::WriteBudgetStop{};
         data = loia::move(xml_data);
@@ -432,7 +438,7 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
         if (!msc_writer.open()) throw std::runtime_error("could not open 4.70 archive writer");
         msc_writer.write_score_file(xml_data);
         if (const auto *cl = selected.chord_list(); cl && cl->has_470_content()) {
-            ByteArray chord_data;
+            loia::Vec<loia::u8> chord_data;
             CaptureOutputBuffer chord_buffer(&chord_data, false);
             chord_buffer.open(io::IODevice::WRITE_ONLY);
             ChunkedWrite470Device chord_device(chord_buffer);
@@ -452,9 +458,6 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
         if (msc_writer.has_error()) throw std::runtime_error("could not write 4.70 archive");
         output.close();
     }
-    const auto *first = reinterpret_cast<const loia::u8 *>(data.const_data());
-    loia::Vec<loia::u8> out_bytes;
-    out_bytes.append_range(loia::Span<const loia::u8>(first, data.size()));
-    return engrave::ExportOutput{loia::move(out_bytes), loia::move(plan.warnings)};
+    return engrave::ExportOutput{loia::move(data), loia::move(plan.warnings)};
 }
 } // namespace music

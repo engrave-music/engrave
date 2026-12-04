@@ -41,8 +41,7 @@ void SynthesizerState::write(XmlWriter &xml, bool force /* = false */) const {
     xml.start_element("Synthesizer");
     for (const SynthesizerGroup &g : *this) {
         if (!g.name().is_empty()) {
-            muse::ByteArray ba = g.name().to_ascii();
-            xml.start_element(ba.const_char());
+            xml.start_element(g.name().view());
             for (const IdValue &v : g) {
                 xml.tag("val", {{"id", v.id}}, v.data);
             }

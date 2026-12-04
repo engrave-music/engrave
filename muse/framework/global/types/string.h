@@ -30,10 +30,10 @@
 #include <loia/hash.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/vec.h>
 
-#include "bytearray.h"
 #include "containers.h"
 #include "global/logstream.h"
 
@@ -203,7 +203,9 @@ struct UtfCodec {
 
     static Encoding xml_encoding(loia::StrView data) noexcept;
 
-    static Encoding xml_encoding(const ByteArray &data) noexcept { return xml_encoding(loia::StrView(data.const_char(), data.size())); }
+    static Encoding xml_encoding(loia::Span<const loia::u8> data) noexcept {
+        return xml_encoding(loia::StrView(reinterpret_cast<const char *>(data.data()), data.size()));
+    }
 
     static loia::String utf16le_to_utf8(loia::StrView data) noexcept;
     static loia::String utf16be_to_utf8(loia::StrView data) noexcept;
@@ -301,12 +303,12 @@ struct String {
 
     static String from_utf8(const char *str);
     static String from_utf8(loia::StrView str);
-    static String from_utf8(const ByteArray &data);
-    ByteArray to_utf8() const;
+    static String from_utf8(loia::Span<const loia::u8> data);
+    loia::Vec<loia::u8> to_utf8() const;
 
     static String from_ascii(const char *str, size_t size = muse::nidx);
     static String from_ascii(loia::StrView str);
-    ByteArray to_ascii(bool *ok = nullptr) const;
+    loia::Vec<loia::u8> to_ascii(bool *ok = nullptr) const;
 
     static String from_std_string(const std::string &str);
     std::string to_std_string() const;

@@ -22,26 +22,28 @@
 
 #pragma once
 
-#include "global/types/bytearray.h"
+#include <loia/types.h>
+#include <loia/vec.h>
+
 #include "iodevice.h"
 
 namespace muse::io {
 struct Buffer : IODevice {
-    static Buffer opened(OpenMode, ByteArray * = nullptr);
-    static Buffer opened(OpenMode, ByteArray &&);
+    static Buffer opened(OpenMode, loia::Vec<loia::u8> * = nullptr);
+    static Buffer opened(OpenMode, loia::Vec<loia::u8> &&);
 
     Buffer();
     Buffer(size_t size);
-    Buffer(const uint8_t *data, size_t size);
-    Buffer(ByteArray *ba);
-    Buffer(ByteArray &&ba);
+    Buffer(const loia::u8 *data, size_t size);
+    Buffer(loia::Vec<loia::u8> *ba);
+    Buffer(loia::Vec<loia::u8> &&ba);
 
-    const ByteArray &data() const;
+    const loia::Vec<loia::u8> &data() const;
 
 protected:
 
     bool do_open(OpenMode m) override;
-    ByteArray do_read_all() override;
+    loia::Vec<loia::u8> do_read_all() override;
     size_t data_size() const override;
     const uint8_t *raw_data() const override;
     bool resize_data(size_t size) override;
@@ -49,7 +51,7 @@ protected:
 
 private:
 
-    ByteArray *ref_ = nullptr;
-    ByteArray ba_;
+    loia::Vec<loia::u8> *ref_ = nullptr;
+    loia::Vec<loia::u8> ba_;
 };
 } // namespace muse::io

@@ -7,6 +7,10 @@
 #include <string>
 #include <string_view>
 
+#include <loia/span.h>
+#include <loia/types.h>
+#include <loia/vec.h>
+
 #include "engrave/src/runtime/engine_context.h"
 #include "engrave/src/runtime/score_io.h"
 #include "engraving/dom/masterscore.h"
@@ -68,14 +72,16 @@ int main(int argc, char **argv) {
                     {"partId":"1","instrumentId":"piano","out":{"volumeDb":12}}
                 ]
             })";
-            muse::ByteArray zip_bytes;
+            loia::Vec<loia::u8> zip_bytes;
             muse::io::Buffer buffer(&zip_bytes);
             expect(buffer.open(muse::io::IODevice::WRITE_ONLY), "Cannot open zip buffer");
             muse::ZipWriter writer(&buffer);
-            writer.add_file("audiosettings.json", muse::ByteArray(settings.data(), settings.size()));
+            writer.add_file("audiosettings.json",
+                            loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(settings.data()), settings.size()));
             writer.close();
 
-            const auto mix = music::score_audio_mix_defaults(std::string(zip_bytes.const_char(), zip_bytes.size()));
+            const auto mix =
+                music::score_audio_mix_defaults(std::string(reinterpret_cast<const char *>(zip_bytes.data()), zip_bytes.size()));
             expect(mix.master.volume_db == 0.0 && mix.master.balance == 0.25, "Invalid master setting must leave valid fields intact");
             expect(mix.tracks.size() == 1, "Invalid and duplicate track IDs must be ignored");
             const auto &output = mix.tracks.at({"1", "piano"});
@@ -97,28 +103,30 @@ int main(int argc, char **argv) {
             std::string nested = "";
             for (int i = 0; i < 100; ++i) nested += "[";
             for (int i = 0; i < 100; ++i) nested += "]";
-            muse::ByteArray zip_bytes;
+            loia::Vec<loia::u8> zip_bytes;
             {
                 muse::io::Buffer buf(&zip_bytes);
                 expect(buf.open(muse::io::IODevice::WRITE_ONLY), "Cannot open zip buffer");
                 muse::ZipWriter writer(&buf);
-                writer.add_file("audiosettings.json", muse::ByteArray(nested.data(), nested.size()));
+                writer.add_file("audiosettings.json",
+                                loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(nested.data()), nested.size()));
                 writer.close();
             }
-            std::string nested_archive(reinterpret_cast<const char *>(zip_bytes.const_data()), zip_bytes.size());
+            std::string nested_archive(reinterpret_cast<const char *>(zip_bytes.data()), zip_bytes.size());
             const auto nested_defaults = music::score_audio_mix_defaults(nested_archive);
             expect(nested_defaults.is_neutral(), "Deeply nested hostile document must yield neutral defaults");
 
             // 2) Oversized entry: > 1 MiB uncompressed size
             {
                 std::string huge(1024 * 1024 + 16, ' ');
-                muse::ByteArray huge_zip;
+                loia::Vec<loia::u8> huge_zip;
                 muse::io::Buffer huge_buf(&huge_zip);
                 expect(huge_buf.open(muse::io::IODevice::WRITE_ONLY), "Cannot open huge zip buffer");
                 muse::ZipWriter huge_writer(&huge_buf);
-                huge_writer.add_file("audiosettings.json", muse::ByteArray(huge.data(), huge.size()));
+                huge_writer.add_file("audiosettings.json",
+                                     loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(huge.data()), huge.size()));
                 huge_writer.close();
-                std::string huge_archive(reinterpret_cast<const char *>(huge_zip.const_data()), huge_zip.size());
+                std::string huge_archive(reinterpret_cast<const char *>(huge_zip.data()), huge_zip.size());
                 const auto huge_defaults = music::score_audio_mix_defaults(huge_archive);
                 expect(huge_defaults.is_neutral(), "Oversized audiosettings entry must yield neutral defaults");
             }

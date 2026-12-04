@@ -2660,7 +2660,7 @@ TEST(Read, LegacyMmrLocksAndStaffTextRecoverAcrossEmbeddedExcerpt) {
         inout.ctx.set_inline_style(true);
         inout.ctx.set_inline_excerpts(true);
         EXPECT_TRUE(mu::engraving::write::Writer().write_score(&master, &buffer, &inout));
-        return std::string(reinterpret_cast<const char *>(buffer.data().const_data()), buffer.data().size());
+        return std::string(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
     };
     const auto cold = write();
     EXPECT_TRUE((*opened)->checkpoint("legacy-source"));
@@ -3252,7 +3252,7 @@ TEST(Read, MeasureRepeatCopiesPreserveZWhenConvertedToRest) {
             std::unique_ptr<mu::engraving::Rest> rest(mu::engraving::Factory::copy_rest(*repeat));
             EXPECT_EQ(rest->type(), mu::engraving::ElementType::REST);
             EXPECT_EQ(rest->z(), expected);
-            muse::ByteArray bytes;
+            loia::Vec<loia::u8> bytes;
             muse::io::Buffer buffer(&bytes);
             ASSERT_TRUE(buffer.open(muse::io::IODevice::WRITE_ONLY));
             {
@@ -3260,7 +3260,7 @@ TEST(Read, MeasureRepeatCopiesPreserveZWhenConvertedToRest) {
                 mu::engraving::write::TWrite::write_property(rest.get(), xml, mu::engraving::Pid::Z);
                 xml.flush();
             }
-            const std::string serialized(reinterpret_cast<const char *>(bytes.const_data()), bytes.size());
+            const std::string serialized(reinterpret_cast<const char *>(bytes.data()), bytes.size());
             EXPECT_NE(serialized.find("<z>" + std::to_string(expected) + "</z>"), std::string::npos);
         }
     }
@@ -4217,7 +4217,7 @@ TEST(Read, MpeMidiExportRendersGuitarBendAndHonorsOptions) {
     using namespace mu::engraving;
     using namespace mu::iex::midi;
     const auto parse_smf = [](loia::Span<const loia::u8> bytes) {
-        muse::ByteArray raw(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+        auto raw = loia::Vec<loia::u8>::from_span(bytes);
         muse::io::Buffer buf(&raw);
         EXPECT_TRUE(buf.open(muse::io::IODevice::READ_ONLY));
         MidiFile mf;
@@ -5454,8 +5454,7 @@ TEST(Read, MusicXmlLiteralDynamicsExportReimport) {
         ASSERT_TRUE(opened);
         const auto saved = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
         ASSERT_TRUE(saved);
-        const muse::ByteArray bytes(reinterpret_cast<const char *>(saved->data()), saved->size());
-        muse::XmlStreamReader reader(bytes);
+        muse::XmlStreamReader reader(*saved);
         while (!reader.at_end()) reader.read_next();
         EXPECT_FALSE(reader.is_error());
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MUSIC_XML});
@@ -5664,7 +5663,8 @@ TEST(Read, ColdSvgDimensionsAndLockedResizeUseIntrinsicAspect) {
     auto &master = master_of(**opened);
     auto *measure = master.first_measure();
     std::unique_ptr<Image> image(Factory::create_image(measure));
-    const muse::ByteArray svg(R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="12"><rect width="24" height="12"/></svg>)");
+    const loia::Vec<loia::u8> svg =
+        as_bytes(R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="12"><rect width="24" height="12"/></svg>)");
     ASSERT_TRUE(image->load_from_data("s5b-intrinsic.svg", svg));
     image->set_size_is_spatium(false);
     EXPECT_DOUBLE_EQ(image->get_property(Pid::IMAGE_WIDTH).to_double(), 24.0 / dpmm);
@@ -5689,11 +5689,11 @@ TEST(Read, ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite) {
     ImageStoreItem *second = nullptr;
     {
         Image image(master.first_measure());
-        ASSERT_TRUE(image.load_from_data("s22-first.svg", muse::ByteArray(R"(<svg width="31" height="17"/>)")));
+        ASSERT_TRUE(image.load_from_data("s22-first.svg", as_bytes(R"(<svg width="31" height="17"/>)")));
         first = image.store_item();
         {
             Image copy(image);
-            ASSERT_TRUE(image.load_from_data("s22-second.svg", muse::ByteArray(R"(<svg width="37" height="19"/>)")));
+            ASSERT_TRUE(image.load_from_data("s22-second.svg", as_bytes(R"(<svg width="37" height="19"/>)")));
             second = image.store_item();
             EXPECT_TRUE(first->is_used(&master));
         }
@@ -5773,7 +5773,7 @@ TEST(Read, ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite) {
         EXPECT_TRUE(file_second->is_used(&master));
         EXPECT_TRUE(file_image.is_valid());
         EXPECT_EQ(file_image.image_size(), muse::SizeF(53, 29));
-        EXPECT_EQ(file_second->buffer(), muse::ByteArray(svg2.data(), svg2.size()));
+        EXPECT_EQ(file_second->buffer(), as_bytes(svg2));
         rendering::score::TLayout::layout_image(&file_image, file_image.mutldata());
         EXPECT_EQ(file_image.ldata()->bbox(), laid_out_bbox);
     }
@@ -5797,10 +5797,10 @@ TEST(Read, SvgIntrinsicPhysicalUnitsAndViewBoxAreAvailableCold) {
     ASSERT_TRUE(opened);
     auto &master = master_of(**opened);
     Image image(master.first_measure());
-    ASSERT_TRUE(image.load_from_data("s5b-mm.svg", muse::ByteArray(R"(<svg width="25.4mm" height="12.7mm"/>)")));
+    ASSERT_TRUE(image.load_from_data("s5b-mm.svg", as_bytes(R"(<svg width="25.4mm" height="12.7mm"/>)")));
     EXPECT_NEAR(image.image_size().width(), 96.0, 1e-9);
     EXPECT_NEAR(image.image_size().height(), 48.0, 1e-9);
-    ASSERT_TRUE(image.load_from_data("s5b-viewbox.svg", muse::ByteArray(R"(<svg viewBox="0,0,24,12"/>)")));
+    ASSERT_TRUE(image.load_from_data("s5b-viewbox.svg", as_bytes(R"(<svg viewBox="0,0,24,12"/>)")));
     EXPECT_EQ(image.image_size(), muse::SizeF(24.0, 12.0));
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 0u);
 }

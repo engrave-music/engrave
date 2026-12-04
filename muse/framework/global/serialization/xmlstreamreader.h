@@ -24,10 +24,11 @@
 #include <vector>
 
 #include <loia/box.h>
+#include <loia/span.h>
+#include <loia/types.h>
 
 #include "global/flatmap.h"
 #include "io/iodevice.h"
-#include "types/bytearray.h"
 #include "types/string.h"
 
 namespace muse {
@@ -44,14 +45,14 @@ struct XmlStreamReader {
 
     XmlStreamReader();
     explicit XmlStreamReader(io::IODevice *device);
-    explicit XmlStreamReader(const ByteArray &data);
+    explicit XmlStreamReader(loia::Span<const loia::u8> data);
     explicit XmlStreamReader(loia::StrView data);
     ~XmlStreamReader();
 
     XmlStreamReader(const XmlStreamReader &) = delete;
     XmlStreamReader &operator=(const XmlStreamReader &) = delete;
 
-    void set_data(const ByteArray &data);
+    void set_data(loia::Span<const loia::u8> data);
     void set_data(loia::StrView data);
 
     bool read_next_start_element();

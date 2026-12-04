@@ -15,7 +15,9 @@
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "core_test_env.h"
 #include "engrave/src/api/state.h"
@@ -51,7 +53,7 @@ loia::Optional<loia::Box<engrave::Document>> open_mscx(loia::StrView xml) {
 }
 
 MidiFile parse_smf(loia::Span<const loia::u8> bytes) {
-    muse::ByteArray raw(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+    auto raw = loia::Vec<loia::u8>::from_span(bytes);
     muse::io::Buffer buf(&raw);
     EXPECT_TRUE(buf.open(muse::io::IODevice::READ_ONLY));
     MidiFile mf;

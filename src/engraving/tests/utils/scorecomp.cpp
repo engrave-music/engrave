@@ -52,8 +52,8 @@ struct Edit {
     size_t idx2 = 0;
 };
 
-static std::vector<std::string_view> split_lines(const ByteArray &data) {
-    const char *buf = data.const_char();
+static std::vector<std::string_view> split_lines(loia::Span<const loia::u8> data) {
+    const char *buf = reinterpret_cast<const char *>(data.data());
     const size_t size = data.size();
 
     std::vector<std::string_view> lines;
@@ -114,12 +114,12 @@ static std::vector<Edit> compute_diff(const std::vector<std::string_view> &lines
     return edits;
 }
 
-ByteArray ScoreComp::canonical_ids(const ByteArray &xml) {
+loia::Vec<loia::u8> ScoreComp::canonical_ids(loia::Span<const loia::u8> xml) {
     constexpr std::string_view tags[] = {
         "eid", "linkedTo", "startElement", "endElement", "NoteEID", "mmRestLast", "startMeasure", "endMeasure", "sharedPart",
     };
     constexpr std::string_view alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    const std::string_view source(xml.const_char(), xml.size());
+    const std::string_view source(reinterpret_cast<const char *>(xml.data()), xml.size());
 
     struct Identity {
         size_t start;
@@ -160,7 +160,7 @@ ByteArray ScoreComp::canonical_ids(const ByteArray &xml) {
     }
 
     if (ids.empty()) {
-        return xml;
+        return loia::Vec<loia::u8>::from_span(xml);
     }
 
     std::string result;
@@ -179,7 +179,7 @@ ByteArray ScoreComp::canonical_ids(const ByteArray &xml) {
         cursor = match.end;
     }
     result.append(source.substr(cursor));
-    return ByteArray(result.data(), result.size());
+    return loia::Vec<loia::u8>::from_span({reinterpret_cast<const loia::u8 *>(result.data()), result.size()});
 }
 
 bool ScoreComp::save_compare_score(Score *score, const String &save_name, const String &compare_with_local_path) {
@@ -189,7 +189,7 @@ bool ScoreComp::save_compare_score(Score *score, const String &save_name, const 
     return ScoreComp::compare_files(ScoreRW::root_path() + "/" + compare_with_local_path, ScoreRW::scratch_path(save_name));
 }
 
-bool ScoreComp::save_compare_mime_data(muse::ByteArray mime_data, const muse::String &save_name,
+bool ScoreComp::save_compare_mime_data(loia::Span<const loia::u8> mime_data, const muse::String &save_name,
                                        const muse::String &compare_with_local_path) {
     if (!ScoreRW::save_mime_data(mime_data, save_name)) {
         return false;
@@ -221,7 +221,7 @@ bool ScoreComp::compare_files(const String &full_path1, const String &full_path2
         return true;
     }
 
-    ByteArray output_buf;
+    loia::Vec<loia::u8> output_buf;
     Buffer buf(&output_buf);
     buf.open(IODevice::WRITE_ONLY);
     TextStream ts(&buf);
@@ -312,7 +312,7 @@ bool ScoreComp::compare_files(const String &full_path1, const String &full_path2
     }
 
     ts.flush();
-    std::fwrite(output_buf.const_char(), 1, output_buf.size(), stdout);
+    std::fwrite(output_buf.data(), 1, output_buf.size(), stdout);
 
     return false;
 }

@@ -34,7 +34,6 @@
 #include <loia/utf8.h>
 #include <loia/utility.h>
 
-#include "bytearray.h"
 #include "log.h"
 #include "textscan.h"
 
@@ -357,9 +356,14 @@ String String::from_utf8(loia::StrView str) {
     return String(loia::utf8::replace_invalid(str));
 }
 
-String String::from_utf8(const ByteArray &data) { return from_utf8(loia::StrView(data.const_char(), data.size())); }
+String String::from_utf8(loia::Span<const loia::u8> data) {
+    return from_utf8(loia::StrView(reinterpret_cast<const char *>(data.data()), data.size()));
+}
 
-ByteArray String::to_utf8() const { return ByteArray(data(), size()); }
+loia::Vec<loia::u8> String::to_utf8() const {
+    if (empty()) return {};
+    return loia::Vec<loia::u8>::from_span({reinterpret_cast<const loia::u8 *>(data()), size()});
+}
 
 static constexpr char ascii_to_lower(char ch) noexcept { return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch + ('a' - 'A')) : ch; }
 
@@ -378,13 +382,13 @@ String String::from_ascii(loia::StrView bytes) {
     return out;
 }
 
-ByteArray String::to_ascii(bool *ok) const {
-    ByteArray out;
+loia::Vec<loia::u8> String::to_ascii(bool *ok) const {
+    loia::Vec<loia::u8> out;
     out.reserve(size());
     bool ascii = true;
     for (const auto step : codepoints()) {
         ascii = ascii && Char::is_ascii(step.cp);
-        out.push_back(static_cast<uint8_t>(Char::to_ascii(step.cp)));
+        out.push_back(static_cast<loia::u8>(Char::to_ascii(step.cp)));
         // Legacy ASCII output substitutes once per UTF-16 unit.
         if (Char::requires_surrogates(step.cp)) out.push_back('?');
     }

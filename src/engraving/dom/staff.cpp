@@ -604,8 +604,7 @@ double Staff::staff_mag(const EngravingItem *element) const { return staff_mag(s
 SwingParameters Staff::swing(const Fraction &tick) const {
     SwingParameters sp;
     int swing_unit = 0;
-    muse::ByteArray ba = style().style_st(Sid::SWING_UNIT).to_ascii();
-    DurationType unit = TConv::from_xml(ba.const_char(), DurationType::V_INVALID);
+    DurationType unit = TConv::from_xml(style().style_st(Sid::SWING_UNIT).view(), DurationType::V_INVALID);
     int swing_ratio = style().style_i(Sid::SWING_RATIO);
     if (unit == DurationType::V_EIGHTH) {
         swing_unit = Constants::division / 2;

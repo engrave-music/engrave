@@ -1,7 +1,5 @@
 #include "resource_filesystem.h"
 
-#include <new>
-
 #include <loia/algo.h>
 #include <loia/fmt.h>
 #include <loia/fs.h>
@@ -291,7 +289,7 @@ bool NativeFileSystem::exists(loia::StrView path) const noexcept {
     return st && st->exists();
 }
 
-loia::IoResult<ByteArray> NativeFileSystem::read_file(loia::StrView file_path) const {
+loia::IoResult<loia::Vec<loia::u8>> NativeFileSystem::read_file(loia::StrView file_path) const {
     const Target target = resolve(file_path);
     if (!target.valid) {
         return loia::Unexpected(make_error(loia::IoErrorCode::InvalidInput, loia::format("Invalid path: {}", file_path)));
@@ -311,10 +309,8 @@ loia::IoResult<ByteArray> NativeFileSystem::read_file(loia::StrView file_path) c
             make_error(loia::IoErrorCode::FileTooLarge, loia::format("File exceeds the 256 MiB read limit: {}", target.path)));
     }
 
-    ByteArray buffer;
-    try {
-        buffer = ByteArray(static_cast<loia::usize>(*size));
-    } catch (const std::bad_alloc &) {
+    loia::Vec<loia::u8> buffer;
+    if (!buffer.try_resize(static_cast<loia::usize>(*size))) {
         return loia::Unexpected(make_error(loia::IoErrorCode::OutOfMemory, loia::format("Out of memory reading file: {}", target.path)));
     }
     if (*size > 0) {

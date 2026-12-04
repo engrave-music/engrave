@@ -73,7 +73,7 @@ static loia::String file_name_from_uri(const SoundFontUri &uri) {
     return loia::String(loia::path::filename(path));
 }
 
-void SoundFontRepository::add_sound_font_data(const SoundFontUri &uri, const ByteArray &data) {
+void SoundFontRepository::add_sound_font_data(const SoundFontUri &uri, loia::Span<const loia::u8> data) {
 
     LOGI() << "try add sound font uri: " << uri.c_str() << ", size: " << data.size();
 
@@ -82,7 +82,7 @@ void SoundFontRepository::add_sound_font_data(const SoundFontUri &uri, const Byt
     {
         FILE *file = std::fopen(file_name.c_str(), "wb");
         IF_ASSERT_FAILED(file) { return; }
-        size_t wsize = std::fwrite(data.const_char(), sizeof(char), data.size(), file);
+        size_t wsize = std::fwrite(data.data(), sizeof(loia::u8), data.size(), file);
         IF_ASSERT_FAILED(wsize == data.size()) {
             std::fclose(file);
             return;

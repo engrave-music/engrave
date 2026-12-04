@@ -29,7 +29,6 @@
 
 #include "engraving/rw/xmlwriter.h"
 #include "global/io/iodevice.h"
-#include "global/types/bytearray.h"
 #include "writecontext.h"
 
 namespace mu::engraving {

@@ -570,7 +570,8 @@ TEST(NativeSave, PropertyUnitsNeverAskForLayoutParent) {
     mu::engraving::XmlWriter xml(&buffer);
     mu::engraving::write::TWrite::write_property(&probe, xml, Pid::VISIBLE);
     xml.flush();
-    EXPECT_NE(std::string(buffer.data().const_char(), buffer.data().size()).find("<visible>0</visible>"), std::string::npos);
+    EXPECT_NE(std::string(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size()).find("<visible>0</visible>"),
+              std::string::npos);
 }
 
 TEST(NativeSave, ImageSizeInFrameUsesSourceStaffUnits) {
@@ -593,7 +594,7 @@ TEST(NativeSave, ImageSizeInFrameUsesSourceStaffUnits) {
     auto *frame = new Frame(&master);
     auto *image = new Image(frame);
     const std::string svg = R"(<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><rect width="100" height="50"/></svg>)";
-    ASSERT_TRUE(image->load_from_data("source.svg", muse::ByteArray(svg.data(), svg.size())));
+    ASSERT_TRUE(image->load_from_data("source.svg", as_bytes(svg)));
     image->set_track(0);
     image->set_size(SizeF(2, 1));
     auto staff_type = *master.staff(0)->staff_type(Fraction(0, 1));
@@ -761,7 +762,7 @@ TEST(NativeSave, GeneratedGhostParenthesesStayInDisplayOutput) {
     buffer.open(muse::io::IODevice::WRITE_ONLY);
     rw::WriteInOutData inout(&master);
     ASSERT_TRUE(mu::engraving::write::Writer().write_score(&master, &buffer, &inout));
-    const std::string xml(reinterpret_cast<const char *>(buffer.data().const_data()), buffer.data().size());
+    const std::string xml(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
     EXPECT_NE(xml.find("<ghost>1</ghost>"), std::string::npos);
     EXPECT_EQ(xml.find("<NoteParenGroup>"), std::string::npos);
     EXPECT_EQ(xml.find("<parentheses>"), std::string::npos);
@@ -788,7 +789,7 @@ TEST(NativeSave, AuthoredDividerSurvivesDiscardAndColdSave) {
             rw::WriteInOutData inout(&master);
             inout.ctx.set_inline_style(true);
             EXPECT_TRUE(mu::engraving::write::Writer().write_score(&master, &buffer, &inout));
-            return std::string(reinterpret_cast<const char *>(buffer.data().const_data()), buffer.data().size());
+            return std::string(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
         };
         const auto cold = write();
         EXPECT_NE(cold.find("<symbolsSize>1.75</symbolsSize>"), std::string::npos);

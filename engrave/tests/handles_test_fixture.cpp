@@ -124,7 +124,7 @@ std::string export_mscz(engrave::Document &document) {
 
 loia::BTreeMap<std::string, std::string> unzip_entries(std::string_view zip_bytes) {
     loia::BTreeMap<std::string, std::string> entries;
-    muse::ByteArray bytes(zip_bytes.data(), zip_bytes.size());
+    auto bytes = loia::Vec<loia::u8>::from_span(as_bytes(zip_bytes));
     muse::io::Buffer buffer(&bytes);
     if (!buffer.open(muse::io::IODevice::READ_ONLY)) return entries;
     muse::ZipReader zip(&buffer);
@@ -132,8 +132,8 @@ loia::BTreeMap<std::string, std::string> unzip_entries(std::string_view zip_byte
     for (const auto &info : zip.file_info_list()) {
         if (!info.is_file) continue;
         const std::string name(info.file_path.data(), info.file_path.size());
-        const muse::ByteArray data = zip.file_data(name);
-        entries[name] = std::string(data.const_char(), data.size());
+        const loia::Vec<loia::u8> data = zip.file_data(name);
+        entries[name] = std::string(reinterpret_cast<const char *>(data.data()), data.size());
     }
     return entries;
 }
@@ -293,7 +293,7 @@ std::string source_native(Score &score) {
     mu::engraving::rw::WriteInOutData inout(&score);
     inout.ctx.set_inline_style(true);
     EXPECT_TRUE(mu::engraving::write::Writer().write_score(&score, &buffer, &inout));
-    return std::string(reinterpret_cast<const char *>(buffer.data().const_data()), buffer.data().size());
+    return std::string(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
 }
 
 /// What an element is beyond its id: its type, where it sits, and a payload that a

@@ -22,13 +22,13 @@
 
 #include "wavencoder.h"
 
+#include <cstdint>
 #include <cstring>
 
 #include <loia/limits.h>
 
 #include "../dsp/audiomathutils.h"
 #include "global/io/iodevice.h"
-#include "global/types/bytearray.h"
 #include "log.h"
 
 namespace muse::audio::encode {

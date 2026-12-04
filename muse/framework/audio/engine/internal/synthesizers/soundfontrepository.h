@@ -25,16 +25,16 @@
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/types.h>
 #include <loia/unique_fn.h>
 
 #include "audio/common/soundfonttypes.h"
-#include "global/types/bytearray.h"
 
 namespace muse::audio::synth {
 struct SoundFontRepository {
     void load_sound_fonts(loia::Span<const SoundFontUri> uris);
     void add_sound_font(const SoundFontUri &uri);
-    void add_sound_font_data(const SoundFontUri &uri, const ByteArray &data);
+    void add_sound_font_data(const SoundFontUri &uri, loia::Span<const loia::u8> data);
 
     bool is_sound_font_loaded(const std::string &name) const;
     bool is_loading_sound_fonts() const;

@@ -23,7 +23,7 @@ constexpr loia::usize max_import_bytes = 8 * 1024 * 1024;
 void load_guitarpro_style(mu::engraving::MasterScore *score) {
     const auto style = muse::io::file_system()->read_file(":/engraving/styles/gp-style.mss");
     if (!style) throw std::runtime_error("Failed to load the Guitar Pro style");
-    muse::io::ByteView style_view(loia::Span<const loia::u8>(style->const_data(), style->size()));
+    muse::io::ByteView style_view(loia::Span<const loia::u8>(style->data(), style->size()));
     // 5.0 loads styles through EditStyle::loadStyle on a transaction. The import
     // is not an undoable user edit, so this uses the dummy transaction, exactly
     // like GuitarProReader::read() and the MasterScore::loadStyle that 4.x had.

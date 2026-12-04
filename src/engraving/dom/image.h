@@ -22,7 +22,9 @@
 
 #pragma once
 
+#include <loia/span.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 
 #include "bsymbol.h"
 #include "draw/types/pixmap.h"
@@ -54,7 +56,7 @@ public:
 
     bool load_from_store(const std::string &store_path);
     bool load_from_file(loia::StrView path);
-    bool load_from_data(const std::string &suffix, const muse::ByteArray &);
+    bool load_from_data(const std::string &suffix, loia::Span<const loia::u8>);
 
     void init();
 

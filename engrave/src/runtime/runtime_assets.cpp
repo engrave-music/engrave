@@ -416,7 +416,7 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
 
     for (const FontRecord &retained : d.retained_fonts) {
         if (retained.bytes && retained.bytes->size() == bytes.size() &&
-            std::memcmp(retained.bytes->const_data(), bytes.data(), bytes.size()) == 0) {
+            std::memcmp(retained.bytes->data(), bytes.data(), bytes.size()) == 0) {
             return d.reactivate_retained(retained);
         }
     }
@@ -456,7 +456,7 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
     }
     const loia::String retained_path = loia::move(*absolute_destination);
 
-    std::shared_ptr<const muse::ByteArray> shared_bytes = std::make_shared<muse::ByteArray>(bytes.data(), bytes.size());
+    std::shared_ptr<const loia::Vec<loia::u8>> shared_bytes = std::make_shared<const loia::Vec<loia::u8>>(loia::move(bytes));
 
     FontRecord record;
     record.info.id = font_id;

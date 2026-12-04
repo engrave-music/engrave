@@ -134,9 +134,9 @@ loia::Optional<loia::Json> read_audio_settings(muse::ZipReader &zip, loia::Span<
     const auto *entry = find_zip_entry(entries, file_path);
     if (!entry || entry->size > max_audio_settings_bytes) return loia::nullopt;
 
-    const muse::ByteArray bytes = zip.file_data(std::string(file_path.data(), file_path.size()));
+    const loia::Vec<loia::u8> bytes = zip.file_data(std::string(file_path.data(), file_path.size()));
     if (zip.has_error() || bytes.empty() || bytes.size() > max_audio_settings_bytes) return loia::nullopt;
-    const loia::StrView text(bytes.const_char(), bytes.size());
+    const loia::StrView text(reinterpret_cast<const char *>(bytes.data()), bytes.size());
     auto settings = loia::parse_json(text, {.max_depth = 64});
     if (!settings || !settings->is_object()) return loia::nullopt;
     return loia::move(*settings);

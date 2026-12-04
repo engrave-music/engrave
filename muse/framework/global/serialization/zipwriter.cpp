@@ -22,7 +22,6 @@
 #include "zipwriter.h"
 
 #include "global/io/iodevice.h"
-#include "global/types/bytearray.h"
 #include "internal/zipcontainer.h"
 
 using namespace muse;
@@ -58,7 +57,7 @@ void ZipWriter::close() {
 
 bool ZipWriter::has_error() const { return impl_->zip->status() != ZipContainer::NO_ERROR; }
 
-void ZipWriter::add_file(const std::string &file_name, const ByteArray &data) {
+void ZipWriter::add_file(const std::string &file_name, loia::Span<const loia::u8> data) {
     impl_->zip->add_file(file_name, data);
     flush();
 }

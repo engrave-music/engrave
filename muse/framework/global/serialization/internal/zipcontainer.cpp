@@ -321,14 +321,14 @@ struct LocalFileHeader {
     uint8_t extra_field_length[2];
 };
 
-bool ZipContainer::starts_with_entry(const uint8_t *data, size_t size, loia::Span<const uint8_t> name) {
+bool ZipContainer::starts_with_entry(const loia::u8 *data, size_t size, loia::Span<const loia::u8> name) {
     if (size < sizeof(LocalFileHeader) + name.size()) {
         return false;
     }
 
     return read_u_int(data + offsetof(LocalFileHeader, signature)) == 0x04034b50 &&
            read_u_short(data + offsetof(LocalFileHeader, file_name_length)) == name.size() &&
-           loia::equal(name, loia::Span<const uint8_t>(data + sizeof(LocalFileHeader), name.size()));
+           loia::equal(name, loia::Span<const loia::u8>(data + sizeof(LocalFileHeader), name.size()));
 }
 
 struct DataDescriptor {
@@ -370,9 +370,9 @@ struct EndOfDirectory {
 
 struct FileHeader {
     CentralFileHeader h;
-    ByteArray file_name;
-    ByteArray extra_field;
-    ByteArray file_comment;
+    loia::Vec<loia::u8> file_name;
+    loia::Vec<loia::u8> extra_field;
+    loia::Vec<loia::u8> file_comment;
 };
 
 LocalFileHeader CentralFileHeader::to_local_header() const {
@@ -395,7 +395,7 @@ struct ZipContainer::Impl {
 
     mutable bool dirty_file_tree = true;
     mutable loia::Vec<FileHeader> file_headers;
-    mutable ByteArray comment;
+    mutable loia::Vec<loia::u8> comment;
     mutable uint start_of_directory = 0;
     mutable ZipContainer::Status status = ZipContainer::NO_ERROR;
     mutable uint64_t total_decompressed_bytes = 0;
@@ -404,16 +404,16 @@ struct ZipContainer::Impl {
 
     enum EntryType { DIRECTORY, FILE, SYMLINK };
 
-    void add_entry(EntryType type, const std::string &input_file_name, const ByteArray &contents);
+    void add_entry(EntryType type, const std::string &input_file_name, loia::Span<const loia::u8> contents);
     bool write_to_device(const uint8_t *data, size_t len);
-    bool write_to_device(const ByteArray &data);
+    bool write_to_device(loia::Span<const loia::u8> data);
 
     Impl(IODevice *d) : device(d) {}
 
     void scan_files() const;
     ZipContainer::FileInfo fill_file_info(size_t index) const;
 
-    std::string fix_file_path(const ByteArray &path) const;
+    std::string fix_file_path(loia::Span<const loia::u8> path) const;
 };
 
 void ZipContainer::Impl::scan_files() const {
@@ -645,19 +645,20 @@ ZipContainer::FileInfo ZipContainer::Impl::fill_file_info(size_t index) const {
     return file_info;
 }
 
-void ZipContainer::Impl::add_entry(EntryType type, const std::string &input_file_name, const ByteArray &contents) {
+void ZipContainer::Impl::add_entry(EntryType type, const std::string &input_file_name, loia::Span<const loia::u8> contents) {
     if (!(device->is_open() || device->open(IODevice::WRITE_ONLY))) {
         status = ZipContainer::FILE_OPEN_ERROR;
         return;
     }
     // A stored entry may be the output Buffer itself. Snapshot before seek or
     // header writes mutate/reallocate the source; ordinary inputs stay borrowed.
-    if (device->read_data() == contents.const_data()) {
-        if (io::active_write_budget && !io::active_write_budget->charge(contents.size() + 1)) {
+    if (const loia::u8 *dev_data = device->read_data();
+        dev_data && !contents.empty() && contents.data() >= dev_data && contents.data() < dev_data + device->size()) {
+        if (io::active_write_budget && !io::active_write_budget->charge(contents.size())) {
             status = ZipContainer::FILE_WRITE_ERROR;
             return;
         }
-        const ByteArray snapshot(contents.const_data(), contents.size());
+        const loia::Vec<loia::u8> snapshot = loia::Vec<loia::u8>::from_span(contents);
         add_entry(type, input_file_name, snapshot);
         return;
     }
@@ -688,7 +689,7 @@ void ZipContainer::Impl::add_entry(EntryType type, const std::string &input_file
     localtime_r(&t, &now);
 #endif
     write_ms_dos_date(header.h.last_mod_file, now);
-    ByteArray data;
+    loia::Vec<loia::u8> data;
     if (compression == ZipContainer::ALWAYS_COMPRESS) {
         write_u_short(header.h.compression_method, COMPRESSION_METHOD_DEFLATED);
 
@@ -703,7 +704,9 @@ void ZipContainer::Impl::add_entry(EntryType type, const std::string &input_file
                 return;
             }
             data.resize(len);
-            res = deflate((uint8_t *) data.data(), &len, (const uint8_t *) contents.const_data(), (ulong) contents.size());
+            static constexpr loia::u8 empty_byte = 0;
+            const loia::u8 *src = contents.empty() ? &empty_byte : contents.data();
+            res = deflate(data.data(), &len, src, (ulong) contents.size());
             if (io::active_write_budget && !io::active_write_budget->poll()) {
                 status = ZipContainer::FILE_WRITE_ERROR;
                 return;
@@ -720,21 +723,23 @@ void ZipContainer::Impl::add_entry(EntryType type, const std::string &input_file
         } while (res == Z_BUF_ERROR);
     }
     // TODO add a check if data.size() > contents.size().  Then try to store the original and revert the compression method to be uncompressed
-    const ByteArray &payload = compression == ZipContainer::ALWAYS_COMPRESS ? data : contents;
+    const loia::Span<const loia::u8> payload = compression == ZipContainer::ALWAYS_COMPRESS ? loia::Span<const loia::u8>(data) : contents;
     write_u_int(header.h.compressed_size, (uint) payload.size());
     uint crc_32 = ::crc32(0, 0, 0);
-    if (auto *budget = io::active_write_budget; budget && budget->archive_entry && budget->cancelled) {
-        for (size_t offset = 0; offset < contents.size();) {
-            const auto count = loia::min<size_t>(4096, contents.size() - offset);
-            if (!budget->poll()) {
-                status = ZipContainer::FILE_WRITE_ERROR;
-                return;
+    if (!contents.empty()) {
+        if (auto *budget = io::active_write_budget; budget && budget->archive_entry && budget->cancelled) {
+            for (size_t offset = 0; offset < contents.size();) {
+                const auto count = loia::min<size_t>(4096, contents.size() - offset);
+                if (!budget->poll()) {
+                    status = ZipContainer::FILE_WRITE_ERROR;
+                    return;
+                }
+                crc_32 = ::crc32(crc_32, contents.data() + offset, static_cast<uint>(count));
+                offset += count;
             }
-            crc_32 = ::crc32(crc_32, contents.const_data() + offset, static_cast<uint>(count));
-            offset += count;
+        } else {
+            crc_32 = ::crc32(crc_32, contents.data(), static_cast<uint>(contents.size()));
         }
-    } else {
-        crc_32 = ::crc32(crc_32, contents.const_data(), static_cast<uint>(contents.size()));
     }
     write_u_int(header.h.crc_32, crc_32);
 
@@ -743,14 +748,17 @@ void ZipContainer::Impl::add_entry(EntryType type, const std::string &input_file
     write_u_short(header.h.general_purpose_bits, general_purpose_bits);
 
     //const bool inUtf8 = (general_purpose_bits & Utf8Names) != 0;
-    header.file_name = ByteArray(input_file_name.c_str(), input_file_name.size());
+    header.file_name = loia::Vec<loia::u8>::from_span({reinterpret_cast<const loia::u8 *>(input_file_name.data()), input_file_name.size()});
     if (header.file_name.size() > 0xffff) {
         LOGW("Zip: Filename is too long, chopping it to 65535 bytes");
-        header.file_name = header.file_name.left(0xffff); // ### don't break the utf-8 sequence, if any
+        header.file_name.resize(0xffff); // ### don't break the utf-8 sequence, if any
     }
     if (header.file_comment.size() + header.file_name.size() > 0xffff) {
         LOGW("Zip: File comment is too long, chopping it to 65535 bytes");
-        header.file_comment.truncate(0xffff - header.file_name.size()); // ### don't break the utf-8 sequence, if any
+        const size_t max_comment_len = 0xffff - header.file_name.size();
+        if (max_comment_len < header.file_comment.size()) {
+            header.file_comment.resize(max_comment_len); // ### don't break the utf-8 sequence, if any
+        }
     }
     write_u_short(header.h.file_name_length, (ushort) header.file_name.size());
     //h.extra_field_length[2];
@@ -789,11 +797,11 @@ void ZipContainer::Impl::add_entry(EntryType type, const std::string &input_file
 
 bool ZipContainer::Impl::write_to_device(const uint8_t *data, size_t len) { return device->write(data, len) == len; }
 
-bool ZipContainer::Impl::write_to_device(const ByteArray &data) { return device->write(data) == data.size(); }
+bool ZipContainer::Impl::write_to_device(loia::Span<const loia::u8> data) { return device->write(data) == data.size(); }
 
-std::string ZipContainer::Impl::fix_file_path(const ByteArray &path) const {
+std::string ZipContainer::Impl::fix_file_path(loia::Span<const loia::u8> path) const {
     // fix the file path, if broken (convert separators, eat leading and trailing ones)
-    const loia::String generic = from_native_separators(loia::StrView(path.const_char()));
+    const loia::String generic = from_native_separators(loia::StrView(reinterpret_cast<const char *>(path.data()), path.size()));
     loia::StrView fixed = generic.view();
     for (;;) {
         if (auto rest = fixed.strip_prefix('/')) {
@@ -837,7 +845,7 @@ bool ZipContainer::file_exists(const std::string &input_file_name) const {
     p->scan_files();
 
     for (size_t i = 0; i < p->file_headers.size(); ++i) {
-        std::string current_file_name = p->fix_file_path(p->file_headers[i].file_name.const_char());
+        std::string current_file_name = p->fix_file_path(p->file_headers[i].file_name);
         if (current_file_name == input_file_name) {
             return true;
         }
@@ -846,33 +854,33 @@ bool ZipContainer::file_exists(const std::string &input_file_name) const {
     return false;
 }
 
-ByteArray ZipContainer::file_data(const std::string &input_file_name) const {
+loia::Vec<loia::u8> ZipContainer::file_data(const std::string &input_file_name) const {
     if (p->status != ZipContainer::NO_ERROR) {
-        return ByteArray();
+        return {};
     }
 
     p->scan_files();
 
     if (p->status != ZipContainer::NO_ERROR) {
-        return ByteArray();
+        return {};
     }
 
     size_t i = 0;
     for (i = 0; i < p->file_headers.size(); ++i) {
-        std::string current_file_name = p->fix_file_path(p->file_headers[i].file_name.const_char());
+        std::string current_file_name = p->fix_file_path(p->file_headers[i].file_name);
         if (current_file_name == input_file_name) {
             break;
         }
     }
 
     if (i == p->file_headers.size()) {
-        return ByteArray();
+        return {};
     }
 
-    const auto fail = [this](const char *message) -> ByteArray {
+    const auto fail = [this](const char *message) -> loia::Vec<loia::u8> {
         LOGW() << "Zip: " << message;
         p->status = ZipContainer::FILE_READ_ERROR;
-        return ByteArray();
+        return {};
     };
 
     const FileHeader &header = p->file_headers[i];
@@ -881,7 +889,7 @@ ByteArray ZipContainer::file_data(const std::string &input_file_name) const {
     if (central_version > ZIP_VERSION) {
         LOGW() << "Zip: .ZIP specification version " << central_version << " implementation is needed to extract the data.";
         p->status = ZipContainer::FILE_READ_ERROR;
-        return ByteArray();
+        return {};
     }
 
     const uint32_t central_flags = read_u_short(header.h.general_purpose_bits);
@@ -893,7 +901,7 @@ ByteArray ZipContainer::file_data(const std::string &input_file_name) const {
     if (central_method != COMPRESSION_METHOD_STORED && central_method != COMPRESSION_METHOD_DEFLATED) {
         LOGW() << "Zip: Unsupported compression method " << central_method << " is needed to extract the data.";
         p->status = ZipContainer::FILE_READ_ERROR;
-        return ByteArray();
+        return {};
     }
 
     const uint32_t central_crc = read_u_int(header.h.crc_32);
@@ -941,7 +949,7 @@ ByteArray ZipContainer::file_data(const std::string &input_file_name) const {
     if (local_version > ZIP_VERSION) {
         LOGW() << "Zip: .ZIP specification version " << local_version << " implementation is needed to extract the data.";
         p->status = ZipContainer::FILE_READ_ERROR;
-        return ByteArray();
+        return {};
     }
 
     const uint32_t local_flags = read_u_short(lh.general_purpose_bits);
@@ -962,7 +970,7 @@ ByteArray ZipContainer::file_data(const std::string &input_file_name) const {
     if (local_method != COMPRESSION_METHOD_STORED && local_method != COMPRESSION_METHOD_DEFLATED) {
         LOGW() << "Zip: Unsupported compression method " << local_method << " is needed to extract the data.";
         p->status = ZipContainer::FILE_READ_ERROR;
-        return ByteArray();
+        return {};
     }
 
     // With a data descriptor, the central directory is authoritative and the local
@@ -985,12 +993,12 @@ ByteArray ZipContainer::file_data(const std::string &input_file_name) const {
         return fail("Failed to seek to the compressed data.");
     }
 
-    ByteArray compressed = device->read(static_cast<size_t>(compressed_size));
+    loia::Vec<loia::u8> compressed = device->read(static_cast<size_t>(compressed_size));
     if (compressed.size() != compressed_size) {
         return fail("Failed to read the complete compressed data.");
     }
 
-    ByteArray result;
+    loia::Vec<loia::u8> result;
     if (central_method == COMPRESSION_METHOD_STORED) {
         result = loia::move(compressed);
     } else {
@@ -999,11 +1007,13 @@ ByteArray ZipContainer::file_data(const std::string &input_file_name) const {
         const size_t output_capacity = uncompressed_size > 0 ? uncompressed_size : 1;
         result.resize(output_capacity);
         ulong output_len = static_cast<ulong>(output_capacity);
-        const int res = inflate(result.data(), &output_len, compressed.const_data(), static_cast<ulong>(compressed_size));
+        static constexpr loia::u8 empty_byte = 0;
+        const loia::u8 *src = compressed.empty() ? &empty_byte : compressed.data();
+        const int res = inflate(result.data(), &output_len, src, static_cast<ulong>(compressed_size));
         if (res != Z_OK) {
             LOGW() << "Zip: inflate failed with error " << res << ".";
             p->status = ZipContainer::FILE_READ_ERROR;
-            return ByteArray();
+            return {};
         }
 
         if (output_len != uncompressed_size) {
@@ -1015,7 +1025,7 @@ ByteArray ZipContainer::file_data(const std::string &input_file_name) const {
 
     uint32_t actual_crc = static_cast<uint32_t>(::crc32(0, Z_NULL, 0));
     if (!result.empty()) {
-        actual_crc = static_cast<uint32_t>(::crc32(actual_crc, result.const_data(), static_cast<uInt>(result.size())));
+        actual_crc = static_cast<uint32_t>(::crc32(actual_crc, result.data(), static_cast<uInt>(result.size())));
     }
 
     if (actual_crc != central_crc) {
@@ -1033,7 +1043,7 @@ void ZipContainer::set_compression_policy(CompressionPolicy policy) { p->compres
 
 ZipContainer::CompressionPolicy ZipContainer::compression_policy() const { return p->compression_policy; }
 
-void ZipContainer::add_file(const std::string &input_file_name, const ByteArray &data) {
+void ZipContainer::add_file(const std::string &input_file_name, loia::Span<const loia::u8> data) {
     const loia::String normalized = from_native_separators(input_file_name);
     p->add_entry(Impl::FILE, std::string(normalized.data(), normalized.size()), data);
 }
@@ -1045,7 +1055,7 @@ void ZipContainer::add_directory(const std::string &dir_name) {
     if (name.empty() || name.back() != '/') {
         name.push_back('/');
     }
-    p->add_entry(Impl::DIRECTORY, name, ByteArray());
+    p->add_entry(Impl::DIRECTORY, name, {});
 }
 
 void ZipContainer::close() {

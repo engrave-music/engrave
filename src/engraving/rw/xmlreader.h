@@ -22,6 +22,10 @@
 
 #pragma once
 
+#include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/types.h>
+
 #include "../types/types.h"
 #include "draw/types/color.h"
 #include "draw/types/geometry.h"
@@ -32,7 +36,9 @@ struct XmlReader : muse::XmlStreamReader {
 
     XmlReader() = default;
 
-    XmlReader(const muse::ByteArray &d) : XmlStreamReader(d) {}
+    XmlReader(loia::Span<const loia::u8> d) : XmlStreamReader(d) {}
+
+    XmlReader(loia::StrView d) : XmlStreamReader(d) {}
 
     XmlReader(muse::io::IODevice *d) : XmlStreamReader(d) {}
 

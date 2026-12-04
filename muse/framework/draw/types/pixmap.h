@@ -22,10 +22,11 @@
 #ifndef MUSE_DRAW_PIXMAP_H
 #define MUSE_DRAW_PIXMAP_H
 
+#include <loia/types.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "geometry.h"
-#include "global/types/bytearray.h"
 
 namespace muse::draw {
 struct Pixmap {
@@ -34,7 +35,7 @@ struct Pixmap {
 
     Pixmap(Size size) : size_(size) {}
 
-    Pixmap(ByteArray data, Size size) : size_(size), data_(loia::move(data)) { key_ = do_key(data_.const_data(), data_.size()); }
+    Pixmap(loia::Vec<loia::u8> data, Size size) : size_(size), data_(loia::move(data)) { key_ = do_key(data_.data(), data_.size()); }
 
     Pixmap(int w, int h) : size_(Size(w, h)) {}
 
@@ -44,7 +45,7 @@ struct Pixmap {
 
     Size size() const { return size_; }
 
-    const ByteArray &data() const { return data_; }
+    const loia::Vec<loia::u8> &data() const { return data_; }
 
     bool is_null() const { return data_.empty(); }
 
@@ -57,16 +58,16 @@ struct Pixmap {
 
 private:
 
-    inline unsigned int do_key(const uint8_t *p, size_t len) const {
+    inline unsigned int do_key(const loia::u8 *p, loia::usize len) const {
         unsigned int h = 0;
-        for (size_t i = 0; i < len; ++i) {
+        for (loia::usize i = 0; i < len; ++i) {
             h = 31 * h + p[i];
         }
         return h;
     }
 
     Size size_;
-    ByteArray data_; //! usually png
+    loia::Vec<loia::u8> data_; //! usually png
     unsigned int key_ = 0;
 };
 } // namespace muse::draw

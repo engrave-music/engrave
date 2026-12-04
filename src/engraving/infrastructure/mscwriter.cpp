@@ -95,7 +95,7 @@ MscWriter::Writer *MscWriter::writer() const {
     return writer_;
 }
 
-bool MscWriter::add_file_data(const String &file_name, const ByteArray &data) {
+bool MscWriter::add_file_data(const String &file_name, loia::Span<const loia::u8> data) {
     if (active_write_budget && !active_write_budget->entry_size(data.size())) throw WriteBudgetStop{};
     if (!writer()->add_file_data(file_name, data)) {
         LOGE() << "failed write file: " << file_name;
@@ -107,7 +107,7 @@ bool MscWriter::add_file_data(const String &file_name, const ByteArray &data) {
     return true;
 }
 
-void MscWriter::write_style_file(const ByteArray &data) { add_file_data("score_style.mss", data); }
+void MscWriter::write_style_file(loia::Span<const loia::u8> data) { add_file_data("score_style.mss", data); }
 
 String MscWriter::main_file_name() const {
     if (!params_.main_file_name.is_empty()) {
@@ -127,23 +127,23 @@ String MscWriter::main_file_name() const {
     return complete_base_name + ".mscx";
 }
 
-void MscWriter::write_score_file(const ByteArray &data) { add_file_data(main_file_name(), data); }
+void MscWriter::write_score_file(loia::Span<const loia::u8> data) { add_file_data(main_file_name(), data); }
 
-void MscWriter::add_excerpt_style_file(const String &excerpt_file_name, const ByteArray &data) {
+void MscWriter::add_excerpt_style_file(const String &excerpt_file_name, loia::Span<const loia::u8> data) {
     String file_name = excerpt_file_name + ".mss";
     add_file_data("Excerpts/" + excerpt_file_name + "/" + file_name, data);
 }
 
-void MscWriter::add_excerpt_file(const String &excerpt_file_name, const ByteArray &data) {
+void MscWriter::add_excerpt_file(const String &excerpt_file_name, loia::Span<const loia::u8> data) {
     String file_name = excerpt_file_name + ".mscx";
     add_file_data("Excerpts/" + excerpt_file_name + "/" + file_name, data);
 }
 
-void MscWriter::write_chord_list_file(const ByteArray &data) { add_file_data("chordlist.xml", data); }
+void MscWriter::write_chord_list_file(loia::Span<const loia::u8> data) { add_file_data("chordlist.xml", data); }
 
-void MscWriter::add_image_file(const String &file_name, const ByteArray &data) { add_file_data("Pictures/" + file_name, data); }
+void MscWriter::add_image_file(const String &file_name, loia::Span<const loia::u8> data) { add_file_data("Pictures/" + file_name, data); }
 
-void MscWriter::write_automation_json_file(const muse::ByteArray &data) { add_file_data("automation.json", data); }
+void MscWriter::write_automation_json_file(loia::Span<const loia::u8> data) { add_file_data("automation.json", data); }
 
 void MscWriter::write_meta() {
     if (meta_.is_written) {
@@ -156,7 +156,7 @@ void MscWriter::write_meta() {
 }
 
 void MscWriter::write_container(const std::vector<String> &paths) {
-    ByteArray data;
+    loia::Vec<loia::u8> data;
     auto buf = Buffer::opened(IODevice::WRITE_ONLY, &data);
     XmlStreamWriter xml(&buf);
     xml.start_document();
@@ -223,7 +223,7 @@ bool MscWriter::ZipFileWriter::is_opened() const { return device_ ? device_->is_
 
 bool MscWriter::ZipFileWriter::has_error() const { return (device_ ? device_->has_error() : false) || (zip_ ? zip_->has_error() : false); }
 
-bool MscWriter::ZipFileWriter::add_file_data(const String &file_name, const ByteArray &data) {
+bool MscWriter::ZipFileWriter::add_file_data(const String &file_name, loia::Span<const loia::u8> data) {
     IF_ASSERT_FAILED(zip_) { return false; }
 
     zip_->add_file(file_name.to_std_string(), data);
@@ -268,7 +268,7 @@ bool MscWriter::DirWriter::is_opened() const { return !root_path_.empty() && mus
 
 bool MscWriter::DirWriter::has_error() const { return has_error_; }
 
-bool MscWriter::DirWriter::add_file_data(const String &file_name, const ByteArray &data) {
+bool MscWriter::DirWriter::add_file_data(const String &file_name, loia::Span<const loia::u8> data) {
     const auto file_path = root_path_ + "/" + file_name.to_loia_string();
     auto *fs = muse::io::file_system();
     if (!fs->make_path(loia::path::parent(file_path))) {
@@ -276,7 +276,7 @@ bool MscWriter::DirWriter::add_file_data(const String &file_name, const ByteArra
         has_error_ = true;
         return false;
     }
-    if (!fs->write_file(file_path, {data.const_data(), data.size()})) {
+    if (!fs->write_file(file_path, data)) {
         LOGE() << "failed to write file: " << file_path;
         has_error_ = true;
         return false;
@@ -319,7 +319,7 @@ bool MscWriter::XmlFileWriter::is_opened() const { return device_ ? device_->is_
 
 bool MscWriter::XmlFileWriter::has_error() const { return device_ ? device_->has_error() : false; }
 
-bool MscWriter::XmlFileWriter::add_file_data(const String &file_name, const ByteArray &data) {
+bool MscWriter::XmlFileWriter::add_file_data(const String &file_name, loia::Span<const loia::u8> data) {
     if (!stream_) {
         return false;
     }
@@ -333,7 +333,7 @@ bool MscWriter::XmlFileWriter::add_file_data(const String &file_name, const Byte
     TextStream &ts = *stream_;
     ts << "<file name=\"" << file_name << "\">\n";
     ts << "<![CDATA[";
-    ts << data;
+    ts << loia::StrView(reinterpret_cast<const char *>(data.data()), data.size());
     ts << "]]>\n";
     ts << "</file>\n";
 
@@ -353,7 +353,7 @@ bool MscWriter::MemoryWriter::is_opened() const { return opened_; }
 
 bool MscWriter::MemoryWriter::has_error() const { return false; }
 
-bool MscWriter::MemoryWriter::add_file_data(const String &file_name, const ByteArray &data) {
+bool MscWriter::MemoryWriter::add_file_data(const String &file_name, loia::Span<const loia::u8> data) {
     if (!opened_ || !archive_) {
         return false;
     }
@@ -364,10 +364,10 @@ bool MscWriter::MemoryWriter::add_file_data(const String &file_name, const ByteA
     }
     for (auto &entry : archive_->entries) {
         if (entry.name == file_name) {
-            entry.data = data;
+            entry.data.assign(data);
             return true;
         }
     }
-    archive_->entries.push_back({file_name, data});
+    archive_->entries.push_back({file_name, loia::Vec<loia::u8>::from_span(data)});
     return true;
 }

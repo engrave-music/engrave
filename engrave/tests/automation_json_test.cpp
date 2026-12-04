@@ -25,7 +25,7 @@ TEST(AutomationJson, ReadsLegacyFieldsAndWritesSixDecimalPlaces) {
         {"tick":480,"outValue":1}
     ]}])";
     AutomationData data;
-    AutomationRW::read(data, muse::ByteArray(source.data(), source.size()));
+    AutomationRW::read(data, handles_test::as_bytes(source));
     const auto &curve = data.curve(tempo_key);
     ASSERT_EQ(curve.size(), 2u);
     ASSERT_TRUE(curve.contains(3));
@@ -39,13 +39,13 @@ TEST(AutomationJson, ReadsLegacyFieldsAndWritesSixDecimalPlaces) {
     EXPECT_DOUBLE_EQ(arrival->value.raw(), 0.75);
     EXPECT_TRUE(arrival->ease.is_none());
 
-    AutomationRW::read(data, muse::ByteArray("[{", 2));
+    AutomationRW::read(data, handles_test::as_bytes("[{"));
     EXPECT_EQ(data.curve(tempo_key).size(), 2u);
     const auto original_curves = data.curves();
-    AutomationRW::read(data, muse::ByteArray("[] garbage", 10));
+    AutomationRW::read(data, handles_test::as_bytes("[] garbage"));
     EXPECT_EQ(data.curves(), original_curves);
     const auto bytes = AutomationRW::write(data, false);
-    EXPECT_EQ(std::string_view(bytes.const_char(), bytes.size()), R"([
+    EXPECT_EQ(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), R"([
   {
     "points": [
       {
@@ -79,7 +79,7 @@ TEST(AutomationJson, SkipsMalformedCurvesAndTicks) {
             {"tick":2147483648,"outValue":99},{"tick":12,"outValue":2,"inValue":1,"ease":null}]}
     ])";
     AutomationData data;
-    EXPECT_NO_THROW(AutomationRW::read(data, muse::ByteArray(source.data(), source.size())));
+    EXPECT_NO_THROW(AutomationRW::read(data, handles_test::as_bytes(source)));
     const auto &curve = data.curve(tempo_key);
     ASSERT_EQ(curve.size(), 1u);
     ASSERT_TRUE(curve.contains(12));
@@ -108,7 +108,7 @@ TEST(AutomationJson, WritesScopedCurvesAndPreservesWideIntegers) {
         ]}
     ])";
     AutomationData data;
-    AutomationRW::read(data, muse::ByteArray(source.data(), source.size()));
+    AutomationRW::read(data, handles_test::as_bytes(source));
     const auto instrument =
         AutomationCurveKey::instrument(AutomationType::VOLUME, {muse::ID(4294967296ULL), muse::String("flute/\"\n\x7f")});
     const auto staff = AutomationCurveKey::staff(AutomationType::DYNAMICS, muse::ID(17), 2);
@@ -125,7 +125,7 @@ TEST(AutomationJson, WritesScopedCurvesAndPreservesWideIntegers) {
     EXPECT_TRUE(data.curve(staff).contains(2147483647));
 
     const auto bytes = AutomationRW::write(data, false);
-    EXPECT_EQ(std::string_view(bytes.const_char(), bytes.size()), R"([
+    EXPECT_EQ(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), R"([
   {
     "points": [
       {

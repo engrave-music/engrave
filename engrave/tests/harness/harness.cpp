@@ -8,6 +8,8 @@
 
 #include <loia/hash_map.h>
 #include <loia/math.h>
+#include <loia/types.h>
+#include <loia/vec.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/pid_support.h"
@@ -34,7 +36,7 @@ using mu::engraving::MasterScore;
 using mu::engraving::Score;
 
 muse::FlatMap<std::string, std::string> mscz_files(loia::Span<const loia::u8> bytes) {
-    muse::ByteArray data(reinterpret_cast<const std::uint8_t *>(bytes.data()), bytes.size());
+    auto data = loia::Vec<loia::u8>::from_span(bytes);
     muse::io::Buffer buffer(&data);
     buffer.open(muse::io::IODevice::READ_ONLY);
     muse::ZipReader zip(&buffer);
@@ -42,8 +44,8 @@ muse::FlatMap<std::string, std::string> mscz_files(loia::Span<const loia::u8> by
     for (const auto &info : zip.file_info_list()) {
         if (!info.is_file) continue;
         const std::string name(info.file_path.data(), info.file_path.size());
-        const muse::ByteArray file = zip.file_data(name);
-        files.emplace(name, std::string(reinterpret_cast<const char *>(file.const_data()), file.size()));
+        const loia::Vec<loia::u8> file = zip.file_data(name);
+        files.emplace(name, std::string(reinterpret_cast<const char *>(file.data()), file.size()));
     }
     return files;
 }

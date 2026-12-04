@@ -24,7 +24,9 @@
 #include <cstdint>
 #include <string>
 
-#include "global/types/bytearray.h"
+#include <loia/span.h>
+#include <loia/types.h>
+#include <loia/vec.h>
 
 namespace muse::io {
 struct IODevice {
@@ -48,13 +50,13 @@ struct IODevice {
     bool seek(size_t pos);
 
     size_t read(uint8_t *data, size_t len);
-    ByteArray read(size_t count);
-    ByteArray read_all();
+    loia::Vec<loia::u8> read(size_t count);
+    loia::Vec<loia::u8> read_all();
 
     const uint8_t *read_data();
 
     size_t write(const uint8_t *data, size_t len);
-    size_t write(const ByteArray &ba);
+    size_t write(loia::Span<const loia::u8> ba);
 
     bool has_error() const;
     int error() const;
@@ -66,7 +68,7 @@ protected:
 
     virtual void do_close() {}
 
-    virtual ByteArray do_read_all();
+    virtual loia::Vec<loia::u8> do_read_all();
     virtual size_t data_size() const = 0;
     virtual const uint8_t *raw_data() const = 0;
     virtual bool resize_data(size_t size) = 0;

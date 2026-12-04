@@ -2340,8 +2340,8 @@ bool ChordList::write(const String &name) const {
     write(&out_buf);
     out_buf.close();
 
-    const ByteArray &bytes = out_buf.data();
-    auto res = muse::io::file_system()->write_file(path, loia::Span<const loia::u8>(bytes.const_data(), bytes.size()));
+    const loia::Vec<loia::u8> &bytes = out_buf.data();
+    auto res = muse::io::file_system()->write_file(path, bytes);
     if (!res) {
         LOGE() << "failed to write chord list: " << res.error().message;
         return false;

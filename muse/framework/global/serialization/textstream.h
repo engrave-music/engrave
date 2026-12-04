@@ -23,11 +23,12 @@
 
 #include <cstdint>
 
+#include <loia/span.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 namespace muse {
-struct ByteArray;
 struct String;
 
 namespace io {
@@ -56,7 +57,7 @@ struct TextStream {
     TextStream &operator<<(uint64_t);
     TextStream &operator<<(const char *s);
     TextStream &operator<<(loia::StrView);
-    TextStream &operator<<(const ByteArray &b);
+    TextStream &operator<<(loia::Span<const loia::u8> b);
     TextStream &operator<<(const String &s);
 
 

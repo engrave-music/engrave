@@ -4,6 +4,8 @@
 #include <stdexcept>
 
 #include <loia/fmt.h>
+#include <loia/types.h>
+#include <loia/vec.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/render/score_render.h"
@@ -51,7 +53,7 @@ loia::String finalized_native_export(const music::EngineContext &context, const 
 }
 
 std::string export_selection(const music::EngineContext &context, mu::engraving::Score *score, bool midi) {
-    muse::ByteArray bytes;
+    loia::Vec<loia::u8> bytes;
     muse::io::Buffer buffer(&bytes);
     buffer.open(muse::io::IODevice::WRITE_ONLY);
     if (midi) {
@@ -59,7 +61,7 @@ std::string export_selection(const music::EngineContext &context, mu::engraving:
         expect(writer.write(&buffer, true, true), "Excerpt MIDI export failed");
     } else
         expect(mu::iex::musicxml::save_xml(score, &buffer, context.music_xml()), "Excerpt XML export failed");
-    return {reinterpret_cast<const char *>(bytes.const_data()), bytes.size()};
+    return {reinterpret_cast<const char *>(bytes.data()), bytes.size()};
 }
 
 const char *fixture = R"(<score-partwise version="4.0"><part-list>

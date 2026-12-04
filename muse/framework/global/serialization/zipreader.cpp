@@ -44,7 +44,7 @@ struct ZipReader::Impl {
     explicit Impl(IODevice *dev) : device(dev), zip(loia::make_box<ZipContainer>(device)) {}
 
     static loia::Box<Buffer> load_buffer(loia::StrView file_path) {
-        ByteArray bytes;
+        loia::Vec<loia::u8> bytes;
         bool loaded = false;
         if (auto *fs = muse::io::file_system()) {
             if (auto data = fs->read_file(file_path)) {
@@ -60,8 +60,8 @@ struct ZipReader::Impl {
     }
 };
 
-bool ZipReader::starts_with_entry(const ByteArray &data, loia::Span<const uint8_t> name) {
-    return ZipContainer::starts_with_entry(data.const_data(), data.size(), name);
+bool ZipReader::starts_with_entry(loia::Span<const loia::u8> data, loia::Span<const loia::u8> name) {
+    return ZipContainer::starts_with_entry(data.data(), data.size(), name);
 }
 
 ZipReader::ZipReader(loia::StrView file_path) : impl_(loia::make_box<Impl>(file_path)), file_path_(file_path) {}
@@ -103,4 +103,4 @@ std::vector<ZipReader::FileInfo> ZipReader::file_info_list() const {
 
 bool ZipReader::file_exists(const std::string &file_name) const { return impl_->zip->file_exists(file_name); }
 
-ByteArray ZipReader::file_data(const std::string &file_name) const { return impl_->zip->file_data(file_name); }
+loia::Vec<loia::u8> ZipReader::file_data(const std::string &file_name) const { return impl_->zip->file_data(file_name); }

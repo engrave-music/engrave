@@ -103,7 +103,7 @@ TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
             EXPECT_EQ(*default_bytes, *explicit_bytes);
         } else {
             const auto entries = [](loia::Span<const loia::u8> archive) {
-                muse::ByteArray bytes(reinterpret_cast<const uint8_t *>(archive.data()), archive.size());
+                auto bytes = loia::Vec<loia::u8>::from_span(archive);
                 muse::io::Buffer buffer(&bytes);
                 if (!buffer.open(muse::io::IODevice::READ_ONLY)) throw std::runtime_error("Cannot open ZIP buffer");
                 muse::ZipReader zip(&buffer);
@@ -111,7 +111,7 @@ TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
                 for (const auto &entry : zip.file_info_list()) {
                     const std::string name(entry.file_path.data(), entry.file_path.size());
                     const auto data = zip.file_data(name);
-                    if (!result.emplace(name, std::string(data.const_char(), data.size())).second)
+                    if (!result.emplace(name, std::string(reinterpret_cast<const char *>(data.data()), data.size())).second)
                         throw std::runtime_error("Duplicate ZIP entry: " + name);
                 }
                 if (zip.has_error() || result.empty()) throw std::runtime_error("Cannot read exported ZIP entries");
@@ -1606,12 +1606,12 @@ TEST(Export470, RetainsCustomChordDefinitionsAndArchiveSidecar) {
     ASSERT_TRUE(document);
     const auto current = (*document)->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "5.00"});
     ASSERT_TRUE(current) << current.error().message.c_str();
-    muse::ByteArray bytes(reinterpret_cast<const uint8_t *>(current->bytes.data()), current->bytes.size());
+    loia::Vec<loia::u8> bytes = current->bytes;
     auto buffer = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, &bytes);
     muse::ZipReader zip(&buffer);
     const auto sidecar = zip.file_data("chordlist.xml");
     pugi::xml_document current_xml;
-    ASSERT_TRUE(current_xml.load_buffer(sidecar.const_data(), sidecar.size()));
+    ASSERT_TRUE(current_xml.load_buffer(sidecar.data(), sidecar.size()));
     EXPECT_STREQ(current_xml.child("museScore").attribute("version").value(), "5.00");
     const auto current_token = current_xml.select_node("/museScore/token[name='engraveAccidental']").node();
     ASSERT_TRUE(current_token);
@@ -1628,11 +1628,11 @@ TEST(Export470, RetainsCustomChordDefinitionsAndArchiveSidecar) {
             ASSERT_TRUE(parse_export(xml, *result));
             root = xml.child("museScore").child("Score").child("Style").child("ChordList");
         } else {
-            muse::ByteArray bytes(reinterpret_cast<const uint8_t *>(result->bytes.data()), result->bytes.size());
+            loia::Vec<loia::u8> bytes = result->bytes;
             auto buffer = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, &bytes);
             muse::ZipReader zip(&buffer);
             const auto sidecar = zip.file_data("chordlist.xml");
-            ASSERT_TRUE(xml.load_buffer(sidecar.const_data(), sidecar.size()));
+            ASSERT_TRUE(xml.load_buffer(sidecar.data(), sidecar.size()));
             root = xml.child("museScore");
             EXPECT_STREQ(root.attribute("version").value(), "4.70");
         }
@@ -1703,7 +1703,7 @@ TEST(Export470, RefusesInlinePresetOmissionsButAllowsArchiveSidecar) {
         return (*document)->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "4.70"});
     };
     const auto read_sidecar = [](const auto &archive) {
-        muse::ByteArray bytes(reinterpret_cast<const uint8_t *>(archive.bytes.data()), archive.bytes.size());
+        loia::Vec<loia::u8> bytes = archive.bytes;
         auto buffer = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, &bytes);
         return muse::ZipReader(&buffer).file_data("chordlist.xml");
     };
@@ -1714,11 +1714,11 @@ TEST(Export470, RefusesInlinePresetOmissionsButAllowsArchiveSidecar) {
          {"/museScore/font/sym[@name='triangle']", "/museScore/token[@class='accidental'][name='#']", "/museScore/font[@class='type']"}) {
         SCOPED_TRACE(xpath);
         pugi::xml_document xml;
-        ASSERT_TRUE(xml.load_buffer(original.const_data(), original.size()));
+        ASSERT_TRUE(xml.load_buffer(original.data(), original.size()));
         const auto omission = xml.select_node(xpath).node();
         ASSERT_TRUE(omission.parent().remove_child(omission));
         const loia::String source = save_xml(xml);
-        muse::ByteArray bytes(reinterpret_cast<const uint8_t *>(source.data()), source.size());
+        loia::Vec<loia::u8> bytes = as_bytes(source);
         auto buffer = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, &bytes);
         auto &list = *master_of(**document).chord_list();
         list.unload();
@@ -1733,7 +1733,7 @@ TEST(Export470, RefusesInlinePresetOmissionsButAllowsArchiveSidecar) {
         ASSERT_TRUE(archive) << archive.error().message.c_str();
         EXPECT_TRUE(archive->warnings.empty());
         const auto sidecar = read_sidecar(*archive);
-        ASSERT_TRUE(xml.load_buffer(sidecar.const_data(), sidecar.size()));
+        ASSERT_TRUE(xml.load_buffer(sidecar.data(), sidecar.size()));
         EXPECT_FALSE(xml.select_node(xpath));
         auto reopened = g_engine->open(archive->bytes, {.format = engrave::Format::MSCZ});
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();

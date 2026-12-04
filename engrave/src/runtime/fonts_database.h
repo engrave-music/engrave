@@ -9,6 +9,7 @@
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -19,7 +20,7 @@ namespace music {
 struct FontRecord {
     RuntimeFontInfo info;
     muse::draw::FontDataKey key;
-    std::shared_ptr<const muse::ByteArray> bytes;
+    std::shared_ptr<const loia::Vec<loia::u8>> bytes;
 };
 
 using ActiveTable = loia::Vec<FontRecord>;
@@ -136,7 +137,7 @@ struct RuntimeFontsDatabase {
         if (const FontRecord *record = find_record(*active_, actual_key)) {
             muse::draw::FontData data;
             data.key = record->key;
-            data.data = {record->bytes->const_data(), record->bytes->size()};
+            data.data = {record->bytes->data(), record->bytes->size()};
             return data;
         }
         return database_->font_data(require_key, type);

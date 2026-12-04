@@ -25,10 +25,10 @@
 #include <string>
 
 #include <loia/box.h>
+#include <loia/span.h>
+#include <loia/types.h>
 
 namespace muse {
-struct ByteArray;
-
 namespace io {
 struct IODevice;
 } // namespace io
@@ -45,7 +45,7 @@ struct ZipWriter {
     void close();
     bool has_error() const;
 
-    void add_file(const std::string &file_name, const ByteArray &data);
+    void add_file(const std::string &file_name, loia::Span<const loia::u8> data);
 
 private:
 

@@ -4668,35 +4668,35 @@ static void get_image_info(const ImageStoreItem *isi, String &source, String &ty
     }
 
     if (type.is_empty()) {
-        const ByteArray &ba = isi->buffer();
+        const loia::Span<const loia::u8> ba = isi->buffer();
         if (ba.size() >= 4) {
-            if (ba.at(0) == 0x89 && ba.at(1) == 0x50 && ba.at(2) == 0x4E && ba.at(3) == 0x47) {
+            if (ba[0] == 0x89 && ba[1] == 0x50 && ba[2] == 0x4E && ba[3] == 0x47) {
                 type = "image/png";
                 if (suffix.is_empty()) {
                     source += ".png";
                 }
-            } else if (ba.at(0) == 0xFF && ba.at(1) == 0xD8 && ba.at(2) == 0xFF) {
+            } else if (ba[0] == 0xFF && ba[1] == 0xD8 && ba[2] == 0xFF) {
                 type = "image/jpeg";
                 if (suffix.is_empty()) {
                     source += ".jpg";
                 }
-            } else if (ba.at(0) == 0x47 && ba.at(1) == 0x49 && ba.at(2) == 0x46 && ba.at(3) == 0x38) {
+            } else if (ba[0] == 0x47 && ba[1] == 0x49 && ba[2] == 0x46 && ba[3] == 0x38) {
                 type = "image/gif";
                 if (suffix.is_empty()) {
                     source += ".gif";
                 }
-            } else if (ba.at(0) == 0x42 && ba.at(1) == 0x4D) {
+            } else if (ba[0] == 0x42 && ba[1] == 0x4D) {
                 type = "image/bmp";
                 if (suffix.is_empty()) {
                     source += ".bmp";
                 }
-            } else if ((ba.at(0) == 0x49 && ba.at(1) == 0x49 && ba.at(2) == 0x2A && ba.at(3) == 0x00) ||
-                       (ba.at(0) == 0x4D && ba.at(1) == 0x4D && ba.at(2) == 0x00 && ba.at(3) == 0x2A)) {
+            } else if ((ba[0] == 0x49 && ba[1] == 0x49 && ba[2] == 0x2A && ba[3] == 0x00) ||
+                       (ba[0] == 0x4D && ba[1] == 0x4D && ba[2] == 0x00 && ba[3] == 0x2A)) {
                 type = "image/tiff";
                 if (suffix.is_empty()) {
                     source += ".tif";
                 }
-            } else if (ba.at(0) == 0x3C && (ba.at(1) == 0x3F || ba.at(1) == 0x73)) {
+            } else if (ba[0] == 0x3C && (ba[1] == 0x3F || ba[1] == 0x73)) {
                 type = "image/svg+xml";
                 if (suffix.is_empty()) {
                     source += ".svg";
@@ -5532,7 +5532,8 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
             // the generic XML reader while entities are decoded.
             String encoded_literal = literal;
             encoded_literal.replace("\r", "&#13;");
-            XmlStreamReader reader((String("<text>X") + encoded_literal + "X</text>").to_utf8());
+            const String wrapped = String("<text>X") + encoded_literal + "X</text>";
+            XmlStreamReader reader(wrapped.view());
             String decoded;
             while (!reader.at_end()) {
                 reader.read_next();
@@ -8491,8 +8492,8 @@ bool save_xml(Score *score, const String &name, const MusicXmlConfiguration &con
     }
     buf.close();
 
-    const ByteArray &bytes = buf.data();
-    return file_system()->write_file(name.to_loia_string(), loia::Span<const loia::u8>(bytes.const_data(), bytes.size())).has_value();
+    const loia::Vec<loia::u8> &bytes = buf.data();
+    return file_system()->write_file(name.to_loia_string(), bytes.as_span()).has_value();
 }
 
 //---------------------------------------------------------
@@ -8567,8 +8568,8 @@ bool save_mxl(Score *score, const String &name, const MusicXmlConfiguration &con
     write_mxl_archive(score, zip, fn, configuration);
     zip.close();
 
-    const ByteArray &bytes = out_buf.data();
-    return file_system()->write_file(path, loia::Span<const loia::u8>(bytes.const_data(), bytes.size())).has_value();
+    const loia::Vec<loia::u8> &bytes = out_buf.data();
+    return file_system()->write_file(path, bytes.as_span()).has_value();
 }
 
 double ExportMusicXml::get_tenths_from_inches(double inches) const { return inches * ::mu::engraving::inch / millimeters_ * tenths_; }

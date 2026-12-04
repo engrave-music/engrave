@@ -217,7 +217,7 @@ TEST(MmrOutput, BoundaryRenderDiscardAndTogglePreserveSource) {
         rw::WriteInOutData inout(&master);
         inout.ctx.set_inline_style(true);
         EXPECT_TRUE(mu::engraving::write::Writer().write_score(&master, &buffer, &inout));
-        return std::string(reinterpret_cast<const char *>(buffer.data().const_data()), buffer.data().size());
+        return std::string(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
     };
     const auto cold = write();
     for (const auto *tag : {"<multiMeasureRest>", "<mmRestLast>", "<MMRest>", "<MMRestRange>"})
@@ -311,7 +311,7 @@ TEST(SegmentOutput, MixedBarlineKeepsAuthoredContentAndSourceIdentity) {
         rw::WriteInOutData inout(&master);
         inout.ctx.set_inline_style(true);
         EXPECT_TRUE(mu::engraving::write::Writer().write_score(&master, &buffer, &inout));
-        return std::string(reinterpret_cast<const char *>(buffer.data().const_data()), buffer.data().size());
+        return std::string(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
     };
     const auto cold = write();
     EXPECT_NE(cold.find("<subtype>double</subtype>"), std::string::npos);
@@ -471,7 +471,7 @@ TEST(SegmentOutput, RepeatDisplayKeepsAuthoredBarline) {
         buffer.open(muse::io::IODevice::WRITE_ONLY);
         rw::WriteInOutData inout(&master);
         EXPECT_TRUE(mu::engraving::write::Writer().write_score(&master, &buffer, &inout));
-        return std::string(reinterpret_cast<const char *>(buffer.data().const_data()), buffer.data().size());
+        return std::string(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
     };
     const auto cold = write();
     master.ensure_layout();
@@ -536,7 +536,7 @@ TEST(SegmentOutput, AuthoredCourtesiesSurviveSuppressedDisplay) {
         buffer.open(muse::io::IODevice::WRITE_ONLY);
         rw::WriteInOutData inout(&master);
         EXPECT_TRUE(mu::engraving::write::Writer().write_score(&master, &buffer, &inout));
-        return std::string(reinterpret_cast<const char *>(buffer.data().const_data()), buffer.data().size());
+        return std::string(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
     };
     const auto cold = write();
     master.ensure_layout();

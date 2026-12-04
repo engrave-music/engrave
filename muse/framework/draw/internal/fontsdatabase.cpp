@@ -87,7 +87,7 @@ int FontsDatabase::add_font(const FontDataKey &key, loia::StrView path) {
         LOGE() << "no file system for font: " << key.family().id();
         return -1;
     }
-    loia::IoResult<ByteArray> data = fs->read_file(path);
+    loia::IoResult<loia::Vec<loia::u8>> data = fs->read_file(path);
     if (!data) {
         LOGE() << "failed open font: " << key.family().id();
         return -1;
@@ -106,12 +106,12 @@ int FontsDatabase::add_font(const FontDataKey &key, std::shared_ptr<io::IODevice
         return -1;
     }
     device->seek(0);
-    auto bytes = std::make_shared<const ByteArray>(device->read_all());
+    auto bytes = std::make_shared<const loia::Vec<loia::u8>>(device->read_all());
     if (bytes->empty()) {
         LOGE() << "failed read font: " << key.family().id();
         return -1;
     }
-    const loia::Span<const uint8_t> view(bytes->const_data(), bytes->size());
+    const loia::Span<const loia::u8> view(bytes->data(), bytes->size());
     font_bytes_.push_back(bytes);
 
     const int id = ++font_id_;
@@ -171,7 +171,7 @@ FontData FontsDatabase::font_data(const FontDataKey &require_key, Font::Type typ
     return FontData{key, info.bytes};
 }
 
-std::shared_ptr<const ByteArray> FontsDatabase::font_bytes(const FontDataKey &key) const {
+std::shared_ptr<const loia::Vec<loia::u8>> FontsDatabase::font_bytes(const FontDataKey &key) const {
     const FontInfo &info = font_info(key);
     return info.valid() ? info.owner : nullptr;
 }

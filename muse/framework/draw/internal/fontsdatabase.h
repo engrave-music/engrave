@@ -28,6 +28,7 @@
 #include <loia/hash_map.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "draw/types/fontstypes.h"
@@ -48,7 +49,7 @@ struct FontsDatabase {
     FontDataKey actual_font(const FontDataKey &require_key, Font::Type type) const;
     std::vector<FontDataKey> substitution_fonts(const FontDataKey &require_key) const;
     FontData font_data(const FontDataKey &require_key, Font::Type type) const;
-    std::shared_ptr<const ByteArray> font_bytes(const FontDataKey &key) const;
+    std::shared_ptr<const loia::Vec<loia::u8>> font_bytes(const FontDataKey &key) const;
 
     uint64_t revision() const;
 
@@ -57,8 +58,8 @@ private:
     struct FontInfo {
         int id = -1;
         FontDataKey key;
-        loia::Span<const uint8_t> bytes;
-        std::shared_ptr<const ByteArray> owner;
+        loia::Span<const loia::u8> bytes;
+        std::shared_ptr<const loia::Vec<loia::u8>> owner;
 
         bool valid() const { return id > -1; }
     };
@@ -72,7 +73,7 @@ private:
     loia::HashMap<FontDataKey, FontInfo, FontDataKeyHash> fonts_;
     // Stable resource storage, including retired versions borrowed by old faces.
     // Every FontsEngine/FontFaceFT using this database must be destroyed first.
-    loia::Vec<std::shared_ptr<const ByteArray>> font_bytes_;
+    loia::Vec<std::shared_ptr<const loia::Vec<loia::u8>>> font_bytes_;
     uint64_t revision_ = 0;
     int font_id_ = -1;
 };

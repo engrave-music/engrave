@@ -22,6 +22,8 @@
 #pragma once
 #include <utility>
 
+#include <loia/span.h>
+#include <loia/types.h>
 #include <loia/variant.h>
 
 #include "engraving/engravingerrors.h"
@@ -58,13 +60,13 @@ struct MscWriter {
     bool is_opened() const;
     bool has_error() const;
 
-    void write_style_file(const muse::ByteArray &data);
-    void write_score_file(const muse::ByteArray &data);
-    void add_excerpt_style_file(const muse::String &excerpt_file_name, const muse::ByteArray &data);
-    void add_excerpt_file(const muse::String &excerpt_file_name, const muse::ByteArray &data);
-    void write_chord_list_file(const muse::ByteArray &data);
-    void add_image_file(const muse::String &file_name, const muse::ByteArray &data);
-    void write_automation_json_file(const muse::ByteArray &data);
+    void write_style_file(loia::Span<const loia::u8> data);
+    void write_score_file(loia::Span<const loia::u8> data);
+    void add_excerpt_style_file(const muse::String &excerpt_file_name, loia::Span<const loia::u8> data);
+    void add_excerpt_file(const muse::String &excerpt_file_name, loia::Span<const loia::u8> data);
+    void write_chord_list_file(loia::Span<const loia::u8> data);
+    void add_image_file(const muse::String &file_name, loia::Span<const loia::u8> data);
+    void write_automation_json_file(loia::Span<const loia::u8> data);
 
 private:
 
@@ -76,7 +78,7 @@ private:
         void close();
         bool is_opened() const;
         bool has_error() const;
-        bool add_file_data(const muse::String &file_name, const muse::ByteArray &data);
+        bool add_file_data(const muse::String &file_name, loia::Span<const loia::u8> data);
 
     private:
         muse::io::IODevice *device_ = nullptr;
@@ -89,7 +91,7 @@ private:
         void close();
         bool is_opened() const;
         bool has_error() const;
-        bool add_file_data(const muse::String &file_name, const muse::ByteArray &data);
+        bool add_file_data(const muse::String &file_name, loia::Span<const loia::u8> data);
     private:
         loia::String root_path_;
         bool has_error_ = false;
@@ -101,7 +103,7 @@ private:
         void close();
         bool is_opened() const;
         bool has_error() const;
-        bool add_file_data(const muse::String &file_name, const muse::ByteArray &data);
+        bool add_file_data(const muse::String &file_name, loia::Span<const loia::u8> data);
     private:
         muse::io::IODevice *device_ = nullptr;
         muse::TextStream *stream_ = nullptr;
@@ -114,7 +116,7 @@ private:
         void close();
         bool is_opened() const;
         bool has_error() const;
-        bool add_file_data(const muse::String &file_name, const muse::ByteArray &data);
+        bool add_file_data(const muse::String &file_name, loia::Span<const loia::u8> data);
     private:
         MscMemoryArchive *archive_ = nullptr;
         bool opened_ = false;
@@ -148,7 +150,7 @@ private:
             return loia::visit([&](auto &backend) -> bool { return backend.has_error(); }, implementation);
         }
 
-        bool add_file_data(const muse::String &file_name, const muse::ByteArray &data) {
+        bool add_file_data(const muse::String &file_name, loia::Span<const loia::u8> data) {
             return loia::visit([&](auto &backend) -> bool { return backend.add_file_data(file_name, data); }, implementation);
         }
 
@@ -157,7 +159,7 @@ private:
 
     Writer *writer() const;
 
-    bool add_file_data(const muse::String &file_name, const muse::ByteArray &data);
+    bool add_file_data(const muse::String &file_name, loia::Span<const loia::u8> data);
 
     void write_meta();
     void write_container(const std::vector<muse::String> &paths);

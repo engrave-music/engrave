@@ -27,6 +27,8 @@
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/span.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../shared/musicxmlsupport.h"
@@ -457,7 +459,7 @@ struct MusicXmlParserPass2 {
 
     const MusicXmlConfiguration *configuration() const { return pass1_.configuration(); }
 
-    engraving::Err parse(const muse::ByteArray &data);
+    engraving::Err parse(loia::Span<const loia::u8> data);
 
     muse::String errors() const { return errors_; }
 

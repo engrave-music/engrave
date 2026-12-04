@@ -1286,7 +1286,7 @@ static void fixup_sigmap(MusicXmlLogger *logger, Score *score, const std::vector
  Parse MusicXML in \a device and extract pass 1 data.
  */
 
-Err MusicXmlParserPass1::parse(const ByteArray &data) {
+Err MusicXmlParserPass1::parse(loia::Span<const loia::u8> data) {
     logger_->log_debug_trace("MusicXmlParserPass1::parse device");
     parts_.clear();
     e_.set_data(data);
