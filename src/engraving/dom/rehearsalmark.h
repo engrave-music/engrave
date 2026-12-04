@@ -39,8 +39,6 @@ public:
 
     RehearsalMark(DummyParentOr<Segment> parent);
 
-    bool allow_time_anchor() const override { return false; }
-
     RehearsalMark *clone() const override { return new RehearsalMark(*this); }
 
     Segment *segment() const { return (Segment *) ownership_parent(); }
@@ -52,8 +50,6 @@ public:
     Type type() const { return type_; }
 
     void style_changed() override;
-
-    bool position_relative_to_notehead_rest() const override { return false; }
 
 private:
     void apply_type_style();

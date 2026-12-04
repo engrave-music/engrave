@@ -65,9 +65,6 @@ public:
 
     PropertyValue property_default(Pid property_id) const override;
     Sid get_property_style(Pid) const override;
-
-protected:
-    Sid default_pos_sid() const override;
 };
 } // namespace mu::engraving
 #endif

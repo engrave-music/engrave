@@ -119,7 +119,6 @@ public:
 
     void set_ornament(Ornament *o) { ornament_ = o; }
 
-    Sid default_pos_sid() const override;
     PlacementV placement() const override;
 
 protected:

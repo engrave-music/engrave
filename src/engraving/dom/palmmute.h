@@ -67,8 +67,6 @@ public:
     void set_channel();
 
 protected:
-    Sid default_pos_sid() const override;
-
     friend struct PalmMuteLine;
 };
 } // namespace mu::engraving

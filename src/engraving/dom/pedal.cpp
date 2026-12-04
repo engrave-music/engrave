@@ -262,6 +262,4 @@ PointF Pedal::line_pos(Grip grip, System **sys) const {
 
     return PointF(x, 0.0);
 }
-
-Sid Pedal::default_pos_sid() const { return place_above() ? Sid::PEDAL_POS_ABOVE : Sid::PEDAL_POS_BELOW; }
 } // namespace mu::engraving

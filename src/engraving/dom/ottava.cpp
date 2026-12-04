@@ -276,5 +276,3 @@ PointF Ottava::line_pos(Grip grip, System **system) const {
 void Ottava::do_compute_end_element() {
     set_end_element(score()->find_chord_rest_ending_before_tick_in_staff(tick2(), track2staff(track())));
 }
-
-Sid Ottava::default_pos_sid() const { return place_above() ? Sid::OTTAVA_POS_ABOVE : Sid::OTTAVA_POS_BELOW; }

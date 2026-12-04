@@ -207,6 +207,4 @@ FermataType Fermata::fermata_type() const {
 
     return FermataType::UNDEFINED;
 }
-
-Sid Fermata::default_pos_sid() const { return place_above() ? Sid::FERMATA_POS_ABOVE : Sid::FERMATA_POS_BELOW; }
 } // namespace mu::engraving

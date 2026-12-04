@@ -73,14 +73,9 @@ public:
     LineSegment *create_line_segment() override;
     static const ElementStyle &style_for_system(bool system);
 
-    bool allow_time_anchor() const override;
-
     PropertyValue property_default(Pid) const override;
     bool set_property(Pid id, const PropertyValue &) override;
     PropertyValue get_property(Pid id) const override;
-
-protected:
-    Sid default_pos_sid() const override;
 };
 } // namespace mu::engraving
 #endif

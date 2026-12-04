@@ -38,8 +38,6 @@ public:
 
     BarLine *barline() const;
 
-    bool allow_time_anchor() const override { return false; }
-
     loia::String play_count_custom_text() const { return play_count_custom_text_; }
 
     void set_play_count_custom_text(const loia::String &v) { play_count_custom_text_ = v; }
@@ -51,8 +49,6 @@ public:
     PropertyValue get_property(Pid property_id) const override;
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid property_id) const override;
-
-    bool position_relative_to_notehead_rest() const override { return false; }
 
 private:
     friend struct Factory;

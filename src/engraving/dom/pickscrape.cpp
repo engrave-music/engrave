@@ -154,6 +154,4 @@ Sid PickScrape::get_property_style(Pid id) const {
     }
     return TextLineBase::get_property_style(id);
 }
-
-Sid PickScrape::default_pos_sid() const { return place_above() ? Sid::PALM_MUTE_POS_ABOVE : Sid::PALM_MUTE_POS_BELOW; }
 } // namespace mu::engraving

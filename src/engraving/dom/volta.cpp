@@ -349,6 +349,4 @@ void Volta::set_volta_type(Type val) { set_end_hook_type(Type::CLOSED == val ? H
 //---------------------------------------------------------
 
 Volta::Type Volta::volta_type() const { return end_hook_type() != HookType::NONE ? Type::CLOSED : Type::OPEN; }
-
-Sid Volta::default_pos_sid() const { return Sid::VOLTA_POS_ABOVE; }
 } // namespace mu::engraving

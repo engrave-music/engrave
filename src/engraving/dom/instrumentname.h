@@ -63,8 +63,6 @@ public:
 
     bool set_property(Pid property_id, const PropertyValue &) override;
 
-    bool position_relative_to_notehead_rest() const override { return false; }
-
     staff_idx_t effective_staff_idx() const override;
 
     struct LayoutData : public TextBase::LayoutData {

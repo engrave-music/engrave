@@ -62,8 +62,6 @@ public:
 
     PropertyValue property_default(Pid) const override;
 
-    bool position_relative_to_notehead_rest() const override { return true; }
-
     bool place_multiple() const override { return false; }
 
 private:

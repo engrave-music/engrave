@@ -228,11 +228,6 @@ PropertyValue TextLine::property_default(Pid property_id) const {
 }
 
 //---------------------------------------------------------
-//   allowTimeAnchor
-//---------------------------------------------------------
-bool TextLine::allow_time_anchor() const { return !(anchor() == Spanner::Anchor::NOTE); }
-
-//---------------------------------------------------------
 //   setProperty
 //---------------------------------------------------------
 
@@ -269,12 +264,5 @@ void TextLine::undo_change_property(Pid id, const engraving::PropertyValue &v, P
         return;
     }
     TextLineBase::undo_change_property(id, v, ps);
-}
-
-Sid TextLine::default_pos_sid() const {
-    if (system_flag()) {
-        return place_above() ? Sid::SYSTEM_TEXT_LINE_POS_ABOVE : Sid::SYSTEM_TEXT_LINE_POS_BELOW;
-    }
-    return place_above() ? Sid::TEXT_LINE_POS_ABOVE : Sid::TEXT_LINE_POS_BELOW;
 }
 } // namespace mu::engraving

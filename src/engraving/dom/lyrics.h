@@ -75,8 +75,6 @@ public:
     void add(EngravingItem *) override;
     void remove(EngravingItem *) override;
 
-    bool position_relative_to_notehead_rest() const override { return true; }
-
     const Fraction &ticks() const { return ticks_; }
 
     void set_ticks(const Fraction &tick) { ticks_ = tick; }
@@ -99,8 +97,6 @@ private:
     bool source_melisma() const;
 public:
     bool is_melisma() const;
-
-    bool allow_time_anchor() const override { return false; }
 
     using EngravingObject::undo_change_property;
 
@@ -212,8 +208,6 @@ public:
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid property_id) const override;
     EngravingObject *property_delegate(Pid property_id) const override;
-
-    bool allow_time_anchor() const override { return false; }
 
     struct LayoutData : public LineSegment::LayoutData {
     public:

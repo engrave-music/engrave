@@ -45,8 +45,6 @@ public:
     Segment *segment() const { return (Segment *) ownership_parent(); }
 
     Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
-
-    bool position_relative_to_notehead_rest() const override { return true; }
 };
 } // namespace mu::engraving
 #endif

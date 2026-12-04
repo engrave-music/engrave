@@ -84,8 +84,6 @@ public:
 
     int capo() const { return capo_; }
 
-    bool position_relative_to_notehead_rest() const override { return true; }
-
     void added() override;
     void removed() override;
 

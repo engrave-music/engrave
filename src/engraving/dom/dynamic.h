@@ -125,8 +125,6 @@ public:
 
     bool has_voice_assignment_properties() const override { return true; }
 
-    bool position_relative_to_notehead_rest() const override { return true; }
-
     bool size_is_spatium_dependent() const override { return true; }
 
     Hairpin *left_hairpin() const { return left_hairpin_; }

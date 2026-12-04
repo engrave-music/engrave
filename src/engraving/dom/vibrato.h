@@ -85,9 +85,6 @@ public:
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid) const override;
 
-protected:
-    Sid default_pos_sid() const override;
-
 private:
     VibratoType vibrato_type_ = VibratoType::GUITAR_VIBRATO;
 };

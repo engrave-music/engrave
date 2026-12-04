@@ -124,8 +124,6 @@ LineSegment *Vibrato::create_line_segment() {
 
 PointF Vibrato::line_pos(Grip grip, System **system) const { return Trill::trill_line_pos(this, grip, system); }
 
-Sid Vibrato::default_pos_sid() const { return place_above() ? Sid::VIBRATO_POS_ABOVE : Sid::VIBRATO_POS_BELOW; }
-
 //---------------------------------------------------------
 //   getProperty
 //---------------------------------------------------------

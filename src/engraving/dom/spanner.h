@@ -138,8 +138,6 @@ public:
 
     bool is_user_modified() const override;
 
-    bool allow_time_anchor() const override;
-
 protected:
 
     SpannerSegment(const ElementType &type, Spanner *, ElementFlags f = ElementFlag::ON_STAFF);
@@ -288,8 +286,6 @@ public:
     void fixup_segments(unsigned int target_number, loia::FnRef<SpannerSegment *()> create_segment);
 
     bool is_user_modified() const override;
-
-    bool allow_time_anchor() const override { return false; }
 
 protected:
 

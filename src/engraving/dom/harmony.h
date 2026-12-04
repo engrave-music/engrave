@@ -347,8 +347,6 @@ public:
     bool set_property(Pid property_id, const PropertyValue &v) override;
     PropertyValue property_default(Pid id) const override;
 
-    bool position_relative_to_notehead_rest() const override;
-
     double mag() const override;
 
     double bass_scale() const { return bass_scale_; }

@@ -65,7 +65,5 @@ public:
     bool has_voice_assignment_properties() const override { return true; }
 
     void reset() override;
-
-    bool position_relative_to_notehead_rest() const override { return true; }
 };
 } // namespace mu::engraving

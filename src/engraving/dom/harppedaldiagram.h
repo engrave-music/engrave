@@ -82,8 +82,6 @@ public:
 
     const loia::FlatSet<int> &playable_tpcs() const { return playable_tpcs_; }
 
-    bool position_relative_to_notehead_rest() const override { return true; }
-
 private:
 
     loia::Array<PedalPosition, ::mu::engraving::harp_string_no> pedal_state_;

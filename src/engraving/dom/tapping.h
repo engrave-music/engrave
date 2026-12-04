@@ -133,7 +133,5 @@ public:
     Tapping *tapping() const { return to_tapping(ownership_parent()); }
 
     Color cur_color() const override;
-
-    bool position_relative_to_notehead_rest() const override { return true; }
 };
 } // namespace mu::engraving

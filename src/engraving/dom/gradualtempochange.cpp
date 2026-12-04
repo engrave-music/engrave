@@ -275,8 +275,6 @@ PointF GradualTempoChange::line_pos(Grip grip, System **system) const {
     return PointF(x, 0.0);
 }
 
-Sid GradualTempoChange::default_pos_sid() const { return place_above() ? Sid::TEMPO_CHANGE_POS_ABOVE : Sid::TEMPO_CHANGE_POS_BELOW; }
-
 GradualTempoChangeSegment::GradualTempoChangeSegment(GradualTempoChange *annotation)
     : TextLineBaseSegment(ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT, annotation, ElementFlag::ON_STAFF | ElementFlag::SYSTEM) {
     init_element_style(&::tempo_segment_style);

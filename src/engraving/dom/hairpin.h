@@ -181,9 +181,6 @@ public:
 
     void set_snap_to_item_after(bool v) { snap_to_item_after_ = v; }
 
-protected:
-    Sid default_pos_sid() const override;
-
 private:
 
     Sid get_property_style(Pid) const override;

@@ -60,8 +60,6 @@ public:
 
     PropertyValue property_default(Pid id) const override;
 
-    bool position_relative_to_notehead_rest() const override { return false; }
-
 private:
     Chord *start_chord_ = nullptr;
     Chord *end_chord_ = nullptr;

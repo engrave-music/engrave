@@ -1113,8 +1113,6 @@ PropertyValue Harmony::property_default(Pid id) const {
     return v;
 }
 
-bool Harmony::position_relative_to_notehead_rest() const { return !parent()->is_fret_diagram(); }
-
 //---------------------------------------------------------
 //   getPropertyStyle
 //---------------------------------------------------------

@@ -93,8 +93,6 @@ public:
 
     LineSegment *create_line_segment() override;
 
-    bool allow_time_anchor() const override { return false; }
-
     // property/style methods
     Sid get_property_style(Pid id) const override;
     PropertyValue get_property(Pid property_id) const override;

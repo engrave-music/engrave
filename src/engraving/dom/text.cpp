@@ -92,12 +92,4 @@ bool Text::has_voice_assignment_properties() const {
 }
 
 bool mu::engraving::Text::collect_for_drawing() const { return !(parent() && parent()->is_tuplet()); }
-
-bool Text::position_relative_to_notehead_rest() const {
-    if (parent()->is_box() || parent()->is_tuplet() || parent()->is_spanner_segment() || parent()->is_bracket()) {
-        return false;
-    }
-
-    return true;
-}
 } // namespace mu::engraving

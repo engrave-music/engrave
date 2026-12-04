@@ -153,6 +153,4 @@ void NoteLine::reset() {
     undo_reset_property(Pid::NOTELINE_PLACEMENT);
     TextLineBase::reset();
 }
-
-Sid NoteLine::default_pos_sid() const { return Sid::NOSTYLE; }
 } // namespace mu::engraving

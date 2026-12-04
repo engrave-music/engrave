@@ -62,9 +62,6 @@ public:
     bool adjust_for_rehearsal_mark(bool start) const;
     PointF line_pos(Grip grip, System **system) const override;
 
-protected:
-    Sid default_pos_sid() const override;
-
 private:
     GradualTempoChangeType tempo_change_type_ = GradualTempoChangeType::UNDEFINED;
     ChangeMethod tempo_easing_method_ = ChangeMethod::NORMAL;

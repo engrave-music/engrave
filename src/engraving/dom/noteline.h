@@ -61,8 +61,6 @@ public:
     PropertyValue get_property(Pid) const override;
     bool set_property(Pid property_id, const PropertyValue &) override;
 
-    bool allow_time_anchor() const override { return false; }
-
     NoteLineEndPlacement line_end_placement() { return line_end_placement_; }
 
     void set_line_end_placement(NoteLineEndPlacement v) { line_end_placement_ = v; }
@@ -72,8 +70,6 @@ public:
     bool enforce_min_length() const { return line_end_placement_ != NoteLineEndPlacement::LEFT_EDGE; }
 
 protected:
-    Sid default_pos_sid() const override;
-
     bool is_in_spanner_map() const override { return false; }
 
 private:

@@ -1242,9 +1242,32 @@ int TextBase::get_property_flags_idx(Pid id) const {
     return -1;
 }
 
-Sid TextBase::default_pos_sid() const {
-    const OffsetSids offsets = text_style(text_style_type())->offset_sids;
-    return place_above() ? offsets.above : offsets.below;
+bool TextBase::position_relative_to_notehead_rest() const {
+    switch (type()) {
+        case ElementType::CAPO:
+        case ElementType::DYNAMIC:
+        case ElementType::EXPRESSION:
+        case ElementType::FIGURED_BASS:
+        case ElementType::HARP_DIAGRAM:
+        case ElementType::INSTRUMENT_CHANGE:
+        case ElementType::LYRICS:
+        case ElementType::PLAYTECH_ANNOTATION:
+        case ElementType::STAFF_TEXT:
+        case ElementType::STAVE_SHARING_LABEL:
+        case ElementType::STICKING:
+        case ElementType::STRING_TUNINGS:
+        case ElementType::SYSTEM_TEXT:
+        case ElementType::TAPPING_TEXT:
+        case ElementType::TEMPO_TEXT:
+        case ElementType::TRIPLET_FEEL: return true;
+
+        case ElementType::HARMONY: return !parent()->is_fret_diagram();
+
+        case ElementType::TEXT:
+            return !(parent()->is_box() || parent()->is_tuplet() || parent()->is_spanner_segment() || parent()->is_bracket());
+
+        default: return false;
+    }
 }
 
 PointF TextBase::default_pos() const {

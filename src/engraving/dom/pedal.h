@@ -59,7 +59,6 @@ private:
     Sid get_property_style(Pid) const override;
 
 protected:
-    Sid default_pos_sid() const override;
     PointF line_pos(Grip, System **) const override;
 
 public:

@@ -71,8 +71,6 @@ public:
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid) const override;
 
-    bool position_relative_to_notehead_rest() const override { return false; }
-
     bool center_on_symbol() const { return center_on_symbol_; }
 
     void set_center_on_symbol(bool val) { center_on_symbol_ = val; }

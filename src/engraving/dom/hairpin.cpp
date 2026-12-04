@@ -546,11 +546,4 @@ void Hairpin::reset() {
     undo_reset_property(Pid::CENTER_BETWEEN_STAVES);
     TextLineBase::reset();
 }
-
-Sid Hairpin::default_pos_sid() const {
-    if (is_line_type()) {
-        return place_above() ? Sid::HAIRPIN_LINE_POS_ABOVE : Sid::HAIRPIN_LINE_POS_BELOW;
-    }
-    return place_above() ? Sid::HAIRPIN_POS_ABOVE : Sid::HAIRPIN_POS_BELOW;
-}
 } // namespace mu::engraving

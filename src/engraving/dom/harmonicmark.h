@@ -67,9 +67,6 @@ public:
     Sid get_property_style(Pid) const override;
     bool set_property(Pid property_id, const PropertyValue &value) override;
 
-protected:
-    Sid default_pos_sid() const override;
-
 private:
 
     loia::String text_;

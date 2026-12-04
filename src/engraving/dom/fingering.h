@@ -63,8 +63,6 @@ public:
     PropertyValue property_default(Pid id) const override;
 
     bool is_on_cross_beam_side() const;
-
-    bool position_relative_to_notehead_rest() const override { return false; }
 };
 } // namespace mu::engraving
 #endif

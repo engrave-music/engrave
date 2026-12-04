@@ -240,8 +240,6 @@ bool SpannerSegment::is_user_modified() const {
     return modified;
 }
 
-bool SpannerSegment::allow_time_anchor() const { return spanner()->allow_time_anchor(); }
-
 Spanner::Spanner(const ElementType &type, EngravingObject *parent, ElementFlags f) : EngravingItem(type, parent, f) {}
 
 Spanner::Spanner(const Spanner &s) : Spanner(s.type(), s) {}

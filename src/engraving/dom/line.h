@@ -120,8 +120,6 @@ public:
 
     virtual PointF line_pos(Grip grip, System **system) const;
 
-    bool allow_time_anchor() const override { return true; }
-
     void undo_move_start(Fraction tick_diff);
     void undo_move_end(Fraction tick_diff);
 

@@ -53,8 +53,6 @@ public:
     VoiceAssignment voice_assignment() const;
 
     bool collect_for_drawing() const override;
-
-    bool position_relative_to_notehead_rest() const override;
 };
 } // namespace mu::engraving
 

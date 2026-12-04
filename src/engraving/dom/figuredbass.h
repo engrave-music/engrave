@@ -258,8 +258,6 @@ public:
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid) const override;
 
-    bool position_relative_to_notehead_rest() const override { return true; }
-
     size_t items_count() const { return items_.size(); }
 
     void append_item(FiguredBassItem *item) { items_.push_back(item); }

@@ -153,6 +153,4 @@ Sid Rasgueado::get_property_style(Pid id) const {
     }
     return TextLineBase::get_property_style(id);
 }
-
-Sid Rasgueado::default_pos_sid() const { return place_above() ? Sid::LET_RING_POS_ABOVE : Sid::LET_RING_POS_BELOW; }
 } // namespace mu::engraving

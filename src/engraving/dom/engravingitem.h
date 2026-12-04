@@ -418,7 +418,7 @@ public:
     bool offset_is_spatium_dependent() const override;
 
     virtual PointF default_pos() const;
-    virtual Sid default_pos_sid() const;
+    Sid default_pos_sid() const;
 
     virtual PlacementV placement() const;
 
@@ -689,7 +689,7 @@ public:
 
     virtual void move(const PointF &s) { mutldata()->move(s); }
 
-    virtual bool allow_time_anchor() const { return false; }
+    bool allow_time_anchor() const;
 
     virtual bool has_voice_assignment_properties() const { return false; }
 

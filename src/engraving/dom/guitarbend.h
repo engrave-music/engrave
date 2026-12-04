@@ -71,8 +71,6 @@ public:
 
     Anchor anchor() const override { return Anchor::NOTE; }
 
-    bool allow_time_anchor() const override { return false; }
-
     Note *start_note() const;
     Note *start_note_of_chain() const;
 
@@ -271,8 +269,6 @@ public:
 
     PropertyValue property_default(Pid id) const override;
 
-    bool allow_time_anchor() const override { return false; }
-
     Note *start_note() const;
     Note *end_note() const;
 
@@ -334,7 +330,5 @@ public:
     GuitarBendText(GuitarBendSegment *parent);
 
     GuitarBendText *clone() const override { return new GuitarBendText(*this); }
-
-    bool position_relative_to_notehead_rest() const override { return false; }
 };
 } // namespace mu::engraving

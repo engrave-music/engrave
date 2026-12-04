@@ -38,9 +38,6 @@ public:
     MeasureNumberBase(const MeasureNumberBase &other);
 
     Measure *measure() const { return to_measure(ownership_parent()); }
-
-    // The measure numbers' text should not be editable
-    bool position_relative_to_notehead_rest() const override { return false; }
 };
 } // namespace mu::engraving
 

@@ -44,6 +44,7 @@
 #include "engraving/style/styletypes.h"
 #include "factory.h"
 #include "global/types/text_ops.h"
+#include "hairpin.h"
 #include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
@@ -60,10 +61,13 @@
 #include "segment.h"
 #include "shape.h"
 #include "sig.h"
+#include "spanner.h"
 #include "staff.h"
 #include "stafflines.h"
 #include "stafftype.h"
+#include "style/textstyle.h"
 #include "system.h"
+#include "textbase.h"
 #define LOG_PROP() \
     if (0) LOGD()
 
@@ -349,7 +353,128 @@ double EngravingItem::default_spatium() const { return style().default_spatium()
 
 bool EngravingItem::offset_is_spatium_dependent() const { return size_is_spatium_dependent() || (flags_ & ElementFlag::ON_STAFF); }
 
-Sid EngravingItem::default_pos_sid() const { return Sid::NOSTYLE; }
+Sid EngravingItem::default_pos_sid() const {
+    switch (type()) {
+        case ElementType::FERMATA: return place_above() ? Sid::FERMATA_POS_ABOVE : Sid::FERMATA_POS_BELOW;
+        case ElementType::GRADUAL_TEMPO_CHANGE: return place_above() ? Sid::TEMPO_CHANGE_POS_ABOVE : Sid::TEMPO_CHANGE_POS_BELOW;
+        case ElementType::HAIRPIN:
+            if (static_cast<const Hairpin *>(this)->is_line_type()) {
+                return place_above() ? Sid::HAIRPIN_LINE_POS_ABOVE : Sid::HAIRPIN_LINE_POS_BELOW;
+            }
+            return place_above() ? Sid::HAIRPIN_POS_ABOVE : Sid::HAIRPIN_POS_BELOW;
+        case ElementType::HARMONIC_MARK:
+        case ElementType::LET_RING:
+        case ElementType::RASGUEADO: return place_above() ? Sid::LET_RING_POS_ABOVE : Sid::LET_RING_POS_BELOW;
+        case ElementType::OTTAVA: return place_above() ? Sid::OTTAVA_POS_ABOVE : Sid::OTTAVA_POS_BELOW;
+        case ElementType::PALM_MUTE:
+        case ElementType::PICK_SCRAPE: return place_above() ? Sid::PALM_MUTE_POS_ABOVE : Sid::PALM_MUTE_POS_BELOW;
+        case ElementType::PEDAL: return place_above() ? Sid::PEDAL_POS_ABOVE : Sid::PEDAL_POS_BELOW;
+        case ElementType::TEXTLINE:
+            if (system_flag()) {
+                return place_above() ? Sid::SYSTEM_TEXT_LINE_POS_ABOVE : Sid::SYSTEM_TEXT_LINE_POS_BELOW;
+            }
+            return place_above() ? Sid::TEXT_LINE_POS_ABOVE : Sid::TEXT_LINE_POS_BELOW;
+        case ElementType::TRILL: return place_above() ? Sid::TRILL_POS_ABOVE : Sid::TRILL_POS_BELOW;
+        case ElementType::VIBRATO: return place_above() ? Sid::VIBRATO_POS_ABOVE : Sid::VIBRATO_POS_BELOW;
+        case ElementType::VOLTA: return Sid::VOLTA_POS_ABOVE;
+        case ElementType::WHAMMY_BAR: return place_above() ? Sid::WHAMMY_BAR_POS_ABOVE : Sid::WHAMMY_BAR_POS_BELOW;
+
+        case ElementType::CAPO:
+        case ElementType::DYNAMIC:
+        case ElementType::EXPRESSION:
+        case ElementType::FIGURED_BASS:
+        case ElementType::FINGERING:
+        case ElementType::GUITAR_BEND_TEXT:
+        case ElementType::HAMMER_ON_PULL_OFF_TEXT:
+        case ElementType::HARMONY:
+        case ElementType::HARP_DIAGRAM:
+        case ElementType::INSTRUMENT_CHANGE:
+        case ElementType::INSTRUMENT_NAME:
+        case ElementType::JUMP:
+        case ElementType::LYRICS:
+        case ElementType::MARKER:
+        case ElementType::MEASURE_NUMBER:
+        case ElementType::MMREST_RANGE:
+        case ElementType::PLAY_COUNT_TEXT:
+        case ElementType::PLAYTECH_ANNOTATION:
+        case ElementType::REHEARSAL_MARK:
+        case ElementType::STAFF_TEXT:
+        case ElementType::STAVE_SHARING_LABEL:
+        case ElementType::STICKING:
+        case ElementType::STRING_TUNINGS:
+        case ElementType::SYSTEM_TEXT:
+        case ElementType::TAPPING_TEXT:
+        case ElementType::TEMPO_TEXT:
+        case ElementType::TEXT:
+        case ElementType::TRIPLET_FEEL: {
+            const OffsetSids offsets = text_style(static_cast<const TextBase *>(this)->text_style_type())->offset_sids;
+            return place_above() ? offsets.above : offsets.below;
+        }
+
+        default: return Sid::NOSTYLE;
+    }
+}
+
+bool EngravingItem::allow_time_anchor() const {
+    switch (type()) {
+        case ElementType::GRADUAL_TEMPO_CHANGE:
+        case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT:
+        case ElementType::HAIRPIN:
+        case ElementType::HAIRPIN_SEGMENT:
+        case ElementType::HARMONIC_MARK:
+        case ElementType::HARMONIC_MARK_SEGMENT:
+        case ElementType::LET_RING:
+        case ElementType::LET_RING_SEGMENT:
+        case ElementType::LYRICSLINE:
+        case ElementType::PARTIAL_LYRICSLINE:
+        case ElementType::PALM_MUTE:
+        case ElementType::PALM_MUTE_SEGMENT:
+        case ElementType::PEDAL:
+        case ElementType::PEDAL_SEGMENT:
+        case ElementType::PICK_SCRAPE:
+        case ElementType::PICK_SCRAPE_SEGMENT:
+        case ElementType::RASGUEADO:
+        case ElementType::RASGUEADO_SEGMENT:
+        case ElementType::TRILL:
+        case ElementType::TRILL_SEGMENT:
+        case ElementType::VIBRATO:
+        case ElementType::VIBRATO_SEGMENT:
+        case ElementType::WHAMMY_BAR:
+        case ElementType::WHAMMY_BAR_SEGMENT: return true;
+
+        case ElementType::TEXTLINE: return static_cast<const Spanner *>(this)->anchor() != Spanner::Anchor::NOTE;
+        case ElementType::TEXTLINE_SEGMENT: return static_cast<const SpannerSegment *>(this)->spanner()->allow_time_anchor();
+
+        case ElementType::CAPO:
+        case ElementType::DYNAMIC:
+        case ElementType::EXPRESSION:
+        case ElementType::FIGURED_BASS:
+        case ElementType::FINGERING:
+        case ElementType::FRET_DIAGRAM:
+        case ElementType::GUITAR_BEND_TEXT:
+        case ElementType::HAMMER_ON_PULL_OFF_TEXT:
+        case ElementType::HARMONY:
+        case ElementType::HARP_DIAGRAM:
+        case ElementType::INSTRUMENT_CHANGE:
+        case ElementType::INSTRUMENT_NAME:
+        case ElementType::JUMP:
+        case ElementType::MARKER:
+        case ElementType::MEASURE_NUMBER:
+        case ElementType::MMREST_RANGE:
+        case ElementType::PLAYTECH_ANNOTATION:
+        case ElementType::STAFF_TEXT:
+        case ElementType::STAVE_SHARING_LABEL:
+        case ElementType::STICKING:
+        case ElementType::STRING_TUNINGS:
+        case ElementType::SYSTEM_TEXT:
+        case ElementType::TAPPING_TEXT:
+        case ElementType::TEMPO_TEXT:
+        case ElementType::TEXT:
+        case ElementType::TRIPLET_FEEL: return ownership_parent() && parent()->is_segment();
+
+        default: return false;
+    }
+}
 
 PointF EngravingItem::default_pos() const {
     Sid style_id = default_pos_sid();

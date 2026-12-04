@@ -242,8 +242,6 @@ public:
 
     bool has_parent_segment() const { return ownership_parent() && parent()->is_segment(); }
 
-    bool allow_time_anchor() const override { return has_parent_segment(); }
-
     const Shape &high_res_shape() const { return ldata()->high_res_shape.value(); }
 
     friend struct TextBlock;
@@ -360,7 +358,7 @@ public:
     //! At the moment it's: Text, Jump, Marker
     bool layout_to_parent_width() const { return layout_to_parent_width_; }
 
-    virtual bool position_relative_to_notehead_rest() const = 0;
+    bool position_relative_to_notehead_rest() const;
 
     void set_voice_assignment(VoiceAssignment v) { voice_assignment_ = v; }
 
@@ -412,8 +410,6 @@ private:
 
     int get_property_flags_idx(Pid id) const override;
     loia::String strip_text(bool, bool, bool) const;
-
-    Sid default_pos_sid() const override;
 
     void init_base_format();
     void set_format(FormatId id, const FormatValue &val);

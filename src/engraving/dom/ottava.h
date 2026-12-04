@@ -102,10 +102,7 @@ public:
 
     PointF line_pos(Grip grip, System **system) const override;
 
-    bool allow_time_anchor() const override { return false; }
-
 protected:
-    Sid default_pos_sid() const override;
     void do_compute_end_element() override;
 
 private:

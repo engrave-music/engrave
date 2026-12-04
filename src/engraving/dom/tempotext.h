@@ -104,8 +104,6 @@ public:
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid id) const override;
 
-    bool position_relative_to_notehead_rest() const override { return true; }
-
     static constexpr double default_sym_size_ratio = 5.0 / 3.0;
 
 protected:

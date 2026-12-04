@@ -369,8 +369,6 @@ PropertyValue Trill::property_default(Pid property_id) const {
     }
 }
 
-Sid Trill::default_pos_sid() const { return place_above() ? Sid::TRILL_POS_ABOVE : Sid::TRILL_POS_BELOW; }
-
 void Trill::do_compute_end_element() {
     set_end_element(score()->find_chord_rest_ending_before_tick_in_staff_and_voice(tick2(), track2staff(track2()), voice()));
 }

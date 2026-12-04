@@ -72,8 +72,6 @@ public:
 
     LineSegment *create_line_segment() override;
 
-    bool allow_time_anchor() const override { return false; }
-
     void set_channel() const;
 
     loia::Vec<int> endings() const { return endings_; }
@@ -97,9 +95,6 @@ public:
     PropertyValue property_default(Pid) const override;
 
     PointF line_pos(Grip grip, System **system) const override;
-
-protected:
-    Sid default_pos_sid() const override;
 
 private:
     loia::Vec<int> endings_;

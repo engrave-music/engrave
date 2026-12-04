@@ -154,6 +154,4 @@ Sid WhammyBar::get_property_style(Pid id) const {
     }
     return TextLineBase::get_property_style(id);
 }
-
-Sid WhammyBar::default_pos_sid() const { return place_above() ? Sid::WHAMMY_BAR_POS_ABOVE : Sid::WHAMMY_BAR_POS_BELOW; }
 } // namespace mu::engraving

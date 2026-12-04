@@ -236,8 +236,6 @@ public:
     bool is_in_fret_box() const;
     bool is_custom(const loia::String &harmony_name_for_compare) const;
 
-    bool allow_time_anchor() const override { return ownership_parent() && parent()->is_segment(); }
-
     struct FingeringItem {
         loia::String finger_number;
         PointF pos;

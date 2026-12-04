@@ -156,6 +156,4 @@ void PalmMute::set_channel() {
         staff()->insert_into_channel_list(voice(), end_cr->end_tick(), 0);
     }
 }
-
-Sid PalmMute::default_pos_sid() const { return place_above() ? Sid::PALM_MUTE_POS_ABOVE : Sid::PALM_MUTE_POS_BELOW; }
 } // namespace mu::engraving

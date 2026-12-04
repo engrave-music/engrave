@@ -77,8 +77,6 @@ public:
 
     void set_play(bool val) { play_ = val; }
 
-    Sid default_pos_sid() const override;
-
     struct LayoutData : EngravingItem::LayoutData {
         SymId sym_id = SymId::NO_SYM;
     };

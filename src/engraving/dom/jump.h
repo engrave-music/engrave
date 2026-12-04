@@ -74,8 +74,6 @@ public:
     bool set_property(Pid property_id, const PropertyValue &) override;
     PropertyValue property_default(Pid) const override;
 
-    bool position_relative_to_notehead_rest() const override { return false; }
-
 private:
     loia::String jump_to_;
     loia::String play_until_;
