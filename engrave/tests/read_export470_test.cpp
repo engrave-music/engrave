@@ -10,6 +10,9 @@
 #include "engraving/dom/linkedobjects.h"
 #include "engraving/dom/partialtie.h"
 #include "engraving/dom/staff.h"
+#include "engraving/rw/write/write470plan.h"
+#include "engraving/rw/write/writecontext.h"
+#include "global/io/writebudget.h"
 #include "read_test_fixture.h"
 
 using namespace read_test;
@@ -33,6 +36,54 @@ loia::String save_xml(const pugi::xml_document &doc) {
 } // namespace
 
 struct WarningIdentity : testing::TestWithParam<loia::Optional<engrave::ExportWarningObject>> {};
+
+TEST(Export470Plan, PlansBothTieReceiversAndPollsBeforePublishing) {
+    auto document = open_path(write470_sibling("ties.mscx"));
+    ASSERT_TRUE(document);
+    auto &score = master_of(**document);
+    using namespace mu::engraving::write;
+    using Progress = engrave::testing::Write470Progress;
+    const auto cancel = [] {
+        auto p = engrave::testing::write470_progress();
+        return p.stage == Progress::Stage::CONVERTING && p.units >= 2;
+    };
+    muse::io::WriteBudget budget;
+    budget.cancelled.emplace(cancel);
+    {
+        muse::io::WriteBudgetScope scope(budget);
+        EXPECT_THROW(build_write470_plan(score), muse::io::WriteBudgetStop);
+    }
+    EXPECT_EQ(engrave::testing::write470_progress().stage, Progress::Stage::NONE);
+    const auto plan = build_write470_plan(score);
+    ASSERT_FALSE(plan.refusal);
+    EXPECT_TRUE(plan.warnings.empty());
+    const auto &data = plan.scores.at(&score);
+    EXPECT_TRUE(data.features.ties);
+    ASSERT_EQ(data.note_connectors.size(), 2u);
+    for (const auto &[note, connectors] : data.note_connectors) {
+        ASSERT_EQ(connectors.size(), 1u);
+        const auto &event = connectors.front();
+        EXPECT_EQ(event.start, note->tie_for_non_partial() != nullptr);
+        EXPECT_EQ(event.relative_destination.frac(), (mu::engraving::Fraction(event.start ? 1 : -1, 2)));
+        EXPECT_EQ(event.relative_destination.note(), 0);
+        EXPECT_EQ(event.relative_destination.track(), 0);
+    }
+}
+
+TEST(Export470Plan, UsesTheFirstEmittedSpannerOfEachType) {
+    using namespace mu::engraving;
+    write::WriteContext context(nullptr);
+    LinkedObjects group;
+    const auto first = EID::from_parts(1, 1), next = EID::from_parts(2, 2);
+    EXPECT_FALSE(context.is_470());
+    EXPECT_EQ(context.plan_470, nullptr);
+    context.msc_version = 470;
+    EXPECT_TRUE(context.is_470());
+    EXPECT_EQ(context.first_emitted_spanner_link(&group, ElementType::SLUR, first), first);
+    EXPECT_EQ(context.first_emitted_spanner_link(&group, ElementType::SLUR, next), first);
+    EXPECT_EQ(context.first_emitted_spanner_link(&group, ElementType::TIE, next), next);
+    EXPECT_EQ(context.first_emitted_spanner_link(nullptr, ElementType::SLUR, next), next);
+}
 
 TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
     auto document = open_path(write470_sibling("excerpts.mscx"));
@@ -512,6 +563,10 @@ TEST(Export470, RefusesFiveOnlyTremolos) {
         }
         auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
+        const auto planned = mu::engraving::write::build_write470_plan(master_of(**document));
+        ASSERT_TRUE(planned.refusal);
+        ASSERT_EQ(planned.warnings.size(), 1u);
+        EXPECT_EQ(planned.warnings.front().code, "B470_UNSUPPORTED_FEATURE");
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_FALSE(result) << subtype;
         EXPECT_EQ(result.error().code, ErrorCode::UNSUPPORTED);
@@ -585,6 +640,11 @@ TEST(Export470, ConvertsConnectionsAndRefusesUnequalPitches) {
 TEST(Export470, HiddenPartTiesAreRefusedInBothFormats) {
     auto document = open_path(write470_sibling("ties_hidden.mscx"));
     ASSERT_TRUE(document);
+    const auto plan = mu::engraving::write::build_write470_plan(master_of(**document));
+    ASSERT_TRUE(plan.refusal);
+    EXPECT_EQ(plan.refusal->code, ErrorCode::UNSUPPORTED);
+    ASSERT_EQ(plan.warnings.size(), 1u);
+    EXPECT_EQ(plan.warnings.front().object, (engrave::ExportWarningObject{"tie", "H_H"}));
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_FALSE(result);
@@ -600,6 +660,10 @@ TEST_P(WarningIdentity, InvalidArgumentWithoutArtifact) {
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         engrave::ExportWarning warning{"B470_UNSUPPORTED_FEATURE", "test invalid identity", loia::nullopt};
         warning.object = GetParam();
+        engrave::write470::set_warning_identity_test_fault(warning);
+        const auto plan = mu::engraving::write::build_write470_plan(master_of(**document));
+        ASSERT_TRUE(plan.refusal);
+        EXPECT_EQ(plan.refusal->code, ErrorCode::INVALID_ARGUMENT);
         engrave::write470::set_warning_identity_test_fault(std::move(warning));
         const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         // The failed Result has no ExportOutput/bytes alternative: no artifact
@@ -1038,6 +1102,19 @@ TEST(Export470, CombinesDuplicateGhostNoteGroupsAndRebasesBothLinks) {
     const auto corpus = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden");
     auto document = open_path(engrave::fs::join(corpus, "ghost_note.mscx"));
     ASSERT_TRUE(document);
+    auto &master = master_of(**document);
+    const auto plan = mu::engraving::write::build_write470_plan(master);
+    ASSERT_FALSE(plan.refusal);
+    const auto &aliases = plan.scores.at(&master).parenthesis_aliases;
+    const auto eid = [](loia::StrView id) { return mu::engraving::EID::from_std_string(id); };
+    EXPECT_EQ(aliases.at(eid("H8nahz86XqJ_Ys2trOYZj5I")), eid("xuRxhYhEgwC_JMh0LQIeg2P"));
+    EXPECT_EQ(aliases.at(eid("iEjnNoEEXWC_5VNFDO4DGYE")), eid("elgMPb24DwF_uHOs8mN13FO"));
+    const auto &groups_by_chord = plan.scores.at(&master).note_paren_groups;
+    ASSERT_EQ(groups_by_chord.size(), 2u);
+    for (const auto &[chord, groups] : groups_by_chord) {
+        ASSERT_EQ(groups.size(), 1u);
+        EXPECT_FALSE(groups.front().note_indices.empty());
+    }
     const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(result) << result.error().message.c_str();
     EXPECT_TRUE(result->warnings.empty());
@@ -1286,6 +1363,10 @@ TEST(Export470, RefusesSparseBeamFragmentsAndNestedImages) {
                             "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>", "");
         auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
+        const auto planned = mu::engraving::write::build_write470_plan(master_of(**document));
+        ASSERT_TRUE(planned.refusal);
+        ASSERT_EQ(planned.warnings.size(), 1u);
+        EXPECT_EQ(planned.warnings.front().code, "B470_UNSUPPORTED_FEATURE");
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_FALSE(result);
         ASSERT_EQ(result.error().export_warnings.size(), 1u) << result.error().message.c_str();
@@ -1309,6 +1390,10 @@ TEST(Export470, RefusesOppositeDirectionBeamAndTremoloFragments) {
             connector_score(first_staff, "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>", "");
         auto document = g_engine->open(as_bytes(source));
         ASSERT_TRUE(document) << document.error().message.c_str();
+        const auto planned = mu::engraving::write::build_write470_plan(master_of(**document));
+        ASSERT_TRUE(planned.refusal);
+        ASSERT_EQ(planned.warnings.size(), 1u);
+        EXPECT_EQ(planned.warnings.front().code, "B470_UNSUPPORTED_FEATURE");
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_FALSE(result);
         ASSERT_EQ(result.error().export_warnings.size(), 1u) << result.error().message.c_str();
@@ -1340,6 +1425,11 @@ TEST(Export470, AttributesInstrumentChangeGroupNamesToTheOwningParts) {
                        "InstrumentLabel>");
         auto document = g_engine->open(as_bytes(xml));
         ASSERT_TRUE(document) << document.error().message.c_str();
+        auto planned = mu::engraving::write::build_write470_plan(master_of(**document));
+        ASSERT_FALSE(planned.refusal);
+        ASSERT_EQ(planned.warnings.size(), 2u);
+        EXPECT_EQ(planned.warnings[0].object, (engrave::ExportWarningObject{"part", "P_P"}));
+        EXPECT_EQ(planned.warnings[1].object, (engrave::ExportWarningObject{"part", "Q_Q"}));
         const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
         ASSERT_TRUE(result) << result.error().message.c_str();
         ASSERT_EQ(result->warnings.size(), 2u);
@@ -1498,6 +1588,16 @@ TEST(Export470, RetainsAttachedExcerptTracklistsNamesAndStyles) {
 TEST(Export470, RefusesEmbeddedTracklistThatLegacyReaderRebuildsWithWrongStaff) {
     auto document = open_path(write470_sibling("attached_tracklists.mscx"));
     ASSERT_TRUE(document);
+    const auto &master = master_of(**document);
+    const auto plan = mu::engraving::write::build_write470_plan(master);
+    ASSERT_TRUE(plan.refusal);
+    ASSERT_EQ(plan.scores.size(), 3u);
+    ASSERT_EQ(plan.warnings.size(), 1u);
+    EXPECT_EQ(plan.warnings.front().object, (engrave::ExportWarningObject{"score", "I_I"}));
+    const auto *lower = master.excerpts().back()->excerpt_score();
+    const auto standalone = mu::engraving::write::build_write470_plan(*lower);
+    ASSERT_FALSE(standalone.refusal);
+    EXPECT_TRUE(standalone.scores.at(lower).legacy_excerpt_tracks.empty());
     for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
         const auto result = (*document)->export_score_with_warnings({.format = format, .native_version = "4.70"});
         ASSERT_FALSE(result);
@@ -1925,6 +2025,11 @@ TEST(Export470, UsesInitialStaffTypeForLegacyNoteOrdinals) {
     ASSERT_EQ(high->chord(), low->chord());
     ASSERT_GT(high->pitch(), low->pitch());
     ASSERT_GT(high->string(), low->string());
+    const auto plan = write::build_write470_plan(source);
+    ASSERT_FALSE(plan.refusal);
+    const auto &projected = plan.scores.at(&source);
+    EXPECT_EQ(projected.note_connectors.at(source_note("C_C")).front().relative_destination.note(), 1);
+    EXPECT_EQ(projected.note_paren_groups.at(high->chord()).front().note_indices, loia::Vec<int>::of(1));
     const auto legacy = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(legacy) << legacy.error().message.c_str();
     pugi::xml_document xml;
@@ -1949,6 +2054,10 @@ TEST(Export470, RefusesSpatiumDependentTextLineOverride) {
             <beginText>solo</beginText><textSizeIsSpatiumDependent>0</textSizeIsSpatiumDependent></TextLine>)");
     auto document = g_engine->open(as_bytes(source));
     ASSERT_TRUE(document) << document.error().message.c_str();
+    const auto planned = mu::engraving::write::build_write470_plan(master_of(**document));
+    ASSERT_TRUE(planned.refusal);
+    ASSERT_EQ(planned.warnings.size(), 1u);
+    EXPECT_EQ(planned.warnings.front().code, "B470_UNSUPPORTED_FEATURE");
     const auto result = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_FALSE(result);
     ASSERT_EQ(result.error().export_warnings.size(), 1u);
@@ -2281,6 +2390,13 @@ TEST(Export470, RoutesInteriorAndFinalVoltaEndsToDifferentMeasureCoordinates) {
             <Volta><eid>G_G</eid><startElement>E_E</startElement><endElement>E_E</endElement><track>0</track><endings>2</endings></Volta>)");
     auto document = g_engine->open(as_bytes(source));
     ASSERT_TRUE(document) << document.error().message.c_str();
+    const auto &master = master_of(**document);
+    const auto plan = mu::engraving::write::build_write470_plan(master);
+    ASSERT_FALSE(plan.refusal);
+    const auto &events = plan.scores.at(&master).voice_events.at({master.last_measure(), 0});
+    ASSERT_EQ(events.size(), 3u);
+    EXPECT_EQ(events.front().relative_destination.measure(), -1);
+    EXPECT_EQ(events.back().relative_destination.frac(), (Fraction{-1, 1}));
     const auto legacy = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(legacy) << legacy.error().message.c_str();
     pugi::xml_document xml;

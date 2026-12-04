@@ -84,6 +84,7 @@ struct Excerpt {
     size_t nstaves() const;
     bool is_empty() const;
 
+    TracksMap compute_tracks_mapping() const;
     const TracksMap &tracks_mapping();
     void set_tracks_mapping(const TracksMap &tracks_mapping);
 

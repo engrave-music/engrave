@@ -219,10 +219,10 @@ void Excerpt::sync_voice_visibility() {
     }
 }
 
-void Excerpt::update_tracks_mapping() {
+TracksMap Excerpt::compute_tracks_mapping() const {
     const Score *score = excerpt_score();
     if (!score) {
-        return;
+        return {};
     }
 
     TracksMap tracks;
@@ -250,7 +250,11 @@ void Excerpt::update_tracks_mapping() {
         }
     }
 
-    set_tracks_mapping(tracks);
+    return tracks;
+}
+
+void Excerpt::update_tracks_mapping() {
+    if (excerpt_score()) set_tracks_mapping(compute_tracks_mapping());
 }
 
 void Excerpt::set_voice_visible(Staff *staff, voice_idx_t voice_index, bool visible) {

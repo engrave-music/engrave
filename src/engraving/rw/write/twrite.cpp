@@ -31,7 +31,6 @@
 #include "../../types/symnames.h"
 #include "../../types/typesconv.h"
 #include "../xmlwriter.h"
-#include "connectorinfowriter.h"
 #include "dom/accidental.h"
 #include "dom/ambitus.h"
 #include "dom/arpeggio.h"

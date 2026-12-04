@@ -27,8 +27,11 @@
 
 #include "containers.h"
 #include "engraving/dom/score.h"
+#include "engraving/types/constants.h"
 
 namespace mu::engraving::write {
+struct Write470Plan;
+
 struct WriteRange {
     MeasureBase *start_measure = nullptr;
     MeasureBase *end_measure = nullptr;
@@ -44,6 +47,13 @@ struct WriteRange {
 struct WriteContext {
 
     WriteContext(const Score *s, bool clipboard_mode = false) : score_(s), clipboardmode_value(clipboard_mode) {}
+
+    int msc_version = Constants::msc_version;
+    const Write470Plan *plan_470 = nullptr;
+
+    bool is_470() const noexcept { return msc_version == 470; }
+
+    EID first_emitted_spanner_link(const LinkedObjects *links, ElementType type, EID eid);
 
     loia::HashSet<const Segment *> written_segments;
     const loia::BTreeMap<muse::String, muse::String> *metadata_override = nullptr;
@@ -101,6 +111,7 @@ struct WriteContext {
                track_diff_value == c.track_diff_value && clipboardmode_value == c.clipboardmode_value &&
                standalone_value == c.standalone_value && inline_style_value == c.inline_style_value &&
                inline_excerpts_value == c.inline_excerpts_value && transaction_snapshot_value == c.transaction_snapshot_value &&
+               msc_version == c.msc_version && plan_470 == c.plan_470 && spanner_links == c.spanner_links &&
                standalone_links == c.standalone_links && written_segments == c.written_segments &&
                metadata_override == c.metadata_override && range_value == c.range_value;
     }
@@ -121,6 +132,7 @@ private:
     bool inline_style_value{false};
     bool inline_excerpts_value{false};
     bool transaction_snapshot_value{false};
+    loia::HashMap<loia::Pair<const LinkedObjects *, ElementType>, EID> spanner_links;
     loia::HashMap<const void *, EID> standalone_links;
 
     loia::Optional<WriteRange> range_value;

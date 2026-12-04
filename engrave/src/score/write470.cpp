@@ -42,17 +42,14 @@
 #include "engraving/dom/tie.h"
 #include "engraving/infrastructure/mscwriter.h"
 #include "engraving/rendering/score/systemheaderlayout.h"
+#include "engraving/rw/write/write470diagnostics.h"
 #include "engraving/style/defaultstyle.h"
 #include "engraving/style/style.h"
 #include "global/io/buffer.h"
 #include "global/io/writebudget.h"
 #include "write470_spanners.h"
-#include <engrave/testing/write470.h>
 
 namespace engrave::testing {
-namespace {
-thread_local Write470Progress progress;
-} // namespace
 
 Write470Progress write470_progress() noexcept {
     auto result = progress;
@@ -1006,8 +1003,6 @@ void convert_notation(pugi::xml_node node, const Score &score, loia::Optional<El
         child = next;
     }
 }
-
-thread_local loia::Optional<ExportWarning> warning_identity_test_fault;
 
 bool valid_tie_locator(loia::StrView id) {
     for (const auto prefix : {"locator:score:", "measure:", "tick:", "track:", "note:"}) {

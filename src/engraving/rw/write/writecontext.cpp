@@ -28,3 +28,7 @@ using namespace mu::engraving;
 using namespace mu::engraving::write;
 
 EngravingConfiguration *WriteContext::configuration() const { return score_->configuration(); }
+
+EID WriteContext::first_emitted_spanner_link(const LinkedObjects *links, ElementType type, EID eid) {
+    return links ? spanner_links.try_emplace(loia::Pair{links, type}, eid).first->second : eid;
+}
