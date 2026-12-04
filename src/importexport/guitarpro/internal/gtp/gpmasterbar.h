@@ -51,8 +51,8 @@ struct GPMasterBar {
         enum class Type { SHORT, MEDIUM, LONG };
         Type type{Type::MEDIUM};
         float length{0};
-        int offset_num;   //numerator of offset field in GP
-        int offset_denom; //denominator of offset field in GP
+        int offset_num{0};   //numerator of offset field in GP
+        int offset_denom{1}; //denominator of offset field in GP
     };
 
     struct Direction {

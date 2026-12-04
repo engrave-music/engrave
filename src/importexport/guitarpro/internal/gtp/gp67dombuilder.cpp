@@ -633,11 +633,17 @@ loia::Pair<int, std::shared_ptr<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xm
             GPBeat::Tremolo tr;
             loia::String tr_str = xml_text(inner_node);
             loia::Vec<loia::StrView> tr_list = muse::text_ops::split(tr_str, '/');
-            if (tr_list.size() >= 2) {
-                tr.numerator = muse::text_ops::to_int(tr_list[0]);
-                tr.denominator = muse::text_ops::to_int(tr_list[1]);
-                beat->set_tremolo(tr);
+            if (tr_list.size() < 2) {
+                throw std::out_of_range("invalid GP tremolo");
             }
+            bool num_ok = false;
+            bool denom_ok = false;
+            tr.numerator = muse::text_ops::to_int(tr_list[0], &num_ok);
+            tr.denominator = muse::text_ops::to_int(tr_list[1], &denom_ok);
+            if (!num_ok || !denom_ok || tr.denominator <= 0) {
+                throw std::out_of_range("invalid GP tremolo");
+            }
+            beat->set_tremolo(tr);
         } else if (node_name == "Wah") {
             beat->set_wah(wah_type(xml_text(inner_node)));
         } else if (node_name == "Golpe") {
@@ -827,12 +833,13 @@ GPTrack::RSE GP67DomBuilder::read_track_rse(pugi::xml_node track_child_node) con
         if (inner_node) {
             loia::String str = xml_text(inner_node);
             loia::Vec<loia::StrView> str_list = muse::text_ops::split(str, ' ');
-            if (str_list.size() > 12) {
-                GPTrack::RSE rse;
-                rse.pan = muse::text_ops::to_float(str_list[11]);
-                rse.volume = muse::text_ops::to_float(str_list[12]);
-                return rse;
+            if (str_list.size() <= 12) {
+                throw std::out_of_range("invalid GP track RSE parameters");
             }
+            GPTrack::RSE rse;
+            rse.pan = muse::text_ops::to_float(str_list[11]);
+            rse.volume = muse::text_ops::to_float(str_list[12]);
+            return rse;
         }
     }
 
@@ -867,10 +874,16 @@ GPMasterBar::TimeSig GP67DomBuilder::read_time_sig(pugi::xml_node time_node) con
     const loia::String time = xml_text(time_node);
     const loia::Vec<loia::StrView> time_sig = muse::text_ops::split(time, '/');
     if (time_sig.size() < 2) {
-        return GPMasterBar::TimeSig{};
+        throw std::out_of_range("invalid GP time signature");
     }
-    GPMasterBar::TimeSig sig{muse::text_ops::to_int(time_sig[0]), muse::text_ops::to_int(time_sig[1])};
-    return sig;
+    bool num_ok = false;
+    bool denom_ok = false;
+    const int numerator = muse::text_ops::to_int(time_sig[0], &num_ok);
+    const int denominator = muse::text_ops::to_int(time_sig[1], &denom_ok);
+    if (!num_ok || !denom_ok || numerator <= 0 || denominator <= 0) {
+        throw std::out_of_range("invalid GP time signature");
+    }
+    return GPMasterBar::TimeSig{numerator, denominator};
 }
 
 void GP67DomBuilder::read_note_x_properties(pugi::xml_node properties_node, GPNote *note) {
@@ -1368,10 +1381,18 @@ loia::Vec<GPMasterBar::Fermata> GP67DomBuilder::read_fermatas(pugi::xml_node fer
             } else if (node_name == "Offset") {
                 loia::String str = xml_text(fermata_property);
                 loia::Vec<loia::StrView> numbers = muse::text_ops::split(str, '/');
-                if (numbers.size() >= 2) {
-                    fermata.offset_num = muse::text_ops::to_int(numbers[0]);
-                    fermata.offset_denom = muse::text_ops::to_int(numbers[1]);
+                if (numbers.size() != 2) {
+                    throw std::out_of_range("invalid GP fermata offset");
                 }
+                bool num_ok = false;
+                bool denom_ok = false;
+                const int num = muse::text_ops::to_int(numbers[0], &num_ok);
+                const int denom = muse::text_ops::to_int(numbers[1], &denom_ok);
+                if (!num_ok || !denom_ok || denom <= 0) {
+                    throw std::out_of_range("invalid GP fermata offset");
+                }
+                fermata.offset_num = num;
+                fermata.offset_denom = denom;
             } else if (node_name == "Length") {
                 fermata.length = muse::text_ops::to_float(xml_text(fermata_property));
             }

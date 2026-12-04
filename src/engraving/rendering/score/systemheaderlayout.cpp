@@ -24,6 +24,7 @@
 
 #include <climits>
 
+#include <loia/algo.h>
 #include <loia/hash_map.h>
 
 #include "dom/bracket.h"
@@ -282,8 +283,12 @@ void SystemHeaderLayout::set_brackets_x_position(System *system, double x_positi
 
 void SystemHeaderLayout::layout_brackets_vertical(System *system, LayoutContext &ctx) {
     for (Bracket *b : system->brackets()) {
+        const int max_staff_idx = static_cast<int>(system->staves().size()) - 1;
         int staff_idx1 = static_cast<int>(b->first_staff());
-        int staff_idx2 = static_cast<int>(b->last_staff());
+        int staff_idx2 = loia::min(static_cast<int>(b->last_staff()), max_staff_idx);
+        if (staff_idx1 < 0 || staff_idx1 > staff_idx2) {
+            continue;
+        }
         double sy = 0; // assume bracket not visible
         double ey = 0;
         // if start staff not visible, try next staff

@@ -22,6 +22,7 @@
 #pragma once
 
 #include <cmath>
+#include <cstddef>
 
 #include <loia/algo.h>
 #include <loia/vec.h>

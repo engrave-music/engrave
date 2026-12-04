@@ -61,8 +61,12 @@ int step2tpc(int step, AccidentalVal alter) {
         -2, 5,  12, 19, 26, 33, 40, // B
     };
 
+    constexpr int spellings_count = static_cast<int>(sizeof(spellings) / sizeof(*spellings));
     int i = (step * ::mu::engraving::tpcs_per_step) + (int(alter) - int(AccidentalVal::MIN));
-    assert(i >= 0 && (i < int(sizeof(spellings) / sizeof(*spellings))));
+    assert(step >= 0 && step < ::mu::engraving::step_delta_octave && i >= 0 && i < spellings_count);
+    if (step < 0 || step >= ::mu::engraving::step_delta_octave || i < 0 || i >= spellings_count) {
+        return Tpc::TPC_INVALID;
+    }
     return spellings[i];
 }
 

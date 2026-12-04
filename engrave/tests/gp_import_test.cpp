@@ -41,6 +41,8 @@
 #include "engraving/dom/slur.h"
 #include "engraving/dom/spanner.h"
 #include "global/flatmap.h"
+#include "global/io/buffer.h"
+#include "global/serialization/zipwriter.h"
 #include "importexport/guitarpro/internal/importgtp.h"
 #include <engrave/engrave.h>
 #include <engrave/fs.h>
@@ -673,6 +675,87 @@ TEST(GuitarProImport, GP5LyricsWithCrLfAndDoubleSpacesPreserveBeatAlignment) {
     };
     EXPECT_EQ(placed, expected);
     ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
+}
+
+loia::Vec<loia::u8> make_gp7_archive(std::string_view gpif) {
+    muse::io::Buffer buf;
+    buf.open(muse::io::IODevice::WRITE_ONLY);
+    {
+        muse::ZipWriter writer(&buf);
+        constexpr std::string_view version = "7.0";
+        writer.add_file("VERSION", loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(version.data()), version.size()));
+        writer.add_file("Content/score.gpif", loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(gpif.data()), gpif.size()));
+        writer.close();
+    }
+    return buf.data();
+}
+
+std::string minimal_gp7_xml(std::string_view time_text, std::string_view fermatas_xml) {
+    std::string xml = R"(<?xml version="1.0" encoding="utf-8"?>
+<GPIF>
+<GPVersion>7</GPVersion>
+<GPRevision>12017</GPRevision>
+<Encoding><EncodingDescription>GP7</EncodingDescription></Encoding>
+<Score><Title><![CDATA[]]></Title></Score>
+<MasterTrack>
+<Tracks>0</Tracks>
+<Automations><Automation><Type>Tempo</Type><Linear>false</Linear><Bar>0</Bar><Position>0</Position><Value>120 2</Value></Automation></Automations>
+</MasterTrack>
+<Tracks>
+<Track id="0">
+<Name><![CDATA[Guitar]]></Name>
+<ShortName><![CDATA[Gt]]></ShortName>
+<InstrumentSet><Name>Electric Guitar</Name><Type>electricGuitar</Type><LineCount>5</LineCount></InstrumentSet>
+<Transpose><Chromatic>0</Chromatic><Octave>-1</Octave></Transpose>
+<Staves><Staff><Properties><Property name="Tuning"><Pitches>40 45 50 55 59 64</Pitches></Property></Properties></Staff></Staves>
+</Track>
+</Tracks>
+<MasterBars>
+<MasterBar>
+<Key><AccidentalCount>0</AccidentalCount><Mode>Major</Mode></Key>
+<Time>)";
+    xml += time_text;
+    xml += "</Time>\n";
+    xml += fermatas_xml;
+    xml += R"(<Bars>0</Bars>
+</MasterBar>
+</MasterBars>
+<Bars><Bar id="0"><Clef>G2</Clef><Voices>0 -1 -1 -1</Voices></Bar></Bars>
+<Voices><Voice id="0"><Beats>0</Beats></Voice></Voices>
+<Beats><Beat id="0"><Dynamic>MF</Dynamic><Rhythm ref="0"/><Notes>0</Notes></Beat></Beats>
+<Notes><Note id="0"><Properties><Property name="Fret"><Fret>0</Fret></Property><Property name="Midi"><Number>64</Number></Property><Property name="String"><String>5</String></Property></Properties></Note></Notes>
+<Rhythms><Rhythm id="0"><NoteValue>Whole</NoteValue></Rhythm></Rhythms>
+</GPIF>)";
+    return xml;
+}
+
+TEST(GuitarProImport, GP7MalformedTimeSignatureAndFermataOffsetReturnInvalidInput) {
+    const auto valid_bytes = make_gp7_archive(
+        minimal_gp7_xml("4/4", "<Fermatas><Fermata><Type>Medium</Type><Offset>0/1</Offset><Length>1</Length></Fermata></Fermatas>\n"));
+    auto valid = g_engine->open(valid_bytes.span(), {.format = engrave::Format::GUITAR_PRO});
+    ASSERT_TRUE(valid) << valid.error().message.c_str();
+
+    const auto time_noslash = make_gp7_archive(minimal_gp7_xml("4", ""));
+    auto res_noslash = g_engine->open(time_noslash.span(), {.format = engrave::Format::GUITAR_PRO});
+    ASSERT_FALSE(res_noslash);
+    EXPECT_EQ(res_noslash.error().code, engrave::ErrorCode::INVALID_INPUT);
+
+    const auto time_zero_denom = make_gp7_archive(minimal_gp7_xml("4/0", ""));
+    auto res_zero_denom = g_engine->open(time_zero_denom.span(), {.format = engrave::Format::GUITAR_PRO});
+    ASSERT_FALSE(res_zero_denom);
+    EXPECT_EQ(res_zero_denom.error().code, engrave::ErrorCode::INVALID_INPUT);
+
+    const auto fermata_noslash = make_gp7_archive(
+        minimal_gp7_xml("4/4", "<Fermatas><Fermata><Type>Medium</Type><Offset>1</Offset><Length>1</Length></Fermata></Fermatas>\n"));
+    auto res_fermata_noslash = g_engine->open(fermata_noslash.span(), {.format = engrave::Format::GUITAR_PRO});
+    ASSERT_FALSE(res_fermata_noslash);
+    EXPECT_EQ(res_fermata_noslash.error().code, engrave::ErrorCode::INVALID_INPUT);
+
+    const auto fermata_zero_denom = make_gp7_archive(
+        minimal_gp7_xml("4/4", "<Fermatas><Fermata><Type>Medium</Type><Offset>1/0</Offset><Length>1</Length></Fermata></Fermatas>\n"));
+    auto res_fermata_zero = g_engine->open(fermata_zero_denom.span(), {.format = engrave::Format::GUITAR_PRO});
+    ASSERT_FALSE(res_fermata_zero);
+    EXPECT_EQ(res_fermata_zero.error().code, engrave::ErrorCode::INVALID_INPUT);
 }
 
 } // namespace

@@ -22,6 +22,7 @@
 #include "engravingfont.h"
 
 #include <initializer_list>
+#include <stdexcept>
 
 #include <loia/hash_map.h>
 #include <loia/json.h>
@@ -513,9 +514,21 @@ void EngravingFont::compute_metrics(EngravingFont::Sym &sym, const Smufl::Code &
 // Symbol properties
 // =============================================
 
-EngravingFont::Sym &EngravingFont::sym(SymId id) { return symbols_[static_cast<size_t>(id)]; }
+EngravingFont::Sym &EngravingFont::sym(SymId id) {
+    const size_t idx = static_cast<size_t>(id);
+    if (idx >= symbols_.size()) {
+        throw std::out_of_range("EngravingFont::sym");
+    }
+    return symbols_[idx];
+}
 
-const EngravingFont::Sym &EngravingFont::sym(SymId id) const { return symbols_[static_cast<size_t>(id)]; }
+const EngravingFont::Sym &EngravingFont::sym(SymId id) const {
+    const size_t idx = static_cast<size_t>(id);
+    if (idx >= symbols_.size()) {
+        throw std::out_of_range("EngravingFont::sym");
+    }
+    return symbols_[idx];
+}
 
 char32_t EngravingFont::sym_code(SymId id) const {
     const Sym &s = sym(id);

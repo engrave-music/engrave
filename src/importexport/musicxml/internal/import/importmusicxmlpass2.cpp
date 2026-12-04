@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 
 #include <loia/array.h>
 #include <loia/box.h>
@@ -1998,7 +1999,7 @@ static void reset_tuplets(Tuplets &tuplets) {
             const Fraction missing_duration = MusicXmlTupletState::missing_tuplet_duration(actual_duration);
             LOGD("tuplet %p not stopped at end of measure, tick %s duration %s missing %s", tuplet, tuplet->tick().to_string().c_str(),
                  actual_duration.to_string().c_str(), missing_duration.to_string().c_str());
-            if (actual_duration > Fraction(0, 1) && missing_duration > Fraction(0, 1)) {
+            if (!tuplet->elements().empty() && actual_duration > Fraction(0, 1) && missing_duration > Fraction(0, 1)) {
                 LOGD("add missing %s to previous tuplet", missing_duration.to_string().c_str());
                 const DurationElement *first_element = tuplet->elements()[0];
                 // appended the rest to the current end of the tuplet (firstElement->tick() + actualDuration)
@@ -7319,6 +7320,9 @@ Note *MusicXmlParserPass2::note(const loia::String &part_id, Measure *measure, c
                 head_scheme = is_german ? NoteHeadScheme::HEAD_PITCHNAME_GERMAN : NoteHeadScheme::HEAD_PITCHNAME;
             } else {
                 static constexpr loia::Array<loia::StrView, 7> names = {"Do", "Re", "Mi", "Fa", "Sol", "La", "Si"};
+                if (mnp.step() < 0 || static_cast<size_t>(mnp.step()) >= names.size()) {
+                    throw std::out_of_range("invalid MusicXML pitch step");
+                }
                 const bool is_fixed = muse::text_ops::from_ascii(names[mnp.step()]) == notehead_text;
                 head_scheme = is_fixed ? NoteHeadScheme::HEAD_SOLFEGE_FIXED : NoteHeadScheme::HEAD_SOLFEGE;
             }

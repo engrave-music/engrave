@@ -530,7 +530,7 @@ inline loia::String &remove_all(loia::String &s, loia::StrView needle) noexcept 
 
 loia::String &remove_range(loia::String &s, loia::usize position, loia::usize n = npos) noexcept;
 
-// Removes only the first occurrence of ch, matching legacy muse::String::remove(Char).
+// Removes only the first occurrence of ch.
 inline loia::String &remove_first_char(loia::String &s, char32_t ch) noexcept {
     const detail::Utf8CharBuf needle(ch);
     if (const auto pos = s.view().find(needle.view())) {

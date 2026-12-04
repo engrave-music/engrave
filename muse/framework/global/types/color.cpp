@@ -1,5 +1,7 @@
 #include "color.h"
 
+#include <cstddef>
+
 #include <loia/algo.h>
 
 namespace muse {

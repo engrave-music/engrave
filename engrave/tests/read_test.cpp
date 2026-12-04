@@ -10480,3 +10480,60 @@ TEST(Utf8Score, PainterWordWrapAndJustificationTreatUnicodeSpacesAsSpaces) {
         EXPECT_NEAR(justified[i].right - lines[i].right, i < 2 ? width - fits : 0.0, 2.0);
     }
 }
+
+TEST(Read, MusicXmlMalformedPartGroupAndPitchStepReturnInvalidInput) {
+    auto make_musicxml = [](std::string_view part_list_body, std::string_view step_text) {
+        std::string xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1">
+  <part-list>
+)";
+        xml += part_list_body;
+        xml += R"(  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+      <note><pitch><step>)";
+        xml += step_text;
+        xml +=
+            R"(</step><octave>4</octave></pitch><duration>4</duration><type>whole</type><notehead-text><display-text>Do</display-text></notehead-text></note>
+    </measure>
+  </part>
+</score-partwise>)";
+        return xml;
+    };
+
+    const std::string valid_xml = make_musicxml(R"(    <part-group type="start" number="1"><group-symbol>bracket</group-symbol></part-group>
+    <score-part id="P1"><part-name>Music</part-name></score-part>
+    <part-group type="stop" number="1"/>
+)",
+                                                "C");
+    auto valid = g_engine->open(as_bytes(valid_xml), {.format = engrave::Format::MUSIC_XML});
+    ASSERT_TRUE(valid) << valid.error().message.c_str();
+
+    const std::string empty_tail_group = make_musicxml(R"(    <score-part id="P1"><part-name>Music</part-name></score-part>
+    <part-group type="start" number="1"><group-symbol>bracket</group-symbol></part-group>
+    <part-group type="stop" number="1"/>
+)",
+                                                       "C");
+    auto res_empty_tail = g_engine->open(as_bytes(empty_tail_group), {.format = engrave::Format::MUSIC_XML});
+    ASSERT_FALSE(res_empty_tail);
+    EXPECT_EQ(res_empty_tail.error().code, engrave::ErrorCode::INVALID_INPUT);
+
+    const std::string dup_part_group =
+        make_musicxml(R"(    <part-group type="start" number="1"><group-symbol>bracket</group-symbol></part-group>
+    <score-part id="P1"><part-name>Music</part-name></score-part>
+    <score-part id="P1"><part-name>Dup</part-name></score-part>
+    <part-group type="stop" number="1"/>
+)",
+                      "C");
+    auto res_dup_part = g_engine->open(as_bytes(dup_part_group), {.format = engrave::Format::MUSIC_XML});
+    ASSERT_FALSE(res_dup_part);
+    EXPECT_EQ(res_dup_part.error().code, engrave::ErrorCode::INVALID_INPUT);
+
+    const std::string invalid_step = make_musicxml(R"(    <score-part id="P1"><part-name>Music</part-name></score-part>
+)",
+                                                   "2");
+    auto res_invalid_step = g_engine->open(as_bytes(invalid_step), {.format = engrave::Format::MUSIC_XML});
+    ASSERT_FALSE(res_invalid_step);
+    EXPECT_EQ(res_invalid_step.error().code, engrave::ErrorCode::INVALID_INPUT);
+}

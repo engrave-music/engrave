@@ -23,6 +23,7 @@
 #include "importmusicxmlpass1.h"
 
 #include <algorithm>
+#include <stdexcept>
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
@@ -157,6 +158,10 @@ bool NoteList::notes_overlap(const StartStop &n1, const StartStop &n2) const { r
  */
 
 bool NoteList::staves_overlap(const int staff1, const int staff2) const {
+    if (staff1 < 0 || staff2 < 0 || static_cast<size_t>(staff1) >= staff_note_lists.size() ||
+        static_cast<size_t>(staff2) >= staff_note_lists.size()) {
+        return false;
+    }
     for (size_t i = 0; i < staff_note_lists[staff1].size(); ++i) {
         for (size_t j = 0; j < staff_note_lists[staff2].size(); ++j) {
             if (notes_overlap(staff_note_lists[staff1][i], staff_note_lists[staff2][j])) {
@@ -1434,6 +1439,10 @@ void MusicXmlParserPass1::score_partwise() {
     // handle the explicit brackets
     const loia::Vec<Part *> &il = score_->parts();
     for (const auto &group : part_group_list) {
+        if (group.start < 0 || group.span < 0 || static_cast<size_t>(group.start) >= il.size() ||
+            static_cast<size_t>(group.span) > il.size() - static_cast<size_t>(group.start)) {
+            throw std::out_of_range("MusicXML part group out of range");
+        }
         // determine span in staves
         // and span all barlines except last if applicable
         size_t staves_span = 0;

@@ -138,7 +138,7 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
         // Calculate leading and trailing parts widths. Lyrics
         // should have text layout to be able to do it correctly.
         DO_ASSERT(ldata->blocks.size() != 0);
-        if (!leading.empty() || !trailing.empty()) {
+        if (!ldata->blocks.empty() && (!leading.empty() || !trailing.empty())) {
             const TextBlock &tb = ldata->blocks[0];
 
             const double leading_width = tb.xpos(muse::text_ops::codepoint_count(leading), item) - tb.bounding_rect().x();

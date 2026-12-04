@@ -24,6 +24,7 @@
 #define MUSE_DRAW_PAINTERPATH_H
 
 #include <cmath>
+#include <cstddef>
 
 #include <loia/string.h>
 #include <loia/vec.h>

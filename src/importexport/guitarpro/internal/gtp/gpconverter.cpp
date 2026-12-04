@@ -1,5 +1,7 @@
 #include "gpconverter.h"
 
+#include <stdexcept>
+
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/btree.h>
@@ -728,6 +730,9 @@ void GPConverter::configure_grace_chord(const GPBeat *beat, ChordRest *cr, GPBea
 
 void GPConverter::add_time_sig(const GPMasterBar *m_b, Measure *measure) {
     GPMasterBar::TimeSig sig = m_b->time_sig();
+    if (sig.numerator <= 0 || sig.denominator <= 0) {
+        throw std::out_of_range("invalid GP time signature");
+    }
     Fraction tick = measure->tick();
     auto score_time_sig = Fraction(sig.numerator, sig.denominator);
     measure->set_ticks(score_time_sig);
@@ -956,7 +961,7 @@ void GPConverter::add_key_sig(const GPMasterBar *m_b, Measure *measure) {
             LOGE() << "Unprocessable key for key signature";
             num_sharps = 0;
         }
-        num_sharps = static_cast<int>(num_sharps) % 12;
+        num_sharps %= 12;
         if (use_flats) {
             key = sharps_to_flat_keys_converter_[num_sharps];
         } else {
@@ -1387,6 +1392,9 @@ void GPConverter::add_fermatas() {
     for (const auto &fr : this->fermatas) {
         const auto &measure = fr.first;
         const auto &gp_fermata = fr.second;
+        if (gp_fermata.offset_denom <= 0) {
+            continue;
+        }
         Fraction tick = Fraction::from_ticks(mu::engraving::Constants::division * gp_fermata.offset_num / gp_fermata.offset_denom);
         // bellow how gtp fermata timeStretch converting to MU timeStretch
         float converting_length = 1.5f - gp_fermata.length * 0.5f + gp_fermata.length * gp_fermata.length * 3;

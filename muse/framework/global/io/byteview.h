@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <cstddef>
+
 #include <loia/span.h>
 
 #include "iodevice.h"

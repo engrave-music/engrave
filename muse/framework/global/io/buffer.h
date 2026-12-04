@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <cstddef>
+
 #include <loia/types.h>
 #include <loia/vec.h>
 
