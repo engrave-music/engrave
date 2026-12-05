@@ -126,8 +126,8 @@ void TremoloTwoChord::set_tremolo_type(TremoloType t) {
 //   reset
 //---------------------------------------------------------
 
-void TremoloTwoChord::reset() {
-    EngravingItem::reset();
+void TremoloTwoChord::reset_impl() {
+    EngravingItem::reset_impl();
     if (user_modified()) {
         //undoChangeProperty(Pid::BEAM_POS, PropertyValue::fromValue(beamPos()));
         change_property(Pid::USER_MODIFIED, false);
@@ -291,11 +291,11 @@ PropertyValue TremoloTwoChord::property_default_impl(Pid property_id) const {
 //   scanElements
 //---------------------------------------------------------
 
-void TremoloTwoChord::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void TremoloTwoChord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     if (chord() && chord()->tremolo_chord_type() == TremoloChordType::TREMOLO_SECOND_CHORD) {
         return;
     }
-    EngravingItem::scan_elements(func);
+    EngravingItem::scan_elements_impl(func);
 }
 
 void TremoloTwoChord::clear_beam_segments_impl() {

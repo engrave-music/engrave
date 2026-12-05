@@ -68,8 +68,8 @@ public:
 
     LyricsSyllabic syllabic() const { return syllabic_; }
 
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
 
     const Fraction &ticks() const { return ticks_; }
 
@@ -94,13 +94,11 @@ private:
 public:
     bool is_melisma() const;
 
-    using EngravingObject::change_property;
-
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
-    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
-    void reset() override;
+    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
+    void reset_impl();
     void trigger_layout() const override;
 
     double y_relative_to_staff() const;
@@ -243,8 +241,8 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid property_id) const;
-    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
-    void reset() override;
+    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
+    void reset_impl();
 
     Lyrics *find_lyrics_in_previous_repeat_seg() const;
     Lyrics *find_adjacent_lyrics_or_default() const;

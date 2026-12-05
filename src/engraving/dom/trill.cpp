@@ -53,7 +53,7 @@ TrillSegment::TrillSegment(Trill *sp) : LineSegment(ElementType::TRILL_SEGMENT, 
 //   remove
 //---------------------------------------------------------
 
-void TrillSegment::remove(EngravingItem *e) {
+void TrillSegment::remove_impl(EngravingItem *e) {
     if (trill()->accidental() == e) {
         // accidental is part of trill
         trill()->set_accidental(nullptr);
@@ -109,7 +109,7 @@ void TrillSegment::symbol_line(SymId start, SymId fill, SymId end) {
 //   scanElements
 //---------------------------------------------------------
 
-void TrillSegment::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void TrillSegment::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
     if (is_single_type() || is_begin_type()) {
         Accidental *a = trill()->accidental();
@@ -156,7 +156,7 @@ Trill::Trill(const Trill &t) : SLine(t) {
 
 Trill::~Trill() { delete ornament_; }
 
-EngravingItem *Trill::linked_clone() {
+EngravingItem *Trill::linked_clone_impl() {
     Trill *linked_trill = clone();
     Ornament *linked_ornament = to_ornament(ornament_->linked_clone());
     linked_trill->set_ornament(linked_ornament);
@@ -169,15 +169,15 @@ EngravingItem *Trill::linked_clone() {
 //   remove
 //---------------------------------------------------------
 
-void Trill::remove(EngravingItem *e) {
+void Trill::remove_impl(EngravingItem *e) {
     if (e == accidental_) {
         accidental_ = nullptr;
         e->removed();
     }
 }
 
-void Trill::set_track(track_idx_t n) {
-    EngravingItem::set_track(n);
+void Trill::set_track_impl(track_idx_t n) {
+    EngravingItem::set_track_impl(n);
 
     for (SpannerSegment *ss : spanner_segments()) {
         ss->set_track(n);
@@ -188,8 +188,8 @@ void Trill::set_track(track_idx_t n) {
     }
 }
 
-void Trill::set_score(Score *s) {
-    Spanner::set_score(s);
+void Trill::set_score_impl(Score *s) {
+    Spanner::set_score_impl(s);
     if (ornament_) {
         ornament_->set_score(s);
     }
@@ -322,7 +322,7 @@ static const ElementStyle trill_segment_style = ElementStyle::of(StyledProperty{
 LineSegment *Trill::create_line_segment_impl() {
     TrillSegment *seg = new TrillSegment(this);
     seg->set_track(track());
-    seg->EngravingItem::set_color(line_color());
+    seg->EngravingItem::set_color_impl(line_color());
     seg->init_element_style(&::trill_segment_style);
     return seg;
 }

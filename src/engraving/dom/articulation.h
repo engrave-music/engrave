@@ -119,7 +119,7 @@ public:
 
     void set_text(Text *t) { text_ = t; }
 
-    void set_visible(bool f) override;
+    void set_visible_impl(bool f);
 
     loia::String articulation_name() const; // type-name of articulation; used for midi rendering
     static loia::String sym_id2_articulation_name(SymId sym_id);
@@ -131,7 +131,7 @@ public:
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
-    void reset_property(Pid id) override;
+    void reset_property_impl(Pid id);
     Sid get_property_style_impl(Pid id) const;
 
     void set_direction(DirectionV d) { direction_ = d; }
@@ -178,7 +178,7 @@ public:
 
     bool is_basic_articulation() const;
 
-    void style_changed() override;
+    void style_changed_impl();
 
     bool is_on_cross_beam_side() const;
 

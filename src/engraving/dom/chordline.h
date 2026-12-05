@@ -76,7 +76,7 @@ public:
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
-    void reset_property(Pid) override;
+    void reset_property_impl(Pid);
 
     bool is_to_the_left() const { return chord_line_type_ == ChordLineType::PLOP || chord_line_type_ == ChordLineType::SCOOP; }
 
@@ -109,8 +109,8 @@ public:
     void read_source_offsets(const loia::Array<PointF, 4> &xml, double unit);
     loia::Array<PointF, 4> xml_source_offsets() const;
     PainterPath source_offset_path(double spatium, double mag) const;
-    void spatium_changed(double old_value, double new_value) override;
-    void local_spatium_changed(double old_value, double new_value) override;
+    void spatium_changed_impl(double old_value, double new_value);
+    void local_spatium_changed_impl(double old_value, double new_value);
 
     static constexpr loia::Array<Pid, 8> appearance_properties{
         Pid::COLOR,           Pid::VISIBLE, Pid::Z, Pid::SIZE_SPATIUM_DEPENDENT, Pid::CHORD_LINE_TYPE, Pid::CHORD_LINE_STRAIGHT,

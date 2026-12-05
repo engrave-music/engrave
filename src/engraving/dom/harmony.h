@@ -428,12 +428,11 @@ public:
     loia::String harmony_name() const;
 
     double base_line() const override;
-    void spatium_changed(double old_value, double new_value) override;
-    void local_spatium_changed(double old_value, double new_value) override;
+    void spatium_changed_impl(double old_value, double new_value);
+    void local_spatium_changed_impl(double old_value, double new_value);
     void set_harmony(const loia::String &s);
 
-    void change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
-    using EngravingObject::change_property;
+    void change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps);
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
     PropertyValue property_default_impl(Pid id) const;
@@ -444,7 +443,7 @@ public:
 
     void set_bass_scale(double v) { bass_scale_ = v; }
 
-    void set_color(const Color &color) override;
+    void set_color_impl(const Color &color);
 
     bool do_not_stack_modifiers() const { return do_not_stack_modifiers_; }
 

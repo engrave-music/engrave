@@ -78,7 +78,7 @@ public:
 
     Segment *segment() const { return is_system_divider() ? nullptr : (Segment *) ownership_parent(); }
 
-    void reset() override;
+    void reset_impl();
 
 protected:
     Symbol(ElementType type, const Symbol &);

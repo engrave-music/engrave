@@ -58,9 +58,9 @@ public:
     ChordRest &operator=(const ChordRest &) = delete;
     ~ChordRest();
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    void unlink_tracked() override;
+    void unlink_tracked_impl();
 
     Segment *segment() const {
         if (is_chord()) {
@@ -126,7 +126,7 @@ public:
         return cross_measure_ == CrossMeasure::FIRST ? cross_measure_t_dur_.ticks() : duration_type_.ticks();
     }
 
-    void set_track(track_idx_t val) override;
+    void set_track_impl(track_idx_t val);
 
     const loia::Vec<Lyrics *> &lyrics() const { return lyrics_; }
 
@@ -138,8 +138,8 @@ public:
     bool is_melisma_end() const;
     void set_melisma_end(bool v);
 
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
     void remove_delete_beam(bool beamed);
     void replace_beam(Beam *new_beam);
 
@@ -164,8 +164,8 @@ public:
 
     void set_cross_measure_duration_type(TDuration v) { cross_measure_t_dur_ = v; }
 
-    void change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps = PropertyFlags::NOSTYLE) override;
-    void local_spatium_changed(double old_value, double new_value) override;
+    void change_property_impl(Pid id, const PropertyValue &new_value, PropertyFlags ps = PropertyFlags::NOSTYLE);
+    void local_spatium_changed_impl(double old_value, double new_value);
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
@@ -176,7 +176,7 @@ public:
 
     Segment *next_segment_after_cr(SegmentType types) const;
 
-    void set_score(Score *s) override;
+    void set_score_impl(Score *s);
 
     bool is_full_measure_rest() const { return duration_type_ == DurationType::V_MEASURE; }
 

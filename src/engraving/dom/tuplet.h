@@ -68,10 +68,10 @@ public:
 
     void set_ownership_parent(DummyParentOr<Measure> parent);
 
-    void set_track(track_idx_t val) override;
+    void set_track_impl(track_idx_t val);
 
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
 
     Text *number() const { return has_layout_data() ? ldata()->number : nullptr; }
 
@@ -109,9 +109,9 @@ public:
         return std::find(current_elements_.begin(), current_elements_.end(), el) != current_elements_.end();
     }
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    void reset() override;
+    void reset_impl();
 
     TDuration base_len() const { return base_len_; }
 
@@ -149,8 +149,8 @@ public:
 
     const PointF &user_p2() const { return user_p2_; }
 
-    void set_visible(bool f) override;
-    void set_color(const Color &col) override;
+    void set_visible_impl(bool f);
+    void set_color_impl(const Color &col);
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);

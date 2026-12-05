@@ -257,11 +257,11 @@ PropertyValue TextLine::get_property_impl(Pid id) const {
 //   undoChangeProperty
 //---------------------------------------------------------
 
-void TextLine::change_property(Pid id, const engraving::PropertyValue &v, PropertyFlags ps) {
+void TextLine::change_property_impl(Pid id, const engraving::PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::SYSTEM_FLAG) {
         mutate_text_line_property(*this, v);
         return;
     }
-    TextLineBase::change_property(id, v, ps);
+    TextLineBase::change_property_impl(id, v, ps);
 }
 } // namespace mu::engraving

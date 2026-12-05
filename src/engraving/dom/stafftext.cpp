@@ -49,8 +49,8 @@ StaffText::StaffText(const StaffText &t) : StaffTextBase(t) {
 
 StaffText::~StaffText() { delete sound_flag_; }
 
-EngravingItem *StaffText::linked_clone() {
-    StaffText *clone = static_cast<StaffText *>(StaffTextBase::linked_clone());
+EngravingItem *StaffText::linked_clone_impl() {
+    StaffText *clone = static_cast<StaffText *>(StaffTextBase::linked_clone_impl());
 
     if (clone->sound_flag_ && sound_flag_) {
         mutate_link_objects(clone->sound_flag_, sound_flag_);
@@ -66,15 +66,15 @@ PropertyValue StaffText::property_default_impl(Pid id) const {
     }
 }
 
-void StaffText::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void StaffText::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     if (sound_flag_) {
         sound_flag_->scan_elements(func);
     }
 
-    StaffTextBase::scan_elements(func);
+    StaffTextBase::scan_elements_impl(func);
 }
 
-void StaffText::add(EngravingItem *e) {
+void StaffText::add_impl(EngravingItem *e) {
     e->set_ownership_parent(this);
     e->set_track(track());
 
@@ -87,10 +87,10 @@ void StaffText::add(EngravingItem *e) {
         default: break;
     }
 
-    StaffTextBase::add(e);
+    StaffTextBase::add_impl(e);
 }
 
-void StaffText::remove(EngravingItem *e) {
+void StaffText::remove_impl(EngravingItem *e) {
     switch (e->type()) {
         case ElementType::SOUND_FLAG: {
             if (sound_flag() == e) {
@@ -106,11 +106,11 @@ void StaffText::remove(EngravingItem *e) {
         default: break;
     }
 
-    StaffTextBase::remove(e);
+    StaffTextBase::remove_impl(e);
 }
 
-void StaffText::set_track(track_idx_t idx) {
-    StaffTextBase::set_track(idx);
+void StaffText::set_track_impl(track_idx_t idx) {
+    StaffTextBase::set_track_impl(idx);
 
     if (sound_flag_) {
         sound_flag_->set_track(idx);

@@ -70,11 +70,11 @@ void HBox::compute_min_width_impl() {
 
 ///   Add new EngravingItem \a el to Box
 
-void Box::add(EngravingItem *e) {
+void Box::add_impl(EngravingItem *e) {
     if (e->is_text()) {
         to_text(e)->set_layout_to_parent_width(true);
     }
-    MeasureBase::add(e);
+    MeasureBase::add_impl(e);
 }
 
 double Box::absolute_from_spatium_impl(const Spatium &val) const {
@@ -287,7 +287,7 @@ VBox::VBox(const VBox &v) : VBox(ElementType::VBOX, v) {}
 VBox::VBox(ElementType type, const VBox &v)
     : Box(type, v), padding_to_notation_above_(v.padding_to_notation_above_), padding_to_notation_below_(v.padding_to_notation_below_) {}
 
-void VBox::add(EngravingItem *e) {
+void VBox::add_impl(EngravingItem *e) {
     IF_ASSERT_FAILED(e) { return; }
     if (e->is_layout_break()) {
         const LayoutBreakType type = to_layout_break(e)->layout_break_type();
@@ -297,7 +297,7 @@ void VBox::add(EngravingItem *e) {
         }
     }
 
-    Box::add(e);
+    Box::add_impl(e);
 }
 
 double VBox::min_height() const { return absolute_from_spatium(10_sp); }
@@ -423,7 +423,7 @@ void FBox::init() {
     }
 }
 
-void FBox::add(EngravingItem *e) {
+void FBox::add_impl(EngravingItem *e) {
     e->set_ownership_parent(this);
     if (e->is_fret_diagram()) {
         add_at_idx(to_fret_diagram(e), muse::nidx);
@@ -553,14 +553,14 @@ TBox::TBox(const TBox &tbox) : VBox(ElementType::TBOX, tbox) {
 
 TBox::~TBox() { delete text_; }
 
-void TBox::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void TBox::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     text_->scan_elements(func);
-    Box::scan_elements(func);
+    Box::scan_elements_impl(func);
 }
 
 ///   Add new EngravingItem \a el to TBox
 
-void TBox::add(EngravingItem *e) {
+void TBox::add_impl(EngravingItem *e) {
     if (e->is_text()) {
         if (text_) {
             delete text_;
@@ -571,11 +571,11 @@ void TBox::add(EngravingItem *e) {
         source_child_added(*this, e);
         e->added();
     } else {
-        VBox::add(e);
+        VBox::add_impl(e);
     }
 }
 
-void TBox::remove(EngravingItem *el) {
+void TBox::remove_impl(EngravingItem *el) {
     if (el == text_) {
         // does not normally happen, since Score::deleteItem() handles this directly
         // but if it does:
@@ -588,7 +588,7 @@ void TBox::remove(EngravingItem *el) {
         source_child_added(*this, text_);
         el->removed();
     } else {
-        VBox::remove(el);
+        VBox::remove_impl(el);
     }
 }
 

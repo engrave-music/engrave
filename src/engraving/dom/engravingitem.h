@@ -344,7 +344,8 @@ public:
         return static_cast<loia::remove_cvref_t<Self> *>(self.clone_item());
     }
 
-    virtual EngravingItem *linked_clone();
+    EngravingItem *linked_clone();
+    EngravingItem *linked_clone_impl();
 
     void delete_later();
 
@@ -410,7 +411,8 @@ public:
 
     bool visible() const { return !flag(ElementFlag::INVISIBLE); }
 
-    virtual void set_visible(bool f);
+    void set_visible(bool f);
+    void set_visible_impl(bool f);
     bool display_visible() const;
 
     bool size_is_spatium_dependent_impl() const { return !flag(ElementFlag::SIZE_SPATIUM_DEPENDENT); }
@@ -475,7 +477,8 @@ public:
     bool intersects(const RectF &r) const;
 
     track_idx_t track() const;
-    virtual void set_track(track_idx_t val);
+    void set_track(track_idx_t val);
+    void set_track_impl(track_idx_t val);
 
     int z() const;
     void set_z(int val);
@@ -498,33 +501,42 @@ public:
     Part *part() const;
     Part *origin_part() const; // Delegates to an origin part for items in shared parts
 
-    virtual void add(EngravingItem *);
-    virtual void remove(EngravingItem *);
+    void add(EngravingItem *);
+    void add_impl(EngravingItem *);
+    void remove(EngravingItem *);
+    void remove_impl(EngravingItem *);
 
-    virtual void added() {}
+    void added();
 
-    virtual void removed() {}
+    void added_impl() {}
+
+    void removed();
+
+    void removed_impl() {}
 
     void change(EngravingItem *o, EngravingItem *n);
     void change_impl(EngravingItem *o, EngravingItem *n);
 
-    virtual void spatium_changed(double /*oldValue*/, double /*newValue*/);
-    virtual void local_spatium_changed(double /*oldValue*/, double /*newValue*/);
+    void spatium_changed(double old_value, double new_value);
+    void spatium_changed_impl(double /*oldValue*/, double /*newValue*/);
+    void local_spatium_changed(double old_value, double new_value);
+    void local_spatium_changed_impl(double /*oldValue*/, double /*newValue*/);
 
     // debug functions
     void dump() const;
     void dump_impl() const;
 
-    virtual void set_color(const Color &c);
+    void set_color(const Color &c);
+    void set_color_impl(const Color &c);
     virtual Color color() const;
     virtual Color cur_color() const;
 
     void add_element_linked(EngravingItem *element, bool add_to_linked_staves = true);
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
     virtual bool collect_for_drawing() const;
 
-    void reset() override; // reset all properties & position to default
+    void reset_impl(); // reset all properties & position to default
 
     double mag_s() const;
 
@@ -575,13 +587,13 @@ public:
 
     PropertyValue get_property_impl(Pid) const;
     bool set_property_impl(Pid, const PropertyValue &);
-    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
-    using EngravingObject::change_property;
+    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
     PropertyValue property_default_impl(Pid) const;
     PropertyValue property_default_with_style(Pid pid, Sid sid) const;
 
     bool custom(Pid) const;
-    virtual bool is_user_modified() const;
+    bool is_user_modified() const;
+    bool is_user_modified_impl() const;
 
     void draw_symbol(SymId id, muse::draw::Painter *p, const PointF &o = PointF(), double scale = 1.0) const;
     void draw_symbols(const SymIdList &, muse::draw::Painter *p, const PointF &o = PointF(), double scale = 1.0) const;

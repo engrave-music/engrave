@@ -233,7 +233,7 @@ public:
 
     FiguredBassItem *create_item(int line) { return new FiguredBassItem(this, line); }
 
-    void set_visible(bool f) override;
+    void set_visible_impl(bool f);
     void regenerate_text();
 
     bool on_note() const { return on_note_; }

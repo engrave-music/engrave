@@ -200,18 +200,18 @@ public:
     ~Chord();
     Chord &operator=(const Chord &) = delete;
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    EngravingItem *linked_clone() override { return new Chord(*this, true); }
+    EngravingItem *linked_clone_impl() { return new Chord(*this, true); }
 
-    void unlink_tracked() override;
+    void unlink_tracked_impl();
 
-    void set_score(Score *s) override;
+    void set_score_impl(Score *s);
     double intrinsic_mag_impl() const;
     double mag() const override;
     double note_head_width() const;
 
-    void set_color(const Color &c) override;
+    void set_color_impl(const Color &c);
     void set_stem_direction(DirectionV d);
 
     DirectionV stem_direction() const { return stem_direction_; }
@@ -324,8 +324,8 @@ public:
 
     Hook *hook() const { return has_layout_data() ? ldata()->hook : nullptr; }
 
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
 
     PointF page_pos() const override; ///< position in page coordinates
     void cmd_update_notes(AccidentalState *, staff_idx_t staff_idx);
@@ -345,7 +345,7 @@ public:
 
     void set_is_trill_cue_note(bool v);
 
-    void set_track(track_idx_t val) override;
+    void set_track_impl(track_idx_t val);
 
     double dot_pos_x() const { return ldata()->dot_pos_x; }
 
@@ -386,13 +386,13 @@ public:
     void update_articulations(const loia::FlatSet<SymId> &new_articulation_ids,
                               ArticulationsUpdateMode replace_mode = ArticulationsUpdateMode::INSERT);
 
-    void local_spatium_changed(double old_value, double new_value) override;
+    void local_spatium_changed_impl(double old_value, double new_value);
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
-    bool is_user_modified() const override;
+    bool is_user_modified_impl() const;
 
-    void reset() override;
+    void reset_impl();
 
     void sort_notes();
 
@@ -402,10 +402,9 @@ public:
 
     Note *first_grace_or_note();
 
-    void change_property(Pid id, const PropertyValue &new_value);
-    void change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps) override;
+    void change_property_impl(Pid id, const PropertyValue &new_value, PropertyFlags ps);
 
-    void style_changed() override;
+    void style_changed_impl();
 
     bool allow_kerning_above() const { return ldata()->allow_kerning_above; }
 

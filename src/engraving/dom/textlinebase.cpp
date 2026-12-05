@@ -88,8 +88,8 @@ bool TextLineBaseSegment::set_property_impl(Pid id, const PropertyValue &v) {
 //   spatiumChanged
 //---------------------------------------------------------
 
-void TextLineBaseSegment::spatium_changed(double ov, double nv) {
-    LineSegment::spatium_changed(ov, nv);
+void TextLineBaseSegment::spatium_changed_impl(double ov, double nv) {
+    LineSegment::spatium_changed_impl(ov, nv);
 
     text_line_base()->spatium_changed(ov, nv);
     text_->spatium_changed(ov, nv);
@@ -144,7 +144,7 @@ static constexpr loia::Array<Pid, 45> text_line_base_property_id = {{Pid::LINE_V
 
 const loia::Array<Pid, 45> &TextLineBase::text_line_base_property_ids() { return ::mu::engraving::text_line_base_property_id; }
 
-void TextLineBase::reset() {
+void TextLineBase::reset_impl() {
     loia::String begin_text = begin_text_value;
     loia::String cont_text = continue_text_value;
     loia::String end_text = end_text_value;
@@ -152,7 +152,7 @@ void TextLineBase::reset() {
     bool cont_styled = is_styled(Pid::CONTINUE_TEXT);
     bool end_styled = is_styled(Pid::END_TEXT);
 
-    SLine::reset();
+    SLine::reset_impl();
     if (!begin_styled) {
         change_property(Pid::BEGIN_TEXT, begin_text, PropertyFlags::UNSTYLED);
     }
@@ -195,7 +195,7 @@ TextLineBase::TextLineBase(const ElementType &type, EngravingObject *parent, Ele
 //   spatiumChanged
 //---------------------------------------------------------
 
-void TextLineBase::spatium_changed(double /*ov*/, double /*nv*/) {}
+void TextLineBase::spatium_changed_impl(double /*ov*/, double /*nv*/) {}
 
 //---------------------------------------------------------
 //   getProperty

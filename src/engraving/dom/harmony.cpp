@@ -904,8 +904,8 @@ const ParsedChord *Harmony::parsed_form() const {
     return chords_.front()->get_parsed_chord();
 }
 
-void Harmony::set_color(const Color &color) {
-    EngravingItem::set_color(color);
+void Harmony::set_color_impl(const Color &color) {
+    EngravingItem::set_color_impl(color);
 
     for (const HarmonyRenderItem &item : ldata()->render_item_list()) {
         if (const ChordSymbolParen *paren = item.as_paren()) {
@@ -951,13 +951,13 @@ void TextSegment::set_font(const muse::draw::Font &f) {
 //   spatiumChanged
 //---------------------------------------------------------
 
-void Harmony::spatium_changed(double old_value, double new_value) { TextBase::spatium_changed(old_value, new_value); }
+void Harmony::spatium_changed_impl(double old_value, double new_value) { TextBase::spatium_changed_impl(old_value, new_value); }
 
 //---------------------------------------------------------
 //   localSpatiumChanged
 //---------------------------------------------------------
 
-void Harmony::local_spatium_changed(double old_value, double new_value) { TextBase::local_spatium_changed(old_value, new_value); }
+void Harmony::local_spatium_changed_impl(double old_value, double new_value) { TextBase::local_spatium_changed_impl(old_value, new_value); }
 
 //---------------------------------------------------------
 //   addDegree
@@ -990,11 +990,11 @@ void Harmony::set_harmony_type(HarmonyType val) {
 //   drop
 //---------------------------------------------------------
 
-void Harmony::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void Harmony::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::FONT_STYLE || id == Pid::FONT_FACE || id == Pid::FONT_SIZE) {
-        EngravingItem::change_property(id, v, ps);
+        EngravingItem::change_property_impl(id, v, ps);
     } else if (id == Pid::EXCLUDE_VERTICAL_ALIGN) {
-        TextBase::change_property(id, v, ps);
+        TextBase::change_property_impl(id, v, ps);
 
         bool val = v.to_bool();
         FretDiagram *fd = get_parent_fret_diagram();
@@ -1017,7 +1017,7 @@ void Harmony::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) 
         return;
     }
 
-    TextBase::change_property(id, v, ps);
+    TextBase::change_property_impl(id, v, ps);
 }
 
 //---------------------------------------------------------

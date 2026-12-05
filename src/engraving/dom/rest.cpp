@@ -75,7 +75,7 @@ Rest::Rest(ElementType type, const Rest &r, bool link) : ChordRest(type, r, link
 
     if (r.dead_slapped_) {
         DeadSlapped *ndc = Factory::copy_dead_slapped(*r.dead_slapped_);
-        Rest::add(ndc);
+        Rest::add_impl(ndc);
         if (link) {
             mutate_link_objects(ndc, r.dead_slapped_);
         }
@@ -187,8 +187,8 @@ double Rest::up_pos_impl() const { return sym_bbox(ldata()->sym()).y(); }
 
 double Rest::down_pos_impl() const { return sym_bbox(ldata()->sym()).y() + sym_height(ldata()->sym()); }
 
-void Rest::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
-    ChordRest::scan_elements(func);
+void Rest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
+    ChordRest::scan_elements_impl(func);
     for (EngravingItem *e : el()) {
         e->scan_elements(func);
     }
@@ -206,7 +206,7 @@ void Rest::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     }
 }
 
-void Rest::set_track(track_idx_t val) { ChordRest::set_track(val); }
+void Rest::set_track_impl(track_idx_t val) { ChordRest::set_track_impl(val); }
 
 double Rest::mag() const {
     double m = staff() ? staff()->staff_mag(this) : 1.0;
@@ -257,7 +257,7 @@ void Rest::set_accent(bool flag) {
     }
 }
 
-void Rest::add(EngravingItem *e) {
+void Rest::add_impl(EngravingItem *e) {
     if (e->ownership_parent() != this) {
         e->set_ownership_parent(this);
     }
@@ -268,11 +268,11 @@ void Rest::add(EngravingItem *e) {
             dead_slapped_ = to_dead_slapped(e);
             e->added();
             break;
-        default: ChordRest::add(e); break;
+        default: ChordRest::add_impl(e); break;
     }
 }
 
-void Rest::remove(EngravingItem *e) {
+void Rest::remove_impl(EngravingItem *e) {
     switch (e->type()) {
         case ElementType::DEAD_SLAPPED: dead_slapped_ = nullptr;
         // fallthrough
@@ -284,12 +284,12 @@ void Rest::remove(EngravingItem *e) {
                 e->removed();
             }
             break;
-        default: ChordRest::remove(e); break;
+        default: ChordRest::remove_impl(e); break;
     }
 }
 
-void Rest::local_spatium_changed(double old_value, double new_value) {
-    ChordRest::local_spatium_changed(old_value, new_value);
+void Rest::local_spatium_changed_impl(double old_value, double new_value) {
+    ChordRest::local_spatium_changed_impl(old_value, new_value);
     for (EngravingItem *e : el()) {
         e->local_spatium_changed(old_value, new_value);
     }
@@ -303,7 +303,7 @@ PropertyValue Rest::property_default_impl(Pid property_id) const {
     }
 }
 
-void Rest::reset_property(Pid id) {
+void Rest::reset_property_impl(Pid id) {
     set_property(id, property_default(id));
     return;
 }

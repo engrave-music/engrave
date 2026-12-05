@@ -148,15 +148,15 @@ public:
 
     ~Measure();
 
-    void set_score(Score *s) override;
+    void set_score_impl(Score *s);
     Measure *clone_measure(Score *, const Fraction &tick, TieMap *);
 
     void check_measure(staff_idx_t idx, bool use_gap_rests = true);
 
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
     void change_impl(EngravingItem *o, EngravingItem *n);
-    void spatium_changed(double old_value, double new_value) override;
+    void spatium_changed_impl(double old_value, double new_value);
 
     bool has_voices(staff_idx_t staff_idx, Fraction stick, Fraction len, bool consider_invisible = false, bool rendered = false) const;
 
@@ -341,7 +341,7 @@ public:
 
     void set_end_bar_line_type(BarLineType val, track_idx_t track, bool visible = true, Color color = Color());
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
     void create_voice(int track);
 
     AccidentalVal find_accidental(const Note *) const;
@@ -381,8 +381,7 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
 
-    void change_property(Pid id, const PropertyValue &new_value);
-    void change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps) override;
+    void change_property_impl(Pid id, const PropertyValue &new_value, PropertyFlags ps);
 
     bool has_mm_rest() const { return mm_rest() != nullptr; }
 
@@ -421,7 +420,7 @@ public:
     double first_note_rest_segment_x(bool leading = false) const;
     double ending_x_for_open_ended_lines() const;
 
-    void style_changed() override;
+    void style_changed_impl();
 
     BarLineType rendered_end_bar_line_type() const;
 

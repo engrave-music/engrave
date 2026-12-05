@@ -110,24 +110,24 @@ public:
 
     real_t &rypos2() { return p2_.ry(); }
 
-    void spatium_changed(double ov, double nv) override;
+    void spatium_changed_impl(double ov, double nv);
 
     PropertyValue get_property_impl(Pid id) const;
     bool set_property_impl(Pid id, const PropertyValue &v);
     PropertyValue property_default_impl(Pid id) const;
     EngravingObject *property_delegate_impl(Pid) const;
-    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
+    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
     using EngravingObject::change_property;
 
     PointF default_pos_impl() const;
 
     Sid get_property_style_impl(Pid id) const;
-    void reset_property(Pid id) override;
-    void style_changed() override;
-    void reset() override;
+    void reset_property_impl(Pid id);
+    void style_changed_impl();
+    void reset_impl();
 
-    void set_visible(bool f) override;
-    void set_color(const Color &col) override;
+    void set_visible_impl(bool f);
+    void set_color_impl(const Color &col);
     void set_z_impl(int val);
 
     bool collect_for_drawing() const override;
@@ -137,7 +137,7 @@ public:
     SmallLinkList link_list_for_property_propagation_impl() const;
     bool is_property_linked_to_master_impl(Pid id) const;
 
-    bool is_user_modified() const override;
+    bool is_user_modified_impl() const;
 
 protected:
 
@@ -177,7 +177,7 @@ public:
 
     double mag() const override;
 
-    void set_score(Score *s) override;
+    void set_score_impl(Score *s);
 
     Fraction tick() const override { return tick_; }
 
@@ -226,11 +226,11 @@ public:
     bool either_end_visible() const;
 
     void trigger_layout() const override;
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
-    void removed() override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
+    void removed_impl();
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)>) override {}
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)>) {}
 
     bool remove_spanner_back();
     void remove_unmanaged();
@@ -281,16 +281,16 @@ public:
 
     bool element_applies_to_track_impl(const track_idx_t ref_track) const;
 
-    void set_visible(bool f) override;
+    void set_visible_impl(bool f);
     void set_autoplace_impl(bool f);
-    void set_color(const Color &col) override;
+    void set_color_impl(const Color &col);
     void set_z_impl(int val);
 
     using EngravingObject::change_property;
 
     void fixup_segments(unsigned int target_number, loia::FnRef<SpannerSegment *()> create_segment);
 
-    bool is_user_modified() const override;
+    bool is_user_modified_impl() const;
 
 protected:
 

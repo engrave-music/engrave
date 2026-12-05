@@ -67,7 +67,7 @@ void StaffTypeChange::set_staff_type(StaffType *st, bool owned) {
 //   spatiumChanged
 //---------------------------------------------------------
 
-void StaffTypeChange::spatium_changed(double, double) { lw_ = spatium() * 0.3; }
+void StaffTypeChange::spatium_changed_impl(double, double) { lw_ = spatium() * 0.3; }
 
 //---------------------------------------------------------
 //   getProperty

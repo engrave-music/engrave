@@ -129,7 +129,7 @@ public:
 
     ~FretDiagram();
 
-    EngravingItem *linked_clone() override;
+    EngravingItem *linked_clone_impl();
 
     Segment *segment() const;
 
@@ -206,18 +206,17 @@ public:
     muse::draw::Font fingering_font() const;
 
     void init(StringData *, Chord *);
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    void change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
-    using EngravingObject::change_property;
+    void change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps);
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
 
-    void set_track(track_idx_t val) override;
+    void set_track_impl(track_idx_t val);
 
     bool show_fingering() const { return show_fingering_; }
 

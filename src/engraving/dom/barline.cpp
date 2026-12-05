@@ -292,28 +292,28 @@ bool BarLine::show_tips() const {
     return style().style_b(Sid::REPEAT_BAR_TIPS);
 }
 
-void BarLine::style_changed() {
+void BarLine::style_changed_impl() {
     if (ownership_parent() && display_bar_line_type() == BarLineType::END_REPEAT) {
         score()->update_play_count_text(measure());
     }
-    EngravingItem::style_changed();
+    EngravingItem::style_changed_impl();
 }
 
-void BarLine::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void BarLine::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
     for (EngravingItem *e : el_) {
         e->scan_elements(func);
     }
 }
 
-void BarLine::set_track(track_idx_t t) {
-    EngravingItem::set_track(t);
+void BarLine::set_track_impl(track_idx_t t) {
+    EngravingItem::set_track_impl(t);
     for (EngravingItem *e : el_) {
         e->set_track(t);
     }
 }
 
-void BarLine::add(EngravingItem *e) {
+void BarLine::add_impl(EngravingItem *e) {
     e->set_ownership_parent(this);
     switch (e->type()) {
         case ElementType::ARTICULATION:
@@ -328,7 +328,7 @@ void BarLine::add(EngravingItem *e) {
     }
 }
 
-void BarLine::remove(EngravingItem *e) {
+void BarLine::remove_impl(EngravingItem *e) {
     switch (e->type()) {
         case ElementType::ARTICULATION:
         case ElementType::SYMBOL:
@@ -378,7 +378,7 @@ bool BarLine::set_property_impl(Pid id, const PropertyValue &v) {
     return true;
 }
 
-void BarLine::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void BarLine::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (EngravingObject *e = property_delegate(id)) {
         e->change_property(id, v, ps);
         return;
@@ -387,7 +387,7 @@ void BarLine::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) 
     if (id == Pid::BARLINE_TYPE && segment() && segment()->segment_type() != SegmentType::BAR_LINE) {
         score()->change_bar_line_type(this, v.value<BarLineType>(), true, true);
     } else {
-        EngravingObject::change_property(id, v, ps);
+        EngravingObject::change_property_impl(id, v, ps);
     }
 }
 

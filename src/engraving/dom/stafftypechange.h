@@ -54,11 +54,12 @@ public:
 private:
 
     friend struct CloneDispatch;
+    friend struct MutationDispatch;
     friend struct Factory;
     StaffTypeChange(DummyParentOr<MeasureBase> parent);
     StaffTypeChange(const StaffTypeChange &);
 
-    void spatium_changed(double old_value, double new_value) override;
+    void spatium_changed_impl(double old_value, double new_value);
 
     StaffType *staff_type_ = nullptr;
     bool owns_staff_type_ = false;

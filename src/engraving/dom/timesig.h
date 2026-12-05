@@ -114,7 +114,7 @@ public:
     PointF staff_offset_impl() const;
 
     void init_element_style_impl(const ElementStyle *);
-    void style_changed() override;
+    void style_changed_impl();
     Sid get_property_style_impl(Pid id) const;
 
     bool show_on_this_staff() const;
@@ -139,9 +139,8 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(TimeSig)
 
-protected:
-    void added() override;
-    void removed() override;
+    void added_impl();
+    void removed_impl();
 
 private:
 

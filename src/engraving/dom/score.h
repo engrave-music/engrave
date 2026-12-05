@@ -184,7 +184,7 @@ public:
     // through a pointer it does not own checks this before touching it.
     static bool is_alive(const Score *score);
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     DummyParent *dummy() const { return dummy_; }
 
@@ -408,7 +408,7 @@ public:
     void set_loop_boundary_tick(LoopBoundaryType type, Fraction tick);
 
     void spatium_changed(double old_value, double new_value);
-    void style_changed() override;
+    void style_changed_impl();
 
     BeatType tick2beat_type(const Fraction &tick) const;
 

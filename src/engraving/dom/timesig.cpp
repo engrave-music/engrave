@@ -179,11 +179,11 @@ void TimeSig::init_element_style_impl(const ElementStyle *element_stype) {
     scale_ = property_default(Pid::SCALE).value<ScaleF>();
 }
 
-void TimeSig::style_changed() {
+void TimeSig::style_changed_impl() {
     if (is_styled(Pid::SCALE)) {
         scale_ = property_default(Pid::SCALE).value<ScaleF>();
     }
-    EngravingItem::style_changed();
+    EngravingItem::style_changed_impl();
 }
 
 Sid TimeSig::get_property_style_impl(Pid id) const {
@@ -244,13 +244,13 @@ bool TimeSig::operator==(const TimeSig &ts) const {
            (groups() == ts.groups()) && (numerator_string_ == ts.numerator_string_) && (denominator_string_ == ts.denominator_string_);
 }
 
-void TimeSig::added() {
+void TimeSig::added_impl() {
     IF_ASSERT_FAILED(score()) { return; }
 
     score()->update_ticks_and_time_sig_map_later();
 }
 
-void TimeSig::removed() {
+void TimeSig::removed_impl() {
     IF_ASSERT_FAILED(score()) { return; }
 
     score()->update_ticks_and_time_sig_map_later();

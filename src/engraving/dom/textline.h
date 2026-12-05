@@ -60,7 +60,7 @@ public:
 
     ~TextLine() {}
 
-    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
+    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
 
     void init_style();
 

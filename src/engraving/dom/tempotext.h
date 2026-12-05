@@ -101,12 +101,11 @@ public:
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
+    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
 
     static constexpr double default_sym_size_ratio = 5.0 / 3.0;
 
 protected:
-
-    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
 
     TempoTextType tempo_text_type_;
     BeatsPerSecond tempo_;     // beats per second

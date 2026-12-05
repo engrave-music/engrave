@@ -58,11 +58,11 @@ PropertyValue ChordBracket::property_default_impl(Pid property_id) const {
     return Arpeggio::property_default_impl(property_id);
 }
 
-void ChordBracket::reset() {
+void ChordBracket::reset_impl() {
     reset_property(Pid::BRACKET_HOOK_LEN);
     reset_property(Pid::BRACKET_HOOK_POS);
     reset_property(Pid::BRACKET_RIGHT_SIDE);
 
-    Arpeggio::reset();
+    Arpeggio::reset_impl();
 }
 } // namespace mu::engraving

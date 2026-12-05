@@ -89,8 +89,8 @@ void TremoloSingleChord::set_tremolo_type(TremoloType t) {
 //   spatiumChanged
 //---------------------------------------------------------
 
-void TremoloSingleChord::spatium_changed(double old_value, double new_value) {
-    EngravingItem::spatium_changed(old_value, new_value);
+void TremoloSingleChord::spatium_changed_impl(double old_value, double new_value) {
+    EngravingItem::spatium_changed_impl(old_value, new_value);
     compute_shape();
 }
 
@@ -99,8 +99,8 @@ void TremoloSingleChord::spatium_changed(double old_value, double new_value) {
 //    the scale of a staff changed
 //---------------------------------------------------------
 
-void TremoloSingleChord::local_spatium_changed(double old_value, double new_value) {
-    EngravingItem::local_spatium_changed(old_value, new_value);
+void TremoloSingleChord::local_spatium_changed_impl(double old_value, double new_value) {
+    EngravingItem::local_spatium_changed_impl(old_value, new_value);
     compute_shape();
 }
 
@@ -109,8 +109,8 @@ void TremoloSingleChord::local_spatium_changed(double old_value, double new_valu
 //    the scale of a staff changed
 //---------------------------------------------------------
 
-void TremoloSingleChord::style_changed() {
-    EngravingItem::style_changed();
+void TremoloSingleChord::style_changed_impl() {
+    EngravingItem::style_changed_impl();
     compute_shape();
 }
 
@@ -229,10 +229,10 @@ PropertyValue TremoloSingleChord::property_default_impl(Pid property_id) const {
 //   scanElements
 //---------------------------------------------------------
 
-void TremoloSingleChord::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void TremoloSingleChord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     if (chord() && chord()->tremolo_chord_type() == TremoloChordType::TREMOLO_SECOND_CHORD) {
         return;
     }
-    EngravingItem::scan_elements(func);
+    EngravingItem::scan_elements_impl(func);
 }
 } // namespace mu::engraving

@@ -90,7 +90,7 @@ public:
     double lm() const;
     double rm() const;
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     loia::Vec<EngravingItem *> items(const RectF &r);
 

@@ -288,9 +288,9 @@ PropertyValue PartialLyricsLine::property_default_impl(Pid property_id) const {
     }
 }
 
-void PartialLyricsLine::reset() {
+void PartialLyricsLine::reset_impl() {
     reset_property_linked(Pid::CENTER_BETWEEN_STAVES);
-    LyricsLine::reset();
+    LyricsLine::reset_impl();
 }
 
 Sid PartialLyricsLine::get_property_style_impl(Pid property_id) const {
@@ -300,7 +300,7 @@ Sid PartialLyricsLine::get_property_style_impl(Pid property_id) const {
     }
 }
 
-void PartialLyricsLine::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void PartialLyricsLine::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::VERSE && verse() != v.to_int()) {
         ChordRest *end_cr = end_element() && end_element()->is_chord_rest() ? to_chord_rest(end_element()) : nullptr;
         Lyrics *end_lyrics = nullptr;
@@ -313,14 +313,14 @@ void PartialLyricsLine::change_property(Pid id, const PropertyValue &v, Property
             }
         }
 
-        LyricsLine::change_property(id, v, ps);
+        LyricsLine::change_property_impl(id, v, ps);
         if (end_lyrics && end_lyrics->verse() != v.to_int()) {
             end_lyrics->change_property(id, v, ps);
         }
         return;
     }
 
-    LyricsLine::change_property(id, v, ps);
+    LyricsLine::change_property_impl(id, v, ps);
 }
 
 void PartialLyricsLine::do_compute_end_element_impl() {

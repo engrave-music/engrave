@@ -149,7 +149,7 @@ public:
 
     PointF line_pos_impl(Grip grip, System **system) const;
 
-    void reset() override;
+    void reset_impl();
 
     void set_voice_assignment(VoiceAssignment v) { voice_assignment_ = v; }
 

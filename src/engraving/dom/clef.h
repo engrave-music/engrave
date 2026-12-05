@@ -123,7 +123,7 @@ public:
 
     void set_clef_type(const ClefTypeList &ctl) { clef_types_ = ctl; }
 
-    void spatium_changed(double old_value, double new_value) override;
+    void spatium_changed_impl(double old_value, double new_value);
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -133,9 +133,7 @@ public:
 
     void change_clef_to_barline_pos(ClefToBarlinePosition new_pos);
 
-    void change_property(Pid id, const PropertyValue &v) { EngravingObject::change_property(id, v); }
-
-    void change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
+    void change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps);
 
     ClefToBarlinePosition clef_to_barline_position() const { return clef_to_barline_position_; }
 

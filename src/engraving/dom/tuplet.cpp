@@ -92,9 +92,9 @@ Tuplet::~Tuplet() {
 
 void Tuplet::set_ownership_parent(DummyParentOr<Measure> parent) { EngravingItem::set_ownership_parent(parent); }
 
-void Tuplet::set_visible(bool f) { EngravingItem::set_visible(f); }
+void Tuplet::set_visible_impl(bool f) { EngravingItem::set_visible_impl(f); }
 
-void Tuplet::set_color(const Color &col) { EngravingItem::set_color(col); }
+void Tuplet::set_color_impl(const Color &col) { EngravingItem::set_color_impl(col); }
 
 Fraction Tuplet::rtick() const { return measure() ? tick() - measure()->tick() : Fraction(0, 1); }
 
@@ -202,7 +202,7 @@ bool Tuplet::calc_has_bracket(const DurationElement *cr1, const DurationElement 
     return true;
 }
 
-void Tuplet::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void Tuplet::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     if (number()) {
         number()->scan_elements(func);
     }
@@ -210,7 +210,7 @@ void Tuplet::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
 }
 
-void Tuplet::add(EngravingItem *e) {
+void Tuplet::add_impl(EngravingItem *e) {
     switch (e->type()) {
         case ElementType::CHORD:
         case ElementType::REST:
@@ -242,7 +242,7 @@ void Tuplet::add(EngravingItem *e) {
     e->added();
 }
 
-void Tuplet::remove(EngravingItem *e) {
+void Tuplet::remove_impl(EngravingItem *e) {
     switch (e->type()) {
             //            case ElementType::TEXT:
             //                  if (e == _number)
@@ -280,10 +280,10 @@ void Tuplet::remove_duration_element(DurationElement *de) {
     all_elements_.erase(de);
 }
 
-void Tuplet::reset() {
+void Tuplet::reset_impl() {
     change_property(Pid::P1, PointF());
     change_property(Pid::P2, PointF());
-    EngravingItem::reset();
+    EngravingItem::reset_impl();
 }
 
 void Tuplet::dump_impl() const {
@@ -291,11 +291,11 @@ void Tuplet::dump_impl() const {
     LOGD() << "ratio: " << ratio_.to_string();
 }
 
-void Tuplet::set_track(track_idx_t val) {
+void Tuplet::set_track_impl(track_idx_t val) {
     if (tuplet()) {
         tuplet()->set_track(val);
     }
-    EngravingItem::set_track(val);
+    EngravingItem::set_track_impl(val);
 }
 
 static bool tick_greater(const DurationElement *a, const DurationElement *b) { return a->tick() < b->tick(); }

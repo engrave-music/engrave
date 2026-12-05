@@ -40,7 +40,7 @@ public:
 
     AuthoredOverrideTable authored_overrides;
 
-    bool is_user_modified() const override { return !authored_overrides.entries.empty(); }
+    bool is_user_modified_impl() const { return !authored_overrides.entries.empty(); }
 
     struct LayoutData : public Articulation::LayoutData {
         TappingHalfSlur *half_slur_above = nullptr;
@@ -67,7 +67,7 @@ public:
 
     LHTappingShowItems lh_show_items() const;
 
-    void style_changed() override;
+    void style_changed_impl();
 
     double mag() const override;
 

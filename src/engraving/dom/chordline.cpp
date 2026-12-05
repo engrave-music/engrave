@@ -196,13 +196,13 @@ void ChordLine::scale_offsets(double old_value, double new_value) {
     }
 }
 
-void ChordLine::spatium_changed(double old_value, double new_value) {
-    EngravingItem::spatium_changed(old_value, new_value);
+void ChordLine::spatium_changed_impl(double old_value, double new_value) {
+    EngravingItem::spatium_changed_impl(old_value, new_value);
     scale_offsets(old_value, new_value); // upstream also scales mm-mode controls
 }
 
-void ChordLine::local_spatium_changed(double old_value, double new_value) {
-    EngravingItem::local_spatium_changed(old_value, new_value);
+void ChordLine::local_spatium_changed_impl(double old_value, double new_value) {
+    EngravingItem::local_spatium_changed_impl(old_value, new_value);
     scale_offsets(old_value, new_value);
 }
 
@@ -311,9 +311,9 @@ bool ChordLine::set_property_impl(Pid property_id, const PropertyValue &val) {
 //   propertyDefault
 //---------------------------------------------------------
 
-void ChordLine::reset_property(Pid pid) {
+void ChordLine::reset_property_impl(Pid pid) {
     if (pid != Pid::PATH) {
-        EngravingItem::reset_property(pid);
+        EngravingItem::reset_property_impl(pid);
         return;
     }
     // Keep the source representation; both kinds return to their default shape.

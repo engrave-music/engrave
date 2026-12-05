@@ -91,7 +91,7 @@ Ornament::~Ornament() {
     }
 }
 
-void Ornament::remove(EngravingItem *e) {
+void Ornament::remove_impl(EngravingItem *e) {
     if (e->is_accidental()) {
         for (Accidental *&acc : accidentals_above_and_below_) {
             if (e == acc) {
@@ -102,7 +102,7 @@ void Ornament::remove(EngravingItem *e) {
     }
 }
 
-void Ornament::set_track(track_idx_t val) {
+void Ornament::set_track_impl(track_idx_t val) {
     for (Note *note : notes_above_and_below_) {
         if (note) {
             note->set_track(val);
@@ -114,7 +114,7 @@ void Ornament::set_track(track_idx_t val) {
     track_ = val;
 }
 
-void Ornament::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void Ornament::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
     for (Accidental *accidental : accidentals_above_and_below_) {
         if (accidental) {

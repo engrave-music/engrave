@@ -564,8 +564,8 @@ void FiguredBass::regenerate_text() {
     score()->mutation_session()->end();
 }
 
-void FiguredBass::set_visible(bool flag) {
-    EngravingItem::set_visible(flag);
+void FiguredBass::set_visible_impl(bool flag) {
+    EngravingItem::set_visible_impl(flag);
     for (FiguredBassItem *item : items_) {
         item->set_visible(flag);
     }

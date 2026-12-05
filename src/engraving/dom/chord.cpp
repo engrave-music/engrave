@@ -354,8 +354,8 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
     }
 }
 
-void Chord::unlink_tracked() {
-    ChordRest::unlink_tracked();
+void Chord::unlink_tracked_impl() {
+    ChordRest::unlink_tracked_impl();
     for (Note *n : notes_) {
         n->unlink_tracked();
     }
@@ -529,7 +529,7 @@ void Chord::set_arpeggio(Arpeggio *a) {
     source_child_added(*this, a);
 }
 
-void Chord::add(EngravingItem *e) {
+void Chord::add_impl(EngravingItem *e) {
     if (e->ownership_parent() != this) {
         e->set_ownership_parent(this);
     }
@@ -604,7 +604,7 @@ void Chord::add(EngravingItem *e) {
                 articulations_.push_back(a);
             }
         } break;
-        default: ChordRest::add(e); return;
+        default: ChordRest::add_impl(e); return;
     }
 
     source_child_added(*this, e);
@@ -612,7 +612,7 @@ void Chord::add(EngravingItem *e) {
     e->added();
 }
 
-void Chord::remove(EngravingItem *e) {
+void Chord::remove_impl(EngravingItem *e) {
     if (!e) {
         return;
     }
@@ -668,7 +668,7 @@ void Chord::remove(EngravingItem *e) {
             }
         } break;
 
-        default: ChordRest::remove(e); return;
+        default: ChordRest::remove_impl(e); return;
     }
 
     source_child_removed(*this, e);
@@ -765,8 +765,8 @@ void Chord::process_siblings(loia::FnRef<void(EngravingItem *)> func, bool inclu
     }
 }
 
-void Chord::set_track(track_idx_t val) {
-    ChordRest::set_track(val);
+void Chord::set_track_impl(track_idx_t val) {
+    ChordRest::set_track_impl(val);
     process_siblings([val](EngravingItem *e) { e->set_track(val); }, true);
 }
 
@@ -778,8 +778,8 @@ bool Chord::combine_voice(const Chord *chord1, const Chord *chord2) {
     return chord1->should_combine_voice() && chord2->should_combine_voice();
 }
 
-void Chord::set_score(Score *s) {
-    ChordRest::set_score(s);
+void Chord::set_score_impl(Score *s) {
+    ChordRest::set_score_impl(s);
     process_siblings([s](EngravingItem *e) { e->set_score(s); }, true);
 }
 
@@ -999,7 +999,7 @@ PointF Chord::page_pos() const {
     return p;
 }
 
-void Chord::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void Chord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     for (Articulation *a : articulations_) {
         a->scan_elements(func);
     }
@@ -1036,7 +1036,7 @@ void Chord::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
         p.left->scan_elements(func);
         p.right->scan_elements(func);
     }
-    ChordRest::scan_elements(func);
+    ChordRest::scan_elements_impl(func);
 }
 
 const loia::Vec<Chord::ParenthesisGroup> &Chord::layout_parentheses() const {
@@ -1218,8 +1218,8 @@ ChordLine *Chord::chord_line() const {
     return nullptr;
 }
 
-void Chord::set_color(const Color &color) {
-    ChordRest::set_color(color);
+void Chord::set_color_impl(const Color &color) {
+    ChordRest::set_color_impl(color);
 
     for (Note *note : notes_) {
         note->change_property(Pid::COLOR, PropertyValue::from_value(color));
@@ -1228,8 +1228,8 @@ void Chord::set_color(const Color &color) {
 
 void Chord::set_stem_direction(DirectionV d) { stem_direction_ = d; }
 
-void Chord::local_spatium_changed(double old_value, double new_value) {
-    ChordRest::local_spatium_changed(old_value, new_value);
+void Chord::local_spatium_changed_impl(double old_value, double new_value) {
+    ChordRest::local_spatium_changed_impl(old_value, new_value);
     for (EngravingItem *e : grace_notes()) {
         e->local_spatium_changed(old_value, new_value);
     }
@@ -1274,12 +1274,12 @@ PropertyValue Chord::property_default_impl(Pid property_id) const {
     }
 }
 
-bool Chord::is_user_modified() const {
+bool Chord::is_user_modified_impl() const {
     if (show_stem_slash() != property_default(Pid::SHOW_STEM_SLASH).to_bool()) {
         return true;
     }
 
-    return EngravingItem::is_user_modified();
+    return EngravingItem::is_user_modified_impl();
 }
 
 bool Chord::set_property_impl(Pid property_id, const PropertyValue &v) {
@@ -1435,9 +1435,9 @@ void Chord::update_articulations(const loia::FlatSet<SymId> &new_articulation_id
     }
 }
 
-void Chord::reset() {
+void Chord::reset_impl() {
     change_property(Pid::STEM_DIRECTION, DirectionV::AUTO);
-    ChordRest::reset();
+    ChordRest::reset_impl();
 }
 
 bool Chord::slash() {
@@ -1806,16 +1806,14 @@ TremoloChordType Chord::tremolo_chord_type() const {
     return TremoloChordType::TREMOLO_NONE;
 }
 
-void Chord::change_property(Pid id, const PropertyValue &new_value) { change_property(id, new_value, property_flags(id)); }
-
-void Chord::change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps) {
+void Chord::change_property_impl(Pid id, const PropertyValue &new_value, PropertyFlags ps) {
     if (id == Pid::VISIBLE) {
         for (auto role : {AuthoredChildRole::STEM, AuthoredChildRole::HOOK, AuthoredChildRole::STEM_SLASH})
             EditVisibility::change_chord_child_visible(this, role, new_value.to_bool());
         process_siblings([=](EngravingItem *element) { element->change_property(id, new_value, ps); }, false);
     }
 
-    ChordRest::change_property(id, new_value, ps);
+    ChordRest::change_property_impl(id, new_value, ps);
 }
 
 loia::FlatSet<SymId> Chord::articulation_symbol_ids() const {
@@ -1855,7 +1853,7 @@ void Chord::set_note_event_lists(loia::Vec<NoteEventList> &ell) {
     }
 }
 
-void Chord::style_changed() {
+void Chord::style_changed_impl() {
     auto update_elements_style = [](EngravingItem *e) { e->style_changed(); };
     scan_elements(update_elements_style);
 }

@@ -208,8 +208,8 @@ void Measure::create_staves(staff_idx_t staff_idx) {
     }
 }
 
-void Measure::set_score(Score *score) {
-    MeasureBase::set_score(score);
+void Measure::set_score_impl(Score *score) {
+    MeasureBase::set_score_impl(score);
     for (Segment *s = first(); s; s = s->next()) {
         s->set_score(score);
     }
@@ -814,7 +814,7 @@ Segment *Measure::get_segment_r(SegmentType st, const Fraction &t) {
 
 ///   Add new EngravingItem \a el to Measure.
 
-void Measure::add(EngravingItem *e) {
+void Measure::add_impl(EngravingItem *e) {
     if (e->ownership_parent() != this) {
         e->set_ownership_parent(this);
     }
@@ -922,11 +922,11 @@ void Measure::add(EngravingItem *e) {
             staff->staff_type_list_changed(tick());
             staff_type_change->set_staff_type(new_staff_type, false);
 
-            MeasureBase::add(e);
+            MeasureBase::add_impl(e);
         }
             return;
 
-        default: MeasureBase::add(e); return;
+        default: MeasureBase::add_impl(e); return;
     }
 
     source_child_added(*this, e);
@@ -936,7 +936,7 @@ void Measure::add(EngravingItem *e) {
 
 ///   Remove EngravingItem \a el from Measure.
 
-void Measure::remove(EngravingItem *e) {
+void Measure::remove_impl(EngravingItem *e) {
     assert(e->ownership_parent() == this);
     assert(e->score() == score());
 
@@ -1017,11 +1017,11 @@ void Measure::remove(EngravingItem *e) {
                 }
                 stc->set_staff_type(st, true);
             }
-            MeasureBase::remove(e);
+            MeasureBase::remove_impl(e);
         }
             return;
 
-        default: MeasureBase::remove(e); return;
+        default: MeasureBase::remove_impl(e); return;
     }
 
     source_child_removed(*this, e);
@@ -1041,7 +1041,7 @@ void Measure::change_impl(EngravingItem *o, EngravingItem *n) {
     }
 }
 
-void Measure::spatium_changed(double /*oldValue*/, double /*newValue*/) {}
+void Measure::spatium_changed_impl(double /*oldValue*/, double /*newValue*/) {}
 
 //    Also adjust endBarLine if measure len has changed. For this
 //    diff == 0 cannot be optimized away
@@ -1378,13 +1378,13 @@ bool Measure::is_first_in_section() const {
     return true;
 }
 
-void Measure::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void Measure::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     size_t nstaves = score()->nstaves();
     if (nstaves == 0) {
         return;
     }
 
-    MeasureBase::scan_elements(func);
+    MeasureBase::scan_elements_impl(func);
 
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         MStaff *ms = mstaves_[staff_idx];
@@ -2068,9 +2068,7 @@ PropertyValue Measure::property_default_impl(Pid property_id) const {
     return MeasureBase::property_default_impl(property_id);
 }
 
-void Measure::change_property(Pid id, const PropertyValue &v) { change_property(id, v, property_flags(id)); }
-
-void Measure::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void Measure::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if ((get_property(id) == v) && (property_flags(id) == ps)) {
         return;
     }
@@ -2081,7 +2079,7 @@ void Measure::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) 
             m->change_property(id, v);
         }
     }
-    EngravingObject::change_property(id, v, ps);
+    EngravingObject::change_property_impl(id, v, ps);
 }
 
 //    this is a multi measure rest
@@ -2352,11 +2350,11 @@ double Measure::ending_x_for_open_ended_lines() const {
     return last_seg->x() + x() - margin;
 }
 
-void Measure::style_changed() {
+void Measure::style_changed_impl() {
     if (end_bar_line_type() == BarLineType::END_REPEAT) {
         score()->update_play_count_text(this);
     }
-    MeasureBase::style_changed();
+    MeasureBase::style_changed_impl();
 }
 
 //    set ticks for all segments

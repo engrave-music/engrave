@@ -44,11 +44,11 @@ public:
 
     Trill *trill() const { return (Trill *) spanner(); }
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     EngravingObject *property_delegate_impl(Pid) const;
 
-    void remove(EngravingItem *) override;
+    void remove_impl(EngravingItem *);
 
     const SymIdList &symbols() const { return symbols_; }
 
@@ -77,13 +77,13 @@ public:
     Trill(const Trill &t);
     ~Trill() override;
 
-    EngravingItem *linked_clone() override;
+    EngravingItem *linked_clone_impl();
 
     LineSegment *create_line_segment_impl();
-    void remove(EngravingItem *) override;
+    void remove_impl(EngravingItem *);
 
-    void set_track(track_idx_t n) override;
-    void set_score(Score *s) override;
+    void set_track_impl(track_idx_t n);
+    void set_score_impl(Score *s);
     void compute_start_element_impl();
     static PointF trill_line_pos(const SLine *line, Grip grip, System **system);
     PointF line_pos_impl(Grip grip, System **system) const;

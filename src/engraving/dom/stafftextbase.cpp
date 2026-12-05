@@ -81,8 +81,8 @@ Segment *StaffTextBase::segment() const {
     return s;
 }
 
-void StaffTextBase::added() {
-    TextBase::added();
+void StaffTextBase::added_impl() {
+    TextBase::added_impl();
 
     Score *s = score();
     if (s && swing()) {
@@ -90,8 +90,8 @@ void StaffTextBase::added() {
     }
 }
 
-void StaffTextBase::removed() {
-    TextBase::removed();
+void StaffTextBase::removed_impl() {
+    TextBase::removed_impl();
 
     Score *s = score();
     if (s && swing()) {

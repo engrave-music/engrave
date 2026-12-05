@@ -77,8 +77,8 @@ void RehearsalMark::apply_type_style() {
     }
 }
 
-void RehearsalMark::style_changed() {
-    TextBase::style_changed();
+void RehearsalMark::style_changed_impl() {
+    TextBase::style_changed_impl();
     apply_type_style();
 }
 

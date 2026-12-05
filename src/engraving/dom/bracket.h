@@ -45,7 +45,7 @@ public:
 
     ~Bracket();
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     void set_bracket_item(BracketItem *i) { bi_ = i; }
 
@@ -87,8 +87,7 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
 
-    void change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
-    using EngravingObject::change_property;
+    void change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps);
 
     Fraction tick() const override;
 

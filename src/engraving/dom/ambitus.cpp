@@ -95,8 +95,8 @@ void Ambitus::init_from(Ambitus *a) {
 //    when the Ambitus element is assigned a track,
 //    initialize top and bottom 'notes' to top and bottom staff lines
 
-void Ambitus::set_track(track_idx_t t) {
-    EngravingItem::set_track(t);
+void Ambitus::set_track_impl(track_idx_t t) {
+    EngravingItem::set_track_impl(t);
 
     // if not initialized and there is a segment and a staff,
     // initialize pitches and tpc's to first and last staff line
@@ -182,7 +182,7 @@ void Ambitus::set_bottom_tpc(int val, bool apply_logic) {
     normalize();
 }
 
-void Ambitus::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void Ambitus::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
     if (top_accidental_->accidental_type() != AccidentalType::NONE) {
         func(top_accidental_);
@@ -258,13 +258,13 @@ Ambitus::Ranges Ambitus::estimate_ranges() const {
     return result;
 }
 
-void Ambitus::remove(EngravingItem *e) {
+void Ambitus::remove_impl(EngravingItem *e) {
     if (e->is_accidental()) {
         //! NOTE Do nothing (removing _topAccid or _bottomAccid)
         return;
     }
 
-    EngravingItem::remove(e);
+    EngravingItem::remove_impl(e);
 }
 
 PropertyValue Ambitus::get_property_impl(Pid property_id) const {

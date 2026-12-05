@@ -68,14 +68,14 @@ LineSegment::LineSegment(const LineSegment &s) : LineSegment(s.type(), s) {}
 
 LineSegment::LineSegment(ElementType type, const LineSegment &s) : SpannerSegment(type, s) {}
 
-void LineSegment::spatium_changed(double ov, double nv) {
-    EngravingItem::spatium_changed(ov, nv);
+void LineSegment::spatium_changed_impl(double ov, double nv) {
+    EngravingItem::spatium_changed_impl(ov, nv);
     double scale = nv / ov;
     offset2_ *= scale;
 }
 
-void LineSegment::local_spatium_changed(double ov, double nv) {
-    EngravingItem::local_spatium_changed(ov, nv);
+void LineSegment::local_spatium_changed_impl(double ov, double nv) {
+    EngravingItem::local_spatium_changed_impl(ov, nv);
     offset2_ *= nv / ov;
 }
 

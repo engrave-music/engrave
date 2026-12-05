@@ -88,8 +88,8 @@ Fraction SpannerSegment::tick() const {
 void SpannerSegment::move_to_system(System *s) {
     if (s) {
         auto *owner = spanner();
-        EngravingItem::set_visible(owner->visible());
-        EngravingItem::set_color(owner->get_property(Pid::COLOR).value<Color>());
+        EngravingItem::set_visible_impl(owner->visible());
+        EngravingItem::set_color_impl(owner->get_property(Pid::COLOR).value<Color>());
         EngravingItem::set_z_impl(owner->z());
         EngravingItem::set_autoplace_impl(owner->autoplace());
         set_track(owner->track());
@@ -108,8 +108,8 @@ void SpannerSegment::move_to_system(System *s) {
     }
 }
 
-void SpannerSegment::spatium_changed(double ov, double nv) {
-    EngravingItem::spatium_changed(ov, nv);
+void SpannerSegment::spatium_changed_impl(double ov, double nv) {
+    EngravingItem::spatium_changed_impl(ov, nv);
     if (offset_is_spatium_dependent()) {
         offset2_ *= (nv / ov);
     }
@@ -171,43 +171,43 @@ Sid SpannerSegment::get_property_style_impl(Pid pid) const {
     return EngravingItem::get_property_style_impl(pid);
 }
 
-void SpannerSegment::reset_property(Pid pid) {
+void SpannerSegment::reset_property_impl(Pid pid) {
     if (EngravingObject *e = property_delegate(pid)) {
         return e->reset_property(pid);
     }
-    return EngravingItem::reset_property(pid);
+    return EngravingItem::reset_property_impl(pid);
 }
 
-void SpannerSegment::style_changed() { spanner()->style_changed(); }
+void SpannerSegment::style_changed_impl() { spanner()->style_changed(); }
 
-void SpannerSegment::reset() {
+void SpannerSegment::reset_impl() {
     change_property(Pid::OFFSET2, PointF());
-    EngravingItem::reset();
+    EngravingItem::reset_impl();
     spanner()->reset();
 }
 
-void SpannerSegment::change_property(Pid pid, const PropertyValue &val, PropertyFlags ps) {
+void SpannerSegment::change_property_impl(Pid pid, const PropertyValue &val, PropertyFlags ps) {
     if (pid == Pid::AUTOPLACE && (val.to_bool() == true && !autoplace())) {
         // Switching autoplacement on. Save user-defined
         // placement properties to undo stack.
         notify_property_change(Pid::OFFSET2);
         // other will be saved in EngravingItem::undoChangeProperty
     }
-    EngravingItem::change_property(pid, val, ps);
+    EngravingItem::change_property_impl(pid, val, ps);
 }
 
-void SpannerSegment::set_visible(bool f) {
+void SpannerSegment::set_visible_impl(bool f) {
     if (Spanner *sp = spanner()) {
         sp->set_visible(f);
     }
-    EngravingItem::set_visible(f);
+    EngravingItem::set_visible_impl(f);
 }
 
-void SpannerSegment::set_color(const Color &col) {
+void SpannerSegment::set_color_impl(const Color &col) {
     if (Spanner *sp = spanner()) {
         sp->set_color(col);
     }
-    EngravingItem::set_color(col);
+    EngravingItem::set_color_impl(col);
 }
 
 void SpannerSegment::set_z_impl(int val) {
@@ -235,7 +235,7 @@ bool SpannerSegment::is_property_linked_to_master_impl(Pid id) const {
     return spanner()->is_property_linked_to_master(id);
 }
 
-bool SpannerSegment::is_user_modified() const {
+bool SpannerSegment::is_user_modified_impl() const {
     bool modified = !autoplace() || !visible() ||
                     (property_flags(Pid::MIN_DISTANCE) == PropertyFlags::UNSTYLED ||
                      get_property(Pid::MIN_DISTANCE) != property_default(Pid::MIN_DISTANCE)) ||
@@ -267,18 +267,18 @@ double Spanner::mag() const {
     return staff() ? staff()->staff_mag(tick()) : 1.0;
 }
 
-void Spanner::add(EngravingItem *e) {
+void Spanner::add_impl(EngravingItem *e) {
     SpannerSegment *ls = to_spanner_segment(e);
     ls->set_spanner(this);
     ls->set_track(track());
     //      ls->setAutoplace(autoplace());
     ls->EngravingItem::set_z_impl(z());
-    ls->EngravingItem::set_visible(visible());
+    ls->EngravingItem::set_visible_impl(visible());
     mutldata()->segments.push_back(ls);
     e->added();
 }
 
-void Spanner::remove(EngravingItem *e) {
+void Spanner::remove_impl(EngravingItem *e) {
     SpannerSegment *ss = to_spanner_segment(e);
     if (ss->system()) {
         ss->system()->remove(ss);
@@ -286,7 +286,7 @@ void Spanner::remove(EngravingItem *e) {
     if (has_layout_data()) muse::remove(mutldata()->segments, ss);
 }
 
-void Spanner::removed() {
+void Spanner::removed_impl() {
     for (SpannerSegment *seg : ldata()->segments) {
         seg->move_to_system(nullptr);
     }
@@ -386,8 +386,8 @@ bool Spanner::either_end_visible() const {
     return is_visible_cr(start_element()) || is_visible_cr(end_element());
 }
 
-void Spanner::set_score(Score *s) {
-    EngravingItem::set_score(s);
+void Spanner::set_score_impl(Score *s) {
+    EngravingItem::set_score_impl(s);
     for (SpannerSegment *seg : ldata()->segments) {
         seg->set_score(s);
     }
@@ -881,11 +881,11 @@ Measure *Spanner::find_end_measure() const {
     return to_measure(end_element_->find_ancestor(ElementType::MEASURE));
 }
 
-void Spanner::set_visible(bool f) {
+void Spanner::set_visible_impl(bool f) {
     for (SpannerSegment *ss : spanner_segments()) {
-        ss->EngravingItem::set_visible(f);
+        ss->EngravingItem::set_visible_impl(f);
     }
-    EngravingItem::set_visible(f);
+    EngravingItem::set_visible_impl(f);
 }
 
 void Spanner::set_autoplace_impl(bool f) {
@@ -895,11 +895,11 @@ void Spanner::set_autoplace_impl(bool f) {
     EngravingItem::set_autoplace_impl(f);
 }
 
-void Spanner::set_color(const Color &col) {
+void Spanner::set_color_impl(const Color &col) {
     for (SpannerSegment *ss : spanner_segments()) {
-        ss->EngravingItem::set_color(col);
+        ss->EngravingItem::set_color_impl(col);
     }
-    EngravingItem::set_color(col);
+    EngravingItem::set_color_impl(col);
 }
 
 void Spanner::set_z_impl(int val) {
@@ -1042,7 +1042,7 @@ void Spanner::fixup_segments(unsigned int target_number, loia::FnRef<SpannerSegm
         set_layout_child_key(*segments[i], {AuthoredChildRole::SPANNER_SEGMENT, static_cast<uint32_t>(i)});
 }
 
-bool Spanner::is_user_modified() const {
+bool Spanner::is_user_modified_impl() const {
     if (nested_spanner_role(authored_child.role)) {
         const auto *table = authored_override_table(authored_override_owner(*this));
         return table && std::ranges::any_of(table->entries, [&](const auto &entry) { return entry.child.role == authored_child.role; });

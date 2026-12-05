@@ -47,8 +47,8 @@ public:
 
     SLine *line() const { return (SLine *) spanner(); }
 
-    void spatium_changed(double, double) override;
-    void local_spatium_changed(double, double) override;
+    void spatium_changed_impl(double, double);
+    void local_spatium_changed_impl(double, double);
 
     friend struct SLine;
 

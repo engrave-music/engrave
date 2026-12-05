@@ -66,7 +66,7 @@ MeasureBase::MeasureBase(ElementType type, const MeasureBase &m) : EngravingItem
     tick_ = m.tick_;
 
     for (EngravingItem *e : m.el_) {
-        MeasureBase::add(e->clone());
+        MeasureBase::add_impl(e->clone());
     }
 }
 
@@ -94,8 +94,8 @@ ElementList MeasureBase::take_elements() {
 //   setScore
 //---------------------------------------------------------
 
-void MeasureBase::set_score(Score *score) {
-    EngravingItem::set_score(score);
+void MeasureBase::set_score_impl(Score *score) {
+    EngravingItem::set_score_impl(score);
     for (EngravingItem *e : el_) {
         e->set_score(score);
     }
@@ -169,7 +169,7 @@ Page *MeasureBase::next_page() const {
 ///   Add new EngravingItem \a el to MeasureBase
 //---------------------------------------------------------
 
-void MeasureBase::add(EngravingItem *e) {
+void MeasureBase::add_impl(EngravingItem *e) {
     if (e->ownership_parent() != this) {
         e->set_ownership_parent(this);
     }
@@ -188,7 +188,7 @@ void MeasureBase::add(EngravingItem *e) {
 ///   Remove EngravingItem \a el from MeasureBase.
 //---------------------------------------------------------
 
-void MeasureBase::remove(EngravingItem *el) {
+void MeasureBase::remove_impl(EngravingItem *el) {
     if (!el_.remove(el)) {
         LOGD("MeasureBase(%p)::remove(%s,%p) not found", this, el->type_name(), el);
     } else {
@@ -364,7 +364,7 @@ void MeasureBase::trigger_layout() const {
 //   scanElements
 //---------------------------------------------------------
 
-void MeasureBase::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void MeasureBase::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     if (is_measure()) {
         for (EngravingItem *e : el_) {
             staff_idx_t staff_idx = e->staff_idx();

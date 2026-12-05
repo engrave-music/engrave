@@ -84,8 +84,8 @@ public:
 
     int capo() const { return capo_; }
 
-    void added() override;
-    void removed() override;
+    void added_impl();
+    void removed_impl();
 
 protected:
     StaffTextBase(ElementType type, const StaffTextBase &st);

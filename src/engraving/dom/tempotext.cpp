@@ -237,14 +237,14 @@ BeatsPerSecond TempoText::tempo() const {
 //   undoChangeProperty
 //---------------------------------------------------------
 
-void TempoText::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void TempoText::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::TEMPO_FOLLOW_TEXT) {
-        EngravingObject::change_property(id, v, ps);
+        EngravingObject::change_property_impl(id, v, ps);
         if (follow_text_) {
             update_tempo();
         }
     } else {
-        EngravingObject::change_property(id, v, ps);
+        EngravingObject::change_property_impl(id, v, ps);
     }
 }
 

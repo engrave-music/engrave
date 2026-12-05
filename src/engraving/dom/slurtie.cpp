@@ -74,16 +74,16 @@ double SlurTieSegment::dotted_width() const {
                                static_cast<const TieSegment *>(this)->dotted_width_impl();
 }
 
-void SlurTieSegment::spatium_changed(double old_value, double new_value) {
-    EngravingItem::spatium_changed(old_value, new_value);
+void SlurTieSegment::spatium_changed_impl(double old_value, double new_value) {
+    EngravingItem::spatium_changed_impl(old_value, new_value);
     double diff = new_value / old_value;
     for (UP &u : ups_) {
         u.off *= diff;
     }
 }
 
-bool SlurTieSegment::is_user_modified() const {
-    return SpannerSegment::is_user_modified() ||
+bool SlurTieSegment::is_user_modified_impl() const {
+    return SpannerSegment::is_user_modified_impl() ||
            !(visible() && autoplace() && color() == configuration()->default_color() && offset().is_null() &&
              ups(Grip::START).off.is_null() && ups(Grip::BEZIER1).off.is_null() && ups(Grip::BEZIER2).off.is_null() &&
              ups(Grip::END).off.is_null());
@@ -142,8 +142,8 @@ PropertyValue SlurTieSegment::property_default_impl(Pid id) const {
     }
 }
 
-void SlurTieSegment::reset() {
-    EngravingItem::reset();
+void SlurTieSegment::reset_impl() {
+    EngravingItem::reset_impl();
     reset_property_linked(Pid::SLUR_UOFF1);
     reset_property_linked(Pid::SLUR_UOFF2);
     reset_property_linked(Pid::SLUR_UOFF3);
@@ -151,7 +151,7 @@ void SlurTieSegment::reset() {
     slur_tie()->reset();
 }
 
-void SlurTieSegment::change_property(Pid pid, const PropertyValue &val, PropertyFlags ps) {
+void SlurTieSegment::change_property_impl(Pid pid, const PropertyValue &val, PropertyFlags ps) {
     if (pid == Pid::AUTOPLACE && (val.to_bool() == true && !autoplace())) {
         // Switching autoplacement on. Save user-defined
         // placement properties to undo stack.
@@ -161,7 +161,7 @@ void SlurTieSegment::change_property(Pid pid, const PropertyValue &val, Property
         notify_property_change(Pid::SLUR_UOFF4);
         // other will be saved in base classes.
     }
-    SpannerSegment::change_property(pid, val, ps);
+    SpannerSegment::change_property_impl(pid, val, ps);
 }
 
 SlurTie::SlurTie(const ElementType &type, EngravingObject *parent) : Spanner(type, parent) {
@@ -232,8 +232,8 @@ double SlurTie::scaling_factor() const {
     return static_cast<const Tie *>(this)->scaling_factor_impl();
 }
 
-void SlurTie::reset() {
-    EngravingItem::reset();
+void SlurTie::reset_impl() {
+    EngravingItem::reset_impl();
     reset_property_linked(Pid::SLUR_DIRECTION);
     reset_property_linked(Pid::SLUR_STYLE_TYPE);
     reset_property_linked(Pid::MASK_SLURTIE);

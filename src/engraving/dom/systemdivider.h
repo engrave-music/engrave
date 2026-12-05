@@ -60,10 +60,10 @@ public:
 
     PropertyValue property_default_impl(Pid id) const;
 
-    void style_changed() override;
+    void style_changed_impl();
     Sid get_property_style_impl(Pid id) const;
 
-    void reset() override;
+    void reset_impl();
 
 private:
     SystemDividerType divider_type_ = SystemDividerType::LEFT;

@@ -59,7 +59,7 @@ public:
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
-    void reset_property(Pid id) override;
+    void reset_property_impl(Pid id);
 
     Segment *segment() const { return to_segment(ownership_parent()); }
 

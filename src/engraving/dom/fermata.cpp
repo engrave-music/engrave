@@ -154,13 +154,13 @@ PropertyValue Fermata::property_default_impl(Pid property_id) const {
 //   resetProperty
 //---------------------------------------------------------
 
-void Fermata::reset_property(Pid id) {
+void Fermata::reset_property_impl(Pid id) {
     switch (id) {
         case Pid::TIME_STRETCH: set_property(id, property_default(id)); return;
 
         default: break;
     }
-    EngravingItem::reset_property(id);
+    EngravingItem::reset_property_impl(id);
 }
 
 //---------------------------------------------------------

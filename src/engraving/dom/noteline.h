@@ -59,7 +59,7 @@ public:
 
     void set_line_end_placement(NoteLineEndPlacement v) { line_end_placement_ = v; }
 
-    void reset() override;
+    void reset_impl();
 
     bool enforce_min_length() const { return line_end_placement_ != NoteLineEndPlacement::LEFT_EDGE; }
 

@@ -141,7 +141,7 @@ void Beam::remove_rendered(ChordRest *cr) {
 //   add
 //---------------------------------------------------------
 
-void Beam::add(EngravingItem *e) {
+void Beam::add_impl(EngravingItem *e) {
     if (e->is_chord_rest()) {
         add_chord_rest(to_chord_rest(e));
         e->added();
@@ -152,7 +152,7 @@ void Beam::add(EngravingItem *e) {
 //   remove
 //---------------------------------------------------------
 
-void Beam::remove(EngravingItem *e) {
+void Beam::remove_impl(EngravingItem *e) {
     if (e->is_chord_rest()) {
         remove_chord_rest(to_chord_rest(e));
         e->removed();
@@ -307,7 +307,7 @@ void Beam::calc_beam_breaks(const ChordRest *cr, const ChordRest *prev_cr, int l
 //   spatiumChanged
 //---------------------------------------------------------
 
-void Beam::spatium_changed(double, double) {}
+void Beam::spatium_changed_impl(double, double) {}
 
 bool Beam::can_continue_across_measure(const ChordRest *prev, const ChordRest *next) {
     const auto mode = next->beam_mode();
@@ -434,7 +434,7 @@ void Beam::set_as_feathered(const bool slower) {
 //   reset
 //---------------------------------------------------------
 
-void Beam::reset() {
+void Beam::reset_impl() {
     if (!real_is_equal(grow_left(), 1.0)) {
         change_property(Pid::GROW_LEFT, 1.0);
     }

@@ -101,7 +101,7 @@ void Page::append_system(System *s) {
 //   scanElements
 //---------------------------------------------------------
 
-void Page::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void Page::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     for (System *s : systems_) {
         for (MeasureBase *m : s->measures()) {
             m->scan_elements(func);

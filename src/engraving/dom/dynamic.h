@@ -85,7 +85,7 @@ public:
 
     DynamicType dynamic_type() const { return dynamic_type_; }
 
-    void reset() override;
+    void reset_impl();
 
     void set_velocity(int v) { velocity_ = v; }
 

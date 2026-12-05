@@ -46,7 +46,7 @@ public:
 
     Chord *chord() const { return to_chord(ownership_parent()); }
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     void set_tremolo_type(TremoloType t);
 
@@ -65,9 +65,9 @@ public:
 
     int lines() const { return lines_; }
 
-    void spatium_changed(double old_value, double new_value) override;
-    void local_spatium_changed(double old_value, double new_value) override;
-    void style_changed() override;
+    void spatium_changed_impl(double old_value, double new_value);
+    void local_spatium_changed_impl(double old_value, double new_value);
+    void style_changed_impl();
     staff_idx_t v_staff_idx() const override;
 
     bool play_tremolo() const { return play_tremolo_; }

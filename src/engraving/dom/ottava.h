@@ -53,14 +53,13 @@ struct OttavaSegment final : TextLineBaseSegment {
 private:
     DECLARE_CLASSOF(ElementType::OTTAVA_SEGMENT)
 
-    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
-
 public:
     OttavaSegment(Ottava *sp);
 
     Ottava *ottava() const { return (Ottava *) spanner(); }
 
     EngravingObject *property_delegate_impl(Pid) const;
+    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
 };
 
 //   @P ottavaType  enum (Ottava.OTTAVA_8VA, .OTTAVA_8VB, .OTTAVA_15MA, .OTTAVA_15MB, .OTTAVA_22MA, .OTTAVA_22MB)
@@ -95,6 +94,7 @@ public:
     PointF line_pos_impl(Grip grip, System **system) const;
 
     void do_compute_end_element_impl();
+    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
 
 private:
 
@@ -103,7 +103,6 @@ private:
 
     void update_styled_properties();
     Sid get_property_style_impl(Pid) const;
-    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
 
     OttavaType ottava_type_ = OttavaType::OTTAVA_8VA;
     bool numbers_only_ = false;

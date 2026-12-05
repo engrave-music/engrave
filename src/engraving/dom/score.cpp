@@ -547,7 +547,7 @@ static void update_style(EngravingItem *e) {
 
 //    must be called after every style change
 
-void Score::style_changed() {
+void Score::style_changed_impl() {
     scan_elements(update_style);
     for (Staff *staff : staves()) {
         for (int tick = 0; tick != -1; tick = staff->staff_type_range(Fraction::from_ticks(tick + 1)).second) {
@@ -2568,7 +2568,7 @@ bool Score::all_staves_invisible() const {
 
 //    scan all elements
 
-void Score::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void Score::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     for (MeasureBase *mb = first(); mb; mb = mb->next()) {
         mb->scan_elements(func);
         if (mb->is_measure()) {

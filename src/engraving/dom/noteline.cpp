@@ -149,8 +149,8 @@ bool NoteLine::set_property_impl(Pid property_id, const PropertyValue &val) {
     return true;
 }
 
-void NoteLine::reset() {
+void NoteLine::reset_impl() {
     reset_property_linked(Pid::NOTELINE_PLACEMENT);
-    TextLineBase::reset();
+    TextLineBase::reset_impl();
 }
 } // namespace mu::engraving

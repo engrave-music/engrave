@@ -59,6 +59,6 @@ public:
 
     Dynamic *snapped_dynamic() const;
 
-    void reset() override;
+    void reset_impl();
 };
 } // namespace mu::engraving

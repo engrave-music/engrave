@@ -56,7 +56,7 @@ public:
 
     bool vertical() const { return vertical_; }
 
-    void spatium_changed(double /*oldValue*/, double /*newValue*/) override;
+    void spatium_changed_impl(double /*oldValue*/, double /*newValue*/);
 
     struct LayoutData : public EngravingItem::LayoutData {
         double line_width = 0.0;

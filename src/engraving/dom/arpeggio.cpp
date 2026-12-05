@@ -187,7 +187,7 @@ void Arpeggio::rebase_end_anchor(AnchorRebaseDirection direction) {
 //   spatiumChanged
 //---------------------------------------------------------
 
-void Arpeggio::spatium_changed(double old_value, double new_value) {
+void Arpeggio::spatium_changed_impl(double old_value, double new_value) {
     user_len1_ *= (new_value / old_value);
     user_len2_ *= (new_value / old_value);
 }
@@ -196,10 +196,10 @@ void Arpeggio::spatium_changed(double old_value, double new_value) {
 //   reset
 //---------------------------------------------------------
 
-void Arpeggio::reset() {
+void Arpeggio::reset_impl() {
     change_property(Pid::ARP_USER_LEN1, 0.0);
     change_property(Pid::ARP_USER_LEN2, 0.0);
-    EngravingItem::reset();
+    EngravingItem::reset_impl();
 }
 
 bool Arpeggio::cross_staff() const { return (track() + span() - 1) / ::mu::engraving::voices != v_staff_idx(); }

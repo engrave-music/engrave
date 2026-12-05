@@ -116,7 +116,7 @@ public:
 
     void set_ownership_parent(DummyParentOr<Measure> parent);
 
-    void set_score(Score *) override;
+    void set_score_impl(Score *);
 
     inline bool is_active() const { return !is_time_tick_type() && enabled() && visible(); }
 
@@ -262,7 +262,7 @@ public:
 
     void remove_element(track_idx_t track);
     void set_element(track_idx_t track, EngravingItem *el);
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     Measure *measure() const { return to_measure(ownership_parent()); }
 
@@ -271,8 +271,8 @@ public:
     void insert_staff(staff_idx_t staff);
     void remove_staff(staff_idx_t staff);
 
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
     void swap_elements(track_idx_t i1, track_idx_t i2);
 
     void sort_staves(loia::Vec<staff_idx_t> &dst);

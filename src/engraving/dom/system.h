@@ -110,11 +110,11 @@ private:
 public:
     ~System();
 
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
     void change_impl(EngravingItem *o, EngravingItem *n);
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     void append_measure(MeasureBase *);
     void remove_measure(MeasureBase *);

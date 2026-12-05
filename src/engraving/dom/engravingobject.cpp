@@ -41,6 +41,7 @@
 #include "log.h"
 #include "masterscore.h"
 #include "measure.h"
+#include "mutationdispatch.h"
 #include "part.h"
 #include "propertydispatch.h"
 #include "score.h"
@@ -51,6 +52,7 @@
 #include "textbase.h"
 #include "textlinebase.h"
 #include "timesig.h"
+#include "treedispatch.h"
 #include "tremolotwochord.h"
 #include "tuplet.h"
 #include "types/typesconv.h"
@@ -301,7 +303,11 @@ EngravingItemList EngravingObject::get_children(bool include_invisible) const {
     return children_list;
 }
 
-void EngravingObject::set_score(Score *s) {
+void EngravingObject::scan_elements(loia::FnRef<void(EngravingItem *)> func) { TreeDispatch::scan_elements(*this, func); }
+
+void EngravingObject::set_score(Score *s) { TreeDispatch::set_score(*this, s); }
+
+void EngravingObject::set_score_impl(Score *s) {
     do_set_score(s);
 
     if (!parent_) {
@@ -413,7 +419,9 @@ void EngravingObject::init_element_style_impl(const ElementStyle *ss) {
 //   resetProperty
 //---------------------------------------------------------
 
-void EngravingObject::reset_property(Pid pid) {
+void EngravingObject::reset_property(Pid pid) { MutationDispatch::reset_property(*this, pid); }
+
+void EngravingObject::reset_property_impl(Pid pid) {
     PropertyValue v = property_default(pid);
     if (v.is_valid()) {
         set_property(pid, v);
@@ -436,10 +444,10 @@ void EngravingObject::reset_property_linked(Pid id) {
         f = PropertyFlags::STYLED;
     }
     if (id == Pid::PLACEMENT && is_engraving_item() && to_engraving_item(this)->has_voice_assignment_properties()) {
-        // An edit of their placement sets DIRECTION (EngravingItem::change_property),
+        // An edit of their placement sets DIRECTION (EngravingItem::change_property_impl),
         // so resetting it must return DIRECTION to automatic placement.
         reset_property_linked(Pid::DIRECTION);
-        EngravingObject::change_property(id, property_default(id), f);
+        EngravingObject::change_property_impl(id, property_default(id), f);
         return;
     }
     if (id == Pid::BEAM_POS && (is_beam() || type() == ElementType::TREMOLO_TWOCHORD)) {
@@ -562,6 +570,10 @@ static void change_properties(EngravingObject *object, Pid property_id, const Pr
 void EngravingObject::change_property(Pid id, const PropertyValue &v) { change_property(id, v, property_flags(id)); }
 
 void EngravingObject::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+    MutationDispatch::change_property(*this, id, v, ps);
+}
+
+void EngravingObject::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
     const bool changes_chord_line_path_source = is_chord_line() && id == Pid::PATH && to_chord_line(this)->has_source_offsets();
     const bool new_authored_entry = missing_beam_position_override(*this, id);
     if ((stored_property(*this, id) == v) && (property_flags(id) == ps) && !changes_chord_line_path_source && !new_authored_entry &&
@@ -616,7 +628,9 @@ void EngravingObject::notify_property_change(Pid id) {
 //   reset
 //---------------------------------------------------------
 
-void EngravingObject::reset() {
+void EngravingObject::reset() { MutationDispatch::reset(*this); }
+
+void EngravingObject::reset_impl() {
     for (const StyledProperty &spp : *styled_properties()) {
         reset_property_linked(spp.pid);
     }
@@ -686,7 +700,9 @@ bool EngravingObject::is_linked(EngravingObject *se) const {
 //   undoUnlink
 //---------------------------------------------------------
 
-void EngravingObject::unlink_tracked() {
+void EngravingObject::unlink_tracked() { TreeDispatch::unlink_tracked(*this); }
+
+void EngravingObject::unlink_tracked_impl() {
     if (links_) {
         mutate_unlink_object(this);
     }
@@ -787,7 +803,9 @@ Sid EngravingObject::get_property_style_impl(Pid id) const {
 //   styleChanged
 //---------------------------------------------------------
 
-void EngravingObject::style_changed() {
+void EngravingObject::style_changed() { MutationDispatch::style_changed(*this); }
+
+void EngravingObject::style_changed_impl() {
     for (const StyledProperty &spp : *styled_properties()) {
         PropertyFlags f = property_flags(spp.pid);
         if (f == PropertyFlags::STYLED) {

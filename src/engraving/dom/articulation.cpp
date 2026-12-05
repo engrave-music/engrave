@@ -95,12 +95,12 @@ void Articulation::set_sym_id(SymId id) {
 
 void Articulation::set_text_type(ArticulationTextType text_type) { text_type_ = text_type; }
 
-void Articulation::set_visible(bool f) {
+void Articulation::set_visible_impl(bool f) {
     if (text_) {
         text_->set_visible(f);
     }
 
-    EngravingItem::set_visible(f);
+    EngravingItem::set_visible_impl(f);
 }
 
 int Articulation::canonical_subtype() const {
@@ -432,7 +432,7 @@ Sid Articulation::get_property_style_impl(Pid id) const {
 //   resetProperty
 //---------------------------------------------------------
 
-void Articulation::reset_property(Pid id) {
+void Articulation::reset_property_impl(Pid id) {
     switch (id) {
         case Pid::DIRECTION:
         case Pid::ORNAMENT_STYLE: set_property(id, property_default(id)); return;
@@ -440,7 +440,7 @@ void Articulation::reset_property(Pid id) {
 
         default: break;
     }
-    EngravingItem::reset_property(id);
+    EngravingItem::reset_property_impl(id);
 }
 
 //---------------------------------------------------------
@@ -563,13 +563,13 @@ void Articulation::setup_show_on_tab_styles() {
     }
 }
 
-void Articulation::style_changed() {
+void Articulation::style_changed_impl() {
     if (text_) {
         text_->style_changed();
     }
 
     bool is_golpe_thumb = sym_id_ == SymId::GUITAR_GOLPE && anchor_ == ArticulationAnchor::BOTTOM;
-    EngravingItem::style_changed();
+    EngravingItem::style_changed_impl();
     if (is_golpe_thumb) {
         set_anchor(ArticulationAnchor::BOTTOM);
     }

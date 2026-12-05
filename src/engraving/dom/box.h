@@ -38,7 +38,7 @@ public:
     Box(const ElementType &type, Score *parent);
     Box(const Box &);
 
-    void add(EngravingItem *e) override;
+    void add_impl(EngravingItem *e);
     double absolute_from_spatium_impl(const Spatium &val) const;
 
     RectF content_rect() const;
@@ -141,7 +141,7 @@ public:
     VBox(Score *parent);
     VBox(const VBox &);
 
-    void add(EngravingItem *e) override;
+    void add_impl(EngravingItem *e);
 
     double min_height() const;
     double max_height() const;
@@ -175,7 +175,7 @@ public:
 
     void init();
 
-    void add(EngravingItem *) override;
+    void add_impl(EngravingItem *);
     void add_at_idx(FretDiagram *fret_diagram, size_t idx);
 
     double text_scale() const { return text_scale_; }
@@ -234,10 +234,10 @@ public:
 
     Text *text() const { return text_; }
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    void add(EngravingItem *e) override;
-    void remove(EngravingItem *el) override;
+    void add_impl(EngravingItem *e);
+    void remove_impl(EngravingItem *el);
 
     PropertyValue property_default_impl(Pid) const;
 

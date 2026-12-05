@@ -159,7 +159,7 @@ ClefType Clef::display_clef_type(bool *compatible) const {
     return type;
 }
 
-void Clef::spatium_changed(double old_value, double new_value) { EngravingItem::spatium_changed(old_value, new_value); }
+void Clef::spatium_changed_impl(double old_value, double new_value) { EngravingItem::spatium_changed_impl(old_value, new_value); }
 
 //    try to locate the 'other clef' of a courtesy / main pair
 
@@ -246,7 +246,7 @@ void Clef::change_clef_to_barline_pos(ClefToBarlinePosition new_pos) {
     }
 }
 
-void Clef::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void Clef::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::SHOW_COURTESY) {
         if (v.to_bool() != show_courtesy_) {
             mutate_property(this, id, v, ps);
@@ -259,7 +259,7 @@ void Clef::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
             }
         }
     } else {
-        EngravingObject::change_property(id, v, ps);
+        EngravingObject::change_property_impl(id, v, ps);
     }
 }
 

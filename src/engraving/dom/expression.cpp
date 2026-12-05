@@ -112,10 +112,10 @@ Dynamic *Expression::snapped_dynamic() const {
     return item && item->is_dynamic() ? to_dynamic(item) : nullptr;
 }
 
-void Expression::reset() {
+void Expression::reset_impl() {
     reset_property_linked(Pid::DIRECTION);
     reset_property_linked(Pid::CENTER_BETWEEN_STAVES);
-    TextBase::reset();
+    TextBase::reset_impl();
     Dynamic *snapped_dyn = snapped_dynamic();
     if (snapped_dyn && !snapped_dyn->offset().is_null()) {
         snapped_dyn->reset();

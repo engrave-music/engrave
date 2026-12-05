@@ -56,12 +56,12 @@ Bracket::~Bracket() {
     }
 }
 
-void Bracket::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void Bracket::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     if (text_) {
         text_->scan_elements(func);
     }
 
-    EngravingItem::scan_elements(func);
+    EngravingItem::scan_elements_impl(func);
 }
 
 //---------------------------------------------------------
@@ -139,7 +139,7 @@ PropertyValue Bracket::property_default_impl(Pid id) const {
 //   undoChangeProperty
 //---------------------------------------------------------
 
-void Bracket::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void Bracket::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::COLOR) {
         set_color(v.value<Color>());
     }

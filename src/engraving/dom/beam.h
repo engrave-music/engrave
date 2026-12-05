@@ -62,9 +62,9 @@ public:
     Fraction rtick() const override;
     Fraction ticks() const;
 
-    void spatium_changed(double /*oldValue*/, double /*newValue*/) override;
+    void spatium_changed_impl(double /*oldValue*/, double /*newValue*/);
 
-    void reset() override;
+    void reset_impl();
 
     // Authored beams follow source membership; automatic beams belong to the output store.
     System *system() const;
@@ -88,8 +88,8 @@ public:
 
     bool contains(const ChordRest *cr) const { return std::find(elements_.begin(), elements_.end(), cr) != elements_.end(); }
 
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
 
     void move_impl(const PointF &);
 

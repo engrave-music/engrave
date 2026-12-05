@@ -48,14 +48,14 @@ public:
 
     Chord *chord() const { return to_chord(ownership_parent()); }
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     void set_tremolo_type(TremoloType t);
 
     TremoloType tremolo_type() const { return tremolo_type_; }
 
     double min_height() const;
-    void reset() override;
+    void reset_impl();
 
     PointF chord_beam_anchor(const ChordRest *chord, ChordBeamAnchorType anchor_type) const;
 

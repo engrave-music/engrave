@@ -142,16 +142,16 @@ loia::String Capo::generate_text(size_t string_count) const {
     return text;
 }
 
-void Capo::added() {
-    StaffTextBase::added();
+void Capo::added_impl() {
+    StaffTextBase::added_impl();
 
     if (Score *s = score()) {
         s->update_capo();
     }
 }
 
-void Capo::removed() {
-    StaffTextBase::removed();
+void Capo::removed_impl() {
+    StaffTextBase::removed_impl();
 
     if (Score *s = score()) {
         s->update_capo();

@@ -117,7 +117,7 @@ static const ElementStyle vibrato_segment_style = ElementStyle::of(StyledPropert
 LineSegment *Vibrato::create_line_segment_impl() {
     VibratoSegment *seg = new VibratoSegment(this);
     seg->set_track(track());
-    seg->EngravingItem::set_color(line_color());
+    seg->EngravingItem::set_color_impl(line_color());
     seg->init_element_style(&::mu::engraving::vibrato_segment_style);
     return seg;
 }

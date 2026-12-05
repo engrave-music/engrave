@@ -41,7 +41,7 @@ public:
     MeasureRepeat(const MeasureRepeat &);
     MeasureRepeat &operator=(const MeasureRepeat &) = delete;
 
-    EngravingItem *linked_clone() override { return EngravingItem::linked_clone(); }
+    EngravingItem *linked_clone_impl() { return EngravingItem::linked_clone_impl(); }
 
     static constexpr int max_num_measures = 4;
 

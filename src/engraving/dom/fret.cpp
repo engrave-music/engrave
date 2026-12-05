@@ -199,7 +199,7 @@ FretDiagram::~FretDiagram() {
     }
 }
 
-EngravingItem *FretDiagram::linked_clone() {
+EngravingItem *FretDiagram::linked_clone_impl() {
     FretDiagram *e = clone();
     e->set_autoplace(true);
     if (harmony_) {
@@ -664,7 +664,7 @@ void FretDiagram::set_harmony(loia::String harmony_text) {
     trigger_layout();
 }
 
-void FretDiagram::add(EngravingItem *e) {
+void FretDiagram::add_impl(EngravingItem *e) {
     e->set_ownership_parent(this);
     if (e->is_harmony()) {
         harmony_ = to_harmony(e);
@@ -693,7 +693,7 @@ void FretDiagram::add(EngravingItem *e) {
     }
 }
 
-void FretDiagram::remove(EngravingItem *e) {
+void FretDiagram::remove_impl(EngravingItem *e) {
     if (e == harmony_) {
         harmony_ = nullptr;
         source_child_removed(*this, e);
@@ -703,7 +703,7 @@ void FretDiagram::remove(EngravingItem *e) {
     }
 }
 
-void FretDiagram::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void FretDiagram::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
 
     // don't display harmony in palette
@@ -712,9 +712,9 @@ void FretDiagram::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     }
 }
 
-void FretDiagram::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void FretDiagram::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::EXCLUDE_VERTICAL_ALIGN) {
-        EngravingItem::change_property(id, v, ps);
+        EngravingItem::change_property_impl(id, v, ps);
 
         bool val = v.to_bool();
         Harmony *h = harmony();
@@ -738,7 +738,7 @@ void FretDiagram::change_property(Pid id, const PropertyValue &v, PropertyFlags 
         return;
     }
 
-    EngravingItem::change_property(id, v, ps);
+    EngravingItem::change_property_impl(id, v, ps);
 }
 
 PropertyValue FretDiagram::get_property_impl(Pid property_id) const {
@@ -794,8 +794,8 @@ PropertyValue FretDiagram::property_default_impl(Pid pid) const {
     return EngravingItem::property_default_impl(pid);
 }
 
-void FretDiagram::set_track(track_idx_t val) {
-    EngravingItem::set_track(val);
+void FretDiagram::set_track_impl(track_idx_t val) {
+    EngravingItem::set_track_impl(val);
 
     if (harmony_) {
         harmony_->set_track(val);

@@ -40,5 +40,5 @@ LedgerLine::~LedgerLine() {}
 //   spatiumChanged
 //---------------------------------------------------------
 
-void LedgerLine::spatium_changed(double old_value, double new_value) { len_ = (len_ / old_value) * new_value; }
+void LedgerLine::spatium_changed_impl(double old_value, double new_value) { len_ = (len_ / old_value) * new_value; }
 } // namespace mu::engraving

@@ -463,9 +463,9 @@ void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue
             if (line)
                 line->set_line_color(value.value<Color>());
             else
-                item.EngravingItem::set_color(value.value<Color>());
+                item.EngravingItem::set_color_impl(value.value<Color>());
             break;
-        case Pid::VISIBLE: item.EngravingItem::set_visible(value.to_bool()); break;
+        case Pid::VISIBLE: item.EngravingItem::set_visible_impl(value.to_bool()); break;
         case Pid::Z: item.set_z_impl(value.to_int()); break;
         case Pid::OFFSET: item.set_offset(value.value<PointF>()); break;
         case Pid::MIN_DISTANCE: item.set_min_distance(value.value<Spatium>()); break;
@@ -651,9 +651,9 @@ void apply_authored_overrides(EngravingItem &item) {
         const auto role = item.authored_child.role;
         const bool leaf_defaults = role == AuthoredChildRole::STEM || role == AuthoredChildRole::HOOK ||
                                    role == AuthoredChildRole::STEM_SLASH || role == AuthoredChildRole::SEGMENT_TEXT;
-        item.EngravingItem::set_color(leaf_defaults || role == AuthoredChildRole::DOT ?
-                                          item.property_default(Pid::COLOR).value<Color>() :
-                                          defaults_owner->get_property(Pid::COLOR).value<Color>());
+        item.EngravingItem::set_color_impl(leaf_defaults || role == AuthoredChildRole::DOT ?
+                                               item.property_default(Pid::COLOR).value<Color>() :
+                                               defaults_owner->get_property(Pid::COLOR).value<Color>());
         bool visible = leaf_defaults             ? true :
                        defaults_owner->is_note() ? static_cast<const Note *>(defaults_owner)->display_visible() :
                                                    defaults_owner->visible();
@@ -663,7 +663,7 @@ void apply_authored_overrides(EngravingItem &item) {
                 visible = std::ranges::any_of(groups[item.authored_child.ordinal].info.notes(),
                                               [](const Note *note) { return note->display_visible(); });
         }
-        item.EngravingItem::set_visible(visible);
+        item.EngravingItem::set_visible_impl(visible);
     }
     for (const auto &entry : table->entries)
         if (entry.child == item.authored_child) set_child_output_property(item, entry.pid, effective_value(item, entry), entry.flags);

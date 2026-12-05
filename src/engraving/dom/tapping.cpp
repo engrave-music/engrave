@@ -53,11 +53,11 @@ LHTappingShowItems Tapping::lh_show_items() const {
     return s.style_v(tab_staff ? Sid::LH_TAPPING_SHOW_ITEMS_TAB : Sid::LH_TAPPING_SHOW_ITEMS_NORMAL_STAVE).value<LHTappingShowItems>();
 }
 
-void Tapping::style_changed() {
+void Tapping::style_changed_impl() {
     if (text_) {
         text_->style_changed();
     }
-    Articulation::style_changed();
+    Articulation::style_changed_impl();
 }
 
 double Tapping::mag() const { return ldata()->mag() * Articulation::mag(); }

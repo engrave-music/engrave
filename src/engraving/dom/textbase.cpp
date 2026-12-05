@@ -1329,7 +1329,7 @@ Sid TextBase::get_property_style_impl(Pid id) const {
     return Sid::NOSTYLE;
 }
 
-void TextBase::style_changed() {
+void TextBase::style_changed_impl() {
     if (!styled_properties()) {
         LOGD("no styled properties");
         return;
@@ -1584,7 +1584,7 @@ loia::String TextBase::strip_text(bool remove_style, bool remove_size, bool remo
     return txt;
 }
 
-void TextBase::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void TextBase::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (ps == PropertyFlags::STYLED && v == property_default(id)) {
         // this is a reset
         // remove some custom formatting
@@ -1601,7 +1601,7 @@ void TextBase::change_property(Pid id, const PropertyValue &v, PropertyFlags ps)
     static const PropertyIdSet character_specific_properties = PropertyIdSet::from_span(character_specific_property_vals);
 
     if (!muse::contains(character_specific_properties, id)) {
-        EngravingItem::change_property(id, v, ps);
+        EngravingItem::change_property_impl(id, v, ps);
         return;
     }
 

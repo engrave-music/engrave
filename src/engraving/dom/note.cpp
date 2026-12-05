@@ -1113,7 +1113,7 @@ void Note::remove_spanner(Spanner *l) {
     }
 }
 
-void Note::add(EngravingItem *e) {
+void Note::add_impl(EngravingItem *e) {
     if (e->ownership_parent() != this) {
         e->set_ownership_parent(this);
     }
@@ -1163,7 +1163,7 @@ void Note::add(EngravingItem *e) {
         case ElementType::NOTELINE:
         case ElementType::GLISSANDO:
         case ElementType::GUITAR_BEND: add_spanner(to_spanner(e)); break;
-        default: EngravingItem::add(e); break;
+        default: EngravingItem::add_impl(e); break;
     }
     if (!is_layout_copy()) trigger_layout();
 
@@ -1172,7 +1172,7 @@ void Note::add(EngravingItem *e) {
     e->added();
 }
 
-void Note::remove(EngravingItem *e) {
+void Note::remove_impl(EngravingItem *e) {
     switch (e->type()) {
 
         case ElementType::BEND:
@@ -1220,7 +1220,7 @@ void Note::remove(EngravingItem *e) {
         case ElementType::GLISSANDO:
         case ElementType::GUITAR_BEND: remove_spanner(to_spanner(e)); break;
 
-        default: EngravingItem::remove(e); break;
+        default: EngravingItem::remove_impl(e); break;
     }
     // Layout output can be detached while the score is being destroyed.
     if (!is_layout_copy()) trigger_layout();
@@ -1341,8 +1341,8 @@ bool Note::should_force_show_fret() const {
            has_vibrato_line() || chord_has_dip;
 }
 
-void Note::set_visible(bool v) {
-    EngravingItem::set_visible(v);
+void Note::set_visible_impl(bool v) {
+    EngravingItem::set_visible_impl(v);
     if (!chord() || chord()->note_parentheses().empty()) {
         return;
     }
@@ -1570,7 +1570,7 @@ void Note::update_accidental(AccidentalState *as) {
 
 NoteType Note::note_type() const { return chord()->note_type(); }
 
-void Note::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void Note::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
 
     for (EngravingItem *e : el_) {
@@ -1591,8 +1591,8 @@ void Note::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     }
 }
 
-void Note::set_track(track_idx_t val) {
-    EngravingItem::set_track(val);
+void Note::set_track_impl(track_idx_t val) {
+    EngravingItem::set_track_impl(val);
     if (tie_for_non_partial()) {
         tie_for_->set_track(val);
         for (SpannerSegment *seg : tie_for_->spanner_segments()) {
@@ -1633,7 +1633,7 @@ void Note::set_track(track_idx_t val) {
     }
 }
 
-void Note::reset() {
+void Note::reset_impl() {
     change_property(Pid::OFFSET, PointF());
     reset_property_linked(Pid::LEADING_SPACE);
     chord()->change_property(Pid::OFFSET, PropertyValue::from_value(PointF()));
@@ -1960,8 +1960,8 @@ void Note::set_nval(const NoteVal &nval, Fraction tick) {
     head_group_ = NoteHeadGroup(nval.head_group);
 }
 
-void Note::local_spatium_changed(double old_value, double new_value) {
-    EngravingItem::local_spatium_changed(old_value, new_value);
+void Note::local_spatium_changed_impl(double old_value, double new_value) {
+    EngravingItem::local_spatium_changed_impl(old_value, new_value);
     for (EngravingItem *e : el()) {
         e->local_spatium_changed(old_value, new_value);
     }
@@ -2124,12 +2124,12 @@ PropertyValue Note::property_default_impl(Pid property_id) const {
     return EngravingItem::property_default_impl(property_id);
 }
 
-void Note::style_changed() {
+void Note::style_changed_impl() {
     const StaffType *st = staff_type();
     if (st && st->is_tab_staff() && st->fret_use_text_style()) {
         set_property(Pid::COLOR, style().style_v(Sid::TAB_FRET_NUMBER_COLOR));
     }
-    EngravingItem::style_changed();
+    EngravingItem::style_changed_impl();
 }
 
 void Note::set_head_type(NoteHeadType t) { head_type_ = t; }
@@ -2144,8 +2144,8 @@ void Note::set_off_time_offset(int val) {
     chord()->set_play_event_type(PlayEventType::USER);
 }
 
-void Note::set_score(Score *s) {
-    EngravingItem::set_score(s);
+void Note::set_score_impl(Score *s) {
+    EngravingItem::set_score_impl(s);
     if (tie_for_) {
         tie_for_->set_score(s);
     }
@@ -2294,8 +2294,8 @@ void Note::set_accidental_type(AccidentalType type) {
     }
 }
 
-void Note::unlink_tracked() {
-    EngravingItem::unlink_tracked();
+void Note::unlink_tracked_impl() {
+    EngravingItem::unlink_tracked_impl();
     for (EngravingItem *e : el_) {
         e->unlink_tracked();
     }

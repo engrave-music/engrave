@@ -37,7 +37,7 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid property_id) const;
 
-    void reset() override;
+    void reset_impl();
 
     Spatium hook_length() const { return hook_length_; }
 

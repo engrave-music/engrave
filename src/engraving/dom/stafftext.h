@@ -37,14 +37,14 @@ public:
     StaffText(const StaffText &);
     ~StaffText() override;
 
-    EngravingItem *linked_clone() override;
+    EngravingItem *linked_clone_impl();
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
 
-    void set_track(track_idx_t idx) override;
+    void set_track_impl(track_idx_t idx);
 
     bool has_sound_flag() const;
     SoundFlag *sound_flag() const;

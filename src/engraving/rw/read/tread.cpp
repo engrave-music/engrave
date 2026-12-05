@@ -440,7 +440,7 @@ bool TRead::read_item_properties(EngravingItem *item, XmlReader &e, ReadContext 
     } else if (tag == "color") {
         const auto color = PropertyValue::from_value(e.read_color());
         if (read_child_owner(*item, ctx) && read_child_key(*item, ctx).role != AuthoredChildRole::NONE)
-            item->EngravingItem::set_color(color.value<Color>());
+            item->set_color_impl(color.value<Color>());
         else
             item->set_color(color.value<Color>());
         read_child_property(*item, Pid::COLOR, color, PropertyFlags::NOSTYLE, ctx);
@@ -452,7 +452,7 @@ bool TRead::read_item_properties(EngravingItem *item, XmlReader &e, ReadContext 
         const bool left_visible = left && left->visible();
         const bool right_visible = right && right->visible();
         if (read_child_owner(*item, ctx) && read_child_key(*item, ctx).role != AuthoredChildRole::NONE)
-            item->EngravingItem::set_visible(visible.to_bool());
+            item->set_visible_impl(visible.to_bool());
         else
             item->set_visible(visible.to_bool());
         if (left) left->set_visible(left_visible);

@@ -143,13 +143,13 @@ public:
 
     void set_ownership_parent(DummyParentOr<Chord> ch);
 
-    void unlink_tracked() override;
+    void unlink_tracked_impl();
 
     double mag() const override;
     EngravingItem *element_base() const override;
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
-    void set_track(track_idx_t val) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void set_track_impl(track_idx_t val);
 
     staff_idx_t v_staff_idx() const override;
 
@@ -294,8 +294,8 @@ public:
 
     void set_fret_conflict(bool val) { fret_conflict_ = val; }
 
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
 
     bool is_small() const { return is_small_; }
 
@@ -358,7 +358,7 @@ public:
 
     bool dot_is_up() const; // actual dot position
 
-    void reset() override;
+    void reset_impl();
 
     float user_velocity_fraction() const;
 
@@ -411,13 +411,13 @@ public:
     bool transpose_diatonic(int interval, bool keep_alterations, bool use_double_accidentals);
     bool transpose(Interval interval, bool use_double_sharps_flats);
 
-    void local_spatium_changed(double old_value, double new_value) override;
+    void local_spatium_changed_impl(double old_value, double new_value);
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
-    void style_changed() override;
+    void style_changed_impl();
 
-    void set_score(Score *s) override;
+    void set_score_impl(Score *s);
 
     static SymId note_head(int direction, NoteHeadGroup, NoteHeadType, int tpc, Key key, NoteHeadScheme scheme);
     static SymId note_head(int direction, NoteHeadGroup, NoteHeadType);
@@ -481,7 +481,7 @@ public:
     bool should_hide_fret() const;
     bool should_force_show_fret() const;
 
-    void set_visible(bool v) override;
+    void set_visible_impl(bool v);
 
     bool override_bend_visibility_rules() const { return override_bend_visibility_rules_; }
 

@@ -84,7 +84,7 @@ public:
 
     ~Slur() {}
 
-    void set_track(track_idx_t val) override;
+    void set_track_impl(track_idx_t val);
 
     PropertyValue get_property_impl(Pid property_id) const;
     PropertyValue property_default_impl(Pid property_id) const;

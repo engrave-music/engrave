@@ -70,7 +70,7 @@ GuitarBend::LayoutData::~LayoutData() { delete hold_line; }
 LineSegment *GuitarBend::create_line_segment_impl() {
     GuitarBendSegment *seg = new GuitarBendSegment(this);
     seg->set_track(track());
-    seg->EngravingItem::set_color(line_color());
+    seg->EngravingItem::set_color_impl(line_color());
     return seg;
 }
 
@@ -809,22 +809,22 @@ EngravingObject *GuitarBendSegment::property_delegate_impl(Pid id) const {
     }
 }
 
-void GuitarBendSegment::reset() {
+void GuitarBendSegment::reset_impl() {
     reset_property_linked(Pid::DIRECTION);
     reset_property_linked(Pid::BEND_VERTEX_OFF);
-    LineSegment::reset();
+    LineSegment::reset_impl();
 }
 
 double GuitarBendSegment::line_width() const { return guitar_bend()->line_width(); }
 
-void GuitarBendSegment::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void GuitarBendSegment::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     func(text_);
-    LineSegment::scan_elements(func);
+    LineSegment::scan_elements_impl(func);
 }
 
-bool GuitarBendSegment::is_user_modified() const {
+bool GuitarBendSegment::is_user_modified_impl() const {
     bool modified = !vertex_point_off().is_null() || (text_ && text_->is_user_modified());
-    return modified || LineSegment::is_user_modified();
+    return modified || LineSegment::is_user_modified_impl();
 }
 
 void GuitarBend::adapt_bends_from_tab_to_standard_staff(const Staff *staff) {
@@ -895,7 +895,7 @@ GuitarBendHold::GuitarBendHold(const GuitarBendHold &h) : SLine(h) {}
 LineSegment *GuitarBendHold::create_line_segment_impl() {
     GuitarBendHoldSegment *seg = new GuitarBendHoldSegment(this);
     seg->set_track(track());
-    seg->EngravingItem::set_color(line_color());
+    seg->EngravingItem::set_color_impl(line_color());
     return seg;
 }
 

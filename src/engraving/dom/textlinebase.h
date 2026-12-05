@@ -48,7 +48,7 @@ public:
 
     TextLineBase *text_line_base() const { return (TextLineBase *) spanner(); }
 
-    void spatium_changed(double /*oldValue*/, double /*newValue*/) override;
+    void spatium_changed_impl(double /*oldValue*/, double /*newValue*/);
 
     EngravingObject *property_delegate_impl(Pid) const;
 
@@ -141,7 +141,7 @@ private:
 public:
     TextLineBase(const ElementType &type, EngravingObject *parent, ElementFlags = ElementFlag::NOTHING);
 
-    void spatium_changed(double /*oldValue*/, double /*newValue*/) override;
+    void spatium_changed_impl(double /*oldValue*/, double /*newValue*/);
 
     PropertyValue get_property_impl(Pid id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -151,7 +151,7 @@ public:
 
     static const loia::Array<Pid, 45> &text_line_base_property_ids();
 
-    void reset() override;
+    void reset_impl();
 
 protected:
     friend struct TextLineBaseSegment;

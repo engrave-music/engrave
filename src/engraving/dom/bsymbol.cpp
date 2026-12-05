@@ -61,7 +61,7 @@ BSymbol::~BSymbol() { muse::delete_all(leafs_); }
 //   add
 //---------------------------------------------------------
 
-void BSymbol::add(EngravingItem *e) {
+void BSymbol::add_impl(EngravingItem *e) {
     if (e->is_symbol() || e->is_image()) {
         e->set_ownership_parent(this);
         e->set_track(track());
@@ -78,7 +78,7 @@ void BSymbol::add(EngravingItem *e) {
 //   scanElements
 //---------------------------------------------------------
 
-void BSymbol::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void BSymbol::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
     for (EngravingItem *e : leafs_) {
         e->scan_elements(func);
@@ -89,7 +89,7 @@ void BSymbol::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
 //   remove
 //---------------------------------------------------------
 
-void BSymbol::remove(EngravingItem *e) {
+void BSymbol::remove_impl(EngravingItem *e) {
     if (e->is_symbol() || e->is_image()) {
         if (muse::remove(leafs_, e)) {
             source_child_removed(*this, e);

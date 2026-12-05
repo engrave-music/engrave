@@ -39,12 +39,12 @@ public:
 
     Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     BSymbol &operator=(const BSymbol &) = delete;
 
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
 
     Align align() const { return align_; }
 

@@ -72,20 +72,20 @@ public:
 
     Rest &operator=(const Rest &) = delete;
 
-    EngravingItem *linked_clone() override { return new Rest(*this, true); }
+    EngravingItem *linked_clone_impl() { return new Rest(*this, true); }
 
     double mag() const override;
     double intrinsic_mag_impl() const;
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
-    void set_track(track_idx_t val) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void set_track_impl(track_idx_t val);
 
     bool is_gap() const { return gap_; }
 
     void set_gap(bool v) { gap_ = v; }
 
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
 
     NoteDot *dot(int n) const;
     const loia::Vec<NoteDot *> &dot_list() const;
@@ -111,9 +111,9 @@ public:
 
     void set_align_with_other_rests(bool v) { align_with_other_rests_ = v; }
 
-    void local_spatium_changed(double old_value, double new_value) override;
+    void local_spatium_changed_impl(double old_value, double new_value);
     PropertyValue property_default_impl(Pid) const;
-    void reset_property(Pid id) override;
+    void reset_property_impl(Pid id);
     bool set_property_impl(Pid property_id, const PropertyValue &v);
     PropertyValue get_property_impl(Pid property_id) const;
 

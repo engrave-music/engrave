@@ -65,6 +65,7 @@
 #include "measurenumber.h"
 #include "measurerepeat.h"
 #include "mscore.h"
+#include "mutationdispatch.h"
 #include "note.h"
 #include "page.h"
 #include "parenthesis.h"
@@ -87,6 +88,7 @@
 #include "text.h"
 #include "textbase.h"
 #include "timesig.h"
+#include "treedispatch.h"
 #include "tuplet.h"
 #define LOG_PROP() \
     if (0) LOGD()
@@ -375,7 +377,9 @@ EngravingConfiguration *EngravingItem::configuration() const { return score()->c
 
 rendering::score::ScoreRenderer *EngravingItem::renderer() const { return score()->renderer(); }
 
-void EngravingItem::spatium_changed(double old_value, double new_value) {
+void EngravingItem::spatium_changed(double old_value, double new_value) { MutationDispatch::spatium_changed(*this, old_value, new_value); }
+
+void EngravingItem::spatium_changed_impl(double old_value, double new_value) {
     if (offset_is_spatium_dependent()) {
         offset_ *= (new_value / old_value);
     }
@@ -384,6 +388,10 @@ void EngravingItem::spatium_changed(double old_value, double new_value) {
 //    the scale of a staff changed
 
 void EngravingItem::local_spatium_changed(double old_value, double new_value) {
+    MutationDispatch::local_spatium_changed(*this, old_value, new_value);
+}
+
+void EngravingItem::local_spatium_changed_impl(double old_value, double new_value) {
     if (offset_is_spatium_dependent()) {
         offset_ *= (new_value / old_value);
     }
@@ -544,7 +552,9 @@ double EngravingItem::mag_s() const { return mag() * (style().spatium() / defaul
 
 EngravingItem *EngravingItem::clone_item() const { return CloneDispatch::clone(*this); }
 
-EngravingItem *EngravingItem::linked_clone() {
+EngravingItem *EngravingItem::linked_clone() { return MutationDispatch::linked_clone(*this); }
+
+EngravingItem *EngravingItem::linked_clone_impl() {
     EngravingItem *e = clone();
     mutate_link_objects(e, this);
     return e;
@@ -557,7 +567,7 @@ void EngravingItem::delete_later() { master_score()->cmd_state().delete_later(th
 /// Note: This function is overridden in some classes to skip certain children,
 /// or to apply `func` even to non-leaf nodes.
 
-void EngravingItem::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void EngravingItem::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     if (left_parenthesis_) {
         left_parenthesis_->scan_elements(func);
     }
@@ -571,13 +581,13 @@ void EngravingItem::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
 
 bool EngravingItem::collect_for_drawing() const { return visible(); }
 
-void EngravingItem::reset() {
+void EngravingItem::reset_impl() {
     reset_property_linked(Pid::AUTOPLACE);
     reset_property_linked(Pid::PLACEMENT);
     reset_property_linked(Pid::MIN_DISTANCE);
     reset_property_linked(Pid::OFFSET);
     reset_property_linked(Pid::LEADING_SPACE);
-    EngravingObject::reset();
+    EngravingObject::reset_impl();
 }
 
 void EngravingItem::change(EngravingItem *o, EngravingItem *n) {
@@ -624,7 +634,9 @@ bool EngravingItem::on_jianpu_staff() const {
 
 track_idx_t EngravingItem::track() const { return track_; }
 
-void EngravingItem::set_track(track_idx_t val) {
+void EngravingItem::set_track(track_idx_t val) { TreeDispatch::set_track(*this, val); }
+
+void EngravingItem::set_track_impl(track_idx_t val) {
     IF_ASSERT_FAILED(val < score_->ntracks() || val == 0 || val == muse::nidx) {
         // Zero and muse::nidx have special use cases.
         // In all other cases the track can't be larger than the total track count.
@@ -788,7 +800,9 @@ Part *EngravingItem::origin_part() const {
     return p ? p->origin_part(track(), tick()) : nullptr;
 }
 
-void EngravingItem::set_color(const Color &c) { color_ = c; }
+void EngravingItem::set_color(const Color &c) { MutationDispatch::set_color(*this, c); }
+
+void EngravingItem::set_color_impl(const Color &c) { color_ = c; }
 
 Color EngravingItem::color() const { return color_; }
 
@@ -1003,7 +1017,9 @@ void EngravingItem::dump_impl() const {
          page_bounding_rect().height(), ownership_parent());
 }
 
-void EngravingItem::add(EngravingItem *e) {
+void EngravingItem::add(EngravingItem *e) { TreeDispatch::add(*this, e); }
+
+void EngravingItem::add_impl(EngravingItem *e) {
     switch (e->type()) {
         case ElementType::PARENTHESIS: {
             Parenthesis *p = to_parenthesis(e);
@@ -1019,7 +1035,9 @@ void EngravingItem::add(EngravingItem *e) {
     }
 }
 
-void EngravingItem::remove(EngravingItem *e) {
+void EngravingItem::remove(EngravingItem *e) { TreeDispatch::remove(*this, e); }
+
+void EngravingItem::remove_impl(EngravingItem *e) {
     switch (e->type()) {
         case ElementType::PARENTHESIS: {
             if (e == left_parenthesis_) {
@@ -1035,6 +1053,10 @@ void EngravingItem::remove(EngravingItem *e) {
                                          muse::text_ops::from_ascii(type_name())));
     }
 }
+
+void EngravingItem::added() { TreeDispatch::added(*this); }
+
+void EngravingItem::removed() { TreeDispatch::removed(*this); }
 
 bool EngravingItem::display_visible() const { return is_note() ? to_note(this)->display_visible() : get_property(Pid::VISIBLE).to_bool(); }
 
@@ -1565,7 +1587,7 @@ PropertyPropagation EngravingItem::property_propagation(const EngravingItem *des
     return PropertyPropagation::NONE;
 }
 
-void EngravingItem::change_property(Pid pid, const PropertyValue &val, PropertyFlags ps) {
+void EngravingItem::change_property_impl(Pid pid, const PropertyValue &val, PropertyFlags ps) {
     if (pid == Pid::PLACEMENT && has_voice_assignment_properties()) {
         // Layout places these items from DIRECTION, and the writer stores only
         // DIRECTION for them; TRead maps a <placement> onto it the same way.
@@ -1580,7 +1602,7 @@ void EngravingItem::change_property(Pid pid, const PropertyValue &val, PropertyF
         notify_property_change(Pid::PLACEMENT);
         notify_property_change(Pid::OFFSET);
     }
-    EngravingObject::change_property(pid, val, ps);
+    EngravingObject::change_property_impl(pid, val, ps);
 }
 
 namespace {
@@ -1783,7 +1805,9 @@ bool EngravingItem::concert_pitch() const { return style().style_b(Sid::CONCERT_
 //    Check if this element was modified by user and
 //    therefore must be saved.
 
-bool EngravingItem::is_user_modified() const {
+bool EngravingItem::is_user_modified() const { return MutationDispatch::is_user_modified(*this); }
+
+bool EngravingItem::is_user_modified_impl() const {
     for (const StyledProperty &spp : *styled_properties()) {
         Pid pid = spp.pid;
         PropertyValue val = get_property(pid);
@@ -1997,7 +2021,9 @@ EngravingItem *EngravingItem::find_linked_in_staff(const Staff *staff) const {
     return nullptr;
 }
 
-void EngravingItem::set_visible(bool f) {
+void EngravingItem::set_visible(bool f) { MutationDispatch::set_visible(*this, f); }
+
+void EngravingItem::set_visible_impl(bool f) {
     set_flag(ElementFlag::INVISIBLE, !f);
     if (left_parenthesis_) {
         left_parenthesis_->set_visible(f);

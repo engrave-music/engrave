@@ -44,15 +44,15 @@ HammerOnPullOffSegment::HammerOnPullOffSegment(const HammerOnPullOffSegment &oth
 
 HammerOnPullOffSegment::~HammerOnPullOffSegment() { muse::delete_all(hopo_text_); }
 
-void HammerOnPullOffSegment::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void HammerOnPullOffSegment::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     for (HammerOnPullOffText *hopo : hopo_text_) {
         hopo->scan_elements(func);
     }
 
-    EngravingItem::scan_elements(func);
+    EngravingItem::scan_elements_impl(func);
 }
 
-void HammerOnPullOffSegment::set_track(track_idx_t idx) {
+void HammerOnPullOffSegment::set_track_impl(track_idx_t idx) {
     track_ = idx;
     for (HammerOnPullOffText *hopo : hopo_text_) {
         hopo->set_track(idx);
@@ -205,14 +205,14 @@ void HammerOnPullOffSegment::resolve_start_end_notes(Note **start_note, Note **e
     *end_note = end_chord->up_note();
 }
 
-bool HammerOnPullOffSegment::is_user_modified() const {
+bool HammerOnPullOffSegment::is_user_modified_impl() const {
     for (const HammerOnPullOffText *hopo_text : hopo_text_) {
         if (hopo_text->is_user_modified()) {
             return true;
         }
     }
 
-    return SlurSegment::is_user_modified();
+    return SlurSegment::is_user_modified_impl();
 }
 
 bool HammerOnPullOffSegment::is_valid() const {
@@ -225,12 +225,12 @@ bool HammerOnPullOffSegment::is_valid() const {
     return true;
 }
 
-void HammerOnPullOffSegment::reset() {
+void HammerOnPullOffSegment::reset_impl() {
     for (HammerOnPullOffText *hopo_text : hopo_text_) {
         hopo_text->reset();
     }
 
-    SlurTieSegment::reset();
+    SlurTieSegment::reset_impl();
 }
 
 static ElementStyle hopo_style;
@@ -244,14 +244,14 @@ HammerOnPullOffText::HammerOnPullOffText(HammerOnPullOffSegment *parent)
 
 HammerOnPullOffText::HammerOnPullOffText(const HammerOnPullOffText &h) : TextBase(h) {}
 
-bool HammerOnPullOffText::is_user_modified() const {
+bool HammerOnPullOffText::is_user_modified_impl() const {
     for (const TextStyleProperty &p : *text_style(text_style_type())) {
         if (get_property(p.pid) != property_default(p.pid)) {
             return true;
         }
     }
 
-    return TextBase::is_user_modified();
+    return TextBase::is_user_modified_impl();
 }
 
 PropertyValue HammerOnPullOffText::property_default_impl(Pid id) const {

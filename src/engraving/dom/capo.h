@@ -44,8 +44,8 @@ public:
     bool should_automatically_generate_text() const;
     loia::String generate_text(size_t string_count) const;
 
-    void added() override;
-    void removed() override;
+    void added_impl();
+    void removed_impl();
 
 private:
     CapoParams params_;

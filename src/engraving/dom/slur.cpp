@@ -244,8 +244,8 @@ void Slur::change_start_end_elements(ChordRest *scr, ChordRest *ecr) {
 //   setTrack
 //---------------------------------------------------------
 
-void Slur::set_track(track_idx_t n) {
-    EngravingItem::set_track(n);
+void Slur::set_track_impl(track_idx_t n) {
+    EngravingItem::set_track_impl(n);
     for (SpannerSegment *ss : spanner_segments()) {
         ss->set_track(n);
     }

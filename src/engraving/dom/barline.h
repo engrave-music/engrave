@@ -65,10 +65,10 @@ public:
     PointF canvas_pos() const override; ///< position in canvas coordinates
     PointF page_pos() const override;   ///< position in page coordinates
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
-    void set_track(track_idx_t t) override;
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void set_track_impl(track_idx_t t);
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
 
     Segment *segment() const { return to_segment(ownership_parent()); }
 
@@ -104,8 +104,7 @@ public:
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid property_id) const;
-    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
-    using EngravingObject::change_property;
+    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
     EngravingObject *property_delegate_impl(Pid) const;
 
     void set_play_count(int play_count) { play_count_ = play_count; }
@@ -114,7 +113,7 @@ public:
 
     PlayCountText *play_count_text() const;
 
-    void style_changed() override;
+    void style_changed_impl();
 
     void calc_y();
 

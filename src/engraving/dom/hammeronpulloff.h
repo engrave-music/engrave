@@ -46,7 +46,7 @@ public:
 
     void set_end_chord(Chord *c) { end_chord_ = c; }
 
-    bool is_user_modified() const override;
+    bool is_user_modified_impl() const;
 
     bool is_valid() const { return is_valid_; }
 
@@ -76,9 +76,9 @@ public:
 
     HammerOnPullOff *hammer_on_pull_off() const { return to_hammer_on_pull_off(spanner()); }
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    void set_track(track_idx_t idx) override;
+    void set_track_impl(track_idx_t idx);
 
     void update_hopo_text();
 
@@ -86,10 +86,10 @@ public:
 
     const loia::Vec<HammerOnPullOffText *> &hopo_text() const { return hopo_text_; }
 
-    bool is_user_modified() const override;
+    bool is_user_modified_impl() const;
     bool is_valid() const;
 
-    void reset() override;
+    void reset_impl();
 
 private:
     struct HopoTextRegion {

@@ -75,7 +75,7 @@ Lyrics::~Lyrics() {
 //   add
 //---------------------------------------------------------
 
-void Lyrics::add(EngravingItem *el) {
+void Lyrics::add_impl(EngravingItem *el) {
     if (el->is_lyrics_line()) {
         LyricsLine *separator = to_lyrics_line(el);
         separator_ = separator;
@@ -89,7 +89,7 @@ void Lyrics::add(EngravingItem *el) {
 //   remove
 //---------------------------------------------------------
 
-void Lyrics::remove(EngravingItem *el) {
+void Lyrics::remove_impl(EngravingItem *el) {
     if (el->is_lyrics_line()) {
         // only if separator still exists and is the right one
         if (separator_ && el == separator_) {
@@ -356,40 +356,40 @@ void Score::for_all_lyrics(loia::FnRef<void(Lyrics *)> f) {
 //   undoChangeProperty
 //---------------------------------------------------------
 
-void Lyrics::change_property(Pid id, const PropertyValue &v, PropertyFlags ps) {
+void Lyrics::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::VERSE && verse() != v.to_int()) {
         PartialLyricsLine *prev_partial = find_prev_partial_lyrics_line_dash(this);
 
         for (Lyrics *l : chord_rest()->lyrics()) {
             if (l->verse() == v.to_int()) {
                 // verse already exists, swap
-                l->TextBase::change_property(id, verse(), ps);
+                l->TextBase::change_property_impl(id, verse(), ps);
                 const PlacementV p = l->placement();
-                l->TextBase::change_property(Pid::PLACEMENT, placement(), ps);
-                TextBase::change_property(Pid::PLACEMENT, p, ps);
+                l->TextBase::change_property_impl(Pid::PLACEMENT, placement(), ps);
+                TextBase::change_property_impl(Pid::PLACEMENT, p, ps);
                 break;
             }
         }
-        TextBase::change_property(id, v, ps);
+        TextBase::change_property_impl(id, v, ps);
         if (prev_partial && prev_partial->verse() != v.to_int()) {
             // Skip logic to update Lyrics by calling parent class
-            prev_partial->LyricsLine::change_property(id, v, ps);
+            prev_partial->LyricsLine::change_property_impl(id, v, ps);
         }
         return;
     } else if (id == Pid::VISIBLE && separator()) {
         separator()->change_property(Pid::VISIBLE, v.to_bool(), ps);
     }
 
-    TextBase::change_property(id, v, ps);
+    TextBase::change_property_impl(id, v, ps);
 }
 
 //---------------------------------------------------------
 //   reset
 //---------------------------------------------------------
 
-void Lyrics::reset() {
+void Lyrics::reset_impl() {
     reset_property_linked(Pid::CENTER_BETWEEN_STAVES);
-    TextBase::reset();
+    TextBase::reset_impl();
 }
 
 //---------------------------------------------------------

@@ -84,9 +84,9 @@ public:
     Page *prev_page() const;
     Page *next_page() const;
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    void set_score(Score *s) override;
+    void set_score_impl(Score *s);
 
     MeasureBase *next() const { return next_; }
 
@@ -126,8 +126,8 @@ public:
 
     void move_ticks(const Fraction &diff);
 
-    void add(EngravingItem *) override;
-    void remove(EngravingItem *) override;
+    void add_impl(EngravingItem *);
+    void remove_impl(EngravingItem *);
 
     Fraction tick() const override;
     void set_tick(const Fraction &f);

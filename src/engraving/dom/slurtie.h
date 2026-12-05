@@ -77,7 +77,7 @@ struct SlurTieSegment : SpannerSegment {
 
 public:
 
-    void spatium_changed(double, double) override;
+    void spatium_changed_impl(double, double);
 
     SlurTie *slur_tie() const { return (SlurTie *) spanner(); }
 
@@ -85,8 +85,8 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
     EngravingObject *property_delegate_impl(Pid) const;
-    void reset() override;
-    void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
+    void reset_impl();
+    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
     void move_impl(const PointF &s);
 
     void set_slur_offset(Grip i, const PointF &val) { ups_[int(i)].off = val; }
@@ -95,7 +95,7 @@ public:
 
     UP &ups(Grip i) { return ups_[int(i)]; }
 
-    bool is_user_modified() const override;
+    bool is_user_modified_impl() const;
 
     double end_width() const;
     double mid_width() const;
@@ -143,7 +143,7 @@ public:
 
     void set_up(bool val) { mutldata()->up = val; }
 
-    void reset() override;
+    void reset_impl();
 
     DirectionV slur_direction() const { return slur_direction_; }
 

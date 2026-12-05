@@ -466,10 +466,13 @@ struct EngravingObject {
 
     loia::Vec<EngravingItem *> get_children(bool include_invisible = true) const;
 
-    virtual void scan_elements(loia::FnRef<void(EngravingItem *)>) {}
+    void scan_elements(loia::FnRef<void(EngravingItem *)> func);
+
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)>) {}
 
     // context
-    virtual void set_score(Score *s);
+    void set_score(Score *s);
+    void set_score_impl(Score *s);
     Score *score() const;
     MasterScore *master_score() const;
     bool on_same_score(const EngravingObject *other) const;
@@ -489,13 +492,15 @@ struct EngravingObject {
     PropertyValue property_default_impl(Pid) const;
     Sid get_property_style_impl(Pid) const;
 
-    virtual void reset_property(Pid id);
+    void reset_property(Pid id);
+    void reset_property_impl(Pid id);
 
     bool size_is_spatium_dependent() const;
 
     bool offset_is_spatium_dependent() const;
 
-    virtual void reset(); // reset all properties & position to default
+    void reset(); // reset all properties & position to default
+    void reset_impl();
 
     void init_element_style(const ElementStyle *);
     void init_element_style_impl(const ElementStyle *);
@@ -519,9 +524,11 @@ struct EngravingObject {
 
     Sid get_property_style(Pid id) const;
 
-    virtual void style_changed();
+    void style_changed();
+    void style_changed_impl();
 
-    virtual void change_property(Pid id, const PropertyValue &, PropertyFlags ps);
+    void change_property(Pid id, const PropertyValue &, PropertyFlags ps);
+    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
     void change_property(Pid id, const PropertyValue &);
     void reset_property_linked(Pid id);
 
@@ -533,7 +540,8 @@ struct EngravingObject {
     void unlink();
     bool is_linked(EngravingObject *se = nullptr) const;
 
-    virtual void unlink_tracked();
+    void unlink_tracked();
+    void unlink_tracked_impl();
 
     LinkedObjects *links() const { return links_; }
 

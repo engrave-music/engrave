@@ -53,9 +53,9 @@ public:
 
     void compute_notes_above_and_below(AccidentalState *acc_state);
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    void remove(EngravingItem *e) override;
+    void remove_impl(EngravingItem *e);
 
     Chord *cue_note_chord() const { return cue_note_chord_; }
 
@@ -79,7 +79,7 @@ public:
 
     Note *note_below() const { return notes_above_and_below_[1]; }
 
-    void set_track(track_idx_t val) override;
+    void set_track_impl(track_idx_t val);
 
     void set_show_cue_note(AutoOnOff show) { show_cue_note_ = show; }
 

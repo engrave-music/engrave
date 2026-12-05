@@ -261,10 +261,10 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &v);
     PropertyValue property_default_impl(Pid id) const;
     PropertyValue property_default_with_style(Pid id, Sid sid) const;
-    void change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
+    void change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps);
     Sid get_property_style_impl(Pid) const;
     int get_property_flags_idx_impl(Pid id) const;
-    void style_changed() override;
+    void style_changed_impl();
 
     // helper functions
     bool has_frame() const { return frame_type_ != FrameType::NO_FRAME; }
@@ -301,8 +301,6 @@ public:
     void set_strike(bool val) { set_font_style(val ? font_style() + FontStyle::STRIKE : font_style() - FontStyle::STRIKE); }
 
     bool has_custom_formatting() const;
-
-    using EngravingObject::change_property;
 
     FrameType frame_type() const { return frame_type_; }
 

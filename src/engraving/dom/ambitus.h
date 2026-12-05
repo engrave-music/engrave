@@ -98,10 +98,10 @@ public:
     double head_width() const;
 
     // re-implemented virtual functions
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
-    void set_track(track_idx_t val) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void set_track_impl(track_idx_t val);
 
-    void remove(EngravingItem *) override;
+    void remove_impl(EngravingItem *);
 
     // properties
     PropertyValue get_property_impl(Pid) const;

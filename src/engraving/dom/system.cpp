@@ -322,7 +322,7 @@ staff_idx_t System::search_staff(double y, staff_idx_t preferred_staff /* = inva
     return i;
 }
 
-void System::add(EngravingItem *el) {
+void System::add_impl(EngravingItem *el) {
     if (!el) {
         return;
     }
@@ -377,7 +377,7 @@ void System::add(EngravingItem *el) {
     el->added();
 }
 
-void System::remove(EngravingItem *el) {
+void System::remove_impl(EngravingItem *el) {
     if (el->is_spanner_segment()) {
         auto *segment = to_spanner_segment(el);
         if (!muse::remove(spanner_segments_, segment)) {
@@ -473,7 +473,7 @@ MeasureBase *System::next_measure(const MeasureBase *m) const {
     return nm;
 }
 
-void System::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void System::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     if (vbox()) {
         return;
     }

@@ -105,8 +105,8 @@ ChordRest::ChordRest(ElementType type, const ChordRest &cr, bool link) : Duratio
     }
 }
 
-void ChordRest::unlink_tracked() {
-    DurationElement::unlink_tracked();
+void ChordRest::unlink_tracked_impl() {
+    DurationElement::unlink_tracked_impl();
     for (Lyrics *l : lyrics_) {
         l->unlink_tracked();
     }
@@ -159,7 +159,7 @@ void ChordRest::set_duration_type(TDuration v) {
     cross_measure_ = CrossMeasure::UNKNOWN;
 }
 
-void ChordRest::add(EngravingItem *e) {
+void ChordRest::add_impl(EngravingItem *e) {
     e->set_ownership_parent(this);
     e->set_track(track());
     switch (e->type()) {
@@ -171,11 +171,11 @@ void ChordRest::add(EngravingItem *e) {
             source_child_added(*this, e);
             e->added();
             break;
-        default: EngravingItem::add(e); break;
+        default: EngravingItem::add_impl(e); break;
     }
 }
 
-void ChordRest::remove(EngravingItem *e) {
+void ChordRest::remove_impl(EngravingItem *e) {
     switch (e->type()) {
         case ElementType::LYRICS: {
             to_lyrics(e)->remove_from_score();
@@ -188,7 +188,7 @@ void ChordRest::remove(EngravingItem *e) {
                 LOGD("ChordRest::remove: %s %p not found", e->type_name(), e);
             }
         } break;
-        default: EngravingItem::remove(e);
+        default: EngravingItem::remove_impl(e);
     }
 }
 
@@ -240,7 +240,7 @@ Slur *ChordRest::slur(const ChordRest *second_chord_rest) const {
     return result;
 }
 
-void ChordRest::change_property(Pid id, const PropertyValue &new_value, PropertyFlags ps) {
+void ChordRest::change_property_impl(Pid id, const PropertyValue &new_value, PropertyFlags ps) {
     if (id == Pid::BEAM_MODE) {
         if (is_chord() && duration_type_.hooks() == 0) {
             const StaffType *tab = staff_type();
@@ -255,11 +255,11 @@ void ChordRest::change_property(Pid id, const PropertyValue &new_value, Property
         }
     }
 
-    EngravingItem::change_property(id, new_value, ps);
+    EngravingItem::change_property_impl(id, new_value, ps);
 }
 
-void ChordRest::local_spatium_changed(double old_value, double new_value) {
-    DurationElement::local_spatium_changed(old_value, new_value);
+void ChordRest::local_spatium_changed_impl(double old_value, double new_value) {
+    DurationElement::local_spatium_changed_impl(old_value, new_value);
     for (EngravingItem *e : lyrics()) {
         e->local_spatium_changed(old_value, new_value);
     }
@@ -335,13 +335,13 @@ Segment *ChordRest::next_segment_after_cr(SegmentType types) const {
     return nullptr;
 }
 
-void ChordRest::set_track(track_idx_t val) {
-    EngravingItem::set_track(val);
+void ChordRest::set_track_impl(track_idx_t val) {
+    EngravingItem::set_track_impl(val);
     process_siblings([val](EngravingItem *e) { e->set_track(val); });
 }
 
-void ChordRest::set_score(Score *s) {
-    EngravingItem::set_score(s);
+void ChordRest::set_score_impl(Score *s) {
+    EngravingItem::set_score_impl(s);
     process_siblings([s](EngravingItem *e) { e->set_score(s); });
 }
 
@@ -366,7 +366,7 @@ void ChordRest::process_siblings(loia::FnRef<void(EngravingItem *)> func) {
     }
 }
 
-void ChordRest::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void ChordRest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     auto *b = beam();
     const Beam *view = b;
     if (view && !view->rendered_elements().empty() && view->rendered_elements().front() == this) {

@@ -103,8 +103,7 @@ public:
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
-    using EngravingItem::change_property;
-    void change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
+    void change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps);
     PropertyValue property_default_impl(Pid id) const;
     EngravingObject *property_delegate_impl(Pid) const;
 

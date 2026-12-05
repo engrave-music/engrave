@@ -48,7 +48,8 @@ public:
 
     Chord *chord() const { return (Chord *) ownership_parent(); }
 
-    void reset() override;
+    void reset_impl();
+    void spatium_changed_impl(double /*oldValue*/, double /*newValue*/);
 
     int span() const { return span_; }
 
@@ -108,8 +109,6 @@ protected:
     Arpeggio(ElementType type, const Arpeggio &a);
 
 private:
-    void spatium_changed(double /*oldValue*/, double /*newValue*/) override;
-
     ArpeggioType arpeggio_type_ = ArpeggioType::NORMAL;
     double user_len1_ = 0.0;
     double user_len2_ = 0.0;

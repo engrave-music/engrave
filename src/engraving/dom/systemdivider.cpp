@@ -82,7 +82,7 @@ void SystemDivider::set_divider_type(SystemDividerType v) {
     init_element_style(&::mu::engraving::divider_style);
 }
 
-void SystemDivider::style_changed() {
+void SystemDivider::style_changed_impl() {
     if (authored_sym_) {
         set_sym(*authored_sym_);
     } else if (divider_type_ == SystemDividerType::LEFT) {
@@ -95,7 +95,7 @@ void SystemDivider::style_changed() {
         symbols_size_ = style().style_d(get_property_style(Pid::SYMBOLS_SIZE));
     }
 
-    Symbol::style_changed();
+    Symbol::style_changed_impl();
 }
 
 Sid SystemDivider::get_property_style_impl(Pid id) const {
@@ -106,8 +106,8 @@ Sid SystemDivider::get_property_style_impl(Pid id) const {
     return Symbol::get_property_style_impl(id);
 }
 
-void SystemDivider::reset() {
-    Symbol::reset();
+void SystemDivider::reset_impl() {
+    Symbol::reset_impl();
     set_generated(true);
 }
 

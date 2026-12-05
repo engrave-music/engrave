@@ -124,11 +124,11 @@ PropertyValue Symbol::property_default_impl(Pid property_id) const {
     return EngravingItem::property_default_impl(property_id);
 }
 
-void Symbol::reset() {
+void Symbol::reset_impl() {
     reset_property_linked(Pid::SYMBOLS_SIZE);
     reset_property_linked(Pid::SYMBOL_ANGLE);
     reset_property_linked(Pid::SCORE_FONT);
-    BSymbol::reset();
+    BSymbol::reset_impl();
 }
 
 //---------------------------------------------------------

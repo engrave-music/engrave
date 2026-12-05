@@ -47,7 +47,7 @@ public:
 
     Type type() const { return type_; }
 
-    void style_changed() override;
+    void style_changed_impl();
 
 private:
     void apply_type_style();

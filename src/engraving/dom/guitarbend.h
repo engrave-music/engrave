@@ -201,17 +201,17 @@ public:
 
     void set_vertex_point_off(PointF p) { vertex_point_off_ = p; }
 
-    void reset() override;
+    void reset_impl();
 
     double line_width() const;
 
-    void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
+    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     GuitarBendText *bend_text() const { return text_; }
 
     void set_bend_text(GuitarBendText *t) { text_ = t; }
 
-    bool is_user_modified() const override;
+    bool is_user_modified_impl() const;
 
     Color cur_color() const override { return guitar_bend()->cur_color(); }
 

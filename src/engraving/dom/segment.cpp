@@ -430,8 +430,8 @@ void Segment::set_segment_type(SegmentType t) {
     segment_type_ = t;
 }
 
-void Segment::set_score(Score *score) {
-    EngravingItem::set_score(score);
+void Segment::set_score_impl(Score *score) {
+    EngravingItem::set_score_impl(score);
     for (EngravingItem *e : elist_) {
         if (e) {
             e->set_score(score);
@@ -793,7 +793,7 @@ void Segment::remove_layout_copy(EngravingItem *item) {
     check_empty();
 }
 
-void Segment::add(EngravingItem *el) {
+void Segment::add_impl(EngravingItem *el) {
     //      LOGD("%p segment %s add(%d, %d, %s)", this, subTypeName(), tick(), el->track(), el->typeName());
 
     if (el->ownership_parent() != this) {
@@ -980,7 +980,7 @@ void Segment::add(EngravingItem *el) {
     el->added();
 }
 
-void Segment::remove(EngravingItem *el) {
+void Segment::remove_impl(EngravingItem *el) {
     if (owns_generated(el)) {
         remove_generated(el);
         return;
@@ -1459,7 +1459,7 @@ void Segment::clear_annotations() {
     annotations_.clear();
 }
 
-void Segment::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
+void Segment::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     bool scan_all_time_sigs = (is_type(SegmentType::TIME_SIG_TYPES) &&
                                style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>() != TimeSigPlacement::NORMAL);
     for (size_t track = 0; track < score()->nstaves() * ::mu::engraving::voices; ++track) {
