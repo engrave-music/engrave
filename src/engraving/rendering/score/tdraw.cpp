@@ -98,7 +98,6 @@
 #include "dom/symbol.h"
 #include "dom/systemdivider.h"
 #include "dom/systemtext.h"
-#include "dom/tabdurationsymbol.h"
 #include "dom/tapping.h"
 #include "dom/tempotext.h"
 #include "dom/text.h"
@@ -232,7 +231,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::SYSTEM_DIVIDER: draw(item_cast<const SystemDivider *>(item), painter); break;
         case ElementType::SYSTEM_TEXT: draw(item_cast<const SystemText *>(item), painter); break;
 
-        case ElementType::TAB_DURATION_SYMBOL: draw(item_cast<const TabDurationSymbol *>(item), painter); break;
         case ElementType::TAPPING: draw(to_tapping(item), painter); break;
         case ElementType::TAPPING_HALF_SLUR_SEGMENT: draw(to_slur_segment(item), painter); break;
         case ElementType::TEMPO_TEXT: draw(item_cast<const TempoText *>(item), painter); break;
@@ -257,7 +255,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::MEASURE:
         case ElementType::SEGMENT:
         case ElementType::CHORD:
-        case ElementType::GRACE_NOTES_GROUP:
         case ElementType::HBOX:
         case ElementType::VBOX:
         case ElementType::FBOX:
@@ -320,6 +317,51 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
             const double dot_mag_s = dot.mag * (owner->style().spatium() / owner->default_spatium());
             painter->set_pen(dot.color);
             owner->score()->engraving_font()->draw(SymId::AUGMENTATION_DOT, painter, dot_mag_s, PointF());
+            break;
+        }
+        case ElementType::TAB_DURATION_SYMBOL: {
+            const ChordRest *cr = to_chord_rest(owner);
+            const ChordRest::TabDurationData *td = cr->tab_dur();
+            if (!td || !td->tab) {
+                return;
+            }
+            if (td->repeat && (td->tab->sym_repeat() == TablatureSymbolRepeat::SYSTEM)) {
+                const Chord *chord = to_chord(cr);
+                const ChordRest *prev_cr = Navigation::prev_chord_rest(chord);
+                if (prev_cr && (chord->measure()->system() == prev_cr->measure()->system())) {
+                    return;
+                }
+            }
+
+            const double mag = td->mag * (cr->style().spatium() / cr->default_spatium());
+            const double imag = 1.0 / mag;
+
+            Pen pen(cr->configuration()->default_color());
+            painter->set_pen(pen);
+            painter->scale(mag, mag);
+            if (td->beam_grid == TabBeamGrid::NONE) {
+                painter->set_font(td->tab->duration_font());
+                painter->draw_text(PointF(0.0, 0.0), td->text);
+            } else {
+                const TablatureDurationFont &font = td->tab->tab_duration_font();
+                const double spatium_value = cr->style().spatium();
+                pen.set_cap_style(PenCapStyle::FLAT_CAP);
+                pen.set_width_f(font.grid_stem_width.to_absolute(spatium_value));
+                painter->set_pen(pen);
+                double h = td->bbox.y() / mag;
+                painter->draw_line(PointF(0.0, h), PointF(0.0, 0.0));
+                if (td->beam_grid == TabBeamGrid::MEDIALFINAL) {
+                    pen.set_width_f(font.grid_beam_width.to_absolute(spatium_value));
+                    painter->set_pen(pen);
+                    h += (font.grid_beam_width.to_absolute(spatium_value)) * 0.5;
+                    double step = -h / td->beam_level;
+                    double y = h;
+                    for (int i = 0; i < td->beam_level; i++, y += step) {
+                        painter->draw_line(PointF(td->beam_length, y), PointF(0.0, y));
+                    }
+                }
+            }
+            painter->scale(imag, imag);
             break;
         }
         default: break;
@@ -2198,62 +2240,6 @@ void TDraw::draw(const FSymbol *item, Painter *painter) {
 void TDraw::draw(const SystemDivider *item, Painter *painter) { draw(static_cast<const Symbol *>(item), painter); }
 
 void TDraw::draw(const SystemText *item, Painter *painter) { draw_text_base(item, painter); }
-
-void TDraw::draw(const TabDurationSymbol *item, Painter *painter) {
-
-    if (!item->tab()) {
-        return;
-    }
-
-    const TabDurationSymbol::LayoutData *ldata = item->ldata();
-
-    if (item->is_repeat() && (item->tab()->sym_repeat() == TablatureSymbolRepeat::SYSTEM)) {
-        Chord *chord = to_chord(item->ownership_parent());
-        ChordRest *prev_cr = Navigation::prev_chord_rest(chord);
-        if (prev_cr && (chord->measure()->system() == prev_cr->measure()->system())) {
-            return;
-        }
-    }
-
-    double mag = item->mag_s();
-    double imag = 1.0 / mag;
-
-    Pen pen(item->cur_color());
-    painter->set_pen(pen);
-    painter->scale(mag, mag);
-    if (ldata->beam_grid == TabBeamGrid::NONE) {
-        // if no beam grid, draw symbol
-        painter->set_font(item->tab()->duration_font());
-        painter->draw_text(PointF(0.0, 0.0), item->text());
-    } else {
-        // if beam grid, draw stem line
-        const TablatureDurationFont &font = item->tab()->tab_duration_font();
-        double spatium_value = item->spatium();
-        pen.set_cap_style(PenCapStyle::FLAT_CAP);
-        pen.set_width_f(font.grid_stem_width.to_absolute(spatium_value));
-        painter->set_pen(pen);
-        // take stem height from bbox, but de-magnify it, as drawing is already magnified
-        double h = ldata->bbox().y() / mag;
-        painter->draw_line(PointF(0.0, h), PointF(0.0, 0.0));
-        // if beam grid is medial/final, draw beam lines too: lines go from mid of
-        // previous stem (delta x stored in _beamLength) to mid of this' stem (0.0)
-        if (ldata->beam_grid == TabBeamGrid::MEDIALFINAL) {
-            pen.set_width_f(font.grid_beam_width.to_absolute(spatium_value));
-            painter->set_pen(pen);
-            // lower height available to beams by half a beam width,
-            // so that top beam upper border aligns with stem top
-            h += (font.grid_beam_width.to_absolute(spatium_value)) * 0.5;
-            // draw beams equally spaced within the stem height (this is
-            // different from modern engraving, but common in historic prints)
-            double step = -h / ldata->beam_level;
-            double y = h;
-            for (int i = 0; i < ldata->beam_level; i++, y += step) {
-                painter->draw_line(PointF(ldata->beam_length, y), PointF(0.0, y));
-            }
-        }
-    }
-    painter->scale(imag, imag);
-}
 
 void TDraw::draw(const Tapping *item, muse::draw::Painter *painter) {
     painter->set_pen(item->cur_color());

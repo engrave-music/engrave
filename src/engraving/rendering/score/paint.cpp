@@ -227,6 +227,25 @@ void append_note_dots(const EngravingItem *owner, const loia::Vec<NoteDotData> &
     }
 }
 
+void append_tab_duration_symbol(const ChordRest *cr, const RectF &rect, loia::Vec<PaintSortEntry> &entries) {
+    const ChordRest::TabDurationData *td = cr->tab_dur();
+    if (!td || !td->visible) {
+        return;
+    }
+    const PointF page_pos = cr->page_pos() + td->pos;
+    if (!td->bbox.translated(page_pos).intersects(rect)) {
+        return;
+    }
+    entries.push_back(PaintSortEntry{
+        .item = cr,
+        .kind = ElementType::TAB_DURATION_SYMBOL,
+        .sub_index = 0,
+        .z = default_z(ElementType::TAB_DURATION_SYMBOL),
+        .track = muse::nidx,
+        .page_pos = page_pos,
+    });
+}
+
 void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &rect, loia::Vec<PaintSortEntry> &entries,
                                       loia::HashSet<const EngravingItem *> &seen) {
     if (item->collect_for_drawing() && item->page_bounding_rect().intersects(rect) && item->display_visible() &&
@@ -278,12 +297,14 @@ void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &re
             if (const Chord *chord = note->chord(); chord && seen.insert(chord).second) {
                 append_ledger_lines(chord, rect, entries);
                 append_jianpu_duration_lines(chord, rect, entries);
+                append_tab_duration_symbol(chord, rect, entries);
             }
             break;
         }
         case ElementType::CHORD:
             append_ledger_lines(to_chord(item), rect, entries);
             append_jianpu_duration_lines(to_chord_rest(item), rect, entries);
+            append_tab_duration_symbol(to_chord_rest(item), rect, entries);
             break;
         case ElementType::REST:
         case ElementType::MMREST:
@@ -297,6 +318,7 @@ void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &re
                 }
             }
             append_jianpu_duration_lines(rest, rect, entries);
+            append_tab_duration_symbol(rest, rect, entries);
             break;
         }
         default: break;

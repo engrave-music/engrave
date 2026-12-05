@@ -1888,17 +1888,8 @@ void Chord::add_ending_spanner(Spanner *spanner) {
 
 // GRACE NOTES
 
-GraceNotesGroup::GraceNotesGroup(DummyParentOr<Chord> c) : EngravingItem(ElementType::GRACE_NOTES_GROUP, c), parent_value(c.as<Chord>()) {
-    // LayoutContext owns this object; keep it detached from source ownership without polluting dummy()->owned().
-    if (Score *sc = score(); sc && sc->dummy()) {
-        set_ownership_parent(sc->dummy());
-    }
-}
-
-EngravingItem *GraceNotesGroup::layout_parent_impl() const { return parent_value; }
-
-void GraceNotesGroup::set_pos_impl(double x, double y) {
-    EngravingItem::set_pos_impl(x, y);
+void GraceNotesGroup::set_pos(double x, double y) {
+    pos_value = PointF(x, y);
     for (Chord *chord : *this) {
         chord->mutldata()->move(PointF(x, y));
     }

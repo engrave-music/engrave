@@ -46,7 +46,6 @@
 #include "dom/stemslash.h"
 #include "dom/system.h"
 #include "dom/systemdivider.h"
-#include "dom/tabdurationsymbol.h"
 #include "dom/tapping.h"
 #include "dom/text.h"
 #include "dom/textlinebase.h"
@@ -61,10 +60,6 @@ namespace mu::engraving {
 
 template <typename Fn>
 void for_each_layout_payload_child(const EngravingItem &owner, const EngravingItem::LayoutData &data, Fn &&visit) {
-    if (owner.is_chord_rest()) {
-        const auto *cr_data = static_cast<const ChordRest::LayoutData *>(&data);
-        visit(cr_data->tab_dur);
-    }
     switch (owner.type()) {
         case ElementType::CHORD: {
             const auto *chord_data = static_cast<const Chord::LayoutData *>(&data);

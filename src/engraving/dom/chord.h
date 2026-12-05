@@ -139,25 +139,31 @@ struct GraceNotesView {
     }
 };
 
-struct GraceNotesGroup final : EngravingItem, loia::Vec<Chord *> {
+struct GraceNotesGroup : loia::Vec<Chord *> {
 public:
-    GraceNotesGroup(DummyParentOr<Chord> c);
+    explicit GraceNotesGroup(Chord *c = nullptr) noexcept : parent_value(c) {}
 
-    Chord *parent() const { return parent_value; }
+    Chord *parent() const noexcept { return parent_value; }
 
-    EngravingItem *layout_parent_impl() const;
+    PointF pos() const noexcept { return pos_value; }
 
-    void set_pos_impl(double x, double y);
+    void set_pos(double x, double y);
 
-    Segment *appended_segment() const { return appended_segment_value; }
+    const Shape &shape() const noexcept { return shape_value; }
 
-    void set_appended_segment(Segment *s) { appended_segment_value = s; }
+    void set_shape(const Shape &s) { shape_value = s; }
+
+    Segment *appended_segment() const noexcept { return appended_segment_value; }
+
+    void set_appended_segment(Segment *s) noexcept { appended_segment_value = s; }
 
     void add_to_shape();
 
 private:
     Chord *parent_value = nullptr;
-    Segment *appended_segment_value = nullptr; // the graceNoteGroup is appended to this segment
+    Segment *appended_segment_value = nullptr; // the GraceNotesGroup is appended to this segment
+    PointF pos_value;
+    Shape shape_value;
 };
 
 ///    Graphic representation of a chord.

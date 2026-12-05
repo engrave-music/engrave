@@ -687,14 +687,15 @@ TEST(LayoutDataStore, ClonedSegmentInitializesPreAppendedSlotsAndUpdatesCountOnS
     EXPECT_EQ(cloned->pre_appended_items().size(), cloned->elist().size());
     EXPECT_FALSE(cloned->has_pre_appended_items());
 
-    cloned->pre_append(chord, 0);
+    GraceNotesGroup group(chord);
+    cloned->pre_append(&group, 0);
     EXPECT_TRUE(cloned->has_pre_appended_items());
-    cloned->pre_append(chord, 0);
+    cloned->pre_append(&group, 0);
     EXPECT_TRUE(cloned->has_pre_appended_items());
     cloned->clear_pre_appended(0);
     EXPECT_FALSE(cloned->has_pre_appended_items());
 
-    cloned->pre_append(chord, 0);
+    cloned->pre_append(&group, 0);
     ASSERT_TRUE(cloned->has_pre_appended_items());
     cloned->remove_staff(0);
     EXPECT_FALSE(cloned->has_pre_appended_items());
@@ -1091,6 +1092,7 @@ TEST(DestroyDispatch, NonPolymorphicDomAndDestroyingDelete) {
     static_assert(!__is_polymorphic(Score));
     static_assert(!__is_polymorphic(MasterScore));
     static_assert(!__is_polymorphic(Note));
+    static_assert(!__is_polymorphic(Chord));
     static_assert(!__is_polymorphic(GraceNotesGroup));
     static_assert(sizeof(EngravingObject) == 72);
     static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 176);
@@ -1099,16 +1101,10 @@ TEST(DestroyDispatch, NonPolymorphicDomAndDestroyingDelete) {
     ASSERT_TRUE(opened);
     auto &master = master_of(**opened);
 
-    // GraceNotesGroup uses multiple inheritance (EngravingItem, loia::Vec<Chord *>);
-    // EngravingObject must stay at offset 0 and delete cleanly through EngravingObject *.
-    auto *gng = new GraceNotesGroup(master.dummy());
-    EXPECT_EQ(static_cast<const void *>(static_cast<const EngravingObject *>(gng)), static_cast<const void *>(gng));
-    EngravingObject *gng_obj = gng;
-    delete gng_obj;
-
     // Deleting a Chord via EngravingObject * must run ~Chord() (destroying its owned Note)
-    // and deallocate with sizeof(Chord).
+    // and deallocate with sizeof(Chord), with EngravingObject at offset 0.
     Chord *chord = Factory::create_chord(master.dummy());
+    EXPECT_EQ(static_cast<const void *>(static_cast<const EngravingObject *>(chord)), static_cast<const void *>(chord));
     Note *note = Factory::create_note(chord);
     chord->add(note);
     const EID note_eid = note->assign_new_eid();

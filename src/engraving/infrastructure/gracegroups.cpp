@@ -66,11 +66,10 @@ void LayoutContext::clear_grace_attachments(EngravingObject *object) const {
     if (object->is_segment()) {
         Segment *segment = to_segment(object);
         for (track_idx_t track = 0; track < segment->pre_appended_items().size(); ++track) {
-            EngravingItem *item = segment->pre_appended_item(track);
-            if (!item || !item->is_grace_notes_group()) {
+            const GraceNotesGroup *group = segment->pre_appended_item(track);
+            if (!group) {
                 continue;
             }
-            const GraceNotesGroup *group = to_grace_notes_group(item);
             if (grace_group(group->parent(), false) == group || grace_group(group->parent(), true) == group) {
                 segment->clear_pre_appended(track);
             }

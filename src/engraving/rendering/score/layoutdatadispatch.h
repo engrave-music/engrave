@@ -46,7 +46,6 @@
 #include "dom/stem.h"
 #include "dom/stemslash.h"
 #include "dom/system.h"
-#include "dom/tabdurationsymbol.h"
 #include "dom/tapping.h"
 #include "dom/textbase.h"
 #include "dom/textlinebase.h"
@@ -146,9 +145,8 @@ using LayoutDataTypes = LayoutDataDispatch<
     LayoutDataBinding<Rest, 64, ElementType::REST>, LayoutDataBinding<Tuplet, 16, ElementType::TUPLET>,
     LayoutDataBinding<Spacer, 16, ElementType::SPACER>, LayoutDataBinding<StaffState, 16, ElementType::STAFF_STATE>,
     LayoutDataBinding<Stem, 64, ElementType::STEM>, LayoutDataBinding<StemSlash, 16, ElementType::STEM_SLASH>,
-    LayoutDataBinding<System, 16, ElementType::SYSTEM>, LayoutDataBinding<TabDurationSymbol, 16, ElementType::TAB_DURATION_SYMBOL>,
-    LayoutDataBinding<Tapping, 16, ElementType::TAPPING>, LayoutDataBinding<TimeSig, 16, ElementType::TIMESIG>,
-    LayoutDataBinding<TremoloBar, 16, ElementType::TREMOLOBAR>, LayoutDataBinding<TimeTickAnchor, 16, ElementType::TIME_TICK_ANCHOR>,
-    LayoutDataBinding<Parenthesis, 16, ElementType::PARENTHESIS>
+    LayoutDataBinding<System, 16, ElementType::SYSTEM>, LayoutDataBinding<Tapping, 16, ElementType::TAPPING>,
+    LayoutDataBinding<TimeSig, 16, ElementType::TIMESIG>, LayoutDataBinding<TremoloBar, 16, ElementType::TREMOLOBAR>,
+    LayoutDataBinding<TimeTickAnchor, 16, ElementType::TIME_TICK_ANCHOR>, LayoutDataBinding<Parenthesis, 16, ElementType::PARENTHESIS>
 >;
 } // namespace mu::engraving::rendering::score

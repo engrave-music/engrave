@@ -225,7 +225,7 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
     bind(result, seen, ElementType::NOTEDOT, {.is_engraving_item = false});
     bind(result, seen, ElementType::IMAGE);
     bind(result, seen, ElementType::MEASURE);
-    bind(result, seen, ElementType::TAB_DURATION_SYMBOL);
+    bind(result, seen, ElementType::TAB_DURATION_SYMBOL, {.is_engraving_item = false});
     bind(result, seen, ElementType::FSYMBOL);
     bind(result, seen, ElementType::PAGE);
     bind(result, seen, ElementType::TEXTLINE_BASE);
@@ -240,7 +240,7 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
     bind(result, seen, ElementType::BAGPIPE_EMBELLISHMENT);
     bind(result, seen, ElementType::STICKING,
          {.is_text_base = true, .allow_time_anchor = true, .position_relative_to_notehead_rest = true});
-    bind(result, seen, ElementType::GRACE_NOTES_GROUP);
+    bind(result, seen, ElementType::GRACE_NOTES_GROUP, {.is_engraving_item = false});
     bind(result, seen, ElementType::GUITAR_BEND, {.is_in_spanner_map = false, .spanner_anchor = anchor_note});
     bind(result, seen, ElementType::GUITAR_BEND_SEGMENT);
     bind(result, seen, ElementType::GUITAR_BEND_HOLD, {.is_in_spanner_map = false, .spanner_anchor = anchor_note});

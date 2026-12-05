@@ -1200,8 +1200,8 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
     }
 
     for (Chord *chord : elements_to_layout.chords) {
-        if (TabDurationSymbol *symbol = chord->tab_dur()) {
-            TLayout::layout_tab_duration_symbol2(symbol, symbol->mutldata());
+        if (auto &symbol = chord->mutldata()->tab_dur) {
+            TLayout::layout_tab_duration_symbol2(chord, *symbol);
             ChordLayout::fill_shape(chord, chord->mutldata());
         }
     }
@@ -1218,8 +1218,8 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
         if (!chord->grace_notes().empty()) {
             GraceNotesGroup &grace_before = ctx.update_grace_group(chord, false);
             GraceNotesGroup &grace_after = ctx.update_grace_group(chord, true);
-            TLayout::layout_grace_notes_group2(&grace_before, grace_before.mutldata());
-            TLayout::layout_grace_notes_group2(&grace_after, grace_after.mutldata());
+            TLayout::layout_grace_notes_group2(&grace_before);
+            TLayout::layout_grace_notes_group2(&grace_after);
         }
     }
 
@@ -1635,10 +1635,10 @@ void SystemLayout::create_skylines(const ElementsToLayout &elements_to_layout, L
                                 const GraceNotesGroup *grace_before = ctx.grace_group(chord, false);
                                 const GraceNotesGroup *grace_after = ctx.grace_group(chord, true);
                                 if (grace_before && !grace_before->empty()) {
-                                    skyline.add(grace_before->shape().translate(grace_before->pos() + p + offset));
+                                    skyline.add(grace_before->shape().translated(grace_before->pos() + p + offset));
                                 }
                                 if (grace_after && !grace_after->empty()) {
-                                    skyline.add(grace_after->shape().translate(grace_after->pos() + p + offset));
+                                    skyline.add(grace_after->shape().translated(grace_after->pos() + p + offset));
                                 }
 
                                 // If present, add ornament cue note to skyline

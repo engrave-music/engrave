@@ -95,7 +95,6 @@
 #include "system.h"
 #include "systemdivider.h"
 #include "systemtext.h"
-#include "tabdurationsymbol.h"
 #include "tapping.h"
 #include "tempotext.h"
 #include "text.h"
@@ -303,7 +302,7 @@ struct TreeDispatch::Impl {
         bind_sentinel(seen, ElementType::NOTEDOT);
         bind_item<Image>(result, seen, ElementType::IMAGE);
         bind_item<Measure>(result, seen, ElementType::MEASURE);
-        bind_item<TabDurationSymbol>(result, seen, ElementType::TAB_DURATION_SYMBOL);
+        bind_sentinel(seen, ElementType::TAB_DURATION_SYMBOL);
         bind_item<FSymbol>(result, seen, ElementType::FSYMBOL);
         bind_item<Page>(result, seen, ElementType::PAGE);
         bind_sentinel(seen, ElementType::TEXTLINE_BASE);
@@ -317,7 +316,7 @@ struct TreeDispatch::Impl {
         bind_item<FBox>(result, seen, ElementType::FBOX);
         bind_item<BagpipeEmbellishment>(result, seen, ElementType::BAGPIPE_EMBELLISHMENT);
         bind_item<Sticking>(result, seen, ElementType::STICKING);
-        bind_item<GraceNotesGroup>(result, seen, ElementType::GRACE_NOTES_GROUP);
+        bind_sentinel(seen, ElementType::GRACE_NOTES_GROUP);
         bind_item<GuitarBend>(result, seen, ElementType::GUITAR_BEND);
         bind_item<GuitarBendSegment>(result, seen, ElementType::GUITAR_BEND_SEGMENT);
         bind_item<GuitarBendHold>(result, seen, ElementType::GUITAR_BEND_HOLD);

@@ -328,8 +328,7 @@ void MeasureLayout::update_grace_notes(Measure *measure, LayoutContext &ctx) {
     for (Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
         Segment &segment = *rendered;
         for (track_idx_t track = 0; track < ctx.dom().ntracks(); ++track) {
-            EngravingItem *item = segment.pre_appended_item(track);
-            if (item && item->is_grace_notes_group()) {
+            if (segment.pre_appended_item(track)) {
                 segment.clear_pre_appended(track);
             }
         }
@@ -352,9 +351,7 @@ void MeasureLayout::update_grace_notes(Measure *measure, LayoutContext &ctx) {
     for (Segment *rendered = measure->rendered_first(); rendered; rendered = rendered->rendered_next()) {
         Segment &s = *rendered;
         for (track_idx_t track = 0; track < ctx.dom().ntracks(); ++track) {
-            EngravingItem *e = s.pre_appended_item(track);
-            if (e && e->is_grace_notes_group()) {
-                GraceNotesGroup *gng = to_grace_notes_group(e);
+            if (GraceNotesGroup *gng = s.pre_appended_item(track)) {
                 TLayout::layout_grace_notes_group(gng, ctx);
                 gng->add_to_shape();
             }

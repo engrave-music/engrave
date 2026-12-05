@@ -259,8 +259,8 @@ PointF Trill::trill_line_pos(const SLine *line, Grip grip, System **system) {
             left_most_grace_chord = grace;
         }
     };
-    if (const EngravingItem *item = segment->pre_appended_item(line->track2()); item && item->is_grace_notes_group()) {
-        for (const Chord *grace : *to_grace_notes_group(item)) {
+    if (const GraceNotesGroup *gng = segment->pre_appended_item(line->track2())) {
+        for (const Chord *grace : *gng) {
             consider(grace);
         }
     } else {

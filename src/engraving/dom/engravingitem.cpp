@@ -530,14 +530,6 @@ void EngravingItem::set_autoplace(bool v) {
     set_autoplace_impl(v);
 }
 
-void EngravingItem::set_pos(double x, double y) {
-    if (is_grace_notes_group()) {
-        to_grace_notes_group(this)->set_pos_impl(x, y);
-        return;
-    }
-    set_pos_impl(x, y);
-}
-
 void EngravingItem::move(const PointF &s) {
     if (is_beam()) {
         to_beam(this)->move_impl(s);

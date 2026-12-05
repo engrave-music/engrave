@@ -170,8 +170,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
     Note *downnote = item->down_note();
     Note *left_note = nullptr;
 
-    LayoutDataStore::delete_layout_child(item->tab_dur()); // no TAB? no duration symbol! (may happen when converting a TAB into PITCHED)
-    item->mutldata()->tab_dur = nullptr;
+    item->mutldata()->tab_dur.reset(); // no TAB? no duration symbol! (may happen when converting a TAB into PITCHED)
 
     //-----------------------------------------
     //  process notes
@@ -631,8 +630,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
         || (item->is_grace()                           // no tab duration symbols if grace notes
             && item->beam_mode() == BeamMode::AUTO)) { // and beammode == AUTO
         //
-        LayoutDataStore::delete_layout_child(item->tab_dur()); // delete an existing duration symbol
-        item->mutldata()->tab_dur = nullptr;
+        item->mutldata()->tab_dur.reset(); // clear an existing duration symbol
     } else {
         //
         // tab duration symbols
@@ -664,23 +662,17 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
             }
         }
         if (need_tab_dur) {
-            // symbol needed; if not exist, create; if exists, update duration
-            if (!item->tab_dur()) {
-                item->mutldata()->tab_dur = new TabDurationSymbol(item, tab, item->duration_type().type(), item->dots());
-            } else {
-                item->tab_dur()->set_duration(item->duration_type().type(), item->dots(), tab);
+            ChordRest::TabDurationData &td = item->mutldata()->tab_dur.emplace();
+            td.tab = tab;
+            td.text = tab->duration_string(item->duration_type().type(), item->dots());
+            td.repeat = repeat;
+            TLayout::layout_tab_duration_symbol(item, td);
+            if (min_y < 0) {          // if some fret extends above tab body (like bass strings)
+                td.pos.ry() += min_y; // raise duration symbol
+                td.bbox = td.bbox.translated(0, min_y);
             }
-            item->tab_dur()->set_repeat(repeat);
-            //                  _tabDur->setMag(mag());           // useless to set grace mag: graces have no dur. symbol
-            TLayout::layout_tab_duration_symbol(item->tab_dur(), item->tab_dur()->mutldata());
-            if (min_y < 0) { // if some fret extends above tab body (like bass strings)
-                TabDurationSymbol::LayoutData *tdladata = item->tab_dur()->mutldata();
-                tdladata->move_y(min_y); // raise duration symbol
-                tdladata->set_bbox(tdladata->bbox().translated(0, min_y));
-            }
-        } else { // symbol not needed: if exists, delete
-            LayoutDataStore::delete_layout_child(item->tab_dur());
-            item->mutldata()->tab_dur = nullptr;
+        } else {
+            item->mutldata()->tab_dur.reset();
         }
     } // end of if(duration_symbols)
 
@@ -3469,9 +3461,7 @@ void ChordLayout::append_grace_notes(Chord *chord, LayoutContext &ctx) {
     if (!gnb.empty()) {
         // If this segment already contains grace notes in the same voice (could happen if a
         // previous chord has appended grace-notes-after here) put them in the same vector.
-        EngravingItem *item = segment->pre_appended_item(track);
-        if (item && item->is_grace_notes_group()) {
-            GraceNotesGroup *gng = to_grace_notes_group(item);
+        if (GraceNotesGroup *gng = segment->pre_appended_item(track)) {
             for (Chord *c : gnb) {
                 gng->push_back(c);
             }
@@ -3510,11 +3500,10 @@ Segment *ChordLayout::grace_notes_after_segment(const Chord *chord) {
 *  is needed and must be called AFTER horizontal spacing is calculated. */
 void ChordLayout::reposition_grace_notes_after(Segment *segment, size_t tracks) {
     for (track_idx_t track = 0; track < tracks; track++) {
-        EngravingItem *item = segment->pre_appended_item(track);
-        if (!item || !item->is_grace_notes_group()) {
+        GraceNotesGroup *gng = segment->pre_appended_item(track);
+        if (!gng) {
             continue;
         }
-        GraceNotesGroup *gng = to_grace_notes_group(item);
         for (Chord *chord : *gng) {
             double offset = segment->ldata()->pos().x() - chord->layout_parent()->layout_parent()->ldata()->pos().x();
             // Difference between the segment they "belong" and the segment they are "appended" to.
@@ -3930,8 +3919,8 @@ void ChordLayout::fill_shape(const Chord *item, ChordRest::LayoutData *ldata) {
         note->append_shape(shape, note->pos());
     }
 
-    if (item->tab_dur() && item->tab_dur()->add_to_skyline()) {
-        item->tab_dur()->append_shape(shape, item->tab_dur()->pos());
+    if (const ChordRest::TabDurationData *td = item->tab_dur(); td && td->visible) {
+        shape.add(td->bbox.translated(td->pos), item, ElementType::TAB_DURATION_SYMBOL, false, td->visible);
     }
 
     for (const auto &paren_info : item->layout_parentheses()) {

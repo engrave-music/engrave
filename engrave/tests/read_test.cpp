@@ -3320,8 +3320,7 @@ TEST(Read, GraceGroupsAreOwnedByLayoutScope) {
         ChordLayout::append_grace_notes(chord, context);
         const GraceNotesGroup *group = context.grace_group(chord, false);
         ASSERT_NE(group, nullptr);
-        EXPECT_EQ(group->layout_parent(), chord);
-        EXPECT_NE(group->ownership_parent(), chord);
+        EXPECT_EQ(group->parent(), chord);
         ASSERT_EQ(segment->pre_appended_item(0), group);
         {
             LayoutContext nested(&master);

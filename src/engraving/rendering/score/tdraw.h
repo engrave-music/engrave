@@ -115,7 +115,6 @@ struct FSymbol;
 struct SystemDivider;
 struct SystemText;
 
-struct TabDurationSymbol;
 struct Tapping;
 struct TempoText;
 struct TextBase;
@@ -237,7 +236,6 @@ private:
     static void draw(const SystemDivider *item, muse::draw::Painter *painter);
     static void draw(const SystemText *item, muse::draw::Painter *painter);
 
-    static void draw(const TabDurationSymbol *item, muse::draw::Painter *painter);
     static void draw(const Tapping *item, muse::draw::Painter *painter);
     static void draw(const TempoText *item, muse::draw::Painter *painter);
     static void draw(const Text *item, muse::draw::Painter *painter);

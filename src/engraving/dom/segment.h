@@ -29,6 +29,7 @@
 
 namespace mu::engraving {
 struct Factory;
+struct GraceNotesGroup;
 struct Measure;
 struct Segment;
 struct ChordRest;
@@ -443,9 +444,9 @@ public:
 
     bool has_accidentals() const;
 
-    const loia::Vec<EngravingItem *> &pre_appended_items() const { return pre_appended_items_; }
+    const loia::Vec<GraceNotesGroup *> &pre_appended_items() const { return pre_appended_items_; }
 
-    EngravingItem *pre_appended_item(track_idx_t track) const { return pre_appended_items_[track]; }
+    GraceNotesGroup *pre_appended_item(track_idx_t track) const { return pre_appended_items_[track]; }
 
     bool has_pre_appended_items() const { return pre_appended_count_ != 0; }
 
@@ -455,7 +456,7 @@ public:
 
     void clear_pre_appended_shapes() { has_pre_appended_shapes_ = false; }
 
-    void pre_append(EngravingItem *item, track_idx_t track) {
+    void pre_append(GraceNotesGroup *item, track_idx_t track) {
         auto *&slot = pre_appended_items_[track];
         pre_appended_count_ -= slot != nullptr;
         pre_appended_count_ += item != nullptr;
@@ -510,10 +511,9 @@ private:
 
     size_t pre_appended_count_ = 0;
     bool has_pre_appended_shapes_ = false;
-    loia::Vec<EngravingItem *> elist_; // EngravingItem storage, size = staves * VOICES.
-    loia::Vec<EngravingItem *>
-        pre_appended_items_;  // Container for items appended to the left of this segment (example: grace notes), size = staves * VOICES.
-    loia::Vec<Shape> shapes_; // size = staves
+    loia::Vec<EngravingItem *> elist_;                // EngravingItem storage, size = staves * VOICES.
+    loia::Vec<GraceNotesGroup *> pre_appended_items_; // Grace-note groups appended to the left of this segment, size = staves * VOICES.
+    loia::Vec<Shape> shapes_;                         // size = staves
     double spacing_ = 0;
 };
 } // namespace mu::engraving

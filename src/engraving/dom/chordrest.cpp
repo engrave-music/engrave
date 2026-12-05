@@ -55,7 +55,6 @@
 #include "staff.h"
 #include "stafftype.h"
 #include "system.h"
-#include "tabdurationsymbol.h"
 #include "tuplet.h"
 #include "utils.h"
 #include "volta.h"
@@ -64,8 +63,6 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-ChordRest::LayoutData::~LayoutData() { delete tab_dur; }
-
 const loia::Vec<ChordRest::JianpuDurationLineData> &ChordRest::jianpu_duration_lines() const {
     static const loia::Vec<JianpuDurationLineData> empty;
     return has_layout_data() ? ldata()->jianpu_duration_lines : empty;
@@ -354,9 +351,6 @@ void ChordRest::process_siblings(loia::FnRef<void(EngravingItem *)> func) {
     if (beam_) {
         func(beam_);
     }
-    if (tab_dur()) {
-        func(tab_dur());
-    }
     for (Lyrics *l : lyrics_) {
         func(l);
     }
@@ -381,9 +375,6 @@ void ChordRest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     while (de->tuplet() && de->tuplet()->elements().front() == de) {
         de->tuplet()->scan_elements(func);
         de = de->tuplet();
-    }
-    if (tab_dur()) {
-        func(tab_dur());
     }
 }
 

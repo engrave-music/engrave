@@ -418,7 +418,7 @@ Segment::Segment(const Segment &s) : EngravingItem(s) {
         elist_.push_back(ne);
     }
     // Reset transient collision shapes and pre-appended slots rather than borrowing source item pointers on an unlaid-out clone.
-    pre_appended_items_ = loia::Vec<EngravingItem *>::filled(elist_.size(), nullptr);
+    pre_appended_items_ = loia::Vec<GraceNotesGroup *>::filled(elist_.size(), nullptr);
     shapes_ = loia::Vec<Shape>(s.shapes_.size());
 }
 
@@ -471,7 +471,7 @@ void Segment::init() {
     size_t staves = score()->nstaves();
     size_t tracks = staves * ::mu::engraving::voices;
     elist_ = loia::Vec<EngravingItem *>::filled(tracks, nullptr);
-    pre_appended_items_ = loia::Vec<EngravingItem *>::filled(tracks, nullptr);
+    pre_appended_items_ = loia::Vec<GraceNotesGroup *>::filled(tracks, nullptr);
     pre_appended_count_ = 0;
     has_pre_appended_shapes_ = false;
     shapes_ = loia::Vec<Shape>(staves);
@@ -840,7 +840,6 @@ void Segment::add_impl(EngravingItem *el) {
         case ElementType::IMAGE:
         case ElementType::TEXT:
         case ElementType::TREMOLOBAR:
-        case ElementType::TAB_DURATION_SYMBOL:
         case ElementType::FIGURED_BASS:
         case ElementType::FERMATA:
         case ElementType::STICKING: annotations_.push_back(el); break;
@@ -1042,7 +1041,6 @@ void Segment::remove_impl(EngravingItem *el) {
         case ElementType::TRIPLET_FEEL:
         case ElementType::PLAYTECH_ANNOTATION:
         case ElementType::SYMBOL:
-        case ElementType::TAB_DURATION_SYMBOL:
         case ElementType::TEMPO_TEXT:
         case ElementType::TEXT:
         case ElementType::TREMOLOBAR:
@@ -1703,16 +1701,8 @@ void Segment::create_shape(staff_idx_t staff_idx) {
     });
 
     for (track_idx_t track = strack; track < etrack; ++track) {
-        if (!pre_appended_items_[track]) {
-            continue;
-        }
-        EngravingItem *item = pre_appended_items_[track];
-        if (item->is_grace_notes_group()) {
-            to_grace_notes_group(item)->add_to_shape();
-        } else {
-            mark_pre_appended_shapes();
-            Shape &shape = shapes_[item->v_staff_idx()];
-            item->append_shape(shape, item->pos() + item->staff_offset());
+        if (GraceNotesGroup *group = pre_appended_items_[track]) {
+            group->add_to_shape();
         }
     }
 }

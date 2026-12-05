@@ -103,7 +103,6 @@
 #include "system.h"
 #include "systemdivider.h"
 #include "systemtext.h"
-#include "tabdurationsymbol.h"
 #include "tapping.h"
 #include "tempotext.h"
 #include "text.h"
@@ -230,7 +229,6 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
         case ElementType::TBOX: return new TBox(score);
         case ElementType::FBOX: return new FBox(score);
         case ElementType::MEASURE: return new Measure(score);
-        case ElementType::TAB_DURATION_SYMBOL: return new TabDurationSymbol(parent_of_type_or_dummy<ChordRest>(parent_item, dummy));
         case ElementType::IMAGE: return new Image(parent);
         case ElementType::BAGPIPE_EMBELLISHMENT: return new BagpipeEmbellishment(parent);
         case ElementType::AMBITUS: return new Ambitus(parent_of_type_or_dummy<Segment>(parent_item, dummy));
@@ -245,6 +243,7 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
 
         case ElementType::JIANPU_DURATION_LINE:
         case ElementType::JIANPU_OCTAVE_DOT:
+        case ElementType::TAB_DURATION_SYMBOL:
         case ElementType::TEXTLINE_BASE:
         case ElementType::TEXTLINE_SEGMENT:
         case ElementType::GLISSANDO_SEGMENT:

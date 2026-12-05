@@ -96,6 +96,7 @@ void RestLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const La
         if (is_jianpu) {
             layout_rest_dots(item, ldata, ctx, 0, 0.0, 0.0);
         }
+        ldata->tab_dur.reset();
         ldata->reset();
         return;
     }
@@ -145,27 +146,22 @@ void RestLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const La
                 type = dur.type();
                 dots = dur.dots();
             }
-            // symbol needed; if not exist, create, if exists, update duration
-            if (!item->tab_dur()) {
-                ldata->tab_dur = new TabDurationSymbol(const_cast<Rest *>(item), stt, type, dots);
-            } else {
-                item->tab_dur()->set_duration(type, dots, stt);
-            }
-            // needed?        _tabDur->setTrack(track());
-            TLayout::layout_tab_duration_symbol(item->tab_dur(), item->tab_dur()->mutldata());
+            ChordRest::TabDurationData &td = ldata->tab_dur.emplace();
+            td.tab = stt;
+            td.text = stt->duration_string(type, dots);
+            TLayout::layout_tab_duration_symbol(item, td);
             // The symbol draws its own dots; dots of a previous staff type's layout go.
             layout_rest_dots(item, ldata, ctx, 0, 0.0, 0.0);
-            ldata->set_bbox(item->tab_dur()->ldata()->bbox());
+            ldata->set_bbox(td.bbox);
             ldata->set_pos(0.0, 0.0); // no rest is drawn: reset any position might be set for it
             return;
         }
-        // if no rests or no duration symbols, delete any dur. symbol and chain into standard staff mngmt
+        // if no rests or no duration symbols, clear any dur. symbol and chain into standard staff mngmt
         // this is to ensure horiz space is reserved for rest, even if they are not displayed
         // Rest::draw() will skip their drawing, if not needed
-        if (item->tab_dur()) {
-            LayoutDataStore::delete_layout_child(item->tab_dur());
-            ldata->tab_dur = nullptr;
-        }
+        ldata->tab_dur.reset();
+    } else {
+        ldata->tab_dur.reset();
     }
 
     if (is_jianpu) {

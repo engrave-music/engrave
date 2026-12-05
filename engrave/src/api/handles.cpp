@@ -231,7 +231,6 @@ IdClass id_class(const EngravingObject &object) {
         case ElementType::STEM_SLASH:
         case ElementType::HOOK:
         case ElementType::GUITAR_BEND_TEXT:
-        case ElementType::GRACE_NOTES_GROUP:
         case ElementType::FIGURED_BASS_ITEM:
         case ElementType::PARENTHESIS:
         case ElementType::ROOT_ITEM:

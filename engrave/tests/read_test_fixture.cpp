@@ -83,11 +83,11 @@ std::string mmr_source(bool prefix_note) {
     return source;
 }
 
-// Inspect ownership rather than scan_elements(), which omits layout-only groups.
+// Inspect segment attachments after layout teardown; GraceNotesGroup is non-DOM.
 size_t grace_group_count(const mu::engraving::EngravingObject *object) {
     using namespace mu::engraving;
     if (!object) return 0;
-    size_t result = object->is_grace_notes_group() ? 1 : 0;
+    size_t result = 0;
     if (object->is_score()) {
         const auto *sc = to_score(object);
         for (const auto *mb = sc->first(); mb; mb = mb->next()) {
@@ -107,8 +107,9 @@ size_t grace_group_count(const mu::engraving::EngravingObject *object) {
     if (object->is_segment()) {
         const auto *segment = to_segment(object);
         for (track_idx_t track = 0; track < segment->pre_appended_items().size(); ++track) {
-            const auto *item = segment->pre_appended_item(track);
-            EXPECT_TRUE(!item || !item->is_grace_notes_group());
+            if (segment->pre_appended_item(track)) {
+                ++result;
+            }
         }
     }
     if (object->is_engraving_item()) {

@@ -80,7 +80,6 @@
 #include "../../dom/sticking.h"
 #include "../../dom/systemdivider.h"
 #include "../../dom/systemtext.h"
-#include "../../dom/tabdurationsymbol.h"
 #include "../../dom/tapping.h"
 #include "../../dom/tempotext.h"
 #include "../../dom/text.h"
@@ -147,7 +146,6 @@ struct FSymbol;
 struct SystemDivider;
 struct SystemText;
 
-struct TabDurationSymbol;
 struct Tapping;
 struct TempoText;
 struct Text;
@@ -219,7 +217,7 @@ struct TLayout {
     static void layout_glissando(Glissando *item, LayoutContext &ctx);
     static void layout_glissando_segment(GlissandoSegment *item, LayoutContext &ctx);
     static void layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx);
-    static void layout_grace_notes_group2(const GraceNotesGroup *item, GraceNotesGroup::LayoutData *ldata);
+    static void layout_grace_notes_group2(GraceNotesGroup *item);
     static void layout_gradual_tempo_change_segment(GradualTempoChangeSegment *item, LayoutContext &ctx);
     static void layout_gradual_tempo_change(GradualTempoChange *item, LayoutContext &ctx);
     static void layout_guitar_bend(GuitarBend *item, LayoutContext &ctx, System *system = nullptr);
@@ -311,8 +309,8 @@ struct TLayout {
     static void layout_system_divider(const SystemDivider *item, SystemDivider::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_system_text(const SystemText *item, SystemText::LayoutData *ldata);
 
-    static void layout_tab_duration_symbol(const TabDurationSymbol *item, TabDurationSymbol::LayoutData *ldata);
-    static void layout_tab_duration_symbol2(const TabDurationSymbol *item, TabDurationSymbol::LayoutData *ldata);
+    static void layout_tab_duration_symbol(const ChordRest *cr, ChordRest::TabDurationData &td);
+    static void layout_tab_duration_symbol2(const Chord *chord, ChordRest::TabDurationData &td);
     static void layout_tapping(Tapping *item, Tapping::LayoutData *ldata, LayoutContext &ctx);
     static void layout_tapping_half_slur(TappingHalfSlur *item);
     static void layout_tempo_text(const TempoText *item, TempoText::LayoutData *ldata);

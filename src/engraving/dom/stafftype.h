@@ -407,8 +407,6 @@ public:
 
 private:
 
-    friend struct TabDurationSymbol;
-
     Score *score_ = nullptr;
 
     double default_spatium() const;

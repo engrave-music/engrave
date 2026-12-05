@@ -2448,7 +2448,7 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
         }
     }
 
-    LAYOUT_CALL_ITEM(item);
+    LAYOUT_CALL();
     Shape shape_value;
     for (size_t i = item->size() - 1; i != muse::nidx; --i) {
         Chord *grace = (*item)[i];
@@ -2519,10 +2519,8 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
     }
 }
 
-void TLayout::layout_grace_notes_group2(const GraceNotesGroup *item, GraceNotesGroup::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-    //! NOTE A lot of spam
-    // LD_CONDITION(ldata->isSetPos());
+void TLayout::layout_grace_notes_group2(GraceNotesGroup *item) {
+    LAYOUT_CALL();
 
     Shape shape(Shape::Type::COMPOSITE);
     for (const Chord *grace : *item) {
@@ -2531,7 +2529,7 @@ void TLayout::layout_grace_notes_group2(const GraceNotesGroup *item, GraceNotesG
 
         shape.add(grace->shape(LdAccess::PASS).translate(grace->pos() - item->pos()));
     }
-    ldata->set_shape(shape);
+    item->set_shape(shape);
 }
 
 void TLayout::align_tab_grace_notes_to_main_stave(GraceNotesGroup *grace_notes, const Staff *notation_staff) {
@@ -4958,24 +4956,25 @@ void TLayout::layout_system_text(const SystemText *item, SystemText::LayoutData 
     Autoplace::autoplace_segment_element(item, ldata);
 }
 
-void TLayout::layout_tab_duration_symbol(const TabDurationSymbol *item, TabDurationSymbol::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
+void TLayout::layout_tab_duration_symbol(const ChordRest *cr, ChordRest::TabDurationData &td) {
+    LAYOUT_CALL();
     LD_INDEPENDENT;
 
     static constexpr Spatium tab_restsymbdispl = 2.0_sp;
 
-    if (!item->tab()) {
-        ldata->set_bbox(RectF());
+    if (!td.tab) {
+        td.bbox = RectF();
         return;
     }
-    double spatium = item->spatium();
+    // Use score style spatium; staff mag is applied once below via td.mag.
+    double spatium = cr->style().spatium();
     double hbb, wbb, xbb, ybb; // bbox sizes
     double xpos, ypos;         // position coords
 
-    ldata->beam_grid = TabBeamGrid::NONE;
-    ldata->beam_length = 0.0;
-    ldata->beam_level = 0;
-    Chord *chord = item->ownership_parent() && item->ownership_parent()->is_chord() ? to_chord(item->ownership_parent()) : nullptr;
+    td.beam_grid = TabBeamGrid::NONE;
+    td.beam_length = 0.0;
+    td.beam_level = 0;
+    const Chord *chord = cr->is_chord() ? to_chord(cr) : nullptr;
     // A grid replaces the individual duration signs. Only connect equal, undotted
     // values; otherwise retain the signs rather than lose their rhythm information.
     auto connects = [](const ChordRest *left, const ChordRest *right) {
@@ -4991,61 +4990,59 @@ void TLayout::layout_tab_duration_symbol(const TabDurationSymbol *item, TabDurat
         return regular_chords && same_context && equal_undotted_durations && left_continues && right_connects;
     };
     const int beam_level =
-        chord ? static_cast<int>(chord->duration_type().type()) - static_cast<int>(item->tab()->tab_duration_font().zero_beam_level) : 0;
+        chord ? static_cast<int>(chord->duration_type().type()) - static_cast<int>(td.tab->tab_duration_font().zero_beam_level) : 0;
     const bool joins_previous = beam_level > 0 && (chord->beam_mode() == BeamMode::MID || chord->beam_mode() == BeamMode::END) &&
                                 connects(Navigation::prev_chord_rest(chord), chord);
     const bool joins_next = beam_level > 0 && (chord->beam_mode() == BeamMode::BEGIN || chord->beam_mode() == BeamMode::MID) &&
                             connects(chord, Navigation::next_chord_rest(chord));
     // if no chord (shouldn't happens...) or not a special beam mode, layout regular symbol
     if (beam_level < 1 || (!joins_previous && !joins_next)) {
-        FontMetrics fm(item->tab()->duration_font());
-        hbb = item->tab()->duration_box_h();
-        wbb = fm.width(item->text());
+        FontMetrics fm(td.tab->duration_font());
+        hbb = td.tab->duration_box_h();
+        wbb = fm.width(td.text);
         xbb = 0.0;
         xpos = 0.0;
-        ypos = item->tab()->duration_font_y_offset();
-        ybb = item->tab()->duration_box_y() - ypos;
+        ypos = td.tab->duration_font_y_offset();
+        ybb = td.tab->duration_box_y() - ypos;
         // with rests, move symbol down by half its displacement from staff
-        if (item->ownership_parent() && item->ownership_parent()->is_rest()) {
+        if (cr->is_rest()) {
             ybb += tab_restsymbdispl.to_absolute(spatium);
             ypos += tab_restsymbdispl.to_absolute(spatium);
         }
     }
     // if on a chord with special beam mode, layout an 'English'-style duration grid
     else {
-        const TablatureDurationFont &font = item->tab()->tab_duration_font();
+        const TablatureDurationFont &font = td.tab->tab_duration_font();
         hbb = font.grid_stem_height.to_absolute(spatium); // bbox height is stem height
         wbb = font.grid_stem_width.to_absolute(spatium);  // bbox width is stem width
         xbb = -wbb * 0.5;                                 // bbox is half at left and half at right of stem centre
         ybb = -hbb;                                       // bbox top is at top of stem height
         xpos = 0.75 * spatium;                            // conventional centring of stem on fret marks
-        ypos = item->tab()->duration_grid_y_offset();     // stem start is at bottom
-        ldata->beam_level = beam_level;
-        ldata->beam_grid = joins_previous ? TabBeamGrid::MEDIALFINAL : TabBeamGrid::INITIAL;
+        ypos = td.tab->duration_grid_y_offset();          // stem start is at bottom
+        td.beam_level = beam_level;
+        td.beam_grid = joins_previous ? TabBeamGrid::MEDIALFINAL : TabBeamGrid::INITIAL;
     }
     // set this' mag from parent chord mag (include staff mag)
-    double mag = chord != nullptr ? chord->mag() : 1.0;
-    ldata->set_mag(mag);
-    mag = item->mag_s(); // local mag * score mag
-                         // set magnified bbox and position
-    ldata->set_bbox(xbb * mag, ybb * mag, wbb * mag, hbb * mag);
-    ldata->set_pos(xpos * mag, ypos * mag);
+    td.mag = chord != nullptr ? chord->mag() : 1.0;
+    const double mag = td.mag * (cr->style().spatium() / cr->default_spatium()); // local mag * score mag
+    // set magnified bbox and position
+    td.bbox = RectF(xbb * mag, ybb * mag, wbb * mag, hbb * mag);
+    td.pos = PointF(xpos * mag, ypos * mag);
 }
 
-void TLayout::layout_tab_duration_symbol2(const TabDurationSymbol *item, TabDurationSymbol::LayoutData *ldata) {
-    if (ldata->beam_grid != TabBeamGrid::MEDIALFINAL) {
+void TLayout::layout_tab_duration_symbol2(const Chord *chord, ChordRest::TabDurationData &td) {
+    if (td.beam_grid != TabBeamGrid::MEDIALFINAL) {
         return;
     }
-    const ChordRest *previous = Navigation::prev_chord_rest(to_chord(item->ownership_parent()));
+    const ChordRest *previous = Navigation::prev_chord_rest(chord);
     if (!previous || !previous->tab_dur()) {
         return;
     }
     // Horizontal spacing is now final. Drawing applies the symbol magnification again.
-    const double length = previous->tab_dur()->page_pos().x() - item->page_pos().x();
-    ldata->beam_length = length / item->mag_s();
-    RectF bbox = ldata->bbox();
-    bbox.set_left(std::min(bbox.left(), length));
-    ldata->set_bbox(bbox);
+    const double length = (previous->page_pos().x() + previous->tab_dur()->pos.x()) - (chord->page_pos().x() + td.pos.x());
+    const double mag_s = td.mag * (chord->style().spatium() / chord->default_spatium());
+    td.beam_length = length / mag_s;
+    td.bbox.set_left(std::min(td.bbox.left(), length));
 }
 
 void TLayout::layout_tapping(Tapping *item, Tapping::LayoutData *ldata, LayoutContext &ctx) {

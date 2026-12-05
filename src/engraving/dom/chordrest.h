@@ -46,8 +46,10 @@ struct Measure;
 struct Score;
 struct Segment;
 struct Slur;
-struct TabDurationSymbol;
+struct StaffType;
 enum class SegmentType;
+
+enum class TabBeamGrid : char { NONE = 0, INITIAL, MEDIALFINAL, NUM_OF };
 
 //    Virtual base class. Chords and rests can be part of a beam
 
@@ -192,7 +194,20 @@ public:
 
     double intrinsic_mag() const;
 
-    TabDurationSymbol *tab_dur() const { return has_layout_data() ? ldata()->tab_dur : nullptr; }
+    struct TabDurationData {
+        PointF pos;
+        RectF bbox;
+        const StaffType *tab = nullptr;
+        loia::String text;
+        double mag = 1.0;
+        double beam_length = 0.0;
+        int beam_level = 0;
+        TabBeamGrid beam_grid = TabBeamGrid::NONE;
+        bool repeat = false;
+        bool visible = true;
+    };
+
+    const TabDurationData *tab_dur() const { return has_layout_data() && ldata()->tab_dur ? &*ldata()->tab_dur : nullptr; }
 
     struct JianpuDurationLineData {
         PointF pos;
@@ -212,8 +227,7 @@ public:
     bool has_preceding_jump_item() const;
 
     struct LayoutData : public DurationElement::LayoutData {
-        ~LayoutData();
-        TabDurationSymbol *tab_dur = nullptr;
+        loia::Optional<TabDurationData> tab_dur;
         loia::Vec<JianpuDurationLineData> jianpu_duration_lines;
         bool melisma_end = false;
         loia::Optional<Beam *> rendered_beam;

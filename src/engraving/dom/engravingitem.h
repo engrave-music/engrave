@@ -738,9 +738,7 @@ public:
 
     double y() const { return ldata()->pos().y() + offset_.y(); }
 
-    void set_pos(double x, double y);
-
-    void set_pos_impl(double x, double y) { mutldata()->set_pos(x, y); }
+    void set_pos(double x, double y) { mutldata()->set_pos(x, y); }
 
     void set_pos(const PointF &p) { set_pos(p.x(), p.y()); }
 

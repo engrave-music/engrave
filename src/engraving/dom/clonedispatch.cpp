@@ -89,7 +89,6 @@
 #include "system.h"
 #include "systemdivider.h"
 #include "systemtext.h"
-#include "tabdurationsymbol.h"
 #include "tapping.h"
 #include "tempotext.h"
 #include "text.h"
@@ -262,7 +261,7 @@ struct CloneDispatch::Impl {
         bind_non_cloneable(result, seen, ElementType::NOTEDOT);
         bind<Image>(result, seen, ElementType::IMAGE);
         bind<Measure>(result, seen, ElementType::MEASURE);
-        bind<TabDurationSymbol>(result, seen, ElementType::TAB_DURATION_SYMBOL);
+        bind_non_cloneable(result, seen, ElementType::TAB_DURATION_SYMBOL);
         bind<FSymbol>(result, seen, ElementType::FSYMBOL);
         bind<Page>(result, seen, ElementType::PAGE);
         bind_non_cloneable(result, seen, ElementType::TEXTLINE_BASE);
@@ -276,7 +275,7 @@ struct CloneDispatch::Impl {
         bind<FBox>(result, seen, ElementType::FBOX);
         bind<BagpipeEmbellishment>(result, seen, ElementType::BAGPIPE_EMBELLISHMENT);
         bind<Sticking>(result, seen, ElementType::STICKING);
-        bind<GraceNotesGroup>(result, seen, ElementType::GRACE_NOTES_GROUP);
+        bind_non_cloneable(result, seen, ElementType::GRACE_NOTES_GROUP);
         bind<GuitarBend>(result, seen, ElementType::GUITAR_BEND);
         bind<GuitarBendSegment>(result, seen, ElementType::GUITAR_BEND_SEGMENT);
         bind<GuitarBendHold>(result, seen, ElementType::GUITAR_BEND_HOLD);
