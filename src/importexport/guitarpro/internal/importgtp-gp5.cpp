@@ -27,7 +27,6 @@
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/barline.h"
-#include "engraving/dom/bracket.h"
 #include "engraving/dom/capo.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordline.h"

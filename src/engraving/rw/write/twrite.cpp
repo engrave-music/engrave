@@ -45,7 +45,6 @@
 #include "dom/beam.h"
 #include "dom/bend.h"
 #include "dom/box.h"
-#include "dom/bracket.h"
 #include "dom/breath.h"
 #include "dom/bsymbol.h"
 #include "dom/capo.h"
@@ -176,7 +175,6 @@ void TWrite::write_item(const EngravingItem *item, XmlWriter &xml, WriteContext 
         case ElementType::VBOX: write(item_cast<const VBox *>(item), xml, ctx); break;
         case ElementType::FBOX: write(item_cast<const FBox *>(item), xml, ctx); break;
         case ElementType::TBOX: write(item_cast<const TBox *>(item), xml, ctx); break;
-        case ElementType::BRACKET: write(item_cast<const Bracket *>(item), xml, ctx); break;
         case ElementType::BREATH: write(item_cast<const Breath *>(item), xml, ctx); break;
         case ElementType::CHORD: write(item_cast<const Chord *>(item), xml, ctx); break;
         case ElementType::CHORD_BRACKET: write(item_cast<const ChordBracket *>(item), xml, ctx); break;
@@ -1287,34 +1285,6 @@ void TWrite::write(const TBox *item, XmlWriter &xml, WriteContext &ctx) {
     write_properties(static_cast<const Box *>(item), xml, ctx);
     write(item->text(), xml, ctx);
     xml.end_element();
-}
-
-void TWrite::write(const Bracket *item, XmlWriter &xml, WriteContext &ctx) {
-    bool is_start_tag = false;
-    switch (item->bracket_item()->bracket_type()) {
-        case BracketType::BRACE:
-        case BracketType::SQUARE:
-        case BracketType::LINE:
-        case BracketType::GROUP: {
-            xml.start_element(item, {{"type", TConv::to_xml(item->bracket_item()->bracket_type())}});
-            is_start_tag = true;
-        } break;
-        case BracketType::NORMAL:
-            xml.start_element(item);
-            is_start_tag = true;
-            break;
-        case BracketType::NO_BRACKET: break;
-    }
-
-    if (is_start_tag) {
-        if (item->bracket_item()->column()) {
-            xml.tag("level", static_cast<int>(item->bracket_item()->column()));
-        }
-
-        write_item_properties(item, xml, ctx);
-
-        xml.end_element();
-    }
 }
 
 void TWrite::write(const Breath *item, XmlWriter &xml, WriteContext &ctx) {

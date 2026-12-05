@@ -25,7 +25,6 @@
 #include "../dom/accidental.h"
 #include "../dom/barline.h"
 #include "../dom/box.h"
-#include "../dom/bracket.h"
 #include "../dom/chord.h"
 #include "../dom/clef.h"
 #include "../dom/dynamic.h"
@@ -387,7 +386,6 @@ void Score::delete_item(EngravingItem *el) {
         switch (el->type()) {
             // These types can be removed, even if generated
             case ElementType::BAR_LINE:
-            case ElementType::BRACKET:
             case ElementType::CLEF:
             case ElementType::INSTRUMENT_NAME:
             case ElementType::KEYSIG:
@@ -689,7 +687,6 @@ void Score::delete_item(EngravingItem *el) {
             insert_time_linked(m->tick(), -(m->end_tick() - m->tick()));
         } break;
 
-        case ElementType::BRACKET: EditStaffBrackets::remove_bracket_tracked(this, to_bracket(el)); break;
         case ElementType::CLEF: {
             Clef *clef = to_clef(el);
             Measure *m = clef->measure();

@@ -53,7 +53,6 @@ struct Beam;
 struct BeamSegment;
 struct Bend;
 struct Box;
-struct Bracket;
 struct BracketItem;
 struct Breath;
 struct Chord;
@@ -714,7 +713,6 @@ public:
     CONVERT(is_partial_tie, PARTIAL_TIE)
     CONVERT(is_spacer, SPACER)
     CONVERT(is_ambitus, AMBITUS)
-    CONVERT(is_bracket, BRACKET)
     CONVERT(is_instrument_change, INSTRUMENT_CHANGE)
     CONVERT(is_staff_type_change, STAFFTYPE_CHANGE)
     CONVERT(is_hairpin, HAIRPIN)
@@ -995,7 +993,6 @@ CONVERT(LaissezVibSegment, to_laissez_vib_segment, is_laissez_vib_segment)
 CONVERT(PartialTieSegment, to_partial_tie_segment, is_partial_tie_segment)
 CONVERT(Spacer, to_spacer, is_spacer)
 CONVERT(Ambitus, to_ambitus, is_ambitus)
-CONVERT(Bracket, to_bracket, is_bracket)
 CONVERT(InstrumentChange, to_instrument_change, is_instrument_change)
 CONVERT(StaffTypeChange, to_staff_type_change, is_staff_type_change)
 CONVERT(Text, to_text, is_text)

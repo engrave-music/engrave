@@ -26,10 +26,10 @@
 
 #include "dom/instrumentname.h"
 #include "dom/sharedpart.h"
+#include "dom/system.h"
 #include "layoutcontext.h"
 
 namespace mu::engraving {
-struct Bracket;
 struct BracketItem;
 struct InstrumentName;
 struct Staff;
@@ -59,11 +59,12 @@ struct SystemHeaderLayout {
                                                   bool trailing_dot_multiple, int hyphen_limit);
 
 private:
-    static Bracket *create_bracket(System *system, LayoutContext &ctx, BracketItem *bi, size_t column, staff_idx_t staff_idx,
-                                   loia::Vec<Bracket *> &bl, Measure *measure);
+    static System::BracketData *create_bracket(System *system, LayoutContext &ctx, BracketItem *bi, size_t column, staff_idx_t staff_idx,
+                                               loia::Vec<System::BracketData> &bl, Measure *measure);
     static void compute_group_brackets_widths(System *system, LayoutContext &ctx);
-    static void compute_stacked_brackets_width(Bracket *first, const loia::Vec<Bracket *> &all_group_brackets_ordered_by_column,
-                                               double &width, loia::Vec<Bracket *> &stack);
+    static void compute_stacked_brackets_width(const System *system, const System::BracketData *first,
+                                               const loia::Vec<const System::BracketData *> &all_group_brackets_ordered_by_column,
+                                               double &width, loia::Vec<const System::BracketData *> &stack);
 
     static void set_shared_part_names(SharedPart *shared_part, staff_idx_t start_staff_idx, System *system, LayoutContext &ctx,
                                       const Fraction &tick = {0, 1});

@@ -16,7 +16,6 @@
 #include "beam.h"
 #include "bend.h"
 #include "box.h"
-#include "bracket.h"
 #include "bracketitem.h"
 #include "breath.h"
 #include "capo.h"
@@ -270,7 +269,7 @@ struct PropertyDispatch::Impl {
         bind<FSymbol>(result, seen, ElementType::FSYMBOL);
         bind<Page>(result, seen, ElementType::PAGE);
         bind_sentinel(seen, ElementType::TEXTLINE_BASE);
-        bind<Bracket>(result, seen, ElementType::BRACKET);
+        bind_sentinel(seen, ElementType::BRACKET);
         bind<Segment>(result, seen, ElementType::SEGMENT);
         bind<System>(result, seen, ElementType::SYSTEM);
         bind<Chord>(result, seen, ElementType::CHORD);

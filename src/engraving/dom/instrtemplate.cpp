@@ -28,7 +28,6 @@
 #include <loia/str_view.h>
 #include <loia/vec.h>
 
-#include "bracket.h"
 #include "containers.h"
 #include "drumset.h"
 #include "engrave/src/runtime/resource_filesystem.h"

@@ -33,7 +33,6 @@
 
 namespace mu::engraving {
 struct BarLine;
-struct Bracket;
 struct BracketItem;
 struct Chord;
 struct Dynamic;

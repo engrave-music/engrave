@@ -27,7 +27,6 @@
 #include <loia/algo.h>
 #include <loia/hash_map.h>
 
-#include "dom/bracket.h"
 #include "dom/factory.h"
 #include "dom/part.h"
 #include "dom/staff.h"
@@ -47,7 +46,7 @@ double SystemHeaderLayout::layout_brackets(System *system, LayoutContext &ctx) {
 
     loia::Vec<double> bracket_width = loia::Vec<double>::filled(columns, 0.0);
 
-    loia::Vec<Bracket *> bl;
+    loia::Vec<System::BracketData> bl;
     bl.swap(system->brackets());
 
     for (size_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
@@ -56,20 +55,17 @@ double SystemHeaderLayout::layout_brackets(System *system, LayoutContext &ctx) {
                 if (bi->column() != i || bi->bracket_type() == BracketType::NO_BRACKET) {
                     continue;
                 }
-                Bracket *b = create_bracket(system, ctx, bi, i, static_cast<int>(staff_idx), bl, system->first_measure());
+                System::BracketData *b = create_bracket(system, ctx, bi, i, static_cast<int>(staff_idx), bl, system->first_measure());
                 if (b != nullptr) {
-                    b->mutldata()->bracket_height.set_value(3.5 * b->spatium() * 2); // dummy
-                    TLayout::layout_bracket(b, b->mutldata(), ctx.conf());
+                    b->bracket_height = 3.5 * b->spatium(system->score()) * 2; // dummy
+                    b->has_bracket_height = true;
+                    TLayout::layout_bracket(system, *b, ctx.conf());
                     if (bi->bracket_type() != BracketType::GROUP) { // Because Group brackets always stay outside
-                        bracket_width[i] = std::max(bracket_width[i], b->ldata()->bracket_width());
+                        bracket_width[i] = std::max(bracket_width[i], b->bracket_width);
                     }
                 }
             }
         }
-    }
-
-    for (Bracket *b : bl) {
-        delete b;
     }
 
     double total_bracket_width = 0.0;
@@ -83,8 +79,8 @@ double SystemHeaderLayout::layout_brackets(System *system, LayoutContext &ctx) {
     return total_bracket_width;
 }
 
-Bracket *SystemHeaderLayout::create_bracket(System *system, LayoutContext &ctx, BracketItem *bi, size_t column, staff_idx_t staff_idx,
-                                            loia::Vec<Bracket *> &bl, Measure *measure) {
+System::BracketData *SystemHeaderLayout::create_bracket(System *system, LayoutContext &ctx, BracketItem *bi, size_t column,
+                                                        staff_idx_t staff_idx, loia::Vec<System::BracketData> &bl, Measure *measure) {
     if (!measure) {
         return nullptr;
     }
@@ -119,31 +115,32 @@ Bracket *SystemHeaderLayout::create_bracket(System *system, LayoutContext &ctx, 
         //
         // this bracket is visible
         //
-        Bracket *b = 0;
+        System::BracketData b;
+        bool reused = false;
         track_idx_t track = staff_idx * ::mu::engraving::voices;
         for (size_t k = 0; k < bl.size(); ++k) {
-            if (bl[k]->track() == track && bl[k]->column() == column && bl[k]->bracket_type() == bi->bracket_type() &&
-                bl[k]->measure() == measure) {
-                b = muse::take_at(bl, k);
+            if (bl[k].track == track && bl[k].column() == column && bl[k].bracket_type() == bi->bracket_type() &&
+                bl[k].measure == measure) {
+                b = loia::move(bl[k]);
+                bl.erase(bl.begin() + static_cast<ptrdiff_t>(k));
+                reused = true;
                 break;
             }
         }
-        if (b == 0) {
-            b = Factory::create_bracket(ctx.mut_dom().dummy_parent());
-            b->set_bracket_item(bi);
-            b->set_generated(true);
-            b->set_track(track);
-            b->set_measure(measure);
+        if (!reused) {
+            b.bi = bi;
+            b.track = track;
+            b.measure = measure;
         }
-        system->add(b);
 
-        b->set_staff_span(first_staff, last_staff);
+        b.set_staff_span(system, system->style(), first_staff, last_staff);
 
         InstrumentLabelVisibility visibility =
             resolve_instrument_label_visibility(ctx.dom().staff(first_staff), measure->tick(), ctx, ctx.state().first_system());
-        b->set_label_type(resolve_instrument_name_type(visibility));
+        b.label_type = resolve_instrument_name_type(visibility);
 
-        return b;
+        system->brackets().push_back(loia::move(b));
+        return &system->brackets().back();
     }
 
     return nullptr;
@@ -163,7 +160,7 @@ void SystemHeaderLayout::add_brackets(System *system, Measure *measure, LayoutCo
 
     size_t columns = system->get_brackets_columns_count();
 
-    loia::Vec<Bracket *> bl;
+    loia::Vec<System::BracketData> bl;
     bl.swap(system->brackets());
 
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
@@ -187,7 +184,9 @@ void SystemHeaderLayout::add_brackets(System *system, Measure *measure, LayoutCo
 
     set_brackets_x_position(system, measure->x());
 
-    muse::join(system->brackets(), bl);
+    for (System::BracketData &b : bl) {
+        system->brackets().push_back(loia::move(b));
+    }
 }
 
 double SystemHeaderLayout::total_bracket_offset(LayoutContext &ctx) {
@@ -234,15 +233,16 @@ double SystemHeaderLayout::total_bracket_offset(LayoutContext &ctx) {
             size_t span = last_staff - first_staff + 1;
             if (span > 1 || (bi->bracket_span() == span) ||
                 (span == 1 && ctx.conf().style_b(Sid::ALWAYS_SHOW_BRACKETS_WHEN_EMPTY_STAVES_ARE_HIDDEN))) {
-                Bracket *dummy_br = Factory::create_bracket(ctx.mut_dom().dummy_parent());
-                dummy_br->set_bracket_item(bi);
-                dummy_br->set_staff_span(first_staff, last_staff);
-                dummy_br->mutldata()->bracket_height.set_value(3.5 * dummy_br->spatium() * 2); // default
-                TLayout::layout_bracket(dummy_br, dummy_br->mutldata(), ctx.conf());
+                const Score *score = ctx.dom().score();
+                System::BracketData dummy_br;
+                dummy_br.bi = bi;
+                dummy_br.set_staff_span(nullptr, score->style(), first_staff, last_staff);
+                dummy_br.bracket_height = 3.5 * dummy_br.spatium(score) * 2; // default
+                dummy_br.has_bracket_height = true;
+                TLayout::layout_bracket(nullptr, score, dummy_br, ctx.conf());
                 for (staff_idx_t stf_idx = first_staff; stf_idx <= last_staff; ++stf_idx) {
-                    bracket_width[stf_idx] += dummy_br->ldata()->bracket_width();
+                    bracket_width[stf_idx] += dummy_br.bracket_width;
                 }
-                delete dummy_br;
             }
         }
     }
@@ -257,9 +257,9 @@ double SystemHeaderLayout::total_bracket_offset(LayoutContext &ctx) {
 }
 
 void SystemHeaderLayout::set_brackets_x_position(System *system, double x_position) {
-    loia::Vec<Bracket *> brackets = system->brackets();
-    for (Bracket *b1 : brackets) {
-        BracketType bracket_type = b1->bracket_type();
+    loia::Vec<System::BracketData> &brackets = system->brackets();
+    for (System::BracketData &b1 : brackets) {
+        BracketType bracket_type = b1.bracket_type();
         // For brackets that are drawn, we must correct for half line width
         double line_width_correction = 0.0;
         if (bracket_type == BracketType::NORMAL || bracket_type == BracketType::LINE) {
@@ -267,25 +267,26 @@ void SystemHeaderLayout::set_brackets_x_position(System *system, double x_positi
         }
         // Compute offset cause by other stacked brackets
         double x_offset = 0;
-        for (const Bracket *b2 : brackets) {
-            if (!b2->bracket_item()->visible() || b2->bracket_type() == BracketType::GROUP) {
+        for (const System::BracketData &b2 : brackets) {
+            if (!b2.bi->visible() || b2.bracket_type() == BracketType::GROUP) {
                 continue;
             }
-            if (b1->column() > b2->column() && b1->intersects(b2)) {
-                x_offset += b2->ldata()->bracket_width();
+            if (b1.column() > b2.column() && b1.intersects(b2)) {
+                x_offset += b2.bracket_width;
             }
         }
         // Set position
-        double x = x_position - x_offset - b1->ldata()->bracket_width() + line_width_correction;
-        b1->mutldata()->set_pos_x(x);
+        double x = x_position - x_offset - b1.bracket_width + line_width_correction;
+        b1.pos.rx() = x;
+        b1.sync_text_pos();
     }
 }
 
 void SystemHeaderLayout::layout_brackets_vertical(System *system, LayoutContext &ctx) {
-    for (Bracket *b : system->brackets()) {
+    for (System::BracketData &b : system->brackets()) {
         const int max_staff_idx = static_cast<int>(system->staves().size()) - 1;
-        int staff_idx1 = static_cast<int>(b->first_staff());
-        int staff_idx2 = loia::min(static_cast<int>(b->last_staff()), max_staff_idx);
+        int staff_idx1 = static_cast<int>(b.first_staff);
+        int staff_idx2 = loia::min(static_cast<int>(b.last_staff), max_staff_idx);
         if (staff_idx1 < 0 || staff_idx1 > staff_idx2) {
             continue;
         }
@@ -306,16 +307,16 @@ void SystemHeaderLayout::layout_brackets_vertical(System *system, LayoutContext 
         // (the second case happens at least when the bracket is initially dropped)
         bool not_hidden = ctx.conf().style_b(Sid::ALWAYS_SHOW_BRACKETS_WHEN_EMPTY_STAVES_ARE_HIDDEN) ?
                               (staff_idx1 <= staff_idx2) :
-                              (staff_idx1 < staff_idx2) || (b->span() == 1 && staff_idx1 == staff_idx2);
+                              (staff_idx1 < staff_idx2) || (b.span() == 1 && staff_idx1 == staff_idx2);
         if (not_hidden) { // set vert. pos. and height to visible spanned staves
             sy = system->staves()[staff_idx1]->bbox().top();
             ey = system->staves()[staff_idx2]->bbox().bottom();
         }
 
-        Bracket::LayoutData *bldata = b->mutldata();
-        bldata->set_pos_y(sy);
-        bldata->bracket_height = ey - sy;
-        TLayout::layout_bracket(b, bldata, ctx.conf());
+        b.pos.ry() = sy;
+        b.bracket_height = ey - sy;
+        b.has_bracket_height = true;
+        TLayout::layout_bracket(system, b, ctx.conf());
     }
 }
 
@@ -360,10 +361,10 @@ void SystemHeaderLayout::compute_group_brackets_widths(System *system, LayoutCon
     System::LayoutData *ldata = system->mutldata();
     ldata->clear_group_brackets_width();
 
-    loia::Vec<Bracket *> group_brackets;
-    for (Bracket *bracket : system->brackets()) {
-        if (bracket->bracket_type() == BracketType::GROUP) {
-            group_brackets.push_back(bracket);
+    loia::Vec<const System::BracketData *> group_brackets;
+    for (const System::BracketData &bracket : system->brackets()) {
+        if (bracket.bracket_type() == BracketType::GROUP) {
+            group_brackets.push_back(&bracket);
         }
     }
 
@@ -371,15 +372,16 @@ void SystemHeaderLayout::compute_group_brackets_widths(System *system, LayoutCon
         return;
     }
 
-    std::sort(group_brackets.begin(), group_brackets.end(), [](Bracket *b1, Bracket *b2) { return b1->column() < b2->column(); });
+    std::sort(group_brackets.begin(), group_brackets.end(),
+              [](const System::BracketData *b1, const System::BracketData *b2) noexcept { return b1->column() < b2->column(); });
 
     bool hang_into_margin = ctx.conf().style_b(Sid::GROUP_BRACKET_HANG_TEXT_INTO_MARGIN) &&
                             ctx.conf().style_v(Sid::GROUP_BRACKET_TEXT_ORIENTATION).value<Orientation>() == Orientation::VERTICAL;
     double bracket_dist_to_names = ctx.conf().style_absolute(Sid::GROUP_BRACKET_DISTANCE_TO_NAMES);
 
     for (staff_idx_t staff_idx = 0; staff_idx < system->staves().size(); ++staff_idx) {
-        Bracket *first_bracket_on_this_staff = nullptr;
-        for (Bracket *b : group_brackets) {
+        const System::BracketData *first_bracket_on_this_staff = nullptr;
+        for (const System::BracketData *b : group_brackets) {
             if (b->contains(staff_idx)) {
                 first_bracket_on_this_staff = b;
                 break;
@@ -390,11 +392,11 @@ void SystemHeaderLayout::compute_group_brackets_widths(System *system, LayoutCon
             continue;
         }
 
-        loia::Vec<Bracket *> stack;
+        loia::Vec<const System::BracketData *> stack;
         double bracket_width = 0.0;
-        compute_stacked_brackets_width(first_bracket_on_this_staff, group_brackets, bracket_width, stack);
+        compute_stacked_brackets_width(system, first_bracket_on_this_staff, group_brackets, bracket_width, stack);
         if (hang_into_margin) {
-            bracket_width += stack.back()->ldata()->bbox().left();
+            bracket_width += stack.back()->bbox.left();
         }
 
         ldata->set_group_brackets_width_at_staff_idx(staff_idx, bracket_width + bracket_dist_to_names);
@@ -411,20 +413,21 @@ void SystemHeaderLayout::compute_group_brackets_widths(System *system, LayoutCon
     }
 }
 
-void SystemHeaderLayout::compute_stacked_brackets_width(Bracket *first, const loia::Vec<Bracket *> &all_group_brackets_ordered_by_column,
-                                                        double &width, loia::Vec<Bracket *> &stack) {
+void SystemHeaderLayout::compute_stacked_brackets_width(const System *system, const System::BracketData *first,
+                                                        const loia::Vec<const System::BracketData *> &all_group_brackets_ordered_by_column,
+                                                        double &width, loia::Vec<const System::BracketData *> &stack) {
     stack.push_back(first);
 
-    width += first->ldata()->bbox().width();
-    double bracket_dist = first->style().style_absolute(Sid::GROUP_BRACKET_DISTANCE_TO_GROUP_BRACKET);
+    width += first->bbox.width();
+    double bracket_dist = system->style().style_absolute(Sid::GROUP_BRACKET_DISTANCE_TO_GROUP_BRACKET);
 
-    for (Bracket *b2 : all_group_brackets_ordered_by_column) {
+    for (const System::BracketData *b2 : all_group_brackets_ordered_by_column) {
         if (muse::contains(stack, b2)) {
             continue;
         }
-        if (b2->column() > first->column() && b2->intersects(first)) {
+        if (b2->column() > first->column() && b2->intersects(*first)) {
             stack.push_back(b2);
-            compute_stacked_brackets_width(b2, all_group_brackets_ordered_by_column, width, stack);
+            compute_stacked_brackets_width(system, b2, all_group_brackets_ordered_by_column, width, stack);
             width += bracket_dist;
         }
     }
@@ -940,29 +943,31 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
 }
 
 void SystemHeaderLayout::set_group_brackets_horizontal_pos(System *system) {
-    loia::Vec<Bracket *> group_brackets;
-    for (Bracket *b : system->brackets()) {
-        if (b->bracket_type() == BracketType::GROUP) {
-            group_brackets.push_back(b);
+    loia::Vec<System::BracketData *> group_brackets;
+    for (System::BracketData &b : system->brackets()) {
+        if (b.bracket_type() == BracketType::GROUP) {
+            group_brackets.push_back(&b);
         }
     }
-    std::sort(group_brackets.begin(), group_brackets.end(), [](Bracket *b1, Bracket *b2) { return b1->column() > b2->column(); });
+    std::sort(group_brackets.begin(), group_brackets.end(),
+              [](const System::BracketData *b1, const System::BracketData *b2) noexcept { return b1->column() > b2->column(); });
 
     const MStyle &style = system->style();
     bool into_margin = style.style_b(Sid::GROUP_BRACKET_HANG_TEXT_INTO_MARGIN) &&
                        style.style_v(Sid::GROUP_BRACKET_TEXT_ORIENTATION).value<Orientation>() == Orientation::VERTICAL;
     double brackets_dist = style.style_absolute(Sid::GROUP_BRACKET_DISTANCE_TO_GROUP_BRACKET);
 
-    for (Bracket *b : group_brackets) {
-        b->mutldata()->set_pos_x(into_margin ? 0.0 : -b->mutldata()->bbox().left());
-        for (Bracket *bb : group_brackets) {
+    for (System::BracketData *b : group_brackets) {
+        b->pos.rx() = into_margin ? 0.0 : -b->bbox.left();
+        for (const System::BracketData *bb : group_brackets) {
             if (bb == b) {
                 break;
             }
-            if (bb->column() > b->column() && bb->intersects(b)) {
-                b->mutldata()->set_pos_x(bb->x() + bb->ldata()->bbox().right() - b->ldata()->bbox().left() + brackets_dist);
+            if (bb->column() > b->column() && bb->intersects(*b)) {
+                b->pos.rx() = bb->pos.x() + bb->bbox.right() - b->bbox.left() + brackets_dist;
             }
         }
+        b->sync_text_pos();
     }
 }
 

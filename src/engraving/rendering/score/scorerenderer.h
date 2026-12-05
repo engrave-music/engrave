@@ -42,7 +42,6 @@ struct Arpeggio;
 struct BarLine;
 struct Beam;
 struct Box;
-struct Bracket;
 
 struct Chord;
 struct Clef;
@@ -138,11 +137,10 @@ private:
     static constexpr bool is_supported_ptr_v = loia::is_pointer_v<T> && (loia::is_convertible_v<T, Ts *> || ...);
 
     template <typename T>
-    static constexpr bool is_supported_v =
-        loia::is_same_v<T, EngravingItem *> ||
-        is_supported_ptr_v<T, Accidental, Arpeggio, BarLine, Box, Bracket, Clef, Dynamic, FiguredBassItem, FretDiagram, Harmony, Image,
-                           KeySig, SLine, LineSegment, Lyrics, Parenthesis, Rest, Spanner, Slur, SlurTie, Spacer, StaffText, TextBase, Text,
-                           TimeSig>;
+    static constexpr bool is_supported_v = loia::is_same_v<T, EngravingItem *> ||
+                                           is_supported_ptr_v<T, Accidental, Arpeggio, BarLine, Box, Clef, Dynamic, FiguredBassItem,
+                                                              FretDiagram, Harmony, Image, KeySig, SLine, LineSegment, Lyrics, Parenthesis,
+                                                              Rest, Spanner, Slur, SlurTie, Spacer, StaffText, TextBase, Text, TimeSig>;
 
     struct ScratchLayouts;
     loia::Optional<loia::Box<ScratchLayouts>> scratch_layouts_;

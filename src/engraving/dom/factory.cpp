@@ -32,7 +32,6 @@
 #include "beam.h"
 #include "bend.h"
 #include "box.h"
-#include "bracket.h"
 #include "breath.h"
 #include "capo.h"
 #include "chord.h"
@@ -166,7 +165,6 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
         case ElementType::CHORD_BRACKET: return new ChordBracket(parent_of_type_or_dummy<Chord>(parent_item, dummy));
         case ElementType::BREATH: return new Breath(parent_of_type_or_dummy<Segment>(parent_item, dummy));
         case ElementType::GLISSANDO: return new Glissando(parent);
-        case ElementType::BRACKET: return new Bracket(parent);
         case ElementType::ARTICULATION: return new Articulation(parent_of_type_or_dummy<ChordRest>(parent_item, dummy));
         case ElementType::TAPPING: return new Tapping(parent_of_type_or_dummy<ChordRest>(parent_item, dummy));
         case ElementType::ORNAMENT: return new Ornament(parent_of_type_or_dummy<ChordRest>(parent_item, dummy));
@@ -282,6 +280,7 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
         case ElementType::SHARED_PART:
         case ElementType::STAFF:
         case ElementType::SCORE:
+        case ElementType::BRACKET:
         case ElementType::BRACKET_ITEM:
         case ElementType::GRACE_NOTES_GROUP:
         case ElementType::ROOT_ITEM:
@@ -340,8 +339,6 @@ COPY_ITEM_IMPL(BarLine, copy_bar_line)
 CREATE_ITEM_IMPL(Beam, Score *, create_beam)
 
 CREATE_ITEM_IMPL(Bend, DummyParentOr<Note>, create_bend)
-
-CREATE_ITEM_IMPL(Bracket, DummyParentOr<EngravingItem>, create_bracket)
 
 BracketItem *Factory::create_bracket_item(DummyParentOr<EngravingItem> parent) {
     BracketItem *bi = new BracketItem(parent);

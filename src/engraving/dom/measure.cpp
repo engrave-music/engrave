@@ -43,7 +43,6 @@
 #include "anchors.h"
 #include "barline.h"
 #include "beam.h"
-#include "bracket.h"
 #include "bracketitem.h"
 #include "chord.h"
 #include "clef.h"

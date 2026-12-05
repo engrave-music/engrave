@@ -78,7 +78,6 @@ struct Instrument;
 
 struct Articulation;
 struct Box;
-struct Bracket;
 struct Chord;
 struct ChordRest;
 struct Element;

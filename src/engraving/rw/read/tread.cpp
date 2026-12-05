@@ -42,7 +42,6 @@
 #include "../../dom/beam.h"
 #include "../../dom/bend.h"
 #include "../../dom/box.h"
-#include "../../dom/bracket.h"
 #include "../../dom/breath.h"
 #include "../../dom/capo.h"
 #include "../../dom/chord.h"
@@ -175,7 +174,6 @@ void TRead::read_item(EngravingItem *item, XmlReader &xml, ReadContext &ctx) {
         case ElementType::VBOX: read(item_cast<VBox *>(item), xml, ctx); break;
         case ElementType::FBOX: read(item_cast<FBox *>(item), xml, ctx); break;
         case ElementType::TBOX: read(item_cast<TBox *>(item), xml, ctx); break;
-        case ElementType::BRACKET: read(item_cast<Bracket *>(item), xml, ctx); break;
         case ElementType::BREATH: read(item_cast<Breath *>(item), xml, ctx); break;
         case ElementType::CHORD: read(item_cast<Chord *>(item), xml, ctx); break;
         case ElementType::CHORDLINE: read(item_cast<ChordLine *>(item), xml, ctx); break;
@@ -2164,21 +2162,6 @@ bool TRead::read_properties(MeasureBase *b, XmlReader &e, ReadContext &ctx) {
         return false;
     }
     return true;
-}
-
-void TRead::read(Bracket *b, XmlReader &e, ReadContext &ctx) {
-    BracketItem *bi = Factory::create_bracket_item(b->score()->dummy());
-    bi->set_bracket_type(TConv::from_xml(e.ascii_attribute("type"), BracketType::NORMAL));
-
-    while (e.read_next_start_element()) {
-        if (e.name() == "level") {
-            bi->set_column(e.read_int());
-        } else if (!read_item_properties(b, e, ctx)) {
-            e.unknown();
-        }
-    }
-
-    b->set_bracket_item(bi);
 }
 
 void TRead::read(Breath *b, XmlReader &e, ReadContext &ctx) {
@@ -4517,9 +4500,11 @@ void TRead::read(System *s, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "SystemDivider") {
-            SystemDivider *sd = new SystemDivider(s);
-            TRead::read(sd, e, ctx);
-            s->add(sd);
+            auto sd = make_owned<SystemDivider>(s->score()->dummy());
+            TRead::read(sd.get(), e, ctx);
+            if (size_t system_idx = muse::index_of(s->score()->systems(), s); system_idx != muse::nidx) {
+                s->score()->add_system_divider(system_idx, loia::move(sd));
+            }
         } else {
             e.unknown();
         }

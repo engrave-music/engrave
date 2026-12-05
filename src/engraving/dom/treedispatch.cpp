@@ -16,7 +16,6 @@
 #include "beam.h"
 #include "bend.h"
 #include "box.h"
-#include "bracket.h"
 #include "bracketitem.h"
 #include "breath.h"
 #include "capo.h"
@@ -302,7 +301,7 @@ struct TreeDispatch::Impl {
         bind_item<FSymbol>(result, seen, ElementType::FSYMBOL);
         bind_item<Page>(result, seen, ElementType::PAGE);
         bind_sentinel(seen, ElementType::TEXTLINE_BASE);
-        bind_item<Bracket>(result, seen, ElementType::BRACKET);
+        bind_sentinel(seen, ElementType::BRACKET);
         bind_item<Segment>(result, seen, ElementType::SEGMENT);
         bind_item<System>(result, seen, ElementType::SYSTEM);
         bind_item<Chord>(result, seen, ElementType::CHORD);

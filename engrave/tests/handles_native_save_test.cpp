@@ -793,7 +793,7 @@ TEST(NativeSave, AuthoredDividerSurvivesDiscardAndColdSave) {
         auto &reloaded = master_of(**reopened);
         reloaded.ensure_layout();
         ASSERT_NE(reloaded.systems().front()->system_divider_left(), nullptr);
-        EXPECT_EQ(reloaded.systems().front()->system_divider_left()->sym(), SymId::SYSTEM_DIVIDER_LONG);
+        EXPECT_EQ(reloaded.systems().front()->system_divider_left()->sym, SymId::SYSTEM_DIVIDER_LONG);
         EXPECT_NE(cold.find("<symbolAngle>12</symbolAngle>"), std::string::npos);
         EXPECT_TRUE(master.pages().empty());
         EXPECT_EQ(master.layout_state.whole_count, 0u);
@@ -802,11 +802,11 @@ TEST(NativeSave, AuthoredDividerSurvivesDiscardAndColdSave) {
             ASSERT_GE(master.systems().size(), 2u);
             const auto *divider = master.systems().front()->system_divider_left();
             ASSERT_NE(divider, nullptr);
-            EXPECT_EQ(divider->sym(), SymId::SYSTEM_DIVIDER_LONG);
-            EXPECT_DOUBLE_EQ(divider->symbols_size(), 1.75);
-            EXPECT_DOUBLE_EQ(divider->sym_angle(), 12.0);
-            EXPECT_DOUBLE_EQ(divider->offset().x() / master.style().spatium(), 2.0);
-            EXPECT_DOUBLE_EQ(divider->offset().y() / master.style().spatium(), -3.0);
+            EXPECT_EQ(divider->sym, SymId::SYSTEM_DIVIDER_LONG);
+            EXPECT_DOUBLE_EQ(divider->symbols_size, 1.75);
+            EXPECT_DOUBLE_EQ(divider->sym_angle, 12.0);
+            EXPECT_DOUBLE_EQ(divider->offset.x() / master.style().spatium(), 2.0);
+            EXPECT_DOUBLE_EQ(divider->offset.y() / master.style().spatium(), -3.0);
             EXPECT_EQ(write(), cold);
             master.layout_data_store()->clear();
             EXPECT_EQ(write(), cold);

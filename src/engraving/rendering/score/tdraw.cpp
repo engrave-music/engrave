@@ -32,7 +32,6 @@
 #include "dom/barline.h"
 #include "dom/beam.h"
 #include "dom/bend.h"
-#include "dom/bracket.h"
 #include "dom/breath.h"
 #include "dom/capo.h"
 #include "dom/chord.h"
@@ -146,7 +145,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::BAR_LINE: draw(item_cast<const BarLine *>(item), painter); break;
         case ElementType::BEAM: draw(item_cast<const Beam *>(item), painter); break;
         case ElementType::BEND: draw(item_cast<const Bend *>(item), painter); break;
-        case ElementType::BRACKET: draw(item_cast<const Bracket *>(item), painter); break;
         case ElementType::BREATH: draw(item_cast<const Breath *>(item), painter); break;
 
         case ElementType::CHORDLINE: draw(item_cast<const ChordLine *>(item), painter); break;
@@ -476,6 +474,97 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
             pen.set_width_f(paren.end_point_thickness * chord->spatium() * paren.intrinsic_mag);
             painter->set_pen(pen);
             painter->draw_path(paren.path);
+            break;
+        }
+        case ElementType::BRACKET: {
+            const System *system = to_system(owner);
+            const auto &brackets = system->brackets();
+            IF_ASSERT_FAILED(sub_index < brackets.size()) { return; }
+            const System::BracketData &b = brackets[sub_index];
+            const Color color = b.color;
+            switch (b.bracket_type()) {
+                case BracketType::BRACE: {
+                    if (b.layout_brace_symbol == SymId::NO_SYM) {
+                        painter->set_no_pen();
+                        painter->set_brush(Brush(color));
+                        painter->draw_path(b.path);
+                    } else {
+                        double h = b.bracket_height;
+                        double glyph_height = system->sym_height(b.layout_brace_symbol);
+                        double mag = h / glyph_height;
+                        painter->set_pen(color);
+                        painter->save();
+                        painter->scale(b.magx, mag);
+                        system->draw_symbol(b.layout_brace_symbol, painter, PointF(0.0, glyph_height));
+                        painter->restore();
+                    }
+                } break;
+                case BracketType::NORMAL: {
+                    double h = b.bracket_height;
+                    double spatium = b.spatium(system->score());
+                    double w = system->style().style_absolute(Sid::BRACKET_WIDTH);
+                    double bd = (system->style().style_st(Sid::MUSICAL_SYMBOL_FONT) == "Leland") ? spatium * .5 : spatium * .25;
+                    Pen pen(color, w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
+                    painter->set_pen(pen);
+                    painter->draw_line(LineF(0.0, -bd - w * .5, 0.0, h + bd + w * .5));
+                    double x = -w * .5;
+                    double y1 = -bd;
+                    double y2 = h + bd;
+                    system->draw_symbol(SymId::BRACKET_TOP, painter, PointF(x, y1));
+                    system->draw_symbol(SymId::BRACKET_BOTTOM, painter, PointF(x, y2));
+                } break;
+                case BracketType::SQUARE: {
+                    double h = b.bracket_height;
+                    double line_w = system->style().style_absolute(Sid::STAFF_LINE_WIDTH);
+                    double bracket_width = b.bracket_width - line_w / 2;
+                    Pen pen(color, line_w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
+                    painter->set_pen(pen);
+                    painter->draw_line(LineF(0.0, 0.0, 0.0, h));
+                    painter->draw_line(LineF(-line_w / 2, 0.0, line_w / 2 + bracket_width, 0.0));
+                    painter->draw_line(LineF(-line_w / 2, h, line_w / 2 + bracket_width, h));
+                } break;
+                case BracketType::LINE: {
+                    double h = b.bracket_height;
+                    double w = 0.67 * system->style().style_absolute(Sid::BRACKET_WIDTH);
+                    Pen pen(color, w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
+                    painter->set_pen(pen);
+                    double bd = system->style().style_absolute(Sid::STAFF_LINE_WIDTH) * 0.5;
+                    painter->draw_line(LineF(0.0, -bd, 0.0, h + bd));
+                } break;
+                case BracketType::GROUP: {
+                    if (!b.bi->show_bracket()) {
+                        return;
+                    }
+                    painter->save();
+                    if (!b.mask.empty()) {
+                        painter->set_mask(b.bbox.padded(b.spatium(system->score())), b.mask.to_rects());
+                    }
+                    double h = b.bracket_height;
+                    double line_w = system->style().style_absolute(Sid::GROUP_BRACKET_LINE_WIDTH);
+                    double hook_len = system->style().style_absolute(Sid::GROUP_BRACKET_HOOK_LEN);
+                    Pen pen(color, line_w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
+                    painter->set_pen(pen);
+                    painter->draw_line(LineF(0.5 * line_w, 0.0, 0.5 * line_w, h));
+                    painter->draw_line(LineF(0.0, 0.0, hook_len, 0.0));
+                    painter->draw_line(LineF(0.0, h, hook_len, h));
+                    painter->restore();
+                } break;
+                case BracketType::NO_BRACKET: break;
+            }
+            break;
+        }
+        case ElementType::SYSTEM_DIVIDER: {
+            const System *system = to_system(owner);
+            const System::SystemDividerLayout *div = sub_index == 0 ? system->system_divider_left() : system->system_divider_right();
+            if (!div) {
+                return;
+            }
+            painter->set_pen(div->color);
+            if (div->score_font) {
+                div->score_font->draw(div->sym, painter, system->mag_s() * div->symbols_size, PointF(), div->sym_angle);
+            } else {
+                system->draw_symbol(div->sym, painter);
+            }
             break;
         }
         default: break;
@@ -991,83 +1080,6 @@ void TDraw::draw(const Bend *item, Painter *painter) {
         }
         x = x2;
         y = y2;
-    }
-}
-
-void TDraw::draw(const Bracket *item, Painter *painter) {
-    const Bracket::LayoutData *ldata = item->ldata();
-    IF_ASSERT_FAILED(ldata) { return; }
-
-    switch (item->bracket_type()) {
-        case BracketType::BRACE: {
-            if (ldata->brace_symbol == SymId::NO_SYM) {
-                painter->set_no_pen();
-                painter->set_brush(Brush(item->cur_color()));
-                painter->draw_path(ldata->path);
-            } else {
-                double h = ldata->bracket_height;
-                double glyph_height = item->sym_height(ldata->brace_symbol);
-                double mag = h / glyph_height;
-                painter->set_pen(item->cur_color());
-                painter->save();
-                painter->scale(item->magx(), mag);
-                item->draw_symbol(ldata->brace_symbol, painter, PointF(0.0, glyph_height));
-                painter->restore();
-            }
-        } break;
-        case BracketType::NORMAL: {
-            double h = ldata->bracket_height;
-            double spatium = item->spatium();
-            double w = item->style().style_absolute(Sid::BRACKET_WIDTH);
-            double bd = (item->style().style_st(Sid::MUSICAL_SYMBOL_FONT) == "Leland") ? spatium * .5 : spatium * .25;
-            Pen pen(item->cur_color(), w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
-            painter->set_pen(pen);
-            painter->draw_line(LineF(0.0, -bd - w * .5, 0.0, h + bd + w * .5));
-            double x = -w * .5;
-            double y1 = -bd;
-            double y2 = h + bd;
-            item->draw_symbol(SymId::BRACKET_TOP, painter, PointF(x, y1));
-            item->draw_symbol(SymId::BRACKET_BOTTOM, painter, PointF(x, y2));
-        } break;
-        case BracketType::SQUARE: {
-            double h = ldata->bracket_height;
-            double line_w = item->style().style_absolute(Sid::STAFF_LINE_WIDTH);
-            double bracket_width = ldata->bracket_width - line_w / 2;
-            Pen pen(item->cur_color(), line_w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
-            painter->set_pen(pen);
-            painter->draw_line(LineF(0.0, 0.0, 0.0, h));
-            painter->draw_line(LineF(-line_w / 2, 0.0, line_w / 2 + bracket_width, 0.0));
-            painter->draw_line(LineF(-line_w / 2, h, line_w / 2 + bracket_width, h));
-        } break;
-        case BracketType::LINE: {
-            double h = ldata->bracket_height;
-            double w = 0.67 * item->style().style_absolute(Sid::BRACKET_WIDTH);
-            Pen pen(item->cur_color(), w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
-            painter->set_pen(pen);
-            double bd = item->style().style_absolute(Sid::STAFF_LINE_WIDTH) * 0.5;
-            painter->draw_line(LineF(0.0, -bd, 0.0, h + bd));
-        } break;
-        case BracketType::GROUP: {
-            if (!item->bracket_item()->show_bracket()) {
-                return;
-            }
-
-            painter->save();
-            set_mask(item, painter);
-
-            double h = ldata->bracket_height;
-            double line_w = item->style().style_absolute(Sid::GROUP_BRACKET_LINE_WIDTH);
-            double hook_len = item->style().style_absolute(Sid::GROUP_BRACKET_HOOK_LEN);
-            Color color = item->cur_color();
-            Pen pen(color, line_w, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP);
-            painter->set_pen(pen);
-            painter->draw_line(LineF(0.5 * line_w, 0.0, 0.5 * line_w, h));
-            painter->draw_line(LineF(0.0, 0.0, hook_len, 0.0));
-            painter->draw_line(LineF(0.0, h, hook_len, h));
-
-            painter->restore();
-        } break;
-        case BracketType::NO_BRACKET: break;
     }
 }
 

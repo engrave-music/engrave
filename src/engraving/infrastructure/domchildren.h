@@ -8,7 +8,6 @@
 #include "dom/barline.h"
 #include "dom/beam.h"
 #include "dom/box.h"
-#include "dom/bracket.h"
 #include "dom/bsymbol.h"
 #include "dom/chord.h"
 #include "dom/chordrest.h"
@@ -176,7 +175,6 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
             visit(amb->bottom_accidental());
             break;
         }
-        case ElementType::BRACKET: visit(to_bracket(&item)->text()); break;
         case ElementType::LYRICS: visit(to_lyrics(&item)->separator()); break;
         case ElementType::GUITAR_BEND_SEGMENT: visit(to_guitar_bend_segment(&item)->bend_text()); break;
         case ElementType::HAMMER_ON_PULL_OFF_SEGMENT:
@@ -209,9 +207,9 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
         }
         case ElementType::SYSTEM: {
             auto *sys = to_system(&item);
-            visit(sys->system_divider_left());
-            visit(sys->system_divider_right());
-            for (auto *br : sys->brackets()) visit(br);
+            for (const auto &br : sys->brackets()) {
+                if (br.text) visit(br.text.get());
+            }
             for (auto *st : sys->staves()) {
                 if (!st) continue;
                 for (const auto &entry : st->instrument_names()) visit(entry.second);

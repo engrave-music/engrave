@@ -24,7 +24,6 @@
 
 #include <loia/vec.h>
 
-#include "../dom/bracket.h"
 #include "../dom/bracketitem.h"
 #include "../dom/factory.h"
 #include "../dom/ownedptr.h"
@@ -77,10 +76,6 @@ void EditStaffBrackets::add_bracket_tracked(Score *score, Staff *staff, size_t l
     }
 
     mutate_staff_brackets(staff, level, type, span, true);
-}
-
-void EditStaffBrackets::remove_bracket_tracked(Score *, Bracket *b) {
-    mutate_staff_brackets(b->staff(), b->column(), BracketType::NO_BRACKET, 0, false);
 }
 
 void EditStaffBrackets::fill_brackets(Score *score, staff_idx_t staff_idx, size_t idx) {

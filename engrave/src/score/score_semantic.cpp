@@ -13,7 +13,6 @@
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/barline.h"
-#include "engraving/dom/bracket.h"
 #include "engraving/dom/breath.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordline.h"
@@ -139,7 +138,6 @@ loia::String canonical_subtype(const EngravingItem *item) {
         case ElementType::ARTICULATION:
         case ElementType::ORNAMENT: return str(SymNames::name_for_sym_id(to_articulation(item)->sym_id()));
         case ElementType::BAR_LINE: return str(TConv::to_xml(to_bar_line(item)->bar_line_type()));
-        case ElementType::BRACKET: return str(TConv::to_xml(to_bracket(item)->bracket_type()));
         case ElementType::BREATH: return str(SymNames::name_for_sym_id(to_breath(item)->sym_id()));
         case ElementType::CHORDLINE: return str(TConv::to_xml(to_chord_line(item)->chord_line_type()));
         case ElementType::CLEF: return str(TConv::to_xml(to_clef(item)->clef_type()));

@@ -29,7 +29,6 @@
 
 #include "beam.h"
 #include "box.h"
-#include "bracket.h"
 #include "bracketitem.h"
 #include "chordrest.h"
 #include "engraving/dom/dummyparent.h"
@@ -121,10 +120,58 @@ System::~System() {
             mb->set_system(nullptr);
         }
     }
-    delete system_divider_left_;
-    delete system_divider_right_;
     muse::delete_all(staves_);
-    muse::delete_all(brackets_);
+}
+
+Fraction System::BracketData::tick() const { return measure ? measure->tick() : Fraction(0, 1); }
+
+double System::BracketData::spatium(const Score *score) const {
+    if (track != muse::nidx && !score->staves().empty()) {
+        if (const Staff *s = score->staff(track2staff(track))) {
+            return s->spatium(tick());
+        }
+    }
+    return score->style().spatium();
+}
+
+void System::BracketData::set_staff_span(const System *system, const MStyle &style, size_t a, size_t b) {
+    first_staff = a;
+    last_staff = b;
+
+    if (bracket_type() == BracketType::BRACE && style.style_st(Sid::MUSICAL_SYMBOL_FONT) != "Emmentaler" &&
+        style.style_st(Sid::MUSICAL_SYMBOL_FONT) != "Gonville") {
+        int v = static_cast<int>(last_staff - first_staff + 1);
+
+        // if staves inner staves are hidden, decrease span
+        for (size_t staff_index = first_staff; staff_index <= last_staff; ++staff_index) {
+            if (system && !system->staff(staff_index)->show()) {
+                --v;
+            }
+        }
+
+        if (style.style_st(Sid::MUSICAL_SYMBOL_FONT) == "Leland") {
+            v = std::min(4, v);
+        }
+
+        // 1.625 is a "magic" number based on akkoladeDistance/4.0 (default value 6.5).
+        magx = v + ((v - 1) * 1.625);
+
+        if (v == 1) {
+            brace_symbol = SymId::BRACE_SMALL;
+        } else if (v <= 2) {
+            brace_symbol = SymId::BRACE;
+        } else if (v <= 3) {
+            brace_symbol = SymId::BRACE_LARGE;
+        } else {
+            brace_symbol = SymId::BRACE_LARGER;
+        }
+    }
+}
+
+void System::BracketData::sync_text_pos() const {
+    if (text) {
+        text->mutldata()->set_pos(pos + text_rel_pos);
+    }
 }
 
 ///   clear
@@ -351,25 +398,11 @@ void System::add_impl(EngravingItem *el) {
         }
         case ElementType::BEAM: score()->add_element(el); break;
 
-        case ElementType::BRACKET: {
-            Bracket *b = to_bracket(el);
-            brackets_.push_back(b);
-        } break;
-
         case ElementType::MEASURE:
         case ElementType::HBOX:
         case ElementType::VBOX:
         case ElementType::TBOX:
         case ElementType::FBOX: score()->add_element(el); break;
-
-        case ElementType::SYSTEM_DIVIDER: {
-            SystemDivider *sd = to_system_divider(el);
-            if (sd->divider_type() == SystemDividerType::LEFT) {
-                system_divider_left_ = sd;
-            } else {
-                system_divider_right_ = sd;
-            }
-        } break;
 
         default: LOGD("System::add(%s) not implemented", el->type_name()); return;
     }
@@ -399,25 +432,11 @@ void System::remove_impl(EngravingItem *el) {
             return;
         }
         case ElementType::BEAM: score()->remove_element(el); break;
-        case ElementType::BRACKET: {
-            Bracket *b = to_bracket(el);
-            if (!muse::remove(brackets_, b)) {
-                LOGD("System::remove: bracket not found");
-            }
-        } break;
         case ElementType::MEASURE:
         case ElementType::HBOX:
         case ElementType::VBOX:
         case ElementType::TBOX:
         case ElementType::FBOX: score()->remove_element(el); break;
-        case ElementType::SYSTEM_DIVIDER:
-            if (el == system_divider_left_) {
-                system_divider_left_ = 0;
-            } else {
-                assert(system_divider_right_ == el);
-                system_divider_right_ = 0;
-            }
-            break;
 
         default: LOGD("System::remove(%s) not implemented", el->type_name()); return;
     }
@@ -477,15 +496,10 @@ void System::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     if (vbox()) {
         return;
     }
-    for (Bracket *b : brackets_) {
-        b->scan_elements(func);
-    }
-
-    if (system_divider_left_) {
-        func(system_divider_left_);
-    }
-    if (system_divider_right_) {
-        func(system_divider_right_);
+    for (const BracketData &b : brackets_) {
+        if (b.text) {
+            b.text->scan_elements(func);
+        }
     }
 
     for (const SysStaff *st : staves_) {

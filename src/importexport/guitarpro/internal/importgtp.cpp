@@ -38,7 +38,6 @@
 #include "engraving/dom/barline.h"
 #include "engraving/dom/bend.h"
 #include "engraving/dom/box.h"
-#include "engraving/dom/bracket.h"
 #include "engraving/dom/capo.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordline.h"

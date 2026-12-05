@@ -46,7 +46,6 @@ struct HBox;
 struct VBox;
 struct FBox;
 struct TBox;
-struct Bracket;
 struct Breath;
 
 struct Chord;
@@ -185,7 +184,6 @@ struct TWrite {
     static void write(const VBox *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const FBox *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const TBox *item, XmlWriter &xml, WriteContext &ctx);
-    static void write(const Bracket *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const Breath *item, XmlWriter &xml, WriteContext &ctx);
 
     static void write(const Chord *item, XmlWriter &xml, WriteContext &ctx);

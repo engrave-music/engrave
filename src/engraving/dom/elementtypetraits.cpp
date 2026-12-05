@@ -229,7 +229,7 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
     bind(result, seen, ElementType::FSYMBOL);
     bind(result, seen, ElementType::PAGE);
     bind(result, seen, ElementType::TEXTLINE_BASE);
-    bind(result, seen, ElementType::BRACKET);
+    bind(result, seen, ElementType::BRACKET, {.is_engraving_item = false});
     bind(result, seen, ElementType::SEGMENT);
     bind(result, seen, ElementType::SYSTEM);
     bind(result, seen, ElementType::CHORD);

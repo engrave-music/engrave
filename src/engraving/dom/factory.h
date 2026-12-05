@@ -60,7 +60,6 @@ struct Factory {
 
     static Bend *create_bend(DummyParentOr<Note> parent);
 
-    static Bracket *create_bracket(DummyParentOr<EngravingItem> parent);
     static BracketItem *create_bracket_item(DummyParentOr<EngravingItem> parent);
     static BracketItem *create_bracket_item(DummyParentOr<EngravingItem> parent, BracketType bracket_type, size_t span);
 

@@ -310,7 +310,6 @@ bool is_automation_or_structural_target(const EngravingObject &object) {
     using mu::engraving::ElementType;
     switch (object.type()) {
         case ElementType::AMBITUS:
-        case ElementType::BRACKET:
         case ElementType::DYNAMIC:
         case ElementType::GUITAR_BEND:
         case ElementType::HAIRPIN:

@@ -56,7 +56,6 @@ struct HBox;
 struct VBox;
 struct FBox;
 struct TBox;
-struct Bracket;
 struct BracketItem;
 struct Breath;
 
@@ -214,7 +213,6 @@ struct TRead {
     static void read(VBox *b, XmlReader &xml, ReadContext &ctx);
     static void read(FBox *b, XmlReader &xml, ReadContext &ctx);
     static void read(TBox *b, XmlReader &xml, ReadContext &ctx);
-    static void read(Bracket *b, XmlReader &xml, ReadContext &ctx);
     static void read(Breath *b, XmlReader &xml, ReadContext &ctx);
 
     static void read(Chord *ch, XmlReader &xml, ReadContext &ctx);

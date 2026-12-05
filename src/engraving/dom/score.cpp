@@ -38,7 +38,6 @@
 #include "anchors.h"
 #include "beam.h"
 #include "box.h"
-#include "bracket.h"
 #include "capo.h"
 #include "chord.h"
 #include "clef.h"
@@ -355,12 +354,10 @@ Score *Score::clone() {
 //! one whose item is gone has nothing left to represent.
 static void on_bracket_item_destruction(Score *score, const BracketItem *item) {
     for (System *system : score->systems()) {
-        loia::Vec<Bracket *> &brackets = system->brackets();
+        loia::Vec<System::BracketData> &brackets = system->brackets();
         for (auto it = brackets.begin(); it != brackets.end();) {
-            Bracket *bracket = *it;
-            if (bracket && bracket->bracket_item() == item) {
+            if (it->bi == item) {
                 it = brackets.erase(it);
-                delete bracket;
             } else {
                 ++it;
             }

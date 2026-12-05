@@ -15,7 +15,6 @@
 #include "dom/barline.h"
 #include "dom/beam.h"
 #include "dom/bend.h"
-#include "dom/bracket.h"
 #include "dom/chord.h"
 #include "dom/chordline.h"
 #include "dom/clef.h"
@@ -102,8 +101,8 @@ using LayoutDataTypes = LayoutDataDispatch<
     LayoutDataBinding<Articulation, 16, ElementType::ARTICULATION, ElementType::ORNAMENT>,
     LayoutDataBinding<BagpipeEmbellishment, 16, ElementType::BAGPIPE_EMBELLISHMENT>, LayoutDataBinding<BarLine, 16, ElementType::BAR_LINE>,
     LayoutDataBinding<Beam, 64, ElementType::BEAM>, LayoutDataBinding<TremoloTwoChord, 16, ElementType::TREMOLO_TWOCHORD>,
-    LayoutDataBinding<Bend, 16, ElementType::BEND>, LayoutDataBinding<Bracket, 16, ElementType::BRACKET>,
-    LayoutDataBinding<Dynamic, 16, ElementType::DYNAMIC>, LayoutDataBinding<Expression, 16, ElementType::EXPRESSION>,
+    LayoutDataBinding<Bend, 16, ElementType::BEND>, LayoutDataBinding<Dynamic, 16, ElementType::DYNAMIC>,
+    LayoutDataBinding<Expression, 16, ElementType::EXPRESSION>,
     LayoutDataBinding<TextBase, 64, ElementType::CAPO, ElementType::GUITAR_BEND_TEXT, ElementType::HAMMER_ON_PULL_OFF_TEXT,
                       ElementType::HARP_DIAGRAM, ElementType::INSTRUMENT_CHANGE, ElementType::JUMP, ElementType::LYRICS,
                       ElementType::MARKER, ElementType::MEASURE_NUMBER, ElementType::MMREST_RANGE, ElementType::PLAY_COUNT_TEXT,

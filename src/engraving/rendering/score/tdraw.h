@@ -36,7 +36,6 @@ struct BarLine;
 struct Beam;
 struct Bend;
 
-struct Bracket;
 struct Breath;
 
 struct ChordBracket;
@@ -150,7 +149,6 @@ private:
     static void draw(const BarLine *item, muse::draw::Painter *painter);
     static void draw(const Beam *item, muse::draw::Painter *painter);
     static void draw(const Bend *item, muse::draw::Painter *painter);
-    static void draw(const Bracket *item, muse::draw::Painter *painter);
     static void draw(const Breath *item, muse::draw::Painter *painter);
 
     static void draw(const ChordLine *item, muse::draw::Painter *painter);

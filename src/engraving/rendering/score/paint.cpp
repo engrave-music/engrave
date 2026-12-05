@@ -365,6 +365,54 @@ void append_staff_lines(const Measure *m, const RectF &rect, loia::Vec<PaintSort
     }
 }
 
+void append_brackets(const System *system, const RectF &rect, loia::Vec<PaintSortEntry> &entries) {
+    const auto &brackets = system->brackets();
+    if (brackets.empty()) {
+        return;
+    }
+    const PointF system_page_pos = system->page_pos();
+    for (uint32_t i = 0; i < static_cast<uint32_t>(brackets.size()); ++i) {
+        const System::BracketData &b = brackets[i];
+        if (!b.visible) {
+            continue;
+        }
+        const PointF page_pos = system_page_pos + b.pos;
+        if (!b.bbox.translated(page_pos).intersects(rect)) {
+            continue;
+        }
+        entries.push_back(PaintSortEntry{
+            .item = system,
+            .kind = ElementType::BRACKET,
+            .sub_index = i,
+            .z = b.z,
+            .track = b.track,
+            .page_pos = page_pos,
+        });
+    }
+}
+
+void append_system_dividers(const System *system, const RectF &rect, loia::Vec<PaintSortEntry> &entries) {
+    const PointF system_page_pos = system->page_pos();
+    for (uint32_t side = 0; side < 2; ++side) {
+        const System::SystemDividerLayout *div = side == 0 ? system->system_divider_left() : system->system_divider_right();
+        if (!div || !div->visible) {
+            continue;
+        }
+        const PointF page_pos = system_page_pos + div->effective_pos();
+        if (!div->bbox.translated(page_pos).intersects(rect)) {
+            continue;
+        }
+        entries.push_back(PaintSortEntry{
+            .item = system,
+            .kind = ElementType::SYSTEM_DIVIDER,
+            .sub_index = side,
+            .z = div->z,
+            .track = div->track,
+            .page_pos = page_pos,
+        });
+    }
+}
+
 void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &rect, loia::Vec<PaintSortEntry> &entries,
                                       loia::HashSet<const EngravingItem *> &seen) {
     // Chord::scan_elements_impl omits the Chord itself, so emit its layout artifacts on first note visit
@@ -469,6 +517,10 @@ loia::Vec<PaintSortEntry> Paint::collect_paint_entries(Page *page, const RectF &
             if (mb->is_measure()) {
                 append_staff_lines(to_measure(mb), rect, entries);
             }
+        }
+        if (!s->vbox()) {
+            append_brackets(s, rect, entries);
+            append_system_dividers(s, rect, entries);
         }
     }
     loia::HashSet<const EngravingItem *> seen;

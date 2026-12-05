@@ -931,7 +931,6 @@ struct ScorePlanner {
             case ElementType::VBOX:
             case ElementType::FBOX:
             case ElementType::TBOX:
-            case ElementType::BRACKET:
             case ElementType::BREATH:
             case ElementType::CHORD:
             case ElementType::CHORD_BRACKET:

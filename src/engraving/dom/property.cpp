@@ -23,7 +23,6 @@
 #include "property.h"
 
 #include "accidental.h"
-#include "bracket.h"
 #include "global/types/text_ops.h"
 #include "log.h"
 #include "note.h"

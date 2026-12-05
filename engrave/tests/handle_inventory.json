@@ -6,7 +6,6 @@
     "Articulation": "persisted",
     "BarLine": "persisted",
     "Beam": "persisted",
-    "Bracket": "layout",
     "Breath": "persisted",
     "Chord": "persisted",
     "ChordLine": "persisted",

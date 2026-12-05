@@ -28,17 +28,24 @@
 */
 
 #include <loia/fn.h>
+#include <loia/optional.h>
 #include <loia/string.h>
 #include <loia/vec.h>
 
+#include "bracketitem.h"
+#include "draw/types/painterpath.h"
 #include "engravingitem.h"
 #include "global/flatmap.h"
 #include "instrumentname.h"
+#include "ownedptr.h"
+#include "systemdivider.h"
+#include "text.h"
 
 namespace mu::engraving {
 struct Box;
-struct Bracket;
+struct EngravingFont;
 struct InstrumentName;
+struct Measure;
 struct MeasureBase;
 struct Page;
 struct SpannerSegment;
@@ -178,18 +185,86 @@ public:
 
     Box *vbox() const;
 
-    const loia::Vec<Bracket *> &brackets() const { return brackets_; }
+    struct BracketData {
+        BracketData() noexcept = default;
+        BracketData(BracketData &&) noexcept = default;
+        BracketData &operator=(BracketData &&) noexcept = default;
+        ~BracketData() noexcept = default;
 
-    loia::Vec<Bracket *> &brackets() { return brackets_; }
+        BracketItem *bi = nullptr;
+        Measure *measure = nullptr;
+        size_t first_staff = 0;
+        size_t last_staff = 0;
+        InstrumentNameType label_type = InstrumentNameType::LONG;
+        SymId brace_symbol = SymId::NO_SYM;
+        SymId layout_brace_symbol = SymId::NO_SYM;
+        double magx = 1.0;
+        double bracket_height = 0.0;
+        double bracket_width = 0.0;
+        muse::draw::PainterPath path;
+        Shape shape;
+        Shape mask;
+        RectF bbox;
+        PointF pos;
+        PointF text_rel_pos;
+        Color color;
+        int z = default_z(ElementType::BRACKET);
+        track_idx_t track = muse::nidx;
+        bool visible = true;
+        bool has_bracket_height = false;
+        OwnedPtr<Text> text;
+
+        BracketType bracket_type() const { return bi->bracket_type(); }
+
+        size_t column() const { return bi->column(); }
+
+        size_t span() const { return bi->bracket_span(); }
+
+        Fraction tick() const;
+        double spatium(const Score *score) const;
+        void set_staff_span(const System *system, const MStyle &style, size_t a, size_t b);
+        void sync_text_pos() const;
+
+        bool intersects(const BracketData &other) const noexcept {
+            return first_staff <= other.last_staff && last_staff >= other.first_staff;
+        }
+
+        bool contains(staff_idx_t staff_idx) const noexcept { return staff_idx >= first_staff && staff_idx <= last_staff; }
+    };
+
+    struct SystemDividerLayout {
+        SystemDividerType divider_type = SystemDividerType::LEFT;
+        SymId sym = SymId::SYSTEM_DIVIDER;
+        EngravingFont *score_font = nullptr;
+        double symbols_size = 1.0;
+        double sym_angle = 0.0;
+        PointF pos;
+        PointF offset;
+        RectF bbox;
+        Color color;
+        int z = default_z(ElementType::SYSTEM_DIVIDER);
+        track_idx_t track = muse::nidx;
+        bool visible = true;
+
+        PointF effective_pos() const noexcept { return pos + offset; }
+    };
+
+    const loia::Vec<BracketData> &brackets() const { return brackets_; }
+
+    loia::Vec<BracketData> &brackets() { return brackets_; }
 
     const loia::Vec<SpannerSegment *> &spanner_segments() const {
         static const loia::Vec<SpannerSegment *> empty;
         return is_layout_data_current() ? spanner_segments_ : empty;
     }
 
-    SystemDivider *system_divider_left() const { return system_divider_left_; }
+    const SystemDividerLayout *system_divider_left() const { return system_divider_left_ ? &*system_divider_left_ : nullptr; }
 
-    SystemDivider *system_divider_right() const { return system_divider_right_; }
+    const SystemDividerLayout *system_divider_right() const { return system_divider_right_ ? &*system_divider_right_ : nullptr; }
+
+    loia::Optional<SystemDividerLayout> &mut_system_divider_left() { return system_divider_left_; }
+
+    loia::Optional<SystemDividerLayout> &mut_system_divider_right() { return system_divider_right_; }
 
     double min_top() const;
     double min_bottom() const;
@@ -291,12 +366,12 @@ private:
 
     Page *page_ = nullptr; // current layout placement; not owned, not copied
 
-    SystemDivider *system_divider_left_ = nullptr; // to the next system
-    SystemDivider *system_divider_right_ = nullptr;
+    loia::Optional<SystemDividerLayout> system_divider_left_; // to the next system
+    loia::Optional<SystemDividerLayout> system_divider_right_;
 
     loia::Vec<MeasureBase *> ml_;
     loia::Vec<SysStaff *> staves_;
-    loia::Vec<Bracket *> brackets_;
+    loia::Vec<BracketData> brackets_;
     loia::Vec<SpannerSegment *> spanner_segments_;
 
     double left_margin_ = 0.0; // left margin for instrument name, brackets etc.

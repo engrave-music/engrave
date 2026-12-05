@@ -55,6 +55,9 @@
 #include "dom/tremolotwochord.h"
 #include "dom/tuplet.h"
 #include "engraving/dom/dummyparent.h"
+#include "engraving/internal/engravingconfiguration.h"
+#include "engraving/internal/engravingfont.h"
+#include "engraving/internal/engravingfontsprovider.h"
 #include "headerfooterlayout.h"
 #include "layoutdatastore.h"
 #include "log.h"
@@ -66,6 +69,7 @@
 #include "systemlayout.h"
 #include "tlayout.h"
 #include "tupletlayout.h"
+#include "types/symnames.h"
 #include "verticalgapdata.h"
 
 using namespace mu::engraving;
@@ -954,11 +958,8 @@ void PageLayout::layout_system_dividers(LayoutContext &ctx, Page *page) {
 void PageLayout::update_system_divider(LayoutContext &ctx, System *system, System *next_system, SystemDividerType type,
                                        bool needs_divider) {
     bool left = type == SystemDividerType::LEFT;
-    SystemDivider *divider = left ? system->system_divider_left() : system->system_divider_right();
-    if (divider) {
-        system->remove(divider);
-        delete divider;
-    }
+    auto &slot = left ? system->mut_system_divider_left() : system->mut_system_divider_right();
+    slot.reset();
 
     if (!needs_divider) {
         return;
@@ -970,20 +971,37 @@ void PageLayout::update_system_divider(LayoutContext &ctx, System *system, Syste
     size_t system_idx = muse::index_of(score->systems(), system);
     IF_ASSERT_FAILED(system_idx != muse::nidx) { return; }
 
+    System::SystemDividerLayout div;
+    div.divider_type = type;
     if (const auto *authored = score->system_divider(system_idx, type)) {
-        divider = authored->clone();
-        divider->set_ownership_parent(system);
-        divider->style_changed();
+        div.sym = authored->authored_sym() ?
+                      *authored->authored_sym() :
+                      SymNames::sym_id_by_name(ctx.conf().style_st(left ? Sid::DIVIDER_LEFT_SYM : Sid::DIVIDER_RIGHT_SYM));
+        div.symbols_size = authored->is_styled(Pid::SYMBOLS_SIZE) ?
+                               ctx.conf().style_d(left ? Sid::DIVIDER_LEFT_SIZE : Sid::DIVIDER_RIGHT_SIZE) :
+                               authored->symbols_size();
+        div.score_font = authored->is_styled(Pid::SCORE_FONT) ?
+                             score->engraving_fonts()->font_by_name(ctx.conf().style_st(Sid::MUSICAL_SYMBOL_FONT)) :
+                             authored->score_font();
+        div.sym_angle = authored->sym_angle();
+        div.offset = authored->offset();
+        div.color = authored->cur_color();
+        div.z = authored->z();
+        div.track = authored->track();
+        div.visible = authored->display_visible();
     } else {
-        divider = new SystemDivider(system);
-        divider->set_divider_type(type);
+        div.sym = SymNames::sym_id_by_name(ctx.conf().style_st(left ? Sid::DIVIDER_LEFT_SYM : Sid::DIVIDER_RIGHT_SYM));
+        div.symbols_size = ctx.conf().style_d(left ? Sid::DIVIDER_LEFT_SIZE : Sid::DIVIDER_RIGHT_SIZE);
+        div.score_font = score->engraving_fonts()->font_by_name(ctx.conf().style_st(Sid::MUSICAL_SYMBOL_FONT));
+        div.sym_angle = 0.0;
+        div.offset = PointF();
+        div.color = system->configuration()->default_color();
+        div.z = default_z(ElementType::SYSTEM_DIVIDER);
+        div.track = muse::nidx;
+        div.visible = true;
     }
-    divider->set_generated(true);
 
-    system->add(divider);
-
-    SystemDivider::LayoutData *ldata = divider->mutldata();
-    TLayout::layout_system_divider(divider, ldata, ctx);
+    div.bbox = div.score_font ? div.score_font->bbox(div.sym, system->mag_s() * div.symbols_size) : system->sym_bbox(div.sym);
 
     RectF system_b_box = system->ldata()->bbox();
     double x_default = 0.0;
@@ -1000,7 +1018,7 @@ void PageLayout::update_system_divider(LayoutContext &ctx, System *system, Syste
                     left_most_system = std::min(left_most_system, fm->x());
                 }
             }
-            x_default = left_most_system - 0.5 * ldata->bbox().width();
+            x_default = left_most_system - 0.5 * div.bbox.width();
         } else {
             x_default = 0.0;
         }
@@ -1017,16 +1035,16 @@ void PageLayout::update_system_divider(LayoutContext &ctx, System *system, Syste
                     right_most_system = std::max(right_most_system, lm->x() + lm->width());
                 }
             }
-            x_default = right_most_system - 0.5 * ldata->bbox().width();
+            x_default = right_most_system - 0.5 * div.bbox.width();
         } else {
-            x_default = system_b_box.right() - ldata->bbox().width();
+            x_default = system_b_box.right() - div.bbox.width();
         }
     }
     double x_pos = x_default +
                    system->absolute_from_spatium(left ? ctx.conf().style_s(Sid::DIVIDER_LEFT_X) : ctx.conf().style_s(Sid::DIVIDER_RIGHT_X));
 
     double y_inner_pos =
-        -ldata->bbox().top() - 0.5 * ldata->bbox().height() +
+        -div.bbox.top() - 0.5 * div.bbox.height() +
         system->absolute_from_spatium(left ? ctx.conf().style_s(Sid::DIVIDER_LEFT_Y) : ctx.conf().style_s(Sid::DIVIDER_RIGHT_Y));
 
     SysStaff *last_visible_of_this = system->staff(system->last_visible_staff());
@@ -1038,5 +1056,6 @@ void PageLayout::update_system_divider(LayoutContext &ctx, System *system, Syste
 
     double y_mid = 0.5 * (bottom_of_this_system + top_of_next_system);
 
-    ldata->set_pos(x_pos, y_inner_pos + y_mid);
+    div.pos = PointF(x_pos, y_inner_pos + y_mid);
+    slot = div;
 }

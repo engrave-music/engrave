@@ -221,7 +221,6 @@ IdClass id_class(const EngravingObject &object) {
         case ElementType::TAPPING_HALF_SLUR:
         case ElementType::SYSTEM:
         case ElementType::PAGE:
-        case ElementType::BRACKET:
         case ElementType::BRACKET_ITEM:
         case ElementType::INSTRUMENT_NAME:
         case ElementType::MMREST_RANGE:

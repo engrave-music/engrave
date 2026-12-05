@@ -1302,7 +1302,7 @@ bool TextBase::position_relative_to_notehead_rest() const {
         return !parent()->is_fret_diagram();
     }
     if (t == ElementType::TEXT) {
-        return !(parent()->is_box() || parent()->is_tuplet() || parent()->is_spanner_segment() || parent()->is_bracket());
+        return !(parent()->is_box() || parent()->is_tuplet() || parent()->is_spanner_segment() || parent()->is_system());
     }
     return element_type_traits(t).position_relative_to_notehead_rest;
 }

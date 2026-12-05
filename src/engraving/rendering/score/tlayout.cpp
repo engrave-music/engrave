@@ -40,7 +40,6 @@
 #include "dom/beam.h"
 #include "dom/bend.h"
 #include "dom/box.h"
-#include "dom/bracket.h"
 #include "dom/breath.h"
 #include "dom/capo.h"
 #include "dom/chord.h"
@@ -191,9 +190,6 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
         case ElementType::VBOX: layout_v_box(item_cast<const VBox *>(item), static_cast<VBox::LayoutData *>(ldata), ctx); break;
         case ElementType::FBOX: layout_f_box(item_cast<const FBox *>(item), static_cast<FBox::LayoutData *>(ldata), ctx); break;
         case ElementType::TBOX: layout_t_box(item_cast<const TBox *>(item), static_cast<TBox::LayoutData *>(ldata), ctx); break;
-        case ElementType::BRACKET:
-            layout_bracket(item_cast<const Bracket *>(item), static_cast<Bracket::LayoutData *>(ldata), ctx.conf());
-            break;
         case ElementType::BREATH:
             layout_breath(item_cast<const Breath *>(item), static_cast<Breath::LayoutData *>(ldata), ctx.conf());
             break;
@@ -1200,24 +1196,31 @@ void TLayout::layout_t_box(const TBox *item, TBox::LayoutData *ldata, const Layo
     BoxLayout::layout_t_box(item, ldata, ctx);
 }
 
-void TLayout::layout_bracket(const Bracket *item, Bracket::LayoutData *ldata, const LayoutConfiguration &conf) {
-    LAYOUT_CALL_ITEM(item);
-    LD_CONDITION(ldata->bracket_height.has_value());
-    if (!ldata->bracket_height.has_value()) {
+void TLayout::layout_bracket(System *system, System::BracketData &b, const LayoutConfiguration &conf) {
+    layout_bracket(system, system->score(), b, conf);
+}
+
+void TLayout::layout_bracket(System *system, const Score *score, System::BracketData &b, const LayoutConfiguration &conf) {
+    LAYOUT_CALL();
+    LD_CONDITION(b.has_bracket_height);
+    if (!b.has_bracket_height) {
         return;
     }
 
-    const_cast<Bracket *>(item)->set_visible(item->bi()->visible());
+    b.visible = b.bi->visible();
+    b.color = b.bi->color();
+    b.layout_brace_symbol = b.brace_symbol;
 
-    ldata->brace_symbol = item->brace_symbol();
+    const double mag_s = score->style().spatium() / score->style().default_spatium();
+    const double sp = b.spatium(score);
 
-    switch (item->bracket_type()) {
+    switch (b.bracket_type()) {
         case BracketType::BRACE: {
             loia::String musical_symbol_font = conf.style_st(Sid::MUSICAL_SYMBOL_FONT);
             if (musical_symbol_font == "Emmentaler" || musical_symbol_font == "Gonville") {
-                ldata->brace_symbol = SymId::NO_SYM;
+                b.layout_brace_symbol = SymId::NO_SYM;
                 double w = conf.style_absolute(Sid::AKKOLADE_WIDTH);
-                double h2 = ldata->bracket_height * 0.5;
+                double h2 = b.bracket_height * 0.5;
 
 #define XM(a) (a + 700) * w / 700
 #define YM(a) (a + 7100) * h2 / 7100
@@ -1244,82 +1247,83 @@ void TLayout::layout_bracket(const Bracket *item, Bracket::LayoutData *ldata, co
                 path.cubic_to(XM(-360), YM(4304), XM(-8), YM(3192), XM(-8), YM(2048));        // c 0
                 path.cubic_to(XM(-8), YM(1320), XM(-136), YM(624), XM(-512), YM(0));          // c 1
                 path.cubic_to(XM(-136), YM(-624), XM(-8), YM(-1320), XM(-8), YM(-2048));      // c 0*/
-                ldata->path = path;
-                ldata->set_bbox(path.bounding_rect());
-                ldata->shape.add(ldata->bbox());
-                ldata->bracket_width = w + conf.style_absolute(Sid::AKKOLADE_BAR_DISTANCE);
+                b.path = path;
+                b.bbox = path.bounding_rect();
+                b.shape.add(b.bbox);
+                b.bracket_width = w + conf.style_absolute(Sid::AKKOLADE_BAR_DISTANCE);
             } else {
-                if (item->brace_symbol() == SymId::NO_SYM) {
-                    ldata->brace_symbol = SymId::BRACE;
+                if (b.brace_symbol == SymId::NO_SYM) {
+                    b.layout_brace_symbol = SymId::BRACE;
                 }
-                double h = ldata->bracket_height;
-                double w = item->sym_width(ldata->brace_symbol) * item->magx();
-                ldata->set_bbox(RectF(0, 0, w, h));
-                ldata->shape.add(ldata->bbox());
-                ldata->bracket_width = w + conf.style_absolute(Sid::AKKOLADE_BAR_DISTANCE);
+                double h = b.bracket_height;
+                double w = score->engraving_font()->width(b.layout_brace_symbol, mag_s) * b.magx;
+                b.bbox = RectF(0, 0, w, h);
+                b.shape.add(b.bbox);
+                b.bracket_width = w + conf.style_absolute(Sid::AKKOLADE_BAR_DISTANCE);
             }
         } break;
         case BracketType::NORMAL: {
             double w = conf.style_absolute(Sid::BRACKET_WIDTH) * .5;
-            double bd = item->spatium() * (conf.style_st(Sid::MUSICAL_SYMBOL_FONT) == "Leland" ? .5 : .25);
+            double bd = sp * (conf.style_st(Sid::MUSICAL_SYMBOL_FONT) == "Leland" ? .5 : .25);
 
-            Shape shape = RectF(-w, -bd, w * 2, 2 * (ldata->bracket_height * 0.5 + bd));
-            shape.add(item->sym_bbox(SymId::BRACKET_TOP).translated(PointF(-w, -bd)));
-            shape.add(item->sym_bbox(SymId::BRACKET_BOTTOM).translated(PointF(-w, bd + ldata->bracket_height)));
-            ldata->set_shape(shape);
+            Shape shape = RectF(-w, -bd, w * 2, 2 * (b.bracket_height * 0.5 + bd));
+            shape.add(score->engraving_font()->bbox(SymId::BRACKET_TOP, mag_s).translated(PointF(-w, -bd)));
+            shape.add(score->engraving_font()->bbox(SymId::BRACKET_BOTTOM, mag_s).translated(PointF(-w, bd + b.bracket_height)));
+            b.shape = shape;
+            b.bbox = shape.bbox();
 
-            ldata->bracket_width = conf.style_absolute(Sid::BRACKET_WIDTH) + conf.style_absolute(Sid::BRACKET_DISTANCE);
+            b.bracket_width = conf.style_absolute(Sid::BRACKET_WIDTH) + conf.style_absolute(Sid::BRACKET_DISTANCE);
         } break;
         case BracketType::SQUARE: {
             double w = conf.style_absolute(Sid::STAFF_LINE_WIDTH) * .5;
             double x = -w;
             double y = -w;
-            double h = (ldata->bracket_height * 0.5 + w) * 2;
-            w += (.5 * item->spatium() + 2 * w);
-            ldata->set_bbox(RectF(x, y, w, h));
-            ldata->shape.add(ldata->bbox());
+            double h = (b.bracket_height * 0.5 + w) * 2;
+            w += (.5 * sp + 2 * w);
+            b.bbox = RectF(x, y, w, h);
+            b.shape.add(b.bbox);
 
-            ldata->bracket_width = conf.style_absolute(Sid::STAFF_LINE_WIDTH) / 2 + 0.5 * item->spatium();
+            b.bracket_width = conf.style_absolute(Sid::STAFF_LINE_WIDTH) / 2 + 0.5 * sp;
         } break;
         case BracketType::LINE: {
-            double spatium_value = item->spatium();
             double w = 0.67 * conf.style_absolute(Sid::BRACKET_WIDTH) * .5;
             double x = -w;
-            double bd = spatium_value * .25;
+            double bd = sp * .25;
             double y = -bd;
-            double h = (-y + ldata->bracket_height * 0.5) * 2;
-            ldata->set_bbox(RectF(x, y, w, h));
-            ldata->shape.add(ldata->bbox());
+            double h = (-y + b.bracket_height * 0.5) * 2;
+            b.bbox = RectF(x, y, w, h);
+            b.shape.add(b.bbox);
 
-            ldata->bracket_width = 0.67 * conf.style_absolute(Sid::BRACKET_WIDTH) + conf.style_absolute(Sid::BRACKET_DISTANCE);
+            b.bracket_width = 0.67 * conf.style_absolute(Sid::BRACKET_WIDTH) + conf.style_absolute(Sid::BRACKET_DISTANCE);
         } break;
-        case BracketType::GROUP: layout_group_bracket(item, ldata, conf); break;
+        case BracketType::GROUP: layout_group_bracket(system, b, conf); break;
         case BracketType::NO_BRACKET: break;
     }
 }
 
-void TLayout::layout_group_bracket(const Bracket *item, Bracket::LayoutData *ldata, const LayoutConfiguration &conf) {
-    BracketItem *bracket_item = item->bracket_item();
+void TLayout::layout_group_bracket(System *system, System::BracketData &b, const LayoutConfiguration &conf) {
+    IF_ASSERT_FAILED(system) { return; }
+    BracketItem *bracket_item = b.bi;
 
     double w = conf.style_absolute(Sid::GROUP_BRACKET_LINE_WIDTH) * 0.5;
     double x = 0.0;
     double y = -w;
-    double h = (ldata->bracket_height * 0.5 + w) * 2;
+    double h = (b.bracket_height * 0.5 + w) * 2;
     double width = conf.style_absolute(Sid::GROUP_BRACKET_HOOK_LEN);
 
-    ldata->bracket_width = std::max(width, 2 * w);
+    b.bracket_width = std::max(width, 2 * w);
 
     Shape shape;
-    shape.add(RectF(x, y, width, h), item);
-    ldata->set_shape(shape);
+    shape.add(RectF(x, y, width, h), system, ElementType::BRACKET, false, b.visible);
+    b.bbox = shape.bbox();
 
-    if (!item->text()) {
-        Text *bracket_text = new Text(const_cast<Bracket *>(item), TextStyleType::GROUP_BRACKET);
+    if (!b.text) {
+        Text *bracket_text = new Text(system, TextStyleType::GROUP_BRACKET);
         bracket_text->set_generated(true);
-        const_cast<Bracket *>(item)->set_text(bracket_text);
+        b.text.reset(bracket_text);
     }
 
-    Text *text = item->text();
+    Text *text = b.text.get();
     text->set_visible(bracket_item->visible() && bracket_item->show_text());
     text->set_align(Align(text->align().horizontal, AlignV::VCENTER));
     text->set_position(AlignH::HCENTER);
@@ -1327,12 +1331,12 @@ void TLayout::layout_group_bracket(const Bracket *item, Bracket::LayoutData *lda
     Orientation text_orientation = conf.style_v(Sid::GROUP_BRACKET_TEXT_ORIENTATION).value<Orientation>();
     text->set_text_angle(text_orientation == Orientation::VERTICAL ? -90.0 : 0.0);
 
-    double text_padding = 0.5 * item->spatium();
-    double bracket_height = item->ldata()->bbox().height();
+    double text_padding = 0.5 * b.spatium(system->score());
+    double bracket_height = b.bbox.height();
     double min_height = bracket_height - 6 * text_padding;
 
     if (text_orientation == Orientation::HORIZONTAL) {
-        text->set_xml_text(item->label_type() == InstrumentNameType::LONG ? bracket_item->long_name() : bracket_item->short_name());
+        text->set_xml_text(b.label_type == InstrumentNameType::LONG ? bracket_item->long_name() : bracket_item->short_name());
         layout_text(text, text->mutldata());
     } else {
         // Vertical labels ignore labelType(): use the long name if it fits, otherwise the short name
@@ -1344,23 +1348,26 @@ void TLayout::layout_group_bracket(const Bracket *item, Bracket::LayoutData *lda
         }
     }
 
-    text->mutldata()->set_pos_y(bracket_height / 2);
+    b.text_rel_pos.ry() = bracket_height / 2;
+    b.mask.clear();
 
     switch (conf.style_v(Sid::GROUP_BRACKET_TEXT_ALIGN).value<DirectionH>()) {
         case DirectionH::AUTO: {
-            text->mutldata()->set_pos_x(0.0);
+            b.text_rel_pos.rx() = 0.0;
             if (text->visible()) {
-                RectF mask = text->ldata()->bbox().translated(text->pos()).padded(text_padding);
-                ldata->set_mask(mask);
+                RectF mask = text->ldata()->bbox().translated(b.text_rel_pos).padded(text_padding);
+                b.mask = Shape(mask);
             }
             break;
         }
-        case DirectionH::LEFT: text->mutldata()->set_pos_x(-text->mutldata()->bbox().right() - text_padding); break;
-        case DirectionH::RIGHT: text->mutldata()->set_pos_x(-text->mutldata()->bbox().left() + text_padding);
+        case DirectionH::LEFT: b.text_rel_pos.rx() = -text->mutldata()->bbox().right() - text_padding; break;
+        case DirectionH::RIGHT: b.text_rel_pos.rx() = -text->mutldata()->bbox().left() + text_padding;
     }
 
-    shape.add(text->ldata()->shape().translated(text->pos()));
-    ldata->set_shape(shape);
+    b.sync_text_pos();
+    shape.add(text->ldata()->shape().translated(b.text_rel_pos));
+    b.shape = shape;
+    b.bbox = shape.bbox();
 }
 
 void TLayout::layout_breath(const Breath *item, Breath::LayoutData *ldata, const LayoutConfiguration &conf) {

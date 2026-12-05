@@ -32,7 +32,6 @@
 #include "../../dom/barline.h"
 #include "../../dom/bend.h"
 #include "../../dom/box.h"
-#include "../../dom/bracket.h"
 #include "../../dom/breath.h"
 #include "../../dom/capo.h"
 #include "../../dom/chord.h"
@@ -75,6 +74,7 @@
 #include "../../dom/stafftypechange.h"
 #include "../../dom/stavesharinglabel.h"
 #include "../../dom/sticking.h"
+#include "../../dom/system.h"
 #include "../../dom/systemdivider.h"
 #include "../../dom/systemtext.h"
 #include "../../dom/tapping.h"
@@ -193,7 +193,8 @@ struct TLayout {
     static void layout_f_box(const FBox *item, FBox::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_t_box(const TBox *item, TBox::LayoutData *ldata, const LayoutContext &ctx);
 
-    static void layout_bracket(const Bracket *item, Bracket::LayoutData *ldata, const LayoutConfiguration &conf);
+    static void layout_bracket(System *system, System::BracketData &b, const LayoutConfiguration &conf);
+    static void layout_bracket(System *system, const Score *score, System::BracketData &b, const LayoutConfiguration &conf);
     static void layout_breath(const Breath *item, Breath::LayoutData *ldata, const LayoutConfiguration &conf);
 
     static void layout_chord(Chord *item, LayoutContext &ctx);
@@ -368,6 +369,6 @@ private:
 
     static void align_tab_grace_notes_to_main_stave(GraceNotesGroup *grace_notes, const Staff *notation_staff);
 
-    static void layout_group_bracket(const Bracket *item, Bracket::LayoutData *ldata, const LayoutConfiguration &conf);
+    static void layout_group_bracket(System *system, System::BracketData &b, const LayoutConfiguration &conf);
 };
 } // namespace mu::engraving::rendering::score
