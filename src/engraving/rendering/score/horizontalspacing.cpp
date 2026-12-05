@@ -1191,15 +1191,15 @@ double HorizontalSpacing::min_horizontal_distance(const Shape &f, const Shape &s
 
             double ay1 = r1.top();
             double ay2 = r1.bottom();
-            double vertical_clearance = compute_vertical_clearance(item1, item2, spatium) * squeeze_factor;
+            double vertical_clearance = compute_vertical_clearance(r1, r2, spatium) * squeeze_factor;
             bool intersection = mu::engraving::intersects(ay1, ay2, by1, by2, vertical_clearance);
             double padding = 0;
             KerningType kerning_type = KerningType::NON_KERNING;
             if (item1 && item2) {
-                padding = compute_padding(item1, item2);
+                padding = compute_padding(r1, r2);
                 padding *= squeeze_factor;
                 padding = std::max(padding, absolute_min_padding);
-                kerning_type = compute_kerning(item1, item2);
+                kerning_type = compute_kerning(r1, r2);
             }
 
             if (kerning_type == KerningType::ALLOW_COLLISION) {
@@ -1386,28 +1386,30 @@ double HorizontalSpacing::min_left(const Segment *seg, const Shape &ls) {
     return distance;
 }
 
-double HorizontalSpacing::compute_padding(const EngravingItem *item1, const EngravingItem *item2) {
-    if (item1->is_parenthesis() || item2->is_parenthesis()) {
+double HorizontalSpacing::compute_padding(const ShapeElement &r1, const ShapeElement &r2) {
+    const EngravingItem *item1 = r1.item();
+    const EngravingItem *item2 = r2.item();
+    ElementType type1 = r1.type();
+    ElementType type2 = r2.type();
+    if (type1 == ElementType::PARENTHESIS || type2 == ElementType::PARENTHESIS) {
         return ParenthesisLayout::compute_parenthesis_padding(item1, item2);
     }
     const PaddingTable &padding_table = item1->score()->padding_tables().horizontal_padding_table();
-    ElementType type1 = item1->type();
-    ElementType type2 = item2->type();
 
     double padding = padding_table.at(type1).at(type2);
     double scaling = (item1->mag() + item2->mag()) / 2;
 
     if (type1 == ElementType::NOTE && is_special_note_padding_type(type2)) {
-        compute_note_padding(to_note(item1), item2, padding, scaling);
+        compute_note_padding(to_note(item1), item2, type2, padding, scaling);
     } else if (type1 == ElementType::LYRICS && is_special_lyrics_padding_type(type2)) {
-        compute_lyrics_padding(to_lyrics(item1), item2, padding);
+        compute_lyrics_padding(to_lyrics(item1), item2, type2, padding);
     } else if (type2 == ElementType::CHORD_BRACKET) {
-        compute_chord_bracket_padding(item1, to_chord_bracket(item2), padding);
+        compute_chord_bracket_padding(item1, type1, to_chord_bracket(item2), padding);
     } else {
         padding *= scaling;
     }
 
-    if (!item1->is_ledger_line() && item2->is_rest()) {
+    if (type1 != ElementType::LEDGER_LINE && type2 == ElementType::REST) {
         compute_ledger_rest_padding(to_rest(item2), padding);
     }
 
@@ -1423,10 +1425,11 @@ bool HorizontalSpacing::is_special_note_padding_type(ElementType type) {
     }
 }
 
-void HorizontalSpacing::compute_note_padding(const Note *note, const EngravingItem *item2, double &padding, double scaling) {
+void HorizontalSpacing::compute_note_padding(const Note *note, const EngravingItem *item2, ElementType type2, double &padding,
+                                             double scaling) {
     const MStyle &style = note->style();
 
-    bool same_voice_note_or_stem = (item2->is_note() || item2->is_stem()) && note->track() == item2->track();
+    bool same_voice_note_or_stem = (type2 == ElementType::NOTE || type2 == ElementType::STEM) && note->track() == item2->track();
     bool are_adjacent_by_duration = (note->rtick() + note->chord()->actual_ticks()) == item2->rtick();
     if (same_voice_note_or_stem || are_adjacent_by_duration) {
         bool intersection = note->ldata()->intersects_shape_translated(note->pos(), *item2->ldata(), item2->pos());
@@ -1437,27 +1440,27 @@ void HorizontalSpacing::compute_note_padding(const Note *note, const EngravingIt
 
     padding *= scaling;
 
-    if (!(item2->is_note() || item2->is_rest())) {
+    if (!(type2 == ElementType::NOTE || type2 == ElementType::REST)) {
         return;
     }
 
-    if (note->is_grace() && item2->is_note() && to_note(item2)->is_grace()) {
+    if (note->is_grace() && type2 == ElementType::NOTE && to_note(item2)->is_grace()) {
         // Grace-to-grace
         padding = std::max(padding, static_cast<double>(style.style_absolute(Sid::GRACE_TO_GRACE_NOTE_DIST)));
-    } else if (note->is_grace() && (item2->is_rest() || (item2->is_note() && !to_note(item2)->is_grace()))) {
+    } else if (note->is_grace() && (type2 == ElementType::REST || (type2 == ElementType::NOTE && !to_note(item2)->is_grace()))) {
         // Grace-to-main
         padding = std::max(padding, static_cast<double>(style.style_absolute(Sid::GRACE_TO_MAIN_NOTE_DIST)));
-    } else if (!note->is_grace() && item2->is_note() && to_note(item2)->is_grace()) {
+    } else if (!note->is_grace() && type2 == ElementType::NOTE && to_note(item2)->is_grace()) {
         // Main-to-grace
         padding = std::max(padding, static_cast<double>(style.style_absolute(Sid::GRACE_TO_MAIN_NOTE_DIST)));
     }
 
-    if (!note->fret_string().empty() && item2->is_note()) {      // This is a TAB fret mark
-        static constexpr double tab_fret_padding_increase = 1.5; // TODO: style?
+    if (!note->fret_string().empty() && type2 == ElementType::NOTE) { // This is a TAB fret mark
+        static constexpr double tab_fret_padding_increase = 1.5;      // TODO: style?
         padding *= tab_fret_padding_increase;
     }
 
-    if (!item2->is_note()) {
+    if (type2 != ElementType::NOTE) {
         return;
     }
 
@@ -1518,7 +1521,7 @@ bool HorizontalSpacing::is_special_lyrics_padding_type(ElementType type) {
     }
 }
 
-void HorizontalSpacing::compute_lyrics_padding(const Lyrics *lyrics1, const EngravingItem *item2, double &padding) {
+void HorizontalSpacing::compute_lyrics_padding(const Lyrics *lyrics1, const EngravingItem *item2, ElementType type2, double &padding) {
     const MStyle &style = lyrics1->style();
 
     bool leave_space_for_melisma =
@@ -1529,7 +1532,7 @@ void HorizontalSpacing::compute_lyrics_padding(const Lyrics *lyrics1, const Engr
         return;
     }
 
-    if (item2->is_lyrics()) {
+    if (type2 == ElementType::LYRICS) {
         LyricsSyllabic syllabic_type = lyrics1->syllabic();
         bool leave_space_for_dash =
             (syllabic_type == LyricsSyllabic::BEGIN || syllabic_type == LyricsSyllabic::MIDDLE) && style.style_b(Sid::LYRICS_DASH_FORCE);
@@ -1540,49 +1543,55 @@ void HorizontalSpacing::compute_lyrics_padding(const Lyrics *lyrics1, const Engr
     }
 }
 
-void HorizontalSpacing::compute_chord_bracket_padding(const EngravingItem *item1, const ChordBracket *chord_bracket, double &padding) {
+void HorizontalSpacing::compute_chord_bracket_padding(const EngravingItem *item1, ElementType type1, const ChordBracket *chord_bracket,
+                                                      double &padding) {
     const Chord *chord = chord_bracket->chord();
     const Chord *item_chord = to_chord(item1->find_ancestor(ElementType::CHORD));
     if (chord && item_chord && chord->segment() == item_chord->segment() && chord->part() == item_chord->part()) {
         // Padding a right-handed chord bracket to chords in the same Segment and part: use the same padding values as the left-handed case
-        padding = item1->score()->padding_tables().horizontal_padding_table().at(ElementType::CHORD_BRACKET).at(item1->type());
+        padding = item1->score()->padding_tables().horizontal_padding_table().at(ElementType::CHORD_BRACKET).at(type1);
     }
 }
 
-KerningType HorizontalSpacing::compute_kerning(const EngravingItem *item1, const EngravingItem *item2) {
-    if (item1->is_articulation_or_fermata() || item2->is_articulation_or_fermata()) {
-        return compute_articulation_and_fermata_kerning(item1, item2);
+KerningType HorizontalSpacing::compute_kerning(const ShapeElement &r1, const ShapeElement &r2) {
+    const EngravingItem *item1 = r1.item();
+    const EngravingItem *item2 = r2.item();
+    ElementType type1 = r1.type();
+    ElementType type2 = r2.type();
+
+    if ((type1 == item1->type() && item1->is_articulation_or_fermata()) ||
+        (type2 == item2->type() && item2->is_articulation_or_fermata())) {
+        return compute_articulation_and_fermata_kerning(item1, type1, item2, type2);
     }
 
-    if (ignore_items(item1, item2)) {
+    if (ignore_items(item1, type1, item2)) {
         return KerningType::ALLOW_COLLISION;
     }
 
-    if (is_same_voice_kerning_limited(item1) && is_same_voice_kerning_limited(item2) && item1->track() == item2->track()) {
+    if (is_same_voice_kerning_limited(type1) && is_same_voice_kerning_limited(type2) && item1->track() == item2->track()) {
         return KerningType::NON_KERNING;
     }
 
-    if ((is_never_kernable(item1) || is_never_kernable(item2)) && !(is_always_kernable(item1) || is_always_kernable(item2))) {
+    if ((is_never_kernable(item1, type1) || is_never_kernable(item2, type2)) &&
+        !(is_always_kernable(item1, type1) || is_always_kernable(item2, type2))) {
         return KerningType::NON_KERNING;
     }
 
-    return do_compute_kerning_type(item1, item2);
+    return do_compute_kerning_type(item1, type1, item2, type2);
 }
 
-double HorizontalSpacing::compute_vertical_clearance(const EngravingItem *item1, const EngravingItem *item2, double spatium) {
+double HorizontalSpacing::compute_vertical_clearance(const ShapeElement &r1, const ShapeElement &r2, double spatium) {
     // To be possibly expanded to more cases
-    if (item2 && item2->is_accidental()) {
+    if (r2.is_type(ElementType::ACCIDENTAL)) {
         return 0.1 * spatium;
-    } else if ((item1 && item1->is_parenthesis()) || (item2 && item2->is_parenthesis())) {
+    } else if (r1.is_type(ElementType::PARENTHESIS) || r2.is_type(ElementType::PARENTHESIS)) {
         return 0.1 * spatium;
     }
 
     return 0.2 * spatium;
 }
 
-bool HorizontalSpacing::is_same_voice_kerning_limited(const EngravingItem *item) {
-    ElementType type = item->type();
-
+bool HorizontalSpacing::is_same_voice_kerning_limited(ElementType type) {
     switch (type) {
         case ElementType::NOTE:
         case ElementType::NOTEDOT:
@@ -1594,9 +1603,7 @@ bool HorizontalSpacing::is_same_voice_kerning_limited(const EngravingItem *item)
     }
 }
 
-bool HorizontalSpacing::is_never_kernable(const EngravingItem *item) {
-    ElementType type = item->type();
-
+bool HorizontalSpacing::is_never_kernable(const EngravingItem *item, ElementType type) {
     switch (type) {
         case ElementType::CLEF:
             if (to_clef(item)->is_mid_measure_clef()) {
@@ -1610,12 +1617,12 @@ bool HorizontalSpacing::is_never_kernable(const EngravingItem *item) {
     }
 }
 
-bool HorizontalSpacing::is_always_kernable(const EngravingItem *item) {
-    return item->is_text_base() || item->is_chord_line() || item->is_parenthesis() || item->is_fret_diagram();
+bool HorizontalSpacing::is_always_kernable(const EngravingItem *item, ElementType type) {
+    return type == item->type() && (item->is_text_base() || item->is_chord_line() || item->is_parenthesis() || item->is_fret_diagram());
 }
 
-bool HorizontalSpacing::ignore_items(const EngravingItem *item1, const EngravingItem *item2) {
-    if (item1->is_rest() && to_rest(item1)->is_full_measure_rest()) {
+bool HorizontalSpacing::ignore_items(const EngravingItem *item1, ElementType type1, const EngravingItem *item2) {
+    if (type1 == ElementType::REST && to_rest(item1)->is_full_measure_rest()) {
         // Full-measure rest must ignore cross-stave notes
         return item1->staff_idx() != item2->staff_idx();
     }
@@ -1623,29 +1630,30 @@ bool HorizontalSpacing::ignore_items(const EngravingItem *item1, const Engraving
     return false;
 }
 
-KerningType HorizontalSpacing::do_compute_kerning_type(const EngravingItem *item1, const EngravingItem *item2) {
-    ElementType type1 = item1->type();
+KerningType HorizontalSpacing::do_compute_kerning_type(const EngravingItem *item1, ElementType type1, const EngravingItem *item2,
+                                                       ElementType type2) {
     switch (type1) {
         case ElementType::BAR_LINE:
-            return item2->is_lyrics() || item2->is_harmony() || item2->is_fret_diagram() ? KerningType::ALLOW_COLLISION :
-                                                                                           KerningType::NON_KERNING;
-        case ElementType::CHORDLINE: return item2->is_bar_line() ? KerningType::ALLOW_COLLISION : KerningType::KERNING;
+            return type2 == ElementType::LYRICS || type2 == ElementType::HARMONY || type2 == ElementType::FRET_DIAGRAM ?
+                       KerningType::ALLOW_COLLISION :
+                       KerningType::NON_KERNING;
+        case ElementType::CHORDLINE: return type2 == ElementType::BAR_LINE ? KerningType::ALLOW_COLLISION : KerningType::KERNING;
         case ElementType::HARMONY:
         case ElementType::FRET_DIAGRAM:
-            return item2->is_harmony() || item2->is_fret_diagram() ? KerningType::NON_KERNING : KerningType::KERNING;
-        case ElementType::LYRICS: return compute_lyrics_kerning_type(to_lyrics(item1), item2);
-        case ElementType::NOTE: return compute_note_kerning_type(to_note(item1), item2);
-        case ElementType::CLEF: return item2->is_note() ? KerningType::KERN_UNTIL_RIGHT_EDGE : KerningType::KERNING;
+            return type2 == ElementType::HARMONY || type2 == ElementType::FRET_DIAGRAM ? KerningType::NON_KERNING : KerningType::KERNING;
+        case ElementType::LYRICS: return compute_lyrics_kerning_type(to_lyrics(item1), item2, type2);
+        case ElementType::NOTE: return compute_note_kerning_type(to_note(item1), item2, type2);
+        case ElementType::CLEF: return type2 == ElementType::NOTE ? KerningType::KERN_UNTIL_RIGHT_EDGE : KerningType::KERNING;
         case ElementType::STEM_SLASH: return compute_stem_slash_kerning_type(to_stem_slash(item1), item2);
-        case ElementType::PARENTHESIS: return item2->is_bar_line() ? KerningType::NON_KERNING : KerningType::KERNING;
+        case ElementType::PARENTHESIS: return type2 == ElementType::BAR_LINE ? KerningType::NON_KERNING : KerningType::KERNING;
         case ElementType::GUITAR_BEND_SEGMENT:
-            return item2->is_note() || item2->is_rest() ? KerningType::NON_KERNING : KerningType::KERNING;
+            return type2 == ElementType::NOTE || type2 == ElementType::REST ? KerningType::NON_KERNING : KerningType::KERNING;
         default: return KerningType::KERNING;
     }
 }
 
-KerningType HorizontalSpacing::compute_note_kerning_type(const Note *note, const EngravingItem *item2) {
-    if (item2->is_clef()) {
+KerningType HorizontalSpacing::compute_note_kerning_type(const Note *note, const EngravingItem *item2, ElementType type2) {
+    if (type2 == ElementType::CLEF) {
         return KerningType::KERN_UNTIL_RIGHT_EDGE;
     }
 
@@ -1658,7 +1666,7 @@ KerningType HorizontalSpacing::compute_note_kerning_type(const Note *note, const
     if (!c) {
         return KerningType::KERNING;
     }
-    if (item2->is_lyrics() && c->is_melisma_end()) {
+    if (type2 == ElementType::LYRICS && c->is_melisma_end()) {
         Note *melisma_end_note = c->up() ? c->down_note() : c->up_note();
         return note == melisma_end_note ? KerningType::NON_KERNING : KerningType::KERNING;
     }
@@ -1706,15 +1714,15 @@ KerningType HorizontalSpacing::compute_stem_slash_kerning_type(const StemSlash *
     return KerningType::KERNING;
 }
 
-KerningType HorizontalSpacing::compute_lyrics_kerning_type(const Lyrics *lyrics1, const EngravingItem *item2) {
-    if (item2->is_lyrics()) {
+KerningType HorizontalSpacing::compute_lyrics_kerning_type(const Lyrics *lyrics1, const EngravingItem *item2, ElementType type2) {
+    if (type2 == ElementType::LYRICS) {
         const Lyrics *lyrics2 = to_lyrics(item2);
         if (lyrics1->verse() == lyrics2->verse()) {
             return KerningType::NON_KERNING;
         }
     }
 
-    if ((item2->is_note() || item2->is_rest()) && lyrics1->style().style_b(Sid::LYRICS_MELISMA_FORCE)) {
+    if ((type2 == ElementType::NOTE || type2 == ElementType::REST) && lyrics1->style().style_b(Sid::LYRICS_MELISMA_FORCE)) {
         LyricsLine *melisma_line = lyrics1->separator();
         if (melisma_line && melisma_line->is_end_melisma() && item2->tick() >= melisma_line->tick2()) {
             return KerningType::NON_KERNING;
@@ -1724,9 +1732,10 @@ KerningType HorizontalSpacing::compute_lyrics_kerning_type(const Lyrics *lyrics1
     return KerningType::ALLOW_COLLISION;
 }
 
-KerningType HorizontalSpacing::compute_articulation_and_fermata_kerning(const EngravingItem *item1, const EngravingItem *item2) {
-    if (item1->is_articulation_or_fermata()) {
-        if (item2->is_articulation_or_fermata()) {
+KerningType HorizontalSpacing::compute_articulation_and_fermata_kerning(const EngravingItem *item1, ElementType type1,
+                                                                        const EngravingItem *item2, ElementType type2) {
+    if (type1 == item1->type() && item1->is_articulation_or_fermata()) {
+        if (type2 == item2->type() && item2->is_articulation_or_fermata()) {
             bool first_above = item1->is_articulation_family() ? to_articulation(item1)->up() : item1->place_above();
             bool second_above = item2->is_articulation_family() ? to_articulation(item2)->up() : item2->place_above();
             if (first_above == second_above) {

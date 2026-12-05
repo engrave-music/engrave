@@ -45,8 +45,6 @@
 #include "image.h"
 #include "instrchange.h"
 #include "instrumentname.h"
-#include "jianpudurationline.h"
-#include "jianpuoctavedot.h"
 #include "jump.h"
 #include "keysig.h"
 #include "laissezvib.h"
@@ -306,8 +304,8 @@ struct PropertyDispatch::Impl {
         bind<TappingHalfSlur>(result, seen, ElementType::TAPPING_HALF_SLUR);
         bind<TappingHalfSlurSegment>(result, seen, ElementType::TAPPING_HALF_SLUR_SEGMENT);
         bind<TappingText>(result, seen, ElementType::TAPPING_TEXT);
-        bind<JianpuOctaveDot>(result, seen, ElementType::JIANPU_OCTAVE_DOT);
-        bind<JianpuDurationLine>(result, seen, ElementType::JIANPU_DURATION_LINE);
+        bind_sentinel(seen, ElementType::JIANPU_OCTAVE_DOT);
+        bind_sentinel(seen, ElementType::JIANPU_DURATION_LINE);
         bind<RootItem>(result, seen, ElementType::ROOT_ITEM);
         bind<DummyParent>(result, seen, ElementType::DUMMY);
 

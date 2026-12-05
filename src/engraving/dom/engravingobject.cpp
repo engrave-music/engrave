@@ -69,8 +69,6 @@ namespace {
 bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept {
     switch (type) {
         case ElementType::NOTEDOT:
-        case ElementType::JIANPU_OCTAVE_DOT:
-        case ElementType::JIANPU_DURATION_LINE:
         case ElementType::STEM:
         case ElementType::HOOK:
         case ElementType::STEM_SLASH:

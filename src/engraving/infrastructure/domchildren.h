@@ -21,8 +21,6 @@
 #include "dom/harmony.h"
 #include "dom/hook.h"
 #include "dom/instrumentname.h"
-#include "dom/jianpudurationline.h"
-#include "dom/jianpuoctavedot.h"
 #include "dom/ledgerline.h"
 #include "dom/lyrics.h"
 #include "dom/measure.h"
@@ -68,13 +66,11 @@ void for_each_layout_payload_child(const EngravingItem &owner, const EngravingIt
     if (owner.is_chord_rest()) {
         const auto *cr_data = static_cast<const ChordRest::LayoutData *>(&data);
         visit(cr_data->tab_dur);
-        for (auto *line : cr_data->jianpu_duration_lines) visit(line);
     }
     switch (owner.type()) {
         case ElementType::NOTE: {
             const auto *note_data = static_cast<const Note::LayoutData *>(&data);
             for (auto *dot : note_data->dots) visit(dot);
-            for (auto *dot : note_data->jianpu_octave_dots) visit(dot);
             break;
         }
         case ElementType::REST:

@@ -66,8 +66,6 @@
 #include "dom/image.h"
 #include "dom/instrchange.h"
 #include "dom/instrumentname.h"
-#include "dom/jianpudurationline.h"
-#include "dom/jianpuoctavedot.h"
 #include "dom/jump.h"
 #include "dom/keysig.h"
 #include "dom/ledgerline.h"
@@ -257,8 +255,6 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
         case ElementType::INSTRUMENT_NAME:
             layout_instrument_name(item_cast<const InstrumentName *>(item), static_cast<InstrumentName::LayoutData *>(ldata));
             break;
-        case ElementType::JIANPU_DURATION_LINE: layout_jianpu_duration_line(item_cast<JianpuDurationLine *>(item), ctx); break;
-        case ElementType::JIANPU_OCTAVE_DOT: layout_jianpu_octave_dot(item_cast<JianpuOctaveDot *>(item), ctx); break;
         case ElementType::JUMP: layout_jump(item_cast<const Jump *>(item), static_cast<Jump::LayoutData *>(ldata)); break;
         case ElementType::KEYSIG:
             layout_key_sig(item_cast<const KeySig *>(item), static_cast<KeySig::LayoutData *>(ldata), ctx.conf());
@@ -3868,35 +3864,27 @@ void TLayout::fill_note_shape(const Note *item, Note::LayoutData *ldata) {
         }
     }
 
-    for (const JianpuOctaveDot *dot : item->jianpu_octave_dots()) {
-        shape.add(dot->ldata()->bbox().translated(dot->pos()), dot);
+    for (const Note::JianpuOctaveDotData &dot : item->jianpu_octave_dots()) {
+        shape.add(dot.bbox.translated(dot.pos), item, ElementType::JIANPU_OCTAVE_DOT, false, dot.visible);
     }
 
     ldata->set_shape(shape);
 }
 
-void TLayout::layout_jianpu_octave_dot(JianpuOctaveDot *item, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    JianpuOctaveDot::LayoutData *ldata = item->mutldata();
-
-    const double mag = item->note()->mag();
-    ldata->set_mag(mag);
-    ldata->radius = ctx.conf().style_absolute(Sid::JIANPU_OCTAVE_DOT_RADIUS) * mag;
-    ldata->set_bbox(0, -ldata->radius, ldata->len, ldata->radius * 2);
+void TLayout::layout_jianpu_octave_dot(const Note *note, Note::JianpuOctaveDotData &dot, const LayoutContext &ctx) {
+    const double mag = note->mag();
+    dot.radius = ctx.conf().style_absolute(Sid::JIANPU_OCTAVE_DOT_RADIUS) * mag;
+    dot.bbox = RectF(0.0, -dot.radius, dot.len, dot.radius * 2.0);
 }
 
-void TLayout::layout_jianpu_duration_line(JianpuDurationLine *item, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    JianpuDurationLine::LayoutData *ldata = item->mutldata();
-
-    const double mag = item->mag();
-    ldata->set_mag(mag);
-    ldata->line_width = ctx.conf().style_absolute(Sid::JIANPU_DURATION_LINE_THICKNESS) * mag;
-    if (item->staff()) {
-        item->set_color(item->staff()->staff_type(item->tick())->color());
-    }
-    const double half_width = ldata->line_width * .5;
-    ldata->set_bbox(0, -half_width, ldata->len, 2 * half_width);
+void TLayout::layout_jianpu_duration_line(const ChordRest *cr, ChordRest::JianpuDurationLineData &line, const LayoutContext &ctx) {
+    const double mag = cr->mag();
+    line.line_width = ctx.conf().style_absolute(Sid::JIANPU_DURATION_LINE_THICKNESS) * mag;
+    const staff_idx_t line_staff_idx = track2staff(line.track);
+    const Staff *line_staff = line_staff_idx != muse::nidx ? ctx.dom().staff(line_staff_idx) : nullptr;
+    line.color = line_staff ? line_staff->staff_type(cr->tick())->color() : cr->configuration()->default_color();
+    const double half_width = line.line_width * .5;
+    line.bbox = RectF(0.0, -half_width, line.len, 2.0 * half_width);
 }
 
 void TLayout::layout_note_dot(const NoteDot *item, NoteDot::LayoutData *ldata) {

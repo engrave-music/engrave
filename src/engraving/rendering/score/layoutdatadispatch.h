@@ -30,8 +30,6 @@
 #include "dom/hairpin.h"
 #include "dom/harmony.h"
 #include "dom/instrumentname.h"
-#include "dom/jianpudurationline.h"
-#include "dom/jianpuoctavedot.h"
 #include "dom/keysig.h"
 #include "dom/laissezvib.h"
 #include "dom/ledgerline.h"
@@ -139,9 +137,8 @@ using LayoutDataTypes = LayoutDataDispatch<
     LayoutDataBinding<SlurTieSegment, 16, ElementType::HAMMER_ON_PULL_OFF_SEGMENT, ElementType::SLUR_SEGMENT,
                       ElementType::TAPPING_HALF_SLUR_SEGMENT>,
     LayoutDataBinding<Harmony, 16, ElementType::HARMONY>, LayoutDataBinding<InstrumentName, 16, ElementType::INSTRUMENT_NAME>,
-    LayoutDataBinding<JianpuDurationLine, 16, ElementType::JIANPU_DURATION_LINE>,
-    LayoutDataBinding<JianpuOctaveDot, 16, ElementType::JIANPU_OCTAVE_DOT>, LayoutDataBinding<KeySig, 16, ElementType::KEYSIG>,
-    LayoutDataBinding<LaissezVibSegment, 16, ElementType::LAISSEZ_VIB_SEGMENT>, LayoutDataBinding<LedgerLine, 64, ElementType::LEDGER_LINE>,
+    LayoutDataBinding<KeySig, 16, ElementType::KEYSIG>, LayoutDataBinding<LaissezVibSegment, 16, ElementType::LAISSEZ_VIB_SEGMENT>,
+    LayoutDataBinding<LedgerLine, 64, ElementType::LEDGER_LINE>,
     LayoutDataBinding<LyricsLineSegment, 16, ElementType::LYRICSLINE_SEGMENT, ElementType::PARTIAL_LYRICSLINE_SEGMENT>,
     LayoutDataBinding<MeasureBase, 16, ElementType::HBOX, ElementType::VBOX, ElementType::TBOX, ElementType::FBOX>,
     LayoutDataBinding<Segment, 64, ElementType::SEGMENT>, LayoutDataBinding<Measure, 64, ElementType::MEASURE>,

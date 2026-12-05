@@ -32,7 +32,6 @@
 #include "chordlayout.h"
 #include "dom/beam.h"
 #include "dom/factory.h"
-#include "dom/jianpudurationline.h"
 #include "dom/measure.h"
 #include "dom/staff.h"
 #include "dom/system.h"
@@ -92,8 +91,8 @@ void RestLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const La
     const Staff *stf = item->staff();
     const bool is_jianpu = stf && stf->is_jianpu_staff(item->tick());
     // Layout data outlives a staff type change and a rest becoming a gap.
-    if ((item->is_gap() || !is_jianpu) && !item->jianpu_duration_lines().empty()) {
-        ChordLayout::resize_jianpu_duration_lines(const_cast<Rest *>(item), 0);
+    if ((item->is_gap() || !is_jianpu) && !ldata->jianpu_duration_lines.empty()) {
+        ldata->jianpu_duration_lines.clear();
     }
 
     if (item->is_gap()) {
@@ -243,14 +242,18 @@ void RestLayout::layout_rest_for_jianpu(const Rest *item, Rest::LayoutData *ldat
     // A rest that is not drawn shows none of its marks either.
     const bool drawn = !item->should_not_be_drawn();
     const int lines = drawn ? jianpu_augmentation_lines_for_duration(item->duration_type()) : 0;
-    ChordLayout::resize_jianpu_duration_lines(const_cast<Rest *>(item), size_t(lines));
+    auto &line_data = ldata->jianpu_duration_lines;
+    line_data.clear();
+    line_data.reserve(size_t(lines));
+    const bool visible = staff_visible && item->visible();
     for (int i = 0; i < lines; ++i) {
-        JianpuDurationLine *line = item->jianpu_duration_lines()[i];
-        line->set_track(track);
-        line->set_visible(staff_visible && item->visible());
-        line->mutldata()->len = width;
-        line->mutldata()->set_pos(hx + width * 1.2 * (i + 1), hy);
-        TLayout::layout_jianpu_duration_line(line, ctx);
+        ChordRest::JianpuDurationLineData line;
+        line.track = track;
+        line.visible = visible;
+        line.len = width;
+        line.pos = PointF(hx + width * 1.2 * (i + 1), hy);
+        TLayout::layout_jianpu_duration_line(item, line, ctx);
+        line_data.push_back(line);
     }
 
     // Dots the lines leave follow the last line, or the digit, centred on the digit.
@@ -772,8 +775,9 @@ void RestLayout::fill_shape(const Rest *item, Rest::LayoutData *ldata) {
         if (ldata->sym == SymId::NO_SYM && item->on_jianpu_staff()) {
             shape.add(ldata->jianpu_digit_box, item);
             // Lines hang off the rest horizontally but sit on the staff vertically.
-            for (const JianpuDurationLine *line : item->jianpu_duration_lines()) {
-                shape.add(line->shape().translated(line->pos() - PointF(0.0, ldata->pos().y())));
+            for (const ChordRest::JianpuDurationLineData &line : item->jianpu_duration_lines()) {
+                shape.add(line.bbox.translated(line.pos - PointF(0.0, ldata->pos().y())), item, ElementType::JIANPU_DURATION_LINE, false,
+                          line.visible);
             }
         } else {
             shape.add(item->sym_bbox(ldata->sym), item);

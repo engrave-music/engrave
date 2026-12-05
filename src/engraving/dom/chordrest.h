@@ -41,7 +41,6 @@ struct BeamletRef {
     BeamBase *beam = nullptr;
     uint32_t index = 0;
 };
-struct JianpuDurationLine;
 struct Lyrics;
 struct Measure;
 struct Score;
@@ -195,7 +194,17 @@ public:
 
     TabDurationSymbol *tab_dur() const { return has_layout_data() ? ldata()->tab_dur : nullptr; }
 
-    const loia::Vec<JianpuDurationLine *> &jianpu_duration_lines() const;
+    struct JianpuDurationLineData {
+        PointF pos;
+        RectF bbox;
+        double line_width = 0.0;
+        double len = 0.0;
+        Color color;
+        track_idx_t track = muse::nidx;
+        bool visible = true;
+    };
+
+    const loia::Vec<JianpuDurationLineData> &jianpu_duration_lines() const;
 
     bool is_below_cross_beam(const BeamBase *beam_base) const;
 
@@ -205,7 +214,7 @@ public:
     struct LayoutData : public DurationElement::LayoutData {
         ~LayoutData();
         TabDurationSymbol *tab_dur = nullptr;
-        loia::Vec<JianpuDurationLine *> jianpu_duration_lines;
+        loia::Vec<JianpuDurationLineData> jianpu_duration_lines;
         bool melisma_end = false;
         loia::Optional<Beam *> rendered_beam;
         loia::Optional<BeamletRef> beamlet;

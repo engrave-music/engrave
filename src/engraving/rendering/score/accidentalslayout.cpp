@@ -722,7 +722,7 @@ double AccidentalsLayout::min_accidental_to_chord_distance(Accidental *acc, cons
             double chord_element_bottom = chord_element.bottom();
             if (mu::engraving::intersects(acc_top, acc_bottom, chord_element_top, chord_element_bottom,
                                           ctx.vertical_accidental_to_chord_clearance())) {
-                double padding = compute_padding(acc, chord_element.item(), ctx);
+                double padding = compute_padding(acc, chord_element, ctx);
                 padding += additional_padding_for_verticals(acc, chord_element.item(), ctx);
                 dist = std::max(dist, accidental_element.right() - chord_element.left() + padding);
             }
@@ -747,30 +747,32 @@ double AccidentalsLayout::kerning_limitations_into_chord(Accidental *acc, const 
     return 0.0;
 }
 
-double AccidentalsLayout::compute_padding(Accidental *acc, const EngravingItem *chord_element, const AccidentalsLayoutContext &ctx) {
+double AccidentalsLayout::compute_padding(Accidental *acc, const ShapeElement &chord_element, const AccidentalsLayoutContext &ctx) {
+    const EngravingItem *item = chord_element.item();
+    const ElementType type = chord_element.type();
     AccidentalType acc_type = acc->accidental_type();
     bool is_flat = acc_type == AccidentalType::FLAT || acc_type == AccidentalType::FLAT2;
 
-    bool kern_flat_into_ledger = is_flat && chord_element->is_ledger_line() && chord_element->y() > acc->note()->y();
+    bool kern_flat_into_ledger = is_flat && type == ElementType::LEDGER_LINE && item->y() > acc->note()->y();
     if (kern_flat_into_ledger) {
         return 0.0;
     }
 
     const double y_approx_threshold_for_sharp_ledger_kerning = 1.1 * ctx.spatium();
-    bool kern_sharp_into_ledger = acc_type == AccidentalType::SHARP && chord_element->is_ledger_line() &&
-                                  chord_element->y() > acc->note()->y() + y_approx_threshold_for_sharp_ledger_kerning;
+    bool kern_sharp_into_ledger = acc_type == AccidentalType::SHARP && type == ElementType::LEDGER_LINE &&
+                                  item->y() > acc->note()->y() + y_approx_threshold_for_sharp_ledger_kerning;
     if (kern_sharp_into_ledger) {
         return 0.0;
     }
 
-    bool kern_flat_into_note = is_flat && chord_element->is_note() && chord_element->y() > acc->note()->y();
+    bool kern_flat_into_note = is_flat && type == ElementType::NOTE && item->y() > acc->note()->y();
     if (kern_flat_into_note) {
         return ctx.reduced_flat_to_note_padding();
     }
 
     const PaddingTable &padding_table = acc->score()->padding_tables().horizontal_padding_table();
 
-    return padding_table.at(ElementType::ACCIDENTAL).at(chord_element->type()) * 0.5 * (acc->mag() + chord_element->mag());
+    return padding_table.at(ElementType::ACCIDENTAL).at(type) * 0.5 * (acc->mag() + item->mag());
 }
 
 double AccidentalsLayout::min_accidental_to_accidental_group_distance(Accidental *acc, Shape acc_shape, const Shape &accidentals_shape,

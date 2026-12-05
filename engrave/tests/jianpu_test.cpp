@@ -18,8 +18,6 @@
 #include "engrave/src/score/score_semantic.h"
 #include "engraving/dom/beam.h"
 #include "engraving/dom/factory.h"
-#include "engraving/dom/jianpudurationline.h"
-#include "engraving/dom/jianpuoctavedot.h"
 #include "engraving/dom/key.h"
 #include "engraving/dom/keysig.h"
 #include "engraving/dom/notedot.h"
@@ -357,14 +355,13 @@ TEST(Jianpu, LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads) {
                 ASSERT_EQ(rest->jianpu_duration_lines().size(), lines);
                 const double zero_width = muse::draw::FontMetrics(type->jianpu_font()).width(loia::String("0"));
                 EXPECT_DOUBLE_EQ(rest->ldata()->jianpu_digit_box.width(), zero_width);
-                for (const JianpuDurationLine *line : rest->jianpu_duration_lines()) {
+                for (const ChordRest::JianpuDurationLineData &line : rest->jianpu_duration_lines()) {
                     ++lined;
-                    EXPECT_DOUBLE_EQ(line->ldata()->len, zero_width);
-                    EXPECT_DOUBLE_EQ(line->ldata()->pos().x(), zero_width * 1.2);
-                    EXPECT_EQ(line->chord_rest(), rest);
+                    EXPECT_DOUBLE_EQ(line.len, zero_width);
+                    EXPECT_DOUBLE_EQ(line.pos.x(), zero_width * 1.2);
                     // The line takes space like the rest: its staff y is the rest's own.
-                    EXPECT_DOUBLE_EQ(line->pos().y(), rest->pos().y());
-                    EXPECT_GE(rest->shape().right(), line->pos().x() + line->ldata()->bbox().right());
+                    EXPECT_DOUBLE_EQ(line.pos.y(), rest->pos().y());
+                    EXPECT_GE(rest->shape().right(), line.pos.x() + line.bbox.right());
                 }
                 continue;
             }
@@ -375,17 +372,16 @@ TEST(Jianpu, LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads) {
             EXPECT_TRUE(chord->ledger_lines().empty());
             const int lines = chord->duration_type().type() == DurationType::V_HALF ? 1 : 0;
             ASSERT_EQ(chord->jianpu_duration_lines().size(), size_t(lines));
-            for (const JianpuDurationLine *line : chord->jianpu_duration_lines()) {
+            for (const ChordRest::JianpuDurationLineData &line : chord->jianpu_duration_lines()) {
                 ++lined;
                 const Note *up = chord->up_note();
                 // One head width long and 1.2 head widths after the digit.
-                EXPECT_DOUBLE_EQ(line->ldata()->len, up->head_width());
-                EXPECT_DOUBLE_EQ(line->ldata()->pos().x(), up->pos().x() + up->bbox_x_shift() + up->head_width() * 1.2);
-                EXPECT_DOUBLE_EQ(line->ldata()->line_width, master.style().style_absolute(Sid::JIANPU_DURATION_LINE_THICKNESS));
-                EXPECT_EQ(line->chord_rest(), chord);
-                EXPECT_EQ(line->track(), chord->track());
+                EXPECT_DOUBLE_EQ(line.len, up->head_width());
+                EXPECT_DOUBLE_EQ(line.pos.x(), up->pos().x() + up->bbox_x_shift() + up->head_width() * 1.2);
+                EXPECT_DOUBLE_EQ(line.line_width, master.style().style_absolute(Sid::JIANPU_DURATION_LINE_THICKNESS));
+                EXPECT_EQ(line.track, chord->track());
                 const Shape shape = chord->shape();
-                EXPECT_GE(shape.right(), line->pos().x() + line->ldata()->bbox().right());
+                EXPECT_GE(shape.right(), line.pos.x() + line.bbox.right());
             }
             if (chord->beam()) {
                 ++beamed;
@@ -398,13 +394,12 @@ TEST(Jianpu, LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads) {
                 EXPECT_TRUE(!note->accidental() || note->accidental()->ldata()->is_skip_draw());
                 const int octave = c_major_octave(note->pitch());
                 ASSERT_EQ(note->jianpu_octave_dots().size(), size_t(loia::abs(octave))) << note->pitch();
-                for (const JianpuOctaveDot *dot : note->jianpu_octave_dots()) {
+                for (const Note::JianpuOctaveDotData &dot : note->jianpu_octave_dots()) {
                     ++dotted;
-                    EXPECT_EQ(dot->ldata()->above, octave > 0);
-                    EXPECT_EQ(dot->note(), note);
-                    EXPECT_EQ(dot->track(), note->track());
-                    EXPECT_DOUBLE_EQ(dot->ldata()->radius, master.style().style_absolute(Sid::JIANPU_OCTAVE_DOT_RADIUS) * note->mag());
-                    EXPECT_GT(dot->ldata()->len, 0.0);
+                    EXPECT_EQ(dot.above, octave > 0);
+                    EXPECT_EQ(dot.track, note->track());
+                    EXPECT_DOUBLE_EQ(dot.radius, master.style().style_absolute(Sid::JIANPU_OCTAVE_DOT_RADIUS) * note->mag());
+                    EXPECT_GT(dot.len, 0.0);
                 }
             }
         }
@@ -527,18 +522,15 @@ TEST(Jianpu, RenderingLeavesTheSourceHandlesAndQueriesUntouched) {
         SCOPED_TRACE(cycle);
         render(**document);
         size_t dots = 0, lines = 0;
-        for (EngravingObject *object : cold_objects) {
-            EXPECT_FALSE(object->is_jianpu_octave_dot() || object->is_jianpu_duration_line());
+        for (ChordRest *cr : chord_rests(master, 0)) {
+            lines += cr->jianpu_duration_lines().size();
+            if (cr->is_chord()) {
+                for (const Note *note : to_chord(cr)->notes()) dots += note->jianpu_octave_dots().size();
+            }
         }
-        master.scan_elements([&](EngravingItem *item) {
-            if (!item->is_jianpu_octave_dot() && !item->is_jianpu_duration_line()) return;
-            item->is_jianpu_octave_dot() ? ++dots : ++lines;
-            EXPECT_FALSE(source_object(*item));
-            EXPECT_TRUE(item->generated());
-            // Layout output: drawn, but not an owned source child of its authored owner.
-            EXPECT_TRUE(item->is_layout_owned());
-            for_each_owned_item_child(*to_engraving_item(item->ownership_parent()),
-                                      [&](const EngravingItem *child) { EXPECT_NE(child, item); });
+        master.scan_elements([](EngravingItem *item) {
+            EXPECT_NE(item->type(), ElementType::JIANPU_OCTAVE_DOT);
+            EXPECT_NE(item->type(), ElementType::JIANPU_DURATION_LINE);
         });
         EXPECT_GT(dots, 0u);
         EXPECT_EQ(lines, 1u);
@@ -607,8 +599,8 @@ TEST(Jianpu, RestsKeepTheDotsTheirLinesDoNotShow) {
         ASSERT_EQ(r->jianpu_duration_lines().size(), lines);
         ASSERT_EQ(r->dot_list().size(), dots);
         double marks_right = r->ldata()->jianpu_digit_box.right();
-        for (const JianpuDurationLine *line : r->jianpu_duration_lines())
-            marks_right = std::max(marks_right, line->pos().x() + line->ldata()->bbox().right());
+        for (const ChordRest::JianpuDurationLineData &line : r->jianpu_duration_lines())
+            marks_right = std::max(marks_right, line.pos.x() + line.bbox.right());
         for (const NoteDot *dot : r->dot_list()) {
             EXPECT_TRUE(dot->visible());
             EXPECT_GT(dot->pos().x(), marks_right);
@@ -766,11 +758,18 @@ TEST(Jianpu, GeneratedMarksFollowTheVisibilityOfTheirOwners) {
                                                         rest("half", "<visible>0</visible>"), chord("half", 72, 14), rest("half"))));
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
+
+    struct MarkState {
+        const char *kind;
+        bool visible;
+    };
+
     const auto marks_of = [](ChordRest *cr) {
-        std::vector<const EngravingItem *> marks(cr->jianpu_duration_lines().begin(), cr->jianpu_duration_lines().end());
+        std::vector<MarkState> marks;
+        for (const auto &line : cr->jianpu_duration_lines()) marks.push_back({"JianpuDurationLine", line.visible});
         if (cr->is_chord())
             for (const Note *note : to_chord(cr)->notes())
-                marks.insert(marks.end(), note->jianpu_octave_dots().begin(), note->jianpu_octave_dots().end());
+                for (const auto &dot : note->jianpu_octave_dots()) marks.push_back({"JianpuOctaveDot", dot.visible});
         return marks;
     };
     render(**document);
@@ -781,18 +780,15 @@ TEST(Jianpu, GeneratedMarksFollowTheVisibilityOfTheirOwners) {
     for (ChordRest *cr : {hidden_chord, shown_chord}) ASSERT_EQ(marks_of(cr).size(), 3u);
     for (ChordRest *cr : {hidden_rest, gap}) ASSERT_EQ(marks_of(cr).size(), 1u);
     for (ChordRest *cr : {hidden_chord, hidden_rest})
-        for (const EngravingItem *mark : marks_of(cr)) EXPECT_FALSE(mark->visible()) << mark->type_name();
+        for (const MarkState &mark : marks_of(cr)) EXPECT_FALSE(mark.visible) << mark.kind;
     for (ChordRest *cr : {shown_chord, gap})
-        for (const EngravingItem *mark : marks_of(cr)) EXPECT_TRUE(mark->visible()) << mark->type_name();
+        for (const MarkState &mark : marks_of(cr)) EXPECT_TRUE(mark.visible) << mark.kind;
 
     // A gap rest is not drawn; the marks of its layout as a rest go with it.
     to_rest(gap)->set_gap(true);
     master.invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
     render(**document);
     EXPECT_TRUE(marks_of(gap).empty());
-    master.scan_elements([&](EngravingItem *item) {
-        if (item->is_jianpu_duration_line()) EXPECT_NE(to_jianpu_duration_line(item)->chord_rest(), gap);
-    });
 }
 
 // Note::hidden marks the overlapped copy of a note: it stays visible, but TDraw skips
@@ -812,8 +808,8 @@ TEST(Jianpu, HiddenOverlappedNotesDrawNoMarks) {
         SCOPED_TRACE(chord == hidden ? "hidden" : "shown");
         ASSERT_EQ(chord->up_note()->jianpu_octave_dots().size(), 2u);
         ASSERT_EQ(chord->jianpu_duration_lines().size(), 1u);
-        for (const JianpuOctaveDot *dot : chord->up_note()->jianpu_octave_dots()) EXPECT_EQ(dot->visible(), chord == shown);
-        EXPECT_EQ(chord->jianpu_duration_lines().front()->visible(), chord == shown);
+        for (const Note::JianpuOctaveDotData &dot : chord->up_note()->jianpu_octave_dots()) EXPECT_EQ(dot.visible, chord == shown);
+        EXPECT_EQ(chord->jianpu_duration_lines().front().visible, chord == shown);
     }
 }
 
@@ -873,10 +869,10 @@ TEST(Jianpu, DurationMarksFollowTheTopDrawnDigit) {
             ASSERT_NE(low->y(), top->y());
             ASSERT_EQ(chord->jianpu_duration_lines().size(), duration.lines);
             for (size_t i = 0; i < duration.lines; ++i) {
-                const JianpuDurationLine *line = chord->jianpu_duration_lines()[i];
-                EXPECT_TRUE(line->visible());
-                EXPECT_DOUBLE_EQ(line->pos().y(), low->pos().y());
-                EXPECT_DOUBLE_EQ(line->pos().x(), reference->jianpu_duration_lines()[i]->pos().x());
+                const ChordRest::JianpuDurationLineData &line = chord->jianpu_duration_lines()[i];
+                EXPECT_TRUE(line.visible);
+                EXPECT_DOUBLE_EQ(line.pos.y(), low->pos().y());
+                EXPECT_DOUBLE_EQ(line.pos.x(), reference->jianpu_duration_lines()[i].pos.x());
             }
             EXPECT_TRUE(top->dots().empty());
             ASSERT_EQ(low->dots().size(), duration.residual_dots);
@@ -909,10 +905,10 @@ TEST(Jianpu, ResidualDotsFollowTheLastDurationLine) {
         ASSERT_EQ(top->dots().size(), 1u);
         const NoteDot *dot = top->dots().front();
         ASSERT_TRUE(dot->visible());
-        const JianpuDurationLine *last = chord->jianpu_duration_lines().back();
+        const ChordRest::JianpuDurationLineData &last = chord->jianpu_duration_lines().back();
         // Both in chord coordinates: the dot is the note's child, the line the chord's.
         const RectF dot_rect = dot->ldata()->bbox().translated(dot->pos() + top->pos());
-        const RectF line_rect = last->ldata()->bbox().translated(last->pos());
+        const RectF line_rect = last.bbox.translated(last.pos);
         EXPECT_GT(dot_rect.left(), line_rect.right());
         const auto held = std::ranges::count_if(
             chord->shape().elements(), [&](const ShapeElement &element) { return element.item() == dot && RectF(element) == dot_rect; });
@@ -940,7 +936,7 @@ TEST(Jianpu, AnUndrawnDottedChordShowsNoResidualDot) {
             ASSERT_TRUE(note->visible());
             for (const NoteDot *dot : note->dots()) EXPECT_FALSE(dot->visible());
         }
-        for (const JianpuDurationLine *line : chord->jianpu_duration_lines()) EXPECT_FALSE(line->visible());
+        for (const ChordRest::JianpuDurationLineData &line : chord->jianpu_duration_lines()) EXPECT_FALSE(line.visible);
     }
     EXPECT_EQ(chords.back()->jianpu_duration_lines().size(), 2u);
 }
@@ -956,11 +952,12 @@ TEST(Jianpu, ChordShapeHoldsTheFinalDurationLines) {
         SCOPED_TRACE(tick.ticks());
         const auto *chord = to_chord(chord_rest_at(master, tick));
         ASSERT_EQ(chord->jianpu_duration_lines().size(), 1u);
-        const JianpuDurationLine *line = chord->jianpu_duration_lines().front();
-        const RectF drawn = line->ldata()->bbox().translated(line->pos());
+        const ChordRest::JianpuDurationLineData &line = chord->jianpu_duration_lines().front();
+        const RectF drawn = line.bbox.translated(line.pos);
         const auto held = [&](const Shape &shape, PointF origin) {
             return std::ranges::count_if(shape.elements(), [&](const ShapeElement &element) {
-                return element.item() == line && RectF(element).translated(origin) == drawn.translated(chord->pos());
+                return element.item() == chord && element.is_type(ElementType::JIANPU_DURATION_LINE) &&
+                       RectF(element).translated(origin) == drawn.translated(chord->pos());
             });
         };
         EXPECT_EQ(held(chord->shape(), chord->pos()), 1);
@@ -1035,7 +1032,7 @@ TEST(Jianpu, GeometryScalesWithTheSpatiumAndTheNoteSize) {
         const auto *keysig_segment = master.first_measure()->find_rendered_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
         const auto *keysig = keysig_segment ? to_key_sig(keysig_segment->effective_element(0)) : nullptr;
         if (!keysig) return loia::nullopt;
-        const auto dot_y = [](const Note *note) { return note->jianpu_octave_dots().front()->pos().y(); };
+        const auto dot_y = [](const Note *note) { return note->jianpu_octave_dots().front().pos.y(); };
         return Geometry{
             .box = top->ldata()->jianpu_digit_box.height(),
             .dot_gap = top->ldata()->jianpu_digit_box.top() - dot_y(top),
@@ -1194,7 +1191,7 @@ TEST(Jianpu, RelaidMeasureSlursFollowTheirBand) {
         }
         master.cmd_state().unlock();
         ASSERT_EQ(upper->jianpu_octave_dots().size(), 1u);
-        ASSERT_EQ(upper->jianpu_octave_dots().front()->ldata()->above, !dot_below);
+        ASSERT_EQ(upper->jianpu_octave_dots().front().above, !dot_below);
         const double band_moved = band_chord->up_note()->pos().y() - band_before;
         if (dot_below) {
             ASSERT_GT(band_moved, 0.0) << "the lower band clears the new dot";
@@ -1229,14 +1226,14 @@ TEST(Jianpu, RestsKeepTheirVoiceBandAndLines) {
         SCOPED_TRACE(tick.ticks());
         const auto *r = to_rest(chord_rest_at(master, tick));
         EXPECT_DOUBLE_EQ(r->pos().y(), band);
-        for (const JianpuDurationLine *line : r->jianpu_duration_lines()) EXPECT_DOUBLE_EQ(line->pos().y(), r->pos().y());
+        for (const ChordRest::JianpuDurationLineData &line : r->jianpu_duration_lines()) EXPECT_DOUBLE_EQ(line.pos.y(), r->pos().y());
     }
     EXPECT_EQ(to_rest(chord_rest_at(master, {1, 1}))->jianpu_duration_lines().size(), 1u);
     const Note *below = to_chord(chord_rest_at(master, {0, 1}, 1))->up_note();
     ASSERT_EQ(below->jianpu_octave_dots().size(), 2u);
     // The first dot above is the highest.
     const double dots_top =
-        below->page_pos().y() + below->jianpu_octave_dots().front()->pos().y() + below->jianpu_octave_dots().front()->ldata()->bbox().top();
+        below->page_pos().y() + below->jianpu_octave_dots().front().pos.y() + below->jianpu_octave_dots().front().bbox.top();
     EXPECT_NEAR(dots_top - (full->page_pos().y() + full->ldata()->bbox().bottom()),
                 master.style().style_absolute(Sid::JIANPU_VOICE_VERTICAL_DISTANCE), 1e-9);
 }
@@ -1417,9 +1414,9 @@ TEST(Jianpu, DurationLinesClearALargeDigit) {
         const RectF ink = jianpu_note_ink(digit).translated(digit->pos());
         ASSERT_GT(ink.width(), digit->head_width()) << "the font overflows the digit box";
         ASSERT_EQ(chord->jianpu_duration_lines().size(), 1u);
-        const JianpuDurationLine *line = chord->jianpu_duration_lines().front();
-        EXPECT_GT(line->pos().x() + line->ldata()->bbox().left(), ink.right());
-        EXPECT_DOUBLE_EQ(line->pos().y(), digit->pos().y());
+        const ChordRest::JianpuDurationLineData &line = chord->jianpu_duration_lines().front();
+        EXPECT_GT(line.pos.x() + line.bbox.left(), ink.right());
+        EXPECT_DOUBLE_EQ(line.pos.y(), digit->pos().y());
     }
 }
 
@@ -1503,7 +1500,8 @@ TEST(Jianpu, TablatureRelayoutDropsTheJianpuMarks) {
     EXPECT_TRUE(r->jianpu_duration_lines().empty());
     EXPECT_TRUE(dotted->dot_list().empty());
     master.scan_elements([](EngravingItem *item) {
-        EXPECT_FALSE(item->is_jianpu_octave_dot() || item->is_jianpu_duration_line());
+        EXPECT_NE(item->type(), ElementType::JIANPU_OCTAVE_DOT);
+        EXPECT_NE(item->type(), ElementType::JIANPU_DURATION_LINE);
         EXPECT_FALSE(item->is_note_dot() && item->ownership_parent() && item->ownership_parent()->is_rest());
     });
 }
@@ -1649,5 +1647,4 @@ TEST(Jianpu, DescribeListsTheJianpuKeySignatureProperties) {
     EXPECT_EQ(tonic->enum_tokens.size(), 15u);
     EXPECT_NE(std::ranges::find(tonic->enum_tokens, loia::String("F#")), tonic->enum_tokens.end());
     EXPECT_NE(find("jianpuTonicMode"), nullptr);
-    for (const auto type : {"JianpuOctaveDot", "JianpuDurationLine"}) EXPECT_TRUE(g_engine->describe(type)) << type;
 }

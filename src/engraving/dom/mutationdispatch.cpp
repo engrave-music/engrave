@@ -46,8 +46,6 @@
 #include "image.h"
 #include "instrchange.h"
 #include "instrumentname.h"
-#include "jianpudurationline.h"
-#include "jianpuoctavedot.h"
 #include "jump.h"
 #include "keysig.h"
 #include "laissezvib.h"
@@ -352,8 +350,8 @@ struct MutationDispatch::Impl {
         bind_item<TappingHalfSlur>(result, seen, ElementType::TAPPING_HALF_SLUR);
         bind_item<TappingHalfSlurSegment>(result, seen, ElementType::TAPPING_HALF_SLUR_SEGMENT);
         bind_item<TappingText>(result, seen, ElementType::TAPPING_TEXT);
-        bind_item<JianpuOctaveDot>(result, seen, ElementType::JIANPU_OCTAVE_DOT);
-        bind_item<JianpuDurationLine>(result, seen, ElementType::JIANPU_DURATION_LINE);
+        bind_sentinel(seen, ElementType::JIANPU_OCTAVE_DOT);
+        bind_sentinel(seen, ElementType::JIANPU_DURATION_LINE);
         bind_item<RootItem>(result, seen, ElementType::ROOT_ITEM);
         bind_object<DummyParent>(result, seen, ElementType::DUMMY);
 

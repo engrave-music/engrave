@@ -50,7 +50,6 @@
 #include "fingering.h"
 #include "glissando.h"
 #include "guitarbend.h"
-#include "jianpuoctavedot.h"
 #include "laissezvib.h"
 #include "linkedobjects.h"
 #include "log.h"
@@ -1589,9 +1588,6 @@ void Note::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     for (NoteDot *dot : dots()) {
         func(dot);
     }
-    for (JianpuOctaveDot *dot : jianpu_octave_dots()) {
-        func(dot);
-    }
 }
 
 void Note::set_track_impl(track_idx_t val) {
@@ -2542,18 +2538,15 @@ staff_idx_t Note::v_staff_idx_impl() const {
 } // namespace mu::engraving
 
 namespace mu::engraving {
-Note::LayoutData::~LayoutData() {
-    muse::delete_all(dots);
-    muse::delete_all(jianpu_octave_dots);
-}
+Note::LayoutData::~LayoutData() { muse::delete_all(dots); }
 
 const loia::Vec<NoteDot *> &Note::dots() const {
     static const loia::Vec<NoteDot *> empty;
     return has_layout_data() ? ldata()->dots : empty;
 }
 
-const loia::Vec<JianpuOctaveDot *> &Note::jianpu_octave_dots() const {
-    static const loia::Vec<JianpuOctaveDot *> empty;
+const loia::Vec<Note::JianpuOctaveDotData> &Note::jianpu_octave_dots() const {
+    static const loia::Vec<JianpuOctaveDotData> empty;
     return has_layout_data() ? ldata()->jianpu_octave_dots : empty;
 }
 } // namespace mu::engraving

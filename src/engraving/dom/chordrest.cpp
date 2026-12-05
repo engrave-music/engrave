@@ -39,7 +39,6 @@
 #include "harppedaldiagram.h"
 #include "hook.h"
 #include "instrchange.h"
-#include "jianpudurationline.h"
 #include "keysig.h"
 #include "log.h"
 #include "lyrics.h"
@@ -65,13 +64,10 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-ChordRest::LayoutData::~LayoutData() {
-    delete tab_dur;
-    muse::delete_all(jianpu_duration_lines);
-}
+ChordRest::LayoutData::~LayoutData() { delete tab_dur; }
 
-const loia::Vec<JianpuDurationLine *> &ChordRest::jianpu_duration_lines() const {
-    static const loia::Vec<JianpuDurationLine *> empty;
+const loia::Vec<ChordRest::JianpuDurationLineData> &ChordRest::jianpu_duration_lines() const {
+    static const loia::Vec<JianpuDurationLineData> empty;
     return has_layout_data() ? ldata()->jianpu_duration_lines : empty;
 }
 
@@ -361,9 +357,6 @@ void ChordRest::process_siblings(loia::FnRef<void(EngravingItem *)> func) {
     if (tab_dur()) {
         func(tab_dur());
     }
-    for (JianpuDurationLine *line : jianpu_duration_lines()) {
-        func(line);
-    }
     for (Lyrics *l : lyrics_) {
         func(l);
     }
@@ -391,9 +384,6 @@ void ChordRest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     }
     if (tab_dur()) {
         func(tab_dur());
-    }
-    for (JianpuDurationLine *line : jianpu_duration_lines()) {
-        func(line);
     }
 }
 

@@ -31,7 +31,6 @@
 #include "dom/engravingitem.h"
 #include "dom/guitarbend.h"
 #include "dom/hook.h"
-#include "dom/jianpuoctavedot.h"
 #include "dom/laissezvib.h"
 #include "dom/ledgerline.h"
 #include "dom/measure.h"

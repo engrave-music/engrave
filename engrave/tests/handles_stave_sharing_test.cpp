@@ -4,7 +4,6 @@
 #include "engrave/src/score/score_metadata.h"
 #include "engrave/src/score/score_semantic.h"
 #include "engraving/dom/dummyparent.h"
-#include "engraving/dom/jianpuoctavedot.h"
 #include "engraving/dom/keysig.h"
 #include "engraving/dom/repeatlist.h"
 #include "engraving/dom/tapping.h"
@@ -121,7 +120,7 @@ TEST(StaveSharingOutput, SharedJianpuDigitsCountFromTheMappedOriginKey) {
             EXPECT_EQ(to_std(note->jianpu_digit()), digit);
             EXPECT_TRUE(note->jianpu_accidental().empty());
             ASSERT_EQ(note->jianpu_octave_dots().size(), dots_above);
-            for (const auto *dot : note->jianpu_octave_dots()) EXPECT_TRUE(dot->ldata()->above);
+            for (const auto &dot : note->jianpu_octave_dots()) EXPECT_TRUE(dot.above);
         }
         EXPECT_EQ(source_native(master), cold);
         master.layout_data_store()->clear();

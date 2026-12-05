@@ -229,7 +229,7 @@ private:
     static double min_accidental_to_chord_distance(Accidental *acc, const Shape &acc_shape, const AccidentalsLayoutContext &ctx);
     static double kerning_limitations_into_chord(Accidental *acc, const Shape &acc_shape, const ShapeElement &chord_element,
                                                  const AccidentalsLayoutContext &ctx);
-    static double compute_padding(Accidental *acc, const EngravingItem *chord_element, const AccidentalsLayoutContext &ctx);
+    static double compute_padding(Accidental *acc, const ShapeElement &chord_element, const AccidentalsLayoutContext &ctx);
 
     static double min_accidental_to_accidental_group_distance(Accidental *acc, Shape acc_shape, const Shape &accidentals_shape,
                                                               const AccidentalsLayoutContext &ctx);

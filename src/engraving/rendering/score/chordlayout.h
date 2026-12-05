@@ -116,7 +116,6 @@ struct ChordLayout {
 
     static void layout_chord_base_fingering(Chord *chord, System *system, LayoutContext &ctx);
 
-    static void resize_jianpu_duration_lines(ChordRest *item, size_t count);
     static void layout_jianpu_duration_lines(Chord *item, LayoutContext &ctx);
     static void layout_jianpu_octave_dots(Chord *item, LayoutContext &ctx);
     // The chords of relaid measures were laid out afresh, off their bands, while the system's

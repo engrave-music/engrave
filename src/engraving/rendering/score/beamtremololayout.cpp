@@ -28,7 +28,6 @@
 #include "../dom/beam.h"
 #include "../dom/chord.h"
 #include "../dom/chordrest.h"
-#include "../dom/jianpuoctavedot.h"
 #include "../dom/measure.h"
 #include "../dom/note.h"
 #include "../dom/score.h"
@@ -649,8 +648,8 @@ bool BeamTremoloLayout::calculate_anchors(const BeamBase *item, BeamBase::Layout
             // octave dots on any single chord.
             int above_dots = 0;
             if (chord_rest->is_chord()) {
-                const loia::Vec<JianpuOctaveDot *> &dots = to_chord(chord_rest)->up_note()->jianpu_octave_dots();
-                if (!dots.empty() && dots.front()->ldata()->above) {
+                const loia::Vec<Note::JianpuOctaveDotData> &dots = to_chord(chord_rest)->up_note()->jianpu_octave_dots();
+                if (!dots.empty() && dots.front().above) {
                     above_dots = static_cast<int>(dots.size());
                 }
             }

@@ -42,7 +42,6 @@ struct Accidental;
 struct AccidentalState;
 struct Chord;
 struct Factory;
-struct JianpuOctaveDot;
 struct NoteDot;
 struct Score;
 struct Spanner;
@@ -375,7 +374,17 @@ public:
 
     const loia::Vec<NoteDot *> &dots() const;
 
-    const loia::Vec<JianpuOctaveDot *> &jianpu_octave_dots() const;
+    struct JianpuOctaveDotData {
+        PointF pos;
+        RectF bbox;
+        double radius = 0.0;
+        double len = 0.0;
+        track_idx_t track = muse::nidx;
+        bool above = false;
+        bool visible = true;
+    };
+
+    const loia::Vec<JianpuOctaveDotData> &jianpu_octave_dots() const;
 
     loia::String jianpu_digit() const { return has_layout_data() ? ldata()->jianpu_digit : loia::String(); }
 
@@ -517,7 +526,7 @@ public:
         PointF jianpu_accidental_baseline;
         RectF jianpu_accidental_box;
         RectF jianpu_ink_box;
-        loia::Vec<JianpuOctaveDot *> jianpu_octave_dots;
+        loia::Vec<JianpuOctaveDotData> jianpu_octave_dots;
         loia::Optional<bool> visible;
         loia::Optional<bool> ghost;
         ld_field<bool> use_tablature = {"[Note] useTablature", false};

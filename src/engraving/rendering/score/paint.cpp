@@ -26,9 +26,14 @@
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
 
+#include "dom/chord.h"
+#include "dom/chordrest.h"
 #include "dom/engravingitem.h"
+#include "dom/measure.h"
+#include "dom/note.h"
 #include "dom/page.h"
 #include "dom/score.h"
+#include "dom/system.h"
 #include "draw/painter.h"
 #include "log.h"
 #include "tdraw.h"
@@ -127,7 +132,44 @@ bool paint_entry_less(const PaintSortEntry &a, const PaintSortEntry &b) noexcept
     return a.track < b.track;
 }
 
-void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &rect, loia::Vec<PaintSortEntry> &entries) {
+PointF jianpu_duration_line_page_pos(const ChordRest *cr, const ChordRest::JianpuDurationLineData &line) {
+    const Measure *measure = cr->measure();
+    const System *system = measure ? measure->system() : nullptr;
+    const staff_idx_t staff_idx = track2staff(line.track);
+    if (system && staff_idx != muse::nidx && system->staves().size() > staff_idx) {
+        return PointF(cr->page_x() + line.pos.x(), line.pos.y() + system->staff_ypage(staff_idx));
+    }
+    return cr->layout_parent() ? cr->page_pos() + line.pos : line.pos;
+}
+
+void append_jianpu_duration_lines(const ChordRest *cr, const RectF &rect, loia::Vec<PaintSortEntry> &entries) {
+    const auto &lines = cr->jianpu_duration_lines();
+    if (lines.empty()) {
+        return;
+    }
+    const int z = default_z(ElementType::JIANPU_DURATION_LINE);
+    for (uint32_t i = 0; i < static_cast<uint32_t>(lines.size()); ++i) {
+        const ChordRest::JianpuDurationLineData &line = lines[i];
+        if (!line.visible) {
+            continue;
+        }
+        const PointF page_pos = jianpu_duration_line_page_pos(cr, line);
+        if (!line.bbox.translated(page_pos).intersects(rect)) {
+            continue;
+        }
+        entries.push_back(PaintSortEntry{
+            .item = cr,
+            .kind = ElementType::JIANPU_DURATION_LINE,
+            .sub_index = i,
+            .z = z,
+            .track = line.track,
+            .page_pos = page_pos,
+        });
+    }
+}
+
+void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &rect, loia::Vec<PaintSortEntry> &entries,
+                                      loia::HashSet<const EngravingItem *> &seen) {
     if (item->collect_for_drawing() && item->page_bounding_rect().intersects(rect) && item->display_visible() &&
         !item->ldata()->is_skip_draw()) {
         entries.push_back(PaintSortEntry{
@@ -141,6 +183,41 @@ void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &re
     }
 
     switch (item->type()) {
+        case ElementType::NOTE: {
+            const Note *note = to_note(item);
+            const auto &dots = note->jianpu_octave_dots();
+            if (!dots.empty()) {
+                const PointF note_page_pos = note->page_pos();
+                const int z = default_z(ElementType::JIANPU_OCTAVE_DOT);
+                for (uint32_t i = 0; i < static_cast<uint32_t>(dots.size()); ++i) {
+                    const Note::JianpuOctaveDotData &dot = dots[i];
+                    if (!dot.visible) {
+                        continue;
+                    }
+                    const PointF page_pos = note_page_pos + dot.pos;
+                    if (!dot.bbox.translated(page_pos).intersects(rect)) {
+                        continue;
+                    }
+                    entries.push_back(PaintSortEntry{
+                        .item = note,
+                        .kind = ElementType::JIANPU_OCTAVE_DOT,
+                        .sub_index = i,
+                        .z = z,
+                        .track = dot.track,
+                        .page_pos = page_pos,
+                    });
+                }
+            }
+            // Chord::scan_elements_impl omits the Chord itself, so emit its duration lines on first note visit.
+            if (const Chord *chord = note->chord(); chord && seen.insert(chord).second) {
+                append_jianpu_duration_lines(chord, rect, entries);
+            }
+            break;
+        }
+        case ElementType::CHORD:
+        case ElementType::REST:
+        case ElementType::MMREST:
+        case ElementType::MEASURE_REPEAT: append_jianpu_duration_lines(to_chord_rest(item), rect, entries); break;
         default: break;
     }
 }
@@ -156,7 +233,7 @@ loia::Vec<PaintSortEntry> Paint::collect_paint_entries(Page *page, const RectF &
         if (!seen.insert(item).second) {
             return;
         }
-        append_item_and_layout_artifacts(item, rect, entries);
+        append_item_and_layout_artifacts(item, rect, entries, seen);
     });
     return entries;
 }

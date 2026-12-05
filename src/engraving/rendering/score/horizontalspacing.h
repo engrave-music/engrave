@@ -34,6 +34,7 @@ struct Lyrics;
 struct Note;
 struct Rest;
 struct Shape;
+struct ShapeElement;
 struct StemSlash;
 struct Segment;
 struct Measure;
@@ -58,9 +59,9 @@ struct HorizontalSpacing {
     static double min_horizontal_distance(const Segment *f, const Segment *ns, double squeeze_factor);
     static double min_left(const Segment *seg, const Shape &ls);
 
-    static double compute_padding(const EngravingItem *item1, const EngravingItem *item2);
-    static KerningType compute_kerning(const EngravingItem *item1, const EngravingItem *item2);
-    static double compute_vertical_clearance(const EngravingItem *item1, const EngravingItem *item2, double spatium);
+    static double compute_padding(const ShapeElement &r1, const ShapeElement &r2);
+    static KerningType compute_kerning(const ShapeElement &r1, const ShapeElement &r2);
+    static double compute_vertical_clearance(const ShapeElement &r1, const ShapeElement &r2, double spatium);
 
 private:
     struct HorizontalSpacingContext {
@@ -140,22 +141,25 @@ private:
     static void set_positions_and_widths(const loia::Vec<SegmentPosition> &segment_positions);
 
     static bool is_special_note_padding_type(ElementType type);
-    static void compute_note_padding(const Note *note, const EngravingItem *item2, double &padding, double scaling);
+    static void compute_note_padding(const Note *note, const EngravingItem *item2, ElementType type2, double &padding, double scaling);
     static void compute_ledger_rest_padding(const Rest *rest2, double &padding);
     static bool is_special_lyrics_padding_type(ElementType type);
-    static void compute_lyrics_padding(const Lyrics *lyrics1, const EngravingItem *item2, double &padding);
-    static void compute_chord_bracket_padding(const EngravingItem *item1, const ChordBracket *chord_bracket, double &padding);
+    static void compute_lyrics_padding(const Lyrics *lyrics1, const EngravingItem *item2, ElementType type2, double &padding);
+    static void compute_chord_bracket_padding(const EngravingItem *item1, ElementType type1, const ChordBracket *chord_bracket,
+                                              double &padding);
 
-    static bool is_same_voice_kerning_limited(const EngravingItem *item);
-    static bool is_never_kernable(const EngravingItem *item);
-    static bool is_always_kernable(const EngravingItem *item);
-    static bool ignore_items(const EngravingItem *item1, const EngravingItem *item2);
+    static bool is_same_voice_kerning_limited(ElementType type);
+    static bool is_never_kernable(const EngravingItem *item, ElementType type);
+    static bool is_always_kernable(const EngravingItem *item, ElementType type);
+    static bool ignore_items(const EngravingItem *item1, ElementType type1, const EngravingItem *item2);
 
-    static KerningType do_compute_kerning_type(const EngravingItem *item1, const EngravingItem *item2);
-    static KerningType compute_note_kerning_type(const Note *note, const EngravingItem *item2);
+    static KerningType do_compute_kerning_type(const EngravingItem *item1, ElementType type1, const EngravingItem *item2,
+                                               ElementType type2);
+    static KerningType compute_note_kerning_type(const Note *note, const EngravingItem *item2, ElementType type2);
     static KerningType compute_stem_slash_kerning_type(const StemSlash *stem_slash, const EngravingItem *item2);
-    static KerningType compute_lyrics_kerning_type(const Lyrics *lyrics1, const EngravingItem *item2);
-    static KerningType compute_articulation_and_fermata_kerning(const EngravingItem *item1, const EngravingItem *item2);
+    static KerningType compute_lyrics_kerning_type(const Lyrics *lyrics1, const EngravingItem *item2, ElementType type2);
+    static KerningType compute_articulation_and_fermata_kerning(const EngravingItem *item1, ElementType type1, const EngravingItem *item2,
+                                                                ElementType type2);
 
     static void compute_hanging_line_width(const Segment *first_seg, const Segment *next_seg, double &width, bool system_header_gap,
                                            bool system_end);

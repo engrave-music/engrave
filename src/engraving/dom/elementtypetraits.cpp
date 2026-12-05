@@ -258,8 +258,8 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
     bind(result, seen, ElementType::TAPPING_HALF_SLUR_SEGMENT);
     bind(result, seen, ElementType::TAPPING_TEXT,
          {.is_text_base = true, .allow_time_anchor = true, .position_relative_to_notehead_rest = true});
-    bind(result, seen, ElementType::JIANPU_OCTAVE_DOT);
-    bind(result, seen, ElementType::JIANPU_DURATION_LINE);
+    bind(result, seen, ElementType::JIANPU_OCTAVE_DOT, {.is_engraving_item = false});
+    bind(result, seen, ElementType::JIANPU_DURATION_LINE, {.is_engraving_item = false});
     bind(result, seen, ElementType::ROOT_ITEM);
     bind(result, seen, ElementType::DUMMY, {.is_engraving_item = false});
 

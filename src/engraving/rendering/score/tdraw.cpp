@@ -58,8 +58,6 @@
 #include "dom/image.h"
 #include "dom/instrchange.h"
 #include "dom/instrumentname.h"
-#include "dom/jianpudurationline.h"
-#include "dom/jianpuoctavedot.h"
 #include "dom/jump.h"
 #include "dom/keysig.h"
 #include "dom/laissezvib.h"
@@ -191,8 +189,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::INSTRUMENT_CHANGE: draw(item_cast<const InstrumentChange *>(item), painter); break;
         case ElementType::INSTRUMENT_NAME: draw(item_cast<const InstrumentName *>(item), painter); break;
 
-        case ElementType::JIANPU_DURATION_LINE: draw(item_cast<const JianpuDurationLine *>(item), painter); break;
-        case ElementType::JIANPU_OCTAVE_DOT: draw(item_cast<const JianpuOctaveDot *>(item), painter); break;
         case ElementType::JUMP: draw(item_cast<const Jump *>(item), painter); break;
 
         case ElementType::KEYSIG: draw(item_cast<const KeySig *>(item), painter); break;
@@ -281,9 +277,28 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
     }
 }
 
-void TDraw::draw_layout_artifact(ElementType kind, [[maybe_unused]] const EngravingItem *owner, [[maybe_unused]] uint32_t sub_index,
-                                 [[maybe_unused]] Painter *painter) {
+void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, uint32_t sub_index, Painter *painter) {
     switch (kind) {
+        case ElementType::JIANPU_OCTAVE_DOT: {
+            const Note *note = to_note(owner);
+            const auto &dots = note->jianpu_octave_dots();
+            IF_ASSERT_FAILED(sub_index < dots.size()) { return; }
+            const Note::JianpuOctaveDotData &dot = dots[sub_index];
+            const Color color = note->configuration()->default_color();
+            painter->set_pen(Pen(color));
+            painter->set_brush(Brush(color));
+            painter->draw_ellipse(PointF(dot.len * 0.5, 0.0), dot.radius, dot.radius);
+            break;
+        }
+        case ElementType::JIANPU_DURATION_LINE: {
+            const ChordRest *cr = to_chord_rest(owner);
+            const auto &lines = cr->jianpu_duration_lines();
+            IF_ASSERT_FAILED(sub_index < lines.size()) { return; }
+            const ChordRest::JianpuDurationLineData &line = lines[sub_index];
+            painter->set_pen(Pen(line.color, line.line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->draw_line(LineF(0.0, 0.0, line.len, 0.0));
+            break;
+        }
         default: break;
     }
 }
@@ -926,13 +941,6 @@ void TDraw::draw(const DeadSlapped *item, Painter *painter) {
 void TDraw::draw(const Dynamic *item, Painter *painter) { draw_text_base(item, painter); }
 
 void TDraw::draw(const Expression *item, Painter *painter) { draw_text_base(item, painter); }
-
-void TDraw::draw(const JianpuDurationLine *item, Painter *painter) {
-
-    const JianpuDurationLine::LayoutData *ldata = item->ldata();
-    painter->set_pen(Pen(item->cur_color(), ldata->line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
-    painter->draw_line(LineF(0.0, 0.0, ldata->len, 0.0));
-}
 
 void TDraw::draw(const Fermata *item, Painter *painter) {
     painter->set_pen(item->cur_color());
@@ -1930,15 +1938,6 @@ void TDraw::draw(const NoteDot *item, Painter *painter) {
 }
 
 void TDraw::draw(const NoteHead *item, Painter *painter) { draw(static_cast<const Symbol *>(item), painter); }
-
-void TDraw::draw(const JianpuOctaveDot *item, Painter *painter) {
-
-    const JianpuOctaveDot::LayoutData *ldata = item->ldata();
-    const double radius = ldata->radius;
-    painter->set_pen(Pen(item->cur_color()));
-    painter->set_brush(Brush(item->cur_color()));
-    painter->draw_ellipse(PointF(ldata->len * 0.5, 0), radius, radius);
-}
 
 void TDraw::draw(const NoteLineSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
