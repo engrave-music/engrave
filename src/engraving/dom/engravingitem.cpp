@@ -101,7 +101,8 @@ using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
 
 namespace mu::engraving {
-static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 184, "EngravingItem size must not grow");
+static_assert(!__is_polymorphic(EngravingItem));
+static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 176, "EngravingItem size must not grow");
 
 namespace {
 thread_local LayoutParentObserver g_layout_parent_observer = nullptr;

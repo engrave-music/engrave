@@ -101,7 +101,7 @@ private:
 
 public:
     Articulation(const Articulation &);
-    ~Articulation() override;
+    ~Articulation();
     Articulation &operator=(const Articulation &) = delete;
 
     double mag_impl() const;

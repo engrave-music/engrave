@@ -91,7 +91,7 @@ public:
     Tie(EngravingObject *parent = 0);
     Tie(const Tie &t);
 
-    ~Tie() override = default;
+    ~Tie() = default;
 
     Note *start_note() const;
     Note *start_note_impl() const;

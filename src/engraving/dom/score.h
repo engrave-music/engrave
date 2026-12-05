@@ -172,7 +172,7 @@ public:
 
     Score(const Score &) = delete;
     Score &operator=(const Score &) = delete;
-    virtual ~Score();
+    ~Score();
     Score *clone();
 
     bool is_master() const { return is_master_; }

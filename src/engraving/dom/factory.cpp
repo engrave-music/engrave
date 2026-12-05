@@ -136,7 +136,7 @@ EngravingItem *Factory::create_item(ElementType type, DummyParentOr<EngravingIte
 //! type is no parent at all.
 template <typename T>
 static DummyParentOr<T> parent_of_type_or_dummy(EngravingItem *parent, DummyParent *dummy) {
-    return parent_or_dummy(dynamic_cast<T *>(parent), dummy);
+    return parent_or_dummy(item_cast<T *>(parent, CastMode::MAYBE_BAD), dummy);
 }
 
 EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<EngravingItem> parent) {

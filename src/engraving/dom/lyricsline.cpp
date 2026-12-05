@@ -43,11 +43,12 @@ namespace mu::engraving {
 
 static const ElementStyle lyrics_line_element_style = ElementStyle::of(StyledProperty{Sid::LYRICS_DASH_LINE_THICKNESS, Pid::LINE_WIDTH});
 
-LyricsLine::LyricsLine(DummyParentOr<EngravingItem> parent) : LyricsLine(ElementType::LYRICSLINE, parent) {}
+LyricsLine::LyricsLine(DummyParentOr<EngravingItem> parent) : LyricsLine(ElementType::LYRICSLINE, parent) {
+    init_element_style_as<LyricsLine>(&::mu::engraving::lyrics_line_element_style);
+}
 
 LyricsLine::LyricsLine(const ElementType &type, DummyParentOr<EngravingItem> parent, ElementFlags f) : SLine(type, parent, f) {
     set_diagonal(false);
-    init_element_style_as<LyricsLine>(&::mu::engraving::lyrics_line_element_style);
     next_lyrics_ = 0;
 }
 

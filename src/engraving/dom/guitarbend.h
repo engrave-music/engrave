@@ -63,7 +63,7 @@ private:
 public:
     GuitarBend(EngravingObject *parent);
     GuitarBend(const GuitarBend &);
-    ~GuitarBend() override;
+    ~GuitarBend();
 
     LineSegment *create_line_segment_impl();
 
@@ -188,7 +188,7 @@ private:
 public:
     GuitarBendSegment(GuitarBend *sp);
     GuitarBendSegment(const GuitarBendSegment &);
-    ~GuitarBendSegment() override;
+    ~GuitarBendSegment();
 
     GuitarBend *guitar_bend() const { return to_guitar_bend(spanner()); }
 

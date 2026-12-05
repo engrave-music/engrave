@@ -235,7 +235,7 @@ void ContiniousElementsBuilder::build_continious_element(ChordRest *cr, ElementT
         case ContiniousElementState::CREATE_NEW_ITEM: {
             EngravingItem *eng_item = Factory::create_item(mu_type, score_->dummy());
 
-            Spanner *new_elem = dynamic_cast<Spanner *>(eng_item);
+            Spanner *new_elem = item_cast<Spanner *>(eng_item, CastMode::MAYBE_BAD);
             IF_ASSERT_FAILED(new_elem) { return; }
 
             elem = new_elem;

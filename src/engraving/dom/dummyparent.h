@@ -36,7 +36,7 @@ struct Score;
 struct DummyParent : EngravingObject {
 public:
     DummyParent(Score *score);
-    ~DummyParent() override;
+    ~DummyParent();
 
     const loia::Vec<EngravingObject *> &owned() const { return owned_; }
 

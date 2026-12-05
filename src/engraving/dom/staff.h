@@ -56,7 +56,7 @@ enum class Key : signed char;
 struct Staff final : EngravingItem {
 
 public:
-    ~Staff() override;
+    ~Staff();
 
     void init(const InstrumentTemplate *, const StaffType *staff_type, staff_idx_t template_staff_idx);
     void init_from_staff_type(const StaffType *staff_type);

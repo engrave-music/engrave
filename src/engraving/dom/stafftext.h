@@ -35,7 +35,7 @@ private:
 public:
     StaffText(DummyParentOr<Segment> parent, TextStyleType = TextStyleType::STAFF);
     StaffText(const StaffText &);
-    ~StaffText() override;
+    ~StaffText();
 
     EngravingItem *linked_clone_impl();
 

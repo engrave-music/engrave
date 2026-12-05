@@ -29,6 +29,7 @@
 #include "bracketitem.h"
 #include "chord.h"
 #include "chordline.h"
+#include "destroydispatch.h"
 #include "dummyparent.h"
 #include "dynamic.h"
 #include "editing/mutationsession.h"
@@ -61,7 +62,8 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-static_assert(sizeof(EngravingObject) == 80, "EngravingObject size must not grow");
+static_assert(!__is_polymorphic(EngravingObject));
+static_assert(sizeof(EngravingObject) == 72, "EngravingObject size must not grow");
 
 namespace {
 bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept {
@@ -163,6 +165,8 @@ EngravingObject::~EngravingObject() {
         }
     }
 }
+
+void EngravingObject::operator delete(EngravingObject *ptr, std::destroying_delete_t) noexcept { DestroyDispatch::destroy(ptr); }
 
 void EngravingObject::attach_to_parent_list(bool allow_measure_tuplet) {
     if (!parent_ || layout_owned_) {

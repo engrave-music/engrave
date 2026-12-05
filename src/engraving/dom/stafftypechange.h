@@ -37,7 +37,7 @@ private:
     DECLARE_CLASSOF(ElementType::STAFFTYPE_CHANGE)
 
 public:
-    ~StaffTypeChange() override;
+    ~StaffTypeChange();
 
     const StaffType *staff_type() const { return staff_type_; }
 

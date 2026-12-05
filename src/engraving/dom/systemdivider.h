@@ -40,7 +40,7 @@ private:
 public:
     SystemDivider(DummyParentOr<System> parent);
     SystemDivider(const SystemDivider &);
-    ~SystemDivider() override;
+    ~SystemDivider();
 
     SystemDividerType divider_type() const { return divider_type_; }
 

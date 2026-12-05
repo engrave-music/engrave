@@ -230,7 +230,7 @@ private:
 public:
     TBox(Score *parent);
     TBox(const TBox &);
-    ~TBox() override;
+    ~TBox();
 
     Text *text() const { return text_; }
 

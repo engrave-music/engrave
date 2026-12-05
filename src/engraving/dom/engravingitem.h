@@ -315,7 +315,7 @@ static_assert(sizeof(void *) != 8 || sizeof(loia::Vec<int>) != 24 || sizeof(Item
 
 ///     \brief Base class of score layout elements
 ///
-///     The EngravingItem class is the virtual base class of all
+///     The EngravingItem class is the base class of all
 ///     score layout elements.
 
 struct EngravingItem : EngravingObject {
@@ -333,7 +333,7 @@ public:
 
     AuthoredChildKey authored_child;
 
-    virtual ~EngravingItem();
+    ~EngravingItem();
 
     EngravingItem &operator=(const EngravingItem &) = delete;
 
@@ -804,7 +804,8 @@ private:
     void set_has_right_parenthesis(bool v, bool add_to_linked = true, bool generated = false);
 };
 
-static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) <= 184);
+static_assert(!__is_polymorphic(EngravingItem));
+static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) <= 176);
 
 using LayoutParentObserver = void (*)(const EngravingItem *);
 

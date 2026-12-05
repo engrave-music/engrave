@@ -1243,7 +1243,7 @@ void TWrite::write(const Box *item, XmlWriter &xml, WriteContext &ctx) {
 
 void TWrite::write_box_properties(const Box *item, XmlWriter &xml, WriteContext &ctx) {
     if (item->is_h_box()) {
-        return write_properties(dynamic_cast<const HBox *>(item), xml, ctx);
+        return write_properties(static_cast<const HBox *>(item), xml, ctx);
     }
     return write_properties(item, xml, ctx);
 }

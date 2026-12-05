@@ -56,7 +56,7 @@ private:
     DECLARE_CLASSOF(ElementType::BAR_LINE)
 
 public:
-    ~BarLine() override;
+    ~BarLine();
 
     BarLine &operator=(const BarLine &) = delete;
 

@@ -8,6 +8,7 @@
 #include "engraving/dom/accidental.h"
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/beam.h"
+#include "engraving/dom/box.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/guitarbend.h"
 #include "engraving/dom/lyrics.h"
@@ -15,6 +16,7 @@
 #include "engraving/dom/sharedpart.h"
 #include "engraving/dom/tapping.h"
 #include "engraving/dom/tremolotwochord.h"
+#include "engraving/engravingproject.h"
 #include "engraving/infrastructure/domchildren.h"
 #include "engraving/rendering/score/beamlayout.h"
 #include "engraving/rendering/score/chordlayout.h"
@@ -1075,4 +1077,68 @@ TEST(LayoutDataStore, SpannerDestructionAfterDiscardPrunesChordSpannerSets) {
     // Subsequent layout must traverse chord spanner sets without touching freed pointers.
     master.set_layout_all();
     master.ensure_layout();
+}
+
+TEST(DestroyDispatch, NonPolymorphicDomAndDestroyingDelete) {
+    using namespace mu::engraving;
+
+    static_assert(!__is_polymorphic(EngravingObject));
+    static_assert(!__is_polymorphic(EngravingItem));
+    static_assert(!__is_polymorphic(Score));
+    static_assert(!__is_polymorphic(MasterScore));
+    static_assert(!__is_polymorphic(Note));
+    static_assert(!__is_polymorphic(GraceNotesGroup));
+    static_assert(sizeof(EngravingObject) == 72);
+    static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 176);
+
+    auto opened = g_engine->open(write470_fixture());
+    ASSERT_TRUE(opened);
+    auto &master = master_of(**opened);
+
+    // GraceNotesGroup uses multiple inheritance (EngravingItem, loia::Vec<Chord *>);
+    // EngravingObject must stay at offset 0 and delete cleanly through EngravingObject *.
+    auto *gng = new GraceNotesGroup(master.dummy());
+    EXPECT_EQ(static_cast<const void *>(static_cast<const EngravingObject *>(gng)), static_cast<const void *>(gng));
+    EngravingObject *gng_obj = gng;
+    delete gng_obj;
+
+    // Deleting a Chord via EngravingObject * must run ~Chord() (destroying its owned Note)
+    // and deallocate with sizeof(Chord).
+    Chord *chord = Factory::create_chord(master.dummy());
+    Note *note = Factory::create_note(chord);
+    chord->add(note);
+    const EID note_eid = note->assign_new_eid();
+    ASSERT_EQ(master.eid_register()->item_from_eid(note_eid), note);
+    EngravingObject *chord_obj = chord;
+    delete chord_obj;
+    EXPECT_EQ(master.eid_register()->item_from_eid(note_eid), nullptr);
+
+    // Deleting a VBox via EngravingItem * must run ~VBox() and deallocate with sizeof(VBox).
+    EngravingItem *vbox_item = Factory::create_v_box(&master);
+    delete vbox_item;
+
+    // Deleting a MasterScore via Score * must dispatch to ~MasterScore() (clearing
+    // project->master_score()) and deallocate with sizeof(MasterScore).
+    auto project = EngravingProject::create(master.services());
+    Score *as_score = project->master_score();
+    ASSERT_NE(as_score, nullptr);
+    ASSERT_TRUE(as_score->is_master());
+    ASSERT_TRUE(Score::is_alive(as_score));
+    delete as_score;
+    EXPECT_EQ(project->master_score(), nullptr);
+    EXPECT_FALSE(Score::is_alive(as_score));
+
+    // Deleting a non-master Score via EngravingObject * must dispatch to ~Score()
+    // and deallocate with sizeof(Score).
+    Score *excerpt = master.create_score();
+    ASSERT_NE(excerpt, nullptr);
+    ASSERT_FALSE(excerpt->is_master());
+    ASSERT_TRUE(Score::is_alive(excerpt));
+    EngravingObject *excerpt_obj = excerpt;
+    delete excerpt_obj;
+    EXPECT_FALSE(Score::is_alive(excerpt));
+
+    // Null deletion through base pointer must be a no-op.
+    EngravingObject *null_obj = nullptr;
+    delete null_obj;
 }

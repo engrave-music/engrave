@@ -35,7 +35,7 @@ namespace mu::engraving {
 
 struct BSymbol : EngravingItem {
 public:
-    ~BSymbol() override;
+    ~BSymbol();
 
     Segment *segment() const { return (Segment *) ownership_parent(); }
 

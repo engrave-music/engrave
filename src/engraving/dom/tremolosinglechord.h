@@ -42,7 +42,7 @@ public:
 
     TremoloSingleChord &operator=(const TremoloSingleChord &) = delete;
 
-    ~TremoloSingleChord() override;
+    ~TremoloSingleChord();
 
     Chord *chord() const { return to_chord(ownership_parent()); }
 

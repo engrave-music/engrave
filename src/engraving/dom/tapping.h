@@ -36,7 +36,7 @@ private:
 
 public:
     Tapping(const Tapping &);
-    ~Tapping() override;
+    ~Tapping();
 
     AuthoredOverrideTable authored_overrides;
 

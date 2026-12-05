@@ -39,7 +39,7 @@ struct SpannerSegment : EngravingItem {
 
 public:
 
-    ~SpannerSegment() override;
+    ~SpannerSegment();
 
     double mag_impl() const;
     Fraction tick_impl() const;
@@ -173,7 +173,7 @@ public:
 
     enum class Anchor : unsigned char { SEGMENT, MEASURE, CHORDREST, NOTE };
 
-    ~Spanner() override;
+    ~Spanner();
 
     double mag_impl() const;
 

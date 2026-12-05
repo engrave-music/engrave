@@ -40,7 +40,7 @@ private:
 
 public:
     Arpeggio(const Arpeggio &a);
-    ~Arpeggio() override;
+    ~Arpeggio();
 
     ArpeggioType arpeggio_type() const { return arpeggio_type_; }
 

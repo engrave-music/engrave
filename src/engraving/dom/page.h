@@ -53,7 +53,7 @@ private:
     DECLARE_CLASSOF(ElementType::PAGE)
 
 public:
-    ~Page() override;
+    ~Page();
 
     //! A page is owned by its score. This overload hides EngravingItem::setOwnershipParent,
     //! so that no other parent can be set by accident.

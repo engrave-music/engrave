@@ -44,7 +44,7 @@ public:
 
     TremoloTwoChord &operator=(const TremoloTwoChord &) = delete;
 
-    ~TremoloTwoChord() override;
+    ~TremoloTwoChord();
 
     Chord *chord() const { return to_chord(ownership_parent()); }
 

@@ -1995,7 +1995,7 @@ void TRead::read(TBox *b, XmlReader &e, ReadContext &ctx) {
 
 bool TRead::read_box_properties(Box *b, XmlReader &e, ReadContext &ctx) {
     if (b->is_h_box()) {
-        return read_properties(dynamic_cast<HBox *>(b), e, ctx);
+        return read_properties(static_cast<HBox *>(b), e, ctx);
     }
     return read_properties(b, e, ctx);
 }
@@ -4709,7 +4709,7 @@ static constexpr loia::Array<Pid, 18> text_base_property_id{{
 
 bool TRead::read_text_properties(TextBase *t, XmlReader &xml, ReadContext &ctx) {
     if (t->is_staff_text_base()) {
-        return read_properties(dynamic_cast<StaffTextBase *>(t), xml, ctx);
+        return read_properties(static_cast<StaffTextBase *>(t), xml, ctx);
     }
     return read_properties(t, xml, ctx);
 }

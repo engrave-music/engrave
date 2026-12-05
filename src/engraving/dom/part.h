@@ -74,7 +74,7 @@ public:
     Part(Score *score = nullptr, ElementType type = ElementType::PART);
     Part(const Part &) = delete;
     Part &operator=(const Part &) = delete;
-    ~Part() override;
+    ~Part();
     void init_from_instr_template(const InstrumentTemplate *);
 
     const muse::ID &id() const;

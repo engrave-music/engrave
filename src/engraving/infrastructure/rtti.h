@@ -214,10 +214,9 @@ To item_cast(From from, CastMode mode = CastMode::CHECK) noexcept {
                           item_type_allows<Target>(from);
                       }) {
             const bool matches = from && item_type_allows<Target>(from);
-            assert(matches == (dynamic_cast<To>(from) != nullptr));
             casted = matches ? static_cast<To>(from) : nullptr;
         } else {
-            casted = dynamic_cast<To>(from);
+            static_assert(loia::is_same_v<To, void>, "item_cast target must satisfy item_type_allows");
         }
         if (mode == CastMode::CHECK) {
             if (!(casted || !from)) {
