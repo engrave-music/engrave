@@ -136,6 +136,7 @@ static void create_pre_bends(const BendDataContext &bend_data_ctx, mu::engraving
                 if (tie_for) {
                     tied_note = tie_for->end_note();
                     start_note->remove(tie_for);
+                    delete tie_for;
                 }
 
                 while (tied_note) {
@@ -257,6 +258,7 @@ static void create_grace_after_notes(const GraceAfterTrackMap &data, GuitarBendT
                     if (tie_for && tie_for->end_note()) {
                         Note *tied_note = tie_for->end_note();
                         main_note->remove(tie_for);
+                        delete tie_for;
                         GuitarBend *tie_bend = score->add_guitar_bend(type, current_note, tied_note);
                         if (tie_bend) {
                             tie_bend->set_end_time_factor(last_grace_data.end_factor);
@@ -341,6 +343,7 @@ static void create_tied_spans(const TiedNotesTrackMap &data, GuitarBendType type
                 Tie *tie = start_note->tie_for();
                 if (tie) {
                     start_note->remove(tie);
+                    delete tie;
                 }
 
                 GuitarBend *bend = score->add_guitar_bend(type, start_note, end_note);

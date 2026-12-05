@@ -731,6 +731,12 @@ static void add_ties(Note *original_note, Note *new_note, TieMap &tie_map, Score
         Tie *tie = to_tie(original_note->tie_for()->linked_clone());
         tie->set_end_note(nullptr);
         tie->set_score(score);
+        if (Tie *existing = new_note->tie_for(); existing && existing != tie) {
+            new_note->set_tie_for(nullptr);
+            if (existing->parent() == new_note) {
+                delete existing;
+            }
+        }
         new_note->set_tie_for(tie);
         tie->set_start_note(new_note);
         tie->set_track(new_note->track());
@@ -941,6 +947,10 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
                         ne->set_track(track_zero_voice(track));
                         ne->set_score(score);
                         ns = nm->get_segment(oseg->segment_type(), oseg->tick());
+                        if (EngravingItem *existing = ns->element(ne->track()); existing && existing != ne) {
+                            ns->remove(existing);
+                            delete existing;
+                        }
                         ns->add(ne);
                     }
 
@@ -1509,6 +1519,9 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
                         ne->set_score(score);
                         ne->style_changed();
                         ne->scan_elements([&](EngravingItem *new_element) { update_spatium(oef, new_element); });
+                        if (EngravingItem *existing = ns->element(ne->track()); existing && existing != ne) {
+                            score->remove_element_tracked(existing);
+                        }
                         add_element(ne);
                     }
                 }
@@ -1553,6 +1566,9 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
                 ne->set_score(score);
                 ne->style_changed();
                 ne->scan_elements([&](EngravingItem *new_element) { update_spatium(oe, new_element); });
+                if (EngravingItem *existing = ns->element(ne->track()); existing && existing != ne) {
+                    score->remove_element_tracked(existing);
+                }
                 add_element(ne);
 
                 if (!oe->is_chord_rest()) {

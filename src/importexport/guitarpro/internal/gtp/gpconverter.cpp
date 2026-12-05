@@ -417,6 +417,7 @@ void GPConverter::fix_empty_measures() {
                 }
 
                 seg_item_pairs[i].first->remove(rest);
+                delete rest;
             }
 
             Rest *rest = to_rest(seg_item_pairs[0].second);
@@ -498,9 +499,14 @@ void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, int32_t 
                 if (last_time_sig.numerator != sig.numerator || last_time_sig.denominator != sig.denominator) {
                     return;
                 }
+                const track_idx_t ts_track = staff_idx * ::mu::iex::guitarpro::GPConverter::voices;
+                if (EngravingItem *existing = s->element(ts_track)) {
+                    s->remove(existing);
+                    delete existing;
+                }
                 TimeSig *ts = Factory::create_time_sig(s);
                 ts->set_sig(score_time_sig);
-                ts->set_track(staff_idx * ::mu::iex::guitarpro::GPConverter::voices);
+                ts->set_track(ts_track);
                 ts->set_large_parentheses(true);
                 s->add(ts);
             }
@@ -516,6 +522,7 @@ void GPConverter::convert_voices(const loia::Vec<loia::Box<GPVoice>> &voices, Co
     if (voices.empty()) {
         ctx.cur_tick = score_value->last_measure()->tick();
         fill_uncompleted_measure(ctx);
+        return;
     }
 
     track_idx_t current_track_first_voice = ctx.cur_track;
@@ -2788,6 +2795,9 @@ void GPConverter::clear_defected_grace_chord(ChordRestContainer &grace_ghords) {
                     }
                 }
             }
+        }
+        if (Segment *seg = p_cr->segment(); seg && seg->element(p_cr->track()) == p_cr) {
+            seg->remove(p_cr);
         }
         delete p_cr;
     }

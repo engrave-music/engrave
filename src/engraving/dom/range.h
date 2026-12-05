@@ -35,6 +35,7 @@ struct EngravingItem;
 struct Measure;
 struct Tuplet;
 struct Segment;
+enum class SegmentType;
 struct Spanner;
 struct ScoreRange;
 struct ChordRest;
@@ -99,6 +100,7 @@ private:
 
 struct Annotation {
     Fraction tick;
+    SegmentType seg_type{};
     EngravingItem *e = nullptr;
 };
 
@@ -123,7 +125,7 @@ struct ScoreRange {
 
 protected:
     loia::Vec<Spanner *> spanner_;
-    loia::Vec<Annotation> annotations_;
+    mutable loia::Vec<Annotation> annotations_;
 
 private:
     struct BarLinesBackup {
@@ -234,7 +236,7 @@ private:
     friend struct TrackList;
 
     loia::Vec<TrackList *> tracks_;
-    loia::Vec<Tie *> start_ties_;
+    mutable loia::Vec<Tie *> start_ties_;
     loia::Vec<SpacerBackup> spacers_;
     loia::Vec<JumpsMarkersBackup> jumps_markers_;
     loia::HashMap<const Chord *, const Chord *> read_chords_;

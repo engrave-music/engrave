@@ -1049,8 +1049,14 @@ void EngravingItem::add_impl(EngravingItem *e) {
             Parenthesis *p = to_parenthesis(e);
             p->set_visible(visible());
             if (p->direction() == DirectionH::LEFT) {
+                if (left_parenthesis_ && left_parenthesis_ != p) {
+                    delete left_parenthesis_;
+                }
                 left_parenthesis_ = p;
             } else if (p->direction() == DirectionH::RIGHT) {
+                if (right_parenthesis_ && right_parenthesis_ != p) {
+                    delete right_parenthesis_;
+                }
                 right_parenthesis_ = p;
             }
             break;

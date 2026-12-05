@@ -207,6 +207,7 @@ static void create_split_duration_bends_for_chord(const BendDataContextSplitChor
         if (tie_for) {
             tied_note = tie_for->end_note();
             start_note->remove(tie_for);
+            delete tie_for;
         }
 
         while (tied_note) {
@@ -242,6 +243,7 @@ static void remove_reduntant_chords(const BendDataContextSplitChord &bend_data_c
             }
 
             cur_segment->remove(current_chord);
+            delete current_chord;
         }
     }
 }

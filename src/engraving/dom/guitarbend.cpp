@@ -774,6 +774,14 @@ GuitarBendSegment::GuitarBendSegment(const GuitarBendSegment &s) : LineSegment(s
 
 GuitarBendSegment::~GuitarBendSegment() { delete text_; }
 
+void GuitarBendSegment::set_bend_text(GuitarBendText *t) {
+    if (text_ == t) {
+        return;
+    }
+    delete text_;
+    text_ = t;
+}
+
 PropertyValue GuitarBendSegment::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::BEND_VERTEX_OFF: return vertex_point_off();

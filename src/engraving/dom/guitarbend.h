@@ -209,7 +209,7 @@ public:
 
     GuitarBendText *bend_text() const { return text_; }
 
-    void set_bend_text(GuitarBendText *t) { text_ = t; }
+    void set_bend_text(GuitarBendText *t);
 
     bool is_user_modified_impl() const;
 

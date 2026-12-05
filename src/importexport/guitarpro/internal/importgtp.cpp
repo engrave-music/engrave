@@ -1313,7 +1313,11 @@ void GuitarPro::rests_for_empty_beats(Segment *seg, Measure *measure, ChordRest 
             cr->set_visible(false);
             seg->add(cr);
         } else {
+            if (last_segment == seg) {
+                last_segment = nullptr;
+            }
             measure->remove(seg);
+            delete seg;
         }
     }
 }

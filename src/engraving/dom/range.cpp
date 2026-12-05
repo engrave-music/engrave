@@ -175,7 +175,9 @@ void TrackList::append_tuplet(Tuplet *src_tuplet, Tuplet *dst_tuplet) {
             for (EngravingItem *ee : seg->annotations()) {
                 bool add_sys_object = ee->system_flag() && !ee->is_linked() && ee->track() == 0 && e->track() == 0;
                 if (add_sys_object || (!ee->system_flag() && ee->track() == e->track())) {
-                    range_->annotations_.push_back({seg->tick(), ee->clone()});
+                    EngravingItem *clone = ee->clone();
+                    clone->move_to_dummy();
+                    range_->annotations_.push_back({seg->tick(), seg->segment_type(), clone});
                 }
             }
         }
@@ -208,7 +210,12 @@ void TrackList::combine_tuplet(Tuplet *dst, Tuplet *src) {
             // forward ties
             int i = 0;
             for (Note *n : bc->notes()) {
-                n->set_tie_for(chord->notes()[i]->tie_for());
+                Tie *next_tie = chord->notes()[i]->tie_for();
+                if (Tie *old_tie = n->tie_for(); old_tie && old_tie != next_tie && old_tie->parent() == n) {
+                    n->set_tie_for(nullptr);
+                    delete old_tie;
+                }
+                n->set_tie_for(next_tie);
                 ++i;
             }
             range_->record_read_chord(chord, bc);
@@ -269,7 +276,9 @@ void TrackList::append(EngravingItem *e) {
                 for (EngravingItem *ee : s1->annotations()) {
                     bool add_sys_object = ee->system_flag() && !ee->is_linked() && ee->track() == 0 && e->track() == 0;
                     if (add_sys_object || (!ee->system_flag() && ee->track() == e->track())) {
-                        range_->annotations_.push_back({s1->tick(), ee->clone()});
+                        EngravingItem *clone = ee->clone();
+                        clone->move_to_dummy();
+                        range_->annotations_.push_back({s1->tick(), s1->segment_type(), clone});
                     }
                 }
                 if (e->is_chord()) {
@@ -290,7 +299,12 @@ void TrackList::append(EngravingItem *e) {
                         // forward ties
                         int idx = 0;
                         for (Note *n : bc->notes()) {
-                            n->set_tie_for(chord->notes()[idx]->tie_for());
+                            Tie *next_tie = chord->notes()[idx]->tie_for();
+                            if (Tie *old_tie = n->tie_for(); old_tie && old_tie != next_tie && old_tie->parent() == n) {
+                                n->set_tie_for(nullptr);
+                                delete old_tie;
+                            }
+                            n->set_tie_for(next_tie);
                             ++idx;
                         }
                         delete element;
@@ -382,7 +396,9 @@ void TrackList::read(const Segment *fs, const Segment *es) {
                     continue;
                 }
                 if (ee->track() == track_) {
-                    range_->annotations_.push_back({s->tick(), ee->clone()});
+                    EngravingItem *clone = ee->clone();
+                    clone->move_to_dummy();
+                    range_->annotations_.push_back({s->tick(), s->segment_type(), clone});
                 }
             }
             continue;
@@ -394,6 +410,7 @@ void TrackList::read(const Segment *fs, const Segment *es) {
             r->reset();
             append(r);
             tick += r->ticks();
+            delete r;
         } else if (e->is_chord_rest()) {
             DurationElement *de = to_duration_element(e);
             Fraction gap = s->tick() - tick;
@@ -763,6 +780,14 @@ bool TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *writt
 
 ScoreRange::~ScoreRange() {
     muse::delete_all(tracks_);
+    for (Annotation &a : annotations_) {
+        delete a.e;
+    }
+    annotations_.clear();
+    for (Tie *tie : start_ties_) {
+        delete tie;
+    }
+    start_ties_.clear();
     delete_note_spanners();
     delete_bar_lines();
     delete_spacers();
@@ -1120,6 +1145,14 @@ void ScoreRange::read(Segment *first, Segment *last, bool read_spanner) {
     track_idx_t end_track = score->nstaves() * ::mu::engraving::voices;
 
     spanner_.clear();
+    for (Annotation &a : annotations_) {
+        delete a.e;
+    }
+    annotations_.clear();
+    for (Tie *tie : start_ties_) {
+        delete tie;
+    }
+    start_ties_.clear();
     read_chords_.clear();
     continuation_boundaries_.clear();
     delete_note_spanners();
@@ -1307,26 +1340,34 @@ bool ScoreRange::write(Score *score, const Fraction &tick) const {
         }
         score->add_element_linked(s);
     }
-    for (const Annotation &a : annotations_) {
+    for (Annotation &a : annotations_) {
+        if (!a.e) {
+            continue;
+        }
         Measure *tm = score->tick2measure(a.tick);
-        Segment *op = to_segment(a.e->ownership_parent());
         Fraction dest_tick = a.e->is_rehearsal_mark() ? tm->tick() : a.tick; // Ensure reharsal mark can only go at measure start
-        Segment *s = tm->ensure_segment(op->segment_type(), dest_tick);
+        Segment *s = tm->ensure_segment(a.seg_type, dest_tick);
         if (s) {
             a.e->set_ownership_parent(s);
             score->add_element_linked(a.e);
+            a.e = nullptr;
         }
     }
 
     // Restore ties to the beginning of the first measure
-    for (Tie *tie : start_ties_) {
+    for (Tie *&tie : start_ties_) {
+        if (!tie) {
+            continue;
+        }
         Note *end_note = search_tie_note(tie->start_note());
         if (!end_note) {
             delete tie;
+            tie = nullptr;
             continue;
         }
         tie->set_end_note(end_note);
         score->add_element_tracked(tie);
+        tie = nullptr;
     }
 
     restore_bar_lines(score, tick);
