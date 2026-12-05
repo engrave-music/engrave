@@ -338,11 +338,8 @@ Measure::~Measure() {
     }
     // Tear down layout-owned segments and mm-rest while MeasureBase is still alive.
     release_layout_data();
-    for (Segment *s = first(); s;) {
-        Segment *ns = s->next();
-        delete s;
-        s = ns;
-    }
+    auto owned = segments_.take_all();
+    muse::delete_all(owned);
     while (!tuplets_.empty()) {
         delete tuplets_.back();
     }
@@ -619,18 +616,19 @@ ChordRest *Measure::find_chord_rest(Fraction t, track_idx_t track) const {
 }
 
 Segment *Measure::tick2segment(const Fraction &input_t, SegmentType st) {
-    Fraction t = input_t - tick();
-    for (Segment &s : segments_) {
-        if (s.rtick() == t) {
-            if (s.segment_type() & st) {
-                return &s;
+    const Fraction t = input_t - tick();
+    const auto &keys = segments_.keys();
+    const size_t n = keys.size();
+    for (size_t i = 0; i < n; ++i) {
+        if (keys[i].rtick == t) {
+            if (keys[i].type & st) {
+                return segments_.items()[i];
             }
-        }
-        if (s.rtick() > t) {
+        } else if (keys[i].rtick > t) {
             break;
         }
     }
-    return 0;
+    return nullptr;
 }
 
 //    Search for a segment of type st at measure relative
@@ -655,7 +653,7 @@ void Measure::rebuild_rendered_segments() {
         while (position != rendered.end() && (*position)->rtick() == s->rtick() && !s->goes_before(*position, true)) ++position;
         rendered.insert(position, s);
     };
-    for (auto *s = first(); s; s = s->next()) insert(s);
+    for (auto *s : segments_.items()) insert(s);
     for (auto *s : ldata()->segments) {
         if (!find_segment_r(s->segment_type(), s->rtick())) insert(s);
     }
@@ -764,23 +762,35 @@ Segment *Measure::find_rendered_segment(SegmentType type, const Fraction &tick) 
 }
 
 Segment *Measure::find_segment_r(SegmentType st, const Fraction &t) const {
-    Segment *s;
+    const auto &keys = segments_.keys();
+    const size_t n = keys.size();
+    if (n == 0) {
+        return nullptr;
+    }
+    size_t i = 0;
     if (t > (ticks() * Fraction(1, 2))) {
-        // search backwards
-        for (s = last(); s && s->rtick() > t; s = s->prev()) {}
-        while (s && s->prev() && s->prev()->rtick() == t) {
-            s = s->prev();
+        i = n;
+        while (i > 0 && keys[i - 1].rtick > t) {
+            --i;
+        }
+        if (i == 0) {
+            return nullptr;
+        }
+        --i;
+        while (i > 0 && keys[i - 1].rtick == t) {
+            --i;
         }
     } else {
-        // search forwards
-        for (s = first(); s && s->rtick() < t; s = s->next()) {}
-    }
-    for (; s && s->rtick() == t; s = s->next()) {
-        if (s->segment_type() & st) {
-            return s;
+        while (i < n && keys[i].rtick < t) {
+            ++i;
         }
     }
-    return 0;
+    for (; i < n && keys[i].rtick == t; ++i) {
+        if (keys[i].type & st) {
+            return segments_.items()[i];
+        }
+    }
+    return nullptr;
 }
 
 Segment *Measure::ensure_segment_r(SegmentType type, const Fraction &t) {
@@ -796,14 +806,14 @@ Segment *Measure::ensure_segment_r(SegmentType type, const Fraction &t) {
 //    position t.
 
 Segment *Measure::find_first_r(SegmentType st, const Fraction &t) const {
-    Segment *s;
-    // search forwards
-    for (s = first(); s && s->rtick() <= t; s = s->next()) {
-        if (s->segment_type() & st) {
-            return s;
+    const auto &keys = segments_.keys();
+    const size_t n = keys.size();
+    for (size_t i = 0; i < n && keys[i].rtick <= t; ++i) {
+        if (keys[i].type & st) {
+            return segments_.items()[i];
         }
     }
-    return 0;
+    return nullptr;
 }
 
 Segment *Measure::get_chord_rest_or_time_tick_segment(const Fraction &f) {
@@ -847,16 +857,20 @@ void Measure::add_impl(EngravingItem *e) {
         case ElementType::SEGMENT: {
             Segment *seg = to_segment(e);
             Fraction t = seg->rtick();
-            Segment *s;
-
-            for (s = first(); s && s->rtick() < t; s = s->next()) {}
+            const auto &keys = segments_.keys();
+            size_t idx = 0;
+            while (idx < keys.size() && keys[idx].rtick < t) {
+                ++idx;
+            }
+            Segment *s = idx < segments_.items().size() ? segments_.items()[idx] : nullptr;
             while (s && s->rtick() == t) {
                 if (!seg->is_chord_rest_type() && (seg->segment_type() == s->segment_type())) {
                     if (seg->is_type(SegmentType::BAR_LINE_TYPES)) {
                         // Barline segments are regenerated every layout
                         // We need to remove the regenerated segment when undoing to ensure the original element is added back to the score
+                        Segment *next = s->next();
                         segments_.remove(s);
-                        s = s->next();
+                        s = next;
                         continue;
                     }
                     /// HACK: REMOVED to prevent crash in 4.4.3.

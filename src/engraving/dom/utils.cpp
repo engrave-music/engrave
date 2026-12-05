@@ -134,23 +134,32 @@ Segment *Score::tick2segment(const Fraction &t, bool first, SegmentType st, bool
 
     if (m == 0) {
         LOGD() << "no measure for tick " << tick.ticks();
-        return 0;
+        return nullptr;
     }
-    for (Segment *segment = m->first(st); segment;) {
-        Fraction t1 = segment->tick();
-        Segment *nsegment = segment->next(st);
+    const Fraction mtick = m->tick();
+    const auto &keys = m->segments().keys();
+    const auto &items = m->segments().items();
+    const size_t n = keys.size();
+    size_t prev_match = n;
+    for (size_t i = 0; i < n; ++i) {
+        if (!(keys[i].type & st)) {
+            continue;
+        }
+        const Fraction t1 = mtick + keys[i].rtick;
+        if (prev_match < n) {
+            if (tick < t1) {
+                return items[prev_match];
+            }
+            prev_match = n;
+        }
         if (tick == t1) {
             if (first) {
-                return segment;
-            } else {
-                if (!nsegment || tick < nsegment->tick()) {
-                    return segment;
-                }
+                return items[i];
             }
+            prev_match = i;
         }
-        segment = nsegment;
     }
-    return 0;
+    return prev_match < n ? items[prev_match] : nullptr;
 }
 
 Segment *Score::tick2segment(const Fraction &tick) const { return tick2segment(tick, false, SegmentType::ALL, false); }

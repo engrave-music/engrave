@@ -627,7 +627,8 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
 
             if (options.move_signatures_clef || is_beginning) {
                 for (size_t staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
-                    for (Segment *s = measure_insert->first(); s && s->rtick().is_zero(); s = s->next()) {
+                    for (Segment *s = measure_insert->first(), *next = nullptr; s && s->rtick().is_zero(); s = next) {
+                        next = s->next();
                         if (!s->enabled()) {
                             continue;
                         }

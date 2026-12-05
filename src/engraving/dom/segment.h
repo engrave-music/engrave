@@ -121,23 +121,23 @@ public:
 
     inline bool is_active() const { return !is_time_tick_type() && enabled() && visible(); }
 
-    Segment *next() const { return next_; }
+    static constexpr uint32_t invalid_seg_index = ~uint32_t{0};
+
+    uint32_t seg_index() const noexcept { return seg_index_; }
+
+    Segment *next() const;
 
     Segment *next(SegmentType) const;
     Segment *next_active() const;
     Segment *next_enabled() const;
     Segment *next_in_staff(staff_idx_t staff_idx, SegmentType t = SegmentType::CHORD_REST) const;
 
-    void set_next(Segment *e) { next_ = e; }
-
-    Segment *prev() const { return prev_; }
+    Segment *prev() const;
 
     Segment *prev(SegmentType) const;
     Segment *prev_with_elements_on_track(track_idx_t track_idx, SegmentType seg_type = SegmentType::CHORD_REST) const;
     Segment *prev_active() const;
     Segment *prev_enabled() const;
-
-    void set_prev(Segment *e) { prev_ = e; }
 
     // don’t stop at measure boundary:
     Segment *next1() const;
@@ -302,11 +302,7 @@ public:
 
     Fraction rtick_impl() const { return tick_; }
 
-    void set_rtick(const Fraction &v) {
-        assert(v >= Fraction(0, 1));
-        if (tick_ != v) touch_source_subtree(*this);
-        tick_ = v;
-    }
+    void set_rtick(const Fraction &v);
 
     Fraction tick_impl() const;
 
@@ -481,6 +477,7 @@ private:
 
     friend struct CloneDispatch;
     friend struct Factory;
+    friend struct SegmentList;
     Segment(DummyParentOr<Measure> m);
     Segment(DummyParentOr<Measure>, SegmentType, const Fraction &);
     Segment(const Segment &);
@@ -491,14 +488,12 @@ private:
     void set_empty(bool val) const { set_flag(ElementFlag::EMPTY, val); }
 
     SegmentType segment_type_ = SegmentType::INVALID;
+    uint32_t seg_index_ = invalid_seg_index;
     Fraction tick_;  // { Fraction(0, 1) };
     Fraction ticks_; // { Fraction(0, 1) };
     Spatium extra_leading_space_;
     double stretch_ = 1.0;
     double width_offset_ = 0.0; // part of the segment width that will not be stretched during system justification
-
-    Segment *next_ = nullptr; // linked list of segments inside a measure
-    Segment *prev_ = nullptr;
 
     loia::Vec<EngravingItem *> annotations_;
 

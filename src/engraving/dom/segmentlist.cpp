@@ -22,6 +22,8 @@
 
 #include "segmentlist.h"
 
+#include <loia/utility.h>
+
 #include "global/types/text_ops.h"
 #include "log.h"
 #include "measure.h"
@@ -31,76 +33,105 @@
 using namespace mu;
 
 namespace mu::engraving {
-//---------------------------------------------------------
-//   clone
-//---------------------------------------------------------
-
-void SegmentList::clear() {
+void SegmentList::invalidate_owner() {
     if (owner_) {
         owner_->mutldata()->rendered.clear();
         owner_->mutldata()->segment_output_invalid = true;
         owner_->mutldata()->set_need_layout(true);
         owner_->score()->invalidate_layout(owner_->tick(), owner_->end_tick());
     }
+}
+
+void SegmentList::reindex_from(size_t start_idx) noexcept {
+    for (size_t i = start_idx; i < items_.size(); ++i) {
+        items_[i]->seg_index_ = static_cast<uint32_t>(i);
+    }
+}
+
+void SegmentList::clear() {
+    invalidate_owner();
 
     if (owner_) source_collection_cleared(*owner_, SourceCollection::SEGMENTS);
-    first_ = last_ = nullptr;
-    size_ = 0;
+    for (Segment *s : items_) {
+        s->seg_index_ = Segment::invalid_seg_index;
+    }
+    items_.clear();
+    keys_.clear();
+}
+
+loia::Vec<Segment *> SegmentList::take_all() {
+    for (Segment *s : items_) {
+        s->seg_index_ = Segment::invalid_seg_index;
+    }
+    keys_.clear();
+    loia::Vec<Segment *> taken = loia::move(items_);
+    items_.clear();
+    return taken;
 }
 
 void SegmentList::set_source_owner(Measure *owner) {
     owner_ = owner;
-    if (owner_)
-        for (auto *s = first_; s; s = s->next()) source_child_added(*owner_, s);
+    if (owner_) {
+        for (Segment *s : items_) {
+            if (s->ownership_parent() != owner_) {
+                s->set_ownership_parent(owner_);
+            }
+            source_child_added(*owner_, s);
+        }
+    }
 }
 
 SegmentList SegmentList::clone() const {
     SegmentList dl;
-    Segment *s = first_;
-    for (int i = 0; i < size_; ++i) {
+    dl.items_.reserve(items_.size());
+    dl.keys_.reserve(keys_.size());
+    for (Segment *s : items_) {
         Segment *ns = s->clone();
         dl.push_back(ns);
-        s = s->next();
     }
     dl.check();
     return dl;
 }
 
 Segment *SegmentList::at(int index) const {
-    Segment *s = first_;
-    for (int i = 0; i < size_; ++i) {
-        if (i == index) {
-            return s;
-        }
-        s = s->next();
+    if (index < 0 || static_cast<size_t>(index) >= items_.size()) {
+        return nullptr;
     }
-    return nullptr;
+    return items_[static_cast<size_t>(index)];
 }
 
 Segment *SegmentList::first_active() const {
-    if (Segment *segment = first_) {
-        return !segment->is_time_tick_type() && segment->visible() ? segment : segment->next_active();
+    const size_t n = keys_.size();
+    for (size_t i = 0; i < n; ++i) {
+        if (keys_[i].type != SegmentType::TIME_TICK && items_[i]->visible()) {
+            return items_[i];
+        }
     }
     return nullptr;
 }
 
-//---------------------------------------------------------
-//   check
-//---------------------------------------------------------
+void SegmentList::sync_rtick(uint32_t idx, const Segment *s, const Fraction &rtick) noexcept {
+    if (idx < items_.size() && items_[idx] == s) {
+        keys_[idx].rtick = rtick;
+    }
+}
+
+void SegmentList::sync_type(uint32_t idx, const Segment *s, SegmentType type) noexcept {
+    if (idx < items_.size() && items_[idx] == s) {
+        keys_[idx].type = type;
+    }
+}
 
 #ifndef NDEBUG
 void SegmentList::check() {
-    int n = 0;
-    Segment *f = 0;
-    Segment *l = 0;
-    for (Segment *s = first_; s; s = s->next()) {
-        if (f == 0) {
-            f = s;
-        }
-        l = s;
-        ++n;
-    }
-    for (Segment *s = first_; s; s = s->next()) {
+    assert(items_.size() == keys_.size());
+    const size_t n = items_.size();
+    for (size_t i = 0; i < n; ++i) {
+        Segment *s = items_[i];
+        assert(s != nullptr);
+        assert(s->seg_index_ == i);
+        assert(keys_[i].rtick.identical(s->rtick()));
+        assert(keys_[i].type == s->segment_type());
         switch (s->segment_type()) {
             case SegmentType::INVALID:
             case SegmentType::BEGIN_BAR_LINE:
@@ -125,183 +156,84 @@ void SegmentList::check() {
             case SegmentType::TIME_TICK: break;
             default: ASSERT_X(muse::text_ops::arg("SegmentList::check: invalid segment type: %1", int(s->segment_type()))); break;
         }
-        Segment *ss = s->next();
-        while (ss) {
-            if (s == ss) {
+        for (size_t j = i + 1; j < n; ++j) {
+            if (s == items_[j]) {
                 ASSERT_X("SegmentList::check: segment twice in list");
             }
-            ss = ss->next();
         }
     }
-    if (f != first_) {
-        ASSERT_X("SegmentList::check: bad first");
-    }
-    if (l != last_) {
-        ASSERT_X("SegmentList::check: bad last");
-    }
-    if (f && f->prev()) {
-        ASSERT_X("SegmentList::check: first has prev");
-    }
-    if (l && l->next()) {
-        ASSERT_X("SegmentList::check: last has next");
-    }
-    if (n != size_) {
-        ASSERT_X(muse::text_ops::arg("SegmentList::check: counted %1 but _size is %d2", n, size_));
-        size_ = n;
-    }
 }
-
 #endif
-
-//---------------------------------------------------------
-//   insert
-///   Insert Segment \a e before Segment \a el.
-//---------------------------------------------------------
 
 void SegmentList::insert(Segment *e, Segment *el) {
-    if (owner_) {
-        owner_->mutldata()->rendered.clear();
-        owner_->mutldata()->segment_output_invalid = true;
-        owner_->mutldata()->set_need_layout(true);
-        owner_->score()->invalidate_layout(owner_->tick(), owner_->end_tick());
-    }
-
-    if (el == 0) {
+    if (!el) {
         push_back(e);
-    } else if (el == first()) {
-        push_front(e);
-    } else {
-        ++size_;
-        e->set_next(el);
-        e->set_prev(el->prev());
-        el->prev()->set_next(e);
-        el->set_prev(e);
+        return;
     }
+    assert(e && e->seg_index_ == Segment::invalid_seg_index);
+    assert(el->seg_index_ < items_.size() && items_[el->seg_index_] == el);
+    invalidate_owner();
+
+    const size_t idx = el->seg_index_;
+    items_.insert(items_.begin() + idx, e);
+    keys_.insert(keys_.begin() + idx, SegmentKey{e->rtick(), e->segment_type()});
+    reindex_from(idx);
     if (owner_) source_child_added(*owner_, e);
     check();
 }
-
-//---------------------------------------------------------
-//   remove
-//---------------------------------------------------------
 
 void SegmentList::remove(Segment *e) {
-    if (owner_) {
-        owner_->mutldata()->rendered.clear();
-        owner_->mutldata()->segment_output_invalid = true;
-        owner_->mutldata()->set_need_layout(true);
-        owner_->score()->invalidate_layout(owner_->tick(), owner_->end_tick());
-    }
-
+    invalidate_owner();
     if (owner_) source_child_removed(*owner_, e);
-#ifndef NDEBUG
     check();
-    bool found = false;
-    for (Segment *s = first_; s; s = s->next()) {
-        if (e == s) {
-            found = true;
-            break;
-        }
+    assert(e && e->seg_index_ < items_.size() && items_[e->seg_index_] == e);
+    if (!e || e->seg_index_ >= items_.size() || items_[e->seg_index_] != e) {
+        return;
     }
-    if (!found) {
-        ASSERT_X(muse::text_ops::arg("segment %1 not in list", muse::text_ops::from_ascii(e->sub_type_name())));
-    }
-#endif
-    --size_;
-    if (e == first_) {
-        first_ = first_->next();
-        if (first_) {
-            first_->set_prev(0);
-        }
-        if (e == last_) {
-            last_ = 0;
-        }
-    } else if (e == last_) {
-        last_ = last_->prev();
-        if (last_) {
-            last_->set_next(0);
-        }
-    } else {
-        e->prev()->set_next(e->next());
-        e->next()->set_prev(e->prev());
-    }
+    const size_t idx = e->seg_index_;
+    e->seg_index_ = Segment::invalid_seg_index;
+    items_.erase(items_.begin() + idx);
+    keys_.erase(keys_.begin() + idx);
+    reindex_from(idx);
 }
-
-//---------------------------------------------------------
-//   push_back
-//---------------------------------------------------------
 
 void SegmentList::push_back(Segment *e) {
-    if (owner_) {
-        owner_->mutldata()->rendered.clear();
-        owner_->mutldata()->segment_output_invalid = true;
-        owner_->mutldata()->set_need_layout(true);
-        owner_->score()->invalidate_layout(owner_->tick(), owner_->end_tick());
-    }
+    assert(e && e->seg_index_ == Segment::invalid_seg_index);
+    invalidate_owner();
 
-    ++size_;
-    e->set_next(0);
-    if (last_) {
-        last_->set_next(e);
-    } else {
-        first_ = e;
-    }
-    e->set_prev(last_);
-    last_ = e;
+    const uint32_t idx = static_cast<uint32_t>(items_.size());
+    items_.push_back(e);
+    keys_.push_back(SegmentKey{e->rtick(), e->segment_type()});
+    e->seg_index_ = idx;
     if (owner_) source_child_added(*owner_, e);
     check();
 }
-
-//---------------------------------------------------------
-//   push_front
-//---------------------------------------------------------
 
 void SegmentList::push_front(Segment *e) {
-    if (owner_) {
-        owner_->mutldata()->rendered.clear();
-        owner_->mutldata()->segment_output_invalid = true;
-        owner_->mutldata()->set_need_layout(true);
-        owner_->score()->invalidate_layout(owner_->tick(), owner_->end_tick());
-    }
+    assert(e && e->seg_index_ == Segment::invalid_seg_index);
+    invalidate_owner();
 
-    ++size_;
-    e->set_prev(0);
-    if (first_) {
-        first_->set_prev(e);
-    } else {
-        last_ = e;
-    }
-    e->set_next(first_);
-    first_ = e;
+    items_.insert(items_.begin(), e);
+    keys_.insert(keys_.begin(), SegmentKey{e->rtick(), e->segment_type()});
+    reindex_from(0);
     if (owner_) source_child_added(*owner_, e);
     check();
 }
-
-//---------------------------------------------------------
-//   firstCRSegment
-//---------------------------------------------------------
 
 Segment *SegmentList::first_cr_segment() const { return first(SegmentType::CHORD_REST); }
 
-//---------------------------------------------------------
-//   first
-//---------------------------------------------------------
-
 Segment *SegmentList::first(SegmentType types) const {
-    for (Segment *s = first_; s; s = s->next()) {
-        if (s->segment_type() & types) {
-            return s;
+    const size_t n = keys_.size();
+    for (size_t i = 0; i < n; ++i) {
+        if (keys_[i].type & types) {
+            return items_[i];
         }
     }
-    return 0;
+    return nullptr;
 }
 
-//---------------------------------------------------------
-//   first
-//---------------------------------------------------------
-
 Segment *SegmentList::first(ElementFlag flags) const {
-    for (Segment *s = first_; s; s = s->next()) {
+    for (Segment *s : items_) {
         if (s->flag(flags)) {
             return s;
         }
@@ -309,23 +241,19 @@ Segment *SegmentList::first(ElementFlag flags) const {
     return nullptr;
 }
 
-//---------------------------------------------------------
-//   last
-//---------------------------------------------------------
-
 Segment *SegmentList::last(ElementFlag flags) const {
-    for (Segment *s = last_; s; s = s->prev()) {
-        if (s->flag(flags)) {
-            return s;
+    for (size_t i = items_.size(); i-- > 0;) {
+        if (items_[i]->flag(flags)) {
+            return items_[i];
         }
     }
     return nullptr;
 }
 
 Segment *SegmentList::last(SegmentType types) const {
-    for (Segment *s = last_; s; s = s->prev()) {
-        if (s->segment_type() & types) {
-            return s;
+    for (size_t i = keys_.size(); i-- > 0;) {
+        if (keys_[i].type & types) {
+            return items_[i];
         }
     }
     return nullptr;

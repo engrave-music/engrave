@@ -680,7 +680,8 @@ Fraction Score::make_gap(Segment *segment, track_idx_t track, const Fraction &in
     const Fraction first_segment_end = first_segment->tick() + first_segment->ticks();
     Fraction next_tick = segment->tick();
 
-    for (Segment *seg = first_segment; seg; seg = seg->next(SegmentType::CHORD_REST)) {
+    for (Segment *seg = first_segment, *next_seg = nullptr; seg; seg = next_seg) {
+        next_seg = seg->next(SegmentType::CHORD_REST);
         //
         // voices != 0 may have gaps:
         //
@@ -761,6 +762,7 @@ Fraction Score::make_gap(Segment *segment, track_idx_t track, const Fraction &in
                 t = to_tuplet(t->elements().back());
             }
             seg = to_chord_rest(t->elements().back())->segment();
+            next_seg = seg->next(SegmentType::CHORD_REST);
 
             // now delete the full tuplet
             td = ltuplet->ticks();
@@ -821,7 +823,8 @@ Fraction Score::make_gap(Segment *segment, track_idx_t track, const Fraction &in
         Segment *s2 = tick2right_segment(t2);
         const bool segs_valid = s1 && s2 && (*s2) > (*s1);
         if (segs_valid && delete_annotations) {
-            for (Segment *s = s1; s && s != s2; s = s->next1()) {
+            for (Segment *s = s1, *next = nullptr; s && s != s2; s = next) {
+                next = s->next1();
                 const auto annotations = s->annotations(); // make a copy since we alter the list
                 for (EngravingItem *annotation : annotations) {
                     if (!annotation->system_flag() && !annotation->allow_time_anchor() && annotation->track() == track) {

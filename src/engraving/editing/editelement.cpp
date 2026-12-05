@@ -554,7 +554,8 @@ void Score::delete_item(EngravingItem *el) {
                     track_idx_t track = el->track();
                     if (m->is_only_gap_rests(track) && !el->staff()->track_has_links_in_voice_zero(track)) {
                         static const SegmentType st{SegmentType::CHORD_REST};
-                        for (const Segment *s = m->first(st); s; s = s->next(st)) {
+                        for (const Segment *s = m->first(st), *next = nullptr; s; s = next) {
+                            next = s->next(st);
                             EngravingItem *del = s->element(track);
                             if (s->segment_type() != st || !del) {
                                 continue;

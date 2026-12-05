@@ -782,7 +782,8 @@ void Score::remove_measures(Measure *m1, Measure *m2, bool preserve_ties, bool m
     };
 
     for (Measure *m = m1; m && m != m2->next_measure(); m = m->next_measure()) {
-        for (Segment *s = m->first(); s; s = s->next()) {
+        for (Segment *s = m->first(), *next = nullptr; s; s = next) {
+            next = s->next();
             if (!s->is_chord_rest_type()) {
                 continue;
             }

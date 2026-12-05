@@ -423,10 +423,26 @@ Segment::Segment(const Segment &s) : EngravingItem(s) {
 
 void Segment::set_ownership_parent(DummyParentOr<Measure> parent) { EngravingItem::set_ownership_parent(parent); }
 
+void Segment::set_rtick(const Fraction &v) {
+    assert(v >= Fraction(0, 1));
+    if (tick_ != v) touch_source_subtree(*this);
+    tick_ = v;
+    if (seg_index_ != invalid_seg_index) {
+        if (Measure *m = measure()) {
+            m->segments().sync_rtick(seg_index_, this, v);
+        }
+    }
+}
+
 void Segment::set_segment_type(SegmentType t) {
     assert(segment_type_ != SegmentType::CLEF || t != SegmentType::CHORD_REST);
     if (segment_type_ != t) touch_source_subtree(*this);
     segment_type_ = t;
+    if (seg_index_ != invalid_seg_index) {
+        if (Measure *m = measure()) {
+            m->segments().sync_type(seg_index_, this, t);
+        }
+    }
 }
 
 void Segment::set_score_impl(Score *score) {
@@ -478,15 +494,38 @@ void Segment::init() {
 
 Fraction Segment::tick_impl() const { return measure() ? tick_ + measure()->tick() : tick_; }
 
+Segment *Segment::next() const {
+    if (seg_index_ == invalid_seg_index) return nullptr;
+    const Measure *m = measure();
+    if (!m) return nullptr;
+    const auto &items = m->segments().items();
+    const uint32_t next_idx = seg_index_ + 1;
+    if (next_idx < items.size() && items[seg_index_] == this) {
+        return items[next_idx];
+    }
+    return nullptr;
+}
+
+Segment *Segment::prev() const {
+    if (seg_index_ == invalid_seg_index || seg_index_ == 0) return nullptr;
+    const Measure *m = measure();
+    if (!m) return nullptr;
+    const auto &items = m->segments().items();
+    if (seg_index_ < items.size() && items[seg_index_] == this) {
+        return items[seg_index_ - 1];
+    }
+    return nullptr;
+}
+
 ///   return next \a Segment, don’t stop searching at end
 ///   of \a Measure
 
 Segment *Segment::next1() const {
-    if (next()) {
-        return next();
+    if (Segment *s = next()) {
+        return s;
     }
     Measure *m = measure()->next_measure();
-    return m ? m->first() : 0;
+    return m ? m->first() : nullptr;
 }
 
 Segment *Segment::next1enabled() const {
@@ -495,20 +534,26 @@ Segment *Segment::next1enabled() const {
 }
 
 Segment *Segment::next1_mm() const {
-    if (next()) {
-        return next();
+    if (Segment *s = next()) {
+        return s;
     }
     Measure *m = measure()->next_measure_mm();
-    return m ? m->first() : 0;
+    return m ? m->first() : nullptr;
 }
 
 Segment *Segment::next1(SegmentType types) const {
-    for (Segment *s = next1(); s; s = s->next1()) {
-        if (s->segment_type() & types) {
+    if (Segment *s = next(types)) {
+        return s;
+    }
+    for (Measure *m = measure()->next_measure(); m; m = m->next_measure()) {
+        if (Segment *s = m->first(types)) {
             return s;
         }
+        if (!m->first()) {
+            return nullptr;
+        }
     }
-    return 0;
+    return nullptr;
 }
 
 Segment *Segment::next1_with_elems_on_staff(staff_idx_t staff_idx, SegmentType seg_type) const {
@@ -534,23 +579,36 @@ Segment *Segment::next1_with_elems_on_track(track_idx_t track_idx, SegmentType s
 }
 
 Segment *Segment::next1_mm(SegmentType types) const {
-    for (Segment *s = next1_mm(); s; s = s->next1_mm()) {
-        if (s->segment_type() & types) {
+    if (Segment *s = next(types)) {
+        return s;
+    }
+    for (Measure *m = measure()->next_measure_mm(); m; m = m->next_measure_mm()) {
+        if (Segment *s = m->first(types)) {
             return s;
         }
+        if (!m->first()) {
+            return nullptr;
+        }
     }
-    return 0;
+    return nullptr;
 }
 
 //    got to next segment which has subtype in types
 
 Segment *Segment::next(SegmentType types) const {
-    for (Segment *s = next(); s; s = s->next()) {
-        if (s->segment_type() & types) {
-            return s;
+    if (seg_index_ == invalid_seg_index) return nullptr;
+    const Measure *m = measure();
+    if (!m) return nullptr;
+    const auto &segs = m->segments();
+    const auto &items = segs.items();
+    if (seg_index_ >= items.size() || items[seg_index_] != this) return nullptr;
+    const auto &keys = segs.keys();
+    for (size_t i = static_cast<size_t>(seg_index_) + 1; i < keys.size(); ++i) {
+        if (keys[i].type & types) {
+            return items[i];
         }
     }
-    return 0;
+    return nullptr;
 }
 
 ///   Returns next \c Segment in the staff with given index
@@ -568,12 +626,19 @@ Segment *Segment::next_in_staff(staff_idx_t staff_idx, SegmentType type) const {
 //    got to previous segment which has subtype in types
 
 Segment *Segment::prev(SegmentType types) const {
-    for (Segment *s = prev(); s; s = s->prev()) {
-        if (s->segment_type() & types) {
-            return s;
+    if (seg_index_ == invalid_seg_index || seg_index_ == 0) return nullptr;
+    const Measure *m = measure();
+    if (!m) return nullptr;
+    const auto &segs = m->segments();
+    const auto &items = segs.items();
+    if (seg_index_ >= items.size() || items[seg_index_] != this) return nullptr;
+    const auto &keys = segs.keys();
+    for (size_t i = seg_index_; i-- > 0;) {
+        if (keys[i].type & types) {
+            return items[i];
         }
     }
-    return 0;
+    return nullptr;
 }
 
 Segment *Segment::prev_with_elements_on_track(track_idx_t track_idx, SegmentType seg_type) const {
@@ -590,11 +655,11 @@ Segment *Segment::prev_with_elements_on_track(track_idx_t track_idx, SegmentType
 ///   \a Measure begin
 
 Segment *Segment::prev1() const {
-    if (prev()) {
-        return prev();
+    if (Segment *s = prev()) {
+        return s;
     }
     Measure *m = measure()->prev_measure();
-    return m ? m->last() : 0;
+    return m ? m->last() : nullptr;
 }
 
 Segment *Segment::prev1_with_elems_on_staff(staff_idx_t staff_idx, SegmentType seg_type) const {
@@ -625,29 +690,41 @@ Segment *Segment::prev1enabled() const {
 }
 
 Segment *Segment::prev1_mm() const {
-    if (prev()) {
-        return prev();
+    if (Segment *s = prev()) {
+        return s;
     }
     Measure *m = measure()->prev_measure_mm();
-    return m ? m->last() : 0;
+    return m ? m->last() : nullptr;
 }
 
 Segment *Segment::prev1(SegmentType types) const {
-    for (Segment *s = prev1(); s; s = s->prev1()) {
-        if (s->segment_type() & types) {
+    if (Segment *s = prev(types)) {
+        return s;
+    }
+    for (Measure *m = measure()->prev_measure(); m; m = m->prev_measure()) {
+        if (Segment *s = m->last(types)) {
             return s;
         }
+        if (!m->last()) {
+            return nullptr;
+        }
     }
-    return 0;
+    return nullptr;
 }
 
 Segment *Segment::prev1_mm(SegmentType types) const {
-    for (Segment *s = prev1_mm(); s; s = s->prev1_mm()) {
-        if (s->segment_type() & types) {
+    if (Segment *s = prev(types)) {
+        return s;
+    }
+    for (Measure *m = measure()->prev_measure_mm(); m; m = m->prev_measure_mm()) {
+        if (Segment *s = m->last(types)) {
             return s;
         }
+        if (!m->last()) {
+            return nullptr;
+        }
     }
-    return 0;
+    return nullptr;
 }
 
 Segment *Segment::next_active() const {
@@ -1308,17 +1385,33 @@ bool Segment::splits_tuplet() const {
     return false;
 }
 
-//   operator<
-///   return true if segment is before s in list
-
 bool Segment::operator<(const Segment &s) const {
-    if (tick() < s.tick()) {
-        return true;
-    }
-    if (tick() > s.tick()) {
+    if (this == &s) {
         return false;
     }
-    for (Segment *ns = next1(); ns && (ns->tick() == s.tick()); ns = ns->next1()) {
+    const Fraction t1 = tick();
+    const Fraction t2 = s.tick();
+    if (t1 < t2) {
+        return true;
+    }
+    if (t1 > t2) {
+        return false;
+    }
+    const Measure *m1 = measure();
+    const Measure *m2 = s.measure();
+    if (m1 && m2 && seg_index_ != invalid_seg_index && s.seg_index_ != invalid_seg_index) {
+        if (m1 == m2) {
+            return seg_index_ < s.seg_index_;
+        }
+        if (m1->score() == m2->score() && m1->list_index() != MeasureBase::invalid_list_index &&
+            m2->list_index() != MeasureBase::invalid_list_index) {
+            return m1->list_index() < m2->list_index();
+        }
+    }
+    if (!m1) {
+        return false;
+    }
+    for (Segment *ns = next1(); ns && (ns->tick() == t2); ns = ns->next1()) {
         if (ns == &s) {
             return true;
         }
@@ -1326,17 +1419,33 @@ bool Segment::operator<(const Segment &s) const {
     return false;
 }
 
-//   operator>
-///   return true if segment is after s in list
-
 bool Segment::operator>(const Segment &s) const {
-    if (tick() > s.tick()) {
-        return true;
-    }
-    if (tick() < s.tick()) {
+    if (this == &s) {
         return false;
     }
-    for (Segment *ns = prev1(); ns && (ns->tick() == s.tick()); ns = ns->prev1()) {
+    const Fraction t1 = tick();
+    const Fraction t2 = s.tick();
+    if (t1 > t2) {
+        return true;
+    }
+    if (t1 < t2) {
+        return false;
+    }
+    const Measure *m1 = measure();
+    const Measure *m2 = s.measure();
+    if (m1 && m2 && seg_index_ != invalid_seg_index && s.seg_index_ != invalid_seg_index) {
+        if (m1 == m2) {
+            return seg_index_ > s.seg_index_;
+        }
+        if (m1->score() == m2->score() && m1->list_index() != MeasureBase::invalid_list_index &&
+            m2->list_index() != MeasureBase::invalid_list_index) {
+            return m1->list_index() > m2->list_index();
+        }
+    }
+    if (!m1) {
+        return false;
+    }
+    for (Segment *ns = prev1(); ns && (ns->tick() == t2); ns = ns->prev1()) {
         if (ns == &s) {
             return true;
         }

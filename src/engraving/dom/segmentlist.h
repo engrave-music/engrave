@@ -22,14 +22,17 @@
 
 #pragma once
 
+#include <loia/vec.h>
+
 #include "segment.h"
 
 namespace mu::engraving {
 struct Segment;
 
-//---------------------------------------------------------
-//   SegmentList
-//---------------------------------------------------------
+struct SegmentKey {
+    Fraction rtick;
+    SegmentType type = SegmentType::INVALID;
+};
 
 struct SegmentList {
     explicit SegmentList(Measure *owner = nullptr) : owner_(owner) {}
@@ -37,6 +40,7 @@ struct SegmentList {
     void set_source_owner(Measure *owner);
 
     void clear();
+    loia::Vec<Segment *> take_all();
 #ifndef NDEBUG
     void check();
 #else
@@ -44,17 +48,23 @@ struct SegmentList {
 #endif
     SegmentList clone() const;
 
-    int size() const { return size_; }
+    int size() const { return static_cast<int>(items_.size()); }
+
+    bool empty() const noexcept { return items_.empty(); }
+
+    const loia::Vec<Segment *> &items() const noexcept { return items_; }
+
+    const loia::Vec<SegmentKey> &keys() const noexcept { return keys_; }
 
     Segment *at(int index) const;
 
-    Segment *first() const { return first_; }
+    Segment *first() const { return items_.empty() ? nullptr : items_.front(); }
 
     Segment *first_active() const;
     Segment *first(SegmentType) const;
     Segment *first(ElementFlag) const;
 
-    Segment *last() const { return last_; }
+    Segment *last() const { return items_.empty() ? nullptr : items_.back(); }
 
     Segment *last(ElementFlag) const;
     Segment *last(SegmentType) const;
@@ -64,56 +74,75 @@ struct SegmentList {
     void push_front(Segment *);
     void insert(Segment *e, Segment *el); // insert e before el
 
+    void sync_rtick(uint32_t idx, const Segment *s, const Fraction &rtick) noexcept;
+    void sync_type(uint32_t idx, const Segment *s, SegmentType type) noexcept;
+
     struct Iterator {
     private:
-        Segment *p;
+        Segment *const *p_;
     public:
-        Iterator(Segment *s) { p = s; }
+        explicit Iterator(Segment *const *p) noexcept : p_(p) {}
 
-        Iterator operator++() {
-            Iterator i(p);
-            p = p->next();
+        Iterator &operator++() noexcept {
+            ++p_;
+            return *this;
+        }
+
+        Iterator operator++(int) noexcept {
+            Iterator i = *this;
+            ++p_;
             return i;
         }
 
-        bool operator!=(const Iterator &i) const { return p != i.p; }
+        bool operator==(const Iterator &i) const noexcept { return p_ == i.p_; }
 
-        Segment &operator*() { return *p; }
+        bool operator!=(const Iterator &i) const noexcept { return p_ != i.p_; }
+
+        Segment &operator*() const noexcept { return **p_; }
+
+        Segment *operator->() const noexcept { return *p_; }
     };
 
     struct ConstIterator {
     private:
-        const Segment *p;
+        Segment *const *p_;
     public:
-        ConstIterator(const Segment *s) { p = s; }
+        explicit ConstIterator(Segment *const *p) noexcept : p_(p) {}
 
-        ConstIterator operator++() {
-            ConstIterator i(p);
-            p = p->next();
+        ConstIterator &operator++() noexcept {
+            ++p_;
+            return *this;
+        }
+
+        ConstIterator operator++(int) noexcept {
+            ConstIterator i = *this;
+            ++p_;
             return i;
         }
 
-        bool operator!=(const ConstIterator &i) const { return p != i.p; }
+        bool operator==(const ConstIterator &i) const noexcept { return p_ == i.p_; }
 
-        const Segment &operator*() const { return *p; }
+        bool operator!=(const ConstIterator &i) const noexcept { return p_ != i.p_; }
+
+        const Segment &operator*() const noexcept { return **p_; }
+
+        const Segment *operator->() const noexcept { return *p_; }
     };
 
-    Iterator begin() { return first_; }
+    Iterator begin() noexcept { return Iterator(items_.data()); }
 
-    Iterator end() { return 0; }
+    Iterator end() noexcept { return Iterator(items_.data() + items_.size()); }
 
-    ConstIterator begin() const { return first_; }
+    ConstIterator begin() const noexcept { return ConstIterator(items_.data()); }
 
-    ConstIterator end() const { return 0; }
+    ConstIterator end() const noexcept { return ConstIterator(items_.data() + items_.size()); }
 
 private:
+    void invalidate_owner();
+    void reindex_from(size_t start_idx) noexcept;
 
     Measure *owner_ = nullptr;
-    Segment *first_ = nullptr; // First item of segment list
-    Segment *last_ = nullptr;  // Last item of segment list
-    int size_ = 0;             // Number of items in segment list
+    loia::Vec<Segment *> items_;
+    loia::Vec<SegmentKey> keys_;
 };
-
-// Segment* begin(SegmentList& l) { return l.first(); }
-// Segment* end(SegmentList&) { return 0; }
 } // namespace mu::engraving
