@@ -2815,6 +2815,7 @@ void SlurTieLayout::layout_tapping_half_slur(Tapping *tapping, TappingHalfSlurDa
     const StaffType *st_type = tapping->staff_type();
     if (st_type && st_type->is_hidden_element_on_tab(Sid::SLUR_SHOW_TAB_COMMON, Sid::SLUR_SHOW_TAB_SIMPLE)) {
         seg.skip_draw = true;
+        seg.system = nullptr;
         return;
     }
 
@@ -2828,6 +2829,8 @@ void SlurTieLayout::layout_tapping_half_slur(Tapping *tapping, TappingHalfSlurDa
     compute_slur_bezier_impl(tapping, ElementType::TAPPING_HALF_SLUR_SEGMENT, true, nullptr, half_slur.up, half_slur.style_type,
                              scaling_factor, chord, chord, seg, PointF(), &ctx, &adjust_end_points, &compute_shoulder_height,
                              &avoid_collisions, &compute_mid_thickness, &fill_shape);
+    // Tapping half-slurs are not registered in System::segment_refs; do not retain an untracked System *.
+    seg.system = nullptr;
 }
 
 double SlurTieLayout::compute_shoulder_height(const EngravingItem *owner, bool is_tapping_half_slur, bool up, const ChordRest *start_cr,

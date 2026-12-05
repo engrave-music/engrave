@@ -3914,23 +3914,14 @@ void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
             ch->sort_notes();
         }
     }
-    Parenthesis *left_paren = nullptr;
-    Parenthesis *right_paren = nullptr;
     loia::Vec<Note *> notes;
     while (e.read_next_start_element()) {
         const loia::StrView t(e.name());
 
         if (t == "Parenthesis") {
-            Parenthesis *paren = Factory::create_parenthesis(ch);
+            OwnedPtr<Parenthesis> paren(Factory::create_parenthesis(ch));
             read_child_key(*paren, ctx) = {AuthoredChildRole::NONE, static_cast<uint32_t>(ch->note_parentheses().size()), 0, 1};
-            TRead::read(paren, e, ctx);
-            paren->set_track(ctx.track());
-
-            if (paren->direction() == DirectionH::LEFT) {
-                left_paren = paren;
-            } else {
-                right_paren = paren;
-            }
+            TRead::read(paren.get(), e, ctx);
         } else if (t == "Notes") {
             while (e.read_next_start_element()) {
                 const loia::StrView note_tag(e.name());
@@ -3965,8 +3956,6 @@ void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
     if (legacy_format) {
         if (notes.empty()) {
             LOGW() << "NoteParenGroup has no valid notes, skipping";
-            delete left_paren;
-            delete right_paren;
             return;
         }
 
@@ -3974,29 +3963,14 @@ void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
             for (Note *note : notes) {
                 if (muse::contains(existing->notes(), note)) {
                     LOGW() << "Skipping duplicate NoteParenGroup: note already covered by existing group";
-                    delete left_paren;
-                    delete right_paren;
                     return;
                 }
             }
         }
     }
 
-    if (!left_paren) {
-        left_paren = Factory::create_parenthesis(ch);
-        left_paren->set_track(ctx.track());
-    }
-
-    if (!right_paren) {
-        right_paren = Factory::create_parenthesis(ch);
-        right_paren->set_direction(DirectionH::RIGHT);
-        right_paren->set_track(ctx.track());
-    }
-
     NoteParenthesisInfo *note_paren_info = new NoteParenthesisInfo(notes);
     ch->add_note_parenthesis_info(note_paren_info);
-    delete left_paren;
-    delete right_paren;
 }
 
 bool TRead::read_properties(Spanner *s, XmlReader &e, ReadContext &ctx) {

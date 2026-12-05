@@ -483,6 +483,38 @@ TEST(Read, SpannerSegmentAddressReadsAndRejectsEdits) {
         auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
         ASSERT_TRUE(opened);
         auto &document = **opened;
+        auto &master = master_of(document);
+        const auto hairpins = document.query({.types = loia::Vec<loia::String>::of("HairPin")});
+        ASSERT_TRUE(hairpins);
+        ASSERT_FALSE(hairpins->elements.empty());
+        const auto id = hairpins->elements.front().id;
+
+        // Cold/dirty score must still reject a valid SpannerSegmentAddress edit as INVALID_ARGUMENT.
+        ASSERT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 0u);
+        const auto edit_cold = document.edit(
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 0}}, "visible", false})});
+        ASSERT_FALSE(edit_cold);
+        EXPECT_EQ(edit_cold.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
+        EXPECT_TRUE(edit_cold.error().message.contains("layout builds this element"));
+
+        engrave::DocumentAccess::impl(document).discard_layout_output(master);
+        const auto edit_after_discard = document.edit(
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 0}}, "visible", false})});
+        ASSERT_FALSE(edit_after_discard);
+        EXPECT_EQ(edit_after_discard.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
+        EXPECT_TRUE(edit_after_discard.error().message.contains("layout builds this element"));
+
+        engrave::DocumentAccess::impl(document).discard_layout_output(master);
+        const auto edit_oob_cold = document.edit(
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 99}}, "visible", false})});
+        ASSERT_FALSE(edit_oob_cold);
+        EXPECT_EQ(edit_oob_cold.error().code, engrave::ErrorCode::STALE_HANDLE);
+    }
+
+    {
+        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
+        ASSERT_TRUE(opened);
+        auto &document = **opened;
         const auto hairpins = document.query({.types = loia::Vec<loia::String>::of("HairPin")});
         ASSERT_TRUE(hairpins);
         ASSERT_FALSE(hairpins->elements.empty());
@@ -4357,6 +4389,38 @@ TEST(Read, MpeMidiExportRendersGuitarBendAndHonorsOptions) {
     }
 
     // Repeat expansion toggle.
+    {
+        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
+        ASSERT_TRUE(opened);
+        auto &document = **opened;
+        auto &master = master_of(document);
+        const auto hairpins = document.query({.types = loia::Vec<loia::String>::of("HairPin")});
+        ASSERT_TRUE(hairpins);
+        ASSERT_FALSE(hairpins->elements.empty());
+        const auto id = hairpins->elements.front().id;
+
+        // Cold/dirty score must still reject a valid SpannerSegmentAddress edit as INVALID_ARGUMENT.
+        ASSERT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 0u);
+        const auto edit_cold = document.edit(
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 0}}, "visible", false})});
+        ASSERT_FALSE(edit_cold);
+        EXPECT_EQ(edit_cold.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
+        EXPECT_TRUE(edit_cold.error().message.contains("layout builds this element"));
+
+        engrave::DocumentAccess::impl(document).discard_layout_output(master);
+        const auto edit_after_discard = document.edit(
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 0}}, "visible", false})});
+        ASSERT_FALSE(edit_after_discard);
+        EXPECT_EQ(edit_after_discard.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
+        EXPECT_TRUE(edit_after_discard.error().message.contains("layout builds this element"));
+
+        engrave::DocumentAccess::impl(document).discard_layout_output(master);
+        const auto edit_oob_cold = document.edit(
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 99}}, "visible", false})});
+        ASSERT_FALSE(edit_oob_cold);
+        EXPECT_EQ(edit_oob_cold.error().code, engrave::ErrorCode::STALE_HANDLE);
+    }
+
     {
         auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
         ASSERT_TRUE(opened) << opened.error().message.c_str();
@@ -9413,7 +9477,6 @@ TEST(Read, GenericRestParenthesesKeepAuthoredColorWithoutTableCarriers) {
             ASSERT_NE(restored->right_paren(), nullptr);
             EXPECT_EQ(restored->left_paren()->color(), muse::draw::Color(24, 80, 120));
             EXPECT_EQ(restored->left_paren()->offset() / copy.style().spatium(), PointF(0.5, -0.25));
-            EXPECT_EQ(restored->left_paren()->authored_child.role, AuthoredChildRole::NONE);
             for (auto role : {AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
                 EXPECT_EQ(restored->authored_overrides.carrier({role}), nullptr);
                 EXPECT_FALSE(restored->authored_overrides.has_entries({role}));
@@ -9536,7 +9599,6 @@ TEST(Read, LinkedRestParenthesesSaveAfterPublicMasterAndPartEdits) {
             ASSERT_NE(restored->right_paren(), nullptr);
             EXPECT_TRUE(restored->left_paren()->eid().is_valid());
             EXPECT_TRUE(restored->right_paren()->eid().is_valid());
-            EXPECT_EQ(restored->left_paren()->authored_child.role, AuthoredChildRole::NONE);
             EXPECT_FALSE(restored->authored_overrides.has_entries({AuthoredChildRole::PAREN_LEFT}));
             EXPECT_FALSE(restored->authored_overrides.has_entries({AuthoredChildRole::PAREN_RIGHT}));
         }

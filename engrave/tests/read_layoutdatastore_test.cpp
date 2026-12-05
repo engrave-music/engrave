@@ -1066,6 +1066,119 @@ TEST(LayoutDataStore, SpannerDestructionAfterDiscardPrunesChordSpannerSets) {
     master.ensure_layout();
 }
 
+TEST(LayoutDataStore, SpannerDeletionPreservesUntouchedSystemSkylinesAndSpacing) {
+    using namespace mu::engraving;
+    constexpr std::string_view multi_system_mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.60"><Score><Division>480</Division>
+<Style><enableVerticalSpread>0</enableVerticalSpread></Style>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure>
+    <LayoutBreak><subtype>line</subtype></LayoutBreak>
+    <voice>
+      <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+      <Dynamic><subtype>fff</subtype><text>fff</text></Dynamic>
+      <Chord><durationType>half</durationType><Lyrics><text>TallLowerSkyline</text></Lyrics><Lyrics><no>1</no><text>SecondLine</text></Lyrics><Note><pitch>91</pitch><tpc>15</tpc></Note></Chord>
+      <Chord><durationType>half</durationType><Note><pitch>43</pitch><tpc>15</tpc></Note></Chord>
+    </voice>
+  </Measure>
+  <Measure>
+    <LayoutBreak><subtype>line</subtype></LayoutBreak>
+    <voice>
+      <Dynamic><subtype>fff</subtype><text>fff</text></Dynamic>
+      <Chord><durationType>half</durationType><Lyrics><text>MoreLyrics</text></Lyrics><Lyrics><no>1</no><text>LineTwo</text></Lyrics><Note><pitch>93</pitch><tpc>17</tpc></Note></Chord>
+      <Chord><durationType>half</durationType><Note><pitch>45</pitch><tpc>17</tpc></Note></Chord>
+    </voice>
+  </Measure>
+  <Measure>
+    <voice>
+      <Chord><durationType>half</durationType><Spanner type="Slur"><Slur/><next><location><fractions>1/2</fractions></location></next></Spanner><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <Chord><durationType>half</durationType><Spanner type="Slur"><prev><location><fractions>-1/2</fractions></location></prev></Spanner><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+    </voice>
+  </Measure>
+</Staff>
+</Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(multi_system_mscx));
+    ASSERT_TRUE(opened);
+    auto &document = **opened;
+    auto &master = master_of(document);
+    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+    ASSERT_EQ(master.systems().size(), 3u);
+    ASSERT_TRUE(master.systems()[0]->staff(0)->skyline().north().valid());
+    ASSERT_TRUE(master.systems()[0]->staff(0)->skyline().south().valid());
+    ASSERT_TRUE(master.systems()[1]->staff(0)->skyline().north().valid());
+    ASSERT_TRUE(master.systems()[1]->staff(0)->skyline().south().valid());
+
+    const auto slurs = document.query({.types = loia::Vec<loia::String>::of("Slur")});
+    ASSERT_TRUE(slurs);
+    ASSERT_EQ(slurs->elements.size(), 1u);
+
+    const uint64_t range_before = master.layout_state.range_count;
+    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::Remove{slurs->elements.front().id})}));
+    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+    EXPECT_GT(master.layout_state.range_count, range_before);
+    ASSERT_EQ(master.systems().size(), 3u);
+    EXPECT_TRUE(master.systems()[0]->staff(0)->skyline().north().valid());
+    EXPECT_TRUE(master.systems()[0]->staff(0)->skyline().south().valid());
+    EXPECT_TRUE(master.systems()[1]->staff(0)->skyline().north().valid());
+    EXPECT_TRUE(master.systems()[1]->staff(0)->skyline().south().valid());
+
+    std::vector<double> range_y;
+    for (const System *sys : master.systems()) range_y.push_back(sys->pos().y());
+
+    engrave::DocumentAccess::impl(document).discard_layout_output(master);
+    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+    ASSERT_EQ(master.systems().size(), range_y.size());
+    for (size_t i = 0; i < range_y.size(); ++i) {
+        EXPECT_DOUBLE_EQ(range_y[i], master.systems()[i]->pos().y()) << "system " << i;
+    }
+}
+
+TEST(LayoutDataStore, LaissezVibAndGuitarBendRemovalClearsNoteAndChordShapeRefs) {
+    using namespace mu::engraving;
+    constexpr std::string_view lv_mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="5.00"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1"><Measure><voice>
+  <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+  <Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc><LaissezVib/></Note></Chord>
+  <Chord><durationType>half</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+</voice></Measure></Staff>
+</Score></museScore>)";
+    auto opened = g_engine->open(as_bytes(lv_mscx));
+    ASSERT_TRUE(opened);
+    auto &document = **opened;
+    auto &master = master_of(document);
+    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+    auto *seg = master.first_measure()->first(SegmentType::CHORD_REST);
+    ASSERT_NE(seg, nullptr);
+    auto *chord = to_chord(seg->element(0));
+    ASSERT_NE(chord, nullptr);
+    Note *note = chord->up_note();
+    ASSERT_NE(note, nullptr);
+    LaissezVib *lv = note->laissez_vib();
+    ASSERT_NE(lv, nullptr);
+
+    const auto shape_contains = [](const Shape &s, const EngravingItem *target) {
+        for (const ShapeElement &el : s.elements()) {
+            if (el.item() == target) return true;
+        }
+        return false;
+    };
+    ASSERT_TRUE(shape_contains(note->ldata()->shape(), lv));
+
+    note->remove(lv);
+    delete lv;
+
+    EXPECT_FALSE(shape_contains(note->ldata()->shape(LdAccess::BAD), lv));
+    EXPECT_FALSE(shape_contains(chord->ldata()->shape(LdAccess::BAD), lv));
+    for (const Shape &s : static_cast<const Segment *>(seg)->shapes()) {
+        EXPECT_FALSE(shape_contains(s, lv));
+    }
+    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+}
+
 TEST(DestroyDispatch, NonPolymorphicDomAndDestroyingDelete) {
     using namespace mu::engraving;
 
@@ -1077,7 +1190,7 @@ TEST(DestroyDispatch, NonPolymorphicDomAndDestroyingDelete) {
     static_assert(!__is_polymorphic(Chord));
     static_assert(!__is_polymorphic(GraceNotesGroup));
     static_assert(sizeof(EngravingObject) == 72);
-    static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 176);
+    static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 160);
 
     auto opened = g_engine->open(write470_fixture());
     ASSERT_TRUE(opened);

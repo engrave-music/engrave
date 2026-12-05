@@ -103,13 +103,10 @@ struct AuthoredOverrideTable {
 bool nested_spanner_role(AuthoredChildRole role);
 AuthoredOverrideTable *authored_override_table(EngravingItem *owner);
 const AuthoredOverrideTable *authored_override_table(const EngravingItem *owner);
-EngravingItem *authored_override_owner(const EngravingItem &item);
 // Values use engine property units; the table retains normalized wire coordinates.
 loia::Optional<PropertyValue> child_override(const EngravingItem &owner, AuthoredChildKey key, Pid pid);
 bool set_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid, const PropertyValue &value, PropertyFlags flags);
 bool reset_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid);
-void set_layout_child_key(EngravingItem &item, AuthoredChildKey key);
-void apply_authored_overrides(EngravingItem &item);
 void apply_dot_overrides(const EngravingItem &owner, uint32_t ordinal, NoteDotData &dot);
 void apply_stem_overrides(const Chord &chord, ChordStemData &stem);
 void apply_hook_overrides(const Chord &chord, ChordHookData &hook);
@@ -123,7 +120,6 @@ void apply_line_segment_overrides(const SLine &owner, AuthoredChildKey key, Line
 void apply_guitar_bend_segment_overrides(const GuitarBend &owner, AuthoredChildKey key, GuitarBendSegmentData &seg);
 void apply_guitar_bend_hold_overrides(const GuitarBend &bend);
 void apply_guitar_bend_hold_segment_overrides(const GuitarBend &bend, uint32_t seg_idx, GuitarBendHoldSegmentData &seg);
-void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue &value, PropertyFlags flags);
 void clone_authored_overrides(AuthoredOverrideTable &destination, const AuthoredOverrideTable &source, EIDRegister &registry);
 
 } // namespace mu::engraving

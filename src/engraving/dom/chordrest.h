@@ -51,7 +51,7 @@ enum class SegmentType;
 
 enum class TabBeamGrid : char { NONE = 0, INITIAL, MEDIALFINAL, NUM_OF };
 
-//    Virtual base class. Chords and rests can be part of a beam
+//    Base class for chords and rests, which can belong to a beam.
 
 struct ChordRest : DurationElement {
 private:

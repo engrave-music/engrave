@@ -36,6 +36,13 @@ struct BoolGuard {
     ~BoolGuard() { flag = previous; }
 };
 
+Measure *enclosing_measure_by_ownership(const EngravingItem &item) noexcept {
+    for (EngravingObject *cur = const_cast<EngravingItem *>(&item); cur; cur = cur->ownership_parent()) {
+        if (cur->is_measure()) return to_measure(cur);
+    }
+    return nullptr;
+}
+
 template <typename Fn>
 void for_each_score_chord(Score *score, Fn &&visit) {
     if (!score || !Score::is_alive(score)) return;
@@ -239,7 +246,7 @@ void LayoutDataStore::erase(EngravingItem &item) {
         if (item.is_spanner()) {
             clear_spanner_segment_skylines(*to_spanner(&item));
         } else if (!is_layout_locked() && has_borrower_containers() && !item.is_page() && !item.is_system()) {
-            if (auto *measure = item.find_measure()) {
+            if (auto *measure = enclosing_measure_by_ownership(item)) {
                 retire_measure_borrowers(*measure);
             } else {
                 retire_all_shape_borrowers();
@@ -298,7 +305,7 @@ void LayoutDataStore::clear() {
 
 static void clear_output_anchors(Score &score, const Measure *measure = nullptr) {
     const auto retired = [&](const EngravingItem *item) {
-        return item && !source_object(*item) && (!measure || item->find_measure() == measure);
+        return item && !source_object(*item) && (!measure || enclosing_measure_by_ownership(*item) == measure);
     };
     for (auto *spanner : score.spanner_list()) {
         if (retired(spanner->start_element())) spanner->set_start_element(nullptr);
@@ -323,6 +330,15 @@ bool LayoutDataStore::is_layout_locked() const {
 
 void LayoutDataStore::clear_spanner_segment_skylines(const Spanner &spanner) {
     if (!has_borrower_containers()) return;
+    const auto invalidate_system = [&](System &sys) {
+        if (is_layout_locked() || !score_ || !Score::is_alive(score_)) return;
+        if (auto *first = sys.first_measure()) {
+            auto *last = sys.last_measure();
+            score_->invalidate_layout(first->tick(), last ? last->end_tick() : first->end_tick());
+        } else {
+            score_->invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
+        }
+    };
     loia::Vec<System *> affected;
     const auto add_system = [&](System *sys) {
         if (sys && !muse::contains(affected, sys)) affected.push_back(sys);
@@ -352,15 +368,27 @@ void LayoutDataStore::clear_spanner_segment_skylines(const Spanner &spanner) {
         for (System *sys : affected) {
             sys->remove_spanner_refs(&sp);
             for (auto *staff : sys->staves()) staff->skyline().clear();
+            invalidate_system(*sys);
         }
         return;
     }
-    const bool clear_all_skylines = !is_layout_locked() && !all_shapes_cleared_;
+    const auto skyline_mentions = [&](const System &sys) {
+        for (const auto *staff : sys.staves()) {
+            for (const ShapeElement &el : staff->skyline().north().elements()) {
+                if (el.item() == &sp) return true;
+            }
+            for (const ShapeElement &el : staff->skyline().south().elements()) {
+                if (el.item() == &sp) return true;
+            }
+        }
+        return false;
+    };
     const auto scrub_system = [&](System &sys) {
         const size_t before = sys.segment_refs().size();
         sys.remove_spanner_refs(&sp);
-        if (clear_all_skylines || sys.segment_refs().size() != before) {
+        if (sys.segment_refs().size() != before || (!all_shapes_cleared_ && skyline_mentions(sys))) {
             for (auto *staff : sys.staves()) staff->skyline().clear();
+            invalidate_system(sys);
         }
     };
     records_->pool<System::LayoutData>().for_each_live(
@@ -373,6 +401,49 @@ void LayoutDataStore::clear_spanner_segment_skylines(const Spanner &spanner) {
 void LayoutDataStore::retire_spanner_refs(const Spanner &spanner) {
     if (clearing_) return;
     clear_spanner_segment_skylines(spanner);
+    if ((spanner.is_guitar_bend() || spanner.is_laissez_vib()) && !all_shapes_cleared_ && has_borrower_containers()) {
+        loia::Vec<Measure *> affected_measures;
+        const auto record_measure = [&](const EngravingItem *item) {
+            if (!item) return;
+            if (Measure *m = enclosing_measure_by_ownership(*item); m && !muse::contains(affected_measures, m)) {
+                affected_measures.push_back(m);
+            }
+        };
+        record_measure(spanner.start_element());
+        record_measure(spanner.end_element());
+        record_measure(spanner.ownership_parent_item());
+        const auto has_ref = [&](const Shape &s) {
+            for (const ShapeElement &el : s.elements()) {
+                if (el.item() == &spanner) return true;
+            }
+            return false;
+        };
+        records_->pool<Note::LayoutData>().for_each_live([&](EngravingItem &owner, Note::LayoutData &data) {
+            if (data.has_shape_ && has_ref(data.shape_)) {
+                data.clear_shape();
+                record_measure(&owner);
+            }
+        });
+        records_->pool<Chord::LayoutData>().for_each_live([&](EngravingItem &owner, Chord::LayoutData &data) {
+            if (data.has_shape_ && has_ref(data.shape_)) {
+                data.clear_shape();
+                record_measure(&owner);
+            }
+        });
+        records_->pool<Segment::LayoutData>().for_each_live([&](EngravingItem &owner, Segment::LayoutData &) {
+            auto *seg = to_segment(&owner);
+            for (const Shape &s : static_cast<const Segment *>(seg)->shapes()) {
+                if (has_ref(s)) {
+                    seg->clear_shapes();
+                    record_measure(&owner);
+                    break;
+                }
+            }
+        });
+        for (Measure *m : affected_measures) {
+            retire_measure_borrowers(*m);
+        }
+    }
     const auto is_retired = [&](const Spanner *s) { return s == &spanner; };
     records_->pool<Chord::LayoutData>().for_each_live(
         [&](EngravingItem &owner, Chord::LayoutData &) { to_chord(&owner)->remove_spanner_borrowers(is_retired); });
@@ -440,8 +511,8 @@ void LayoutDataStore::prune_spanner_segments() {
 
 void LayoutDataStore::retire_measure_borrowers(Measure &measure) {
     if (clearing_ || !score_) return;
+    clear_output_anchors(*score_, &measure);
     if (!all_shapes_cleared_ && retired_measures_.insert(&measure).second) {
-        clear_output_anchors(*score_, &measure);
         for (Segment *seg = measure.first(); seg; seg = seg->next()) seg->clear_shapes();
         if (find(measure)) {
             for (auto *seg : measure.ldata()->segments) {
@@ -456,7 +527,7 @@ void LayoutDataStore::retire_measure_borrowers(Measure &measure) {
             });
         }
         records_->for_each_live([&](EngravingItem &owner, ItemLayoutData &data) {
-            if (data.is_set_shape() && owner.find_measure() == &measure) data.clear_shape();
+            if (data.is_set_shape() && enclosing_measure_by_ownership(owner) == &measure) data.clear_shape();
         });
     }
     if (is_layout_locked()) return;
@@ -487,39 +558,59 @@ loia::Vec<Spanner *> LayoutDataStore::rendered_spanners(int first_tick, int last
 }
 
 void LayoutDataStore::retire_shared_auxiliary_output() {
-    if (!output_.shared_spanners.empty() || !output_.shared_tuplets.empty()) {
-        // Auxiliary output may span systems beyond the edited measure.
-        for (auto *system : output_.systems)
-            for (auto *staff : system->staves()) staff->skyline().clear();
-        const loia::HashSet<Spanner *> retired(output_.shared_spanners.begin(), output_.shared_spanners.end());
-        records_->pool<Segment::LayoutData>().for_each_live(
-            [](EngravingItem &owner, Segment::LayoutData &) { to_segment(&owner)->clear_shapes(); });
-        // A range pass can retain display chords after their shared spanners are retired.
-        if (!retired.empty()) {
-            const auto is_retired = [&](Spanner *span) { return retired.contains(span); };
-            records_->pool<Chord::LayoutData>().for_each_live(
-                [&](EngravingItem &owner, Chord::LayoutData &) { to_chord(&owner)->remove_spanner_borrowers(is_retired); });
-            for_each_score_chord(score_, [&](Chord &chord) {
-                if (!find(chord)) chord.remove_spanner_borrowers(is_retired);
+    auto shared_spanners = loia::move(output_.shared_spanners);
+    output_.shared_spanners.clear();
+    auto shared_tuplets = loia::move(output_.shared_tuplets);
+    output_.shared_tuplets.clear();
+    if (shared_spanners.empty() && shared_tuplets.empty()) return;
+
+    // Auxiliary output may span systems beyond the edited measure.
+    for (auto *system : output_.systems)
+        for (auto *staff : system->staves()) staff->skyline().clear();
+    if (!clearing_ && !is_layout_locked() && score_ && Score::is_alive(score_)) {
+        score_->invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
+    }
+    const loia::HashSet<const EngravingItem *> retired(shared_spanners.begin(), shared_spanners.end());
+    records_->pool<Segment::LayoutData>().for_each_live(
+        [](EngravingItem &owner, Segment::LayoutData &) { to_segment(&owner)->clear_shapes(); });
+    // A range pass can retain display chords/notes after their shared spanners are retired.
+    if (!retired.empty()) {
+        const auto is_retired = [&](Spanner *span) { return retired.contains(span); };
+        records_->pool<Chord::LayoutData>().for_each_live(
+            [&](EngravingItem &owner, Chord::LayoutData &) { to_chord(&owner)->remove_spanner_borrowers(is_retired); });
+        for_each_score_chord(score_, [&](Chord &chord) {
+            if (!find(chord)) chord.remove_spanner_borrowers(is_retired);
+        });
+        const bool has_note_shape_spanner = std::any_of(shared_spanners.begin(), shared_spanners.end(),
+                                                        [](const Spanner *s) { return s->is_guitar_bend() || s->is_laissez_vib(); });
+        if (has_note_shape_spanner && !all_shapes_cleared_) {
+            const auto has_retired_ref = [&](const Shape &s) {
+                for (const ShapeElement &el : s.elements()) {
+                    if (el.item() && retired.contains(el.item())) return true;
+                }
+                return false;
+            };
+            records_->pool<Note::LayoutData>().for_each_live([&](EngravingItem &, Note::LayoutData &data) {
+                if (data.has_shape_ && has_retired_ref(data.shape_)) data.clear_shape();
+            });
+            records_->pool<Chord::LayoutData>().for_each_live([&](EngravingItem &, Chord::LayoutData &data) {
+                if (data.has_shape_ && has_retired_ref(data.shape_)) data.clear_shape();
             });
         }
     }
     // Note borrowers must be detached while the display notes are still alive.
-    for (auto *spanner : output_.shared_spanners) {
+    for (auto *spanner : shared_spanners) {
         if (auto *parent = spanner->ownership_parent_item(); parent && parent->is_note()) parent->remove(spanner);
     }
     {
         BoolGuard guard(clearing_, true);
-        muse::delete_all(output_.shared_spanners);
-        output_.shared_spanners.clear();
-        muse::delete_all(output_.shared_tuplets);
-        output_.shared_tuplets.clear();
+        muse::delete_all(shared_spanners);
+        muse::delete_all(shared_tuplets);
     }
 }
 
 void LayoutDataStore::discard_score_output() {
-    // Payload destruction can retire spanners after notes and their dots. Clear
-    // every copied collision before the first display child can be freed.
+    // Clear every cached shape and mask before any layout-owned item or shared spanner is freed.
     records_->for_each_live([](EngravingItem &, ItemLayoutData &data) {
         data.clear_shape();
         data.clear_mask();
@@ -528,8 +619,7 @@ void LayoutDataStore::discard_score_output() {
     retired_measures_.clear();
     if (score_) {
         clear_output_anchors(*score_);
-        // These legacy L5 caches can retain pointers to output-owned ledger and
-        // Harmony parenthesis shells. Retire their views before deleting shells.
+        // Retire system skylines before deleting layout-owned systems and shared output.
         for (auto *system : output_.systems) {
             for (auto *staff : system->staves()) staff->skyline().clear();
         }

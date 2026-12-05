@@ -20,15 +20,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/* TO DO:
-- XML export
-
-NICE-TO-HAVE TODO:
-- draggable handles of glissando segments
-- re-attachable glissando extrema (with [Shift]+arrows, use SlurSegment::edit()
-      and SlurSegment::changeAnchor() in slur.cpp as models)
-*/
-
 #include "glissando.h"
 
 #include <algorithm>

@@ -759,6 +759,11 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
             const auto *segment = loia::get_if<SegmentAddress>(address);
             if (!segment) {
                 if (const auto *spanner_segment = loia::get_if<SpannerSegmentAddress>(address)) {
+                    const auto spanner = resolve(master_, spanner_segment->spanner);
+                    if (!spanner) return loia::Unexpected(spanner.error());
+                    if (!spanner->object->is_spanner())
+                        return fail(ErrorCode::INVALID_ARGUMENT, "a spanner segment address names a spanner");
+                    if (auto *score = spanner->object->score()) score->ensure_layout();
                     const auto found = resolve_spanner_segment(master_, *spanner_segment);
                     if (!found) return loia::Unexpected(found.error());
                 } else {

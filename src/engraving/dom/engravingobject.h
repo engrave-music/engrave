@@ -50,7 +50,6 @@ struct BSymbol;
 struct BagpipeEmbellishment;
 struct BarLine;
 struct Beam;
-struct BeamSegment;
 struct Bend;
 struct Box;
 struct BracketItem;

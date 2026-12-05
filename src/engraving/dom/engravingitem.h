@@ -380,8 +380,6 @@ public:
     using LayoutData = ItemLayoutData;
     using SharingLinks = LayoutData::SharingLinks;
 
-    AuthoredChildKey authored_child;
-
     ~EngravingItem();
 
     EngravingItem &operator=(const EngravingItem &) = delete;
@@ -850,7 +848,7 @@ private:
 };
 
 static_assert(!__is_polymorphic(EngravingItem));
-static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) <= 176);
+static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) <= 160);
 
 using LayoutParentObserver = void (*)(const EngravingItem *);
 

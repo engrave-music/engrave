@@ -88,7 +88,7 @@ struct SymbolLineSegmentData : LineSegmentDataBase {
 void fill_symbol_line(SymbolLineSegmentData &seg, const Score *score, SymId start, SymId fill);
 void fill_symbol_line(SymbolLineSegmentData &seg, const Score *score, SymId start, SymId fill, SymId end);
 
-///    virtual base class for Hairpin, Trill and TextLine
+///    Base class for Hairpin, Trill and TextLine
 
 struct SLine : Spanner {
 

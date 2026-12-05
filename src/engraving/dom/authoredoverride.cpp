@@ -21,9 +21,7 @@
 #include "stafftype.h"
 #include "style/style.h"
 #include "style/textstyle.h"
-#include "symbol.h"
 #include "tapping.h"
-#include "text.h"
 #include "textlinebase.h"
 #include "tremolotwochord.h"
 #include "tuplet.h"
@@ -77,29 +75,9 @@ bool number_style_property(Pid pid) {
     }
 }
 
-bool fragment_owner(const EngravingItem &item) { return item.is_beam() || item.type() == ElementType::TREMOLO_TWOCHORD; }
-
-PropertyFlags default_flags(const EngravingItem &item, Pid pid) {
-    for (const auto &property : *item.styled_properties())
-        if (property.pid == pid) return PropertyFlags::STYLED;
-    if (item.is_text_base()) {
-        for (const auto &property : *text_style(static_cast<const TextBase &>(item).text_style_type()))
-            if (property.pid == pid) return PropertyFlags::STYLED;
-    }
-    return PropertyFlags::NOSTYLE;
-}
-
 bool fixed_spatium_property(Pid pid) {
     return pid == Pid::OFFSET2 || pid == Pid::SLUR_UOFF1 || pid == Pid::SLUR_UOFF2 || pid == Pid::SLUR_UOFF3 || pid == Pid::SLUR_UOFF4 ||
            pid == Pid::BEND_VERTEX_OFF;
-}
-
-PropertyValue output_default(const EngravingItem &item, Pid pid) {
-    if (pid == Pid::TEXT_STYLE) {
-        if (item.authored_child.role == AuthoredChildRole::TUPLET_NUMBER) return TextStyleType::TUPLET;
-        if (item.type() == ElementType::GUITAR_BEND_TEXT) return TextStyleType::BEND;
-    }
-    return item.property_default(pid);
 }
 
 double unit_scale(const EngravingItem &item, const AuthoredOverrideEntry &entry) {
@@ -114,26 +92,6 @@ PropertyValue effective_value(const EngravingItem &item, const AuthoredOverrideE
     const double scale = unit_scale(item, entry);
     if (property_type(entry.pid) == PType::POINT) return entry.value.value<PointF>() * scale;
     return entry.value.to_double() * scale;
-}
-
-void output_flags(EngravingItem &item, Pid pid, PropertyFlags flags) {
-    size_t index = 0;
-    for (const auto &property : *item.styled_properties()) {
-        if (property.pid == pid) {
-            item.set_property_flags_at(index, flags);
-            return;
-        }
-        ++index;
-    }
-    if (item.is_text_base()) {
-        for (const auto &property : *text_style(static_cast<const TextBase &>(item).text_style_type())) {
-            if (property.pid == pid) {
-                item.set_property_flags_at(index, flags);
-                return;
-            }
-            ++index;
-        }
-    }
 }
 
 } // namespace
@@ -201,14 +159,6 @@ AuthoredOverrideTable *authored_override_table(EngravingItem *owner) {
 
 const AuthoredOverrideTable *authored_override_table(const EngravingItem *owner) {
     return authored_override_table(const_cast<EngravingItem *>(owner));
-}
-
-EngravingItem *authored_override_owner(const EngravingItem &item) {
-    if (fragment_owner(item) && item.authored_child.role == AuthoredChildRole::NONE) return const_cast<EngravingItem *>(&item);
-    auto *parent = item.ownership_parent();
-    if (!parent || !parent->is_engraving_item()) return nullptr;
-    auto *owner = static_cast<EngravingItem *>(parent);
-    return authored_override_table(owner) ? owner : nullptr;
 }
 
 namespace {
@@ -360,194 +310,6 @@ bool reset_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid) {
     }
     owner.trigger_layout();
     return true;
-}
-
-void set_layout_child_key(EngravingItem &item, AuthoredChildKey key) {
-    item.authored_child = key;
-    apply_authored_overrides(item);
-}
-
-void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue &value, PropertyFlags flags) {
-    if (!value.is_valid() || pid == Pid::SUBTYPE) return;
-    auto *text = item.is_text_base() ? static_cast<TextBase *>(&item) : nullptr;
-    auto *line = item.is_s_line() ? static_cast<SLine *>(&item) : nullptr;
-    auto *slur = item.is_slur_tie() ? static_cast<SlurTie *>(&item) : nullptr;
-    auto *symbol = item.is_symbol() ? static_cast<Symbol *>(&item) : nullptr;
-    switch (pid) {
-        case Pid::COLOR:
-            if (line)
-                line->set_line_color(value.value<Color>());
-            else
-                item.EngravingItem::set_color_impl(value.value<Color>());
-            break;
-        case Pid::VISIBLE: item.EngravingItem::set_visible_impl(value.to_bool()); break;
-        case Pid::Z: item.set_z_impl(value.to_int()); break;
-        case Pid::OFFSET: item.set_offset(value.value<PointF>()); break;
-        case Pid::MIN_DISTANCE: item.set_min_distance(value.value<Spatium>()); break;
-        case Pid::AUTOPLACE: item.set_autoplace_impl(value.to_bool()); break;
-        case Pid::PLACEMENT: item.set_placement(value.value<PlacementV>()); break;
-        case Pid::SIZE_SPATIUM_DEPENDENT: item.set_size_is_spatium_dependent(value.to_bool()); break;
-        case Pid::POSITION_LINKED_TO_MASTER: item.set_position_linked_to_master(value.to_bool()); break;
-        case Pid::APPEARANCE_LINKED_TO_MASTER: item.set_appearance_linked_to_master(value.to_bool()); break;
-        case Pid::HORIZONTAL_DIRECTION:
-            if (item.is_parenthesis()) static_cast<Parenthesis &>(item).set_direction(value.value<DirectionH>());
-            break;
-        case Pid::LINE_WIDTH:
-            if (line)
-                line->set_line_width(value.type() == PType::SPATIUM ? value.value<Spatium>() :
-                                                                      Spatium::from_absolute(value.to_double(), item.spatium()));
-            break;
-        case Pid::LINE_STYLE:
-            if (line) line->set_line_style(value.value<LineType>());
-            break;
-        case Pid::DIAGONAL:
-            if (line) line->set_diagonal(value.to_bool());
-            break;
-        case Pid::DASH_LINE_LEN:
-            if (line) line->set_dash_line_len(value.to_double());
-            break;
-        case Pid::DASH_GAP_LEN:
-            if (line) line->set_dash_gap_len(value.to_double());
-            break;
-        case Pid::PLAY:
-            if (item.is_spanner()) static_cast<Spanner &>(item).set_play_spanner(value.to_bool());
-            break;
-        case Pid::SLUR_DIRECTION:
-            if (slur) slur->set_slur_direction(value.value<DirectionV>());
-            break;
-        case Pid::SLUR_STYLE_TYPE:
-            if (slur) slur->set_style_type(value.value<SlurStyleType>());
-            break;
-        case Pid::MASK_SLURTIE:
-            if (slur) slur->set_mask_slur_tie(value.value<AutoOnOff>());
-            break;
-        case Pid::SYMBOL:
-            if (symbol) symbol->set_sym(value.value<SymId>());
-            break;
-        case Pid::SYMBOLS_SIZE:
-            if (symbol) symbol->set_symbols_size(value.to_double());
-            break;
-        case Pid::SYMBOL_ANGLE:
-            if (symbol) symbol->set_sym_angle(value.to_double());
-            break;
-        case Pid::SCORE_FONT:
-            if (symbol) symbol->set_score_font(item.score()->engraving_fonts()->font_by_name(value.value<loia::String>()));
-            break;
-        case Pid::TEXT_STYLE:
-            if (text) text->set_text_style_type(value.value<TextStyleType>());
-            break;
-        case Pid::FONT_FACE:
-            if (text) text->set_output_format(FormatId::FONT_FAMILY, value.value<loia::String>());
-            break;
-        case Pid::FONT_SIZE:
-            if (text) text->set_output_format(FormatId::FONT_SIZE, value.to_double());
-            break;
-        case Pid::FONT_STYLE:
-            if (text) {
-                const auto style = FontStyle(value.to_int());
-                text->set_output_format(FormatId::BOLD, bool(style & FontStyle::BOLD));
-                text->set_output_format(FormatId::ITALIC, bool(style & FontStyle::ITALIC));
-                text->set_output_format(FormatId::UNDERLINE, bool(style & FontStyle::UNDERLINE));
-                text->set_output_format(FormatId::STRIKE, bool(style & FontStyle::STRIKE));
-            }
-            break;
-        case Pid::TEXT:
-            if (text) text->set_xml_text(value.value<loia::String>());
-            break;
-        case Pid::ALIGN:
-            if (text) text->set_align(value.value<Align>());
-            break;
-        case Pid::POSITION:
-            if (text) text->set_position(value.value<AlignH>());
-            break;
-        case Pid::TEXT_LINE_SPACING:
-            if (text) text->set_text_line_spacing(value.to_double());
-            break;
-        case Pid::FRAME_TYPE:
-            if (text) text->set_frame_type(FrameType(value.to_int()));
-            break;
-        case Pid::FRAME_WIDTH:
-            if (text) text->set_frame_width(value.value<Spatium>());
-            break;
-        case Pid::FRAME_PADDING:
-            if (text) text->set_padding_width(value.value<Spatium>());
-            break;
-        case Pid::FRAME_ROUND:
-            if (text) text->set_frame_round(value.value<Spatium>());
-            break;
-        case Pid::FRAME_FG_COLOR:
-            if (text) text->set_frame_color(value.value<Color>());
-            break;
-        case Pid::FRAME_BG_COLOR:
-            if (text) text->set_bg_color(value.value<Color>());
-            break;
-        case Pid::TEXT_SCRIPT_ALIGN:
-            if (text) text->set_output_format(FormatId::VALIGN, value.to_int());
-            break;
-        case Pid::DIRECTION:
-            if (text) text->set_direction(value.value<DirectionV>());
-            break;
-        case Pid::CENTER_BETWEEN_STAVES:
-            if (text) text->set_center_between_staves(value.value<AutoOnOff>());
-            break;
-        case Pid::VOICE_ASSIGNMENT:
-            if (text) text->set_voice_assignment(value.value<VoiceAssignment>());
-            break;
-        case Pid::MUSIC_SYMBOL_SIZE:
-            if (text) text->set_symbol_size(value.to_double());
-            break;
-        case Pid::MUSICAL_SYMBOLS_SCALE:
-            if (text) text->set_symbol_scale(value.to_double());
-            break;
-        default: break;
-    }
-    output_flags(item, pid, flags);
-}
-
-void apply_authored_overrides(EngravingItem &item) {
-    if (item.is_parenthesis() && (!item.ownership_parent() || !item.ownership_parent()->is_chord())) return;
-    if (fragment_owner(item) && item.authored_child.role == AuthoredChildRole::NONE) return;
-    const auto *owner = authored_override_owner(item);
-    const auto *table = authored_override_table(owner);
-    if (!table || item.authored_child.role == AuthoredChildRole::NONE) return;
-    if (item.is_parenthesis() && !valid_child_key(*owner, item.authored_child)) return;
-    // Reused output must not retain values from a reset or a previous ordinal.
-    for (auto pid :
-         {Pid::OFFSET, Pid::MIN_DISTANCE, Pid::AUTOPLACE, Pid::PLACEMENT, Pid::POSITION_LINKED_TO_MASTER, Pid::APPEARANCE_LINKED_TO_MASTER,
-          Pid::OFFSET2, Pid::SLUR_UOFF1, Pid::SLUR_UOFF2, Pid::SLUR_UOFF3, Pid::SLUR_UOFF4, Pid::BEND_VERTEX_OFF}) {
-        set_child_output_property(item, pid, output_default(item, pid), default_flags(item, pid));
-    }
-    for (const auto &property : *item.styled_properties())
-        set_child_output_property(item, property.pid, output_default(item, property.pid), PropertyFlags::STYLED);
-    if (!item.is_text_base()) item.set_size_is_spatium_dependent(true);
-    item.set_z_impl(default_z(item.type()));
-    if (item.is_text_base()) {
-        auto &text = static_cast<TextBase &>(item);
-        const auto *style_entry = table->find(item.authored_child, Pid::TEXT_STYLE);
-        const auto style = style_entry ? effective_value(item, *style_entry) : output_default(item, Pid::TEXT_STYLE);
-        set_child_output_property(item, Pid::TEXT_STYLE, style, PropertyFlags::NOSTYLE);
-        for (const auto &property : *text_style(text.text_style_type())) {
-            if (property.pid == Pid::TEXT || property.pid == Pid::TEXT_STYLE) continue;
-            set_child_output_property(item, property.pid, text.property_default(property.pid), PropertyFlags::STYLED);
-        }
-    }
-    if (nested_spanner_role(item.authored_child.role) && item.authored_child.subordinal == 0)
-        for (auto pid : {Pid::COLOR, Pid::VISIBLE, Pid::PLAY, Pid::LINE_WIDTH, Pid::LINE_STYLE, Pid::DIAGONAL, Pid::DASH_LINE_LEN,
-                         Pid::DASH_GAP_LEN, Pid::SLUR_DIRECTION, Pid::SLUR_STYLE_TYPE, Pid::MASK_SLURTIE})
-            set_child_output_property(item, pid, output_default(item, pid), default_flags(item, pid));
-    if (!nested_spanner_role(item.authored_child.role) || item.authored_child.subordinal != 0) {
-        const auto *defaults_owner = owner;
-        const auto role = item.authored_child.role;
-        const bool leaf_defaults = role == AuthoredChildRole::SEGMENT_TEXT;
-        item.EngravingItem::set_color_impl(leaf_defaults ? item.property_default(Pid::COLOR).value<Color>() :
-                                                           defaults_owner->get_property(Pid::COLOR).value<Color>());
-        bool visible = leaf_defaults             ? true :
-                       defaults_owner->is_note() ? static_cast<const Note *>(defaults_owner)->display_visible() :
-                                                   defaults_owner->visible();
-        item.EngravingItem::set_visible_impl(visible);
-    }
-    for (const auto &entry : table->entries)
-        if (entry.child == item.authored_child) set_child_output_property(item, entry.pid, effective_value(item, entry), entry.flags);
 }
 
 void apply_dot_overrides(const EngravingItem &owner, uint32_t ordinal, NoteDotData &dot) {

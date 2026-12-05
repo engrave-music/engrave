@@ -123,7 +123,12 @@ void Spanner::detach_all_segments() {
     }
 }
 
-void Spanner::removed_impl() { detach_all_segments(); }
+void Spanner::removed_impl() {
+    auto *score_store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;
+    if (score_store) score_store->retire_spanner_refs(*this);
+    if (auto *bound = bound_layout_store(); bound && bound != score_store) bound->retire_spanner_refs(*this);
+    detach_all_segments();
+}
 
 //
 //    Remove the Spanner and its segments from objects which may know about them
@@ -142,6 +147,9 @@ void Spanner::remove_unmanaged() {
 }
 
 void Spanner::remove_unmanaged_impl() {
+    auto *score_store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;
+    if (score_store) score_store->retire_spanner_refs(*this);
+    if (auto *bound = bound_layout_store(); bound && bound != score_store) bound->retire_spanner_refs(*this);
     detach_all_segments();
     score()->remove_unmanaged_spanner(this);
 }
@@ -895,13 +903,7 @@ void Spanner::reset_segment_overrides(PropertyGroup group) {
     if (erased && has_layout_data()) score()->layout_data_store()->erase(*this);
 }
 
-bool Spanner::is_user_modified_impl() const {
-    if (nested_spanner_role(authored_child.role)) {
-        const auto *table = authored_override_table(authored_override_owner(*this));
-        return table && std::ranges::any_of(table->entries, [&](const auto &entry) { return entry.child.role == authored_child.role; });
-    }
-    return !authored_overrides.entries.empty();
-}
+bool Spanner::is_user_modified_impl() const { return !authored_overrides.entries.empty(); }
 
 void Spanner::erase_spanner_segments() {
     if (is_slur_tie()) {

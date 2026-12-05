@@ -611,12 +611,22 @@ void append_tapping_half_slurs(const Tapping *tapping, const RectF &rect, loia::
     if (chord && !chord->visible()) {
         return;
     }
+    const Measure *measure = tapping->find_measure();
+    const System *system = measure ? measure->system() : nullptr;
+    if (!system) {
+        return;
+    }
     for (uint32_t side = 0; side < 2; ++side) {
         const TappingHalfSlurData *hs = side == 0 ? tapping->half_slur_above() : tapping->half_slur_below();
-        if (!hs || !hs->seg.visible || hs->seg.skip_draw || !hs->seg.system) {
+        if (!hs || !hs->seg.visible || hs->seg.skip_draw) {
             continue;
         }
-        const PointF page_pos = hs->seg.page_pos();
+        PointF page_pos = hs->seg.effective_pos();
+        page_pos.rx() += system->page_x();
+        const staff_idx_t idx = hs->seg.v_staff_idx();
+        if (idx != muse::nidx && idx < system->staves().size()) {
+            page_pos.ry() += system->staff_ypage(idx);
+        }
         if (!hs->seg.bbox().translated(page_pos).intersects(rect)) {
             continue;
         }

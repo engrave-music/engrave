@@ -67,13 +67,7 @@ constexpr ElementType spanner_segment_type(ElementType spanner_type) noexcept {
 
 Sid spanner_segment_min_distance_sid(ElementType segment_type, bool system_flag) noexcept;
 
-///   Virtual base class for slurs, ties, lines etc.
-//
-//    @P anchor         enum (Spanner.CHORD, Spanner.MEASURE, Spanner.NOTE, Spanner.SEGMENT)
-//    @P endElement     EngravingItem           the element the spanner end is anchored to (read-only)
-//    @P startElement   EngravingItem           the element the spanner start is anchored to (read-only)
-//    @P tick           int               tick start position
-//    @P tick2          int               tick end position
+///   Base class for slurs, ties, lines etc.
 
 struct Spanner : EngravingItem {
 public:
