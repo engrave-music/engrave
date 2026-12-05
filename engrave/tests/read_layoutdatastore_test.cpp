@@ -1322,6 +1322,10 @@ TEST(SegmentCompactElist, MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary) {
     };
 
     auto place_rest = [&](track_idx_t track) -> Rest * {
+        if (EngravingItem *prev = seg->element(track)) {
+            seg->set_element(track, nullptr);
+            delete prev;
+        }
         Rest *r = Factory::create_rest(seg.get());
         r->set_track(track);
         seg->set_element(track, r);
