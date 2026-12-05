@@ -688,7 +688,7 @@ void Measure::reconcile_output_segments() {
     auto &owned = mutldata()->segments;
     for (auto it = owned.begin(); it != owned.end();) {
         auto *segment = *it;
-        if (resized || find_segment_r(segment->segment_type(), segment->rtick()) || segment->elist().size() != score()->ntracks()) {
+        if (resized || find_segment_r(segment->segment_type(), segment->rtick()) || segment->ntracks() != score()->ntracks()) {
             it = owned.erase(it);
             delete segment;
         } else

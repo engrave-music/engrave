@@ -119,7 +119,7 @@ void MMRestLayout::clear_display_copies(Measure *measure) {
         for (auto *item : annotations) {
             if (item->is_layout_copy()) segment.remove_layout_copy(item);
         }
-        const auto elements = segment.elist();
+        const loia::SmallVec<EngravingItem *, 8> elements(segment.elist());
         for (auto *item : elements) {
             if (item && item->is_layout_copy()) segment.remove_layout_copy(item);
         }

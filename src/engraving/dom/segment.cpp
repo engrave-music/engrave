@@ -149,11 +149,15 @@ EngravingItem *Segment::effective_element(track_idx_t track) const {
 
 loia::Vec<EngravingItem *> Segment::effective_elements() const {
     const auto *ld = ldata();
-    if (ld->suppressed) return loia::Vec<EngravingItem *>(elist_.size());
-    if (ld->suppressed_source_tracks.empty() && ld->display_copies.empty() && ld->generated.empty()) return elist_;
+    if (ld->suppressed) return {};
+    if (ld->suppressed_source_tracks.empty() && ld->display_copies.empty() && ld->generated.empty()) {
+        return loia::Vec<EngravingItem *>::from_span(elist_.as_span());
+    }
 
-    loia::Vec<EngravingItem *> result(elist_.size());
-    for (track_idx_t track = 0; track < result.size(); ++track) result[track] = resolve_effective_element(*ld, track);
+    loia::Vec<EngravingItem *> result;
+    for (track_idx_t track = 0; track < ntracks_; ++track) {
+        if (auto *item = resolve_effective_element(*ld, track)) result.push_back(item);
+    }
     return result;
 }
 
@@ -356,15 +360,36 @@ Segment *Segment::rendered_next1_with_elems_on_staff(staff_idx_t staff_idx, Segm
     return next;
 }
 
+void Segment::store_element(track_idx_t track, EngravingItem *el) {
+    assert(track < ntracks_);
+    const size_t word = track >> 6;
+    const uint64_t bit = uint64_t{1} << (track & 63);
+    const size_t rank = element_rank(track);
+    const bool present = (elist_mask_[word] & bit) != 0;
+    if (el) {
+        if (present) {
+            elist_[rank] = el;
+        } else {
+            elist_mask_[word] |= bit;
+            elist_.insert(elist_.begin() + rank, el);
+        }
+    } else if (present) {
+        elist_mask_[word] &= ~bit;
+        elist_.erase(elist_.begin() + rank);
+    }
+}
+
 void Segment::set_element(track_idx_t track, EngravingItem *el) {
-    if (elist_[track] != el) source_child_removed(*this, elist_[track]);
+    assert(track < ntracks_);
+    EngravingItem *old = element(track);
+    if (old != el) source_child_removed(*this, old);
     if (el) {
         el->set_ownership_parent(this);
-        elist_[track] = el;
+        store_element(track, el);
         source_child_added(*this, el);
         set_empty(false);
     } else {
-        elist_[track] = 0;
+        if (old) store_element(track, nullptr);
         check_empty();
     }
 }
@@ -403,21 +428,22 @@ Segment::Segment(const Segment &s) : EngravingItem(s) {
     tick_ = s.tick_;
     extra_leading_space_ = s.extra_leading_space_;
 
+    ntracks_ = s.ntracks_;
+    elist_mask_ = s.elist_mask_;
+    elist_.reserve(s.elist_.size());
+    for (EngravingItem *e : s.elist_) {
+        EngravingItem *ne = e->clone();
+        ne->set_ownership_parent(this);
+        elist_.push_back(ne);
+    }
+
     for (EngravingItem *e : s.annotations_) {
         add(e->clone());
     }
-
-    elist_.reserve(s.elist_.size());
-    for (EngravingItem *e : s.elist_) {
-        EngravingItem *ne = 0;
-        if (e) {
-            ne = e->clone();
-            ne->set_ownership_parent(this);
-        }
-        elist_.push_back(ne);
-    }
     // Reset transient collision shapes and pre-appended slots rather than borrowing source item pointers on an unlaid-out clone.
-    pre_appended_items_ = loia::Vec<GraceNotesGroup *>::filled(elist_.size(), nullptr);
+    pre_appended_items_.clear();
+    pre_appended_count_ = 0;
+    has_pre_appended_shapes_ = false;
     shapes_ = loia::Vec<Shape>(s.shapes_.size());
 }
 
@@ -448,9 +474,7 @@ void Segment::set_segment_type(SegmentType t) {
 void Segment::set_score_impl(Score *score) {
     EngravingItem::set_score_impl(score);
     for (EngravingItem *e : elist_) {
-        if (e) {
-            e->set_score(score);
-        }
+        e->set_score(score);
     }
     for (EngravingItem *e : annotations_) {
         e->set_score(score);
@@ -463,20 +487,20 @@ Segment::~Segment() {
     }
     // Tear down layout-owned copies and generated items while Segment is still alive.
     release_layout_data();
-    for (EngravingItem *&e : elist_) {
-        if (!e) {
-            continue;
+    for (size_t w = 0; w < elist_mask_.size(); ++w) {
+        while (elist_mask_[w] != 0) {
+            EngravingItem *item = elist_[0];
+            elist_mask_[w] &= elist_mask_[w] - 1;
+            elist_.erase(elist_.begin());
+
+            Staff *staff = item->staff();
+
+            if (item->is_time_sig() && staff) {
+                staff->remove_time_sig(to_time_sig(item));
+            }
+
+            delete item;
         }
-        EngravingItem *item = e;
-        e = nullptr;
-
-        Staff *staff = item->staff();
-
-        if (item->is_time_sig() && staff) {
-            staff->remove_time_sig(to_time_sig(item));
-        }
-
-        delete item;
     }
 
     muse::delete_all(annotations_);
@@ -485,8 +509,11 @@ Segment::~Segment() {
 void Segment::init() {
     size_t staves = score()->nstaves();
     size_t tracks = staves * ::mu::engraving::voices;
-    elist_ = loia::Vec<EngravingItem *>::filled(tracks, nullptr);
-    pre_appended_items_ = loia::Vec<GraceNotesGroup *>::filled(tracks, nullptr);
+    assert(tracks <= UINT16_MAX);
+    ntracks_ = static_cast<uint16_t>(tracks);
+    elist_mask_ = loia::SmallVec<uint64_t, 1>::filled(mask_words_for(tracks), 0);
+    elist_.clear();
+    pre_appended_items_.clear();
     pre_appended_count_ = 0;
     has_pre_appended_shapes_ = false;
     shapes_ = loia::Vec<Shape>(staves);
@@ -799,24 +826,36 @@ ChordRest *Segment::next_chord_rest(track_idx_t track, bool backwards, bool stop
     return nullptr;
 }
 
-EngravingItem *Segment::element(track_idx_t track) const {
-    if (track >= elist_.size()) {
-        return nullptr;
-    }
-
-    return elist_[track];
-}
-
 System *Segment::system() const {
     Measure *m = measure();
     return m ? m->system() : nullptr;
 }
 
 void Segment::insert_staff(staff_idx_t staff) {
-    track_idx_t track = staff * ::mu::engraving::voices;
-    for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
-        elist_.insert(elist_.begin() + track, nullptr);
-        pre_appended_items_.insert(pre_appended_items_.begin() + track, nullptr);
+    static_assert(::mu::engraving::voices == 4);
+    const track_idx_t track = staff * ::mu::engraving::voices;
+    const size_t old_ntracks = ntracks_;
+    assert(track <= old_ntracks);
+    const size_t new_ntracks = old_ntracks + ::mu::engraving::voices;
+    assert(new_ntracks <= UINT16_MAX);
+    const size_t new_words = mask_words_for(new_ntracks);
+    elist_mask_.resize(new_words, 0);
+
+    if (track < old_ntracks) {
+        const size_t word = track >> 6;
+        const unsigned bit = static_cast<unsigned>(track & 63);
+        for (size_t w = new_words - 1; w > word; --w) {
+            elist_mask_[w] = (elist_mask_[w] << 4) | (elist_mask_[w - 1] >> 60);
+        }
+        const uint64_t low_keep_mask = (uint64_t{1} << bit) - 1;
+        elist_mask_[word] = (elist_mask_[word] & low_keep_mask) | ((elist_mask_[word] & ~low_keep_mask) << 4);
+    }
+    ntracks_ = static_cast<uint16_t>(new_ntracks);
+
+    if (!pre_appended_items_.empty()) {
+        for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+            pre_appended_items_.insert(pre_appended_items_.begin() + track, nullptr);
+        }
     }
     shapes_.insert(shapes_.begin() + staff, Shape());
 
@@ -829,19 +868,49 @@ void Segment::insert_staff(staff_idx_t staff) {
 }
 
 void Segment::remove_staff(staff_idx_t staff) {
-    track_idx_t track = staff * ::mu::engraving::voices;
+    static_assert(::mu::engraving::voices == 4);
+    const track_idx_t track = staff * ::mu::engraving::voices;
+    assert(track + ::mu::engraving::voices <= ntracks_);
     for (track_idx_t t = track; t < track + ::mu::engraving::voices; ++t) {
-        if (EngravingItem *item = elist_[t]) {
-            elist_[t] = nullptr;
+        if (EngravingItem *item = element(t)) {
+            store_element(t, nullptr);
             if (item->is_time_sig() && item->staff()) {
                 item->staff()->remove_time_sig(to_time_sig(item));
             }
             delete item;
         }
     }
-    elist_.erase(elist_.begin() + track, elist_.begin() + track + ::mu::engraving::voices);
-    for (auto t = track; t < track + ::mu::engraving::voices; ++t) clear_pre_appended(t);
-    pre_appended_items_.erase(pre_appended_items_.begin() + track, pre_appended_items_.begin() + track + ::mu::engraving::voices);
+
+    const size_t old_words = elist_mask_.size();
+    const size_t new_ntracks = ntracks_ - ::mu::engraving::voices;
+    const size_t new_words = mask_words_for(new_ntracks);
+    const size_t word = track >> 6;
+    const unsigned bit = static_cast<unsigned>(track & 63);
+    const uint64_t low_keep_mask = (uint64_t{1} << bit) - 1;
+    const uint64_t kept_low = elist_mask_[word] & low_keep_mask;
+    // Bits [bit .. bit + 3] were cleared above, so shifting ~low_keep_mask right by 4 moves [bit + 4 .. 63] into [bit .. 59].
+    const uint64_t shifted_high = (elist_mask_[word] & ~low_keep_mask) >> 4;
+    const uint64_t carry_in = (word + 1 < old_words) ? (elist_mask_[word + 1] << 60) : uint64_t{0};
+    elist_mask_[word] = kept_low | shifted_high | carry_in;
+    for (size_t w = word + 1; w < old_words; ++w) {
+        const uint64_t next_carry = (w + 1 < old_words) ? (elist_mask_[w + 1] << 60) : uint64_t{0};
+        elist_mask_[w] = (elist_mask_[w] >> 4) | next_carry;
+    }
+    elist_mask_.resize(new_words);
+    ntracks_ = static_cast<uint16_t>(new_ntracks);
+
+    if (!pre_appended_items_.empty()) {
+        for (track_idx_t t = track; t < track + ::mu::engraving::voices; ++t) {
+            if (pre_appended_items_[t]) {
+                --pre_appended_count_;
+            }
+        }
+        if (pre_appended_count_ == 0) {
+            pre_appended_items_ = {};
+        } else {
+            pre_appended_items_.erase(pre_appended_items_.begin() + track, pre_appended_items_.begin() + track + ::mu::engraving::voices);
+        }
+    }
     shapes_.erase(shapes_.begin() + staff);
 
     for (EngravingItem *e : annotations_) {
@@ -856,10 +925,10 @@ void Segment::remove_staff(staff_idx_t staff) {
 
 void Segment::check_element(EngravingItem *el, track_idx_t track) {
     // prevent segmentation fault on out of bounds index
-    IF_ASSERT_FAILED(track < elist_.size()) { return; }
+    IF_ASSERT_FAILED(track < ntracks_) { return; }
     // generated elements can be overwritten
-    if (elist_[track] && !elist_[track]->generated()) {
-        LOGD("add(%s): there is already a %s at track %zu tick %d", el->type_name(), elist_[track]->type_name(), track, tick().ticks());
+    if (EngravingItem *existing = element(track); existing && !existing->generated()) {
+        LOGD("add(%s): there is already a %s at track %zu tick %d", el->type_name(), existing->type_name(), track, tick().ticks());
         //            abort();
     }
 }
@@ -873,7 +942,7 @@ void Segment::add_layout_annotation(EngravingItem *item) {
 void Segment::remove_layout_copy(EngravingItem *item) {
     assert(item->is_layout_copy());
     muse::remove(annotations_, item);
-    if (item->track() < elist_.size() && elist_[item->track()] == item) elist_[item->track()] = nullptr;
+    if (element(item->track()) == item) store_element(item->track(), nullptr);
     delete item;
     check_empty();
 }
@@ -889,12 +958,12 @@ void Segment::add_impl(EngravingItem *el) {
     assert(track != muse::nidx);
     assert(track < score()->ntracks());
     assert(el->score() == score());
-    assert(score()->nstaves() * ::mu::engraving::voices == elist_.size());
+    assert(score()->nstaves() * ::mu::engraving::voices == ntracks_);
 
     bool inserted = true;
     switch (el->type()) {
         case ElementType::MEASURE_REPEAT:
-            elist_[track] = el;
+            store_element(track, el);
             set_empty(false);
             break;
 
@@ -973,7 +1042,7 @@ void Segment::add_impl(EngravingItem *el) {
         case ElementType::CLEF:
             assert(segment_type_ & SegmentType::CLEF_TYPES);
             check_element(el, track);
-            elist_[track] = el;
+            store_element(track, el);
             if (!el->generated()) {
                 el->staff()->set_clef(to_clef(el));
             }
@@ -983,7 +1052,7 @@ void Segment::add_impl(EngravingItem *el) {
         case ElementType::TIMESIG:
             assert(segment_type() & SegmentType::TIME_SIG_TYPES);
             check_element(el, track);
-            elist_[track] = el;
+            store_element(track, el);
             el->staff()->add_time_sig(to_time_sig(el));
             set_empty(false);
             if (segment_type() & SegmentType::COURTESY_TIME_SIG_TYPES) {
@@ -994,7 +1063,7 @@ void Segment::add_impl(EngravingItem *el) {
         case ElementType::KEYSIG:
             assert(segment_type_ & SegmentType::KEY_SIG_TYPES);
             check_element(el, track);
-            elist_[track] = el;
+            store_element(track, el);
             if (segment_type_ & SegmentType::COURTESY_KEY_SIG_TYPES) {
                 to_key_sig(el)->set_is_courtesy(true);
             }
@@ -1036,7 +1105,7 @@ void Segment::add_impl(EngravingItem *el) {
         case ElementType::BREATH:
             if (track < score()->nstaves() * ::mu::engraving::voices) {
                 check_element(el, track);
-                elist_[track] = el;
+                store_element(track, el);
             } else {
                 inserted = false;
             }
@@ -1046,13 +1115,13 @@ void Segment::add_impl(EngravingItem *el) {
         case ElementType::AMBITUS:
             assert(segment_type_ == SegmentType::AMBITUS);
             check_element(el, track);
-            elist_[track] = el;
+            store_element(track, el);
             set_empty(false);
             break;
 
         case ElementType::TIME_TICK_ANCHOR:
             assert(segment_type_ == SegmentType::TIME_TICK);
-            elist_[track] = el;
+            store_element(track, el);
             set_empty(false);
             break;
 
@@ -1076,7 +1145,7 @@ void Segment::remove_impl(EngravingItem *el) {
     switch (el->type()) {
         case ElementType::CHORD:
         case ElementType::REST: {
-            elist_[track] = 0;
+            store_element(track, nullptr);
             staff_idx_t staff_idx = el->staff_idx();
             measure()->check_multi_voices(staff_idx);
             // spanners with this cr as start or end element will need relayout
@@ -1100,7 +1169,7 @@ void Segment::remove_impl(EngravingItem *el) {
 
         case ElementType::MMREST:
         case ElementType::MEASURE_REPEAT:
-        case ElementType::TIME_TICK_ANCHOR: elist_[track] = 0; break;
+        case ElementType::TIME_TICK_ANCHOR: store_element(track, nullptr); break;
 
         case ElementType::HARMONY:
         case ElementType::FRET_DIAGRAM: score()->rebuild_fret_box();
@@ -1158,12 +1227,12 @@ void Segment::remove_impl(EngravingItem *el) {
             break;
 
         case ElementType::TIMESIG:
-            elist_[track] = 0;
+            store_element(track, nullptr);
             el->staff()->remove_time_sig(to_time_sig(el));
             break;
 
         case ElementType::KEYSIG:
-            elist_[track] = 0;
+            store_element(track, nullptr);
             if (!el->generated() && !to_key_sig(el)->is_courtesy()) {
                 el->staff()->remove_key(tick());
             }
@@ -1175,9 +1244,9 @@ void Segment::remove_impl(EngravingItem *el) {
             // fall through
 
         case ElementType::BAR_LINE:
-        case ElementType::AMBITUS: elist_[track] = 0; break;
+        case ElementType::AMBITUS: store_element(track, nullptr); break;
 
-        case ElementType::BREATH: elist_[track] = 0; break;
+        case ElementType::BREATH: store_element(track, nullptr); break;
 
         default: ASSERT_X(muse::text_ops::arg("Segment::remove() unknown %1", muse::text_ops::from_ascii(el->type_name()))); return;
     }
@@ -1211,17 +1280,50 @@ SegmentType Segment::segment_type(ElementType type) {
 }
 
 void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
-    loia::Vec<EngravingItem *> dl;
-    dl.reserve(dst.size());
+    const size_t new_ntracks = dst.size() * ::mu::engraving::voices;
+    assert(new_ntracks <= UINT16_MAX);
+    auto new_mask = loia::SmallVec<uint64_t, 1>::filled(mask_words_for(new_ntracks), 0);
+    loia::SmallVec<EngravingItem *, 4> new_elist;
+    new_elist.reserve(elist_.size());
 
     for (staff_idx_t i = 0; i < dst.size(); ++i) {
-        track_idx_t start_track = dst[i] * ::mu::engraving::voices;
-        track_idx_t end_track = start_track + ::mu::engraving::voices;
-        for (track_idx_t k = start_track; k < end_track; ++k) {
-            dl.push_back(elist_[k]);
+        const track_idx_t src_start = dst[i] * ::mu::engraving::voices;
+        const track_idx_t dst_start = i * ::mu::engraving::voices;
+        for (voice_idx_t v = 0; v < ::mu::engraving::voices; ++v) {
+            if (EngravingItem *e = element(src_start + v)) {
+                const track_idx_t dst_track = dst_start + v;
+                new_mask[dst_track >> 6] |= uint64_t{1} << (dst_track & 63);
+                new_elist.push_back(e);
+            }
         }
     }
-    std::swap(elist_, dl);
+    ntracks_ = static_cast<uint16_t>(new_ntracks);
+    elist_mask_ = loia::move(new_mask);
+    elist_ = loia::move(new_elist);
+
+    if (!pre_appended_items_.empty()) {
+        loia::Vec<GraceNotesGroup *> new_pre = loia::Vec<GraceNotesGroup *>::filled(new_ntracks, nullptr);
+        uint16_t new_count = 0;
+        for (staff_idx_t i = 0; i < dst.size(); ++i) {
+            const track_idx_t src_start = dst[i] * ::mu::engraving::voices;
+            const track_idx_t dst_start = i * ::mu::engraving::voices;
+            for (voice_idx_t v = 0; v < ::mu::engraving::voices; ++v) {
+                if (src_start + v < pre_appended_items_.size()) {
+                    if (GraceNotesGroup *g = pre_appended_items_[src_start + v]) {
+                        new_pre[dst_start + v] = g;
+                        ++new_count;
+                    }
+                }
+            }
+        }
+        pre_appended_count_ = new_count;
+        if (new_count == 0) {
+            pre_appended_items_ = {};
+        } else {
+            pre_appended_items_ = loia::move(new_pre);
+        }
+    }
+
     loia::BTreeMap<staff_idx_t, staff_idx_t> map;
     for (staff_idx_t k = 0; k < dst.size(); ++k) {
         map.insert({dst[k], k});
@@ -1236,28 +1338,19 @@ void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
 }
 
 void Segment::fix_staff_idx() {
-    int track = 0;
-    for (EngravingItem *e : elist_) {
-        if (e) {
-            e->set_track(track);
+    size_t rank = 0;
+    for (size_t w = 0; w < elist_mask_.size(); ++w) {
+        uint64_t bits = elist_mask_[w];
+        while (bits != 0) {
+            const unsigned bit = static_cast<unsigned>(std::countr_zero(bits));
+            elist_[rank++]->set_track(static_cast<track_idx_t>((w << 6) + bit));
+            bits &= bits - 1;
         }
-        ++track;
     }
+    assert(rank == elist_.size());
 }
 
-void Segment::check_empty() const {
-    if (!annotations_.empty()) {
-        set_empty(false);
-        return;
-    }
-    set_empty(true);
-    for (const EngravingItem *e : elist_) {
-        if (e) {
-            set_empty(false);
-            break;
-        }
-    }
-}
+void Segment::check_empty() const { set_empty(annotations_.empty() && elist_.empty()); }
 
 double Segment::x_pos_in_system_coords() const { return ldata()->pos().x() + measure()->x(); }
 
@@ -1291,12 +1384,17 @@ bool Segment::is_inside_tuplet_on_staff(staff_idx_t staff_idx) const {
 }
 
 void Segment::swap_elements(track_idx_t i1, track_idx_t i2) {
-    std::iter_swap(elist_.begin() + i1, elist_.begin() + i2);
-    if (elist_[i1]) {
-        elist_[i1]->set_track(i1);
+    EngravingItem *e1 = element(i1);
+    EngravingItem *e2 = element(i2);
+    if (i1 != i2) {
+        store_element(i1, e2);
+        store_element(i2, e1);
     }
-    if (elist_[i2]) {
-        elist_[i2]->set_track(i2);
+    if (e2) {
+        e2->set_track(i1);
+    }
+    if (e1) {
+        e1->set_track(i2);
     }
     trigger_layout();
 }
@@ -1323,9 +1421,7 @@ bool Segment::set_property_impl(Pid property_id, const PropertyValue &v) {
         case Pid::LEADING_SPACE:
             set_extra_leading_space(v.value<Spatium>());
             for (EngravingItem *e : elist_) {
-                if (e) {
-                    e->set_generated(false);
-                }
+                e->set_generated(false);
             }
             break;
         case Pid::END_OF_MEASURE_CHANGE: set_end_of_measure_change(v.to_bool()); break;
@@ -1371,7 +1467,7 @@ Fraction Segment::ticks_in_staff(staff_idx_t staff_idx) const {
 
 bool Segment::splits_tuplet() const {
     for (EngravingItem *e : elist_) {
-        if (!(e && e->is_chord_rest())) {
+        if (!e->is_chord_rest()) {
             continue;
         }
         // an outer tuplet's first element is the inner tuplet, not the chord or rest
@@ -1453,33 +1549,31 @@ bool Segment::operator>(const Segment &s) const {
     return false;
 }
 
-///  Returns true if the segment has at least one element.
-///  Annotations are not considered.
-
-bool Segment::has_elements() const {
-    for (const EngravingItem *e : elist_) {
-        if (e) {
-            return true;
-        }
-    }
-    return false;
-}
-
-///  return true if an annotation of type type or and element is found in the track range
-
 bool Segment::has_elements(track_idx_t min_track, track_idx_t max_track) const {
-    for (track_idx_t cur_track = min_track; cur_track <= max_track; cur_track++) {
-        if (element(cur_track)) {
+    if (ntracks_ == 0 || min_track > max_track || min_track >= ntracks_) {
+        return false;
+    }
+    if (max_track >= ntracks_) {
+        max_track = ntracks_ - 1;
+    }
+    const size_t first_word = min_track >> 6;
+    const size_t last_word = max_track >> 6;
+    const unsigned first_bit = static_cast<unsigned>(min_track & 63);
+    const unsigned last_bit = static_cast<unsigned>(max_track & 63);
+    const uint64_t low_mask = ~uint64_t{0} << first_bit;
+    const uint64_t high_mask = ~uint64_t{0} >> (63 - last_bit);
+    if (first_word == last_word) {
+        return (elist_mask_[first_word] & low_mask & high_mask) != 0;
+    }
+    if ((elist_mask_[first_word] & low_mask) != 0) {
+        return true;
+    }
+    for (size_t w = first_word + 1; w < last_word; ++w) {
+        if (elist_mask_[w] != 0) {
             return true;
         }
     }
-    return false;
-}
-
-bool Segment::has_elements(staff_idx_t staff_idx) const {
-    track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-    track_idx_t end_track = start_track + ::mu::engraving::voices - 1;
-    return has_elements(start_track, end_track);
+    return (elist_mask_[last_word] & high_mask) != 0;
 }
 
 ///  return true if all elements in the segment are invisible
@@ -1611,8 +1705,8 @@ EngravingItem *Segment::first_element_of_segment(staff_idx_t active_staff) const
         return nullptr;
     }
 
-    for (auto i : elist_) {
-        if (i && i->staff_idx() == active_staff) {
+    for (auto *i : elist_) {
+        if (i->staff_idx() == active_staff) {
             if (i->is_duration_element()) {
                 DurationElement *de = to_duration_element(i);
                 Tuplet *tuplet = de->tuplet();
@@ -1681,14 +1775,19 @@ EngravingItem *Segment::next_element_of_segment(EngravingItem *e, staff_idx_t ac
 }
 
 EngravingItem *Segment::first_element(staff_idx_t staff_idx) const {
-    track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-    track_idx_t end_track = start_track + ::mu::engraving::voices;
-    for (track_idx_t track = start_track; track < end_track; ++track) {
-        if (EngravingItem *item = elist_[track]) {
-            return item;
-        }
+    static_assert(::mu::engraving::voices == 4);
+    if (staff_idx >= (static_cast<size_t>(ntracks_) + ::mu::engraving::voices - 1) / ::mu::engraving::voices) {
+        return nullptr;
     }
-    return nullptr;
+    const track_idx_t start_track = staff_idx * ::mu::engraving::voices;
+    const size_t word = start_track >> 6;
+    const unsigned shift = static_cast<unsigned>(start_track & 63);
+    const uint64_t nibble = elist_mask_[word] & (uint64_t{0xF} << shift);
+    if (nibble == 0) {
+        return nullptr;
+    }
+    const track_idx_t track = (word << 6) + static_cast<unsigned>(std::countr_zero(nibble));
+    return elist_[element_rank(track)];
 }
 
 void Segment::create_shapes() {
@@ -1808,9 +1907,11 @@ void Segment::create_shape(staff_idx_t staff_idx) {
         }
     });
 
-    for (track_idx_t track = strack; track < etrack; ++track) {
-        if (GraceNotesGroup *group = pre_appended_items_[track]) {
-            group->add_to_shape();
+    if (has_pre_appended_items()) {
+        for (track_idx_t track = strack; track < etrack; ++track) {
+            if (GraceNotesGroup *group = pre_appended_item(track)) {
+                group->add_to_shape();
+            }
         }
     }
 }
@@ -2071,10 +2172,18 @@ bool Segment::goes_before(const Segment *next_segment, bool rendered) const {
 
     if (this_is_clef && next_is_barline) {
         ClefToBarlinePosition clef_pos = ClefToBarlinePosition::AUTO;
-        for (EngravingItem *item : rendered ? effective_elements() : elist()) {
+        auto check_clef = [&](EngravingItem *item) {
             if (item && item->is_clef()) {
                 clef_pos = to_clef(item)->clef_to_barline_position();
-                break;
+                return true;
+            }
+            return false;
+        };
+        if (rendered) {
+            any_effective_element(check_clef);
+        } else {
+            for (EngravingItem *item : elist_) {
+                if (check_clef(item)) break;
             }
         }
         return clef_pos != ClefToBarlinePosition::AFTER;
@@ -2082,10 +2191,18 @@ bool Segment::goes_before(const Segment *next_segment, bool rendered) const {
 
     if (this_is_barline && next_is_clef) {
         ClefToBarlinePosition clef_pos = ClefToBarlinePosition::AUTO;
-        for (EngravingItem *item : rendered ? next_segment->effective_elements() : next_segment->elist()) {
+        auto check_clef = [&](EngravingItem *item) {
             if (item && item->is_clef()) {
                 clef_pos = to_clef(item)->clef_to_barline_position();
-                break;
+                return true;
+            }
+            return false;
+        };
+        if (rendered) {
+            next_segment->any_effective_element(check_clef);
+        } else {
+            for (EngravingItem *item : next_segment->elist_) {
+                if (check_clef(item)) break;
             }
         }
         return clef_pos == ClefToBarlinePosition::AFTER;

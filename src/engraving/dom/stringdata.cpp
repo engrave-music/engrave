@@ -182,7 +182,7 @@ void StringData::fret_chords(Chord *chord) const {
         track_idx_t trk_from = (chord->track() / ::mu::engraving::voices) * ::mu::engraving::voices;
         track_idx_t trk_to = trk_from + ::mu::engraving::voices;
         for (trk = trk_from; trk < trk_to; ++trk) {
-            EngravingItem *ch = seg->elist()[trk];
+            EngravingItem *ch = seg->element(trk);
             if (ch && ch->is_chord()) {
                 sort_chord_notes(sorted_notes, to_chord(ch), &count);
             }

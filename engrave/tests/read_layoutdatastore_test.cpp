@@ -685,22 +685,27 @@ TEST(LayoutDataStore, ClonedSegmentInitializesPreAppendedSlotsAndUpdatesCountOnS
         cloned.reset(segment->clone());
     }
     ASSERT_NE(cloned, nullptr);
-    EXPECT_EQ(cloned->pre_appended_items().size(), cloned->elist().size());
+    EXPECT_TRUE(cloned->pre_appended_items().empty());
+    EXPECT_EQ(cloned->ntracks(), segment->ntracks());
+    EXPECT_EQ(cloned->pre_appended_item(0), nullptr);
     EXPECT_FALSE(cloned->has_pre_appended_items());
 
     GraceNotesGroup group(chord);
     cloned->pre_append(&group, 0);
     EXPECT_TRUE(cloned->has_pre_appended_items());
+    EXPECT_EQ(cloned->pre_appended_items().size(), cloned->ntracks());
     cloned->pre_append(&group, 0);
     EXPECT_TRUE(cloned->has_pre_appended_items());
     cloned->clear_pre_appended(0);
     EXPECT_FALSE(cloned->has_pre_appended_items());
+    EXPECT_TRUE(cloned->pre_appended_items().empty());
 
     cloned->pre_append(&group, 0);
     ASSERT_TRUE(cloned->has_pre_appended_items());
     cloned->remove_staff(0);
     EXPECT_FALSE(cloned->has_pre_appended_items());
-    EXPECT_EQ(cloned->pre_appended_items().size(), cloned->elist().size());
+    EXPECT_TRUE(cloned->pre_appended_items().empty());
+    EXPECT_EQ(cloned->ntracks(), 4u);
 }
 
 TEST(LayoutDataStore, TeardownClearsBorrowersBeforeItemDestruction) {
@@ -1236,4 +1241,201 @@ TEST(DestroyDispatch, NonPolymorphicDomAndDestroyingDelete) {
     // Null deletion through base pointer must be a no-op.
     EngravingObject *null_obj = nullptr;
     delete null_obj;
+}
+
+TEST(SegmentCompactElist, MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary) {
+    using namespace mu::engraving;
+    static_assert(sizeof(void *) != 8 || sizeof(Segment) == 384);
+    constexpr staff_idx_t score_staves = 24;
+    constexpr staff_idx_t initial_staves = 20;
+    std::string mscx = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                       "<museScore version=\"5.00\"><Score><Division>480</Division>\n"
+                       "<Part id=\"1\">";
+    for (staff_idx_t s = 1; s <= score_staves; ++s) {
+        mscx += "<Staff id=\"" + std::to_string(s) + "\"/>";
+    }
+    mscx += "<Instrument id=\"piano\"><trackName>Orchestra</trackName></Instrument></Part>\n";
+    for (staff_idx_t s = 1; s <= score_staves; ++s) {
+        mscx += "<Staff id=\"" + std::to_string(s) +
+                "\"><Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure></Staff>\n";
+    }
+    mscx += "</Score></museScore>";
+
+    auto opened = g_engine->open(as_bytes(mscx));
+    ASSERT_TRUE(opened);
+    auto &master = master_of(**opened);
+    Measure *measure = master.first_measure();
+    ASSERT_NE(measure, nullptr);
+    ASSERT_EQ(master.nstaves(), score_staves);
+
+    std::unique_ptr<Segment> seg(Factory::create_segment(measure, SegmentType::CHORD_REST, Fraction(0, 1)));
+    ASSERT_EQ(seg->ntracks(), score_staves * voices);
+    for (staff_idx_t s = score_staves; s > initial_staves; --s) {
+        seg->remove_staff(s - 1);
+    }
+    ASSERT_EQ(seg->ntracks(), initial_staves * voices);
+    EXPECT_FALSE(seg->has_elements());
+    EXPECT_TRUE(seg->elist().empty());
+    EXPECT_TRUE(seg->pre_appended_items().empty());
+    EXPECT_EQ(seg->pre_appended_item(0), nullptr);
+    EXPECT_EQ(seg->pre_appended_item(79), nullptr);
+
+    // Independent dense model to cross-check every bitmask/rank operation across word boundaries.
+    std::vector<EngravingItem *> expected(initial_staves * voices, nullptr);
+
+    auto verify_against_model = [&]() {
+        ASSERT_EQ(seg->ntracks(), expected.size());
+        std::vector<EngravingItem *> expected_packed;
+        for (track_idx_t t = 0; t < expected.size(); ++t) {
+            EXPECT_EQ(seg->element(t), expected[t]) << "track=" << t;
+            if (expected[t]) {
+                EXPECT_EQ(expected[t]->track(), t) << "track=" << t;
+                expected_packed.push_back(expected[t]);
+            }
+        }
+        EXPECT_EQ(seg->element(expected.size()), nullptr);
+        EXPECT_EQ(seg->element(expected.size() + 64), nullptr);
+        EXPECT_EQ(seg->has_elements(), !expected_packed.empty());
+
+        const auto actual = seg->elist();
+        ASSERT_EQ(actual.size(), expected_packed.size());
+        for (size_t i = 0; i < expected_packed.size(); ++i) {
+            EXPECT_EQ(actual[i], expected_packed[i]) << "packed index=" << i;
+        }
+
+        const staff_idx_t nstaves = expected.size() / voices;
+        for (staff_idx_t s = 0; s < nstaves; ++s) {
+            EngravingItem *first_on_staff = nullptr;
+            for (voice_idx_t v = 0; v < voices; ++v) {
+                if (expected[s * voices + v]) {
+                    first_on_staff = expected[s * voices + v];
+                    break;
+                }
+            }
+            EXPECT_EQ(seg->has_elements(s), first_on_staff != nullptr) << "staff=" << s;
+            EXPECT_EQ(seg->first_element(s), first_on_staff) << "staff=" << s;
+        }
+        EXPECT_FALSE(seg->has_elements(nstaves));
+        EXPECT_FALSE(seg->has_elements(muse::nidx));
+        EXPECT_EQ(seg->first_element(nstaves), nullptr);
+    };
+
+    auto place_rest = [&](track_idx_t track) -> Rest * {
+        Rest *r = Factory::create_rest(seg.get());
+        r->set_track(track);
+        seg->set_element(track, r);
+        expected[track] = r;
+        return r;
+    };
+
+    // Populate tracks straddling both sides of the 64-track (16-staff) word boundary.
+    const std::array<track_idx_t, 9> populated_tracks{0, 3, 59, 60, 63, 64, 67, 68, 79};
+    for (track_idx_t t : populated_tracks) {
+        place_rest(t);
+    }
+    verify_against_model();
+
+    // Check has_elements(min_track, max_track) across word boundaries and edge ranges.
+    EXPECT_TRUE(seg->has_elements(0, 0));
+    EXPECT_FALSE(seg->has_elements(1, 2));
+    EXPECT_TRUE(seg->has_elements(1, 3));
+    EXPECT_FALSE(seg->has_elements(4, 58));
+    EXPECT_TRUE(seg->has_elements(58, 59));
+    EXPECT_FALSE(seg->has_elements(61, 62));
+    EXPECT_TRUE(seg->has_elements(61, 63));
+    EXPECT_TRUE(seg->has_elements(63, 64));
+    EXPECT_TRUE(seg->has_elements(62, 65));
+    EXPECT_FALSE(seg->has_elements(65, 66));
+    EXPECT_FALSE(seg->has_elements(69, 78));
+    EXPECT_TRUE(seg->has_elements(69, 79));
+    EXPECT_TRUE(seg->has_elements(62, 100));
+    EXPECT_FALSE(seg->has_elements(80, 120));
+    EXPECT_FALSE(seg->has_elements(64, 63));
+
+    // Overwrite and clear via set_element.
+    {
+        Rest *old_64 = to_rest(seg->element(64));
+        Rest *replacement_64 = Factory::create_rest(seg.get());
+        replacement_64->set_track(64);
+        seg->set_element(64, replacement_64);
+        expected[64] = replacement_64;
+        delete old_64;
+        verify_against_model();
+
+        Rest *old_3 = to_rest(seg->element(3));
+        seg->set_element(3, nullptr);
+        expected[3] = nullptr;
+        delete old_3;
+        verify_against_model();
+    }
+
+    // Cross-word swap_elements: populated<->empty and populated<->populated.
+    seg->swap_elements(60, 65);
+    std::swap(expected[60], expected[65]);
+    verify_against_model();
+
+    seg->swap_elements(63, 64);
+    std::swap(expected[63], expected[64]);
+    verify_against_model();
+
+    // Insert staves at 0, 15, 16, 17 (crossing the 64-track word boundary).
+    for (staff_idx_t insert_at : {staff_idx_t{0}, staff_idx_t{15}, staff_idx_t{16}, staff_idx_t{17}}) {
+        seg->insert_staff(insert_at);
+        expected.insert(expected.begin() + insert_at * voices, voices, nullptr);
+        verify_against_model();
+    }
+
+    // Also place elements on newly inserted boundary staves before removing staves across the boundary.
+    place_rest(15 * voices + 2);
+    place_rest(16 * voices + 1);
+    place_rest(17 * voices + 3);
+    verify_against_model();
+
+    // Remove staves at 17, 16, 15, 0 (verifying word-boundary right-shift carry and element deletion).
+    for (staff_idx_t remove_at : {staff_idx_t{17}, staff_idx_t{16}, staff_idx_t{15}, staff_idx_t{0}}) {
+        seg->remove_staff(remove_at);
+        expected.erase(expected.begin() + remove_at * voices, expected.begin() + (remove_at + 1) * voices);
+        verify_against_model();
+    }
+
+    // Reorder staves across the 64-track word boundary via sort_staves (reverse order).
+    {
+        const staff_idx_t nstaves = expected.size() / voices;
+        loia::Vec<staff_idx_t> dst;
+        dst.reserve(nstaves);
+        std::vector<EngravingItem *> reordered;
+        reordered.reserve(expected.size());
+        for (staff_idx_t i = 0; i < nstaves; ++i) {
+            const staff_idx_t src = nstaves - 1 - i;
+            dst.push_back(src);
+            for (voice_idx_t v = 0; v < voices; ++v) {
+                reordered.push_back(expected[src * voices + v]);
+            }
+        }
+        seg->sort_staves(dst);
+        expected = std::move(reordered);
+        verify_against_model();
+    }
+
+    // Shrink from 20 staves down to 16 staves (2 mask words -> 1 inline mask word),
+    // then grow 16 -> 17 (1 inline word -> 2 heap words carrying bits 60..63), then shrink back 17 -> 16.
+    for (int i = 0; i < 4; ++i) {
+        seg->remove_staff(15);
+        expected.erase(expected.begin() + 15 * voices, expected.begin() + 16 * voices);
+        verify_against_model();
+    }
+    EXPECT_EQ(seg->ntracks(), 64u);
+    place_rest(60);
+    place_rest(63);
+    verify_against_model();
+
+    seg->insert_staff(15);
+    expected.insert(expected.begin() + 15 * voices, voices, nullptr);
+    verify_against_model();
+    EXPECT_EQ(seg->ntracks(), 68u);
+
+    seg->remove_staff(15);
+    expected.erase(expected.begin() + 15 * voices, expected.begin() + 16 * voices);
+    verify_against_model();
+    EXPECT_EQ(seg->ntracks(), 64u);
 }

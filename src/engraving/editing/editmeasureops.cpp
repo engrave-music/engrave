@@ -455,7 +455,12 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
                         segment = m2->ensure_segment(segment->segment_type(), segment->tick());
                     }
                 }
-                const loia::Vec<EngravingItem *> &elist = all_staves ? segment->elist() : loia::Vec<EngravingItem *>::of(bl);
+                loia::SmallVec<EngravingItem *, 8> elist;
+                if (all_staves) {
+                    elist.append_range(segment->elist());
+                } else {
+                    elist.push_back(bl);
+                }
                 for (EngravingItem *e : elist) {
                     if (!e || !e->staff() || !e->is_bar_line()) {
                         continue;

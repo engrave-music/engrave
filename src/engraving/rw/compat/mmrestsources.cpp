@@ -48,7 +48,7 @@ void restore_mm_rest_sources(Measure &source, Measure &legacy) {
             target->set_end_of_measure_change(segment.end_of_measure_change());
             return target;
         };
-        const auto elements = segment.elist();
+        const loia::SmallVec<EngravingItem *, 8> elements(segment.elist());
         for (EngravingItem *item : elements) {
             if (!item || item->is_chord_rest() || item->generated() || item->is_layout_copy()) continue;
             Segment *target = target_segment();

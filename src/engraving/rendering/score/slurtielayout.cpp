@@ -1347,10 +1347,11 @@ bool SlurTieLayout::is_over_beams(const ChordRest *start_cr, const ChordRest *en
     size_t track = start_cr->track();
     Segment *seg = start_cr->segment();
     while (seg && seg->tick() <= end_cr->tick()) {
-        if (!seg->is_chord_rest_type() || !seg->effective_elements()[track] || !seg->effective_elements()[track]->is_chord_rest()) {
+        EngravingItem *el = seg->is_chord_rest_type() ? seg->effective_element(track) : nullptr;
+        if (!el || !el->is_chord_rest()) {
             return false;
         }
-        ChordRest *cr = to_chord_rest(seg->effective_elements()[track]);
+        ChordRest *cr = to_chord_rest(el);
         bool has_beam = cr->beam() && cr->up() == up;
         bool has_trem = false;
         if (cr->is_chord()) {

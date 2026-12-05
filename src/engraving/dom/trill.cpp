@@ -208,7 +208,7 @@ PointF Trill::trill_line_pos(const SLine *line, Grip grip, System **system) {
                 continue;
             }
             for (const Segment &source : measure->segments()) {
-                if (line->track2() >= source.elist().size()) {
+                if (line->track2() >= source.ntracks()) {
                     continue;
                 }
                 const EngravingItem *item = source.element(line->track2());

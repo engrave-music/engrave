@@ -84,7 +84,7 @@ void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction 
                          (measure->ldata()->output_ticks >= Fraction(0, 1) && measure->ldata()->output_ticks != measure->ticks());
         for (auto *output : measure->ldata()->segments) {
             collision |=
-                measure->find_segment_r(output->segment_type(), output->rtick()) != nullptr || output->elist().size() != score->ntracks();
+                measure->find_segment_r(output->segment_type(), output->rtick()) != nullptr || output->ntracks() != score->ntracks();
         }
         for (auto *segment = measure->rendered_first(); segment; segment = segment->rendered_next()) {
             const auto *data = segment->ldata();

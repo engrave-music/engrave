@@ -22,10 +22,15 @@
 
 #pragma once
 
+#include <bit>
+
 #include <loia/fn.h>
+#include <loia/small_vec.h>
+#include <loia/span.h>
 #include <loia/vec.h>
 
 #include "engravingitem.h"
+#include "mscore.h"
 
 namespace mu::engraving {
 struct Factory;
@@ -227,9 +232,9 @@ public:
         if (ld->suppressed) return false;
         if (ld->suppressed_source_tracks.empty() && ld->display_copies.empty() && ld->generated.empty()) {
             for (auto *item : elist_)
-                if (item && fn(item)) return true;
+                if (fn(item)) return true;
         } else {
-            for (track_idx_t track = 0; track < elist_.size(); ++track)
+            for (track_idx_t track = 0; track < ntracks_; ++track)
                 if (auto *item = resolve_effective_element(*ld, track); item && fn(item)) return true;
         }
         return false;
@@ -255,11 +260,21 @@ public:
         for (auto *item : ld->display_annotations) fn(item);
     }
 
-    EngravingItem *element(track_idx_t track) const;
+    EngravingItem *element(track_idx_t track) const {
+        if (track >= ntracks_) {
+            return nullptr;
+        }
+        const size_t word = track >> 6;
+        const uint64_t bit = uint64_t{1} << (track & 63);
+        if ((elist_mask_[word] & bit) == 0) {
+            return nullptr;
+        }
+        return elist_[element_rank(track)];
+    }
 
-    const loia::Vec<EngravingItem *> &elist() const { return elist_; }
+    track_idx_t ntracks() const noexcept { return ntracks_; }
 
-    loia::Vec<EngravingItem *> &elist() { return elist_; }
+    loia::Span<EngravingItem *const> elist() const noexcept { return elist_.as_span(); }
 
     void remove_element(track_idx_t track);
     void set_element(track_idx_t track, EngravingItem *el);
@@ -326,9 +341,22 @@ public:
     bool has_annotation_or_element(staff_idx_t staff_idx) const;
     EngravingItem *find_annotation(ElementType type, track_idx_t min_track, track_idx_t max_track) const;
     loia::Vec<EngravingItem *> find_annotations(ElementType type, track_idx_t min_track, track_idx_t max_track) const;
-    bool has_elements() const;
+
+    bool has_elements() const noexcept { return !elist_.empty(); }
+
     bool has_elements(track_idx_t min_track, track_idx_t max_track) const;
-    bool has_elements(staff_idx_t staff_idx) const;
+
+    bool has_elements(staff_idx_t staff_idx) const {
+        static_assert(::mu::engraving::voices == 4);
+        if (staff_idx >= (static_cast<size_t>(ntracks_) + ::mu::engraving::voices - 1) / ::mu::engraving::voices) {
+            return false;
+        }
+        const track_idx_t start_track = staff_idx * ::mu::engraving::voices;
+        const size_t word = start_track >> 6;
+        const unsigned shift = static_cast<unsigned>(start_track & 63);
+        return (elist_mask_[word] & (uint64_t{0xF} << shift)) != 0;
+    }
+
     bool all_elements_invisible() const;
 
     Spatium extra_leading_space() const { return extra_leading_space_; }
@@ -381,7 +409,7 @@ public:
     double spacing() const;
 
     // some helper function
-    ChordRest *cr(track_idx_t track) const { return to_chord_rest(elist_[track]); }
+    ChordRest *cr(track_idx_t track) const { return to_chord_rest(element(track)); }
 
     bool is_type(const SegmentType t) const { return int(segment_type_) & int(t); }
 
@@ -432,7 +460,11 @@ public:
 
     bool is_right_aligned() const { return is_clef_type() || is_breath_type(); }
 
-    bool is_mm_rest_segment() const { return is_chord_rest_type() && elist_.front() && elist_.front()->is_mm_rest(); }
+    bool is_mm_rest_segment() const {
+        if (!is_chord_rest_type()) return false;
+        EngravingItem *first = element(0);
+        return first && first->is_mm_rest();
+    }
 
     bool can_write_spanner_start_end(track_idx_t track, const Spanner *spanner) const;
 
@@ -442,7 +474,9 @@ public:
 
     const loia::Vec<GraceNotesGroup *> &pre_appended_items() const { return pre_appended_items_; }
 
-    GraceNotesGroup *pre_appended_item(track_idx_t track) const { return pre_appended_items_[track]; }
+    GraceNotesGroup *pre_appended_item(track_idx_t track) const {
+        return track < pre_appended_items_.size() ? pre_appended_items_[track] : nullptr;
+    }
 
     bool has_pre_appended_items() const { return pre_appended_count_ != 0; }
 
@@ -453,13 +487,33 @@ public:
     void clear_pre_appended_shapes() { has_pre_appended_shapes_ = false; }
 
     void pre_append(GraceNotesGroup *item, track_idx_t track) {
+        if (!item) {
+            clear_pre_appended(track);
+            return;
+        }
+        assert(track < ntracks_);
+        if (pre_appended_items_.empty()) {
+            pre_appended_items_ = loia::Vec<GraceNotesGroup *>::filled(ntracks_, nullptr);
+        }
         auto *&slot = pre_appended_items_[track];
-        pre_appended_count_ -= slot != nullptr;
-        pre_appended_count_ += item != nullptr;
+        pre_appended_count_ += static_cast<uint16_t>(slot == nullptr);
         slot = item;
     }
 
-    void clear_pre_appended(track_idx_t track) { pre_append(nullptr, track); }
+    void clear_pre_appended(track_idx_t track) {
+        if (track >= pre_appended_items_.size()) {
+            return;
+        }
+        auto *&slot = pre_appended_items_[track];
+        if (!slot) {
+            return;
+        }
+        slot = nullptr;
+        --pre_appended_count_;
+        if (pre_appended_count_ == 0) {
+            pre_appended_items_ = {};
+        }
+    }
 
     bool goes_before(const Segment *next_segment, bool rendered = false) const;
 
@@ -499,15 +553,33 @@ private:
 
     EngravingItem *resolve_effective_element(const LayoutData &ld, track_idx_t track) const {
         const auto &suppressed = ld.suppressed_source_tracks;
-        if (track < elist_.size() && elist_[track] && !(track < suppressed.size() && suppressed[track])) return elist_[track];
+        if (EngravingItem *el = element(track); el && !(track < suppressed.size() && suppressed[track])) return el;
         if (track < ld.display_copies.size() && ld.display_copies[track]) return ld.display_copies[track];
         return track < ld.generated.size() ? ld.generated[track] : nullptr;
     }
 
-    size_t pre_appended_count_ = 0;
+    static constexpr size_t mask_words_for(size_t tracks) noexcept { return (tracks + 63) / 64; }
+
+    size_t element_rank(track_idx_t track) const noexcept {
+        const size_t word = track >> 6;
+        const unsigned bit = static_cast<unsigned>(track & 63);
+        size_t rank = 0;
+        for (size_t w = 0; w < word; ++w) {
+            rank += static_cast<size_t>(std::popcount(elist_mask_[w]));
+        }
+        const uint64_t below_mask = (uint64_t{1} << bit) - 1;
+        rank += static_cast<size_t>(std::popcount(elist_mask_[word] & below_mask));
+        return rank;
+    }
+
+    void store_element(track_idx_t track, EngravingItem *el);
+
+    uint16_t ntracks_ = 0;
+    uint16_t pre_appended_count_ = 0;
     bool has_pre_appended_shapes_ = false;
-    loia::Vec<EngravingItem *> elist_;                // EngravingItem storage, size = staves * VOICES.
-    loia::Vec<GraceNotesGroup *> pre_appended_items_; // Grace-note groups appended to the left of this segment, size = staves * VOICES.
+    loia::SmallVec<uint64_t, 1> elist_mask_;          // 1 bit per track; inline word covers up to 16 staves (64 tracks).
+    loia::SmallVec<EngravingItem *, 4> elist_;        // Packed non-null items in ascending track order.
+    loia::Vec<GraceNotesGroup *> pre_appended_items_; // Lazily allocated to ntracks_ only while pre_appended_count_ > 0.
     loia::Vec<Shape> shapes_;                         // size = staves
     double spacing_ = 0;
 };
