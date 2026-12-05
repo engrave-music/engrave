@@ -157,12 +157,11 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
         }
         case ElementType::MEASURE: {
             auto *m = to_measure(&item);
-            for (auto *row : m->mstaves()) {
-                if (!row) continue;
-                visit(row->measure_number());
-                visit(row->mm_range_text());
-                visit(row->vspacer_up());
-                visit(row->vspacer_down());
+            for (const auto &row : m->mstaves()) {
+                visit(row.measure_number());
+                visit(row.mm_range_text());
+                visit(row.vspacer_up());
+                visit(row.vspacer_down());
             }
             for (auto *s = m->first(); s; s = s->next()) visit(s);
             for (auto *t : m->tuplets()) visit(t);

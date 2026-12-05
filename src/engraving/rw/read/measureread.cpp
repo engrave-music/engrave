@@ -69,7 +69,7 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
     ctx.set_track(next_track);
 
     for (int n = int(measure->mstaves().size()); n <= staff_idx; ++n) {
-        measure->mstaves().push_back(new MStaff);
+        measure->mstaves().emplace_back();
     }
 
     bool irregular = false;
@@ -120,35 +120,35 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
             measure->set_repeat_count(e.read_int());
             measure->set_repeat_end(true);
         } else if (tag == "vspacer" || tag == "vspacerDown") {
-            if (!measure->mstaves()[staff_idx]->vspacer_down()) {
+            if (!measure->mstaves()[staff_idx].vspacer_down()) {
                 Spacer *spacer = Factory::create_spacer(measure);
                 spacer->set_spacer_type(SpacerType::DOWN);
                 spacer->set_track(staff_idx * ::mu::engraving::voices);
                 measure->add(spacer);
             }
-            measure->mstaves()[staff_idx]->vspacer_down()->set_gap(Spatium(e.read_double()));
+            measure->mstaves()[staff_idx].vspacer_down()->set_gap(Spatium(e.read_double()));
         } else if (tag == "vspacerFixed") {
-            if (!measure->mstaves()[staff_idx]->vspacer_down()) {
+            if (!measure->mstaves()[staff_idx].vspacer_down()) {
                 Spacer *spacer = Factory::create_spacer(measure);
                 spacer->set_spacer_type(SpacerType::FIXED);
                 spacer->set_track(staff_idx * ::mu::engraving::voices);
                 measure->add(spacer);
             }
-            measure->mstaves()[staff_idx]->vspacer_down()->set_gap(Spatium(e.read_double()));
+            measure->mstaves()[staff_idx].vspacer_down()->set_gap(Spatium(e.read_double()));
         } else if (tag == "vspacerUp") {
-            if (!measure->mstaves()[staff_idx]->vspacer_up()) {
+            if (!measure->mstaves()[staff_idx].vspacer_up()) {
                 Spacer *spacer = Factory::create_spacer(measure);
                 spacer->set_spacer_type(SpacerType::UP);
                 spacer->set_track(staff_idx * ::mu::engraving::voices);
                 measure->add(spacer);
             }
-            measure->mstaves()[staff_idx]->vspacer_up()->set_gap(Spatium(e.read_double()));
+            measure->mstaves()[staff_idx].vspacer_up()->set_gap(Spatium(e.read_double()));
         } else if (tag == "visible") {
-            measure->mstaves()[staff_idx]->set_visible(e.read_int());
+            measure->mstaves()[staff_idx].set_visible(e.read_int());
         } else if (tag == "stemless") {
-            measure->mstaves()[staff_idx]->set_stemless(e.read_int());
+            measure->mstaves()[staff_idx].set_stemless(e.read_int());
         } else if (tag == "hideIfEmpty") {
-            measure->mstaves()[staff_idx]->set_hide_if_empty(TConv::from_xml(e.read_ascii_text(), AutoOnOff::AUTO));
+            measure->mstaves()[staff_idx].set_hide_if_empty(TConv::from_xml(e.read_ascii_text(), AutoOnOff::AUTO));
         } else if (tag == "measureRepeatCount") {
             measure->set_measure_repeat_count(e.read_int(), staff_idx);
         } else if (tag == "SystemDivider") {

@@ -173,32 +173,14 @@ void mutate_measure_repeat_count(Measure *measure, int count, staff_idx_t staff)
     apply_measure_repeat_count(measure, count, staff);
 }
 
-void mutate_change_mstaff(Measure *measure, MStaff *row, staff_idx_t index, bool adding) {
+void mutate_add_mstaff(Measure *measure, staff_idx_t index) {
     note_change(measure);
-    if (adding)
-        measure->insert_m_staff(row, index);
-    else {
-        defer_root(*measure, row);
-        measure->remove_m_staff(row, index);
-    }
+    measure->insert_m_staff(MStaff(), index);
 }
 
-void mutate_add_mstaff(Measure *measure, OwnedPtr<MStaff> row, staff_idx_t index) {
+void mutate_remove_mstaff(Measure *measure, staff_idx_t index) {
     note_change(measure);
-
-    struct MStaffGuard {
-        Measure *measure;
-        OwnedPtr<MStaff> &row;
-        bool committed = false;
-
-        ~MStaffGuard() noexcept {
-            if (!committed && muse::contains(measure->mstaves(), row.get())) loia::ignore = row.release();
-        }
-    } guard{measure, row};
-
-    measure->insert_m_staff(row.get(), index);
-    guard.committed = true;
-    loia::ignore = row.release();
+    measure->master_score()->mutation_session()->detached_mstaves.push_back(measure->remove_m_staff(index));
 }
 
 void mutate_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding) {
@@ -369,13 +351,14 @@ MutationSession::~MutationSession() { cleanup_detached(); }
 void MutationSession::cleanup_detached() {
     auto roots = std::move(detached_roots);
     detached_roots.clear();
+    auto mstaves = loia::move(detached_mstaves);
+    detached_mstaves.clear();
     auto &registry = *master_score_->eid_register();
     // Non-DOM records borrow children of their source owner until disposal.
+    mstaves.clear();
     for (auto &root : roots) {
         auto *owner = registry.item_from_handle(root.owner);
-        if (auto *row = loia::get_if<MStaff *>(&root.object)) {
-            if (!owner || !muse::contains(to_measure(owner)->mstaves(), *row)) delete *row;
-        } else if (auto *group = loia::get_if<NoteParenthesisInfo *>(&root.object)) {
+        if (auto *group = loia::get_if<NoteParenthesisInfo *>(&root.object)) {
             if (!owner || !muse::contains(to_chord(owner)->note_parentheses(), *group)) delete *group;
         } else if (auto *lock = loia::get_if<const RangeLock *>(&root.object)) {
             if (!owner || (to_score(owner)->system_locks()->lock_starting_at((*lock)->start_mb()) != *lock &&

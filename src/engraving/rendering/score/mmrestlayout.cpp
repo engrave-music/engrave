@@ -216,16 +216,16 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
     mmr_measure->set_no_break(last_measure->no_break());
 
     for (staff_idx_t staff = 0; staff < first_measure->mstaves().size(); ++staff) {
-        const auto *source = first_measure->mstaves()[staff];
-        auto *target = mmr_measure->mstaves()[staff];
-        if (auto *number = source->measure_number(); number && !number->generated()) {
-            delete target->measure_number();
-            target->set_measure_number(nullptr);
+        const auto &source = first_measure->mstaves()[staff];
+        auto &target = mmr_measure->mstaves()[staff];
+        if (auto *number = source.measure_number(); number && !number->generated()) {
+            delete target.measure_number();
+            target.set_measure_number(nullptr);
             mmr_measure->add(display_copy(*number, *mmr_measure));
         }
-        if (auto *range = source->mm_range_text(); range && !range->generated()) {
-            delete target->mm_range_text();
-            target->set_mm_range_text(nullptr);
+        if (auto *range = source.mm_range_text(); range && !range->generated()) {
+            delete target.mm_range_text();
+            target.set_mm_range_text(nullptr);
             mmr_measure->add(display_copy(*range, *mmr_measure));
         }
     }
@@ -675,8 +675,8 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
     if (!m->is_mm_rest() || !ctx.conf().style_b(Sid::MM_REST_SHOW_MEASURE_NUMBER_RANGE)) {
         // Remove existing
         for (unsigned staff_idx = 0; staff_idx < m->mstaves().size(); ++staff_idx) {
-            const MStaff *ms = m->mstaves()[staff_idx];
-            MMRestRange *rr = ms->mm_range_text();
+            const MStaff &ms = m->mstaves()[staff_idx];
+            MMRestRange *rr = ms.mm_range_text();
             if (rr && (m->is_mm_rest() || rr->generated())) {
                 ctx.mut_dom().remove_element_tracked(rr);
             }
@@ -696,8 +696,8 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
     }
 
     for (unsigned staff_idx = 0; staff_idx < m->mstaves().size(); ++staff_idx) {
-        const MStaff *ms = m->mstaves()[staff_idx];
-        MMRestRange *rr = ms->mm_range_text();
+        const MStaff &ms = m->mstaves()[staff_idx];
+        MMRestRange *rr = ms.mm_range_text();
         if (!rr) {
             rr = new MMRestRange(m);
             rr->set_track(staff_idx * ::mu::engraving::voices);

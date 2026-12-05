@@ -701,7 +701,7 @@ staff_idx_t EngravingItem::effective_staff_idx_on_system(const System *system) c
             return false;
         }
         bool measure_no = is_measure_number();
-        bool staff_visible = m->mstaves()[staff_idx]->visible();
+        bool staff_visible = m->mstaves()[staff_idx].visible();
         bool cutaway = score()->staff(staff_idx)->cutaway() && m->is_empty(staff_idx);
         return (cutaway || !staff_visible) && measure_no;
     };

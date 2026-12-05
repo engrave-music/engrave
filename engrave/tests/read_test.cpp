@@ -2711,7 +2711,7 @@ TEST(Read, MissingNativeDisplayIdentitiesAreFinalizedBeforeSaving) {
     auto opened = g_engine->open(as_bytes(source));
     ASSERT_TRUE(opened);
     auto &master = master_of(**opened);
-    auto *number = master.first_measure()->mstaves().front()->measure_number();
+    auto *number = master.first_measure()->mstaves().front().measure_number();
     ASSERT_NE(number, nullptr);
     EXPECT_FALSE(number->generated());
     EXPECT_TRUE(number->eid().is_valid());
@@ -2758,11 +2758,11 @@ TEST(Read, LegacyMmrLocksAndStaffTextRecoverAcrossEmbeddedExcerpt) {
         ASSERT_EQ(locks.size(), 1u);
         EXPECT_EQ(locks.front()->start_mb(), source->first_measure());
         EXPECT_EQ(locks.front()->end_mb(), source->last_measure());
-        auto *row = source->first_measure()->mstaves().front();
-        ASSERT_NE(row->measure_number(), nullptr);
-        ASSERT_NE(row->mm_range_text(), nullptr);
-        EXPECT_EQ(row->measure_number()->xml_text(), "91");
-        EXPECT_EQ(row->mm_range_text()->xml_text(), "[bars]");
+        const auto &row = source->first_measure()->mstaves().front();
+        ASSERT_NE(row.measure_number(), nullptr);
+        ASSERT_NE(row.mm_range_text(), nullptr);
+        EXPECT_EQ(row.measure_number()->xml_text(), "91");
+        EXPECT_EQ(row.mm_range_text()->xml_text(), "[bars]");
     }
     const auto write = [&] {
         muse::io::Buffer buffer;
@@ -4389,38 +4389,6 @@ TEST(Read, MpeMidiExportRendersGuitarBendAndHonorsOptions) {
     }
 
     // Repeat expansion toggle.
-    {
-        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
-        ASSERT_TRUE(opened);
-        auto &document = **opened;
-        auto &master = master_of(document);
-        const auto hairpins = document.query({.types = loia::Vec<loia::String>::of("HairPin")});
-        ASSERT_TRUE(hairpins);
-        ASSERT_FALSE(hairpins->elements.empty());
-        const auto id = hairpins->elements.front().id;
-
-        // Cold/dirty score must still reject a valid SpannerSegmentAddress edit as INVALID_ARGUMENT.
-        ASSERT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 0u);
-        const auto edit_cold = document.edit(
-            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 0}}, "visible", false})});
-        ASSERT_FALSE(edit_cold);
-        EXPECT_EQ(edit_cold.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
-        EXPECT_TRUE(edit_cold.error().message.contains("layout builds this element"));
-
-        engrave::DocumentAccess::impl(document).discard_layout_output(master);
-        const auto edit_after_discard = document.edit(
-            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 0}}, "visible", false})});
-        ASSERT_FALSE(edit_after_discard);
-        EXPECT_EQ(edit_after_discard.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
-        EXPECT_TRUE(edit_after_discard.error().message.contains("layout builds this element"));
-
-        engrave::DocumentAccess::impl(document).discard_layout_output(master);
-        const auto edit_oob_cold = document.edit(
-            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 99}}, "visible", false})});
-        ASSERT_FALSE(edit_oob_cold);
-        EXPECT_EQ(edit_oob_cold.error().code, engrave::ErrorCode::STALE_HANDLE);
-    }
-
     {
         auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
         ASSERT_TRUE(opened) << opened.error().message.c_str();

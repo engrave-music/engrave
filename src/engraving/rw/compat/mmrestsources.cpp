@@ -17,12 +17,12 @@ void restore_mm_rest_sources(Measure &source, Measure &legacy) {
     Measure *last = first;
     for (int i = 1; i < display->mm_rest_count() && last->next_measure(); ++i) last = last->next_measure();
     for (staff_idx_t staff = 0; staff < display->mstaves().size(); ++staff) {
-        auto *row = display->mstaves()[staff];
-        if (auto *number = row->measure_number(); number && !number->generated() && !first->mstaves()[staff]->measure_number()) {
+        auto &row = display->mstaves()[staff];
+        if (auto *number = row.measure_number(); number && !number->generated() && !first->mstaves()[staff].measure_number()) {
             display->remove(number);
             first->add(number);
         }
-        if (auto *range = row->mm_range_text(); range && !range->generated() && !first->mstaves()[staff]->mm_range_text()) {
+        if (auto *range = row.mm_range_text(); range && !range->generated() && !first->mstaves()[staff].mm_range_text()) {
             display->remove(range);
             first->add(range);
         }

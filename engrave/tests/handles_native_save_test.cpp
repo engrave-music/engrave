@@ -469,7 +469,7 @@ TEST(NativeSave, NestedSpannersAndStemlessBeamSurviveColdSaveAndDiscard) {
             ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
             EXPECT_EQ(edited, native_captures(**document));
         }
-        master.first_measure()->next_measure()->mstaves()[0]->set_stemless(false);
+        master.first_measure()->next_measure()->mstaves()[0].set_stemless(false);
         master.set_layout_all();
         const auto stems = native_captures(**document);
         ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));

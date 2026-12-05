@@ -69,6 +69,8 @@ struct MStaff {
     ~MStaff();
     MStaff(const MStaff &);
     MStaff &operator=(const MStaff &) = delete;
+    MStaff(MStaff &&other) noexcept;
+    MStaff &operator=(MStaff &&other) noexcept;
 
     void set_score(Score *);
     void set_track(track_idx_t);
@@ -189,19 +191,19 @@ public:
     AutoOnOff hide_staff_if_empty(staff_idx_t staff_idx) const;
     void set_hide_staff_if_empty(staff_idx_t staff_idx, AutoOnOff hide_if_empty);
 
-    bool corrupted(staff_idx_t staff_idx) const { return mstaves_[staff_idx]->corrupted(); }
+    bool corrupted(staff_idx_t staff_idx) const { return mstaves_[staff_idx].corrupted(); }
 
-    void set_corrupted(staff_idx_t staff_idx, bool val) { mstaves_[staff_idx]->set_corrupted(val); }
+    void set_corrupted(staff_idx_t staff_idx, bool val) { mstaves_[staff_idx].set_corrupted(val); }
 
-    MeasureNumber *measure_number(staff_idx_t staff_idx) const { return mstaves_[staff_idx]->measure_number(); }
+    MeasureNumber *measure_number(staff_idx_t staff_idx) const { return mstaves_[staff_idx].measure_number(); }
 
-    void set_measure_number(staff_idx_t staff_idx, MeasureNumber *t) { mstaves_[staff_idx]->set_measure_number(t); }
+    void set_measure_number(staff_idx_t staff_idx, MeasureNumber *t) { mstaves_[staff_idx].set_measure_number(t); }
 
-    const loia::Vec<MStaff *> &mstaves() const { return mstaves_; }
+    const loia::Vec<MStaff> &mstaves() const { return mstaves_; }
 
     const loia::Vec<Tuplet *> &tuplets() const { return tuplets_; }
 
-    loia::Vec<MStaff *> &mstaves() { return mstaves_; }
+    loia::Vec<MStaff> &mstaves() { return mstaves_; }
 
     void set_mm_range_text(staff_idx_t staff_idx, MMRestRange *);
     MMRestRange *mm_range_text(staff_idx_t staff_idx) const;
@@ -317,8 +319,8 @@ public:
                             double spacing_factor = 0.5) const;
 
     void insert_staff(Staff *, staff_idx_t staff);
-    void insert_m_staff(MStaff *staff, staff_idx_t idx);
-    void remove_m_staff(MStaff *staff, staff_idx_t idx);
+    void insert_m_staff(MStaff &&staff, staff_idx_t idx);
+    MStaff remove_m_staff(staff_idx_t idx);
 
     void move_ticks_impl(const Fraction &diff);
 
@@ -505,9 +507,10 @@ private:
 
     void fill_gap(const Fraction &pos, const Fraction &len, track_idx_t track, const Fraction &stretch, bool use_gap_rests = true);
 
-    MStaff *mstaff(staff_idx_t staff_index) const;
+    MStaff *mstaff(staff_idx_t staff_index);
+    const MStaff *mstaff(staff_idx_t staff_index) const;
 
-    loia::Vec<MStaff *> mstaves_;
+    loia::Vec<MStaff> mstaves_;
     loia::Vec<Tuplet *> tuplets_;
     SegmentList segments_{this};
 

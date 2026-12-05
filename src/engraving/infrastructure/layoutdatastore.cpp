@@ -307,7 +307,7 @@ static void clear_output_anchors(Score &score, const Measure *measure = nullptr)
     const auto retired = [&](const EngravingItem *item) {
         return item && !source_object(*item) && (!measure || enclosing_measure_by_ownership(*item) == measure);
     };
-    for (auto *spanner : score.spanner_list()) {
+    for (const auto &[_, spanner] : score.spanner()) {
         if (retired(spanner->start_element())) spanner->set_start_element(nullptr);
         if (retired(spanner->end_element())) spanner->set_end_element(nullptr);
     }

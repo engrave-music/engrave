@@ -66,36 +66,36 @@ void MeasureWrite::write_measure(const Measure *measure, XmlWriter &xml, WriteCo
         TWrite::write_property(measure, xml, Pid::MEASURE_NUMBER_OFFSET);
         TWrite::write_property(measure, xml, Pid::MEASURE_NUMBER_MODE);
     }
-    MStaff *mstaff = measure->mstaves()[staff];
-    if (mstaff->measure_number() && !mstaff->measure_number()->generated()) {
-        TWrite::write(mstaff->measure_number(), xml, ctx);
+    const MStaff &mstaff = measure->mstaves()[staff];
+    if (mstaff.measure_number() && !mstaff.measure_number()->generated()) {
+        TWrite::write(mstaff.measure_number(), xml, ctx);
     }
 
-    if (mstaff->mm_range_text() && !mstaff->mm_range_text()->generated()) {
-        TWrite::write(mstaff->mm_range_text(), xml, ctx);
+    if (mstaff.mm_range_text() && !mstaff.mm_range_text()->generated()) {
+        TWrite::write(mstaff.mm_range_text(), xml, ctx);
     }
 
-    if (mstaff->vspacer_up()) {
-        xml.tag("vspacerUp", mstaff->vspacer_up()->gap().val());
+    if (mstaff.vspacer_up()) {
+        xml.tag("vspacerUp", mstaff.vspacer_up()->gap().val());
     }
-    if (mstaff->vspacer_down()) {
-        if (mstaff->vspacer_down()->spacer_type() == SpacerType::FIXED) {
-            xml.tag("vspacerFixed", mstaff->vspacer_down()->gap().val());
+    if (mstaff.vspacer_down()) {
+        if (mstaff.vspacer_down()->spacer_type() == SpacerType::FIXED) {
+            xml.tag("vspacerFixed", mstaff.vspacer_down()->gap().val());
         } else {
-            xml.tag("vspacerDown", mstaff->vspacer_down()->gap().val());
+            xml.tag("vspacerDown", mstaff.vspacer_down()->gap().val());
         }
     }
-    if (!mstaff->visible()) {
-        xml.tag("visible", mstaff->visible());
+    if (!mstaff.visible()) {
+        xml.tag("visible", mstaff.visible());
     }
-    if (mstaff->stemless()) {
-        xml.tag("stemless", mstaff->stemless());
+    if (mstaff.stemless()) {
+        xml.tag("stemless", mstaff.stemless());
     }
-    if (mstaff->hide_if_empty() != AutoOnOff::AUTO) {
-        xml.tag("hideIfEmpty", TConv::to_xml(mstaff->hide_if_empty()));
+    if (mstaff.hide_if_empty() != AutoOnOff::AUTO) {
+        xml.tag("hideIfEmpty", TConv::to_xml(mstaff.hide_if_empty()));
     }
-    if (mstaff->measure_repeat_count()) {
-        xml.tag("measureRepeatCount", mstaff->measure_repeat_count());
+    if (mstaff.measure_repeat_count()) {
+        xml.tag("measureRepeatCount", mstaff.measure_repeat_count());
     }
 
     track_idx_t strack = staff * ::mu::engraving::voices;

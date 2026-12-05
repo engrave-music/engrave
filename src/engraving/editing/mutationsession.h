@@ -6,12 +6,12 @@
 #include <loia/variant.h>
 #include <loia/vec.h>
 
+#include "dom/measure.h"
 #include "dom/score.h"
 
 namespace mu::engraving {
 struct Part;
 struct Staff;
-struct MStaff;
 struct SharedPart;
 struct StringTunings;
 struct StringData;
@@ -20,7 +20,6 @@ struct Excerpt;
 struct BracketItem;
 struct TextBase;
 struct Segment;
-struct Measure;
 struct MeasureBase;
 struct NoteParenthesisInfo;
 struct AuthoredStaveSharingState;
@@ -32,7 +31,7 @@ struct StyleValue {
 
 struct DetachedRoot {
     SourceHandle owner;
-    loia::Variant<SourceHandle, MStaff *, Excerpt *, NoteParenthesisInfo *, const RangeLock *> object;
+    loia::Variant<SourceHandle, Excerpt *, NoteParenthesisInfo *, const RangeLock *> object;
 };
 
 void defer_root(EngravingObject &owner, decltype(DetachedRoot::object) object);
@@ -63,8 +62,8 @@ void mutate_reparent_element(EngravingItem *item, EngravingItem *parent, staff_i
 void mutate_reparent_segment(Segment *item, Measure *parent, Fraction tick);
 void mutate_link_objects(EngravingObject *item, EngravingObject *peer);
 void mutate_unlink_object(EngravingObject *item);
-void mutate_change_mstaff(Measure *measure, MStaff *row, staff_idx_t index, bool adding);
-void mutate_add_mstaff(Measure *measure, OwnedPtr<MStaff> row, staff_idx_t index);
+void mutate_add_mstaff(Measure *measure, staff_idx_t index);
+void mutate_remove_mstaff(Measure *measure, staff_idx_t index);
 void mutate_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding);
 void mutate_staff_brackets(Staff *staff, size_t level, BracketType type, size_t span, bool adding);
 void mutate_staff_membership(Staff *staff, staff_idx_t index, bool adding);
@@ -91,6 +90,7 @@ struct MutationSession {
     bool is_active() const noexcept { return active_; }
 
     loia::Vec<DetachedRoot> detached_roots;
+    loia::Vec<MStaff> detached_mstaves;
 private:
     MasterScore *master_score_;
     bool active_ = false;

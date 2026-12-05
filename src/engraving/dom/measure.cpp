@@ -90,10 +90,14 @@ namespace mu::engraving {
 ///   Per staff values of measure.
 
 MStaff::~MStaff() {
-    delete measure_number_;
-    delete mm_range_text_;
-    delete vspacer_up_;
-    delete vspacer_down_;
+    MeasureNumber *mn = loia::exchange(measure_number_, nullptr);
+    MMRestRange *mmr = loia::exchange(mm_range_text_, nullptr);
+    Spacer *up = loia::exchange(vspacer_up_, nullptr);
+    Spacer *down = loia::exchange(vspacer_down_, nullptr);
+    delete mn;
+    delete mmr;
+    delete up;
+    delete down;
 }
 
 MStaff::MStaff(const MStaff &m) {
@@ -109,6 +113,33 @@ MStaff::MStaff(const MStaff &m) {
     corrupted_ = m.corrupted_;
 #endif
     measure_repeat_count_ = 0;
+}
+
+MStaff::MStaff(MStaff &&other) noexcept
+    : measure_number_(loia::exchange(other.measure_number_, nullptr)), mm_range_text_(loia::exchange(other.mm_range_text_, nullptr)),
+      vspacer_up_(loia::exchange(other.vspacer_up_, nullptr)), vspacer_down_(loia::exchange(other.vspacer_down_, nullptr)),
+      has_voices_(other.has_voices_), visible_(other.visible_), stemless_(other.stemless_), hide_if_empty_(other.hide_if_empty_),
+      corrupted_(other.corrupted_), measure_repeat_count_(other.measure_repeat_count_) {}
+
+MStaff &MStaff::operator=(MStaff &&other) noexcept {
+    if (this == &other) {
+        return *this;
+    }
+    MeasureNumber *old_mn = loia::exchange(measure_number_, loia::exchange(other.measure_number_, nullptr));
+    MMRestRange *old_mmr = loia::exchange(mm_range_text_, loia::exchange(other.mm_range_text_, nullptr));
+    Spacer *old_up = loia::exchange(vspacer_up_, loia::exchange(other.vspacer_up_, nullptr));
+    Spacer *old_down = loia::exchange(vspacer_down_, loia::exchange(other.vspacer_down_, nullptr));
+    has_voices_ = other.has_voices_;
+    visible_ = other.visible_;
+    stemless_ = other.stemless_;
+    hide_if_empty_ = other.hide_if_empty_;
+    corrupted_ = other.corrupted_;
+    measure_repeat_count_ = other.measure_repeat_count_;
+    delete old_mn;
+    delete old_mmr;
+    delete old_up;
+    delete old_down;
+    return *this;
 }
 
 //   MStaff::setScore
@@ -150,7 +181,7 @@ Measure::Measure(Score *parent) : MeasureBase(ElementType::MEASURE, parent), tim
     size_t n = score()->nstaves();
     mstaves_.reserve(n);
     for (staff_idx_t staff_idx = 0; staff_idx < n; ++staff_idx) {
-        mstaves_.push_back(new MStaff);
+        mstaves_.emplace_back();
     }
     set_exclude_from_numbering(false);
     measure_number_mode_ = MeasureNumberMode::AUTO;
@@ -171,8 +202,8 @@ Measure::Measure(const Measure &m) : MeasureBase(m) {
     user_stretch_ = m.user_stretch_;
 
     mstaves_.reserve(m.mstaves_.size());
-    for (MStaff *ms : m.mstaves_) {
-        mstaves_.push_back(new MStaff(*ms));
+    for (const MStaff &ms : m.mstaves_) {
+        mstaves_.push_back(ms);
     }
 
     break_multi_measure_rest_ = m.break_multi_measure_rest_;
@@ -182,7 +213,7 @@ Measure::Measure(const Measure &m) : MeasureBase(m) {
 
 void Measure::create_staves(staff_idx_t staff_idx) {
     for (staff_idx_t n = mstaves_.size(); n <= staff_idx; ++n) {
-        mstaves_.push_back(new MStaff);
+        mstaves_.emplace_back();
     }
 }
 
@@ -193,16 +224,12 @@ void Measure::set_score_impl(Score *score) {
     }
 }
 
-MStaff *Measure::mstaff(staff_idx_t staff_index) const {
-    if (staff_index < mstaves_.size()) {
-        return mstaves_[staff_index];
-    }
+MStaff *Measure::mstaff(staff_idx_t staff_index) { return staff_index < mstaves_.size() ? &mstaves_[staff_index] : nullptr; }
 
-    return nullptr;
-}
+const MStaff *Measure::mstaff(staff_idx_t staff_index) const { return staff_index < mstaves_.size() ? &mstaves_[staff_index] : nullptr; }
 
 bool Measure::has_voices(staff_idx_t staff_idx) const {
-    MStaff *staff = mstaff(staff_idx);
+    const MStaff *staff = mstaff(staff_idx);
     return staff ? staff->has_voices() : false;
 }
 
@@ -244,13 +271,13 @@ PointF Measure::staff_lines_page_pos(staff_idx_t staff_idx) const {
 }
 
 Spacer *Measure::vspacer_down(staff_idx_t staff_idx) const {
-    MStaff *staff = mstaff(staff_idx);
+    const MStaff *staff = mstaff(staff_idx);
 
     return staff ? staff->vspacer_down() : nullptr;
 }
 
 Spacer *Measure::vspacer_up(staff_idx_t staff_idx) const {
-    MStaff *staff = mstaff(staff_idx);
+    const MStaff *staff = mstaff(staff_idx);
 
     return staff ? staff->vspacer_up() : nullptr;
 }
@@ -273,7 +300,7 @@ void Measure::set_staff_stemless(staff_idx_t staff_idx, bool stemless) {
 }
 
 AutoOnOff Measure::hide_staff_if_empty(staff_idx_t staff_idx) const {
-    MStaff *staff = mstaff(staff_idx);
+    const MStaff *staff = mstaff(staff_idx);
 
     return staff ? staff->hide_if_empty() : AutoOnOff::AUTO;
 }
@@ -285,9 +312,9 @@ void Measure::set_hide_staff_if_empty(staff_idx_t staff_idx, AutoOnOff hide_if_e
     staff->set_hide_if_empty(hide_if_empty);
 }
 
-void Measure::set_mm_range_text(staff_idx_t staff_idx, MMRestRange *t) { mstaves_[staff_idx]->set_mm_range_text(t); }
+void Measure::set_mm_range_text(staff_idx_t staff_idx, MMRestRange *t) { mstaves_[staff_idx].set_mm_range_text(t); }
 
-MMRestRange *Measure::mm_range_text(staff_idx_t staff_idx) const { return mstaves_[staff_idx]->mm_range_text(); }
+MMRestRange *Measure::mm_range_text(staff_idx_t staff_idx) const { return mstaves_[staff_idx].mm_range_text(); }
 
 void Measure::set_mm_rest(Measure *measure) {
     auto *old = ldata()->mm_rest;
@@ -319,7 +346,7 @@ Measure::~Measure() {
     while (!tuplets_.empty()) {
         delete tuplets_.back();
     }
-    muse::delete_all(mstaves_);
+    mstaves_.clear();
 }
 
 void Measure::add_owned_tuplet(Tuplet *t) {
@@ -856,22 +883,22 @@ void Measure::add_impl(EngravingItem *e) {
 
         case ElementType::MEASURE_NUMBER:
             if (e->staff_idx() < mstaves_.size()) {
-                mstaves_[e->staff_idx()]->set_measure_number(to_measure_number(e));
+                mstaves_[e->staff_idx()].set_measure_number(to_measure_number(e));
             }
             break;
 
         case ElementType::MMREST_RANGE:
             if (e->staff_idx() < mstaves_.size()) {
-                mstaves_[e->staff_idx()]->set_mm_range_text(to_mm_rest_range(e));
+                mstaves_[e->staff_idx()].set_mm_range_text(to_mm_rest_range(e));
             }
             break;
 
         case ElementType::SPACER: {
             Spacer *sp = to_spacer(e);
             switch (sp->spacer_type()) {
-                case SpacerType::UP: mstaves_[e->staff_idx()]->set_vspacer_up(sp); break;
+                case SpacerType::UP: mstaves_[e->staff_idx()].set_vspacer_up(sp); break;
                 case SpacerType::DOWN:
-                case SpacerType::FIXED: mstaves_[e->staff_idx()]->set_vspacer_down(sp); break;
+                case SpacerType::FIXED: mstaves_[e->staff_idx()].set_vspacer_down(sp); break;
             }
             sp->set_gap(sp->gap()); // trigger relayout
         } break;
@@ -950,15 +977,15 @@ void Measure::remove_impl(EngravingItem *e) {
             }
         } break;
 
-        case ElementType::MEASURE_NUMBER: mstaves_[e->staff_idx()]->set_measure_number(nullptr); break;
+        case ElementType::MEASURE_NUMBER: mstaves_[e->staff_idx()].set_measure_number(nullptr); break;
 
-        case ElementType::MMREST_RANGE: mstaves_[e->staff_idx()]->set_mm_range_text(nullptr); break;
+        case ElementType::MMREST_RANGE: mstaves_[e->staff_idx()].set_mm_range_text(nullptr); break;
 
         case ElementType::SPACER:
             switch (to_spacer(e)->spacer_type()) {
                 case SpacerType::DOWN:
-                case SpacerType::FIXED: mstaves_[e->staff_idx()]->set_vspacer_down(0); break;
-                case SpacerType::UP: mstaves_[e->staff_idx()]->set_vspacer_up(0); break;
+                case SpacerType::FIXED: mstaves_[e->staff_idx()].set_vspacer_down(0); break;
+                case SpacerType::UP: mstaves_[e->staff_idx()].set_vspacer_up(0); break;
             }
             break;
 
@@ -1145,8 +1172,7 @@ void Measure::cmd_remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
     mutate_staff_tracks(this, s_staff, e_staff, false);
 
     for (int i = static_cast<int>(e_staff) - 1; i >= static_cast<int>(s_staff); --i) {
-        MStaff *ms = *(mstaves_.begin() + i);
-        mutate_change_mstaff(this, ms, i, false);
+        mutate_remove_mstaff(this, static_cast<staff_idx_t>(i));
     }
     score()->update_play_count_text(this);
 }
@@ -1158,7 +1184,7 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
     Segment *bs = find_segment_r(SegmentType::END_BAR_LINE, ticks());
 
     for (staff_idx_t i = s_staff; i < e_staff; ++i) {
-        mutate_add_mstaff(this, make_owned<MStaff>(), i);
+        mutate_add_mstaff(this, i);
     }
 
     if (!create_rest && !ts) {
@@ -1241,23 +1267,25 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
     }
 }
 
-void Measure::insert_m_staff(MStaff *staff, staff_idx_t idx) {
-    mstaves_.insert(mstaves_.begin() + idx, staff);
+void Measure::insert_m_staff(MStaff &&staff, staff_idx_t idx) {
+    mstaves_.insert(mstaves_.begin() + idx, loia::move(staff));
     for (staff_idx_t staff_idx = 0; staff_idx < mstaves_.size(); ++staff_idx) {
-        mstaves_[staff_idx]->set_track(staff_idx * ::mu::engraving::voices);
+        mstaves_[staff_idx].set_track(staff_idx * ::mu::engraving::voices);
     }
-    source_child_added(*this, staff->vspacer_up());
-    source_child_added(*this, staff->vspacer_down());
+    source_child_added(*this, mstaves_[idx].vspacer_up());
+    source_child_added(*this, mstaves_[idx].vspacer_down());
 }
 
-void Measure::remove_m_staff(MStaff *staff, staff_idx_t idx) {
-    assert(mstaves_[idx] == staff);
+MStaff Measure::remove_m_staff(staff_idx_t idx) {
+    assert(idx < mstaves_.size());
+    MStaff removed = loia::move(mstaves_[idx]);
     mstaves_.erase(mstaves_.begin() + idx);
-    source_child_removed(*this, staff->vspacer_up());
-    source_child_removed(*this, staff->vspacer_down());
+    source_child_removed(*this, removed.vspacer_up());
+    source_child_removed(*this, removed.vspacer_down());
     for (staff_idx_t staff_idx = 0; staff_idx < mstaves_.size(); ++staff_idx) {
-        mstaves_[staff_idx]->set_track(staff_idx * ::mu::engraving::voices);
+        mstaves_[staff_idx].set_track(staff_idx * ::mu::engraving::voices);
     }
+    return removed;
 }
 
 void Measure::insert_staff(Staff * /*staff*/, staff_idx_t staff_idx) {
@@ -1265,9 +1293,7 @@ void Measure::insert_staff(Staff * /*staff*/, staff_idx_t staff_idx) {
         s->insert_staff(staff_idx);
     }
 
-    auto ms = make_owned<MStaff>();
-    insert_m_staff(ms.get(), staff_idx);
-    loia::ignore = ms.release();
+    insert_m_staff(MStaff(), staff_idx);
 }
 
 RectF Measure::staff_page_bounding_rect(staff_idx_t staff_idx) const {
@@ -1289,7 +1315,7 @@ bool Measure::visible(staff_idx_t staff_idx) const {
     if (score()->staff(staff_idx)->cutaway() && is_empty(staff_idx)) {
         return false;
     }
-    return score()->staff(staff_idx)->layout_show() && mstaves_[staff_idx]->visible();
+    return score()->staff(staff_idx)->layout_show() && mstaves_[staff_idx].visible();
 }
 
 bool Measure::stemless(staff_idx_t staff_idx) const {
@@ -1298,7 +1324,7 @@ bool Measure::stemless(staff_idx_t staff_idx) const {
         return false;
     }
 
-    return staff->stemless(tick()) || mstaves_[staff_idx]->stemless() || staff->staff_type(tick())->stemless();
+    return staff->stemless(tick()) || mstaves_[staff_idx].stemless() || staff->staff_type(tick())->stemless();
 }
 
 //    returns true if this measure is final actual measure of a section
@@ -1374,8 +1400,8 @@ void Measure::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     MeasureBase::scan_elements_impl(func);
 
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
-        MStaff *ms = mstaves_[staff_idx];
-        MeasureNumber *measure_number = ms->measure_number();
+        const MStaff &ms = mstaves_[staff_idx];
+        MeasureNumber *measure_number = ms.measure_number();
         if (measure_number && measure_number->system_flag() && show_measure_number_on_staff(staff_idx)) {
             func(measure_number);
         }
@@ -1388,15 +1414,15 @@ void Measure::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
             func(measure_number);
         }
 
-        if (ms->vspacer_up()) {
-            func(ms->vspacer_up());
+        if (ms.vspacer_up()) {
+            func(ms.vspacer_up());
         }
-        if (ms->vspacer_down()) {
-            func(ms->vspacer_down());
+        if (ms.vspacer_down()) {
+            func(ms.vspacer_down());
         }
 
-        if (is_mm_rest() && ms->mm_range_text()) {
-            func(ms->mm_range_text());
+        if (is_mm_rest() && ms.mm_range_text()) {
+            func(ms.mm_range_text());
         }
     }
 
@@ -1477,12 +1503,12 @@ void Measure::create_voice(int track) {
 }
 
 void Measure::sort_staves(loia::Vec<staff_idx_t> &dst) {
-    loia::Vec<MStaff *> ms;
+    loia::Vec<MStaff> ms;
     ms.reserve(dst.size());
     for (staff_idx_t idx : dst) {
-        ms.push_back(mstaves_[idx]);
+        ms.push_back(loia::move(mstaves_[idx]));
     }
-    mstaves_ = ms;
+    mstaves_ = loia::move(ms);
 
     for (Segment &s : segments_) {
         s.sort_staves(dst);
@@ -1506,9 +1532,9 @@ void Measure::sort_staves(loia::Vec<staff_idx_t> &dst) {
 
 void Measure::check_multi_voices(staff_idx_t staff_idx) {
     if (has_voices(staff_idx, tick(), ticks())) {
-        mstaves_[staff_idx]->set_has_voices(true);
+        mstaves_[staff_idx].set_has_voices(true);
     } else {
-        mstaves_[staff_idx]->set_has_voices(false);
+        mstaves_[staff_idx].set_has_voices(false);
     }
 }
 
@@ -1659,10 +1685,10 @@ bool Measure::is_empty(staff_idx_t staff_idx, bool rendered) const {
 ///    a Courtesy Clef before End Bar Line
 
 bool Measure::is_cutaway_clef(staff_idx_t staff_idx) const {
-    if (!score()->staff(staff_idx) || !mstaves_[staff_idx]) {
+    if (!score()->staff(staff_idx) || staff_idx >= mstaves_.size()) {
         return false;
     }
-    bool empty = (score()->staff(staff_idx)->cutaway() && is_empty(staff_idx)) || !mstaves_[staff_idx]->visible();
+    bool empty = (score()->staff(staff_idx)->cutaway() && is_empty(staff_idx)) || !mstaves_[staff_idx].visible();
     if (!empty) {
         return false;
     }
@@ -2121,7 +2147,7 @@ int Measure::measure_repeat_count(staff_idx_t staff_idx) const {
         return 0;
     }
 
-    return mstaves_[staff_idx]->measure_repeat_count();
+    return mstaves_[staff_idx].measure_repeat_count();
 }
 
 bool Measure::contains_measure_repeat(const staff_idx_t staff_idx_from, const staff_idx_t staff_idx_to) const {
@@ -2139,7 +2165,7 @@ void Measure::set_measure_repeat_count(int n, staff_idx_t staff_idx) {
         return;
     }
 
-    mstaves_[staff_idx]->set_measure_repeat_count(n);
+    mstaves_[staff_idx].set_measure_repeat_count(n);
 }
 
 bool Measure::is_measure_repeat_group(staff_idx_t staff_idx) const { return measure_repeat_count(staff_idx) > 0; }

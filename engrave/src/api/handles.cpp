@@ -118,9 +118,9 @@ void for_each_object(MasterScore &master, const Function &func) {
             Measure *measure = mu::engraving::to_measure(mb);
 
             for (EngravingItem *item : measure->el()) visit_tree(item);
-            for (auto *staff : measure->mstaves()) {
-                if (auto *spacer = staff->vspacer_up()) visit_tree(spacer);
-                if (auto *spacer = staff->vspacer_down()) visit_tree(spacer);
+            for (const auto &staff : measure->mstaves()) {
+                if (auto *spacer = staff.vspacer_up()) visit_tree(spacer);
+                if (auto *spacer = staff.vspacer_down()) visit_tree(spacer);
             }
             for (Segment *segment = measure->first(); segment; segment = segment->next()) {
                 for (EngravingItem *item : segment->elist()) {
@@ -297,9 +297,9 @@ void assign_missing_ids(MasterScore &master) {
     };
     for (Score *score : master.score_list()) {
         for (Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) {
-            for (const auto *staff : measure->mstaves()) {
-                if (auto *number = staff->measure_number(); number && !number->generated()) identify(number);
-                if (auto *range = staff->mm_range_text(); range && !range->generated()) identify(range);
+            for (const auto &staff : measure->mstaves()) {
+                if (auto *number = staff.measure_number(); number && !number->generated()) identify(number);
+                if (auto *range = staff.mm_range_text(); range && !range->generated()) identify(range);
             }
         }
     }

@@ -1075,9 +1075,9 @@ struct ScorePlanner {
                 const auto *measure = to_measure(base);
                 for (auto *item : measure->el())
                     if (!item->generated() && (item->staff_idx() == staff || (!staff && item->system_flag()))) inspect(item);
-                const auto *row = measure->mstaves()[staff];
-                if (auto *n = row->measure_number(); n && !n->generated()) inspect(n);
-                if (auto *r = row->mm_range_text(); r && !r->generated()) inspect(r);
+                const auto &row = measure->mstaves()[staff];
+                if (auto *n = row.measure_number(); n && !n->generated()) inspect(n);
+                if (auto *r = row.mm_range_text(); r && !r->generated()) inspect(r);
                 for (track_idx_t track = staff * voices; track < (staff + 1) * voices; ++track) {
                     for (auto *seg = measure->first(); seg; seg = seg->next()) {
                         poll();

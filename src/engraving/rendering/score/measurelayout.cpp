@@ -487,7 +487,7 @@ void MeasureLayout::layout_play_count_text(Measure *m, LayoutContext &ctx) {
     }
 
     Score *score = m->score();
-    const loia::Vec<MStaff *> &measure_staves = m->mstaves();
+    const loia::Vec<MStaff> &measure_staves = m->mstaves();
 
     for (staff_idx_t staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
         if (staff_idx >= measure_staves.size()) {
@@ -529,7 +529,7 @@ void MeasureLayout::layout_measure_number(Measure *m, LayoutContext &ctx) {
 
     Score *score = m->score();
 
-    const loia::Vec<MStaff *> &measure_staves = m->mstaves();
+    const loia::Vec<MStaff> &measure_staves = m->mstaves();
 
     for (staff_idx_t staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
         if (staff_idx >= measure_staves.size()) {
@@ -537,7 +537,7 @@ void MeasureLayout::layout_measure_number(Measure *m, LayoutContext &ctx) {
         }
 
         if (m->show_measure_number_on_staff(staff_idx)) {
-            MeasureNumber *measure_number = measure_staves[staff_idx]->measure_number();
+            MeasureNumber *measure_number = measure_staves[staff_idx].measure_number();
             if (!measure_number) {
                 measure_number = new MeasureNumber(m);
                 measure_number->set_track(staff2track(staff_idx));
