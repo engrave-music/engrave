@@ -40,7 +40,12 @@ StaffState::StaffState(DummyParentOr<EngravingItem> parent) : EngravingItem(Elem
     instrument_ = new Instrument;
 }
 
-StaffState::StaffState(const StaffState &ss) : EngravingItem(ss) { instrument_ = new Instrument(*ss.instrument_); }
+StaffState::StaffState(const StaffState &ss) : EngravingItem(ss) {
+    if (is_checkpoint_copy_active()) {
+        staff_state_type_ = ss.staff_state_type_;
+    }
+    instrument_ = ss.instrument_ ? new Instrument(*ss.instrument_) : nullptr;
+}
 
 StaffState::~StaffState() { delete instrument_; }
 

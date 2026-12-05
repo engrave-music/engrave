@@ -78,6 +78,9 @@ struct ScoreAutomationController {
     }
 
 private:
+    friend struct CheckpointAccess;
+    void ensure_unique_automation_data();
+
     struct UpdateRequest {
         int tick_from = 0;
         staff_idx_t staff_idx_from = muse::nidx;

@@ -48,6 +48,10 @@ BSymbol::BSymbol(const BSymbol &s) : BSymbol(s.type(), s) {}
 
 BSymbol::BSymbol(ElementType type, const BSymbol &s) : EngravingItem(type, s) {
     align_ = s.align_;
+    if (is_checkpoint_copy_active()) {
+        leafs_ = s.leafs_;
+        return;
+    }
     for (EngravingItem *e : s.leafs()) {
         EngravingItem *ee = e->clone();
         ee->set_ownership_parent(this);

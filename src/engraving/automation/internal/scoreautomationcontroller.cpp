@@ -273,6 +273,14 @@ void ScoreAutomationController::set_tempo_timeline_override(loia::Optional<Tempo
     tempo_timeline_override_ = std::move(timeline);
 }
 
+void ScoreAutomationController::ensure_unique_automation_data() {
+    if (!automation_data_) {
+        automation_data_ = loia::make_arc<AutomationData>();
+    } else if (automation_data_->use_count() > 1) {
+        automation_data_ = loia::make_arc<AutomationData>(**automation_data_);
+    }
+}
+
 void ScoreAutomationController::init(Score *score) {
     score_ = score;
 
@@ -406,6 +414,7 @@ void ScoreAutomationController::edit_points(const AutomationCurveKey &key, Autom
 
     // Dynamics/Volume/Pan edits don't affect other points, so no rescan is needed
     mirror_edits_to_repeats(key, edits);
+    ensure_unique_automation_data();
     (*automation_data_)->edit_points(key, edits);
 }
 
@@ -534,6 +543,7 @@ void ScoreAutomationController::update(const UpdateRequest &request, const Autom
         flattened_tempo_timeline_.rebuild(ctx.no_repeat_tempo_curve, ctx.no_repeat_pauses);
     }
 
+    ensure_unique_automation_data();
     (*automation_data_)->replace_curves(loia::move(ctx.curves));
 }
 

@@ -66,6 +66,13 @@ MeasureBase::MeasureBase(const MeasureBase &m) : MeasureBase(m.type(), m) {}
 MeasureBase::MeasureBase(ElementType type, const MeasureBase &m) : EngravingItem(type, m) {
     tick_ = m.tick_;
 
+    if (is_checkpoint_copy_active()) {
+        len_ = m.len_;
+        list_index_ = m.list_index_;
+        el_ = m.el_;
+        return;
+    }
+
     // Attach cloned children directly without dispatching trigger_layout() before
     // any derived Measure/Box subobject has been constructed. Break flags were
     // already copied by EngravingItem(type, m).
@@ -139,7 +146,9 @@ void MeasureBase::set_score_impl(Score *score) {
 //---------------------------------------------------------
 
 MeasureBase::~MeasureBase() {
-    if (auto *placed = system()) placed->remove_measure(this);
+    if (has_layout_data()) {
+        if (auto *placed = system()) placed->remove_measure(this);
+    }
     loia::Vec<ItemId> owned = loia::move(el_);
     el_.clear();
     for (ItemId id : owned) {

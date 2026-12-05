@@ -70,6 +70,11 @@ public:
 
     ~Rest();
 
+    void clear_dom_links_for_rollback() noexcept {
+        dead_slapped_ = {};
+        ChordRest::clear_dom_links_for_rollback();
+    }
+
     Rest &operator=(const Rest &) = delete;
 
     EngravingItem *linked_clone_impl();
@@ -140,6 +145,7 @@ public:
     void set_offset_impl(const PointF &o);
 
 protected:
+    friend struct CheckpointAccess;
     friend struct CloneDispatch;
     friend struct PropertyDispatch;
 

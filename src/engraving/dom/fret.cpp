@@ -173,6 +173,11 @@ FretDiagram::FretDiagram(const FretDiagram &f) : EngravingItem(f) {
     show_fingering_ = f.show_fingering_;
     fingering_ = f.fingering_;
 
+    if (is_checkpoint_copy_active()) {
+        harmony_ = f.harmony_;
+        return;
+    }
+
     if (Harmony *src_h = f.harmony()) {
         Harmony *h = src_h->clone();
         add(h);

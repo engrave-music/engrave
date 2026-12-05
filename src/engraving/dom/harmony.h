@@ -362,6 +362,13 @@ public:
     Harmony(const Harmony &);
     ~Harmony();
 
+    void clear_dom_links_for_rollback() noexcept {
+        realized_harmony_.set_harmony(nullptr);
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
+    void rebind_realized_harmony_after_restore() noexcept { realized_harmony_.set_harmony(this); }
+
     int id() const; // WILL BE DEPRECATED AFTER RelaizedHarmony IS UPDATED
 
     bool play() const { return play_; }

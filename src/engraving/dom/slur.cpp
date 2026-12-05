@@ -47,6 +47,9 @@ Slur::Slur(const Slur &s) : Slur(ElementType::SLUR, s) {}
 Slur::Slur(ElementType type, const Slur &s) : SlurTie(type, s) {
     connected_element_value = s.connected_element_value;
     partial_spanner_direction_value = s.partial_spanner_direction_value;
+    if (is_checkpoint_copy_active()) {
+        stem_floated_ = s.stem_floated_;
+    }
 }
 
 //---------------------------------------------------------

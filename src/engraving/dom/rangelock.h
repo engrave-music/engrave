@@ -84,6 +84,7 @@ struct RangeLocks {
     const loia::BTreeMap<MeasureBaseId, RangeLock, Ordering> &entries() const { return range_locks_; }
 
 private:
+    friend struct CheckpointAccess;
 #ifndef NDEBUG
     void sanity_check();
     void dump() const;

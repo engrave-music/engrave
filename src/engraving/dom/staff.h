@@ -58,6 +58,12 @@ struct Staff final : EngravingItem {
 public:
     ~Staff();
 
+    void clear_dom_links_for_rollback() noexcept {
+        part_ = {};
+        timesigs_.clear();
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     void init(const InstrumentTemplate *, const StaffType *staff_type, staff_idx_t template_staff_idx);
     void init_from_staff_type(const StaffType *staff_type);
     void init(const Staff *);
@@ -293,6 +299,7 @@ public:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     Staff(Part *parent);

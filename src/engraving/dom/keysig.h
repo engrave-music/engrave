@@ -114,6 +114,7 @@ public:
     DECLARE_LAYOUTDATA_METHODS(KeySig)
 
 private:
+    friend struct CheckpointAccess;
     friend struct Factory;
     friend struct CloneDispatch;
 

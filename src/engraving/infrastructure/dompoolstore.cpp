@@ -106,6 +106,20 @@ constinit const loia::Array<GetObjectFn, 256> g_get_object_table = make_get_tabl
 
 } // namespace
 
+struct DomPoolSnapshot::Data {
+#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) TypedDomPool<Type, ChunkSize>::PoolSnapshot snap_##Tag;
+#include "dompooltypes.inc"
+#undef ENGRAVE_DOM_POOL_TYPE
+};
+
+DomPoolSnapshot::DomPoolSnapshot() noexcept = default;
+
+DomPoolSnapshot::DomPoolSnapshot(loia::Box<Data> data) noexcept : data_(loia::move(data)) {}
+
+DomPoolSnapshot::DomPoolSnapshot(DomPoolSnapshot &&) noexcept = default;
+DomPoolSnapshot &DomPoolSnapshot::operator=(DomPoolSnapshot &&) noexcept = default;
+DomPoolSnapshot::~DomPoolSnapshot() noexcept = default;
+
 DomPoolStore::DomPoolStore(DomPoolKind kind) : pools_(loia::make_box<Pools>(kind == DomPoolKind::LayoutPool)), pool_kind_(kind) {
     assert(kind == DomPoolKind::AuthoredPool || kind == DomPoolKind::LayoutPool);
 }
@@ -129,6 +143,25 @@ void DomPoolStore::release_all_empty_chunks() noexcept {
 #define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) pools_->pool_##Tag.release_all_chunks();
 #include "dompooltypes.inc"
 #undef ENGRAVE_DOM_POOL_TYPE
+}
+
+DomPoolSnapshot DomPoolStore::capture_snapshot() const {
+    assert(!is_layout_pool());
+    auto data = loia::make_box<DomPoolSnapshot::Data>();
+#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) data->snap_##Tag = pools_->pool_##Tag.capture_snapshot();
+#include "dompooltypes.inc"
+#undef ENGRAVE_DOM_POOL_TYPE
+    return DomPoolSnapshot(loia::move(data));
+}
+
+void DomPoolStore::restore_snapshot(DomPoolSnapshot &&snap) {
+    assert(!is_layout_pool());
+    assert(snap.data_.has_value());
+    DomPoolSnapshot::Data &data = **snap.data_;
+#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) pools_->pool_##Tag.restore_snapshot(loia::move(data.snap_##Tag));
+#include "dompooltypes.inc"
+#undef ENGRAVE_DOM_POOL_TYPE
+    snap.data_.reset();
 }
 
 template <typename T>

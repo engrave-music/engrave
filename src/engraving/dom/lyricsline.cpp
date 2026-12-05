@@ -53,7 +53,11 @@ LyricsLine::LyricsLine(const ElementType &type, DummyParentOr<EngravingItem> par
 
 LyricsLine::LyricsLine(const LyricsLine &g) : LyricsLine(ElementType::LYRICSLINE, g) {}
 
-LyricsLine::LyricsLine(ElementType type, const LyricsLine &g) : SLine(type, g) {}
+LyricsLine::LyricsLine(ElementType type, const LyricsLine &g) : SLine(type, g) {
+    if (is_checkpoint_copy_active()) {
+        next_lyrics_ = g.next_lyrics_;
+    }
+}
 
 Lyrics *LyricsLine::next_lyrics() const { return resolve(next_lyrics_); }
 
@@ -221,6 +225,9 @@ PartialLyricsLine::PartialLyricsLine(DummyParentOr<EngravingItem> parent) : Lyri
 PartialLyricsLine::PartialLyricsLine(const PartialLyricsLine &other) : LyricsLine(ElementType::PARTIAL_LYRICSLINE, other) {
     is_end_melisma_ = other.is_end_melisma_;
     center_between_staves_ = other.center_between_staves_;
+    if (is_checkpoint_copy_active()) {
+        verse_ = other.verse_;
+    }
 }
 
 PropertyValue PartialLyricsLine::get_property_impl(Pid property_id) const {

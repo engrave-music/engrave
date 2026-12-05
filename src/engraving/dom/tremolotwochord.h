@@ -46,6 +46,12 @@ public:
 
     ~TremoloTwoChord();
 
+    void clear_dom_links_for_rollback() noexcept {
+        chord1_ = {};
+        chord2_ = {};
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     Chord *chord() const { return to_chord(ownership_parent()); }
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
@@ -131,6 +137,7 @@ public:
     //! -----------------
 
 private:
+    friend struct CheckpointAccess;
     friend struct Factory;
     friend struct CloneDispatch;
 

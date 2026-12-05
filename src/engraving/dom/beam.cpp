@@ -87,6 +87,29 @@ double Beam::visual_spatium() const {
 //---------------------------------------------------------
 
 Beam::Beam(const Beam &b) : BeamBase(b) {
+    if (is_checkpoint_copy_active()) {
+        authored_overrides = b.authored_overrides;
+        elements_ = b.elements_;
+        is_grace_ = b.is_grace_;
+        cross_ = b.cross_;
+        full_cross_ = b.full_cross_;
+        grow_left_ = b.grow_left_;
+        grow_right_ = b.grow_right_;
+        beam_dist_ = b.beam_dist_;
+        beam_spacing_ = b.beam_spacing_;
+        beam_width_ = b.beam_width_;
+        is_beside_tab_staff_ = b.is_beside_tab_staff_;
+        tab_ = nullptr;
+        min_cr_move_ = b.min_cr_move_;
+        max_cr_move_ = b.max_cr_move_;
+        cross_beam_pos_ = b.cross_beam_pos_;
+        no_slope_ = b.no_slope_;
+        slope_ = b.slope_;
+        note_positions_ = b.note_positions_;
+        trem_anchors_ = b.trem_anchors_;
+        return;
+    }
+
     clone_authored_overrides(authored_overrides, b.authored_overrides, *master_score()->eid_register());
     elements_ = b.elements_;
     grow_left_ = b.grow_left_;
@@ -105,7 +128,9 @@ Beam::Beam(const Beam &b) : BeamBase(b) {
 //---------------------------------------------------------
 
 Beam::~Beam() {
-    if (auto *store = score()->layout_data_store()) store->retire_beam_borrowers(*this);
+    if (score()) {
+        if (auto *store = score()->layout_data_store()) store->retire_beam_borrowers(*this);
+    }
     const BeamId self_id = dom_handle<Beam>();
     for (ChordRestId cr_id : elements_) {
         if (ChordRest *cr = resolve(cr_id)) {

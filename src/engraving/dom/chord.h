@@ -299,6 +299,19 @@ public:
     ~Chord();
     Chord &operator=(const Chord &) = delete;
 
+    void clear_dom_links_for_rollback() noexcept {
+        articulations_.clear();
+        tremolo_single_chord_ = {};
+        tremolo_two_chord_ = {};
+        arpeggio_ = {};
+        span_arpeggio_ = {};
+        grace_notes_.clear();
+        notes_.clear();
+        starting_spanners_.clear();
+        ending_spanners_.clear();
+        ChordRest::clear_dom_links_for_rollback();
+    }
+
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     EngravingItem *linked_clone_impl();
@@ -644,6 +657,7 @@ public:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct Factory;
     friend struct CloneDispatch;
     friend struct TremoloTwoChord;

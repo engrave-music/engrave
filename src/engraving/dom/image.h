@@ -55,6 +55,21 @@ public:
     Image(const Image &);
     ~Image();
 
+    void clear_dom_links_for_rollback() noexcept {
+        store_item_ = nullptr;
+        BSymbol::clear_dom_links_for_rollback();
+    }
+
+    void detach_store_item_for_rollback() { set_store_item(nullptr); }
+
+    void rebind_store_item_after_restore() {
+        ImageStoreItem *saved = store_item_;
+        store_item_ = nullptr;
+        if (saved) {
+            set_store_item(saved);
+        }
+    }
+
     bool load_from_store(loia::StrView store_path);
     bool load_from_file(loia::StrView path);
     bool load_from_data(loia::StrView suffix, loia::Span<const loia::u8>);

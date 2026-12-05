@@ -55,7 +55,7 @@ InstrumentChange::InstrumentChange(const Instrument &i, EngravingObject *parent)
 }
 
 InstrumentChange::InstrumentChange(const InstrumentChange &is) : TextBase(is) {
-    instrument_ = new Instrument(*is.instrument_);
+    instrument_ = is.instrument_ ? new Instrument(*is.instrument_) : nullptr;
     init_ = is.init_;
 }
 

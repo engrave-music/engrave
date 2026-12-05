@@ -129,6 +129,11 @@ public:
 
     ~FretDiagram();
 
+    void clear_dom_links_for_rollback() noexcept {
+        harmony_ = {};
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     EngravingItem *linked_clone_impl();
 
     Segment *segment() const;
@@ -262,6 +267,7 @@ public:
     DECLARE_LAYOUTDATA_METHODS(FretDiagram)
 
 private:
+    friend struct CheckpointAccess;
     friend struct CloneDispatch;
     friend struct Factory;
 

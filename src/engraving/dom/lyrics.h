@@ -52,6 +52,11 @@ public:
 
     ~Lyrics();
 
+    void clear_dom_links_for_rollback() noexcept {
+        separator_ = {};
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     Segment *segment() const { return to_segment(ownership_parent()->ownership_parent()); }
 
     Measure *measure() const { return to_measure(ownership_parent()->ownership_parent()->ownership_parent()); }
@@ -112,6 +117,7 @@ public:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct Factory;
     friend struct CloneDispatch;
     Lyrics(DummyParentOr<ChordRest> parent);

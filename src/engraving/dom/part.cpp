@@ -66,6 +66,15 @@ Part::Part(Score *s, ElementType type) : EngravingObject(type, s) {
     prefer_sharp_flat_ = PreferSharpFlat::AUTO;
 }
 
+Part::Part(CheckpointCopyTag, const Part &other)
+    : EngravingObject(other.type(), other),
+      primary_instrument_(other.primary_instrument_ ?
+                              loia::Optional<loia::Box<Instrument>>(loia::make_box<Instrument>(**other.primary_instrument_)) :
+                              loia::nullopt),
+      staves_(other.staves_), id_(other.id_), show_(other.show_), soloist_(other.soloist_), hide_when_empty_(other.hide_when_empty_),
+      hide_staves_when_individually_empty_(other.hide_staves_when_individually_empty_), prefer_sharp_flat_(other.prefer_sharp_flat_),
+      harp_diagrams_(other.harp_diagrams_), string_tunings_(other.string_tunings_), shared_part_(other.shared_part_) {}
+
 Part::~Part() {
     const ObjectId self_id = dom_handle();
     const PartId self_part_id = dom_handle<Part>();

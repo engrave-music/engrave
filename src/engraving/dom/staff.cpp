@@ -72,6 +72,37 @@ Staff::Staff(Part *parent) : EngravingItem(ElementType::STAFF, parent) {
 //   copy ctor
 
 Staff::Staff(const Staff &staff) : EngravingItem(staff) {
+    if (is_checkpoint_copy_active()) {
+        id_ = staff.id_;
+        part_ = staff.part_;
+        clefs_ = staff.clefs_;
+        default_clef_type_ = staff.default_clef_type_;
+        keys_ = staff.keys_;
+        timesigs_ = staff.timesigs_;
+        bar_line_span_ = staff.bar_line_span_;
+        bar_line_from_ = staff.bar_line_from_;
+        bar_line_to_ = staff.bar_line_to_;
+        cutaway_ = staff.cutaway_;
+        show_if_entire_system_empty_ = staff.show_if_entire_system_empty_;
+        hide_system_bar_line_ = staff.hide_system_bar_line_;
+        merge_matching_rests_ = staff.merge_matching_rests_;
+        hide_when_empty_ = staff.hide_when_empty_;
+        color_ = staff.color_;
+        user_dist_ = staff.user_dist_;
+        staff_type_list_.copy_from_for_checkpoint(staff.staff_type_list_);
+        for (size_t v = 0; v < ::mu::engraving::voices; ++v) {
+            channel_list_[v] = staff.channel_list_[v];
+            playback_voice_[v] = staff.playback_voice_[v];
+        }
+        swing_map_ = staff.swing_map_;
+        capo_map_ = staff.capo_map_;
+        pitch_offset_map_ = staff.pitch_offset_map_;
+        visibility_voices_ = staff.visibility_voices_;
+        reflect_transposition_in_linked_tab_ = staff.reflect_transposition_in_linked_tab_;
+        show_measure_numbers_ = staff.show_measure_numbers_;
+        return;
+    }
+
     init(&staff);
     part_ = staff.part_;
 }

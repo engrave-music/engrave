@@ -50,7 +50,13 @@ MMRestRange::MMRestRange(DummyParentOr<Measure> parent)
 ///   Copy constructor
 //---------------------------------------------------------
 
-MMRestRange::MMRestRange(const MMRestRange &other) : MeasureNumberBase(other) { init_element_style(&::mu::engraving::mm_rest_range_style); }
+MMRestRange::MMRestRange(const MMRestRange &other) : MeasureNumberBase(other) {
+    if (is_checkpoint_copy_active()) {
+        bracket_type_value = other.bracket_type_value;
+    } else {
+        init_element_style(&::mu::engraving::mm_rest_range_style);
+    }
+}
 
 PropertyValue MMRestRange::get_property_impl(Pid id) const {
     switch (id) {

@@ -187,6 +187,11 @@ public:
     bool is_start_of_page_lock() const;
     bool is_end_of_page_lock() const;
 
+    void clear_dom_links_for_rollback() noexcept {
+        el_.clear();
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     struct LayoutData : EngravingItem::LayoutData {
         // A range reset retains placement until System explicitly unlinks it.
         System *system = nullptr;
@@ -242,6 +247,7 @@ struct MeasureBaseList {
     MeasureBase *first_measure_base_at_tick(int tick) const;
 
 private:
+    friend struct CheckpointAccess;
     void reindex_from(size_t start_idx);
 
     Score *owner_ = nullptr;

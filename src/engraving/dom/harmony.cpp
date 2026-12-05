@@ -310,8 +310,12 @@ Harmony::Harmony(const Harmony &h) : TextBase(h) {
     degree_list_ = h.degree_list_;
     harmony_type_ = h.harmony_type_;
     play_ = h.play_;
+    if (is_checkpoint_copy_active()) {
+        is_misspelled_ = h.is_misspelled_;
+        do_not_stack_modifiers_ = h.do_not_stack_modifiers_;
+    }
     realized_harmony_ = h.realized_harmony_;
-    realized_harmony_.set_harmony(this);
+    realized_harmony_.set_harmony(is_checkpoint_copy_active() ? nullptr : this);
     for (const HarmonyInfo *hi : h.chords_) {
         HarmonyInfo *new_info = new HarmonyInfo(*hi);
         chords_.push_back(new_info);

@@ -38,6 +38,12 @@ private:
 public:
     ~Ambitus();
 
+    void clear_dom_links_for_rollback() noexcept {
+        top_accidental_ = {};
+        bottom_accidental_ = {};
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     static constexpr NoteHeadGroup noteheadgroup_default = NoteHeadGroup::HEAD_NORMAL;
     static constexpr NoteHeadType noteheadtype_default = NoteHeadType::HEAD_AUTO;
     static constexpr DirectionH direction_default = DirectionH::AUTO;
@@ -124,6 +130,7 @@ public:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct Factory;
     friend struct CloneDispatch;
     Ambitus(DummyParentOr<Segment> parent);

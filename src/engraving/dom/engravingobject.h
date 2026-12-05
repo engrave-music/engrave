@@ -162,6 +162,19 @@ struct Volta;
 struct WhammyBar;
 
 struct LinkGroupPool;
+struct CheckpointAccess;
+
+struct CheckpointCopyTag {};
+
+struct ScopedCheckpointCopy {
+    ScopedCheckpointCopy() noexcept;
+    ~ScopedCheckpointCopy() noexcept;
+    ScopedCheckpointCopy(const ScopedCheckpointCopy &) = delete;
+    ScopedCheckpointCopy &operator=(const ScopedCheckpointCopy &) = delete;
+
+private:
+    bool previous_ = false;
+};
 
 enum class Pid : short;
 enum class PropertyFlags : char;
@@ -396,6 +409,9 @@ struct EngravingObject {
 
     ~EngravingObject();
 
+    static bool is_checkpoint_copy_active() noexcept;
+    void clear_dom_links_for_rollback() noexcept;
+
     static void operator delete(EngravingObject *ptr, std::destroying_delete_t) noexcept;
 
     static void operator delete(void *ptr) noexcept { ::operator delete(ptr); }
@@ -621,6 +637,7 @@ protected:
     Score *score_ = nullptr;
 
 private:
+    friend struct CheckpointAccess;
     friend struct DomPoolStore;
     friend struct EIDRegister;
     friend struct Factory;

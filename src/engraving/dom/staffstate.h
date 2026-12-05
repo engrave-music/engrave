@@ -68,6 +68,7 @@ public:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     StaffState(DummyParentOr<EngravingItem> parent);

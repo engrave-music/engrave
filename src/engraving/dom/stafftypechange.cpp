@@ -44,7 +44,7 @@ StaffTypeChange::StaffTypeChange(const StaffTypeChange &lb) : EngravingItem(lb) 
     if (lb.owns_staff_type_ && lb.staff_type_) {
         staff_type_ = new StaffType(*lb.staff_type_);
     } else {
-        staff_type_ = lb.staff_type_;
+        staff_type_ = is_checkpoint_copy_active() ? nullptr : lb.staff_type_;
     }
 }
 

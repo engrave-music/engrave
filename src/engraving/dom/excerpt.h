@@ -108,6 +108,7 @@ struct Excerpt {
     static void create_linked_tabs(MasterScore *score);
 
 private:
+    friend struct CheckpointAccess;
     friend struct MasterScore;
 
     static void promote_gap_rests_to_real_rests(const Measure *measure, staff_idx_t staff_idx);

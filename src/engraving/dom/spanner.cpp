@@ -75,7 +75,11 @@ Spanner::Spanner(const ElementType &type, EngravingObject *parent, ElementFlags 
 Spanner::Spanner(const Spanner &s) : Spanner(s.type(), s) {}
 
 Spanner::Spanner(ElementType type, const Spanner &s) : EngravingItem(type, s) {
-    clone_authored_overrides(authored_overrides, s.authored_overrides, *master_score()->eid_register());
+    if (is_checkpoint_copy_active()) {
+        authored_overrides = s.authored_overrides;
+    } else {
+        clone_authored_overrides(authored_overrides, s.authored_overrides, *master_score()->eid_register());
+    }
     play_spanner_ = s.play_spanner_;
     start_element_ = s.start_element_;
     end_element_ = s.end_element_;
@@ -88,7 +92,9 @@ Spanner::~Spanner() {
     auto *score_store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;
     if (score_store) score_store->retire_spanner_refs(*this);
     if (auto *bound = bound_layout_store(); bound && bound != score_store) bound->retire_spanner_refs(*this);
-    erase_spanner_segments();
+    if (has_layout_data()) {
+        erase_spanner_segments();
+    }
 }
 
 double Spanner::mag_impl() const {

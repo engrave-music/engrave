@@ -494,6 +494,10 @@ FiguredBass::FiguredBass(DummyParentOr<Segment> parent) : TextBase(ElementType::
 FiguredBass::FiguredBass(const FiguredBass &fb) : TextBase(fb) {
     set_on_note(fb.on_note());
     set_ticks(fb.ticks());
+    if (is_checkpoint_copy_active()) {
+        items_ = fb.items_;
+        return;
+    }
     for (FiguredBassItem *i : fb.items()) { // deep copy is needed
         FiguredBassItem *fbi = i->clone();
         fbi->set_ownership_parent(this);

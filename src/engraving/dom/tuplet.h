@@ -66,6 +66,12 @@ public:
     Tuplet(const Tuplet &);
     ~Tuplet();
 
+    void clear_dom_links_for_rollback() noexcept {
+        all_elements_.clear();
+        current_elements_.clear();
+        DurationElement::clear_dom_links_for_rollback();
+    }
+
     void set_ownership_parent(DummyParentOr<Measure> parent);
 
     void set_track_impl(track_idx_t val);

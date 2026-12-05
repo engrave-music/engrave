@@ -106,8 +106,16 @@ Image::Image(const Image &img) : BSymbol(img) {
     lock_aspect_ratio_ = img.lock_aspect_ratio_;
     auto_scale_ = img.auto_scale_;
     dirty_ = img.dirty_;
-    set_store_item(img.store_item_);
     size_is_spatium_ = img.size_is_spatium_;
+    if (is_checkpoint_copy_active()) {
+        store_item_ = img.store_item_;
+        store_path_ = img.store_path_;
+        if (img.raster_doc_) {
+            raster_doc_ = loia::make_box<Pixmap>(**img.raster_doc_);
+        }
+        return;
+    }
+    set_store_item(img.store_item_);
     if (image_type_ == ImageType::RASTER) {
         if (img.raster_doc_) {
             raster_doc_ = loia::make_box<Pixmap>(**img.raster_doc_);

@@ -87,6 +87,7 @@ public:
     void compute_shape();
 
 private:
+    friend struct CheckpointAccess;
     friend struct Factory;
     friend struct CloneDispatch;
 

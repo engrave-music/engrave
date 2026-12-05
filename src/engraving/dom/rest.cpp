@@ -68,6 +68,14 @@ Rest::Rest(const ElementType &type, DummyParentOr<Segment> parent, const TDurati
 Rest::Rest(const Rest &r, bool link) : Rest(ElementType::REST, r, link) {}
 
 Rest::Rest(ElementType type, const Rest &r, bool link) : ChordRest(type, r, link) {
+    if (is_checkpoint_copy_active()) {
+        authored_overrides = r.authored_overrides;
+        gap_ = r.gap_;
+        dead_slapped_ = r.dead_slapped_;
+        align_with_other_rests_ = r.align_with_other_rests_;
+        return;
+    }
+
     clone_authored_overrides(authored_overrides, r.authored_overrides, *master_score()->eid_register());
     if (link) {
         mutate_link_objects(this, const_cast<Rest *>(&r));

@@ -39,6 +39,14 @@ public:
     Ornament(const Ornament &o);
     ~Ornament();
 
+    void clear_dom_links_for_rollback() noexcept {
+        cue_note_chord_ = {};
+        notes_above_and_below_ = {};
+        accidentals_above_and_below_ = {};
+        trill_old_compat_accidental_ = {};
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     static SymId from_trill_type(TrillType trill_type);
 
     PropertyValue get_property_impl(Pid property_id) const;

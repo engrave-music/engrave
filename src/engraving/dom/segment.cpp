@@ -442,9 +442,24 @@ Segment::Segment(const Segment &s) : EngravingItem(s) {
     segment_type_ = s.segment_type_;
     tick_ = s.tick_;
     extra_leading_space_ = s.extra_leading_space_;
-
     ntracks_ = s.ntracks_;
     elist_mask_ = s.elist_mask_;
+
+    if (is_checkpoint_copy_active()) {
+        seg_index_ = s.seg_index_;
+        ticks_ = s.ticks_;
+        stretch_ = s.stretch_;
+        width_offset_ = s.width_offset_;
+        annotations_ = s.annotations_;
+        elist_ = s.elist_;
+        pre_appended_items_.clear();
+        pre_appended_count_ = 0;
+        has_pre_appended_shapes_ = 0;
+        shapes_ = s.shapes_;
+        spacing_ = s.spacing_;
+        return;
+    }
+
     elist_.reserve(s.elist_.size());
     for (EngravingItem *e : s.elist()) {
         EngravingItem *ne = e->clone();
@@ -504,8 +519,8 @@ void Segment::set_score_impl(Score *score) {
 }
 
 Segment::~Segment() {
-    if (!ldata()->generated.empty()) {
-        if (auto *store = score()->layout_data_store()) {
+    if (has_layout_data() && !ldata()->generated.empty()) {
+        if (auto *store = score() ? score()->layout_data_store() : nullptr) {
             if (Measure *m = measure()) store->retire_measure_borrowers(*m);
         }
     }

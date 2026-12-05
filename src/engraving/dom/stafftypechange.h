@@ -39,6 +39,15 @@ private:
 public:
     ~StaffTypeChange();
 
+    void clear_dom_links_for_rollback() noexcept {
+        if (!owns_staff_type_) {
+            staff_type_ = nullptr;
+        }
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
+    bool owns_staff_type() const noexcept { return owns_staff_type_; }
+
     const StaffType *staff_type() const { return staff_type_; }
 
     void set_staff_type(StaffType *st, bool owned);
@@ -53,6 +62,7 @@ public:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct CloneDispatch;
     friend struct MutationDispatch;
     friend struct Factory;

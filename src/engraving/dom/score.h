@@ -29,6 +29,7 @@
 
 #include <cstdint>
 
+#include <loia/arc.h>
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/btree.h>
@@ -649,11 +650,22 @@ public:
 
     void set_master_score(MasterScore *s) { master_score_ = s; }
 
-    const loia::BTreeMap<loia::String, loia::String> &meta_tags() const { return meta_tags_; }
+    const loia::BTreeMap<loia::String, loia::String> &meta_tags() const { return *meta_tags_; }
 
-    loia::BTreeMap<loia::String, loia::String> &meta_tags() { return meta_tags_; }
+    loia::BTreeMap<loia::String, loia::String> &meta_tags() {
+        if (meta_tags_.use_count() > 1) {
+            meta_tags_ = loia::make_arc<loia::BTreeMap<loia::String, loia::String>>(*meta_tags_);
+        }
+        return *meta_tags_;
+    }
 
-    void set_meta_tags(const loia::BTreeMap<loia::String, loia::String> &t) { meta_tags_ = t; }
+    void set_meta_tags(const loia::BTreeMap<loia::String, loia::String> &t) {
+        meta_tags_ = loia::make_arc<loia::BTreeMap<loia::String, loia::String>>(t);
+    }
+
+    loia::Arc<loia::BTreeMap<loia::String, loia::String>> meta_tags_arc() const noexcept { return meta_tags_; }
+
+    void restore_meta_tags_arc(loia::Arc<loia::BTreeMap<loia::String, loia::String>> arc) noexcept { meta_tags_ = loia::move(arc); }
 
     loia::String meta_tag(const loia::String &tag) const;
     void set_meta_tag(const loia::String &tag, const loia::String &val);
@@ -839,6 +851,7 @@ protected:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct rw::Reader;
     friend struct write::Writer;
 
@@ -916,7 +929,7 @@ private:
 
     bool is_open_ = false;
 
-    loia::BTreeMap<loia::String, loia::String> meta_tags_;
+    loia::Arc<loia::BTreeMap<loia::String, loia::String>> meta_tags_ = loia::make_arc<loia::BTreeMap<loia::String, loia::String>>();
 
     friend struct EngravingObject;
     void add_owned_child(EngravingObject *o);

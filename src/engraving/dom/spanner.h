@@ -80,6 +80,12 @@ public:
 
     ~Spanner();
 
+    void clear_dom_links_for_rollback() noexcept {
+        start_element_ = {};
+        end_element_ = {};
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     double mag_impl() const;
 
     void set_score_impl(Score *s);

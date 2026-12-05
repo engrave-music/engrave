@@ -76,6 +76,14 @@ struct MStaff {
 
     void sync_score(Score *score) noexcept { score_ = score; }
 
+    void clear_handles_for_rollback() noexcept {
+        score_ = nullptr;
+        measure_number_ = {};
+        mm_range_text_ = {};
+        vspacer_up_ = {};
+        vspacer_down_ = {};
+    }
+
     void set_score(Score *);
     void set_track(track_idx_t);
 
@@ -158,6 +166,22 @@ private:
 public:
 
     ~Measure();
+
+    void clear_dom_links_for_rollback() noexcept {
+        segments_.clear_for_rollback();
+        tuplets_.clear();
+        for (MStaff &ms : mstaves_) {
+            ms.clear_handles_for_rollback();
+        }
+        MeasureBase::clear_dom_links_for_rollback();
+    }
+
+    void rebind_after_restore() noexcept {
+        segments_.set_owner_for_rollback(this, score());
+        for (MStaff &ms : mstaves_) {
+            ms.sync_score(score());
+        }
+    }
 
     void set_score_impl(Score *s);
     Measure *clone_measure(Score *, const Fraction &tick, TieMap *);
@@ -495,6 +519,7 @@ public:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct EngravingObject;
     friend struct Factory;
     friend struct CloneDispatch;

@@ -45,6 +45,7 @@ struct LinkGroupPool {
     uint32_t live_group_count() const noexcept { return live_group_count_; }
 
 private:
+    friend struct CheckpointAccess;
     uint32_t allocate_group();
     void free_group(uint32_t group_id) noexcept;
     EngravingObject *resolve(DomId id) const noexcept;

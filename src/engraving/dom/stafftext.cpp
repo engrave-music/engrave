@@ -42,6 +42,10 @@ StaffText::StaffText(DummyParentOr<Segment> parent, TextStyleType tid)
 }
 
 StaffText::StaffText(const StaffText &t) : StaffTextBase(t) {
+    if (is_checkpoint_copy_active()) {
+        sound_flag_ = t.sound_flag_;
+        return;
+    }
     if (SoundFlag *sf = t.sound_flag()) {
         set_sound_flag(sf->clone());
     }

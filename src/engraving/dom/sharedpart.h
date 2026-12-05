@@ -46,6 +46,15 @@ private:
 public:
     SharedPart(Score *score);
 
+    SharedPart(CheckpointCopyTag, const SharedPart &other)
+        : Part(CheckpointCopyTag{}, other), is_same_instruments_(other.is_same_instruments_), authored_states_(other.authored_states_),
+          enabled_(other.enabled_), origin_parts_(other.origin_parts_) {}
+
+    void clear_dom_links_for_rollback() noexcept {
+        origin_parts_.clear();
+        Part::clear_dom_links_for_rollback();
+    }
+
     void add_origin_part(Part *p, size_t position = muse::nidx);
     void remove_origin_part(Part *p);
 

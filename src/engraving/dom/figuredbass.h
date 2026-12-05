@@ -168,6 +168,7 @@ public:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     friend struct FiguredBass;
@@ -223,6 +224,11 @@ public:
     static constexpr Spatium fb_contline_thickness = 0.09375_sp;   // (3/32sp) the thickness of a cont. line (in sp)
 
     ~FiguredBass();
+
+    void clear_dom_links_for_rollback() noexcept {
+        items_.clear();
+        EngravingItem::clear_dom_links_for_rollback();
+    }
 
     // a convenience static function to create/retrieve a new FiguredBass into/from its intended parent
     static FiguredBass *add_figured_bass_to_segment(Segment *seg, track_idx_t track, const Fraction &ext_ticks, bool *p_new);
@@ -288,6 +294,7 @@ public:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     friend struct PropertyDispatch;

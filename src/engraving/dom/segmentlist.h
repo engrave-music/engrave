@@ -41,6 +41,18 @@ struct SegmentList {
 
     void set_score(Score *score) noexcept { score_ = score; }
 
+    void clear_for_rollback() noexcept {
+        owner_ = nullptr;
+        score_ = nullptr;
+        items_.clear();
+        keys_.clear();
+    }
+
+    void set_owner_for_rollback(Measure *owner, Score *score) noexcept {
+        owner_ = owner;
+        score_ = score;
+    }
+
     void clear();
     loia::Vec<Segment *> take_all();
 #ifndef NDEBUG

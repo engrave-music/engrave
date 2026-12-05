@@ -104,7 +104,21 @@ struct PendingPoolSlot {
 };
 
 thread_local PendingPoolSlot tls_pending_pool_identity{};
+thread_local bool tls_checkpoint_copy_active = false;
 } // namespace
+
+ScopedCheckpointCopy::ScopedCheckpointCopy() noexcept : previous_(tls_checkpoint_copy_active) { tls_checkpoint_copy_active = true; }
+
+ScopedCheckpointCopy::~ScopedCheckpointCopy() noexcept { tls_checkpoint_copy_active = previous_; }
+
+bool EngravingObject::is_checkpoint_copy_active() noexcept { return tls_checkpoint_copy_active; }
+
+void EngravingObject::clear_dom_links_for_rollback() noexcept {
+    score_ = nullptr;
+    parent_ = {};
+    link_group_id_ = 0;
+    parent_list_kind_ = ParentListKind::NONE;
+}
 
 EngravingObject::ScopedPendingPoolIdentity::ScopedPendingPoolIdentity(const void *storage, DomId id, PoolKind kind) noexcept
     : previous_{tls_pending_pool_identity.storage, tls_pending_pool_identity.id, tls_pending_pool_identity.kind} {
@@ -151,8 +165,18 @@ EngravingObject::EngravingObject(const ElementType &type, EngravingObject *paren
 EngravingObject::EngravingObject(const EngravingObject &se) : EngravingObject(se.type_, se) {}
 
 EngravingObject::EngravingObject(ElementType type, const EngravingObject &se)
-    : element_style_(se.styled_properties()), property_flags_(se.property_flags_), score_(se.score_), type_(type),
-      layout_owned_(se.layout_owned_ || is_layout_owned_at_birth(type, se.parent(), se.score_)) {
+    : element_style_(is_checkpoint_copy_active() ? se.element_style_ : se.styled_properties()), property_flags_(se.property_flags_),
+      score_(se.score_), type_(type),
+      layout_owned_(is_checkpoint_copy_active() ? se.layout_owned_ :
+                                                  (se.layout_owned_ || is_layout_owned_at_birth(type, se.parent(), se.score_))) {
+    if (is_checkpoint_copy_active()) {
+        parent_ = se.parent_;
+        dom_id_ = se.dom_id_;
+        link_group_id_ = se.link_group_id_;
+        parent_list_kind_ = se.parent_list_kind_;
+        pool_kind_ = se.pool_kind_;
+        return;
+    }
     adopt_pending_pool_identity();
     init_parent(se.parent());
 }

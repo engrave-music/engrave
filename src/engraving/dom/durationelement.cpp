@@ -48,6 +48,9 @@ DurationElement::DurationElement(const DurationElement &e, bool link) : Duration
 
 DurationElement::DurationElement(ElementType type, const DurationElement &e, bool link) : EngravingItem(type, e, link) {
     duration_ = e.duration_;
+    if (is_checkpoint_copy_active()) {
+        tuplet_ = e.tuplet_;
+    }
 }
 
 //---------------------------------------------------------

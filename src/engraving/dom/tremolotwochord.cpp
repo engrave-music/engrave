@@ -53,6 +53,18 @@ TremoloTwoChord::TremoloTwoChord(DummyParentOr<Chord> parent) : BeamBase(Element
 }
 
 TremoloTwoChord::TremoloTwoChord(const TremoloTwoChord &t) : BeamBase(t) {
+    if (is_checkpoint_copy_active()) {
+        authored_overrides = t.authored_overrides;
+        tremolo_type_ = t.tremolo_type_;
+        chord1_ = t.chord1_;
+        chord2_ = t.chord2_;
+        duration_type_ = t.duration_type_;
+        play_tremolo_ = t.play_tremolo_;
+        lines_ = t.lines_;
+        style_ = t.style_;
+        path_ = t.path_;
+        return;
+    }
     set_tremolo_type(t.tremolo_type());
     chord1_ = t.chord1_;
     chord2_ = t.chord2_;
@@ -61,7 +73,9 @@ TremoloTwoChord::TremoloTwoChord(const TremoloTwoChord &t) : BeamBase(t) {
 }
 
 TremoloTwoChord::~TremoloTwoChord() {
-    if (auto *store = score()->layout_data_store()) store->retire_beam_borrowers(*this);
+    if (score()) {
+        if (auto *store = score()->layout_data_store()) store->retire_beam_borrowers(*this);
+    }
     //
     // delete all references from chords
     //

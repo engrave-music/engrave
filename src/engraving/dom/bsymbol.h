@@ -37,6 +37,11 @@ struct BSymbol : EngravingItem {
 public:
     ~BSymbol();
 
+    void clear_dom_links_for_rollback() noexcept {
+        leafs_.clear();
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     Segment *segment() const { return (Segment *) ownership_parent(); }
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);

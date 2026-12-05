@@ -60,6 +60,24 @@ Tuplet::Tuplet(DummyParentOr<Measure> parent) : DurationElement(ElementType::TUP
 }
 
 Tuplet::Tuplet(const Tuplet &t) : DurationElement(t) {
+    if (is_checkpoint_copy_active()) {
+        authored_overrides = t.authored_overrides;
+        all_elements_ = t.all_elements_;
+        current_elements_ = t.current_elements_;
+        being_destructed_ = t.being_destructed_;
+        direction_ = t.direction_;
+        number_type_ = t.number_type_;
+        bracket_type_ = t.bracket_type_;
+        bracket_width_ = t.bracket_width_;
+        ratio_ = t.ratio_;
+        base_len_ = t.base_len_;
+        tick_ = t.tick_;
+        user_p1_ = t.user_p1_;
+        user_p2_ = t.user_p2_;
+        number_style_ = t.number_style_;
+        return;
+    }
+
     attach_tuplet_to_measure();
     clone_authored_overrides(authored_overrides, t.authored_overrides, *master_score()->eid_register());
     number_style_ = t.number_style_;

@@ -120,6 +120,16 @@ public:
 
     ~Segment();
 
+    void clear_dom_links_for_rollback() noexcept {
+        elist_mask_.clear();
+        elist_.clear();
+        annotations_.clear();
+        pre_appended_items_.clear();
+        pre_appended_count_ = 0;
+        has_pre_appended_shapes_ = 0;
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     void set_ownership_parent(DummyParentOr<Measure> parent);
 
     void set_score_impl(Score *);
@@ -526,6 +536,7 @@ private:
 
     void add_articulations_to_shape(const Chord *chord, Shape &shape);
 
+    friend struct CheckpointAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     friend struct SegmentList;

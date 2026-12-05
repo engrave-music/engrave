@@ -134,6 +134,18 @@ public:
 
     ~Note();
 
+    void clear_dom_links_for_rollback() noexcept {
+        accidental_ = {};
+        el_.clear();
+        tie_for_ = {};
+        tie_back_ = {};
+        spanner_for_.clear();
+        spanner_back_.clear();
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
+    void rebind_jump_points_after_restore() noexcept { jump_points_.rebind_owner(this); }
+
     loia::Vec<Note *> compound_notes() const;
 
     Note &operator=(const Note &) = delete;
@@ -541,6 +553,7 @@ public:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     Note(DummyParentOr<Chord> ch);

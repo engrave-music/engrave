@@ -291,10 +291,24 @@ EngravingItem::EngravingItem(ElementType type, const EngravingItem &e, bool link
     offset_ = e.offset_;
     track_ = e.track_;
     flags_ = e.flags_;
-    z_ = e.z();
     color_ = e.color_;
     min_distance_ = e.min_distance_;
     exclude_vertical_align_ = e.exclude_vertical_align_;
+
+    if (is_checkpoint_copy_active()) {
+        is_position_linked_to_master_value = e.is_position_linked_to_master_value;
+        is_appearance_linked_to_master_value = e.is_appearance_linked_to_master_value;
+        exclude_from_other_parts_value = e.exclude_from_other_parts_value;
+        z_ = e.z_;
+        left_parenthesis_ = e.left_parenthesis_;
+        right_parenthesis_ = e.right_parenthesis_;
+        layout_data_ = nullptr;
+        layout_store_ = nullptr;
+        layout_slot_ = invalid_layout_slot;
+        return;
+    }
+
+    z_ = e.z();
 
     if (Parenthesis *lp = e.left_paren()) {
         Parenthesis *cloned = lp->clone();
@@ -318,6 +332,15 @@ EngravingItem::EngravingItem(ElementType type, const EngravingItem &e, bool link
     }
 }
 
+void EngravingItem::clear_dom_links_for_rollback() noexcept {
+    left_parenthesis_ = {};
+    right_parenthesis_ = {};
+    layout_data_ = nullptr;
+    layout_store_ = nullptr;
+    layout_slot_ = invalid_layout_slot;
+    EngravingObject::clear_dom_links_for_rollback();
+}
+
 void EngravingItem::release_layout_data() {
     if (layout_store_) {
         layout_store_->erase(*this);
@@ -335,9 +358,11 @@ EngravingItem::~EngravingItem() {
         master_score()->eid_register()->touch_destroying(*this);
     // Snapping links are reciprocal non-owning display pointers. Detach while
     // both objects are still alive, including deletion between layout runs.
-    if (layout_data_) layout_data_->disconnect_snapped_items();
-    if (auto *shared = shared_item()) disconnect_shared_item(shared, this);
-    disconnect_all_origin_items(this);
+    if (layout_data_) {
+        layout_data_->disconnect_snapped_items();
+        if (auto *shared = shared_item()) disconnect_shared_item(shared, this);
+        disconnect_all_origin_items(this);
+    }
     Score::on_element_destruction(this);
     if (layout_store_) {
         layout_store_->erase(*this);

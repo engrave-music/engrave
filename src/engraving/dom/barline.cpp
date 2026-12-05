@@ -50,6 +50,11 @@ BarLine::BarLine(const BarLine &bl) : EngravingItem(bl) {
     bar_line_type_ = bl.bar_line_type_;
     play_count_ = bl.play_count_;
 
+    if (is_checkpoint_copy_active()) {
+        el_ = bl.el_;
+        return;
+    }
+
     for (EngravingItem *e : bl.el()) {
         add(e->clone());
     }

@@ -64,6 +64,13 @@ public:
     ChordRest &operator=(const ChordRest &) = delete;
     ~ChordRest();
 
+    void clear_dom_links_for_rollback() noexcept {
+        beam_ = {};
+        lyrics_.clear();
+        el_.clear();
+        DurationElement::clear_dom_links_for_rollback();
+    }
+
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     void unlink_tracked_impl();

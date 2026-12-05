@@ -42,6 +42,11 @@ struct DurationElement : EngravingItem {
 public:
     ~DurationElement();
 
+    void clear_dom_links_for_rollback() noexcept {
+        tuplet_ = {};
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     Measure *measure() const {
         if (is_chord()) {
             EngravingObject *e = ownership_parent();

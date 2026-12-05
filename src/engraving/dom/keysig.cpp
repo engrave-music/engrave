@@ -44,7 +44,12 @@ KeySig::KeySig(DummyParentOr<Segment> s) : EngravingItem(ElementType::KEYSIG, s,
 KeySig::KeySig(const KeySig &k) : EngravingItem(k) {
     show_courtesy_ = k.show_courtesy_;
     sig_ = k.sig_;
-    hide_naturals_ = false;
+    if (is_checkpoint_copy_active()) {
+        hide_naturals_ = k.hide_naturals_;
+        is_courtesy_value = k.is_courtesy_value;
+    } else {
+        hide_naturals_ = false;
+    }
 }
 
 double KeySig::mag_impl() const { return staff() ? staff()->staff_mag(this) : 1.0; }

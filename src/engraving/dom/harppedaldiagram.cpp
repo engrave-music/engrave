@@ -108,7 +108,11 @@ HarpPedalDiagram::HarpPedalDiagram(DummyParentOr<Segment> parent)
 HarpPedalDiagram::HarpPedalDiagram(const HarpPedalDiagram &h) : TextBase(h) {
     pedal_state_ = h.pedal_state_;
     is_diagram_ = h.is_diagram_;
-    set_playable_tpcs();
+    if (is_checkpoint_copy_active()) {
+        playable_tpcs_ = h.playable_tpcs_;
+    } else {
+        set_playable_tpcs();
+    }
 }
 
 void HarpPedalDiagram::set_pedal_state(loia::Array<PedalPosition, ::mu::engraving::harp_string_no> state) {

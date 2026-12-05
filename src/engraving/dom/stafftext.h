@@ -37,6 +37,11 @@ public:
     StaffText(const StaffText &);
     ~StaffText();
 
+    void clear_dom_links_for_rollback() noexcept {
+        sound_flag_ = {};
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     EngravingItem *linked_clone_impl();
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);

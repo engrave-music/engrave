@@ -60,16 +60,21 @@ Ambitus::Ambitus(const Ambitus &a) : EngravingItem(a) {
     has_line_ = a.has_line_;
     line_width_ = a.line_width_;
 
-    if (Accidental *ta = a.top_accidental()) {
-        Accidental *cloned = ta->clone();
-        cloned->set_ownership_parent(this);
-        top_accidental_ = EngravingObject::dom_handle(cloned);
-    }
+    if (is_checkpoint_copy_active()) {
+        top_accidental_ = a.top_accidental_;
+        bottom_accidental_ = a.bottom_accidental_;
+    } else {
+        if (Accidental *ta = a.top_accidental()) {
+            Accidental *cloned = ta->clone();
+            cloned->set_ownership_parent(this);
+            top_accidental_ = EngravingObject::dom_handle(cloned);
+        }
 
-    if (Accidental *ba = a.bottom_accidental()) {
-        Accidental *cloned = ba->clone();
-        cloned->set_ownership_parent(this);
-        bottom_accidental_ = EngravingObject::dom_handle(cloned);
+        if (Accidental *ba = a.bottom_accidental()) {
+            Accidental *cloned = ba->clone();
+            cloned->set_ownership_parent(this);
+            bottom_accidental_ = EngravingObject::dom_handle(cloned);
+        }
     }
 
     top_pitch_ = a.top_pitch_;

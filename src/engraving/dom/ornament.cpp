@@ -54,6 +54,14 @@ Ornament::Ornament(const Ornament &o) : Articulation(ElementType::ORNAMENT, o) {
     start_on_upper_note_value = o.start_on_upper_note_value;
     show_cue_note_ = o.show_cue_note_;
 
+    if (is_checkpoint_copy_active()) {
+        notes_above_and_below_ = o.notes_above_and_below_;
+        accidentals_above_and_below_ = o.accidentals_above_and_below_;
+        cue_note_chord_ = o.cue_note_chord_;
+        trill_old_compat_accidental_ = o.trill_old_compat_accidental_;
+        return;
+    }
+
     if (Chord *src_cue = o.cue_note_chord()) {
         cue_note_chord_ = EngravingObject::dom_handle(src_cue->clone());
     }

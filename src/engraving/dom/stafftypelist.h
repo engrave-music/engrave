@@ -50,6 +50,14 @@ struct StaffTypeList {
 
     const muse::FlatMap<int, loia::Box<StaffType>> &staff_type_changes() const { return staff_type_changes_; }
 
+    void copy_from_for_checkpoint(const StaffTypeList &other) {
+        first_staff_type_ = other.first_staff_type_;
+        staff_type_changes_.clear();
+        for (const auto &[tick, st] : other.staff_type_changes_) {
+            staff_type_changes_.emplace(tick, loia::make_box<StaffType>(*st));
+        }
+    }
+
 private:
     StaffType first_staff_type_; // staff type at tick 0
     muse::FlatMap<int, loia::Box<StaffType>> staff_type_changes_;

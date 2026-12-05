@@ -39,7 +39,12 @@ MMRest::MMRest(DummyParentOr<Segment> s) : Rest(ElementType::MMREST, s) {
     set_placement(PlacementV::ABOVE);
 }
 
-MMRest::MMRest(const MMRest &r, bool link) : Rest(ElementType::MMREST, r, link) { number_visible_ = r.number_visible_; }
+MMRest::MMRest(const MMRest &r, bool link) : Rest(ElementType::MMREST, r, link) {
+    number_visible_ = r.number_visible_;
+    if (is_checkpoint_copy_active()) {
+        number_offset_ = r.number_offset_;
+    }
+}
 
 EngravingItem *MMRest::linked_clone_impl() { return Factory::copy_mm_rest(*this, true); }
 

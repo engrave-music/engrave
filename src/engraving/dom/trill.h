@@ -45,6 +45,13 @@ public:
     Trill(const Trill &t);
     ~Trill();
 
+    void clear_dom_links_for_rollback() noexcept {
+        ornament_ = {};
+        accidental_ = {};
+        cue_note_chord_ = {};
+        Spanner::clear_dom_links_for_rollback();
+    }
+
     EngravingItem *linked_clone_impl();
 
     void remove_impl(EngravingItem *);

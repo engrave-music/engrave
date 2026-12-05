@@ -74,6 +74,7 @@ struct MidiMapping {
 private:
 
     MidiMapping() = default; // should be created only within MasterScore
+    friend struct CheckpointAccess;
     friend struct MasterScore;
 
     const MasterScore *master_score_ = nullptr;
@@ -240,6 +241,7 @@ private:
     void do_update_midi_mapping(int &maxport, loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from,
                                 Part *part, InstrChannel *channel, bool use_drumset);
 
+    friend struct CheckpointAccess;
     friend struct Score;
     friend struct EngravingProject;
     friend struct MutationSession;

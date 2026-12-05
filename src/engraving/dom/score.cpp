@@ -994,14 +994,14 @@ Text *Score::get_text(TextStyleType tid) const {
 }
 
 loia::String Score::meta_tag(const loia::String &s) const {
-    if (muse::contains(meta_tags_, s)) {
-        return meta_tags_.at(s);
+    if (muse::contains(*meta_tags_, s)) {
+        return meta_tags_->at(s);
     }
 
-    return muse::value(master_score_->meta_tags_, s);
+    return muse::value(*master_score_->meta_tags_, s);
 }
 
-void Score::set_meta_tag(const loia::String &tag, const loia::String &val) { meta_tags_.insert_or_assign(tag, val); }
+void Score::set_meta_tag(const loia::String &tag, const loia::String &val) { meta_tags().insert_or_assign(tag, val); }
 
 void Score::set_synthesizer_state(const SynthesizerState &s) {
     // TODO: make undoable

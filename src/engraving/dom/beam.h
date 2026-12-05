@@ -59,6 +59,12 @@ public:
 
     ~Beam();
 
+    void clear_dom_links_for_rollback() noexcept {
+        elements_.clear();
+        tab_ = nullptr;
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     Fraction tick_impl() const;
     Fraction rtick_impl() const;
     Fraction ticks() const;
@@ -207,6 +213,7 @@ public:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct Factory;
     friend struct CloneDispatch;
     friend struct BeamSegment;

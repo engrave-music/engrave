@@ -212,7 +212,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
         xml.tag("open", score->is_open_);
     }
 
-    for (const auto &t : ctx.metadata_override ? *ctx.metadata_override : score->meta_tags_) {
+    for (const auto &t : ctx.metadata_override ? *ctx.metadata_override : score->meta_tags()) {
         // do not output "platform" and "creationDate" in test and save template mode
         if ((!MScore::test_mode && !MScore::save_template_mode) || (t.first != "platform" && t.first != "creationDate")) {
             xml.tag("metaTag", {{"name", muse::text_ops::xml_escape(t.first)}}, t.second);

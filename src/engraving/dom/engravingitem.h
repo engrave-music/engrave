@@ -382,6 +382,8 @@ public:
 
     ~EngravingItem();
 
+    void clear_dom_links_for_rollback() noexcept;
+
     EngravingItem &operator=(const EngravingItem &) = delete;
 
     EngravingItem *clone_item() const;
@@ -834,6 +836,7 @@ protected:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct Factory;
     friend struct ItemLayoutData;
     friend struct rendering::score::LayoutDataStore;

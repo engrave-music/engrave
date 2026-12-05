@@ -286,6 +286,30 @@ Chord::Chord(DummyParentOr<Segment> parent) : ChordRest(ElementType::CHORD, pare
 }
 
 Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
+    if (is_checkpoint_copy_active()) {
+        authored_overrides = c.authored_overrides;
+        notes_ = c.notes_;
+        note_parens_ = c.note_parens_;
+        stem_override_ = c.stem_override_;
+        show_stem_slash_ = c.show_stem_slash_;
+        arpeggio_ = c.arpeggio_;
+        span_arpeggio_ = c.span_arpeggio_;
+        tremolo_two_chord_ = c.tremolo_two_chord_;
+        tremolo_single_chord_ = c.tremolo_single_chord_;
+        grace_notes_ = c.grace_notes_;
+        grace_index_ = c.grace_index_;
+        is_trill_cue_note_ = c.is_trill_cue_note_;
+        stem_direction_ = c.stem_direction_;
+        note_type_ = c.note_type_;
+        no_stem_ = c.no_stem_;
+        play_event_type_ = c.play_event_type_;
+        starting_spanners_ = c.starting_spanners_;
+        ending_spanners_ = c.ending_spanners_;
+        combine_voice_ = c.combine_voice_;
+        articulations_ = c.articulations_;
+        return;
+    }
+
     clone_authored_overrides(authored_overrides, c.authored_overrides, *master_score()->eid_register());
     // The legacy pair retained its source track when an excerpt remapped the chord.
     for (auto &carrier : authored_overrides.carriers)

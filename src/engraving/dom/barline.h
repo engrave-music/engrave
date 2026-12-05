@@ -58,6 +58,11 @@ private:
 public:
     ~BarLine();
 
+    void clear_dom_links_for_rollback() noexcept {
+        el_.clear();
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     BarLine &operator=(const BarLine &) = delete;
 
     void set_ownership_parent(DummyParentOr<Segment> parent);
@@ -129,6 +134,7 @@ public:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct Factory;
     friend struct CloneDispatch;
     BarLine(DummyParentOr<Segment> parent);

@@ -181,6 +181,7 @@ struct SpannerMap {
 #endif
 
 private:
+    friend struct CheckpointAccess;
     static Spanner *resolve_spanner(const Score *score, SpannerId id) noexcept;
     void populate_results() const;
 

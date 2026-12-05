@@ -55,6 +55,13 @@ private:
 public:
     ~Page();
 
+    void clear_dom_links_for_rollback() noexcept {
+        header_texts_.fill(nullptr);
+        footer_texts_.fill(nullptr);
+        systems_.clear();
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     //! A page is owned by its score. This overload hides EngravingItem::setOwnershipParent,
     //! so that no other parent can be set by accident.
     void set_ownership_parent(Score *score);

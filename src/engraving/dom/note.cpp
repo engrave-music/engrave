@@ -679,6 +679,55 @@ loia::Vec<Note *> Note::compound_notes() const {
 }
 
 Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
+    if (is_checkpoint_copy_active()) {
+        authored_overrides = n.authored_overrides;
+        ghost_ = n.ghost_;
+        dead_note_ = n.dead_note_;
+        is_trill_cue_note_ = n.is_trill_cue_note_;
+        hidden_ = n.hidden_;
+        fret_conflict_ = n.fret_conflict_;
+        is_small_ = n.is_small_;
+        play_ = n.play_;
+        fixed_ = n.fixed_;
+        override_bend_visibility_rules_ = n.override_bend_visibility_rules_;
+        hide_generated_parens_ = n.hide_generated_parens_;
+        slide_to_type_ = n.slide_to_type_;
+        slide_from_type_ = n.slide_from_type_;
+        user_mirror_ = n.user_mirror_;
+        user_dot_position_ = n.user_dot_position_;
+        head_scheme_ = n.head_scheme_;
+        head_group_ = n.head_group_;
+        head_type_ = n.head_type_;
+        velo_type_ = n.velo_type_;
+        off_time_type_ = n.off_time_type_;
+        on_time_type_ = n.on_time_type_;
+        subchannel_ = n.subchannel_;
+        line_ = n.line_;
+        fret_ = n.fret_;
+        harmonic_fret_ = n.harmonic_fret_;
+        harmonic_pitch_offset_ = n.harmonic_pitch_offset_;
+        display_fret_ = n.display_fret_;
+        string_ = n.string_;
+        tpc_[0] = n.tpc_[0];
+        tpc_[1] = n.tpc_[1];
+        pitch_ = n.pitch_;
+        cent_offset_ = n.cent_offset_;
+        user_velocity_ = n.user_velocity_;
+        fixed_line_ = n.fixed_line_;
+        tuning_ = n.tuning_;
+        accidental_ = n.accidental_;
+        tie_for_ = n.tie_for_;
+        tie_back_ = n.tie_back_;
+        harmonic_ = n.harmonic_;
+        has_parens_ = n.has_parens_;
+        el_ = n.el_;
+        play_events_ = n.play_events_;
+        spanner_for_ = n.spanner_for_;
+        spanner_back_ = n.spanner_back_;
+        jump_points_.copy_from_for_checkpoint(n.jump_points_, this);
+        return;
+    }
+
     clone_authored_overrides(authored_overrides, n.authored_overrides, *master_score()->eid_register());
     if (link) {
         mutate_link_objects(this, const_cast<Note *>(&n));

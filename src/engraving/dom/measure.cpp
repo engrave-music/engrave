@@ -99,7 +99,20 @@ MStaff::~MStaff() noexcept {
     delete down;
 }
 
-MStaff::MStaff(const MStaff &m) : score_(m.score_) {
+MStaff::MStaff(const MStaff &m) : score_(EngravingObject::is_checkpoint_copy_active() ? nullptr : m.score_) {
+    if (EngravingObject::is_checkpoint_copy_active()) {
+        measure_number_ = m.measure_number_;
+        mm_range_text_ = m.mm_range_text_;
+        vspacer_up_ = m.vspacer_up_;
+        vspacer_down_ = m.vspacer_down_;
+        has_voices_ = m.has_voices_;
+        visible_ = m.visible_;
+        stemless_ = m.stemless_;
+        hide_if_empty_ = m.hide_if_empty_;
+        corrupted_ = m.corrupted_;
+        measure_repeat_count_ = m.measure_repeat_count_;
+        return;
+    }
     has_voices_ = m.has_voices_;
     hide_if_empty_ = m.hide_if_empty_;
     visible_ = m.visible_;
@@ -223,6 +236,25 @@ Measure::Measure(Score *parent) : MeasureBase(ElementType::MEASURE, parent), tim
 }
 
 Measure::Measure(const Measure &m) : MeasureBase(m) {
+    if (is_checkpoint_copy_active()) {
+        segments_ = m.segments_;
+        tuplets_ = m.tuplets_;
+        mstaves_.reserve(m.mstaves_.size());
+        for (const MStaff &ms : m.mstaves_) {
+            mstaves_.push_back(ms);
+        }
+        user_stretch_ = m.user_stretch_;
+        timesig_ = m.timesig_;
+        mm_rest_count_ = m.mm_rest_count_;
+        playback_count_ = m.playback_count_;
+        repeat_count_ = m.repeat_count_;
+        measure_number_ = m.measure_number_;
+        measure_number_offset_ = m.measure_number_offset_;
+        measure_number_mode_ = m.measure_number_mode_;
+        break_multi_measure_rest_ = m.break_multi_measure_rest_;
+        return;
+    }
+
     segments_ = m.segments_.clone();
     segments_.set_source_owner(this);
     timesig_ = m.timesig_;
@@ -371,8 +403,10 @@ void Measure::set_mm_rest(Measure *measure) {
 }
 
 Measure::~Measure() {
-    if (is_mm_rest()) score()->clear_layout_copies(*this);
-    if (auto *store = score()->layout_data_store()) store->retire_measure_borrowers(*this);
+    if (score()) {
+        if (is_mm_rest()) score()->clear_layout_copies(*this);
+        if (auto *store = score()->layout_data_store()) store->retire_measure_borrowers(*this);
+    }
     // Tear down layout-owned segments and mm-rest while MeasureBase is still alive.
     release_layout_data();
     auto owned = segments_.take_all();

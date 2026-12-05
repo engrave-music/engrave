@@ -69,6 +69,7 @@ public:
 
 private:
 
+    friend struct CheckpointAccess;
     friend struct CloneDispatch;
     friend struct Factory;
     Spacer(DummyParentOr<Measure> parent);

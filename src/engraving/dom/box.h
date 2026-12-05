@@ -232,6 +232,11 @@ public:
     TBox(const TBox &);
     ~TBox();
 
+    void clear_dom_links_for_rollback() noexcept {
+        text_ = {};
+        MeasureBase::clear_dom_links_for_rollback();
+    }
+
     Text *text() const;
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);

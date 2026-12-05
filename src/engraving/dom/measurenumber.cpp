@@ -52,7 +52,9 @@ MeasureNumber::MeasureNumber(DummyParentOr<Measure> parent, TextStyleType tid)
 //---------------------------------------------------------
 
 MeasureNumber::MeasureNumber(const MeasureNumber &other) : MeasureNumberBase(other) {
-    init_element_style(&::mu::engraving::measure_number_style);
+    if (!is_checkpoint_copy_active()) {
+        init_element_style(&::mu::engraving::measure_number_style);
+    }
 }
 
 bool MeasureNumber::is_system_object_below_bottom_staff_impl() const {

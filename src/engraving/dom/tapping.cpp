@@ -34,7 +34,11 @@ Tapping::Tapping(DummyParentOr<ChordRest> parent) : Articulation(parent, Element
 
 Tapping::Tapping(const Tapping &other) : Articulation(ElementType::TAPPING, other) {
     hand_ = other.hand_;
-    clone_authored_overrides(authored_overrides, other.authored_overrides, *master_score()->eid_register());
+    if (is_checkpoint_copy_active()) {
+        authored_overrides = other.authored_overrides;
+    } else {
+        clone_authored_overrides(authored_overrides, other.authored_overrides, *master_score()->eid_register());
+    }
 }
 
 Tapping::LayoutData::~LayoutData() { delete tapping_text; }

@@ -4,8 +4,10 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <new>
 #include <stdexcept>
 
+#include <loia/alloc.h>
 #include <loia/box.h>
 #include <loia/traits.h>
 #include <loia/types.h>
@@ -24,6 +26,17 @@
 #endif
 
 namespace mu::engraving {
+
+template <typename T, typename Enable = void>
+struct DomPoolSnapshotTraits {
+    static T *copy_construct(void *mem, const T &src) { return loia::construct_at(reinterpret_cast<T *>(mem), src); }
+
+    static void before_destroy(T &obj) noexcept {
+        if constexpr (requires { obj.clear_dom_links_for_rollback(); }) {
+            obj.clear_dom_links_for_rollback();
+        }
+    }
+};
 
 template <typename T, loia::usize ChunkSize>
 struct TypedDomPool {
@@ -216,6 +229,206 @@ struct TypedDomPool {
 
     loia::usize chunk_count() const noexcept { return chunks_.size(); }
 
+    struct ChunkMeta {
+        uint64_t live_mask = 0;
+        uint32_t gen[ChunkSize];
+        uint32_t next_free[ChunkSize];
+    };
+
+    // Match ASan's 8-byte shadow granularity so adjacent slots poison independently.
+    static constexpr loia::usize slot_align = alignof(T) > 8 ? alignof(T) : 8;
+    static constexpr loia::usize slot_size = (sizeof(T) + 7u) & ~loia::usize{7u};
+
+    struct alignas(slot_align) SlotCopy {
+        uint32_t slot_idx = 0;
+        alignas(slot_align) loia::u8 storage[slot_size];
+    };
+
+    struct PoolSnapshot {
+        PoolSnapshot() noexcept = default;
+        PoolSnapshot(const PoolSnapshot &) = delete;
+        PoolSnapshot &operator=(const PoolSnapshot &) = delete;
+
+        PoolSnapshot(PoolSnapshot &&other) noexcept
+            : chunks(loia::move(other.chunks)), entries(loia::exchange(other.entries, nullptr)),
+              capacity(loia::exchange(other.capacity, 0)), constructed(loia::exchange(other.constructed, 0)),
+              live_count(loia::exchange(other.live_count, 0)), next_fresh(loia::exchange(other.next_fresh, 0)),
+              free_head(loia::exchange(other.free_head, invalid_slot)), min_gen(loia::exchange(other.min_gen, 1u)),
+              max_gen(loia::exchange(other.max_gen, 1u)) {}
+
+        PoolSnapshot &operator=(PoolSnapshot &&other) noexcept {
+            if (this == &other) return *this;
+            reset();
+            chunks = loia::move(other.chunks);
+            entries = loia::exchange(other.entries, nullptr);
+            capacity = loia::exchange(other.capacity, 0);
+            constructed = loia::exchange(other.constructed, 0);
+            live_count = loia::exchange(other.live_count, 0);
+            next_fresh = loia::exchange(other.next_fresh, 0);
+            free_head = loia::exchange(other.free_head, invalid_slot);
+            min_gen = loia::exchange(other.min_gen, 1u);
+            max_gen = loia::exchange(other.max_gen, 1u);
+            return *this;
+        }
+
+        ~PoolSnapshot() noexcept { reset(); }
+
+        void reset() noexcept {
+            if (entries) {
+                for (loia::usize i = 0; i < constructed; ++i) {
+                    T *ptr = entry_ptr(i);
+                    DomPoolSnapshotTraits<T>::before_destroy(*ptr);
+                    loia::destroy_at(ptr);
+                }
+                loia::free_bytes(entries, capacity * sizeof(SlotCopy), alignof(SlotCopy));
+                entries = nullptr;
+                capacity = 0;
+                constructed = 0;
+            }
+            chunks.clear();
+            live_count = 0;
+            next_fresh = 0;
+            free_head = invalid_slot;
+            min_gen = 1u;
+            max_gen = 1u;
+        }
+
+        T *entry_ptr(loia::usize i) noexcept { return __builtin_launder(reinterpret_cast<T *>(entries[i].storage)); }
+
+        const T *entry_ptr(loia::usize i) const noexcept { return __builtin_launder(reinterpret_cast<const T *>(entries[i].storage)); }
+
+        loia::Vec<ChunkMeta> chunks;
+        SlotCopy *entries = nullptr;
+        loia::usize capacity = 0;
+        loia::usize constructed = 0;
+        uint32_t live_count = 0;
+        uint32_t next_fresh = 0;
+        uint32_t free_head = invalid_slot;
+        uint32_t min_gen = 1u;
+        uint32_t max_gen = 1u;
+    };
+
+    PoolSnapshot capture_snapshot() const {
+        assert(in_flight_count_ == 0);
+        PoolSnapshot snap;
+        snap.live_count = live_count_;
+        snap.next_fresh = next_fresh_;
+        snap.free_head = free_head_;
+        snap.min_gen = min_gen_;
+        snap.max_gen = max_gen_;
+
+        snap.chunks.reserve(chunks_.size());
+        for (const auto &chunk_box : chunks_) {
+            const Chunk &chunk = *chunk_box;
+            assert(chunk.destroying_mask == 0);
+            ChunkMeta meta{};
+            meta.live_mask = chunk.live_mask;
+            for (loia::usize i = 0; i < ChunkSize; ++i) {
+                meta.gen[i] = chunk.gen[i];
+                meta.next_free[i] = chunk.next_free[i];
+            }
+            snap.chunks.push_back(meta);
+        }
+
+        if (live_count_ == 0) {
+            return snap;
+        }
+
+        snap.entries = static_cast<SlotCopy *>(loia::alloc_bytes(live_count_ * sizeof(SlotCopy), alignof(SlotCopy)));
+        if (!snap.entries) {
+            throw std::bad_alloc();
+        }
+        snap.capacity = live_count_;
+
+        for (loia::usize c = 0; c < chunks_.size(); ++c) {
+            const Chunk &chunk = *chunks_[c];
+            for (uint64_t live = chunk.live_mask; live != 0; live &= live - 1) {
+                const loia::usize local = ctz64(live);
+                SlotCopy &dst = snap.entries[snap.constructed];
+                dst.slot_idx = static_cast<uint32_t>(c * ChunkSize + local);
+                DomPoolSnapshotTraits<T>::copy_construct(dst.storage, *payload(chunk, local));
+                ++snap.constructed;
+            }
+        }
+        assert(snap.constructed == live_count_);
+        return snap;
+    }
+
+    void restore_snapshot(PoolSnapshot &&snap) {
+        assert(in_flight_count_ == 0);
+
+        // Tear down any chunks added beyond the snapshot's chunk count.
+        for (loia::usize c = snap.chunks.size(); c < chunks_.size(); ++c) {
+            Chunk &chunk = *chunks_[c];
+            assert(chunk.destroying_mask == 0);
+            for (uint64_t live = chunk.live_mask; live != 0; live &= live - 1) {
+                const loia::usize local = ctz64(live);
+                T *ptr = payload(chunk, local);
+                DomPoolSnapshotTraits<T>::before_destroy(*ptr);
+                loia::destroy_at(ptr);
+            }
+            chunk.live_mask = 0;
+            unpoison(chunk.storage, sizeof(chunk.storage));
+        }
+        while (chunks_.size() > snap.chunks.size()) {
+            chunks_.pop_back();
+        }
+        while (chunks_.size() < snap.chunks.size()) {
+            chunks_.push_back(loia::make_box<Chunk>(snap.min_gen));
+            poison(chunks_.back()->storage, sizeof(chunks_.back()->storage));
+        }
+
+        loia::usize snap_cursor = 0;
+        for (loia::usize c = 0; c < snap.chunks.size(); ++c) {
+            Chunk &chunk = *chunks_[c];
+            assert(chunk.destroying_mask == 0);
+            const ChunkMeta &meta = snap.chunks[c];
+            const uint64_t cur_mask = chunk.live_mask;
+            const uint64_t snap_mask = meta.live_mask;
+
+            // Case B: live now, dead in snapshot.
+            for (uint64_t dead = cur_mask & ~snap_mask; dead != 0; dead &= dead - 1) {
+                const loia::usize local = ctz64(dead);
+                T *ptr = payload(chunk, local);
+                DomPoolSnapshotTraits<T>::before_destroy(*ptr);
+                loia::destroy_at(ptr);
+                poison(&chunk.storage[local], sizeof(SlotStorage));
+            }
+
+            // Cases C (live -> live) and D (dead -> live). Case A (dead -> dead) remains poisoned.
+            for (uint64_t live = snap_mask; live != 0; live &= live - 1) {
+                const loia::usize local = ctz64(live);
+                assert(snap_cursor < snap.constructed);
+                assert(snap.entries[snap_cursor].slot_idx == static_cast<uint32_t>(c * ChunkSize + local));
+                if ((cur_mask & bit(local)) != 0) {
+                    T *ptr = payload(chunk, local);
+                    DomPoolSnapshotTraits<T>::before_destroy(*ptr);
+                    loia::destroy_at(ptr);
+                } else {
+                    unpoison(&chunk.storage[local], sizeof(SlotStorage));
+                }
+                DomPoolSnapshotTraits<T>::copy_construct(chunk.storage[local].bytes, *snap.entry_ptr(snap_cursor));
+                ++snap_cursor;
+            }
+
+            chunk.live_mask = snap_mask;
+            chunk.destroying_mask = 0;
+            for (loia::usize i = 0; i < ChunkSize; ++i) {
+                chunk.gen[i] = meta.gen[i];
+                chunk.next_free[i] = meta.next_free[i];
+            }
+        }
+        assert(snap_cursor == snap.constructed);
+
+        live_count_ = snap.live_count;
+        next_fresh_ = snap.next_fresh;
+        free_head_ = snap.free_head;
+        min_gen_ = snap.min_gen;
+        max_gen_ = snap.max_gen;
+
+        snap.reset();
+    }
+
     void set_generation_for_test(uint32_t slot_index, uint32_t gen) noexcept {
         assert(slot_index < next_fresh_);
         assert(gen >= 1u && gen <= DomId::max_generation);
@@ -233,10 +446,6 @@ private:
 
         ~InFlightGuard() noexcept { --count; }
     };
-
-    // Match ASan's 8-byte shadow granularity so adjacent slots poison independently.
-    static constexpr loia::usize slot_align = alignof(T) > 8 ? alignof(T) : 8;
-    static constexpr loia::usize slot_size = (sizeof(T) + 7u) & ~loia::usize{7u};
 
     struct alignas(slot_align) SlotStorage {
         loia::u8 bytes[slot_size];

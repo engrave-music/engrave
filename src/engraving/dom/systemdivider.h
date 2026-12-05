@@ -42,6 +42,8 @@ public:
     SystemDivider(const SystemDivider &);
     ~SystemDivider();
 
+    void clear_dom_links_for_rollback() noexcept { BSymbol::clear_dom_links_for_rollback(); }
+
     SystemDividerType divider_type() const { return divider_type_; }
 
     void set_divider_type(SystemDividerType v);

@@ -83,10 +83,16 @@ Trill::Trill(DummyParentOr<EngravingItem> parent) : SLine(ElementType::TRILL, pa
 
 Trill::Trill(const Trill &t) : SLine(t) {
     trill_type_ = t.trill_type_;
+    ornament_style_ = t.ornament_style_;
+    if (is_checkpoint_copy_active()) {
+        accidental_ = t.accidental_;
+        cue_note_chord_ = t.cue_note_chord_;
+        ornament_ = t.ornament_;
+        return;
+    }
     if (Ornament *src_o = t.ornament()) {
         ornament_ = EngravingObject::dom_handle(src_o->clone());
     }
-    ornament_style_ = t.ornament_style_;
     init_element_style(&::trill_style);
 }
 

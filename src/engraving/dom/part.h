@@ -72,9 +72,26 @@ public:
     static const Fraction main_instrument_tick;
 
     Part(Score *score = nullptr, ElementType type = ElementType::PART);
+    Part(CheckpointCopyTag, const Part &other);
     Part(const Part &) = delete;
     Part &operator=(const Part &) = delete;
     ~Part();
+
+    void clear_dom_links_for_rollback() noexcept {
+        staves_.clear();
+        instruments_.clear();
+        harp_diagrams_.clear();
+        string_tunings_.clear();
+        shared_part_ = {};
+        EngravingObject::clear_dom_links_for_rollback();
+    }
+
+    Instrument *primary_instrument() noexcept { return primary_instrument_ ? primary_instrument_->get() : nullptr; }
+
+    const Instrument *primary_instrument() const noexcept { return primary_instrument_ ? primary_instrument_->get() : nullptr; }
+
+    InstrumentList &mut_instruments_for_rollback() noexcept { return instruments_; }
+
     void init_from_instr_template(const InstrumentTemplate *);
 
     const muse::ID &id() const;
@@ -215,6 +232,7 @@ public:
     void set_shared_part(SharedPart *p);
 
 private:
+    friend struct CheckpointAccess;
     friend struct SharedPart;
 
     static loia::String plain_part_name(const Instrument *instrument);

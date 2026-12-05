@@ -117,6 +117,13 @@ private:
 public:
     ~System();
 
+    void clear_dom_links_for_rollback() noexcept {
+        page_ = nullptr;
+        segment_refs_.clear();
+        ml_.clear();
+        EngravingItem::clear_dom_links_for_rollback();
+    }
+
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
     void change_impl(EngravingItem *o, EngravingItem *n);

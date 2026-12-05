@@ -29,7 +29,12 @@ using namespace mu::engraving;
 
 Parenthesis::Parenthesis(DummyParentOr<EngravingItem> parent) : EngravingItem(ElementType::PARENTHESIS, parent, ElementFlag::NOTHING) {}
 
-Parenthesis::Parenthesis(const Parenthesis &p) : EngravingItem(p) { direction_value = p.direction_value; }
+Parenthesis::Parenthesis(const Parenthesis &p) : EngravingItem(p) {
+    direction_value = p.direction_value;
+    if (is_checkpoint_copy_active()) {
+        follow_parent_color_ = p.follow_parent_color_;
+    }
+}
 
 PropertyValue Parenthesis::get_property_impl(Pid pid) const {
     switch (pid) {

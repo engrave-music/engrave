@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include <loia/box.h>
+#include <loia/optional.h>
 #include <loia/traits.h>
 #include <loia/types.h>
 
@@ -42,6 +43,27 @@ struct DomPoolTypeTraits {
 #include "dompooltypes.inc"
 #undef ENGRAVE_DOM_POOL_TYPE
 
+struct DomPoolStore;
+
+struct DomPoolSnapshot {
+    struct Data;
+
+    DomPoolSnapshot() noexcept;
+    explicit DomPoolSnapshot(loia::Box<Data> data) noexcept;
+    DomPoolSnapshot(DomPoolSnapshot &&) noexcept;
+    DomPoolSnapshot &operator=(DomPoolSnapshot &&) noexcept;
+    ~DomPoolSnapshot() noexcept;
+
+    DomPoolSnapshot(const DomPoolSnapshot &) = delete;
+    DomPoolSnapshot &operator=(const DomPoolSnapshot &) = delete;
+
+    explicit operator bool() const noexcept { return data_.has_value(); }
+
+private:
+    friend struct DomPoolStore;
+    loia::Optional<loia::Box<Data>> data_;
+};
+
 struct DomPoolStore {
     struct Pools;
 
@@ -76,6 +98,15 @@ struct DomPoolStore {
     EngravingObject *get_object(DomId id) const noexcept;
     uint64_t total_live() const noexcept;
     void release_all_empty_chunks() noexcept;
+
+    DomPoolSnapshot capture_snapshot() const;
+    void restore_snapshot(DomPoolSnapshot &&snap);
+
+    template <typename T, typename Fn>
+    void for_each_live(Fn &&fn);
+
+    template <typename T, typename Fn>
+    void for_each_live(Fn &&fn) const;
 
     template <typename T>
     T *get_concrete(DomId id) const noexcept;

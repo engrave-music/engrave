@@ -84,6 +84,15 @@ ChordRest::ChordRest(ElementType type, const ChordRest &cr, bool link) : Duratio
     is_small_ = cr.is_small_;
     cross_measure_ = cr.cross_measure_;
 
+    if (is_checkpoint_copy_active()) {
+        beam_ = cr.beam_;
+        lyrics_ = cr.lyrics_;
+        el_ = cr.el_;
+        cross_measure_t_dur_ = cr.cross_measure_t_dur_;
+        stored_staff_move_ = cr.stored_staff_move_;
+        return;
+    }
+
     for (Lyrics *l : cr.lyrics()) { // make deep copy
         Lyrics *nl = Factory::copy_lyrics(*l);
         if (link) {

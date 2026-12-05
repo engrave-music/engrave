@@ -77,6 +77,27 @@ struct TieJumpPointList {
 
     ~TieJumpPointList();
 
+    Note *note() const noexcept { return note_; }
+
+    void set_note(Note *note) noexcept { note_ = note; }
+
+    void copy_from_for_checkpoint(const TieJumpPointList &other, Note *owner) {
+        note_ = owner;
+        jump_points_.reserve(other.jump_points_.size());
+        for (const TieJumpPoint *jp : other.jump_points_) {
+            auto *copy = new TieJumpPoint(*jp);
+            copy->set_jump_point_list(this);
+            jump_points_.push_back(copy);
+        }
+    }
+
+    void rebind_owner(Note *owner) noexcept {
+        note_ = owner;
+        for (TieJumpPoint *jp : jump_points_) {
+            jp->set_jump_point_list(this);
+        }
+    }
+
     void add(TieJumpPoint *item);
     void clear();
 

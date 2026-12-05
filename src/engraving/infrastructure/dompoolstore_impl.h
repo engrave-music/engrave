@@ -109,6 +109,30 @@
 
 namespace mu::engraving {
 
+struct CheckpointAccess {
+    struct Impl;
+
+    template <typename T>
+    static T *copy_construct(void *mem, const T &src) {
+        ScopedCheckpointCopy guard;
+        if constexpr (requires { ::new (mem) T(CheckpointCopyTag{}, src); }) {
+            return ::new (mem) T(CheckpointCopyTag{}, src);
+        } else if constexpr (requires { ::new (mem) T(src); }) {
+            return ::new (mem) T(src);
+        } else {
+            assert(false && "TypedDomPool type is not checkpoint-copyable");
+            __builtin_trap();
+        }
+    }
+};
+
+template <typename T>
+struct DomPoolSnapshotTraits<T, loia::enable_if_t<loia::is_base_of_v<EngravingObject, T>>> {
+    static T *copy_construct(void *mem, const T &src) { return CheckpointAccess::copy_construct<T>(mem, src); }
+
+    static void before_destroy(T &obj) noexcept { obj.clear_dom_links_for_rollback(); }
+};
+
 struct DomPoolStore::Pools {
     explicit Pools(bool layout_pool) noexcept
         : is_layout_pool(layout_pool)
@@ -168,6 +192,18 @@ void DomPoolStore::destroy(T *ptr, uint32_t slot_index) noexcept {
     assert(ptr->dom_id().is_layout_pool() == is_layout_pool());
     assert(ptr->dom_id().index() == slot_index);
     pools_->typed<T>().destroy(ptr, slot_index);
+}
+
+template <typename T, typename Fn>
+void DomPoolStore::for_each_live(Fn &&fn) {
+    static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");
+    pools_->typed<T>().for_each_live(loia::forward<Fn>(fn));
+}
+
+template <typename T, typename Fn>
+void DomPoolStore::for_each_live(Fn &&fn) const {
+    static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");
+    pools_->typed<T>().for_each_live(loia::forward<Fn>(fn));
 }
 
 // make(void *mem) must placement-new T at mem when mem != nullptr, or heap-new T when mem == nullptr.

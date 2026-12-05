@@ -123,6 +123,7 @@ struct EIDRegister {
     size_t size() const;
 
 private:
+    friend struct CheckpointAccess;
     EIDRegister(const EIDRegister &) = delete;
     EIDRegister &operator=(const EIDRegister &) = delete;
 
