@@ -1597,7 +1597,7 @@ TEST(EditAtomic, BaseSubobjectConstructorsInitializeExpectedDefaults) {
         EXPECT_EQ(tap->min_distance(), st.style_s(Sid::ARTICULATION_MIN_DISTANCE));
     }
     {
-        std::unique_ptr<PartialLyricsLine> pll(new PartialLyricsLine(dummy));
+        OwnedPtr<PartialLyricsLine> pll(Factory::create_partial_lyrics_line(dummy));
         EXPECT_EQ(pll->line_width(), st.style_s(Sid::LYRICS_DASH_LINE_THICKNESS));
         EXPECT_EQ(pll->get_property(Pid::PLACEMENT).value<PlacementV>(), st.style_v(Sid::LYRICS_PLACEMENT).value<PlacementV>());
     }

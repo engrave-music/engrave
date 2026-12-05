@@ -15,6 +15,7 @@
 #include "engrave/src/score/score_metadata.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordline.h"
+#include "engraving/dom/factory.h"
 #include "engraving/dom/instrchange.h"
 #include "engraving/dom/instrtemplate.h"
 #include "engraving/dom/masterscore.h"
@@ -204,7 +205,7 @@ void test_instrument_lifetimes(const music::EngineContext &context) {
     expect(segment != nullptr, "Missing chord segment in fixture");
     Instrument change("clarinet");
     change.channel(0)->set_program(71);
-    auto *annotation = new InstrumentChange(change, segment);
+    auto *annotation = Factory::create_instrument_change(segment, change);
     annotation->set_track(0);
     segment->add(annotation);
     expect(part->instrument(segment->tick())->channel(0)->program() == 71, "Instrument change did not enter the part timeline");

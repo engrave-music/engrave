@@ -33,6 +33,16 @@
 using namespace mu;
 
 namespace mu::engraving {
+SegmentList::SegmentList(Measure *owner) : owner_(owner), score_(owner ? owner->score() : nullptr) {}
+
+Segment &SegmentList::Iterator::operator*() const noexcept { return *resolve_dom_handle(score_, *p_); }
+
+Segment *SegmentList::Iterator::operator->() const noexcept { return resolve_dom_handle(score_, *p_); }
+
+const Segment &SegmentList::ConstIterator::operator*() const noexcept { return *resolve_dom_handle(score_, *p_); }
+
+const Segment *SegmentList::ConstIterator::operator->() const noexcept { return resolve_dom_handle(score_, *p_); }
+
 void SegmentList::invalidate_owner() {
     if (owner_) {
         owner_->mutldata()->rendered.clear();
@@ -44,7 +54,9 @@ void SegmentList::invalidate_owner() {
 
 void SegmentList::reindex_from(size_t start_idx) noexcept {
     for (size_t i = start_idx; i < items_.size(); ++i) {
-        items_[i]->seg_index_ = static_cast<uint32_t>(i);
+        if (Segment *s = resolve_dom_handle(score_, items_[i])) {
+            s->seg_index_ = static_cast<uint32_t>(i);
+        }
     }
 }
 
@@ -52,19 +64,25 @@ void SegmentList::clear() {
     invalidate_owner();
 
     if (owner_) source_collection_cleared(*owner_, SourceCollection::SEGMENTS);
-    for (Segment *s : items_) {
-        s->seg_index_ = Segment::invalid_seg_index;
+    for (SegmentId id : items_) {
+        if (Segment *s = resolve_dom_handle(score_, id)) {
+            s->seg_index_ = Segment::invalid_seg_index;
+        }
     }
     items_.clear();
     keys_.clear();
 }
 
 loia::Vec<Segment *> SegmentList::take_all() {
-    for (Segment *s : items_) {
-        s->seg_index_ = Segment::invalid_seg_index;
+    loia::Vec<Segment *> taken;
+    taken.reserve(items_.size());
+    for (SegmentId id : items_) {
+        if (Segment *s = resolve_dom_handle(score_, id)) {
+            s->seg_index_ = Segment::invalid_seg_index;
+            taken.push_back(s);
+        }
     }
     keys_.clear();
-    loia::Vec<Segment *> taken = loia::move(items_);
     items_.clear();
     return taken;
 }
@@ -72,7 +90,10 @@ loia::Vec<Segment *> SegmentList::take_all() {
 void SegmentList::set_source_owner(Measure *owner) {
     owner_ = owner;
     if (owner_) {
-        for (Segment *s : items_) {
+        score_ = owner_->score();
+        for (SegmentId id : items_) {
+            Segment *s = resolve_dom_handle(score_, id);
+            if (!s) continue;
             if (s->ownership_parent() != owner_) {
                 s->set_ownership_parent(owner_);
             }
@@ -83,9 +104,11 @@ void SegmentList::set_source_owner(Measure *owner) {
 
 SegmentList SegmentList::clone() const {
     SegmentList dl;
+    dl.score_ = score_;
     dl.items_.reserve(items_.size());
     dl.keys_.reserve(keys_.size());
-    for (Segment *s : items_) {
+    for (SegmentId id : items_) {
+        Segment *s = resolve_dom_handle(score_, id);
         Segment *ns = s->clone();
         dl.push_back(ns);
     }
@@ -97,27 +120,34 @@ Segment *SegmentList::at(int index) const {
     if (index < 0 || static_cast<size_t>(index) >= items_.size()) {
         return nullptr;
     }
-    return items_[static_cast<size_t>(index)];
+    return resolve_dom_handle(score_, items_[static_cast<size_t>(index)]);
 }
+
+Segment *SegmentList::first() const { return items_.empty() ? nullptr : resolve_dom_handle(score_, items_.front()); }
+
+Segment *SegmentList::last() const { return items_.empty() ? nullptr : resolve_dom_handle(score_, items_.back()); }
 
 Segment *SegmentList::first_active() const {
     const size_t n = keys_.size();
     for (size_t i = 0; i < n; ++i) {
-        if (keys_[i].type != SegmentType::TIME_TICK && items_[i]->visible()) {
-            return items_[i];
+        if (keys_[i].type != SegmentType::TIME_TICK) {
+            Segment *s = resolve_dom_handle(score_, items_[i]);
+            if (s && s->visible()) {
+                return s;
+            }
         }
     }
     return nullptr;
 }
 
 void SegmentList::sync_rtick(uint32_t idx, const Segment *s, const Fraction &rtick) noexcept {
-    if (idx < items_.size() && items_[idx] == s) {
+    if (s && idx < items_.size() && items_[idx] == EngravingObject::dom_handle(s)) {
         keys_[idx].rtick = rtick;
     }
 }
 
 void SegmentList::sync_type(uint32_t idx, const Segment *s, SegmentType type) noexcept {
-    if (idx < items_.size() && items_[idx] == s) {
+    if (s && idx < items_.size() && items_[idx] == EngravingObject::dom_handle(s)) {
         keys_[idx].type = type;
     }
 }
@@ -127,7 +157,7 @@ void SegmentList::check() {
     assert(items_.size() == keys_.size());
     const size_t n = items_.size();
     for (size_t i = 0; i < n; ++i) {
-        Segment *s = items_[i];
+        Segment *s = resolve_dom_handle(score_, items_[i]);
         assert(s != nullptr);
         assert(s->seg_index_ == i);
         assert(keys_[i].rtick.identical(s->rtick()));
@@ -157,7 +187,7 @@ void SegmentList::check() {
             default: ASSERT_X(muse::text_ops::arg("SegmentList::check: invalid segment type: %1", int(s->segment_type()))); break;
         }
         for (size_t j = i + 1; j < n; ++j) {
-            if (s == items_[j]) {
+            if (items_[i] == items_[j]) {
                 ASSERT_X("SegmentList::check: segment twice in list");
             }
         }
@@ -170,12 +200,13 @@ void SegmentList::insert(Segment *e, Segment *el) {
         push_back(e);
         return;
     }
-    assert(e && e->seg_index_ == Segment::invalid_seg_index);
-    assert(el->seg_index_ < items_.size() && items_[el->seg_index_] == el);
+    assert(e && !e->dom_id().is_null() && e->seg_index_ == Segment::invalid_seg_index);
+    if (!score_) score_ = e->score();
+    assert(el->seg_index_ < items_.size() && items_[el->seg_index_] == EngravingObject::dom_handle(el));
     invalidate_owner();
 
     const size_t idx = el->seg_index_;
-    items_.insert(items_.begin() + idx, e);
+    items_.insert(items_.begin() + idx, EngravingObject::dom_handle(e));
     keys_.insert(keys_.begin() + idx, SegmentKey{e->rtick(), e->segment_type()});
     reindex_from(idx);
     if (owner_) source_child_added(*owner_, e);
@@ -186,8 +217,9 @@ void SegmentList::remove(Segment *e) {
     invalidate_owner();
     if (owner_) source_child_removed(*owner_, e);
     check();
-    assert(e && e->seg_index_ < items_.size() && items_[e->seg_index_] == e);
-    if (!e || e->seg_index_ >= items_.size() || items_[e->seg_index_] != e) {
+    const SegmentId target = EngravingObject::dom_handle(e);
+    assert(e && e->seg_index_ < items_.size() && items_[e->seg_index_] == target);
+    if (!e || e->seg_index_ >= items_.size() || items_[e->seg_index_] != target) {
         return;
     }
     const size_t idx = e->seg_index_;
@@ -198,11 +230,12 @@ void SegmentList::remove(Segment *e) {
 }
 
 void SegmentList::push_back(Segment *e) {
-    assert(e && e->seg_index_ == Segment::invalid_seg_index);
+    assert(e && !e->dom_id().is_null() && e->seg_index_ == Segment::invalid_seg_index);
+    if (!score_) score_ = e->score();
     invalidate_owner();
 
     const uint32_t idx = static_cast<uint32_t>(items_.size());
-    items_.push_back(e);
+    items_.push_back(EngravingObject::dom_handle(e));
     keys_.push_back(SegmentKey{e->rtick(), e->segment_type()});
     e->seg_index_ = idx;
     if (owner_) source_child_added(*owner_, e);
@@ -210,10 +243,11 @@ void SegmentList::push_back(Segment *e) {
 }
 
 void SegmentList::push_front(Segment *e) {
-    assert(e && e->seg_index_ == Segment::invalid_seg_index);
+    assert(e && !e->dom_id().is_null() && e->seg_index_ == Segment::invalid_seg_index);
+    if (!score_) score_ = e->score();
     invalidate_owner();
 
-    items_.insert(items_.begin(), e);
+    items_.insert(items_.begin(), EngravingObject::dom_handle(e));
     keys_.insert(keys_.begin(), SegmentKey{e->rtick(), e->segment_type()});
     reindex_from(0);
     if (owner_) source_child_added(*owner_, e);
@@ -226,15 +260,16 @@ Segment *SegmentList::first(SegmentType types) const {
     const size_t n = keys_.size();
     for (size_t i = 0; i < n; ++i) {
         if (keys_[i].type & types) {
-            return items_[i];
+            return resolve_dom_handle(score_, items_[i]);
         }
     }
     return nullptr;
 }
 
 Segment *SegmentList::first(ElementFlag flags) const {
-    for (Segment *s : items_) {
-        if (s->flag(flags)) {
+    for (SegmentId id : items_) {
+        Segment *s = resolve_dom_handle(score_, id);
+        if (s && s->flag(flags)) {
             return s;
         }
     }
@@ -243,8 +278,9 @@ Segment *SegmentList::first(ElementFlag flags) const {
 
 Segment *SegmentList::last(ElementFlag flags) const {
     for (size_t i = items_.size(); i-- > 0;) {
-        if (items_[i]->flag(flags)) {
-            return items_[i];
+        Segment *s = resolve_dom_handle(score_, items_[i]);
+        if (s && s->flag(flags)) {
+            return s;
         }
     }
     return nullptr;
@@ -253,7 +289,7 @@ Segment *SegmentList::last(ElementFlag flags) const {
 Segment *SegmentList::last(SegmentType types) const {
     for (size_t i = keys_.size(); i-- > 0;) {
         if (keys_[i].type & types) {
-            return items_[i];
+            return resolve_dom_handle(score_, items_[i]);
         }
     }
     return nullptr;

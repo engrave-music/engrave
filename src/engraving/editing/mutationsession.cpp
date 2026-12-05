@@ -178,7 +178,7 @@ void mutate_measure_repeat_count(Measure *measure, int count, staff_idx_t staff)
 
 void mutate_add_mstaff(Measure *measure, staff_idx_t index) {
     note_change(measure);
-    measure->insert_m_staff(MStaff(), index);
+    measure->insert_m_staff(MStaff(measure->score()), index);
 }
 
 void mutate_remove_mstaff(Measure *measure, staff_idx_t index) {

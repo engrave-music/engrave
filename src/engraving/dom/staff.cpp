@@ -77,22 +77,30 @@ Staff::Staff(const Staff &staff) : EngravingItem(staff) {
 }
 
 Staff::~Staff() {
-    if (part_) {
-        part_->detach_staff(this);
-        part_ = nullptr;
+    if (Part *p = part()) {
+        p->detach_staff(this);
+        part_ = {};
     }
 }
 
-staff_idx_t Staff::idx() const { return muse::index_of(score()->staves(), (Staff *) this); }
+Part *Staff::part() const { return resolve(part_); }
+
+void Staff::set_part(Part *p) {
+    assert(!p || !p->dom_id().is_null());
+    part_ = EngravingObject::dom_handle(p);
+}
+
+staff_idx_t Staff::idx() const { return muse::index_of(score()->staff_ids(), dom_handle<Staff>()); }
 
 Part *Staff::origin_part(const Fraction &tick) const {
     // Hides EngravingItem::originPart, whose track and tick are meaningless for a staff
     // Always returns part of voice 0
-    if (!part_ || !part_->is_shared_part()) {
-        return part_;
+    Part *p = part();
+    if (!p || !p->is_shared_part()) {
+        return p;
     }
 
-    return part_->origin_part(staff2track(idx(), 0), tick);
+    return p->origin_part(staff2track(idx(), 0), tick);
 }
 
 void Staff::trigger_layout_impl() const { score()->set_layout_all(idx(), this); }
@@ -223,13 +231,13 @@ bool Staff::has_system_objects_below_bottom_staff() const {
 }
 
 loia::String Staff::individual_staff_name_long(const Fraction &tick) const {
-    IF_ASSERT_FAILED(part_) { return loia::String(); }
+    IF_ASSERT_FAILED(part()) { return loia::String(); }
 
     return staff_type(tick)->long_name();
 }
 
 loia::String Staff::individual_staff_name_short(const Fraction &tick) const {
-    IF_ASSERT_FAILED(part_) { return loia::String(); }
+    IF_ASSERT_FAILED(part()) { return loia::String(); }
 
     return staff_type(tick)->short_name();
 }
@@ -298,13 +306,14 @@ bool Staff::reflect_transposition_in_linked_tab() const { return reflect_transpo
 
 void Staff::set_reflect_transposition_in_linked_tab(bool reflect) { reflect_transposition_in_linked_tab_ = reflect; }
 
-loia::String Staff::part_name() const { return part_->part_name(); }
+loia::String Staff::part_name() const { return part()->part_name(); }
 
 //   Staff::clefType
 
 ClefTypeList Staff::rendered_clef_type(const Fraction &tick) const {
-    if (part_ && part_->is_shared_part()) {
-        if (const auto *origin = to_shared_part(part_)->origin_part_for_staff(idx(), tick); origin && !origin->staves().empty())
+    Part *p = part();
+    if (p && p->is_shared_part()) {
+        if (const auto *origin = to_shared_part(p)->origin_part_for_staff(idx(), tick); origin && !origin->staves().empty())
             return origin->staves().front()->clef_type(tick);
     }
     return clef_type(tick);
@@ -433,8 +442,9 @@ Fraction Staff::time_stretch(const Fraction &tick) const {
 //    lookup time signature before or at tick
 
 TimeSig *Staff::rendered_time_sig(const Fraction &tick) const {
-    if (part_ && part_->is_shared_part()) {
-        if (const auto *origin = to_shared_part(part_)->origin_part_for_staff(idx(), tick); origin && !origin->staves().empty())
+    Part *p = part();
+    if (p && p->is_shared_part()) {
+        if (const auto *origin = to_shared_part(p)->origin_part_for_staff(idx(), tick); origin && !origin->staves().empty())
             return origin->staves().front()->time_sig(tick);
     }
     return time_sig(tick);
@@ -495,9 +505,20 @@ void Staff::add_time_sig(TimeSig *timesig) {
 }
 
 void Staff::remove_time_sig(TimeSig *timesig) {
-    if (timesig->is_layout_copy() || timesig->segment()->segment_type() != SegmentType::TIME_SIG) return;
-    const auto found = timesigs_.find(timesig->tick().ticks());
-    if (found != timesigs_.end() && found->second == EngravingObject::dom_handle(timesig)) timesigs_.erase(found);
+    if (!timesig || timesig->is_layout_copy()) return;
+    const TimeSigId target = EngravingObject::dom_handle(timesig);
+    if (Segment *seg = timesig->segment()) {
+        if (seg->segment_type() != SegmentType::TIME_SIG) return;
+        const auto found = timesigs_.find(timesig->tick().ticks());
+        if (found != timesigs_.end() && found->second == target) timesigs_.erase(found);
+        return;
+    }
+    for (auto it = timesigs_.begin(); it != timesigs_.end(); ++it) {
+        if (it->second == target) {
+            timesigs_.erase(it);
+            return;
+        }
+    }
 }
 
 void Staff::clear_time_sig() { timesigs_.clear(); }
@@ -545,8 +566,9 @@ Interval Staff::transpose(const Fraction &tick) const {
 //    locates the key sig currently in effect at tick
 
 KeySigEvent Staff::rendered_key_sig_event(const Fraction &tick) const {
-    if (part_ && part_->is_shared_part()) {
-        if (const auto *origin = to_shared_part(part_)->origin_part_for_staff(idx(), tick); origin && !origin->staves().empty())
+    Part *p = part();
+    if (p && p->is_shared_part()) {
+        if (const auto *origin = to_shared_part(p)->origin_part_for_staff(idx(), tick); origin && !origin->staves().empty())
             return origin->staves().front()->key_sig_event(tick);
     }
     return key_sig_event(tick);
@@ -907,9 +929,9 @@ void Staff::init_from_staff_type(const StaffType *staff_type) {
     set_staff_type(Fraction(0, 1), *staff_type);
 }
 
-bool Staff::show() const { return part_->show() && visible(); }
+bool Staff::show() const { return part()->show() && visible(); }
 
-bool Staff::layout_show() const { return part_->layout_show() && visible(); }
+bool Staff::layout_show() const { return part()->layout_show() && visible(); }
 
 bool Staff::gen_key_sig() {
     if (const_staff_type(Fraction(0, 1))->group() == StaffGroup::TAB) {
@@ -1035,14 +1057,15 @@ Staff *Staff::primary_staff() const {
     return nullptr;
 }
 
-staff_idx_t Staff::rstaff() const { return muse::index_of(part_->staves(), this); }
+staff_idx_t Staff::rstaff() const { return muse::index_of(part()->staff_ids(), dom_handle<Staff>()); }
 
 bool Staff::is_top() const {
-    if (part_->staves().empty()) {
+    const Part *p = part();
+    if (p->staff_ids().empty()) {
         return false;
     }
 
-    return part_->staves().front() == this;
+    return p->staff_ids().front() == dom_handle<Staff>();
 }
 
 PropertyValue Staff::get_property_impl(Pid id) const {

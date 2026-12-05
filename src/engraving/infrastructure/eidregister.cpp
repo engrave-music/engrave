@@ -316,8 +316,12 @@ TouchedSlot EIDRegister::id_state_with_object(DomId id, const EngravingObject *o
     if (object.is_spacer()) {
         const auto &item = *to_engraving_item(&object);
         const auto *measure = to_measure(item.ownership_parent());
-        const auto staff = item.staff_idx();
-        state.published &= (measure->visible(staff) && item.score()->staff(staff)->show()) || measure->is_cutaway_clef(staff);
+        if (!measure) {
+            state.published = false;
+        } else {
+            const auto staff = item.staff_idx();
+            state.published &= (measure->visible(staff) && item.score()->staff(staff)->show()) || measure->is_cutaway_clef(staff);
+        }
     }
     return state;
 }

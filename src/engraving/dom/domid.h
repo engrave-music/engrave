@@ -3,10 +3,15 @@
 
 #include <cassert>
 #include <compare>
+#include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <ranges>
 
 #include <loia/hash.h>
+#include <loia/span.h>
 #include <loia/traits.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 
@@ -14,25 +19,34 @@ namespace mu::engraving {
 
 struct Arpeggio;
 struct Beam;
+struct BracketItem;
 struct Chord;
 struct ChordRest;
+struct DummyParent;
 struct DurationElement;
 struct EngravingItem;
 struct EngravingObject;
 struct Hairpin;
 struct HarpPedalDiagram;
 struct Lyrics;
+struct MMRestRange;
+struct MasterScore;
 struct Measure;
 struct MeasureBase;
+struct MeasureNumber;
 struct Note;
 struct Part;
 struct Rest;
+struct Score;
 struct Segment;
 struct SharedPart;
 struct Slur;
+struct Spacer;
 struct Spanner;
 struct Staff;
 struct StringTunings;
+struct SystemDivider;
+struct Text;
 struct Tie;
 struct TimeSig;
 struct TremoloTwoChord;
@@ -121,6 +135,9 @@ struct DomHandle {
 
 using ObjectId = DomHandle<EngravingObject>;
 using ItemId = DomHandle<EngravingItem>;
+using ScoreId = DomHandle<Score>;
+using MasterScoreId = DomHandle<MasterScore>;
+using DummyParentId = DomHandle<DummyParent>;
 using NoteId = DomHandle<Note>;
 using ChordId = DomHandle<Chord>;
 using RestId = DomHandle<Rest>;
@@ -129,6 +146,12 @@ using DurationElementId = DomHandle<DurationElement>;
 using SegmentId = DomHandle<Segment>;
 using MeasureId = DomHandle<Measure>;
 using MeasureBaseId = DomHandle<MeasureBase>;
+using MeasureNumberId = DomHandle<MeasureNumber>;
+using MMRestRangeId = DomHandle<MMRestRange>;
+using SpacerId = DomHandle<Spacer>;
+using TextId = DomHandle<Text>;
+using BracketItemId = DomHandle<BracketItem>;
+using SystemDividerId = DomHandle<SystemDivider>;
 using SpannerId = DomHandle<Spanner>;
 using TupletId = DomHandle<Tuplet>;
 using BeamId = DomHandle<Beam>;
@@ -147,6 +170,120 @@ using TimeSigId = DomHandle<TimeSig>;
 
 static_assert(sizeof(ObjectId) == 8 && alignof(ObjectId) == 4);
 static_assert(sizeof(NoteId) == 8 && alignof(NoteId) == 4);
+
+template <typename T>
+T *resolve_dom_handle(const Score *score, DomHandle<T> h) noexcept;
+
+template <typename T>
+struct DomHandleRange {
+    using value_type = T *;
+    using size_type = loia::usize;
+    using difference_type = std::ptrdiff_t;
+
+    struct Iterator {
+        using iterator_concept = std::random_access_iterator_tag;
+        using iterator_category = std::random_access_iterator_tag;
+        using value_type = T *;
+        using difference_type = std::ptrdiff_t;
+        using pointer = void;
+        using reference = T *;
+
+        constexpr Iterator() noexcept = default;
+
+        constexpr Iterator(const Score *score, const DomHandle<T> *ptr) noexcept : score_(score), ptr_(ptr) {}
+
+        T *operator*() const noexcept { return resolve_dom_handle(score_, *ptr_); }
+
+        T *operator[](difference_type n) const noexcept { return resolve_dom_handle(score_, ptr_[n]); }
+
+        constexpr Iterator &operator++() noexcept {
+            ++ptr_;
+            return *this;
+        }
+
+        constexpr Iterator operator++(int) noexcept {
+            Iterator tmp = *this;
+            ++ptr_;
+            return tmp;
+        }
+
+        constexpr Iterator &operator--() noexcept {
+            --ptr_;
+            return *this;
+        }
+
+        constexpr Iterator operator--(int) noexcept {
+            Iterator tmp = *this;
+            --ptr_;
+            return tmp;
+        }
+
+        constexpr Iterator &operator+=(difference_type n) noexcept {
+            ptr_ += n;
+            return *this;
+        }
+
+        constexpr Iterator &operator-=(difference_type n) noexcept {
+            ptr_ -= n;
+            return *this;
+        }
+
+        friend constexpr Iterator operator+(Iterator it, difference_type n) noexcept { return it += n; }
+
+        friend constexpr Iterator operator+(difference_type n, Iterator it) noexcept { return it += n; }
+
+        friend constexpr Iterator operator-(Iterator it, difference_type n) noexcept { return it -= n; }
+
+        friend constexpr difference_type operator-(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ - b.ptr_; }
+
+        friend constexpr bool operator==(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ == b.ptr_; }
+
+        friend constexpr auto operator<=>(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ <=> b.ptr_; }
+
+    private:
+        const Score *score_ = nullptr;
+        const DomHandle<T> *ptr_ = nullptr;
+    };
+
+    constexpr DomHandleRange() noexcept = default;
+
+    constexpr DomHandleRange(const Score *score, loia::Span<const DomHandle<T>> handles) noexcept : score_(score), handles_(handles) {}
+
+    constexpr Iterator begin() const noexcept { return Iterator(score_, handles_.data()); }
+
+    constexpr Iterator end() const noexcept { return Iterator(score_, handles_.data() + handles_.size()); }
+
+    constexpr Iterator cbegin() const noexcept { return begin(); }
+
+    constexpr Iterator cend() const noexcept { return end(); }
+
+    constexpr loia::usize size() const noexcept { return handles_.size(); }
+
+    constexpr bool empty() const noexcept { return handles_.empty(); }
+
+    T *operator[](loia::usize idx) const noexcept { return resolve_dom_handle(score_, handles_[idx]); }
+
+    T *front() const noexcept { return resolve_dom_handle(score_, handles_.front()); }
+
+    T *back() const noexcept { return resolve_dom_handle(score_, handles_.back()); }
+
+    constexpr loia::Span<const DomHandle<T>> handles() const noexcept { return handles_; }
+
+    loia::Vec<T *> to_vec() const {
+        loia::Vec<T *> out;
+        out.reserve(handles_.size());
+        for (DomHandle<T> h : handles_) {
+            out.push_back(resolve_dom_handle(score_, h));
+        }
+        return out;
+    }
+
+private:
+    const Score *score_ = nullptr;
+    loia::Span<const DomHandle<T>> handles_{};
+};
+
+static_assert(std::random_access_iterator<DomHandleRange<EngravingObject>::Iterator>);
 
 } // namespace mu::engraving
 
@@ -168,3 +305,11 @@ struct Hash<mu::engraving::DomHandle<T>> {
     [[nodiscard]] u64 operator()(const mu::engraving::DomHandle<T> &h) const noexcept { return Hash<mu::engraving::DomId>{}(h.id); }
 };
 } // namespace loia
+
+namespace std::ranges {
+template <typename T>
+inline constexpr bool enable_borrowed_range<mu::engraving::DomHandleRange<T>> = true;
+
+template <typename T>
+inline constexpr bool enable_view<mu::engraving::DomHandleRange<T>> = true;
+} // namespace std::ranges

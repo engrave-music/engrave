@@ -120,11 +120,11 @@ TEST(NativeSave, S13MissingCapoIdentityKeepsCustomFBoxChildren) {
     EXPECT_FALSE(copy_box->el().front()->visible());
     ASSERT_TRUE(
         (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetStyle{loia::nullopt, "displayCapoChords", loia::i64{0}}})}));
-    const auto children = box->el();
+    const auto children = box->el().to_vec();
     ASSERT_TRUE(
         (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetStyle{loia::nullopt, "displayCapoChords", loia::i64{2}}},
                                                       engrave::Op{engrave::SetStyle{loia::nullopt, "capoPosition", loia::i64{2}}})}));
-    EXPECT_EQ(box->el(), children);
+    EXPECT_EQ(box->el().to_vec(), children);
     ASSERT_EQ(box->el().size(), 2u);
     EXPECT_EQ(to_fret_diagram(box->el().front())->frets(), 7);
     EXPECT_FALSE(box->el().front()->visible());
@@ -260,11 +260,11 @@ TEST(NativeSave, FBoxS13SynchronizesColdAndSurvivesRender) {
     ASSERT_NE(copy_box, nullptr);
     EXPECT_EQ(names(*copy_box), (std::vector<std::string>{"C", "Dm", "G"}));
     expect_no_layout(copy);
-    const auto children = copy_box->el();
+    const auto children = copy_box->el().to_vec();
     const auto cold = native_captures(**reopened);
     for (int pass = 0; pass < 2; ++pass) {
         ASSERT_TRUE((*reopened)->render({.format = engrave::RenderFormat::SVG}));
-        EXPECT_EQ(copy_box->el(), children);
+        EXPECT_EQ(copy_box->el().to_vec(), children);
         EXPECT_EQ(names(*copy_box), (std::vector<std::string>{"C", "Dm", "G"}));
         EXPECT_EQ(cold, native_captures(**reopened));
     }
@@ -562,14 +562,14 @@ TEST(NativeSave, PropertyUnitsNeverAskForLayoutParent) {
     auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
     ASSERT_TRUE(document);
 
-    Symbol probe(&master_of(**document));
-    probe.set_visible(false);
+    OwnedPtr<Symbol> probe(Factory::create_symbol(master_of(**document).dummy()));
+    probe->set_visible(false);
     muse::io::Buffer buffer;
     buffer.open(muse::io::IODevice::WRITE_ONLY);
     mu::engraving::XmlWriter xml(&buffer);
     {
-        ScopedLayoutParentObserver guard([](const EngravingItem *) { ADD_FAILURE() << "native property units read layout"; }, &probe);
-        mu::engraving::write::TWrite::write_property(&probe, xml, Pid::VISIBLE);
+        ScopedLayoutParentObserver guard([](const EngravingItem *) { ADD_FAILURE() << "native property units read layout"; }, probe.get());
+        mu::engraving::write::TWrite::write_property(probe.get(), xml, Pid::VISIBLE);
     }
     xml.flush();
     EXPECT_NE(std::string(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size()).find("<visible>0</visible>"),
@@ -582,8 +582,8 @@ TEST(NativeSave, ImageSizeInFrameUsesSourceStaffUnits) {
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
 
-    auto *frame = new VBox(&master);
-    auto *image = new Image(frame);
+    auto *frame = Factory::create_v_box(&master);
+    auto *image = Factory::create_image(frame);
     const std::string svg = R"(<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><rect width="100" height="50"/></svg>)";
     ASSERT_TRUE(image->load_from_data("source.svg", as_bytes(svg)));
     image->set_track(0);

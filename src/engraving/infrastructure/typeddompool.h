@@ -62,11 +62,18 @@ struct TypedDomPool {
 
             ~ConstructGuard() noexcept {
                 if (!constructed) {
+                    chunk.live_mask &= ~bit(local);
+                    --pool.live_count_;
                     poison(&storage, sizeof(storage));
                     pool.free_slot(chunk, local, slot);
                 }
             }
         } guard{*this, chunk, local, slot, storage};
+
+        // Mark slot live before running T's constructor so children constructed inside
+        // T's ctor/copy-ctor can resolve parent_ == T's DomHandle immediately.
+        chunk.live_mask |= bit(local);
+        ++live_count_;
 
         const DomId pre_id =
             type_tag_ != ElementType::INVALID ? DomId::make(slot + 1u, chunk.gen[local], type_tag_, layout_pool_) : DomId{};
@@ -88,8 +95,6 @@ struct TypedDomPool {
             }
         }
         const DomId id = DomId::make(slot + 1u, chunk.gen[local], tag, layout_pool_);
-        chunk.live_mask |= bit(local);
-        ++live_count_;
         return {id, ptr};
     }
 

@@ -379,7 +379,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
         const bool barline_spans_all_staves = template_barline_span == (int) instr_template->staff_count - 1;
         for (Staff *staff : part->staves()) {
             // Create copy, because the original is modified while we are iterating over it
-            loia::Vec<BracketItem *> brackets = score->brackets(staff->idx());
+            loia::Vec<BracketItem *> brackets = score->brackets(staff->idx()).to_vec();
 
             for (BracketItem *bi : brackets) {
                 if (bi->bracket_type() == BracketType::GROUP) {

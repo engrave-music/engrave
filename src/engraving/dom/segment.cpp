@@ -152,7 +152,7 @@ loia::Vec<EngravingItem *> Segment::effective_elements() const {
     const auto *ld = ldata();
     if (ld->suppressed) return {};
     if (ld->suppressed_source_tracks.empty() && ld->display_copies.empty() && ld->generated.empty()) {
-        return loia::Vec<EngravingItem *>::from_span(elist_.as_span());
+        return elist().to_vec();
     }
 
     loia::Vec<EngravingItem *> result;
@@ -361,6 +361,18 @@ Segment *Segment::rendered_next1_with_elems_on_staff(staff_idx_t staff_idx, Segm
     return next;
 }
 
+EngravingItem *Segment::element(track_idx_t track) const {
+    if (track >= ntracks_) {
+        return nullptr;
+    }
+    const size_t word = track >> 6;
+    const uint64_t bit = uint64_t{1} << (track & 63);
+    if ((elist_mask_[word] & bit) == 0) {
+        return nullptr;
+    }
+    return resolve(elist_[element_rank(track)]);
+}
+
 void Segment::store_element(track_idx_t track, EngravingItem *el) {
     IF_ASSERT_FAILED(track < ntracks_) { return; }
     const size_t word = track >> 6;
@@ -368,11 +380,13 @@ void Segment::store_element(track_idx_t track, EngravingItem *el) {
     const size_t rank = element_rank(track);
     const bool present = (elist_mask_[word] & bit) != 0;
     if (el) {
+        assert(!el->dom_id().is_null());
+        const ItemId id = EngravingObject::dom_handle(el);
         if (present) {
-            elist_[rank] = el;
+            elist_[rank] = id;
         } else {
             elist_mask_[word] |= bit;
-            elist_.insert(elist_.begin() + rank, el);
+            elist_.insert(elist_.begin() + rank, id);
         }
     } else if (present) {
         elist_mask_[word] &= ~bit;
@@ -432,13 +446,14 @@ Segment::Segment(const Segment &s) : EngravingItem(s) {
     ntracks_ = s.ntracks_;
     elist_mask_ = s.elist_mask_;
     elist_.reserve(s.elist_.size());
-    for (EngravingItem *e : s.elist_) {
+    for (EngravingItem *e : s.elist()) {
         EngravingItem *ne = e->clone();
         ne->set_ownership_parent(this);
-        elist_.push_back(ne);
+        assert(!ne->dom_id().is_null());
+        elist_.push_back(EngravingObject::dom_handle(ne));
     }
 
-    for (EngravingItem *e : s.annotations_) {
+    for (EngravingItem *e : s.annotations()) {
         add(e->clone());
     }
     // Reset transient collision shapes and pre-appended slots rather than borrowing source item pointers on an unlaid-out clone.
@@ -473,26 +488,37 @@ void Segment::set_segment_type(SegmentType t) {
 }
 
 void Segment::set_score_impl(Score *score) {
+    Score *old_score = this->score();
     EngravingItem::set_score_impl(score);
-    for (EngravingItem *e : elist_) {
-        e->set_score(score);
+    Score *resolver = score ? score : old_score;
+    for (ItemId id : elist_) {
+        if (EngravingItem *e = resolve_dom_handle(resolver, id)) {
+            e->set_score(score);
+        }
     }
-    for (EngravingItem *e : annotations_) {
-        e->set_score(score);
+    for (ItemId id : annotations_) {
+        if (EngravingItem *e = resolve_dom_handle(resolver, id)) {
+            e->set_score(score);
+        }
     }
 }
 
 Segment::~Segment() {
     if (!ldata()->generated.empty()) {
-        if (auto *store = score()->layout_data_store()) store->retire_measure_borrowers(*measure());
+        if (auto *store = score()->layout_data_store()) {
+            if (Measure *m = measure()) store->retire_measure_borrowers(*m);
+        }
     }
     // Tear down layout-owned copies and generated items while Segment is still alive.
     release_layout_data();
     for (size_t w = 0; w < elist_mask_.size(); ++w) {
         while (elist_mask_[w] != 0) {
-            EngravingItem *item = elist_[0];
+            const ItemId item_id = elist_[0];
             elist_mask_[w] &= elist_mask_[w] - 1;
             elist_.erase(elist_.begin());
+
+            EngravingItem *item = resolve(item_id);
+            if (!item) continue;
 
             Staff *staff = item->staff();
 
@@ -504,7 +530,11 @@ Segment::~Segment() {
         }
     }
 
-    muse::delete_all(annotations_);
+    loia::Vec<ItemId> owned_annotations = loia::move(annotations_);
+    annotations_.clear();
+    for (ItemId id : owned_annotations) {
+        delete resolve(id);
+    }
 }
 
 void Segment::init() {
@@ -526,10 +556,10 @@ Segment *Segment::next() const {
     if (seg_index_ == invalid_seg_index) return nullptr;
     const Measure *m = measure();
     if (!m) return nullptr;
-    const auto &items = m->segments().items();
+    const auto &ids = m->segments().item_ids();
     const uint32_t next_idx = seg_index_ + 1;
-    if (next_idx < items.size() && items[seg_index_] == this) {
-        return items[next_idx];
+    if (next_idx < ids.size() && ids[seg_index_] == dom_handle<Segment>()) {
+        return resolve(ids[next_idx]);
     }
     return nullptr;
 }
@@ -538,9 +568,9 @@ Segment *Segment::prev() const {
     if (seg_index_ == invalid_seg_index || seg_index_ == 0) return nullptr;
     const Measure *m = measure();
     if (!m) return nullptr;
-    const auto &items = m->segments().items();
-    if (seg_index_ < items.size() && items[seg_index_] == this) {
-        return items[seg_index_ - 1];
+    const auto &ids = m->segments().item_ids();
+    if (seg_index_ < ids.size() && ids[seg_index_] == dom_handle<Segment>()) {
+        return resolve(ids[seg_index_ - 1]);
     }
     return nullptr;
 }
@@ -628,12 +658,12 @@ Segment *Segment::next(SegmentType types) const {
     const Measure *m = measure();
     if (!m) return nullptr;
     const auto &segs = m->segments();
-    const auto &items = segs.items();
-    if (seg_index_ >= items.size() || items[seg_index_] != this) return nullptr;
+    const auto &ids = segs.item_ids();
+    if (seg_index_ >= ids.size() || ids[seg_index_] != dom_handle<Segment>()) return nullptr;
     const auto &keys = segs.keys();
     for (size_t i = static_cast<size_t>(seg_index_) + 1; i < keys.size(); ++i) {
         if (keys[i].type & types) {
-            return items[i];
+            return resolve(ids[i]);
         }
     }
     return nullptr;
@@ -658,12 +688,12 @@ Segment *Segment::prev(SegmentType types) const {
     const Measure *m = measure();
     if (!m) return nullptr;
     const auto &segs = m->segments();
-    const auto &items = segs.items();
-    if (seg_index_ >= items.size() || items[seg_index_] != this) return nullptr;
+    const auto &ids = segs.item_ids();
+    if (seg_index_ >= ids.size() || ids[seg_index_] != dom_handle<Segment>()) return nullptr;
     const auto &keys = segs.keys();
     for (size_t i = seg_index_; i-- > 0;) {
         if (keys[i].type & types) {
-            return items[i];
+            return resolve(ids[i]);
         }
     }
     return nullptr;
@@ -860,7 +890,7 @@ void Segment::insert_staff(staff_idx_t staff) {
     }
     shapes_.insert(shapes_.begin() + staff, Shape());
 
-    for (EngravingItem *e : annotations_) {
+    for (EngravingItem *e : annotations()) {
         if (move_down_when_adding_staves(e, staff)) {
             e->set_track(e->track() + ::mu::engraving::voices);
         }
@@ -914,7 +944,7 @@ void Segment::remove_staff(staff_idx_t staff) {
     }
     shapes_.erase(shapes_.begin() + staff);
 
-    for (EngravingItem *e : annotations_) {
+    for (EngravingItem *e : annotations()) {
         staff_idx_t staff_idx = e->staff_idx();
         if (staff_idx > staff) {
             e->set_track(e->track() - ::mu::engraving::voices);
@@ -935,14 +965,16 @@ void Segment::check_element(EngravingItem *el, track_idx_t track) {
 }
 
 void Segment::add_layout_annotation(EngravingItem *item) {
-    assert(item->is_layout_copy());
+    assert(item && item->is_layout_copy() && !item->dom_id().is_null());
     item->set_ownership_parent(this);
-    annotations_.push_back(item);
+    annotations_.push_back(EngravingObject::dom_handle(item));
 }
 
 void Segment::remove_layout_copy(EngravingItem *item) {
-    assert(item->is_layout_copy());
-    muse::remove(annotations_, item);
+    assert(item && item->is_layout_copy());
+    if (!item->dom_id().is_null()) {
+        muse::remove(annotations_, EngravingObject::dom_handle(item));
+    }
     if (element(item->track()) == item) store_element(item->track(), nullptr);
     delete item;
     check_empty();
@@ -960,6 +992,7 @@ void Segment::add_impl(EngravingItem *el) {
     assert(track < score()->ntracks());
     assert(el->score() == score());
     assert(score()->nstaves() * ::mu::engraving::voices == ntracks_);
+    assert(!el->dom_id().is_null());
 
     bool inserted = true;
     switch (el->type()) {
@@ -988,10 +1021,10 @@ void Segment::add_impl(EngravingItem *el) {
         case ElementType::TREMOLOBAR:
         case ElementType::FIGURED_BASS:
         case ElementType::FERMATA:
-        case ElementType::STICKING: annotations_.push_back(el); break;
+        case ElementType::STICKING: annotations_.push_back(EngravingObject::dom_handle(el)); break;
 
         case ElementType::STRING_TUNINGS: {
-            annotations_.push_back(el);
+            annotations_.push_back(EngravingObject::dom_handle(el));
             // Shared parts display copies of their origin parts' string tunings. Tunings should not be registered in them
             if (!el->part()->is_shared_part()) {
                 el->part()->add_string_tunings(to_string_tunings(el));
@@ -1002,7 +1035,7 @@ void Segment::add_impl(EngravingItem *el) {
         case ElementType::PLAY_COUNT_TEXT:
             assert(is_type(SegmentType::BAR_LINE_TYPES));
             if (!find_annotation(ElementType::PLAY_COUNT_TEXT, el->track(), el->track())) {
-                annotations_.push_back(el);
+                annotations_.push_back(EngravingObject::dom_handle(el));
             } else {
                 inserted = false;
             }
@@ -1014,21 +1047,21 @@ void Segment::add_impl(EngravingItem *el) {
                 Part *part = el->part();
                 part->set_instrument_at(*ss->instrument(), tick());
             }
-            annotations_.push_back(el);
+            annotations_.push_back(EngravingObject::dom_handle(el));
             break;
 
         case ElementType::INSTRUMENT_CHANGE: {
             InstrumentChange *is = to_instrument_change(el);
             Part *part = is->part();
             part->set_instrument_at(*is->instrument(), tick());
-            annotations_.push_back(el);
+            annotations_.push_back(EngravingObject::dom_handle(el));
             break;
         }
 
         case ElementType::HARP_DIAGRAM:
             // Shared parts display copies of their origin parts' diagrams; the origin parts own them
             if (el->part()->is_shared_part()) {
-                annotations_.push_back(el);
+                annotations_.push_back(EngravingObject::dom_handle(el));
                 break;
             }
             // already a diagram in this segment
@@ -1037,7 +1070,7 @@ void Segment::add_impl(EngravingItem *el) {
                 break;
             }
             el->part()->add_harp_diagram(to_harp_pedal_diagram(el));
-            annotations_.push_back(el);
+            annotations_.push_back(EngravingObject::dom_handle(el));
             break;
 
         case ElementType::CLEF:
@@ -1284,7 +1317,7 @@ void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
     const size_t new_ntracks = dst.size() * ::mu::engraving::voices;
     assert(new_ntracks <= INT32_MAX);
     auto new_mask = loia::SmallVec<uint64_t, 1>::filled(mask_words_for(new_ntracks), 0);
-    loia::SmallVec<EngravingItem *, 4> new_elist;
+    loia::SmallVec<ItemId, 4> new_elist;
     new_elist.reserve(elist_.size());
 
     for (staff_idx_t i = 0; i < dst.size(); ++i) {
@@ -1294,7 +1327,7 @@ void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
             if (EngravingItem *e = element(src_start + v)) {
                 const track_idx_t dst_track = dst_start + v;
                 new_mask[dst_track >> 6] |= uint64_t{1} << (dst_track & 63);
-                new_elist.push_back(e);
+                new_elist.push_back(EngravingObject::dom_handle(e));
             }
         }
     }
@@ -1329,7 +1362,7 @@ void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
     for (staff_idx_t k = 0; k < dst.size(); ++k) {
         map.insert({dst[k], k});
     }
-    for (EngravingItem *e : annotations_) {
+    for (EngravingItem *e : annotations()) {
         if (e->is_top_system_object()) {
             continue;
         }
@@ -1344,7 +1377,7 @@ void Segment::fix_staff_idx() {
         uint64_t bits = elist_mask_[w];
         while (bits != 0) {
             const unsigned bit = static_cast<unsigned>(std::countr_zero(bits));
-            elist_[rank++]->set_track(static_cast<track_idx_t>((w << 6) + bit));
+            resolve(elist_[rank++])->set_track(static_cast<track_idx_t>((w << 6) + bit));
             bits &= bits - 1;
         }
     }
@@ -1421,7 +1454,7 @@ bool Segment::set_property_impl(Pid property_id, const PropertyValue &v) {
         case Pid::TICK: set_rtick(v.value<Fraction>()); break;
         case Pid::LEADING_SPACE:
             set_extra_leading_space(v.value<Spatium>());
-            for (EngravingItem *e : elist_) {
+            for (EngravingItem *e : elist()) {
                 e->set_generated(false);
             }
             break;
@@ -1467,7 +1500,7 @@ Fraction Segment::ticks_in_staff(staff_idx_t staff_idx) const {
 }
 
 bool Segment::splits_tuplet() const {
-    for (EngravingItem *e : elist_) {
+    for (EngravingItem *e : elist()) {
         if (!e->is_chord_rest()) {
             continue;
         }
@@ -1612,7 +1645,7 @@ bool Segment::all_elements_invisible() const {
 ///  return true if an annotation of type type or and element is found in the track range
 
 bool Segment::has_annotation_or_element(ElementType type, track_idx_t min_track, track_idx_t max_track) const {
-    for (const EngravingItem *e : annotations_) {
+    for (const EngravingItem *e : annotations()) {
         if (e->type() == type && e->track() >= min_track && e->track() <= max_track) {
             return true;
         }
@@ -1621,7 +1654,7 @@ bool Segment::has_annotation_or_element(ElementType type, track_idx_t min_track,
 }
 
 bool Segment::has_annotation_or_element(staff_idx_t staff_idx) const {
-    for (const EngravingItem *e : annotations_) {
+    for (const EngravingItem *e : annotations()) {
         if (e->staff_idx() == staff_idx) {
             return true;
         }
@@ -1633,7 +1666,7 @@ bool Segment::has_annotation_or_element(staff_idx_t staff_idx) const {
 ///  or nullptr if nothing was found.
 
 EngravingItem *Segment::find_annotation(ElementType type, track_idx_t min_track, track_idx_t max_track) const {
-    for (EngravingItem *e : annotations_) {
+    for (EngravingItem *e : annotations()) {
         if (e->type() == type && e->track() >= min_track && e->track() <= max_track) {
             return e;
         }
@@ -1646,7 +1679,7 @@ EngravingItem *Segment::find_annotation(ElementType type, track_idx_t min_track,
 
 loia::Vec<EngravingItem *> Segment::find_annotations(ElementType type, track_idx_t min_track, track_idx_t max_track) const {
     loia::Vec<EngravingItem *> found;
-    for (EngravingItem *e : annotations_) {
+    for (EngravingItem *e : annotations()) {
         if (e->type() == type && e->track() >= min_track && e->track() <= max_track) {
             found.push_back(e);
         }
@@ -1655,8 +1688,10 @@ loia::Vec<EngravingItem *> Segment::find_annotations(ElementType type, track_idx
 }
 
 void Segment::remove_annotation(EngravingItem *e) {
+    if (!e || e->dom_id().is_null()) return;
+    const ItemId target = EngravingObject::dom_handle(e);
     for (auto i = annotations_.begin(); i != annotations_.end(); ++i) {
-        if (*i == e) {
+        if (*i == target) {
             source_child_removed(*this, e);
             annotations_.erase(i);
             break;
@@ -1665,7 +1700,7 @@ void Segment::remove_annotation(EngravingItem *e) {
 }
 
 void Segment::clear_annotations() {
-    for (auto *e : annotations_) source_child_removed(*this, e);
+    for (auto *e : annotations()) source_child_removed(*this, e);
     annotations_.clear();
 }
 
@@ -1706,7 +1741,7 @@ EngravingItem *Segment::first_element_of_segment(staff_idx_t active_staff) const
         return nullptr;
     }
 
-    for (auto *i : elist_) {
+    for (auto *i : elist()) {
         if (i->staff_idx() == active_staff) {
             if (i->is_duration_element()) {
                 DurationElement *de = to_duration_element(i);
@@ -1788,7 +1823,7 @@ EngravingItem *Segment::first_element(staff_idx_t staff_idx) const {
         return nullptr;
     }
     const track_idx_t track = (word << 6) + static_cast<unsigned>(std::countr_zero(nibble));
-    return elist_[element_rank(track)];
+    return resolve(elist_[element_rank(track)]);
 }
 
 void Segment::create_shapes() {
@@ -2183,7 +2218,7 @@ bool Segment::goes_before(const Segment *next_segment, bool rendered) const {
         if (rendered) {
             any_effective_element(check_clef);
         } else {
-            for (EngravingItem *item : elist_) {
+            for (EngravingItem *item : elist()) {
                 if (check_clef(item)) break;
             }
         }
@@ -2202,7 +2237,7 @@ bool Segment::goes_before(const Segment *next_segment, bool rendered) const {
         if (rendered) {
             next_segment->any_effective_element(check_clef);
         } else {
-            for (EngravingItem *item : next_segment->elist_) {
+            for (EngravingItem *item : next_segment->elist()) {
                 if (check_clef(item)) break;
             }
         }

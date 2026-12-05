@@ -48,14 +48,15 @@ void restore_mm_rest_sources(Measure &source, Measure &legacy) {
             target->set_end_of_measure_change(segment.end_of_measure_change());
             return target;
         };
-        const loia::SmallVec<EngravingItem *, 8> elements(segment.elist());
+        loia::SmallVec<EngravingItem *, 8> elements;
+        for (EngravingItem *el : segment.elist()) elements.push_back(el);
         for (EngravingItem *item : elements) {
             if (!item || item->is_chord_rest() || item->generated() || item->is_layout_copy()) continue;
             Segment *target = target_segment();
             segment.remove(item);
             target->add(item);
         }
-        const auto annotations = segment.annotations();
+        const auto annotations = segment.annotations().to_vec();
         for (EngravingItem *item : annotations) {
             if (item->generated() || item->is_layout_copy()) continue;
             Segment *target = target_segment();

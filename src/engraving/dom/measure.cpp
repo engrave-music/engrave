@@ -88,23 +88,19 @@ using namespace mu::engraving;
 namespace mu::engraving {
 ///   Per staff values of measure.
 
-MStaff::~MStaff() {
-    MeasureNumber *mn = loia::exchange(measure_number_, nullptr);
-    MMRestRange *mmr = loia::exchange(mm_range_text_, nullptr);
-    Spacer *up = loia::exchange(vspacer_up_, nullptr);
-    Spacer *down = loia::exchange(vspacer_down_, nullptr);
+MStaff::~MStaff() noexcept {
+    MeasureNumber *mn = resolve_dom_handle(score_, loia::exchange(measure_number_, {}));
+    MMRestRange *mmr = resolve_dom_handle(score_, loia::exchange(mm_range_text_, {}));
+    Spacer *up = resolve_dom_handle(score_, loia::exchange(vspacer_up_, {}));
+    Spacer *down = resolve_dom_handle(score_, loia::exchange(vspacer_down_, {}));
     delete mn;
     delete mmr;
     delete up;
     delete down;
 }
 
-MStaff::MStaff(const MStaff &m) {
-    measure_number_ = 0;
-    mm_range_text_ = 0;
+MStaff::MStaff(const MStaff &m) : score_(m.score_) {
     has_voices_ = m.has_voices_;
-    vspacer_up_ = 0;
-    vspacer_down_ = 0;
     hide_if_empty_ = m.hide_if_empty_;
     visible_ = m.visible_;
     stemless_ = m.stemless_;
@@ -115,61 +111,98 @@ MStaff::MStaff(const MStaff &m) {
 }
 
 MStaff::MStaff(MStaff &&other) noexcept
-    : measure_number_(loia::exchange(other.measure_number_, nullptr)), mm_range_text_(loia::exchange(other.mm_range_text_, nullptr)),
-      vspacer_up_(loia::exchange(other.vspacer_up_, nullptr)), vspacer_down_(loia::exchange(other.vspacer_down_, nullptr)),
-      has_voices_(other.has_voices_), visible_(other.visible_), stemless_(other.stemless_), hide_if_empty_(other.hide_if_empty_),
-      corrupted_(other.corrupted_), measure_repeat_count_(other.measure_repeat_count_) {}
+    : score_(other.score_), measure_number_(loia::exchange(other.measure_number_, {})),
+      mm_range_text_(loia::exchange(other.mm_range_text_, {})), vspacer_up_(loia::exchange(other.vspacer_up_, {})),
+      vspacer_down_(loia::exchange(other.vspacer_down_, {})), has_voices_(other.has_voices_), visible_(other.visible_),
+      stemless_(other.stemless_), hide_if_empty_(other.hide_if_empty_), corrupted_(other.corrupted_),
+      measure_repeat_count_(other.measure_repeat_count_) {}
 
 MStaff &MStaff::operator=(MStaff &&other) noexcept {
     if (this == &other) {
         return *this;
     }
-    MeasureNumber *old_mn = loia::exchange(measure_number_, loia::exchange(other.measure_number_, nullptr));
-    MMRestRange *old_mmr = loia::exchange(mm_range_text_, loia::exchange(other.mm_range_text_, nullptr));
-    Spacer *old_up = loia::exchange(vspacer_up_, loia::exchange(other.vspacer_up_, nullptr));
-    Spacer *old_down = loia::exchange(vspacer_down_, loia::exchange(other.vspacer_down_, nullptr));
+    Score *old_score = score_;
+    const MeasureNumberId old_mn_id = loia::exchange(measure_number_, loia::exchange(other.measure_number_, {}));
+    const MMRestRangeId old_mmr_id = loia::exchange(mm_range_text_, loia::exchange(other.mm_range_text_, {}));
+    const SpacerId old_up_id = loia::exchange(vspacer_up_, loia::exchange(other.vspacer_up_, {}));
+    const SpacerId old_down_id = loia::exchange(vspacer_down_, loia::exchange(other.vspacer_down_, {}));
+    score_ = other.score_;
     has_voices_ = other.has_voices_;
     visible_ = other.visible_;
     stemless_ = other.stemless_;
     hide_if_empty_ = other.hide_if_empty_;
     corrupted_ = other.corrupted_;
     measure_repeat_count_ = other.measure_repeat_count_;
-    delete old_mn;
-    delete old_mmr;
-    delete old_up;
-    delete old_down;
+    delete resolve_dom_handle(old_score, old_mn_id);
+    delete resolve_dom_handle(old_score, old_mmr_id);
+    delete resolve_dom_handle(old_score, old_up_id);
+    delete resolve_dom_handle(old_score, old_down_id);
     return *this;
+}
+
+MeasureNumber *MStaff::measure_number() const noexcept { return resolve_dom_handle(score_, measure_number_); }
+
+void MStaff::set_measure_number(MeasureNumber *t) noexcept {
+    assert(!t || !t->dom_id().is_null());
+    if (t && !score_) score_ = t->score();
+    measure_number_ = EngravingObject::dom_handle(t);
+}
+
+MMRestRange *MStaff::mm_range_text() const noexcept { return resolve_dom_handle(score_, mm_range_text_); }
+
+void MStaff::set_mm_range_text(MMRestRange *r) noexcept {
+    assert(!r || !r->dom_id().is_null());
+    if (r && !score_) score_ = r->score();
+    mm_range_text_ = EngravingObject::dom_handle(r);
+}
+
+Spacer *MStaff::vspacer_up() const noexcept { return resolve_dom_handle(score_, vspacer_up_); }
+
+void MStaff::set_vspacer_up(Spacer *s) noexcept {
+    assert(!s || !s->dom_id().is_null());
+    if (s && !score_) score_ = s->score();
+    vspacer_up_ = EngravingObject::dom_handle(s);
+}
+
+Spacer *MStaff::vspacer_down() const noexcept { return resolve_dom_handle(score_, vspacer_down_); }
+
+void MStaff::set_vspacer_down(Spacer *s) noexcept {
+    assert(!s || !s->dom_id().is_null());
+    if (s && !score_) score_ = s->score();
+    vspacer_down_ = EngravingObject::dom_handle(s);
 }
 
 //   MStaff::setScore
 
 void MStaff::set_score(Score *score) {
-    if (vspacer_up_) {
-        vspacer_up_->set_score(score);
+    Score *resolver = score_ ? score_ : score;
+    if (Spacer *up = resolve_dom_handle(resolver, vspacer_up_)) {
+        up->set_score(score);
     }
-    if (vspacer_down_) {
-        vspacer_down_->set_score(score);
+    if (Spacer *down = resolve_dom_handle(resolver, vspacer_down_)) {
+        down->set_score(score);
     }
-    if (measure_number_) {
-        measure_number_->set_score(score);
+    if (MeasureNumber *mn = resolve_dom_handle(resolver, measure_number_)) {
+        mn->set_score(score);
     }
-    if (mm_range_text_) {
-        mm_range_text_->set_score(score);
+    if (MMRestRange *mmr = resolve_dom_handle(resolver, mm_range_text_)) {
+        mmr->set_score(score);
     }
+    score_ = score;
 }
 
 void MStaff::set_track(track_idx_t track) {
-    if (vspacer_up_) {
-        vspacer_up_->set_track(track);
+    if (Spacer *up = vspacer_up()) {
+        up->set_track(track);
     }
-    if (vspacer_down_) {
-        vspacer_down_->set_track(track);
+    if (Spacer *down = vspacer_down()) {
+        down->set_track(track);
     }
-    if (measure_number_) {
-        measure_number_->set_track(track);
+    if (MeasureNumber *mn = measure_number()) {
+        mn->set_track(track);
     }
-    if (mm_range_text_) {
-        mm_range_text_->set_track(track);
+    if (MMRestRange *mmr = mm_range_text()) {
+        mmr->set_track(track);
     }
 }
 
@@ -180,7 +213,7 @@ Measure::Measure(Score *parent) : MeasureBase(ElementType::MEASURE, parent), tim
     size_t n = score()->nstaves();
     mstaves_.reserve(n);
     for (staff_idx_t staff_idx = 0; staff_idx < n; ++staff_idx) {
-        mstaves_.emplace_back();
+        mstaves_.emplace_back(score());
     }
     set_exclude_from_numbering(false);
     measure_number_mode_ = MeasureNumberMode::AUTO;
@@ -212,15 +245,21 @@ Measure::Measure(const Measure &m) : MeasureBase(m) {
 
 void Measure::create_staves(staff_idx_t staff_idx) {
     for (staff_idx_t n = mstaves_.size(); n <= staff_idx; ++n) {
-        mstaves_.emplace_back();
+        mstaves_.emplace_back(score());
     }
 }
 
 void Measure::set_score_impl(Score *score) {
+    Score *old_score = this->score();
     MeasureBase::set_score_impl(score);
+    for (MStaff &ms : mstaves_) {
+        ms.set_score(score);
+    }
+    segments_.set_score(score ? score : old_score);
     for (Segment *s = first(); s; s = s->next()) {
         s->set_score(score);
     }
+    segments_.set_score(score);
 }
 
 MStaff *Measure::mstaff(staff_idx_t staff_index) { return staff_index < mstaves_.size() ? &mstaves_[staff_index] : nullptr; }
@@ -332,27 +371,27 @@ void Measure::set_mm_rest(Measure *measure) {
 
 Measure::~Measure() {
     if (is_mm_rest()) score()->clear_layout_copies(*this);
-    if (is_mm_rest() || !ldata()->segments.empty()) {
-        if (auto *store = score()->layout_data_store()) store->retire_measure_borrowers(*this);
-    }
+    if (auto *store = score()->layout_data_store()) store->retire_measure_borrowers(*this);
     // Tear down layout-owned segments and mm-rest while MeasureBase is still alive.
     release_layout_data();
     auto owned = segments_.take_all();
     muse::delete_all(owned);
     while (!tuplets_.empty()) {
-        delete tuplets_.back();
+        const TupletId id = tuplets_.back();
+        tuplets_.pop_back();
+        delete resolve(id);
     }
     mstaves_.clear();
 }
 
 void Measure::add_owned_tuplet(Tuplet *t) {
-    assert(t && !t->is_layout_owned());
-    tuplets_.push_back(t);
+    assert(t && !t->is_layout_owned() && !t->dom_id().is_null());
+    tuplets_.push_back(EngravingObject::dom_handle(t));
 }
 
-void Measure::remove_owned_tuplet(Tuplet *t) {
+void Measure::remove_owned_tuplet(TupletId id) {
     for (loia::usize i = tuplets_.size(); i-- > 0;) {
-        if (tuplets_[i] == t) {
+        if (tuplets_[i] == id) {
             tuplets_.erase(tuplets_.begin() + i);
             return;
         }
@@ -925,14 +964,16 @@ void Measure::add_impl(EngravingItem *e) {
                 // "To coda" markings act like jumps
                 set_property(Pid::REPEAT_JUMP, true);
             }
-            el().push_back(e);
+            assert(e && !e->dom_id().is_null());
+            el_.push_back(EngravingObject::dom_handle(e));
             break;
 
         case ElementType::HBOX:
             if (e->staff()) {
                 e->mutldata()->set_mag(e->staff()->staff_mag(tick())); // ?!
             }
-            el().push_back(e);
+            assert(!e->dom_id().is_null());
+            el_.push_back(EngravingObject::dom_handle(e));
             break;
 
         case ElementType::MEASURE: set_mm_rest(to_measure(e)); break;
@@ -1013,7 +1054,7 @@ void Measure::remove_impl(EngravingItem *e) {
             }
             [[fallthrough]];
         case ElementType::HBOX:
-            if (!el().remove(e)) {
+            if (!e || e->dom_id().is_null() || !muse::remove(el_, EngravingObject::dom_handle(e))) {
                 LOGD("Measure(%p)::remove(%s,%p) not found", this, e->type_name(), e);
             }
             break;
@@ -1166,7 +1207,7 @@ void Measure::cmd_remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
         }
 
         // Create copy, because s->annotations() will be modified during the loop
-        loia::Vec<EngravingItem *> annotations = s->annotations();
+        loia::Vec<EngravingItem *> annotations = s->annotations().to_vec();
         for (EngravingItem *e : annotations) {
             if (allow_remove_when_removing_staves(e, s_staff, e_staff)) {
                 e->unlink_tracked();
@@ -1175,7 +1216,7 @@ void Measure::cmd_remove_staves(staff_idx_t s_staff, staff_idx_t e_staff) {
         }
     }
 
-    for (EngravingItem *e : el()) {
+    for (EngravingItem *e : el().to_vec()) {
         if (e->track() == muse::nidx) {
             continue;
         }
@@ -1285,6 +1326,7 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
 }
 
 void Measure::insert_m_staff(MStaff &&staff, staff_idx_t idx) {
+    if (!staff.score()) staff.set_score(score());
     mstaves_.insert(mstaves_.begin() + idx, loia::move(staff));
     for (staff_idx_t staff_idx = 0; staff_idx < mstaves_.size(); ++staff_idx) {
         mstaves_[staff_idx].set_track(staff_idx * ::mu::engraving::voices);
@@ -1310,7 +1352,7 @@ void Measure::insert_staff(Staff * /*staff*/, staff_idx_t staff_idx) {
         s->insert_staff(staff_idx);
     }
 
-    insert_m_staff(MStaff(), staff_idx);
+    insert_m_staff(MStaff(score()), staff_idx);
 }
 
 RectF Measure::staff_page_bounding_rect(staff_idx_t staff_idx) const {
@@ -1682,16 +1724,27 @@ bool Measure::is_empty(staff_idx_t staff_idx, bool rendered) const {
                 }
             }
         }
-        for (EngravingItem *a : (rendered ? s->rendered_annotations() : s->annotations())) {
+        auto check_annotation = [&](EngravingItem *a) {
             if (a && staff_idx == muse::nidx) {
-                return false;
+                return true;
             }
             if (!a || a->system_flag() || !a->visible() || a->is_fermata()) {
-                continue;
+                return false;
             }
             size_t atrack = a->track();
-            if (atrack >= strack && atrack < etrack) {
-                return false;
+            return atrack >= strack && atrack < etrack;
+        };
+        if (rendered) {
+            for (EngravingItem *a : s->rendered_annotations()) {
+                if (check_annotation(a)) {
+                    return false;
+                }
+            }
+        } else {
+            for (EngravingItem *a : s->annotations()) {
+                if (check_annotation(a)) {
+                    return false;
+                }
             }
         }
     }

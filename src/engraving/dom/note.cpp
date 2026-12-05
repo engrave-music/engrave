@@ -587,10 +587,12 @@ Note::~Note() {
     delete accidental_;
     muse::delete_all(el_);
 
+    const ObjectId self_obj_id = dom_handle();
+
     if (Tie *tf = tie_for()) {
         const TieId tf_id = tie_for_;
         tie_for_ = {};
-        if (tf->parent() == this) {
+        if (tf->parent_id() == self_obj_id) {
             if (Note *en = tf->end_note(); en && en->tie_back_ == tf_id) {
                 en->tie_back_ = {};
             }
@@ -603,7 +605,7 @@ Note::~Note() {
     if (Tie *tb = tie_back()) {
         const TieId tb_id = tie_back_;
         tie_back_ = {};
-        if (tb->parent() == this) {
+        if (tb->parent_id() == self_obj_id) {
             if (Note *sn = tb->start_note(); sn && sn->tie_for_ == tb_id) {
                 sn->set_tie_for(nullptr);
             }
@@ -620,7 +622,7 @@ Note::~Note() {
         if (!sp) {
             continue;
         }
-        if (sp->parent() == this) {
+        if (sp->parent_id() == self_obj_id) {
             if (EngravingItem *end_el = sp->end_element(); end_el && end_el->is_note()) {
                 muse::remove(to_note(end_el)->spanner_back_, sp_id);
             }

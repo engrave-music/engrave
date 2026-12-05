@@ -83,7 +83,10 @@ public:
     size_t nstaves() const;
     size_t visible_staves_count() const;
     size_t layout_visible_staves_count() const;
-    const loia::Vec<Staff *> &staves() const;
+    DomHandleRange<Staff> staves() const noexcept;
+
+    const loia::Vec<StaffId> &staff_ids() const noexcept { return staves_; }
+
     loia::FlatSet<staff_idx_t> stave_idx_list() const;
     void append_staff(Staff *staff);
     void detach_staff(Staff *staff);
@@ -219,7 +222,7 @@ private:
     loia::Optional<loia::Box<Instrument>> primary_instrument_;
     // Timed entries borrow from score annotations and follow their add/remove operations.
     InstrumentList instruments_;
-    loia::Vec<Staff *> staves_;
+    loia::Vec<StaffId> staves_;
     muse::ID id_ = ::mu::engraving::invalid_id; ///< used for MusicXML import
     bool show_ = false;                         ///< show part in partitur if true
     bool soloist_ = false;                      ///< used in score ordering

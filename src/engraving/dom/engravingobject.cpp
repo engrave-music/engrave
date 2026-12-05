@@ -139,21 +139,22 @@ EngravingObject::EngravingObject(const ElementType &type, EngravingObject *paren
         assert(parent);
     }
 
+    if (parent) {
+        do_set_score(parent->score());
+    }
+
     // The parent an object is constructed with is its parent: it is attached to it
     // right away. Passing the dummy means it is not attached to anything yet.
     init_parent(parent);
-    if (parent_) {
-        do_set_score(parent_->score());
-    }
 }
 
 EngravingObject::EngravingObject(const EngravingObject &se) : EngravingObject(se.type_, se) {}
 
 EngravingObject::EngravingObject(ElementType type, const EngravingObject &se)
     : element_style_(se.styled_properties()), property_flags_(se.property_flags_), score_(se.score_), type_(type),
-      layout_owned_(se.layout_owned_ || is_layout_owned_at_birth(type, se.parent_, se.score_)) {
+      layout_owned_(se.layout_owned_ || is_layout_owned_at_birth(type, se.parent(), se.score_)) {
     adopt_pending_pool_identity();
-    init_parent(se.parent_);
+    init_parent(se.parent());
 }
 
 EngravingObject::~EngravingObject() {
@@ -162,7 +163,7 @@ EngravingObject::~EngravingObject() {
         if (master && Score::is_alive(master)) master->eid_register()->on_item_destroyed(this);
     }
     detach_from_parent_list();
-    parent_ = nullptr;
+    parent_ = {};
 
     if (link_group_id_ != 0) {
         const uint32_t gid = link_group_id_;
@@ -175,27 +176,30 @@ EngravingObject::~EngravingObject() {
 
 void EngravingObject::operator delete(EngravingObject *ptr, std::destroying_delete_t) noexcept { DestroyDispatch::destroy(ptr); }
 
-void EngravingObject::attach_to_parent_list(bool allow_measure_tuplet) {
-    if (!parent_ || layout_owned_) {
+void EngravingObject::attach_to_parent_list(EngravingObject *p, bool allow_measure_tuplet) {
+    // Unpooled (stack/placement-new test) objects manage their own lifetime and have no DomId for pool-backed lists.
+    if (!p || layout_owned_ || dom_id_.is_null()) {
         return;
     }
-    if (parent_->is_type(ElementType::DUMMY)) {
-        static_cast<DummyParent *>(parent_)->add_owned(this);
+    if (p->is_type(ElementType::DUMMY)) {
+        static_cast<DummyParent *>(p)->add_owned(this);
         parent_list_kind_ = ParentListKind::DUMMY;
-    } else if (parent_->is_type(ElementType::SCORE)) {
-        static_cast<Score *>(parent_)->add_owned_child(this);
+    } else if (p->is_type(ElementType::SCORE)) {
+        static_cast<Score *>(p)->add_owned_child(this);
         parent_list_kind_ = ParentListKind::SCORE;
-    } else if (allow_measure_tuplet && type_ == ElementType::TUPLET && parent_->is_type(ElementType::MEASURE)) {
-        to_measure(parent_)->add_owned_tuplet(to_tuplet(this));
+    } else if (allow_measure_tuplet && type_ == ElementType::TUPLET && p->is_type(ElementType::MEASURE)) {
+        to_measure(p)->add_owned_tuplet(to_tuplet(this));
         parent_list_kind_ = ParentListKind::MEASURE_TUPLET;
     }
 }
 
 void EngravingObject::attach_tuplet_to_measure() {
-    if (parent_list_kind_ == ParentListKind::NONE && parent_ && !layout_owned_ && type_ == ElementType::TUPLET &&
-        parent_->is_type(ElementType::MEASURE)) {
-        to_measure(parent_)->add_owned_tuplet(to_tuplet(this));
-        parent_list_kind_ = ParentListKind::MEASURE_TUPLET;
+    if (parent_list_kind_ == ParentListKind::NONE && !parent_.is_null() && !layout_owned_ && type_ == ElementType::TUPLET &&
+        parent_.type() == ElementType::MEASURE) {
+        if (EngravingObject *p = resolve(parent_)) {
+            to_measure(p)->add_owned_tuplet(to_tuplet(this));
+            parent_list_kind_ = ParentListKind::MEASURE_TUPLET;
+        }
     }
 }
 
@@ -203,13 +207,13 @@ void EngravingObject::detach_from_parent_list() {
     switch (parent_list_kind_) {
         case ParentListKind::NONE: return;
         case ParentListKind::DUMMY:
-            if (parent_) static_cast<DummyParent *>(parent_)->remove_owned(this);
+            if (EngravingObject *p = resolve(parent_)) static_cast<DummyParent *>(p)->remove_owned(dom_handle());
             break;
         case ParentListKind::SCORE:
-            if (parent_) static_cast<Score *>(parent_)->remove_owned_child(this);
+            if (EngravingObject *p = resolve(parent_)) static_cast<Score *>(p)->remove_owned_child(dom_handle());
             break;
         case ParentListKind::MEASURE_TUPLET:
-            if (parent_) to_measure(parent_)->remove_owned_tuplet(to_tuplet(this));
+            if (EngravingObject *p = resolve(parent_)) to_measure(p)->remove_owned_tuplet(dom_handle<Tuplet>());
             break;
     }
     parent_list_kind_ = ParentListKind::NONE;
@@ -217,26 +221,29 @@ void EngravingObject::detach_from_parent_list() {
 
 void EngravingObject::init_parent(EngravingObject *p) {
     IF_ASSERT_FAILED(p != this) { return; }
-    parent_ = p;
-    assert(layout_owned_ || !is_inherently_layout_owned(type_, parent_));
-    assert(layout_owned_ || !(parent_ && parent_->is_layout_owned()));
-    attach_to_parent_list(/*allow_measure_tuplet=*/false);
+    assert(!p || !p->dom_id().is_null());
+    parent_ = dom_handle(p);
+    assert(layout_owned_ || !is_inherently_layout_owned(type_, p));
+    assert(layout_owned_ || !(p && p->is_layout_owned()));
+    attach_to_parent_list(p, /*allow_measure_tuplet=*/false);
 }
 
 void EngravingObject::do_set_parent(EngravingObject *p) {
-    if (parent_ == p) {
+    const ObjectId next_parent = dom_handle(p);
+    if (parent_ == next_parent) {
         return;
     }
 
     IF_ASSERT_FAILED(p != this) { return; }
+    assert(!p || !p->dom_id().is_null());
 
     detach_from_parent_list();
-    parent_ = p;
-    assert(layout_owned_ || !is_inherently_layout_owned(type_, parent_));
-    assert(layout_owned_ || !(parent_ && parent_->is_layout_owned()));
+    parent_ = next_parent;
+    assert(layout_owned_ || !is_inherently_layout_owned(type_, p));
+    assert(layout_owned_ || !(p && p->is_layout_owned()));
 
     // Layout-owned children borrow parent context without entering root/orphan ownership lists.
-    attach_to_parent_list(/*allow_measure_tuplet=*/true);
+    attach_to_parent_list(p, /*allow_measure_tuplet=*/true);
 }
 
 void EngravingObject::do_set_score(Score *sc) {
@@ -270,8 +277,9 @@ void EngravingObject::do_set_score(Score *sc) {
         });
     } else if (is_part() || is_shared_part()) {
         Part *part = is_shared_part() ? static_cast<Part *>(to_shared_part(this)) : to_part(this);
+        const ObjectId self_id = dom_handle();
         for (Staff *st : part->staves()) {
-            if (st && st->parent() == this) st->do_set_score(sc);
+            if (st && st->parent_id() == self_id) st->do_set_score(sc);
         }
     } else if (is_type(ElementType::DUMMY)) {
         for (EngravingObject *ch : static_cast<DummyParent *>(this)->owned()) {
@@ -307,34 +315,37 @@ void EngravingObject::scan_elements(loia::FnRef<void(EngravingItem *)> func) { T
 void EngravingObject::set_score(Score *s) { TreeDispatch::set_score(*this, s); }
 
 void EngravingObject::set_score_impl(Score *s) {
+    EngravingObject *p = parent();
+    if (p && p->score() != s && (p->is_type(ElementType::DUMMY) || p->is_type(ElementType::SCORE))) {
+        detach_from_parent_list();
+        parent_ = {};
+    }
     do_set_score(s);
 
-    if (!parent_) {
+    if (!p || p->score() == s) {
         return;
     }
 
-    if (parent_->score() == s) {
-        return;
-    }
-
-    if (parent_->is_type(ElementType::DUMMY)) {
+    if (p->is_type(ElementType::DUMMY)) {
         if (layout_owned_) {
             do_set_parent(s ? s->dummy() : nullptr);
-        } else {
+        } else if (s) {
             move_to_dummy();
         }
-    } else if (parent_->is_type(ElementType::SCORE)) {
-        set_ownership_parent(s);
+    } else if (p->is_type(ElementType::SCORE)) {
+        if (s) {
+            set_ownership_parent(s);
+        }
     }
 }
 
-EngravingObject *EngravingObject::parent() const { return parent_; }
+EngravingObject *EngravingObject::parent() const { return resolve(parent_); }
 
 EngravingObject *EngravingObject::ownership_parent() const {
-    if (!parent_ || parent_->is_type(ElementType::DUMMY)) {
+    if (parent_.is_null() || parent_.type() == ElementType::DUMMY) {
         return nullptr;
     }
-    return parent_;
+    return resolve(parent_);
 }
 
 void EngravingObject::set_ownership_parent(EngravingObject *p) {
@@ -346,9 +357,7 @@ void EngravingObject::set_ownership_parent(EngravingObject *p) {
     }
 
     do_set_parent(p);
-    if (parent_) {
-        do_set_score(parent_->score());
-    }
+    do_set_score(p->score());
 }
 
 Score *EngravingObject::score() const { return score_; }

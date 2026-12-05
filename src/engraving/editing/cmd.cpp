@@ -824,7 +824,7 @@ Fraction Score::make_gap(Segment *segment, track_idx_t track, const Fraction &in
         if (segs_valid && delete_annotations) {
             for (Segment *s = s1, *next = nullptr; s && s != s2; s = next) {
                 next = s->next1();
-                const auto annotations = s->annotations(); // make a copy since we alter the list
+                const auto annotations = s->annotations().to_vec(); // make a copy since we alter the list
                 for (EngravingItem *annotation : annotations) {
                     if (!annotation->system_flag() && !annotation->allow_time_anchor() && annotation->track() == track) {
                         delete_item(annotation);

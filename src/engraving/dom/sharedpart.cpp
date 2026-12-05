@@ -61,13 +61,13 @@ void SharedPart::add_origin_part(Part *p, size_t position) {
     const PartId p_id = EngravingObject::dom_handle(p);
     DO_ASSERT(p && p->type() == ElementType::PART && !muse::contains(origin_parts_, p_id));
 
-    const loia::Vec<Part *> &parts = score()->parts();
+    const auto &part_ids = score()->part_ids();
     if (position != muse::nidx) {
         origin_parts_.insert(origin_parts_.begin() + std::min(position, origin_parts_.size()), p_id);
-    } else if (muse::contains(parts, p)) {
+    } else if (muse::contains(part_ids, p_id)) {
         loia::HashMap<PartId, size_t> order;
-        for (size_t i = 0; i < parts.size(); ++i) {
-            order[EngravingObject::dom_handle(parts[i])] = i;
+        for (size_t i = 0; i < part_ids.size(); ++i) {
+            order[part_ids[i]] = i;
         }
 
         auto it = std::lower_bound(origin_parts_.begin(), origin_parts_.end(), p_id, [&order](PartId part1, PartId part2) noexcept {

@@ -155,9 +155,49 @@ enum class SystemDividerType : unsigned char;
 //
 //    a Score has always an associated MasterScore
 
+struct ScoreSlotTable {
+    struct Slot {
+        Score *score = nullptr;
+        uint32_t generation = 1;
+    };
+
+    loia::Vec<Slot> slots;
+
+    DomId register_score(Score *score) {
+        for (loia::usize i = 0; i < slots.size(); ++i) {
+            if (!slots[i].score && slots[i].generation < DomId::max_generation) {
+                slots[i].score = score;
+                return DomId::make(static_cast<uint32_t>(i + 1u), slots[i].generation, ElementType::SCORE);
+            }
+        }
+        slots.push_back(Slot{score, 1u});
+        return DomId::make(static_cast<uint32_t>(slots.size()), 1u, ElementType::SCORE);
+    }
+
+    void unregister_score(DomId id) noexcept {
+        if (id.is_null() || id.is_layout_pool() || id.type() != ElementType::SCORE) return;
+        const uint32_t idx = id.index();
+        if (idx >= slots.size()) return;
+        Slot &slot = slots[idx];
+        if (slot.generation != id.generation()) return;
+        slot.score = nullptr;
+        if (slot.generation < DomId::max_generation) ++slot.generation;
+    }
+
+    Score *get(DomId id) const noexcept {
+        if (id.is_null() || id.is_layout_pool() || id.type() != ElementType::SCORE) return nullptr;
+        const uint32_t idx = id.index();
+        if (idx >= slots.size()) return nullptr;
+        const Slot &slot = slots[idx];
+        return slot.score && slot.generation == id.generation() ? slot.score : nullptr;
+    }
+};
+
 struct Score : EngravingObject {
 private:
-    // Declared first so dom_pool_ and link_pool_ outlive all DOM children and layout teardown.
+    // Declared first so score_slots_, dom_pool_, and link_pool_ outlive all DOM children and layout teardown.
+    loia::Optional<loia::Box<ScoreSlotTable>> owned_score_slots_;
+    ScoreSlotTable *score_slots_ = nullptr;
     loia::Optional<loia::Box<DomPoolStore>> owned_dom_pool_;
     DomPoolStore *dom_pool_ = nullptr;
     loia::Optional<loia::Box<LinkGroupPool>> owned_link_pool_;
@@ -192,9 +232,13 @@ public:
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    DummyParent *dummy() const { return dummy_; }
+    DummyParent *dummy() const { return resolve(dummy_); }
 
-    const loia::Vec<EngravingObject *> &owned_children() const { return owned_children_; }
+    DomHandleRange<EngravingObject> owned_children() const noexcept {
+        return DomHandleRange<EngravingObject>(this, owned_children_.as_span());
+    }
+
+    const loia::Vec<ObjectId> &owned_child_ids() const noexcept { return owned_children_; }
 
     bool no_staves() const { return staves_.empty(); }
 
@@ -215,7 +259,9 @@ public:
 
     void remove_chord_rest(ChordRest *cr, bool clear_segment);
 
-    const loia::Vec<Staff *> &staves() const { return staves_; }
+    DomHandleRange<Staff> staves() const noexcept { return DomHandleRange<Staff>(this, staves_.as_span()); }
+
+    const loia::Vec<StaffId> &staff_ids() const noexcept { return staves_; }
 
     size_t nstaves() const { return staves_.size(); }
 
@@ -227,7 +273,7 @@ public:
     staff_idx_t staff_idx(const Staff *) const;
     staff_idx_t staff_idx(const Part *) const;
 
-    Staff *staff(size_t n) const { return (n < staves_.size()) ? staves_[n] : nullptr; }
+    Staff *staff(size_t n) const { return (n < staves_.size()) ? resolve(staves_[n]) : nullptr; }
 
     Staff *staff_by_id(const muse::ID &staff_id) const;
     Part *part_by_id(const muse::ID &part_id) const;
@@ -322,7 +368,10 @@ public:
     void add_layout_flags(LayoutFlags);
     void set_instruments_changed(bool);
 
-    const loia::Vec<Part *> &parts() const;
+    DomHandleRange<Part> parts() const noexcept;
+
+    const loia::Vec<PartId> &part_ids() const noexcept { return parts_; }
+
     size_t visible_part_count() const;
     loia::Vec<Part *> visible_parts() const;
     loia::Vec<SharedPart *> shared_parts() const;
@@ -549,12 +598,33 @@ public:
     template <typename T>
     T *resolve(DomHandle<T> h) const noexcept {
         if (h.is_null()) return nullptr;
-        const DomPoolStore *pool = h.id.is_layout_pool() ? layout_dom_pool_ : dom_pool_;
-        return pool ? pool->get(h) : nullptr;
+        if constexpr (loia::is_same_v<T, MasterScore>) {
+            if (h.id.type() == ElementType::SCORE) {
+                Score *sc = score_slots_ ? score_slots_->get(h.id) : nullptr;
+                return sc && sc->is_master() ? static_cast<T *>(sc) : nullptr;
+            }
+            return nullptr;
+        } else if constexpr (loia::is_same_v<T, Score>) {
+            if (h.id.type() == ElementType::SCORE) {
+                return score_slots_ ? score_slots_->get(h.id) : nullptr;
+            }
+            return nullptr;
+        } else {
+            if constexpr (loia::is_same_v<T, EngravingObject>) {
+                if (h.id.type() == ElementType::SCORE) {
+                    return score_slots_ ? score_slots_->get(h.id) : nullptr;
+                }
+            }
+            const DomPoolStore *pool = h.id.is_layout_pool() ? layout_dom_pool_ : dom_pool_;
+            return pool ? pool->get(h) : nullptr;
+        }
     }
 
     EngravingObject *resolve_object(DomId id) const noexcept {
         if (id.is_null()) return nullptr;
+        if (id.type() == ElementType::SCORE) {
+            return score_slots_ ? score_slots_->get(id) : nullptr;
+        }
         const DomPoolStore *pool = id.is_layout_pool() ? layout_dom_pool_ : dom_pool_;
         return pool ? pool->get_object(id) : nullptr;
     }
@@ -752,8 +822,8 @@ public:
 
     BracketType bracket_type(staff_idx_t staff_idx, size_t idx) const;
     size_t bracket_span(staff_idx_t staff_idx, size_t idx) const;
-    const loia::Vec<BracketItem *> &brackets(staff_idx_t staff_idx) const;
-    loia::Vec<BracketItem *> &brackets(staff_idx_t staff_idx);
+    DomHandleRange<BracketItem> brackets(staff_idx_t staff_idx) const;
+    loia::Vec<BracketItemId> &mut_bracket_ids(staff_idx_t staff_idx);
     size_t bracket_levels(staff_idx_t staff_idx) const;
 
 protected:
@@ -809,8 +879,8 @@ private:
     int page_number_offset_ = 0; // Offset for page numbers.
 
     MeasureBaseList measures_{this}; // here are the notes
-    loia::Vec<Part *> parts_;
-    loia::Vec<Staff *> staves_;
+    loia::Vec<PartId> parts_;
+    loia::Vec<StaffId> staves_;
     loia::Vec<StaffId> system_object_staves_;
     RangeLocks system_locks_{this};
 
@@ -819,14 +889,14 @@ private:
     SpannerMap spanner_{this};
     loia::Vec<SpannerId> unmanaged_spanner_;
 
-    loia::Vec<loia::Vec<BracketItem *>> brackets_;
+    loia::Vec<loia::Vec<BracketItemId>> brackets_;
 
     //
     // objects generated by layout:
     //
 
     // Authored entries never participate in layout; systems own generated clones.
-    loia::BTreeMap<size_t, loia::Array<OwnedPtr<SystemDivider>, 2>> system_dividers_;
+    loia::BTreeMap<size_t, loia::Array<SystemDividerId, 2>> system_dividers_;
 
     MStyle style_;
     ChordList chord_list_;
@@ -850,10 +920,10 @@ private:
 
     friend struct EngravingObject;
     void add_owned_child(EngravingObject *o);
-    void remove_owned_child(EngravingObject *o);
+    void remove_owned_child(ObjectId id);
 
-    DummyParent *dummy_ = nullptr;
-    loia::Vec<EngravingObject *> owned_children_;
+    DummyParentId dummy_{};
+    loia::Vec<ObjectId> owned_children_;
     LayoutOptions layout_options_;
 
     loia::Optional<loia::Box<PaddingTables>> padding_tables_;
@@ -886,6 +956,11 @@ static inline Score *to_score(EngravingObject *e) {
 static inline const Score *to_score(const EngravingObject *e) {
     assert(!e || e->is_score());
     return static_cast<const Score *>(e);
+}
+
+template <typename T>
+inline T *resolve_dom_handle(const Score *score, DomHandle<T> h) noexcept {
+    return score ? score->resolve(h) : nullptr;
 }
 
 template <typename T>

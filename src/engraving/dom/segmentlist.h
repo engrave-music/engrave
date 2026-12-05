@@ -35,9 +35,11 @@ struct SegmentKey {
 };
 
 struct SegmentList {
-    explicit SegmentList(Measure *owner = nullptr) : owner_(owner) {}
+    explicit SegmentList(Measure *owner = nullptr);
 
     void set_source_owner(Measure *owner);
+
+    void set_score(Score *score) noexcept { score_ = score; }
 
     void clear();
     loia::Vec<Segment *> take_all();
@@ -52,19 +54,21 @@ struct SegmentList {
 
     bool empty() const noexcept { return items_.empty(); }
 
-    const loia::Vec<Segment *> &items() const noexcept { return items_; }
+    DomHandleRange<Segment> items() const noexcept { return DomHandleRange<Segment>(score_, items_.as_span()); }
+
+    const loia::Vec<SegmentId> &item_ids() const noexcept { return items_; }
 
     const loia::Vec<SegmentKey> &keys() const noexcept { return keys_; }
 
     Segment *at(int index) const;
 
-    Segment *first() const { return items_.empty() ? nullptr : items_.front(); }
+    Segment *first() const;
 
     Segment *first_active() const;
     Segment *first(SegmentType) const;
     Segment *first(ElementFlag) const;
 
-    Segment *last() const { return items_.empty() ? nullptr : items_.back(); }
+    Segment *last() const;
 
     Segment *last(ElementFlag) const;
     Segment *last(SegmentType) const;
@@ -79,70 +83,75 @@ struct SegmentList {
 
     struct Iterator {
     private:
-        Segment *const *p_;
+        const Score *score_ = nullptr;
+        const SegmentId *p_ = nullptr;
     public:
-        explicit Iterator(Segment *const *p) noexcept : p_(p) {}
+        constexpr Iterator() noexcept = default;
 
-        Iterator &operator++() noexcept {
+        constexpr Iterator(const Score *score, const SegmentId *p) noexcept : score_(score), p_(p) {}
+
+        constexpr Iterator &operator++() noexcept {
             ++p_;
             return *this;
         }
 
-        Iterator operator++(int) noexcept {
+        constexpr Iterator operator++(int) noexcept {
             Iterator i = *this;
             ++p_;
             return i;
         }
 
-        bool operator==(const Iterator &i) const noexcept { return p_ == i.p_; }
+        constexpr bool operator==(const Iterator &i) const noexcept { return p_ == i.p_; }
 
-        bool operator!=(const Iterator &i) const noexcept { return p_ != i.p_; }
+        constexpr bool operator!=(const Iterator &i) const noexcept { return p_ != i.p_; }
 
-        Segment &operator*() const noexcept { return **p_; }
-
-        Segment *operator->() const noexcept { return *p_; }
+        Segment &operator*() const noexcept;
+        Segment *operator->() const noexcept;
     };
 
     struct ConstIterator {
     private:
-        Segment *const *p_;
+        const Score *score_ = nullptr;
+        const SegmentId *p_ = nullptr;
     public:
-        explicit ConstIterator(Segment *const *p) noexcept : p_(p) {}
+        constexpr ConstIterator() noexcept = default;
 
-        ConstIterator &operator++() noexcept {
+        constexpr ConstIterator(const Score *score, const SegmentId *p) noexcept : score_(score), p_(p) {}
+
+        constexpr ConstIterator &operator++() noexcept {
             ++p_;
             return *this;
         }
 
-        ConstIterator operator++(int) noexcept {
+        constexpr ConstIterator operator++(int) noexcept {
             ConstIterator i = *this;
             ++p_;
             return i;
         }
 
-        bool operator==(const ConstIterator &i) const noexcept { return p_ == i.p_; }
+        constexpr bool operator==(const ConstIterator &i) const noexcept { return p_ == i.p_; }
 
-        bool operator!=(const ConstIterator &i) const noexcept { return p_ != i.p_; }
+        constexpr bool operator!=(const ConstIterator &i) const noexcept { return p_ != i.p_; }
 
-        const Segment &operator*() const noexcept { return **p_; }
-
-        const Segment *operator->() const noexcept { return *p_; }
+        const Segment &operator*() const noexcept;
+        const Segment *operator->() const noexcept;
     };
 
-    Iterator begin() noexcept { return Iterator(items_.data()); }
+    Iterator begin() noexcept { return Iterator(score_, items_.data()); }
 
-    Iterator end() noexcept { return Iterator(items_.data() + items_.size()); }
+    Iterator end() noexcept { return Iterator(score_, items_.data() + items_.size()); }
 
-    ConstIterator begin() const noexcept { return ConstIterator(items_.data()); }
+    ConstIterator begin() const noexcept { return ConstIterator(score_, items_.data()); }
 
-    ConstIterator end() const noexcept { return ConstIterator(items_.data() + items_.size()); }
+    ConstIterator end() const noexcept { return ConstIterator(score_, items_.data() + items_.size()); }
 
 private:
     void invalidate_owner();
     void reindex_from(size_t start_idx) noexcept;
 
     Measure *owner_ = nullptr;
-    loia::Vec<Segment *> items_;
+    Score *score_ = nullptr;
+    loia::Vec<SegmentId> items_;
     loia::Vec<SegmentKey> keys_;
 };
 } // namespace mu::engraving

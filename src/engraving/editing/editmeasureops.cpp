@@ -284,7 +284,7 @@ void Score::restore_initial_key_sig_and_time_sig() {
     static constexpr Fraction start_tick = Fraction(0, 1);
 
     Measure *first_meas = first_measure();
-    for (Staff *staff : staves_) {
+    for (Staff *staff : staves()) {
         Key concert_key = Key::C;
         Key transposed_key = concert_key;
         const Part *part = staff->part();
@@ -454,7 +454,9 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
                 }
                 loia::SmallVec<EngravingItem *, 8> elist;
                 if (all_staves) {
-                    elist.append_range(segment->elist());
+                    for (EngravingItem *item : segment->elist()) {
+                        elist.push_back(item);
+                    }
                 } else {
                     elist.push_back(bl);
                 }

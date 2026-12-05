@@ -70,9 +70,11 @@ public:
     staff_idx_t rstaff() const;
     staff_idx_t idx() const;
 
-    Part *part() const { return part_; }
+    Part *part() const;
 
-    void set_part(Part *p) { part_ = p; }
+    PartId part_id() const noexcept { return part_; }
+
+    void set_part(Part *p);
 
     Part *origin_part(const Fraction &tick) const;
 
@@ -303,7 +305,7 @@ private:
     void update_visibility_voices(const Staff *master_staff, const TracksMap &tracks);
 
     ID id_ = ::mu::engraving::invalid_id;
-    Part *part_ = nullptr;
+    PartId part_{};
 
     ClefList clefs_;
     ClefTypeList default_clef_type_;

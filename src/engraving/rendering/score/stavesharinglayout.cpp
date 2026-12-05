@@ -464,7 +464,7 @@ bool StaveSharingLayout::same_instrument(track_idx_t prev_track, track_idx_t nex
 // their keys number the digits alike.
 bool StaveSharingLayout::same_jianpu_numbering(track_idx_t prev_track, track_idx_t next_track, const Fraction &tick,
                                                const StaveSharingContext &ctx, const Staff *destination) {
-    const loia::Vec<Staff *> &shared_staves = ctx.cur_shared_part->staves();
+    const auto shared_staves = ctx.cur_shared_part->staves();
     const bool uses_jianpu = destination ?
                                  destination->is_jianpu_staff(tick) :
                                  std::ranges::any_of(shared_staves, [&tick](const Staff *staff) { return staff->is_jianpu_staff(tick); });

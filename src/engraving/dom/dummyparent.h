@@ -38,7 +38,9 @@ public:
     DummyParent(Score *score);
     ~DummyParent();
 
-    const loia::Vec<EngravingObject *> &owned() const { return owned_; }
+    DomHandleRange<EngravingObject> owned() const noexcept { return DomHandleRange<EngravingObject>(score(), owned_.as_span()); }
+
+    const loia::Vec<ObjectId> &owned_ids() const noexcept { return owned_; }
 
     PropertyValue get_property_impl(Pid) const { return PropertyValue(); }
 
@@ -47,8 +49,8 @@ public:
 private:
     friend struct EngravingObject;
     void add_owned(EngravingObject *o);
-    void remove_owned(EngravingObject *o);
+    void remove_owned(ObjectId id);
 
-    loia::Vec<EngravingObject *> owned_;
+    loia::Vec<ObjectId> owned_;
 };
 } // namespace mu::engraving

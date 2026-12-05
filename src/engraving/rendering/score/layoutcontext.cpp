@@ -93,11 +93,8 @@ const Score *DomAccessor::score() const { return get_score_->score(); }
 
 Score *DomAccessor::score() { return get_score_->score(); }
 
-const loia::Vec<Part *> &DomAccessor::parts() const {
-    IF_ASSERT_FAILED(score()) {
-        static const loia::Vec<Part *> dummy;
-        return dummy;
-    }
+DomHandleRange<Part> DomAccessor::parts() const {
+    IF_ASSERT_FAILED(score()) { return {}; }
     return score()->parts();
 }
 
@@ -159,11 +156,8 @@ size_t DomAccessor::visible_staff_count() const {
     return std::ranges::count_if(staves(), &Staff::layout_show);
 }
 
-const loia::Vec<Staff *> &DomAccessor::staves() const {
-    IF_ASSERT_FAILED(score()) {
-        static const loia::Vec<Staff *> dummy;
-        return dummy;
-    }
+DomHandleRange<Staff> DomAccessor::staves() const {
+    IF_ASSERT_FAILED(score()) { return {}; }
     return score()->staves();
 }
 
@@ -267,7 +261,7 @@ const RangeLocks *DomAccessor::page_locks() const {
 
 const PaddingTable &DomAccessor::padding_table() const { return score()->padding_tables().horizontal_padding_table(); }
 
-const loia::Vec<BracketItem *> &DomAccessor::brackets(staff_idx_t staff_idx) const { return score()->brackets(staff_idx); }
+DomHandleRange<BracketItem> DomAccessor::brackets(staff_idx_t staff_idx) const { return score()->brackets(staff_idx); }
 
 ChordRest *DomAccessor::find_cr(Fraction tick, track_idx_t track) {
     IF_ASSERT_FAILED(score()) { return nullptr; }

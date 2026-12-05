@@ -9,6 +9,7 @@
 
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/beam.h"
+#include "engraving/dom/box.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordline.h"
 #include "engraving/dom/domid.h"
@@ -21,7 +22,9 @@
 #include "engraving/dom/harppedaldiagram.h"
 #include "engraving/dom/lyrics.h"
 #include "engraving/dom/measure.h"
+#include "engraving/dom/measurenumber.h"
 #include "engraving/dom/mmrest.h"
+#include "engraving/dom/mmrestrange.h"
 #include "engraving/dom/note.h"
 #include "engraving/dom/page.h"
 #include "engraving/dom/part.h"
@@ -30,10 +33,12 @@
 #include "engraving/dom/segment.h"
 #include "engraving/dom/sharedpart.h"
 #include "engraving/dom/slur.h"
+#include "engraving/dom/spacer.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/stafftext.h"
 #include "engraving/dom/stringtunings.h"
 #include "engraving/dom/system.h"
+#include "engraving/dom/text.h"
 #include "engraving/dom/tie.h"
 #include "engraving/dom/timesig.h"
 #include "engraving/dom/tremolotwochord.h"
@@ -1368,4 +1373,185 @@ TEST(DomPool, RemainingSemanticCrossRefsGenerationalSafetyOnDestroyedTargets) {
         master.rebuild_midi_mapping();
         EXPECT_EQ(master.midi_mapping().size(), before_count);
     }
+}
+
+TEST(DomPool, BackboneOwnershipTreeDomHandlesScoreSlotsRangeAndMStaffTeardown) {
+    static_assert(sizeof(EngravingObject) == 48);
+    static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 136);
+    static_assert(sizeof(void *) != 8 || sizeof(Segment) == 360);
+    static_assert(std::random_access_iterator<DomHandleRange<EngravingItem>::Iterator>);
+
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.70"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <StaffText><text>dolce</text></StaffText>
+    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    <Rest><durationType>half</durationType></Rest>
+    <Rest><durationType>quarter</durationType></Rest>
+  </voice></Measure>
+</Staff></Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &document = **opened;
+    auto &master = master_of(document);
+    DomPoolStore *authored = master.dom_pool();
+    ASSERT_NE(authored, nullptr);
+
+    // 1. Score DomId registration for MasterScore and Excerpt Score, plus generation bump on excerpt teardown.
+    const ScoreId master_id = EngravingObject::dom_handle<Score>(&master);
+    ASSERT_FALSE(master_id.is_null());
+    EXPECT_EQ(master_id.type(), ElementType::SCORE);
+    EXPECT_EQ(master.resolve(master_id), &master);
+    EXPECT_EQ(master.resolve(MasterScoreId{master_id.id}), &master);
+    EXPECT_EQ(master.resolve(ObjectId{master_id.id}), &master);
+    EXPECT_EQ(master.resolve_object(master_id.id), &master);
+
+    Score *excerpt1 = master.create_score();
+    const ScoreId ex1_id = EngravingObject::dom_handle<Score>(excerpt1);
+    ASSERT_FALSE(ex1_id.is_null());
+    EXPECT_EQ(ex1_id.type(), ElementType::SCORE);
+    EXPECT_NE(ex1_id, master_id);
+    EXPECT_EQ(master.resolve(ex1_id), excerpt1);
+    EXPECT_EQ(excerpt1->resolve(ex1_id), excerpt1);
+    EXPECT_EQ(excerpt1->resolve(master_id), &master);
+    EXPECT_EQ(excerpt1->resolve(MasterScoreId{ex1_id.id}), nullptr);
+    EXPECT_EQ(excerpt1->dummy()->parent(), excerpt1);
+    EXPECT_EQ(excerpt1->dummy()->ownership_parent(), excerpt1);
+
+    delete excerpt1;
+    EXPECT_EQ(master.resolve(ex1_id), nullptr);
+    EXPECT_EQ(master.resolve_object(ex1_id.id), nullptr);
+
+    Score *excerpt2 = master.create_score();
+    const ScoreId ex2_id = EngravingObject::dom_handle<Score>(excerpt2);
+    EXPECT_EQ(ex2_id.index(), ex1_id.index());
+    EXPECT_EQ(ex2_id.generation(), ex1_id.generation() + 1u);
+    EXPECT_EQ(master.resolve(ex2_id), excerpt2);
+    EXPECT_EQ(master.resolve(ex1_id), nullptr);
+    delete excerpt2;
+
+    // 2. Uniform EngravingObject::ownership_parent() / parent() across Score, DummyParent, Part, Staff, Measure, Segment, Chord, Note.
+    Part *part = master.parts().front();
+    Staff *staff = master.staves().front();
+    Measure *m1 = master.first_measure();
+    Segment *cr_seg = m1->first(SegmentType::CHORD_REST);
+    Chord *chord = to_chord(cr_seg->element(0));
+    Note *note = chord->up_note();
+    ASSERT_TRUE(part && staff && m1 && cr_seg && chord && note);
+
+    EXPECT_EQ(master.parent(), nullptr);
+    EXPECT_EQ(master.ownership_parent(), nullptr);
+    EXPECT_EQ(master.dummy()->parent(), &master);
+    EXPECT_EQ(master.dummy()->ownership_parent(), &master);
+    EXPECT_EQ(part->ownership_parent(), &master);
+    EXPECT_EQ(staff->ownership_parent(), part);
+    EXPECT_EQ(m1->ownership_parent(), &master);
+    EXPECT_EQ(cr_seg->ownership_parent(), m1);
+    EXPECT_EQ(chord->ownership_parent(), cr_seg);
+    EXPECT_EQ(note->ownership_parent(), chord);
+
+    OwnedPtr<StaffText> parked(Factory::create_staff_text(master.dummy()));
+    EXPECT_EQ(parked->parent(), master.dummy());
+    EXPECT_EQ(parked->ownership_parent(), nullptr);
+    EXPECT_TRUE(muse::contains(master.dummy()->owned(), static_cast<EngravingObject *>(parked.get())));
+    parked.reset();
+
+    // 3. DomHandleRange zero-copy view checks across backbone collections.
+    const auto parts_range = master.parts();
+    ASSERT_EQ(parts_range.size(), 1u);
+    EXPECT_FALSE(parts_range.empty());
+    EXPECT_EQ(parts_range[0], part);
+    EXPECT_EQ(parts_range.front(), part);
+    EXPECT_EQ(parts_range.back(), part);
+    EXPECT_EQ(parts_range.handles().data(), master.part_ids().data());
+
+    const auto part_staves_range = part->staves();
+    ASSERT_EQ(part_staves_range.size(), 1u);
+    EXPECT_EQ(part_staves_range.front(), staff);
+    EXPECT_EQ(part_staves_range.handles().data(), part->staff_ids().data());
+
+    const auto measures_range = master.measures()->items();
+    ASSERT_EQ(measures_range.size(), 1u);
+    EXPECT_EQ(measures_range[0], m1);
+    EXPECT_EQ(measures_range.handles().data(), master.measures()->item_ids().data());
+
+    const auto segs_range = m1->segments().items();
+    ASSERT_FALSE(segs_range.empty());
+    EXPECT_EQ(segs_range.handles().data(), m1->segments().item_ids().data());
+    EXPECT_TRUE(muse::contains(segs_range, cr_seg));
+
+    const auto elist_range = cr_seg->elist();
+    ASSERT_EQ(elist_range.size(), 1u);
+    EXPECT_EQ(elist_range.front(), chord);
+    EXPECT_EQ(elist_range.handles().data(), cr_seg->elist_ids().data());
+
+    const auto ann_range = cr_seg->annotations();
+    ASSERT_EQ(ann_range.size(), 1u);
+    EXPECT_TRUE(ann_range.front()->is_staff_text());
+    EXPECT_EQ(ann_range.handles().data(), cr_seg->annotation_ids().data());
+
+    // 4. TBox::text_ handle ownership & ctor/dtor teardown.
+    const uint64_t live_before_tbox = authored->total_live();
+    {
+        OwnedPtr<TBox> tbox(Factory::create_t_box(&master));
+        ASSERT_NE(tbox->text(), nullptr);
+        EXPECT_EQ(tbox->text()->ownership_parent(), tbox.get());
+        EXPECT_EQ(authored->total_live(), live_before_tbox + 2u);
+    }
+    EXPECT_EQ(authored->total_live(), live_before_tbox);
+
+    // 5. MStaff value-move construction, move-assignment, and teardown via handles with zero pool leaks.
+    const uint64_t live_before_mstaff = authored->total_live();
+    {
+        MeasureNumber *mn = Factory::create_measure_number(m1);
+        MMRestRange *mmr = Factory::create_mm_rest_range(m1);
+        Spacer *sp_up = Factory::create_spacer(m1);
+        Spacer *sp_dn = Factory::create_spacer(m1);
+        const MeasureNumberId mn_id = EngravingObject::dom_handle(mn);
+        const MMRestRangeId mmr_id = EngravingObject::dom_handle(mmr);
+        const SpacerId up_id = EngravingObject::dom_handle(sp_up);
+        const SpacerId dn_id = EngravingObject::dom_handle(sp_dn);
+        EXPECT_EQ(authored->total_live(), live_before_mstaff + 4u);
+
+        MStaff ms1(&master);
+        ms1.set_measure_number(mn);
+        ms1.set_mm_range_text(mmr);
+        ms1.set_vspacer_up(sp_up);
+        ms1.set_vspacer_down(sp_dn);
+
+        MStaff ms2(loia::move(ms1));
+        EXPECT_EQ(ms1.measure_number(), nullptr);
+        EXPECT_EQ(ms1.mm_range_text(), nullptr);
+        EXPECT_EQ(ms1.vspacer_up(), nullptr);
+        EXPECT_EQ(ms1.vspacer_down(), nullptr);
+        EXPECT_EQ(ms2.measure_number(), mn);
+        EXPECT_EQ(ms2.mm_range_text(), mmr);
+        EXPECT_EQ(ms2.vspacer_up(), sp_up);
+        EXPECT_EQ(ms2.vspacer_down(), sp_dn);
+
+        MStaff ms3(&master);
+        Spacer *replaced_up = Factory::create_spacer(m1);
+        const SpacerId replaced_id = EngravingObject::dom_handle(replaced_up);
+        ms3.set_vspacer_up(replaced_up);
+        EXPECT_EQ(authored->total_live(), live_before_mstaff + 5u);
+
+        ms3 = loia::move(ms2);
+        EXPECT_EQ(master.resolve(replaced_id), nullptr);
+        EXPECT_EQ(authored->total_live(), live_before_mstaff + 4u);
+        EXPECT_EQ(ms3.measure_number(), mn);
+        EXPECT_EQ(ms3.mm_range_text(), mmr);
+        EXPECT_EQ(ms3.vspacer_up(), sp_up);
+        EXPECT_EQ(ms3.vspacer_down(), sp_dn);
+
+        // Destroying ms3 deletes all 4 handle-owned items.
+        (void) mn_id;
+        (void) mmr_id;
+        (void) up_id;
+        (void) dn_id;
+    }
+    EXPECT_EQ(authored->total_live(), live_before_mstaff);
 }

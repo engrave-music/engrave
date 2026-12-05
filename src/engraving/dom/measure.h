@@ -64,32 +64,30 @@ enum class MeasureNumberMode : char {
 ///   Per staff values of measure.
 
 struct MStaff {
-    MStaff() = default;
+    explicit MStaff(Score *score = nullptr) noexcept : score_(score) {}
 
-    ~MStaff();
+    ~MStaff() noexcept;
     MStaff(const MStaff &);
     MStaff &operator=(const MStaff &) = delete;
     MStaff(MStaff &&other) noexcept;
     MStaff &operator=(MStaff &&other) noexcept;
 
+    Score *score() const noexcept { return score_; }
+
     void set_score(Score *);
     void set_track(track_idx_t);
 
-    MeasureNumber *measure_number() const { return measure_number_; }
+    MeasureNumber *measure_number() const noexcept;
+    void set_measure_number(MeasureNumber *t) noexcept;
 
-    void set_measure_number(MeasureNumber *t) { measure_number_ = t; }
+    MMRestRange *mm_range_text() const noexcept;
+    void set_mm_range_text(MMRestRange *r) noexcept;
 
-    MMRestRange *mm_range_text() const { return mm_range_text_; }
+    Spacer *vspacer_up() const noexcept;
+    void set_vspacer_up(Spacer *s) noexcept;
 
-    void set_mm_range_text(MMRestRange *r) { mm_range_text_ = r; }
-
-    Spacer *vspacer_up() const { return vspacer_up_; }
-
-    void set_vspacer_up(Spacer *s) { vspacer_up_ = s; }
-
-    Spacer *vspacer_down() const { return vspacer_down_; }
-
-    void set_vspacer_down(Spacer *s) { vspacer_down_ = s; }
+    Spacer *vspacer_down() const noexcept;
+    void set_vspacer_down(Spacer *s) noexcept;
 
     bool has_voices() const { return has_voices_; }
 
@@ -116,10 +114,11 @@ struct MStaff {
     void set_measure_repeat_count(int n) { measure_repeat_count_ = n; }
 
 private:
-    MeasureNumber *measure_number_ = nullptr; // Measure number text object
-    MMRestRange *mm_range_text_ = nullptr;    // Multi measure rest range text object
-    Spacer *vspacer_up_ = nullptr;
-    Spacer *vspacer_down_ = nullptr;
+    Score *score_ = nullptr;
+    MeasureNumberId measure_number_{}; // Measure number text object
+    MMRestRangeId mm_range_text_{};    // Multi measure rest range text object
+    SpacerId vspacer_up_{};
+    SpacerId vspacer_down_{};
     bool has_voices_ = false; // indicates that MStaff contains more than one voice,
                               // this changes some layout rules
 
@@ -201,7 +200,9 @@ public:
 
     const loia::Vec<MStaff> &mstaves() const { return mstaves_; }
 
-    const loia::Vec<Tuplet *> &tuplets() const { return tuplets_; }
+    DomHandleRange<Tuplet> tuplets() const noexcept { return DomHandleRange<Tuplet>(score(), tuplets_.as_span()); }
+
+    const loia::Vec<TupletId> &tuplet_ids() const noexcept { return tuplets_; }
 
     loia::Vec<MStaff> &mstaves() { return mstaves_; }
 
@@ -497,7 +498,7 @@ private:
     friend struct CloneDispatch;
 
     void add_owned_tuplet(Tuplet *t);
-    void remove_owned_tuplet(Tuplet *t);
+    void remove_owned_tuplet(TupletId id);
 
     Measure(Score *parent);
     Measure(const Measure &);
@@ -511,7 +512,7 @@ private:
     const MStaff *mstaff(staff_idx_t staff_index) const;
 
     loia::Vec<MStaff> mstaves_;
-    loia::Vec<Tuplet *> tuplets_;
+    loia::Vec<TupletId> tuplets_;
     SegmentList segments_{this};
 
     double user_stretch_ = 0.0;

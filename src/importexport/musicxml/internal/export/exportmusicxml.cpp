@@ -1201,7 +1201,7 @@ void ExportMusicXml::calc_divisions() {
     // init
     fractions.clear();
 
-    const loia::Vec<Part *> &il = score_->parts();
+    const auto il = score_->parts();
 
     for (size_t idx = 0; idx < il.size(); ++idx) {
         Part *part = il[idx];

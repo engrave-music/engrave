@@ -933,7 +933,7 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
             TremoloTwoChord *prev_tremolo = nullptr;
             for (Segment *oseg = m->first(); oseg; oseg = oseg->next()) {
                 Segment *ns = nullptr; //create segment later, on demand
-                const auto annotations = oseg->annotations();
+                const auto annotations = oseg->annotations().to_vec();
                 for (EngravingItem *e : annotations) {
                     if (e->generated() || e->exclude_from_other_parts()) {
                         continue;
@@ -1322,7 +1322,7 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
 
                     ncr->check_staff_move_validity();
                     // creating copy for iteration, cause seg->annotations() may change during loop
-                    const loia::Vec<EngravingItem *> iterable_annotations = seg->annotations();
+                    const loia::Vec<EngravingItem *> iterable_annotations = seg->annotations().to_vec();
 
                     for (EngravingItem *e : iterable_annotations) {
                         if (!e) {
@@ -1558,7 +1558,7 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
                     }
                 }
 
-                const auto annotations = oseg->annotations();
+                const auto annotations = oseg->annotations().to_vec();
                 for (EngravingItem *e : annotations) {
                     if (e->generated() || e->exclude_from_other_parts()) {
                         continue;

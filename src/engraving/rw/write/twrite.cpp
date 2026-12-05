@@ -841,8 +841,8 @@ void TWrite::write_system_dividers(const Score *score, XmlWriter &xml, WriteCont
     xml.start_element("SystemDividers");
     for (const auto &[index, dividers] : score->system_dividers()) {
         xml.start_element("system", {{"idx", index}});
-        for (const auto &divider : dividers) {
-            if (divider) write(divider.get(), xml, ctx);
+        for (const SystemDividerId divider_id : dividers) {
+            if (const SystemDivider *divider = score->resolve(divider_id)) write(divider, xml, ctx);
         }
         xml.end_element();
     }

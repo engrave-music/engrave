@@ -67,10 +67,12 @@ Part::Part(Score *s, ElementType type) : EngravingObject(type, s) {
 }
 
 Part::~Part() {
-    for (Staff *s : staves_) {
-        if (s) {
-            if (s->part() == this) s->set_part(nullptr);
-            if (s->parent() == this) s->move_to_dummy();
+    const ObjectId self_id = dom_handle();
+    const PartId self_part_id = dom_handle<Part>();
+    for (StaffId sid : staves_) {
+        if (Staff *s = resolve(sid)) {
+            if (s->part_id() == self_part_id) s->set_part(nullptr);
+            if (s->parent_id() == self_id) s->move_to_dummy();
         }
     }
     // A part is not an item, so nothing else unregisters its id. The register lives
@@ -102,7 +104,7 @@ Staff *Part::staff(staff_idx_t idx) const {
         return nullptr;
     }
 
-    return staves_[idx];
+    return resolve(staves_[idx]);
 }
 
 //---------------------------------------------------------
@@ -130,8 +132,8 @@ const Part *Part::master_part() const {
         return this;
     }
 
-    Staff *st = staves_[0];
-    if (!st->has_links()) {
+    Staff *st = resolve(staves_[0]);
+    if (!st || !st->has_links()) {
         return this;
     }
 
@@ -170,7 +172,7 @@ size_t Part::nstaves() const { return staves_.size(); }
 
 size_t Part::visible_staves_count() const {
     size_t result = 0;
-    for (const Staff *staff : staves_) {
+    for (const Staff *staff : staves()) {
         if (staff->show()) {
             ++result;
         }
@@ -179,14 +181,14 @@ size_t Part::visible_staves_count() const {
     return result;
 }
 
-size_t Part::layout_visible_staves_count() const { return std::ranges::count_if(staves_, &Staff::layout_show); }
+size_t Part::layout_visible_staves_count() const { return std::ranges::count_if(staves(), &Staff::layout_show); }
 
-const loia::Vec<Staff *> &Part::staves() const { return staves_; }
+DomHandleRange<Staff> Part::staves() const noexcept { return DomHandleRange<Staff>(score(), staves_.as_span()); }
 
 loia::FlatSet<staff_idx_t> Part::stave_idx_list() const {
     loia::FlatSet<staff_idx_t> result;
 
-    for (const Staff *stave : staves_) {
+    for (const Staff *stave : staves()) {
         if (!stave) {
             continue;
         }
@@ -198,11 +200,16 @@ loia::FlatSet<staff_idx_t> Part::stave_idx_list() const {
 }
 
 void Part::append_staff(Staff *staff) {
-    staves_.push_back(staff);
+    assert(staff && !staff->dom_id().is_null());
+    staves_.push_back(EngravingObject::dom_handle(staff));
     source_child_added(*this, staff);
 }
 
-void Part::detach_staff(Staff *staff) { muse::remove(staves_, staff); }
+void Part::detach_staff(Staff *staff) {
+    if (staff && !staff->dom_id().is_null()) {
+        muse::remove(staves_, EngravingObject::dom_handle(staff));
+    }
+}
 
 void Part::clear_staves() {
     source_collection_cleared(*this, SourceCollection::STAVES);
@@ -240,10 +247,11 @@ void Part::set_staves(int n) {
 //---------------------------------------------------------
 
 void Part::insert_staff(Staff *staff, staff_idx_t idx) {
+    assert(staff && !staff->dom_id().is_null());
     if (idx >= staves_.size()) {
         idx = staves_.size();
     }
-    staves_.insert(staves_.begin() + idx, staff);
+    staves_.insert(staves_.begin() + idx, EngravingObject::dom_handle(staff));
     staff->set_part(this);
     source_child_added(*this, staff);
 }
@@ -253,7 +261,7 @@ void Part::insert_staff(Staff *staff, staff_idx_t idx) {
 //---------------------------------------------------------
 
 void Part::remove_staff(Staff *staff) {
-    if (!muse::remove(staves_, staff)) {
+    if (!staff || staff->dom_id().is_null() || !muse::remove(staves_, EngravingObject::dom_handle(staff))) {
         LOGD("Part::removeStaff: not found %p", staff);
         return;
     }
@@ -577,7 +585,7 @@ bool Part::set_property_impl(Pid id, const PropertyValue &property) {
 TrackRange Part::track_range() const {
     IF_ASSERT_FAILED(!staves_.empty()) { return {}; }
 
-    const track_idx_t start_track = staves_.front()->idx() * ::mu::engraving::voices;
+    const track_idx_t start_track = resolve(staves_.front())->idx() * ::mu::engraving::voices;
     return {start_track, start_track + staves_.size() * ::mu::engraving::voices};
 }
 

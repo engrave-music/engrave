@@ -443,6 +443,8 @@ struct EngravingObject {
     //! "not attached to anything" as null.
     EngravingObject *parent() const;
 
+    ObjectId parent_id() const noexcept { return parent_; }
+
     void set_ownership_parent(EngravingObject *p);
     //! The parent this object is attached to. Null while it is parked on the dummy,
     //! i.e. not attached to anything.
@@ -623,6 +625,7 @@ private:
     friend struct EIDRegister;
     friend struct Factory;
     friend struct LinkGroupPool;
+    friend struct Score;
 
     // Binds dom_id_ and pool_kind_ before T's constructor body runs so copy constructors
     // that link or enroll `this` (e.g. Chord/Note linked clones) observe valid pool identity.
@@ -656,10 +659,10 @@ private:
 
     void init_parent(EngravingObject *p);
     void do_set_parent(EngravingObject *p);
-    void attach_to_parent_list(bool allow_measure_tuplet);
+    void attach_to_parent_list(EngravingObject *p, bool allow_measure_tuplet);
     void do_set_score(Score *sc);
 
-    EngravingObject *parent_ = nullptr;
+    ObjectId parent_{};
     DomId dom_id_{};
     uint32_t link_group_id_ = 0;
     const ElementType type_ = ElementType::INVALID;

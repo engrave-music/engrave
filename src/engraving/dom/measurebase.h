@@ -109,9 +109,12 @@ public:
     Measure *next_measure_mm() const;
     Measure *prev_measure_mm() const;
 
-    ElementList &el() { return el_; }
+    DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
 
-    const ElementList &el() const { return el_; }
+    const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
+
+    void add_layout_element(EngravingItem *e);
+    bool remove_layout_element(EngravingItem *e);
 
     const MeasureBase *mb_with_preceding_section_break() const;
     LayoutBreak *section_break_element() const;
@@ -197,8 +200,8 @@ protected:
 
     Fraction len_{Fraction(0, 1)}; // actual length of measure
 
-    ElementList el_; // Measure(/tick) relative -elements: with defined start time
-                     // but outside the staff
+    loia::Vec<ItemId> el_; // Measure(/tick) relative -elements: with defined start time
+                           // but outside the staff
 private:
     friend struct MeasureBaseList;
 
@@ -210,13 +213,14 @@ private:
 struct MeasureBaseList {
     explicit MeasureBaseList(Score *owner = nullptr);
 
-    MeasureBase *first() const { return items_.empty() ? nullptr : items_.front(); }
+    MeasureBase *first() const;
+    MeasureBase *last() const;
 
-    MeasureBase *last() const { return items_.empty() ? nullptr : items_.back(); }
+    DomHandleRange<MeasureBase> items() const noexcept { return DomHandleRange<MeasureBase>(owner_, items_.as_span()); }
 
-    const loia::Vec<MeasureBase *> &items() const noexcept { return items_; }
+    const loia::Vec<MeasureBaseId> &item_ids() const noexcept { return items_; }
 
-    MeasureBase *at(size_t idx) const noexcept { return idx < items_.size() ? items_[idx] : nullptr; }
+    MeasureBase *at(size_t idx) const noexcept;
 
     void clear();
     loia::Vec<MeasureBase *> take_all();
@@ -241,7 +245,7 @@ private:
     void reindex_from(size_t start_idx);
 
     Score *owner_ = nullptr;
-    loia::Vec<MeasureBase *> items_;
+    loia::Vec<MeasureBaseId> items_;
     loia::Vec<int> ticks_;
 };
 } // namespace mu::engraving

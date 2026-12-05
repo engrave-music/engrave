@@ -183,21 +183,26 @@ TextBase *Hairpin::find_end_dynamic_or_expression(PlacementV placement_value, bo
         if (segment_tick > ref_tick) {
             break;
         }
-        for (EngravingItem *item : is_layout_copy() ? segment->rendered_annotations() : segment->annotations()) {
+        auto collect_item = [&](EngravingItem *item) {
             if (!item->is_dynamic() && !item->is_expression()) {
-                continue;
+                return;
             }
             if (ignore_invisible && !item->add_to_skyline()) {
-                continue;
+                return;
             }
             if (require_playable && (!item->is_dynamic() || !to_dynamic(item)->play_dynamic())) {
-                continue;
+                return;
             }
             bool ends_match = item->track() == track() && item->placement() == placement_value &&
                               item->get_property(Pid::VOICE_ASSIGNMENT) == get_property(Pid::VOICE_ASSIGNMENT);
             if (ends_match) {
                 dynamics_and_expr.push_back(to_text_base(item));
             }
+        };
+        if (is_layout_copy()) {
+            for (EngravingItem *item : segment->rendered_annotations()) collect_item(item);
+        } else {
+            for (EngravingItem *item : segment->annotations()) collect_item(item);
         }
         if (dynamics_and_expr.size() > 0) {
             break;

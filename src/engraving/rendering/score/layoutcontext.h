@@ -29,6 +29,7 @@
 #include <loia/string.h>
 #include <loia/vec.h>
 
+#include "../../dom/domid.h"
 #include "../../dom/mscore.h"
 #include "../../style/style.h"
 #include "../../types/fraction.h"
@@ -136,7 +137,7 @@ struct DomAccessor {
     DomAccessor(LayoutContext *s);
 
     // Const access
-    const loia::Vec<Part *> &parts() const;
+    DomHandleRange<Part> parts() const;
     size_t visible_part_count() const;
     loia::Vec<Part *> visible_parts() const;
 
@@ -147,7 +148,7 @@ struct DomAccessor {
 
     size_t nstaves() const;
     size_t visible_staff_count() const;
-    const loia::Vec<Staff *> &staves() const;
+    DomHandleRange<Staff> staves() const;
     const Staff *staff(staff_idx_t idx) const;
     bool all_staves_invisible() const;
 
@@ -172,7 +173,7 @@ struct DomAccessor {
 
     const PaddingTable &padding_table() const;
 
-    const loia::Vec<BracketItem *> &brackets(staff_idx_t staff_idx) const;
+    DomHandleRange<BracketItem> brackets(staff_idx_t staff_idx) const;
 
     // Mutable access
     loia::Vec<Page *> &pages();

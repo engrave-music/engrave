@@ -1029,7 +1029,7 @@ static void infer_from_title(loia::String &title, loia::String &inferred_subtitl
 
 static void resize_title_box(VBox *vbox) {
     double calculated_v_box_height = 0;
-    ElementList elist = vbox->el();
+    const auto elist = vbox->el();
     Score *score = vbox->score();
     for (EngravingItem *e : elist) {
         score->renderer()->layout_item(e);
@@ -1437,7 +1437,7 @@ void MusicXmlParserPass1::score_partwise() {
     loia::HashSet<const Part *> part_set;
 
     // handle the explicit brackets
-    const loia::Vec<Part *> &il = score_->parts();
+    const auto il = score_->parts();
     for (const auto &group : part_group_list) {
         if (group.start < 0 || group.span < 0 || static_cast<size_t>(group.start) >= il.size() ||
             static_cast<size_t>(group.span) > il.size() - static_cast<size_t>(group.start)) {

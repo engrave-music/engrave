@@ -108,18 +108,19 @@ static EngravingItem *display_copy(const EngravingItem &source, EngravingItem &p
 void MMRestLayout::clear_display_copies(Measure *measure) {
     if (auto *store = measure->score()->layout_data_store()) store->retire_measure_borrowers(*measure);
     measure->score()->clear_layout_copies(*measure);
-    const auto items = measure->el();
+    const auto items = measure->el().to_vec();
     for (auto *item : items) {
         if (!item->is_layout_copy()) continue;
-        measure->el().remove(item);
+        measure->remove_layout_element(item);
         delete item;
     }
     for (Segment &segment : measure->segments()) {
-        const auto annotations = segment.annotations();
+        const auto annotations = segment.annotations().to_vec();
         for (auto *item : annotations) {
             if (item->is_layout_copy()) segment.remove_layout_copy(item);
         }
-        const loia::SmallVec<EngravingItem *, 8> elements(segment.elist());
+        loia::SmallVec<EngravingItem *, 8> elements;
+        for (EngravingItem *el : segment.elist()) elements.push_back(el);
         for (auto *item : elements) {
             if (item && item->is_layout_copy()) segment.remove_layout_copy(item);
         }
@@ -204,11 +205,11 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
 void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last_measure, Measure *mmr_measure, LayoutContext &ctx) {
     clear_display_copies(mmr_measure);
     // Jumps and breaks belong to the last real measure; left markers to the first.
-    ElementList items = last_measure->el();
+    loia::Vec<EngravingItem *> items = last_measure->el().to_vec();
     for (EngravingItem *item : first_measure->el()) {
         if (item->is_marker() && first_measure != last_measure) items.push_back(item);
     }
-    for (const auto *item : items) mmr_measure->el().push_back(display_copy(*item, *mmr_measure));
+    for (const auto *item : items) mmr_measure->add_layout_element(display_copy(*item, *mmr_measure));
     mmr_measure->set_repeat_jump(last_measure->repeat_jump());
     mmr_measure->set_page_break(last_measure->page_break());
     mmr_measure->set_line_break(last_measure->line_break());

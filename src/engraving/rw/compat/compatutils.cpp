@@ -287,7 +287,7 @@ void CompatUtils::remove_mm_rest_elements(MasterScore *master_score) {
             }
 
             // Remove jumps/markers/layout breaks
-            loia::Vec<EngravingItem *> measure_els = mmrest->el();
+            loia::Vec<EngravingItem *> measure_els = mmrest->el().to_vec();
             for (EngravingItem *el : measure_els) {
                 el->unlink();
                 score->remove_element(el);
@@ -296,7 +296,7 @@ void CompatUtils::remove_mm_rest_elements(MasterScore *master_score) {
 
             // Remove annotations
             for (Segment &seg : mmrest->segments()) {
-                loia::Vec<EngravingItem *> annotations = seg.annotations();
+                loia::Vec<EngravingItem *> annotations = seg.annotations().to_vec();
                 for (EngravingItem *annotation : annotations) {
                     removed_instrument_change |=
                         annotation->is_instrument_change() ||

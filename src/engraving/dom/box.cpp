@@ -441,10 +441,12 @@ void FBox::add_at_idx(FretDiagram *fret_diagram, size_t idx) {
     harmony->set_track(muse::nidx);
     harmony->set_flag(ElementFlag::ON_STAFF, false);
 
+    assert(!fret_diagram->dom_id().is_null());
+    const ItemId item_id = EngravingObject::dom_handle(fret_diagram);
     if (idx < el_.size()) {
-        el_.insert(el_.begin() + idx, fret_diagram);
+        el_.insert(el_.begin() + idx, item_id);
     } else {
-        el_.push_back(fret_diagram);
+        el_.push_back(item_id);
     }
 
     source_child_added(*this, fret_diagram);
@@ -457,7 +459,7 @@ size_t FBox::compute_insertion_idx(const loia::String &name_of_diagram_before_th
     }
 
     for (size_t i = 0; i < el_.size(); ++i) {
-        FretDiagram *fret_diagram = to_fret_diagram(el_[i]);
+        FretDiagram *fret_diagram = to_fret_diagram(resolve(el_[i]));
         if (fret_diagram->harmony_display_text() == name_of_diagram_before_this) {
             return i + 1;
         }
@@ -521,9 +523,9 @@ PropertyValue FBox::property_default_impl(Pid property_id) const {
 }
 
 void FBox::reorder_elements(const loia::Vec<loia::String> &new_order) {
-    std::sort(el_.begin(), el_.end(), [&](EngravingItem *a, EngravingItem *b) {
-        loia::String name_a = to_fret_diagram(a)->harmony_display_text();
-        loia::String name_b = to_fret_diagram(b)->harmony_display_text();
+    std::sort(el_.begin(), el_.end(), [&](ItemId a_id, ItemId b_id) {
+        loia::String name_a = to_fret_diagram(resolve(a_id))->harmony_display_text();
+        loia::String name_b = to_fret_diagram(resolve(b_id))->harmony_display_text();
         auto iter_a = std::find(new_order.begin(), new_order.end(), name_a);
         auto iter_b = std::find(new_order.begin(), new_order.end(), name_b);
         return iter_a < iter_b;
@@ -532,7 +534,7 @@ void FBox::reorder_elements(const loia::Vec<loia::String> &new_order) {
 
 loia::Vec<loia::String> FBox::diagrams_order() const {
     loia::Vec<loia::String> result;
-    for (EngravingItem *item : el_) {
+    for (EngravingItem *item : el()) {
         result.push_back(to_fret_diagram(item)->harmony_display_text());
     }
 
@@ -541,20 +543,29 @@ loia::Vec<loia::String> FBox::diagrams_order() const {
 
 TBox::TBox(Score *parent) : VBox(ElementType::TBOX, parent) {
     reset_property(Pid::BOX_HEIGHT);
-    text_ = Factory::create_text(this, TextStyleType::FRAME);
-    text_->set_layout_to_parent_width(true);
+    Text *t = Factory::create_text(this, TextStyleType::FRAME);
+    t->set_layout_to_parent_width(true);
+    text_ = EngravingObject::dom_handle(t);
 }
 
 TBox::TBox(const TBox &tbox) : VBox(ElementType::TBOX, tbox) {
-    if (tbox.text_) {
-        add(Factory::copy_text(*(tbox.text_)));
+    if (Text *t = tbox.text()) {
+        add(Factory::copy_text(*t));
     }
 }
 
-TBox::~TBox() { delete text_; }
+TBox::~TBox() {
+    Text *t = resolve(text_);
+    text_ = {};
+    delete t;
+}
+
+Text *TBox::text() const { return resolve(text_); }
 
 void TBox::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
-    text_->scan_elements(func);
+    if (Text *t = text()) {
+        t->scan_elements(func);
+    }
     Box::scan_elements_impl(func);
 }
 
@@ -562,11 +573,14 @@ void TBox::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 
 void TBox::add_impl(EngravingItem *e) {
     if (e->is_text()) {
-        if (text_) {
-            delete text_;
+        if (Text *old = resolve(text_)) {
+            text_ = {};
+            delete old;
         }
-        text_ = to_text(e);
-        text_->set_layout_to_parent_width(true);
+        Text *t = to_text(e);
+        assert(!t->dom_id().is_null());
+        text_ = EngravingObject::dom_handle(t);
+        t->set_layout_to_parent_width(true);
         e->set_ownership_parent(this);
         source_child_added(*this, e);
         e->added();
@@ -576,16 +590,17 @@ void TBox::add_impl(EngravingItem *e) {
 }
 
 void TBox::remove_impl(EngravingItem *el) {
-    if (el == text_) {
+    if (el && el->dom_id() == text_.id) {
         // does not normally happen, since Score::deleteItem() handles this directly
         // but if it does:
         // replace with new empty text element
         // this keeps undo/redo happier than just clearing the text
         LOGD("TBox::remove() - replacing _text");
         source_child_removed(*this, el);
-        text_ = Factory::create_text(this, TextStyleType::FRAME);
-        text_->set_layout_to_parent_width(true);
-        source_child_added(*this, text_);
+        Text *t = Factory::create_text(this, TextStyleType::FRAME);
+        t->set_layout_to_parent_width(true);
+        text_ = EngravingObject::dom_handle(t);
+        source_child_added(*this, t);
         el->removed();
     } else {
         VBox::remove_impl(el);

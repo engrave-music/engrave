@@ -123,7 +123,7 @@ void BoxLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, const La
         // adjustLayoutWithoutImages
         double calculated_v_box_height = 0;
         const int padding = item->size_is_spatium_dependent() ? ctx.conf().spatium() : ctx.conf().style().default_spatium();
-        ElementList elist = item->el();
+        const auto elist = item->el();
         for (EngravingItem *e : elist) {
             if (e->is_text()) {
                 Text *txt = to_text(e);

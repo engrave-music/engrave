@@ -232,7 +232,7 @@ public:
     TBox(const TBox &);
     ~TBox();
 
-    Text *text() const { return text_; }
+    Text *text() const;
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
@@ -242,6 +242,6 @@ public:
     PropertyValue property_default_impl(Pid) const;
 
 private:
-    Text *text_ = nullptr;
+    TextId text_{};
 };
 } // namespace mu::engraving

@@ -2344,7 +2344,7 @@ void MusicXmlParserPass2::score_partwise() {
         }
         const loia::String sys_el_text =
             sys_el->is_text_base() ? to_text_base(sys_el)->plain_text() : to_text_line_base(sys_el)->begin_text();
-        loia::Vec<EngravingItem *> annotations = seg->annotations();
+        loia::Vec<EngravingItem *> annotations = seg->annotations().to_vec();
         for (EngravingItem *existing_el : annotations) {
             const bool both_text = (existing_el->is_text_base() || existing_el->is_text_line_base()) && el_is_text;
             if (existing_el && existing_el != sys_el && both_text) {

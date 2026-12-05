@@ -143,7 +143,8 @@ bool no_midi = false;
 bool midi_input_trace = false;
 bool midi_output_trace = false;
 
-static void mark_instruments_as_primary(const loia::Vec<Part *> &parts) {
+template <typename PartsRange>
+static void mark_instruments_as_primary(const PartsRange &parts) {
 
     loia::HashMap<loia::String /*instrumentId*/, int /*count*/> instrument_count;
 
@@ -167,6 +168,8 @@ static void mark_instruments_as_primary(const loia::Vec<Part *> &parts) {
 
 Score::Score(const EngravingServices &services, bool is_master, MasterScore *master)
     : EngravingObject(ElementType::SCORE, nullptr),
+      owned_score_slots_(is_master ? loia::Optional<loia::Box<ScoreSlotTable>>(loia::make_box<ScoreSlotTable>()) : loia::nullopt),
+      score_slots_(owned_score_slots_ ? owned_score_slots_->get() : (master ? master->score_slots_ : nullptr)),
       owned_dom_pool_(is_master ? loia::Optional<loia::Box<DomPoolStore>>(loia::make_box<DomPoolStore>(DomPoolKind::AuthoredPool)) :
                                   loia::nullopt),
       dom_pool_(owned_dom_pool_ ? owned_dom_pool_->get() : (master ? master->dom_pool() : nullptr)),
@@ -174,6 +177,9 @@ Score::Score(const EngravingServices &services, bool is_master, MasterScore *mas
       link_pool_(owned_link_pool_ ? owned_link_pool_->get() : (master ? master->link_pool() : nullptr)), services_(services),
       is_master_(is_master), master_score_(master) {
     score_ = this;
+    if (score_slots_) {
+        dom_id_ = score_slots_->register_score(this);
+    }
     valid_scores_registry().insert(this);
 
     engraving_font_ = engraving_fonts()->font_by_name("Leland");
@@ -181,7 +187,8 @@ Score::Score(const EngravingServices &services, bool is_master, MasterScore *mas
     file_division_ = Constants::division;
     style_ = DefaultStyle::default_style();
 
-    dummy_ = dom_pool_ ? dom_pool_->alloc<DummyParent>(this) : new DummyParent(this);
+    DummyParent *d = dom_pool_ ? dom_pool_->alloc<DummyParent>(this) : new DummyParent(this);
+    dummy_ = EngravingObject::dom_handle(d);
 
     update_padding_tables();
     renderer()->create_layout_data_store(*this);
@@ -281,30 +288,56 @@ Score::~Score() {
     system_locks_.clear();
     page_locks_.clear();
 
-    muse::delete_all(staves_);
+    loia::Vec<StaffId> owned_staves = loia::move(staves_);
     staves_.clear();
+    for (StaffId id : owned_staves) {
+        delete resolve(id);
+    }
 
-    muse::delete_all(parts_);
+    loia::Vec<PartId> owned_parts = loia::move(parts_);
     parts_.clear();
+    for (PartId id : owned_parts) {
+        delete resolve(id);
+    }
 
-    for (auto &bracket_list : brackets_) {
-        muse::delete_all(bracket_list);
+    loia::Vec<loia::Vec<BracketItemId>> owned_brackets = loia::move(brackets_);
+    brackets_.clear();
+    for (auto &bracket_list : owned_brackets) {
+        for (BracketItemId id : bracket_list) {
+            delete resolve(id);
+        }
     }
 
     image_store().clear_unused();
 
     // last: everything that is deleted above may park children on it on its way out
+    auto owned_dividers = loia::move(system_dividers_);
     system_dividers_.clear();
-    delete dummy_;
-    dummy_ = nullptr;
+    for (const auto &[_, pair] : owned_dividers) {
+        for (SystemDividerId id : pair) {
+            delete resolve(id);
+        }
+    }
+
+    DummyParent *d = resolve(dummy_);
+    dummy_ = {};
+    delete d;
+
     // Delete remaining objects directly owned by Score (e.g. spanners, beams) while
     // master_score_ is still valid so their destructors retire EIDs cleanly.
     while (!owned_children_.empty()) {
-        EngravingObject *child = owned_children_.back();
+        const ObjectId child_id = owned_children_.back();
+        owned_children_.pop_back();
+        EngravingObject *child = resolve(child_id);
+        if (!child) continue;
         if (master_score_ && Score::is_alive(master_score_)) {
             master_score_->eid_register()->on_item_destroyed(child);
         }
         delete child;
+    }
+
+    if (score_slots_) {
+        score_slots_->unregister_score(dom_id_);
     }
     master_score_ = nullptr;
 }
@@ -312,12 +345,13 @@ Score::~Score() {
 void Score::add_owned_child(EngravingObject *o) {
     IF_ASSERT_FAILED(o != this) { return; }
     assert(!o->is_layout_owned());
-    owned_children_.push_back(o);
+    assert(!o->dom_id().is_null());
+    owned_children_.push_back(o->dom_handle());
 }
 
-void Score::remove_owned_child(EngravingObject *o) {
+void Score::remove_owned_child(ObjectId id) {
     for (loia::usize i = owned_children_.size(); i-- > 0;) {
-        if (owned_children_[i] == o) {
+        if (owned_children_[i] == id) {
             owned_children_.erase(owned_children_.begin() + i);
             return;
         }
@@ -336,7 +370,7 @@ Score *Score::clone() {
 
     TracksMap tracks;
 
-    for (Part *part : parts_) {
+    for (Part *part : parts()) {
         excerpt->append_part(part);
 
         const TrackRange range = part->track_range();
@@ -433,14 +467,14 @@ void Score::update_ticks_and_time_sig_map(bool sync_mm_rests) {
     Fraction tick = Fraction(0, 1);
     Measure *fm = first_measure();
     if (!fm) {
-        for (Staff *staff : staves_) staff->clear_time_sig();
+        for (Staff *staff : staves()) staff->clear_time_sig();
         if (is_master()) sigmap()->clear();
         measures_.update_tick_index();
         need_update_ticks_and_time_sig_map_ = false;
         return;
     }
 
-    for (Staff *staff : staves_) {
+    for (Staff *staff : staves()) {
         staff->clear_time_sig();
     }
 
@@ -529,7 +563,7 @@ bool Score::check_has_measures() const {
 
 void Score::spatium_changed(double old_value, double new_value) {
     scan_elements([&](EngravingItem *e) { e->spatium_changed(old_value, new_value); });
-    for (Staff *staff : staves_) {
+    for (Staff *staff : staves()) {
         staff->spatium_changed(old_value, new_value);
     }
     layout_options_.note_head_width = engraving_font_->width(SymId::NOTEHEAD_BLACK, new_value / style().default_spatium());
@@ -1148,7 +1182,7 @@ void Score::cmd_remove_part(Part *part) {
         cmd_remove_staff(sidx);
     }
 
-    remove_part_tracked(part, muse::index_of(parts_, part));
+    remove_part_tracked(part, muse::index_of(parts_, EngravingObject::dom_handle(part)));
 
     if (!has_shared_parts()) {
         change_style_val(Sid::ENABLE_STAVE_SHARING, false);
@@ -1160,19 +1194,21 @@ void Score::insert_part(Part *part, size_t target_part_idx) {
         return;
     }
 
+    assert(!part->dom_id().is_null());
     part->set_score(this);
     assign_id_if_need(*part);
 
+    const PartId part_id = EngravingObject::dom_handle(part);
     if (target_part_idx < parts_.size()) {
-        parts_.insert(parts_.begin() + target_part_idx, part);
+        parts_.insert(parts_.begin() + target_part_idx, part_id);
     } else {
-        parts_.push_back(part);
+        parts_.push_back(part_id);
     }
 
     source_child_added(*this, part);
     master_score()->rebuild_midi_mapping();
     set_instruments_changed(true);
-    mark_instruments_as_primary(parts_);
+    mark_instruments_as_primary(parts());
 }
 
 void Score::append_part(Part *part) {
@@ -1180,28 +1216,29 @@ void Score::append_part(Part *part) {
         return;
     }
 
+    assert(!part->dom_id().is_null());
     part->set_score(this);
     assign_id_if_need(*part);
-    parts_.push_back(part);
+    parts_.push_back(EngravingObject::dom_handle(part));
     source_child_added(*this, part);
-    mark_instruments_as_primary(parts_);
+    mark_instruments_as_primary(parts());
 }
 
 void Score::remove_part(Part *part) {
-    part_idx_t index = muse::index_of(parts_, part);
+    part_idx_t index = muse::index_of(parts_, EngravingObject::dom_handle(part));
 
     if (index == muse::nidx) {
         for (size_t i = 0; i < parts_.size(); ++i) {
-            if (parts_[i]->id() == part->id()) {
+            if (resolve(parts_[i])->id() == part->id()) {
                 index = i;
                 break;
             }
         }
     }
 
-    source_child_removed(*this, parts_[index]);
+    source_child_removed(*this, resolve(parts_[index]));
     parts_.erase(parts_.begin() + index);
-    mark_instruments_as_primary(parts_);
+    mark_instruments_as_primary(parts());
 
     if (excerpt_) {
         for (Part *excerpt_part : excerpt_->parts()) {
@@ -1250,16 +1287,19 @@ void Score::insert_staff(Staff *staff, staff_idx_t ridx) {
         return;
     }
 
+    assert(!staff->dom_id().is_null());
     assign_id_if_need(*staff);
     staff->part()->insert_staff(staff, ridx);
 
     staff_idx_t idx = staff_idx(staff->part()) + ridx;
     rebase_stave_sharing_tracks(*this, staves_.size(), [idx](staff_idx_t old) { return old + (old >= idx); });
-    staves_.insert(staves_.begin() + idx, staff);
-    brackets_.insert(brackets_.begin() + idx, loia::Vec<BracketItem *>());
+    staves_.insert(staves_.begin() + idx, EngravingObject::dom_handle(staff));
+    brackets_.insert(brackets_.begin() + idx, loia::Vec<BracketItemId>());
     for (staff_idx_t i = idx + 1; i < static_cast<staff_idx_t>(brackets_.size()); ++i) {
-        for (BracketItem *bi : brackets_[i]) {
-            bi->set_start_staff_idx(i);
+        for (BracketItemId bi_id : brackets_[i]) {
+            if (BracketItem *bi = resolve(bi_id)) {
+                bi->set_start_staff_idx(i);
+            }
         }
     }
 
@@ -1302,9 +1342,10 @@ void Score::append_staff(Staff *staff) {
         return;
     }
 
+    assert(!staff->dom_id().is_null());
     assign_id_if_need(*staff);
     staff->part()->append_staff(staff);
-    staves_.push_back(staff);
+    staves_.push_back(EngravingObject::dom_handle(staff));
     brackets_.emplace_back();
 
     update_staves_number_for_systems();
@@ -1380,13 +1421,18 @@ void Score::remove_staff(Staff *staff) {
         }
     }
 
-    muse::remove(staves_, staff);
+    muse::remove(staves_, EngravingObject::dom_handle(staff));
 
-    muse::delete_all(brackets_[idx]);
+    loia::Vec<BracketItemId> removed_brackets = loia::move(brackets_[idx]);
     brackets_.erase(brackets_.begin() + idx);
+    for (BracketItemId bi_id : removed_brackets) {
+        delete resolve(bi_id);
+    }
     for (staff_idx_t i = idx; i < static_cast<staff_idx_t>(brackets_.size()); ++i) {
-        for (BracketItem *bi : brackets_[i]) {
-            bi->set_start_staff_idx(i);
+        for (BracketItemId bi_id : brackets_[i]) {
+            if (BracketItem *bi = resolve(bi_id)) {
+                bi->set_start_staff_idx(i);
+            }
         }
     }
     staff->part()->remove_staff(staff);
@@ -1400,7 +1446,7 @@ void Score::remove_staff(Staff *staff) {
 
 void Score::adjust_key_sigs(track_idx_t sidx, track_idx_t eidx, KeyList km) {
     for (track_idx_t staff_idx = sidx; staff_idx < eidx; ++staff_idx) {
-        Staff *staff = staves_[staff_idx];
+        Staff *staff = resolve(staves_[staff_idx]);
         for (auto i = km.begin(); i != km.end(); ++i) {
             Fraction tick = Fraction::from_ticks(i->first);
             Measure *measure = tick2measure(tick);
@@ -1547,7 +1593,7 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
                 }
 
                 Measure *m = to_measure(mb);
-                for (EngravingItem *e : m->el()) {
+                for (EngravingItem *e : m->el().to_vec()) {
                     if ((e->is_jump() || e->is_marker()) && e->is_linked() && e->track() == staff2track(sys_staff_idx)) {
                         if (move_to[i] == muse::nidx) {
                             // delete this clone
@@ -1555,14 +1601,14 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
                             e->unlink();
                             delete e;
                         } else {
-                            e->set_track(staff2track(staves_[move_to[i]]->idx()));
+                            e->set_track(staff2track(staff(move_to[i])->idx()));
                         }
                     }
                 }
 
                 for (Segment *s = m->first(); s; s = s->next()) {
                     if (s->is_chord_rest() || !s->annotations().empty()) {
-                        const auto annotations = s->annotations(); // make a copy since we alter the list
+                        const auto annotations = s->annotations().to_vec(); // make a copy since we alter the list
                         for (EngravingItem *e : annotations) {
                             if (e->is_rehearsal_mark() || e->is_system_text() || e->is_triplet_feel() || e->is_tempo_text() ||
                                 is_system_text_line(e)) {
@@ -1572,7 +1618,7 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
                                         e->unlink();
                                         delete e;
                                     } else {
-                                        e->set_track(staff2track(staves_[move_to[i]]->idx()));
+                                        e->set_track(staff2track(staff(move_to[i])->idx()));
                                     }
                                 }
                             }
@@ -1586,7 +1632,7 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
                 system_object_staves_.erase(system_object_staves_.begin() + i);
                 move_to.erase(move_to.begin() + i);
             } else {
-                system_object_staves_[i] = EngravingObject::dom_handle(staves_[move_to[i]]);
+                system_object_staves_[i] = staves_[move_to[i]];
             }
         }
     }
@@ -1601,18 +1647,19 @@ void Score::sort_staves(loia::Vec<staff_idx_t> &dst) {
     rebase_stave_sharing_tracks(*this, staves_.size(), [&](staff_idx_t old) { return new_staff_indices[old]; });
     parts_.clear();
     Part *cur_part = nullptr;
-    loia::Vec<Staff *> dl;
+    loia::Vec<StaffId> dl;
     for (staff_idx_t idx : dst) {
-        Staff *staff = staves_[idx];
-        if (staff->part() != cur_part) {
-            cur_part = staff->part();
+        StaffId staff_id = staves_[idx];
+        Staff *st = resolve(staff_id);
+        if (st->part() != cur_part) {
+            cur_part = st->part();
             cur_part->clear_staves();
-            parts_.push_back(cur_part);
+            parts_.push_back(EngravingObject::dom_handle(cur_part));
         }
-        cur_part->append_staff(staff);
-        dl.push_back(staff);
+        cur_part->append_staff(st);
+        dl.push_back(staff_id);
     }
-    staves_ = dl;
+    staves_ = loia::move(dl);
 
     for (Measure *m = first_measure(); m; m = m->next_measure()) {
         m->sort_staves(dst);
@@ -1633,7 +1680,7 @@ void Score::sort_staves(loia::Vec<staff_idx_t> &dst) {
         }
     }
     set_layout_all();
-    mark_instruments_as_primary(parts_);
+    mark_instruments_as_primary(parts());
 }
 
 void Score::cmd_concert_pitch_changed(bool flag) {
@@ -1643,7 +1690,7 @@ void Score::cmd_concert_pitch_changed(bool flag) {
 
     change_style_val(Sid::CONCERT_PITCH, flag); // change style flag
 
-    for (Staff *staff : staves_) {
+    for (Staff *staff : staves()) {
         if (staff->staff_type(Fraction(0, 1))->group() == StaffGroup::PERCUSSION) { // TODO
             continue;
         }
@@ -1706,8 +1753,7 @@ void Score::update_braces_and_barlines(Part *part, size_t new_index) {
     bool no_braces_found = true;
     for (size_t index_in_part = 0; index_in_part < part->nstaves(); ++index_in_part) {
         size_t index_in_score = part->staves()[index_in_part]->idx();
-        const loia::Vec<BracketItem *> &staff_brackets = brackets(index_in_score);
-        for (BracketItem *bi : staff_brackets) {
+        for (BracketItem *bi : brackets(index_in_score)) {
             no_braces_found = false;
             if (bi->bracket_type() == BracketType::BRACE) {
                 if ((index_in_part <= new_index) && (new_index <= (bi->bracket_span()))) {
@@ -1756,8 +1802,7 @@ void Score::remap_brackets_and_barlines() {
 
     // Remove all brackets
     for (Staff *staff : staves()) {
-        loia::Vec<BracketItem *> &staff_brackets = brackets(staff->idx());
-        for (BracketItem *bracket : staff_brackets) {
+        for (BracketItem *bracket : brackets(staff->idx())) {
             bracket->set_bracket_type(BracketType::NO_BRACKET);
         }
     }
@@ -1765,7 +1810,7 @@ void Score::remap_brackets_and_barlines() {
     Score *master = master_score();
     for (staff_idx_t master_staff_idx = 0; master_staff_idx < master->nstaves(); ++master_staff_idx) {
         Staff *master_staff = master->staff(master_staff_idx);
-        loia::Vec<BracketItem *> &staff_brackets = master->brackets(master_staff_idx);
+        const auto staff_brackets = master->brackets(master_staff_idx);
 
         for (size_t bracket_idx = 0; bracket_idx < staff_brackets.size(); ++bracket_idx) {
             BracketItem *bracket = staff_brackets[bracket_idx];
@@ -2467,9 +2512,10 @@ loia::String Score::name() const {
 //  Return index for the staff in the score.
 
 staff_idx_t Score::staff_idx(const Staff *staff) const {
+    const StaffId target = EngravingObject::dom_handle(staff);
     staff_idx_t idx = 0;
-    for (Staff *s : staves_) {
-        if (s == staff) {
+    for (StaffId s : staves_) {
+        if (s == target) {
             break;
         }
         ++idx;
@@ -2481,18 +2527,19 @@ staff_idx_t Score::staff_idx(const Staff *staff) const {
 ///  Return index for the first staff of \a part.
 
 staff_idx_t Score::staff_idx(const Part *part) const {
+    const PartId target = EngravingObject::dom_handle(part);
     staff_idx_t idx = 0;
-    for (Part *p : parts_) {
-        if (p == part) {
+    for (PartId p : parts_) {
+        if (p == target) {
             break;
         }
-        idx += p->nstaves();
+        idx += resolve(p)->nstaves();
     }
     return idx;
 }
 
 Staff *Score::staff_by_id(const ID &staff_id) const {
-    for (Staff *staff : staves_) {
+    for (Staff *staff : staves()) {
         if (staff->id() == staff_id) {
             return staff;
         }
@@ -2502,7 +2549,7 @@ Staff *Score::staff_by_id(const ID &staff_id) const {
 }
 
 Part *Score::part_by_id(const ID &part_id) const {
-    for (Part *part : parts_) {
+    for (Part *part : parts()) {
         if (part->id() == part_id) {
             return part;
         }
@@ -2545,11 +2592,11 @@ const loia::Vec<Staff *> Score::system_object_staves_with_top_staff() const {
     return result;
 }
 
-const loia::Vec<Part *> &Score::parts() const { return parts_; }
+DomHandleRange<Part> Score::parts() const noexcept { return DomHandleRange<Part>(this, parts_.as_span()); }
 
 size_t Score::visible_part_count() const {
     int count = 0;
-    for (const Part *part : parts_) {
+    for (const Part *part : parts()) {
         if (part->show()) {
             ++count;
         }
@@ -2561,7 +2608,7 @@ loia::Vec<Part *> Score::visible_parts() const {
     loia::Vec<Part *> result;
     result.reserve(parts_.size());
 
-    for (Part *p : parts_) {
+    for (Part *p : parts()) {
         if (p->show()) {
             result.push_back(p);
         }
@@ -2572,7 +2619,7 @@ loia::Vec<Part *> Score::visible_parts() const {
 
 loia::Vec<SharedPart *> Score::shared_parts() const {
     loia::Vec<SharedPart *> shared_parts;
-    for (Part *part : parts_) {
+    for (Part *part : parts()) {
         if (part->is_shared_part()) {
             shared_parts.push_back(to_shared_part(part));
         }
@@ -2582,7 +2629,7 @@ loia::Vec<SharedPart *> Score::shared_parts() const {
 }
 
 bool Score::has_shared_parts() const {
-    for (Part *part : parts_) {
+    for (Part *part : parts()) {
         if (part->is_shared_part()) {
             return true;
         }
@@ -2593,7 +2640,7 @@ bool Score::has_shared_parts() const {
 
 size_t Score::visible_staves_count() const {
     int count = 0;
-    for (const Staff *staff : staves_) {
+    for (const Staff *staff : staves()) {
         if (staff->show()) {
             ++count;
         }
@@ -2602,7 +2649,7 @@ size_t Score::visible_staves_count() const {
 }
 
 bool Score::all_staves_invisible() const {
-    for (const Staff *staff : staves_) {
+    for (const Staff *staff : staves()) {
         if (staff->show()) {
             return false;
         }
@@ -2839,7 +2886,7 @@ void Score::remove_page_lock(const RangeLock &lock) {
 }
 
 void Score::update_swing() {
-    for (Staff *s : staves_) {
+    for (Staff *s : staves()) {
         s->clear_swing_map();
     }
     Measure *fm = first_measure();
@@ -2863,7 +2910,7 @@ void Score::update_swing() {
             sp.swing_ratio = st->swing_parameters().swing_ratio;
             sp.swing_unit = st->swing_parameters().swing_unit;
             if (st->system_flag()) {
-                for (Staff *sta : staves_) {
+                for (Staff *sta : staves()) {
                     sta->insert_into_swing_map(s->tick(), sp);
                 }
             } else {
@@ -2982,8 +3029,8 @@ void Score::update_channel() {
 }
 
 const SystemDivider *Score::system_divider(size_t system_idx, SystemDividerType type) const {
-    if (muse::contains(system_dividers_, system_idx)) {
-        return system_dividers_.at(system_idx)[static_cast<size_t>(type)].get();
+    if (auto it = system_dividers_.find(system_idx); it != system_dividers_.end()) {
+        return resolve(it->second[static_cast<size_t>(type)]);
     }
 
     return nullptr;
@@ -2999,11 +3046,17 @@ void Score::add_system_divider(size_t system_idx, OwnedPtr<SystemDivider> divide
     divider->set_ownership_parent(this);
     assign_ids(assign_ids, *divider);
     const auto side = static_cast<size_t>(divider->divider_type());
-    system_dividers_[system_idx][side] = loia::move(divider);
+    SystemDividerId &slot = system_dividers_[system_idx][side];
+    if (SystemDivider *old = resolve(slot)) {
+        slot = {};
+        delete old;
+    }
+    assert(!divider->dom_id().is_null());
+    slot = EngravingObject::dom_handle(divider.release());
 }
 
 BracketType Score::bracket_type(staff_idx_t staff_idx, size_t idx) const {
-    const loia::Vec<BracketItem *> &staff_brackets = brackets(staff_idx);
+    const auto staff_brackets = brackets(staff_idx);
     if (idx < staff_brackets.size()) {
         return staff_brackets[idx]->bracket_type();
     }
@@ -3011,21 +3064,21 @@ BracketType Score::bracket_type(staff_idx_t staff_idx, size_t idx) const {
 }
 
 size_t Score::bracket_span(staff_idx_t staff_idx, size_t idx) const {
-    const loia::Vec<BracketItem *> &staff_brackets = brackets(staff_idx);
+    const auto staff_brackets = brackets(staff_idx);
     if (idx < staff_brackets.size()) {
         return staff_brackets[idx]->bracket_span();
     }
     return 0;
 }
 
-const loia::Vec<BracketItem *> &Score::brackets(staff_idx_t staff_idx) const {
+DomHandleRange<BracketItem> Score::brackets(staff_idx_t staff_idx) const {
     if (staff_idx >= brackets_.size()) {
         throw std::out_of_range("Score::brackets");
     }
-    return brackets_[staff_idx];
+    return DomHandleRange<BracketItem>(this, brackets_[staff_idx].as_span());
 }
 
-loia::Vec<BracketItem *> &Score::brackets(staff_idx_t staff_idx) {
+loia::Vec<BracketItemId> &Score::mut_bracket_ids(staff_idx_t staff_idx) {
     const size_t new_size = std::max(static_cast<size_t>(staff_idx) + 1, staves_.size());
     if (brackets_.size() < new_size) {
         brackets_.resize(new_size);
@@ -3034,9 +3087,8 @@ loia::Vec<BracketItem *> &Score::brackets(staff_idx_t staff_idx) {
 }
 
 size_t Score::bracket_levels(staff_idx_t staff_idx) const {
-    const loia::Vec<BracketItem *> &staff_brackets = brackets(staff_idx);
     size_t columns = 0;
-    for (auto bi : staff_brackets) {
+    for (const BracketItem *bi : brackets(staff_idx)) {
         columns = std::max(columns, bi->column());
     }
     return columns;

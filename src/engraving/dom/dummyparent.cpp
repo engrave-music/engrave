@@ -30,20 +30,23 @@ DummyParent::DummyParent(Score *score) : EngravingObject(ElementType::DUMMY, sco
 
 DummyParent::~DummyParent() {
     while (!owned_.empty()) {
-        delete owned_.back();
+        const ObjectId id = owned_.back();
+        owned_.pop_back();
+        delete resolve(id);
     }
 }
 
 void DummyParent::add_owned(EngravingObject *o) {
     IF_ASSERT_FAILED(o != this) { return; }
     assert(!o->is_layout_owned());
-    owned_.push_back(o);
+    assert(!o->dom_id().is_null());
+    owned_.push_back(o->dom_handle());
 }
 
-void DummyParent::remove_owned(EngravingObject *o) {
+void DummyParent::remove_owned(ObjectId id) {
     // Search from the back: an unattached object is often reparented or deleted shortly after parking.
     for (loia::usize i = owned_.size(); i-- > 0;) {
-        if (owned_[i] == o) {
+        if (owned_[i] == id) {
             owned_.erase(owned_.begin() + i);
             return;
         }

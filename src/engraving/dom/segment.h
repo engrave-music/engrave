@@ -231,7 +231,7 @@ public:
         const auto *ld = ldata();
         if (ld->suppressed) return false;
         if (ld->suppressed_source_tracks.empty() && ld->display_copies.empty() && ld->generated.empty()) {
-            for (auto *item : elist_)
+            for (auto *item : elist())
                 if (fn(item)) return true;
         } else {
             for (track_idx_t track = 0; track < ntracks_; ++track)
@@ -252,29 +252,21 @@ public:
     void for_each_rendered_annotation(Fn &&fn) const {
         const auto *ld = ldata();
         if (ld->suppressed_annotations.empty()) {
-            for (auto *item : annotations_) fn(item);
+            for (auto *item : annotations()) fn(item);
         } else {
-            for (auto *item : annotations_)
+            for (auto *item : annotations())
                 if (!muse::contains(ld->suppressed_annotations, item)) fn(item);
         }
         for (auto *item : ld->display_annotations) fn(item);
     }
 
-    EngravingItem *element(track_idx_t track) const {
-        if (track >= ntracks_) {
-            return nullptr;
-        }
-        const size_t word = track >> 6;
-        const uint64_t bit = uint64_t{1} << (track & 63);
-        if ((elist_mask_[word] & bit) == 0) {
-            return nullptr;
-        }
-        return elist_[element_rank(track)];
-    }
+    EngravingItem *element(track_idx_t track) const;
 
     track_idx_t ntracks() const noexcept { return ntracks_; }
 
-    loia::Span<EngravingItem *const> elist() const noexcept { return elist_.as_span(); }
+    DomHandleRange<EngravingItem> elist() const noexcept { return DomHandleRange<EngravingItem>(score(), elist_.as_span()); }
+
+    const loia::SmallVec<ItemId, 4> &elist_ids() const noexcept { return elist_; }
 
     void remove_element(track_idx_t track);
     void set_element(track_idx_t track, EngravingItem *el);
@@ -330,7 +322,9 @@ public:
 
     bool splits_tuplet() const;
 
-    const loia::Vec<EngravingItem *> &annotations() const { return annotations_; }
+    DomHandleRange<EngravingItem> annotations() const noexcept { return DomHandleRange<EngravingItem>(score(), annotations_.as_span()); }
+
+    const loia::Vec<ItemId> &annotation_ids() const noexcept { return annotations_; }
 
     // Display-only storage operations: no staff/instrument cache registration.
     void add_layout_annotation(EngravingItem *item);
@@ -552,7 +546,7 @@ private:
     double stretch_ = 1.0;
     double width_offset_ = 0.0; // part of the segment width that will not be stretched during system justification
 
-    loia::Vec<EngravingItem *> annotations_;
+    loia::Vec<ItemId> annotations_;
 
     EngravingItem *resolve_effective_element(const LayoutData &ld, track_idx_t track) const {
         const auto &suppressed = ld.suppressed_source_tracks;
@@ -581,7 +575,7 @@ private:
     uint32_t pre_appended_count_ : 31 = 0;
     uint32_t has_pre_appended_shapes_ : 1 = 0;
     loia::SmallVec<uint64_t, 1> elist_mask_;          // 1 bit per track; inline word covers up to 16 staves (64 tracks).
-    loia::SmallVec<EngravingItem *, 4> elist_;        // Packed non-null items in ascending track order.
+    loia::SmallVec<ItemId, 4> elist_;                 // Packed non-null items in ascending track order.
     loia::Vec<GraceNotesGroup *> pre_appended_items_; // Lazily allocated to ntracks_ only while pre_appended_count_ > 0.
     loia::Vec<Shape> shapes_;                         // size = staves
     double spacing_ = 0;

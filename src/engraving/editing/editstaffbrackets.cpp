@@ -41,11 +41,12 @@ void EditStaffBrackets::add_bracket_tracked(Score *score, Staff *staff, size_t l
     // Make sure this brackets won't overlap with others sharing same column.
     // If overlaps are found, move the other brackets outwards (i.e. increase column).
     for (staff_idx_t staff_idx = start_staff_idx; staff_idx < start_staff_idx + span && staff_idx < tot_staves; ++staff_idx) {
-        const loia::Vec<BracketItem *> &score_brackets = score->brackets(staff_idx);
+        const auto &score_brackets = score->mut_bracket_ids(staff_idx);
 
         bool collision = false;
-        for (BracketItem *b : score_brackets) {
-            if (b->bracket_type() != BracketType::NO_BRACKET && b->bracket_type() != BracketType::GROUP && b->column() == level) {
+        for (BracketItemId b_id : score_brackets) {
+            BracketItem *b = score->resolve(b_id);
+            if (b && b->bracket_type() != BracketType::NO_BRACKET && b->bracket_type() != BracketType::GROUP && b->column() == level) {
                 collision = true;
                 break;
             }
@@ -62,8 +63,8 @@ void EditStaffBrackets::add_bracket_tracked(Score *score, Staff *staff, size_t l
                 continue;
             }
 
-            BracketItem *bi = score_brackets[i];
-            if (bi->column() > level) {
+            BracketItem *bi = score->resolve(score_brackets[i]);
+            if (!bi || bi->column() > level) {
                 continue;
             }
 
@@ -80,22 +81,25 @@ void EditStaffBrackets::add_bracket_tracked(Score *score, Staff *staff, size_t l
 
 void EditStaffBrackets::fill_brackets(Score *score, staff_idx_t staff_idx, size_t idx) {
     // make sure index idx is valid
-    loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
+    loia::Vec<BracketItemId> &staff_brackets = score->mut_bracket_ids(staff_idx);
     for (size_t i = staff_brackets.size(); i <= idx; ++i) {
         auto bi = OwnedPtr<BracketItem>(Factory::create_bracket_item(score->dummy()));
         bi->set_start_staff_idx(staff_idx);
         bi->set_column(i);
         bi->set_score(score);
-        staff_brackets.push_back(bi.get());
-        static_cast<void>(bi.release());
+        staff_brackets.push_back(EngravingObject::dom_handle(bi.release()));
     }
 }
 
 void EditStaffBrackets::clean_brackets(Score *score, staff_idx_t staff_idx) {
     // remove NO_BRACKET entries from the end of list
-    loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
-    while (!staff_brackets.empty() && (staff_brackets.back()->bracket_type() == BracketType::NO_BRACKET)) {
-        BracketItem *bi = muse::take_last(staff_brackets);
+    loia::Vec<BracketItemId> &staff_brackets = score->mut_bracket_ids(staff_idx);
+    while (!staff_brackets.empty()) {
+        BracketItem *bi = score->resolve(staff_brackets.back());
+        if (bi && bi->bracket_type() != BracketType::NO_BRACKET) {
+            break;
+        }
+        staff_brackets.pop_back();
         delete bi;
     }
 }
@@ -104,7 +108,7 @@ void EditStaffBrackets::adjust_brackets_del(Score *score, size_t sidx, size_t ei
     IF_ASSERT_FAILED(sidx < eidx && eidx <= score->staves().size()) { return; }
 
     for (size_t staff_idx = 0; staff_idx < eidx; ++staff_idx) {
-        const loia::Vec<BracketItem *> staff_brackets = score->brackets(staff_idx);
+        const loia::Vec<BracketItem *> staff_brackets = score->brackets(staff_idx).to_vec();
         for (BracketItem *bi : staff_brackets) {
             size_t span = bi->bracket_span();
             if ((span == 0) || ((staff_idx + span) <= sidx)) {
@@ -135,10 +139,8 @@ void EditStaffBrackets::adjust_brackets_del(Score *score, size_t sidx, size_t ei
 }
 
 void EditStaffBrackets::set_bracket_type(Score *score, staff_idx_t staff_idx, size_t idx, BracketType val) {
-    loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
-
     fill_brackets(score, staff_idx, idx);
-    staff_brackets[idx]->set_bracket_type(val);
+    score->brackets(staff_idx)[idx]->set_bracket_type(val);
     clean_brackets(score, staff_idx);
 }
 
@@ -146,70 +148,70 @@ void EditStaffBrackets::change_bracket_column(Score *score, staff_idx_t staff_id
     if (old_column == new_column) {
         return;
     }
-    loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
 
     size_t idx = std::max(old_column, new_column);
     fill_brackets(score, staff_idx, idx);
+    loia::Vec<BracketItemId> &staff_brackets = score->mut_bracket_ids(staff_idx);
     int step = new_column > old_column ? 1 : -1;
     for (size_t i = old_column; i != new_column; i += step) {
         size_t old_idx = i;
         size_t new_idx = i + step;
-        staff_brackets[old_idx]->set_column(new_idx);
-        staff_brackets[new_idx]->set_column(old_idx);
+        score->resolve(staff_brackets[old_idx])->set_column(new_idx);
+        score->resolve(staff_brackets[new_idx])->set_column(old_idx);
         muse::swap_items_at(staff_brackets, old_idx, new_idx);
     }
     clean_brackets(score, staff_idx);
 }
 
 void EditStaffBrackets::set_bracket_span(Score *score, staff_idx_t staff_idx, size_t idx, size_t val) {
-    const loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
     fill_brackets(score, staff_idx, idx);
-    staff_brackets[idx]->set_bracket_span(val);
+    score->brackets(staff_idx)[idx]->set_bracket_span(val);
 }
 
 void EditStaffBrackets::set_bracket_visible(Score *score, staff_idx_t staff_idx, size_t idx, bool v) {
-    const loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
     fill_brackets(score, staff_idx, idx);
-    staff_brackets[idx]->set_visible(v);
+    score->brackets(staff_idx)[idx]->set_visible(v);
 }
 
 void EditStaffBrackets::add_bracket(Score *score, staff_idx_t staff_idx, BracketItem *b) {
-    loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
+    assert(b && !b->dom_id().is_null());
+    loia::Vec<BracketItemId> &staff_brackets = score->mut_bracket_ids(staff_idx);
     b->set_start_staff_idx(staff_idx);
-    if (!staff_brackets.empty() && staff_brackets[0]->bracket_type() == BracketType::NO_BRACKET) {
-        delete staff_brackets[0];
-        staff_brackets[0] = b;
+    if (!staff_brackets.empty() && score->resolve(staff_brackets[0])->bracket_type() == BracketType::NO_BRACKET) {
+        delete score->resolve(staff_brackets[0]);
+        staff_brackets[0] = EngravingObject::dom_handle(b);
     } else {
         //
         // create new bracket level
         //
         for (staff_idx_t sidx = 0; sidx < score->nstaves(); ++sidx) {
             if (sidx == staff_idx) {
-                staff_brackets.push_back(b);
+                score->mut_bracket_ids(staff_idx).push_back(EngravingObject::dom_handle(b));
                 b->set_score(score);
             } else {
                 BracketItem *bi = Factory::create_bracket_item(score->dummy());
                 bi->set_start_staff_idx(sidx);
                 bi->set_score(score);
-                score->brackets(sidx).push_back(bi);
+                score->mut_bracket_ids(sidx).push_back(EngravingObject::dom_handle(bi));
             }
         }
     }
 }
 
 void EditStaffBrackets::insert_bracket(Score *score, staff_idx_t staff_idx, BracketItem *b) {
-    loia::Vec<BracketItem *> &staff_brackets = score->brackets(staff_idx);
+    assert(b && !b->dom_id().is_null());
     b->set_start_staff_idx(staff_idx);
     size_t column = b->column();
+    loia::Vec<BracketItemId> &staff_brackets = score->mut_bracket_ids(staff_idx);
     if (column < staff_brackets.size()) {
-        if (staff_brackets[column]) {
-            delete staff_brackets[column];
+        if (BracketItem *old = score->resolve(staff_brackets[column])) {
+            delete old;
         }
-        staff_brackets[column] = b;
+        staff_brackets[column] = EngravingObject::dom_handle(b);
     } else if (column == staff_brackets.size()) {
-        staff_brackets.push_back(b);
+        staff_brackets.push_back(EngravingObject::dom_handle(b));
     } else {
         fill_brackets(score, staff_idx, column - 1);
-        staff_brackets.push_back(b);
+        score->mut_bracket_ids(staff_idx).push_back(EngravingObject::dom_handle(b));
     }
 }

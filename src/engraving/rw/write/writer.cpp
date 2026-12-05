@@ -282,7 +282,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
                (last_staff_idx >= staff_start && last_staff_idx < staff_end);
     };
 
-    for (const Part *part : score->parts_) {
+    for (const Part *part : score->parts()) {
         if (should_write_part(part)) {
             TWrite::write(part, xml, ctx);
         }

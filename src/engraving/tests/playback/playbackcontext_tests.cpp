@@ -68,7 +68,7 @@ TEST_F(EngravingPlaybackContextTests, Hairpins_Repeats) {
     // [GIVEN] Score with hairpins and repeats
     MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/hairpins_and_repeats.mscx");
 
-    const loia::Vec<Part *> &parts = score->parts();
+    const auto parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     const RepeatList &repeats = score->repeat_list();
@@ -126,7 +126,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_MeasureRepeats) {
     // (so the previous 2 measures will be repeated)
     MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_and_measure_repeats.mscx");
 
-    const loia::Vec<Part *> &parts = score->parts();
+    const auto parts = score->parts();
     ASSERT_EQ(parts.size(), 2);
 
     // [WHEN] Init automation
@@ -194,7 +194,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_OnDifferentVoices) {
     // [GIVEN]
     MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_on_voices.mscx");
 
-    const loia::Vec<Part *> &parts = score->parts();
+    const auto parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     // [WHEN] Init automation
@@ -273,7 +273,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_Overlap) {
     // [GIVEN]
     MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_overlap.mscx");
 
-    const loia::Vec<Part *> &parts = score->parts();
+    const auto parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     // [WHEN] Init automation
@@ -315,7 +315,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_Niente) {
     // [GIVEN]
     MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_niente.mscx");
 
-    const loia::Vec<Part *> &parts = score->parts();
+    const auto parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     // [WHEN] Init automation
@@ -364,7 +364,7 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_HairpinWithCompound) {
     // [GIVEN]
     MasterScore *score = ScoreRW::read_score(::playback_context_test_files_dir + "dynamics/dynamics_compound.mscx");
 
-    const loia::Vec<Part *> &parts = score->parts();
+    const auto parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     // [WHEN] Init automation
@@ -426,7 +426,7 @@ TEST_F(EngravingPlaybackContextTests, PlayTechniques) {
     // [GIVEN] Score with playing technique annotations
     Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "play_techniques/play_tech_annotations.mscx");
 
-    const loia::Vec<Part *> &parts = score->parts();
+    const auto parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     const TrackRange track_range = parts.front()->track_range();
@@ -516,7 +516,7 @@ TEST_F(EngravingPlaybackContextTests, PlayTechniques_MeasureRepeats) {
     // (so the previous 2 measures will be repeated)
     Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "play_techniques/play_techniques_measure_repeats.mscx");
 
-    const loia::Vec<Part *> &parts = score->parts();
+    const auto parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     const TrackRange track_range = parts.front()->track_range();
@@ -563,7 +563,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_TextArticulations) {
     // [GIVEN] Score (piano with 2 staves) with sound flags
     Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "sound_flags/sound_flags.mscx");
 
-    const loia::Vec<Part *> &parts = score->parts();
+    const auto parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     // [GIVEN] Context for parsing sound flags
@@ -659,7 +659,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_MeasureRepeats) {
     // (so the previous 2 measures will be repeated)
     Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "sound_flags/sound_flags_measure_repeats.mscx");
 
-    const loia::Vec<Part *> &parts = score->parts();
+    const auto parts = score->parts();
     ASSERT_FALSE(parts.empty());
 
     // [GIVEN] Context for parsing sound flags
@@ -698,7 +698,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
     // [GIVEN] Score (violin + brass) with sound flags & playing techniques
     Score *score = ScoreRW::read_score(::playback_context_test_files_dir + "sound_flags/cancel_playing_technique.mscx");
 
-    const loia::Vec<Part *> &parts = score->parts();
+    const auto parts = score->parts();
     ASSERT_EQ(parts.size(), 2);
 
     // [GIVEN] Context for parsing sound flags & playing techniques

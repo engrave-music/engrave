@@ -1605,7 +1605,7 @@ void TRead::read(FiguredBassItem *i, XmlReader &e, ReadContext &ctx) {
 }
 
 void TRead::read(Excerpt *item, XmlReader &e, ReadContext &) {
-    const loia::Vec<Part *> &pl = item->master_score()->parts();
+    const auto pl = item->master_score()->parts();
     loia::Vec<Part *> parts;
     while (e.read_next_start_element()) {
         const loia::StrView tag = e.name();
