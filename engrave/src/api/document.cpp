@@ -221,66 +221,6 @@ Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(loia::Optional
     }
 }
 
-Result<Document::Impl::RollbackSnapshot> Document::Impl::capture_rollback_snapshot(loia::Optional<loia::FnRef<bool()>> cancelled,
-                                                                                   loia::usize byte_limit) const {
-    muse::io::WriteBudget budget;
-    const auto poll = [&]() -> bool { return (*cancelled)(); };
-    if (cancelled) budget.cancelled = loia::FnRef<bool() const>(poll);
-    muse::io::WriteBudgetScope scope(budget);
-    const auto stopped = [&]() -> loia::Unexpected<Error> {
-        if (budget.failure == muse::io::WriteBudget::Failure::CANCELLED)
-            return loia::Unexpected(Error{ErrorCode::CANCELLED, "snapshot capture cancelled"});
-        return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "snapshot capture byte limit exceeded"});
-    };
-    try {
-        if (!budget.poll()) return stopped();
-        auto &master = *project->master_score();
-        auto remaining = byte_limit;
-        const auto reserve = [&](loia::usize count, loia::usize width = 1) {
-            if (count > remaining / width) return false;
-            remaining -= count * width;
-            return true;
-        };
-        if (!reserve(sizeof(RollbackSnapshot)) || !reserve(1)) return stopped();
-        if (const auto *timeline = master.tempo_timeline_override()) {
-            constexpr auto pause_bytes = sizeof(mu::engraving::PausesMap::value_type) + 4 * sizeof(void *);
-            if (!reserve(timeline->points().size(), sizeof(mu::engraving::TempoTimePoint)) ||
-                !reserve(timeline->pauses().size(), pause_bytes))
-                return stopped();
-        }
-        const auto scores = master.score_list();
-        if (!reserve(scores.size(), sizeof(SnapshotMeta::Versions))) return stopped();
-        for (const auto *score : scores) {
-            if (!budget.poll() || !reserve(score->mscore_version().size()) || !reserve(1)) return stopped();
-        }
-        budget.output = remaining;
-        budget.archive_entry = loia::min<loia::usize>(remaining, max_uncompressed_file_bytes);
-        budget.working = 16 * static_cast<loia::u64>(remaining);
-        auto archived = music::capture_memory_snapshot(project);
-        if (!budget.poll()) return stopped();
-        if (!archived)
-            return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot capture the snapshot: {}", archived.error().message)});
-        RollbackSnapshot snapshot;
-        snapshot.archive = loia::move(*archived);
-        snapshot.meta.runtime_tempo = master.runtime_tempo_state();
-        snapshot.meta.source_revision = master.source_revision();
-        snapshot.meta.saved_revision = master.saved_revision();
-        snapshot.meta.revision = revision;
-        snapshot.meta.versions.reserve(scores.size());
-        for (const auto *score : scores) {
-            if (!budget.poll()) return stopped();
-            snapshot.meta.versions.push_back({score->mscore_version(), score->mscore_revision(), score->msc_version()});
-        }
-        if (!budget.poll()) return stopped();
-        return snapshot;
-    } catch (const muse::io::WriteBudgetStop &) {
-        return stopped();
-    } catch (const std::exception &error) {
-        if (budget.failure != muse::io::WriteBudget::Failure::NONE) return stopped();
-        return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot capture the snapshot: {}", error.what())});
-    }
-}
-
 Result<void> Document::checkpoint(loia::StrView name, loia::Optional<loia::FnRef<bool()>> cancelled) {
     impl_->engine->check_thread();
     if (impl_->poisoned)
@@ -356,16 +296,6 @@ Result<void> Document::Impl::restore_snapshot(const Snapshot &snapshot, bool adv
     auto restored = music::load_native_score(**engine->context, snapshot.bytes, "mscz", true);
     if (!restored) return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", restored.error().message)});
     return apply_restored_project(loia::move(*restored), snapshot.meta, advance_revision);
-} catch (const std::exception &error) {
-    return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", error.what())});
-} catch (...) {
-    return loia::Unexpected(Error{ErrorCode::IO, "cannot restore the snapshot: the engine threw an unknown exception"});
-}
-
-Result<void> Document::Impl::restore_rollback_snapshot(const RollbackSnapshot &snapshot) try {
-    auto restored = music::load_memory_snapshot(**engine->context, snapshot.archive);
-    if (!restored) return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", restored.error().message)});
-    return apply_restored_project(loia::move(*restored), snapshot.meta, false);
 } catch (const std::exception &error) {
     return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", error.what())});
 } catch (...) {

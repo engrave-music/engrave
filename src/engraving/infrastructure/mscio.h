@@ -26,8 +26,6 @@
 #include <loia/path.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
-#include <loia/types.h>
-#include <loia/vec.h>
 
 namespace mu::engraving {
 //! NOTE The main format is MuseScore, is a zip archive with a specific structure
@@ -55,22 +53,7 @@ inline bool is_muse_score_file(loia::StrView suffix) {
            suffix == ::mu::engraving::mscz_backup;
 }
 
-enum class MscIoMode : unsigned char { UNKNOWN = 0, ZIP, DIR, XML_FILE, MEMORY };
-
-struct MscMemoryArchive {
-    struct Entry {
-        loia::String name;
-        loia::Vec<loia::u8> data;
-    };
-
-    loia::Vec<Entry> entries;
-
-    loia::usize total_bytes() const noexcept {
-        loia::usize total = 0;
-        for (const auto &entry : entries) total += entry.data.size();
-        return total;
-    }
-};
+enum class MscIoMode : unsigned char { UNKNOWN = 0, ZIP, DIR, XML_FILE };
 
 inline MscIoMode msc_io_mode_by_suffix(loia::StrView suffix) {
     if (suffix == ::mu::engraving::mscz || suffix == ::mu::engraving::mscz_backup) {

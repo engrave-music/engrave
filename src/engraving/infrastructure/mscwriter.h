@@ -46,7 +46,6 @@ struct MscWriter {
         loia::String main_file_name;
         MscIoMode mode = MscIoMode::ZIP;
         bool compress = true;
-        MscMemoryArchive *memory = nullptr;
     };
 
     MscWriter() = default;
@@ -110,19 +109,6 @@ private:
         muse::TextStream *stream_ = nullptr;
     };
 
-    struct MemoryWriter {
-        explicit MemoryWriter(MscMemoryArchive *archive) : archive_(archive) {}
-
-        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
-        void close();
-        bool is_opened() const;
-        bool has_error() const;
-        bool add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data);
-    private:
-        MscMemoryArchive *archive_ = nullptr;
-        bool opened_ = false;
-    };
-
     struct Meta {
         loia::Vec<loia::String> files;
         bool is_written = false;
@@ -155,7 +141,7 @@ private:
             return loia::visit([&](auto &backend) -> bool { return backend.add_file_data(file_name, data); }, implementation);
         }
 
-        loia::Variant<ZipFileWriter, DirWriter, XmlFileWriter, MemoryWriter> implementation;
+        loia::Variant<ZipFileWriter, DirWriter, XmlFileWriter> implementation;
     };
 
     Writer *writer() const;

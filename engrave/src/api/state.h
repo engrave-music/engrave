@@ -91,12 +91,6 @@ struct Document::Impl {
         loia::usize byte_count = 0;
     };
 
-    // Zero-ZIP in-memory entries used for structural atomic rollback.
-    struct RollbackSnapshot {
-        mu::engraving::MscMemoryArchive archive;
-        SnapshotMeta meta;
-    };
-
     struct Checkpoint {
         loia::String name;
         Snapshot snapshot;
@@ -107,9 +101,6 @@ struct Document::Impl {
                                       loia::usize byte_limit = 128 * 1024 * 1024,
                                       loia::Optional<loia::usize> checkpoint_name_size = {}) const;
     Result<void> restore_snapshot(const Snapshot &snapshot, bool advance_revision);
-    Result<RollbackSnapshot> capture_rollback_snapshot(loia::Optional<loia::FnRef<bool()>> cancelled = loia::nullopt,
-                                                       loia::usize byte_limit = 128 * 1024 * 1024) const;
-    Result<void> restore_rollback_snapshot(const RollbackSnapshot &snapshot);
     void rollback_score_checkpoint(mu::engraving::ScoreCheckpoint checkpoint, loia::u64 saved_revision);
     Result<void> apply_restored_project(music::ScoreProject restored, const SnapshotMeta &meta, bool advance_revision);
 

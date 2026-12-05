@@ -291,16 +291,6 @@ Result<Step> prepare(EditContext &context, const SetLayoutBreak &op) {
         }
         auto *mb = mu::engraving::to_measure_base(*object);
         mb->change_break(on, kind);
-        if (auto *delta = context.delta_log(); delta && on) {
-            MeasureBase *target_mb =
-                (mb->is_measure() && mu::engraving::to_measure(mb)->is_mm_rest()) ? mu::engraving::to_measure(mb)->mm_rest_last() : mb;
-            for (auto *item : target_mb->el()) {
-                if (item && item->is_layout_break()) {
-                    delta->record_added_break(context.master(), *target_mb, *item);
-                    break;
-                }
-            }
-        }
         return {};
     };
 }

@@ -80,7 +80,6 @@ MscReader::Reader *MscReader::reader() const {
             case MscIoMode::ZIP: reader_ = new Reader(loia::in_place_type<ZipFileReader>); break;
             case MscIoMode::DIR: reader_ = new Reader(loia::in_place_type<DirReader>); break;
             case MscIoMode::XML_FILE: reader_ = new Reader(loia::in_place_type<XmlFileReader>); break;
-            case MscIoMode::MEMORY: reader_ = new Reader(loia::in_place_type<MemoryReader>, params_.memory); break;
             case MscIoMode::UNKNOWN: UNREACHABLE; break;
         }
     }
@@ -429,41 +428,5 @@ loia::Vec<loia::u8> MscReader::XmlFileReader::file_data(const loia::String &file
         }
     }
 
-    return {};
-}
-
-EngravingResult<void> MscReader::MemoryReader::open(IODevice *, loia::StrView) {
-    IF_ASSERT_FAILED(archive_) { return make_error(Err::UNKNOWN_ERROR); }
-    opened_ = true;
-    return {};
-}
-
-void MscReader::MemoryReader::close() { opened_ = false; }
-
-bool MscReader::MemoryReader::is_opened() const { return opened_; }
-
-bool MscReader::MemoryReader::is_container() const { return true; }
-
-loia::Vec<loia::String> MscReader::MemoryReader::file_list() const {
-    loia::Vec<loia::String> files;
-    if (!archive_) return files;
-    files.reserve(archive_->entries.size());
-    for (const auto &entry : archive_->entries) files.push_back(entry.name);
-    return files;
-}
-
-bool MscReader::MemoryReader::file_exists(const loia::String &file_name) const {
-    if (!archive_) return false;
-    for (const auto &entry : archive_->entries) {
-        if (entry.name == file_name) return true;
-    }
-    return false;
-}
-
-loia::Vec<loia::u8> MscReader::MemoryReader::file_data(const loia::String &file_name) const {
-    if (!archive_) return {};
-    for (const auto &entry : archive_->entries) {
-        if (entry.name == file_name) return entry.data;
-    }
     return {};
 }

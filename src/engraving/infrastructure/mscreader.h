@@ -46,7 +46,6 @@ struct MscReader {
         loia::String file_path;
         loia::String main_file_name;
         MscIoMode mode = MscIoMode::ZIP;
-        const MscMemoryArchive *memory = nullptr;
     };
 
     MscReader() = default;
@@ -119,21 +118,6 @@ private:
         loia::Optional<loia::Box<muse::io::Buffer>> owned_device_;
     };
 
-    struct MemoryReader {
-        explicit MemoryReader(const MscMemoryArchive *archive) : archive_(archive) {}
-
-        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
-        void close();
-        bool is_opened() const;
-        bool is_container() const;
-        loia::Vec<loia::String> file_list() const;
-        bool file_exists(const loia::String &file_name) const;
-        loia::Vec<loia::u8> file_data(const loia::String &file_name) const;
-    private:
-        const MscMemoryArchive *archive_ = nullptr;
-        bool opened_ = false;
-    };
-
     struct Reader {
         template <typename T, typename... Args>
         explicit Reader(loia::InPlaceTypeT<T> type, Args &&...args) : implementation(type, loia::forward<Args>(args)...) {}
@@ -166,7 +150,7 @@ private:
             return loia::visit([&](auto &backend) -> loia::Vec<loia::u8> { return backend.file_data(file_name); }, implementation);
         }
 
-        loia::Variant<ZipFileReader, DirReader, XmlFileReader, MemoryReader> implementation;
+        loia::Variant<ZipFileReader, DirReader, XmlFileReader> implementation;
     };
 
     Reader *reader() const;

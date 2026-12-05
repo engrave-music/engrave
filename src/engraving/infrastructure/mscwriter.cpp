@@ -64,8 +64,7 @@ void MscWriter::close() {
             // A failed bounded write may unwind through this destructor. Do
             // not build archive metadata while an exception or budget failure
             // is already in flight: its text writer can interrupt as well.
-            if (params_.mode != MscIoMode::MEMORY && std::uncaught_exceptions() == 0 &&
-                (!active_write_budget || active_write_budget->failure == WriteBudget::Failure::NONE)) {
+            if (std::uncaught_exceptions() == 0 && (!active_write_budget || active_write_budget->failure == WriteBudget::Failure::NONE)) {
                 write_meta();
             }
             writer_->close();
@@ -87,7 +86,6 @@ MscWriter::Writer *MscWriter::writer() const {
             case MscIoMode::ZIP: writer_ = new Writer(loia::in_place_type<ZipFileWriter>, params_.compress); break;
             case MscIoMode::DIR: writer_ = new Writer(loia::in_place_type<DirWriter>); break;
             case MscIoMode::XML_FILE: writer_ = new Writer(loia::in_place_type<XmlFileWriter>); break;
-            case MscIoMode::MEMORY: writer_ = new Writer(loia::in_place_type<MemoryWriter>, params_.memory); break;
             case MscIoMode::UNKNOWN: UNREACHABLE; break;
         }
     }
@@ -339,37 +337,5 @@ bool MscWriter::XmlFileWriter::add_file_data(const loia::String &file_name, loia
     ts << "]]>\n";
     ts << "</file>\n";
 
-    return true;
-}
-
-EngravingResult<void> MscWriter::MemoryWriter::open(io::IODevice *, loia::StrView) {
-    IF_ASSERT_FAILED(archive_) { return make_error(Err::UNKNOWN_ERROR); }
-    archive_->entries.clear();
-    opened_ = true;
-    return {};
-}
-
-void MscWriter::MemoryWriter::close() { opened_ = false; }
-
-bool MscWriter::MemoryWriter::is_opened() const { return opened_; }
-
-bool MscWriter::MemoryWriter::has_error() const { return false; }
-
-bool MscWriter::MemoryWriter::add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
-    if (!opened_ || !archive_) {
-        return false;
-    }
-    if (active_write_budget) {
-        if (!active_write_budget->poll() || !active_write_budget->entry_size(data.size())) throw WriteBudgetStop{};
-        active_write_budget->archive_written += data.size();
-        if (!active_write_budget->output_size(active_write_budget->archive_written)) throw WriteBudgetStop{};
-    }
-    for (auto &entry : archive_->entries) {
-        if (entry.name == file_name) {
-            entry.data.assign(data);
-            return true;
-        }
-    }
-    archive_->entries.push_back({file_name, loia::Vec<loia::u8>::from_span(data)});
     return true;
 }

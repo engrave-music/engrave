@@ -802,7 +802,7 @@ TEST(EditAtomic, StructuralRollbackAndCommitShareLargeMetaTagsCowWithoutXml) {
     EXPECT_EQ(static_cast<const mu::engraving::Score &>(master).meta_tags().at("large metadata").data(), orig_data_ptr);
 }
 
-TEST(EditAtomic, DeltaRollbackRestoresLinkedPropertiesStyleAndBreakWithoutSnapshot) {
+TEST(EditAtomic, RollbackRestoresLinkedPropertiesStyleAndBreakUnderLargeMetadata) {
     auto document = open("linked_parts.mscx");
     ASSERT_TRUE(document);
     auto &master = engrave::harness::master_of(**document);
@@ -850,7 +850,7 @@ TEST(EditAtomic, DeltaRollbackRestoresLinkedPropertiesStyleAndBreakWithoutSnapsh
         EXPECT_EQ(*excerpt_after, *excerpt_before);
     }
 
-    // Leaf delta edits succeed and roll back even when XML metadata exceeds the 64 MiB snapshot entry limit.
+    // Atomic edits succeed and roll back in-memory even with 14 MiB XML metadata.
     master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     const auto committed = (*document)->edit(
         batch_of(SetProperty{note_id, "color", Color{0, 0, 255}}, SetStyle{loia::nullopt, "staffDistance", 12.0}), engrave::EditOptions{});
@@ -993,7 +993,7 @@ TEST(EditAtomic, StyleRollbackClearsUnsetMaskTiesFor470Export) {
     EXPECT_TRUE(exported470->warnings.empty());
 }
 
-TEST(EditAtomic, DeltaEligiblePidSweepRestoresExactSourceWithoutSnapshot) {
+TEST(EditAtomic, PropertyPidSweepRestoresExactSourceUnderLargeMetadata) {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     auto made = g_engine->create_document({.template_id = "Treble_Clef"});
     ASSERT_TRUE(made) << made.error().message.c_str();
@@ -1065,20 +1065,20 @@ TEST(EditAtomic, DeltaEligiblePidSweepRestoresExactSourceWithoutSnapshot) {
         EXPECT_EQ(native_source(document), before) << c.prop;
     }
 
-    // Exceeding the 64 MiB snapshot entry limit confirms every case uses EditDeltaLog, not RollbackSnapshot.
+    // ScoreCheckpoint rolls back every PID in-memory even with 14 MiB XML metadata.
     master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     for (const auto &c : cases) {
         const auto rejected =
             document.edit(batch_of(SetProperty{c.target, c.prop, c.value}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}),
                           engrave::EditOptions{});
-        ASSERT_TRUE(rejected) << c.prop << " fell back to snapshot: " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected) << c.prop << ": " << rejected.error().message.c_str();
         ASSERT_TRUE(rejected->rejection) << c.prop;
         EXPECT_EQ(rejected->rejection->op_index, 1u) << c.prop;
         EXPECT_FALSE(rejected->rejection->error.poisoned) << c.prop;
     }
 }
 
-TEST(EditAtomic, WidenedSingleFieldPidsAndExclusionsUseExpectedRollbackPath) {
+TEST(EditAtomic, WidenedSingleFieldPidsAndFanoutOpsRollBackUnderLargeMetadata) {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     auto made = g_engine->create_document({.template_id = "Treble_Clef"});
     ASSERT_TRUE(made) << made.error().message.c_str();
@@ -1176,20 +1176,20 @@ TEST(EditAtomic, WidenedSingleFieldPidsAndExclusionsUseExpectedRollbackPath) {
         EXPECT_EQ(native_source(document), before_reset) << prop;
     }
 
-    // Exceeding the 64 MiB snapshot budget proves every widened PID uses EditDeltaLog and excluded ops fall back to RollbackSnapshot.
+    // ScoreCheckpoint rolls back every widened PID, reset, fan-out property, and structural op in-memory under 14 MiB metadata.
     master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     for (const auto &c : cases) {
         const auto rejected =
             document.edit(batch_of(SetProperty{c.target, c.prop, c.value}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}),
                           engrave::EditOptions{});
-        ASSERT_TRUE(rejected) << c.prop << " fell back to snapshot: " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected) << c.prop << ": " << rejected.error().message.c_str();
         ASSERT_TRUE(rejected->rejection) << c.prop;
         EXPECT_EQ(rejected->rejection->op_index, 1u) << c.prop;
     }
     for (const auto &[target, prop] : reset_cases) {
         const auto rejected = document.edit(
             batch_of(ResetProperty{target, prop}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}), engrave::EditOptions{});
-        ASSERT_TRUE(rejected) << "reset " << prop << " fell back to snapshot: " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected) << "reset " << prop << ": " << rejected.error().message.c_str();
         ASSERT_TRUE(rejected->rejection) << prop;
         EXPECT_EQ(rejected->rejection->op_index, 1u) << prop;
     }
@@ -1218,7 +1218,7 @@ TEST(EditAtomic, WidenedSingleFieldPidsAndExclusionsUseExpectedRollbackPath) {
     EXPECT_EQ(native_source(document), before_reset);
 }
 
-TEST(EditAtomic, TextBaseLinkedFormattingAndColorCouplingUseDeltaLog) {
+TEST(EditAtomic, TextBaseLinkedFormattingAndColorCouplingRollback) {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     auto made = g_engine->create_document({.template_id = "Treble_Clef"});
     ASSERT_TRUE(made) << made.error().message.c_str();
@@ -1304,7 +1304,7 @@ TEST(EditAtomic, TextBaseLinkedFormattingAndColorCouplingUseDeltaLog) {
         EXPECT_EQ(*after_e, *before_public_excerpt) << label;
     }
 
-    // Verify color/frameFgColor decoupling rollback under delta log (when color is set equal to frameFgColor).
+    // Verify color/frameFgColor decoupling rollback when color is set equal to frameFgColor.
     const Color color_a{10, 20, 30};
     const Color color_b{200, 50, 60};
     ASSERT_TRUE(document.edit(batch_of(SetProperty{text_id, "color", color_a}, SetProperty{text_id, "frameFgColor", color_b})));
@@ -1316,7 +1316,7 @@ TEST(EditAtomic, TextBaseLinkedFormattingAndColorCouplingUseDeltaLog) {
     for (const auto &[label, op] : text_ops) {
         const auto rejected =
             document.edit(batch_of(op, SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 0, 0}}), engrave::EditOptions{});
-        ASSERT_TRUE(rejected) << label << " fell back to snapshot: " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected) << label << ": " << rejected.error().message.c_str();
         ASSERT_TRUE(rejected->rejection) << label;
         EXPECT_EQ(rejected->rejection->op_index, 1u) << label;
     }
@@ -1366,7 +1366,7 @@ TEST(EditAtomic, TextBaseLinkedFormattingAndColorCouplingUseDeltaLog) {
     EXPECT_EQ(native_source(document), before_decoupled);
 }
 
-TEST(EditAtomic, SetPitchDeltaRollbackRestoresMasterAndTransposedExcerpt) {
+TEST(EditAtomic, SetPitchRollbackRestoresMasterAndTransposedExcerpt) {
     auto made = g_engine->create_document({.template_id = "Treble_Clef"});
     ASSERT_TRUE(made) << made.error().message.c_str();
     auto &document = **made;
@@ -1427,13 +1427,13 @@ TEST(EditAtomic, SetPitchDeltaRollbackRestoresMasterAndTransposedExcerpt) {
         EXPECT_EQ(*after_e, *before_excerpt);
     }
 
-    // Confirm SetPitch runs on EditDeltaLog even when XML metadata exceeds the snapshot limit.
+    // Confirm SetPitch rolls back in-memory under 14 MiB XML metadata.
     master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
-    const auto delta_rejected = document.edit(
+    const auto rejected = document.edit(
         batch_of(engrave::SetPitch{note0_id, 61}, SetProperty{engrave::OpRef{0, 0}, "color", Color{255, 0, 0}}), engrave::EditOptions{});
-    ASSERT_TRUE(delta_rejected) << delta_rejected.error().message.c_str();
-    ASSERT_TRUE(delta_rejected->rejection);
-    EXPECT_EQ(delta_rejected->rejection->op_index, 1u);
+    ASSERT_TRUE(rejected) << rejected.error().message.c_str();
+    ASSERT_TRUE(rejected->rejection);
+    EXPECT_EQ(rejected->rejection->op_index, 1u);
     EXPECT_EQ(property(document, note0_id, "pitch"), orig_pitch0);
     EXPECT_EQ(property(document, note0_id, "tpc"), orig_tpc1_0);
     EXPECT_EQ(property(document, note0_id, "tpc2"), orig_tpc2_0);
@@ -1441,7 +1441,7 @@ TEST(EditAtomic, SetPitchDeltaRollbackRestoresMasterAndTransposedExcerpt) {
     EXPECT_EQ(native_source(document), before_native);
 }
 
-TEST(EditAtomic, LeafAddAndAddTextWithOpRefChainingUseDeltaLog) {
+TEST(EditAtomic, AddAndAddTextWithOpRefChainingRollbackUnderLargeMetadata) {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     auto made = g_engine->create_document({.template_id = "Treble_Clef"});
     ASSERT_TRUE(made) << made.error().message.c_str();
@@ -1513,11 +1513,11 @@ TEST(EditAtomic, LeafAddAndAddTextWithOpRefChainingUseDeltaLog) {
         EXPECT_EQ(*after_1, *before_ex1) << label;
     }
 
-    // Confirm all 5 leaf adds + OpRef chaining use EditDeltaLog under 14 MiB metadata.
+    // Confirm all 5 leaf adds + OpRef chaining roll back in-memory under 14 MiB metadata.
     master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     for (const auto &[label, batch] : leaf_add_batches) {
         const auto rejected = document.edit(batch, engrave::EditOptions{});
-        ASSERT_TRUE(rejected) << label << " fell back to snapshot: " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected) << label << ": " << rejected.error().message.c_str();
         ASSERT_TRUE(rejected->rejection) << label;
         EXPECT_EQ(rejected->rejection->op_index, batch.ops.size() - 1) << label;
     }
@@ -1639,7 +1639,7 @@ TEST(EditAtomic, BaseSubobjectConstructorsInitializeExpectedDefaults) {
     }
 }
 
-TEST(EditAtomic, AutoplaceDeltaRollbackPreservesLocalFlagWhenGlobalAutoplaceDisabled) {
+TEST(EditAtomic, AutoplaceRollbackPreservesLocalFlagWhenGlobalAutoplaceDisabled) {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     auto made = g_engine->create_document({.template_id = "Treble_Clef"});
     ASSERT_TRUE(made) << made.error().message.c_str();
@@ -1682,14 +1682,14 @@ TEST(EditAtomic, AutoplaceDeltaRollbackPreservesLocalFlagWhenGlobalAutoplaceDisa
         mu::engraving::EngravingItem *item;
     };
 
-    // Force EditDeltaLog (snapshot would hit the 64 MiB limit).
+    // ScoreCheckpoint rolls back local NO_AUTOPLACE state in-memory under 14 MiB metadata.
     master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     for (const auto &target : std::array<AutoplaceTarget, 2>{
              {{"StaffText autoplace", staff_text_id, staff_text_item}, {"Articulation autoplace", artic_id, artic_item}}}) {
         const auto rejected =
             document.edit(batch_of(SetProperty{target.id, "autoplace", false}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}),
                           engrave::EditOptions{});
-        ASSERT_TRUE(rejected) << target.label << " fell back to snapshot: " << rejected.error().message.c_str();
+        ASSERT_TRUE(rejected) << target.label << ": " << rejected.error().message.c_str();
         ASSERT_TRUE(rejected->rejection) << target.label;
         EXPECT_EQ(rejected->rejection->op_index, 1u) << target.label;
         EXPECT_FALSE(rejected->rejection->error.poisoned) << target.label;
@@ -1703,7 +1703,7 @@ TEST(EditAtomic, AutoplaceDeltaRollbackPreservesLocalFlagWhenGlobalAutoplaceDisa
     EXPECT_EQ(*after_xml, *before_xml);
 }
 
-TEST(EditAtomic, AddWithVoicePropFallsBackToSnapshotAndLeavesNoStrayExcerptSegment) {
+TEST(EditAtomic, AddWithVoicePropRollbackLeavesNoStrayExcerptSegment) {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     auto made = g_engine->create_document({.template_id = "Treble_Clef"});
     ASSERT_TRUE(made) << made.error().message.c_str();
@@ -1768,7 +1768,7 @@ TEST(EditAtomic, AddWithVoicePropFallsBackToSnapshotAndLeavesNoStrayExcerptSegme
         nullptr);
 }
 
-TEST(EditAtomic, AddExpressionWithParenthesesPropFallsBackToSnapshotWithoutDummyLeak) {
+TEST(EditAtomic, AddExpressionWithParenthesesPropRollbackLeavesNoDummyLeak) {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     auto made = g_engine->create_document({.template_id = "Treble_Clef"});
     ASSERT_TRUE(made) << made.error().message.c_str();

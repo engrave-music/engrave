@@ -2,18 +2,13 @@
 
 #include <loia/optional.h>
 #include <loia/str_view.h>
-#include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/unique_fn.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 
-#include "draw/types/color.h"
-#include "engraving/dom/property.h"
 #include "engraving/infrastructure/sourcehandle.h"
-#include "engraving/style/styledef.h"
-#include "engraving/types/propertyvalue.h"
 #include "engraving/types/types.h"
 #include <engrave/document.h>
 #include <engrave/edit.h>
@@ -25,8 +20,6 @@ struct EngravingItem;
 struct EngravingObject;
 struct MasterScore;
 struct Measure;
-struct MeasureBase;
-struct Note;
 struct Score;
 struct Segment;
 } // namespace mu::engraving
@@ -59,82 +52,12 @@ struct SegmentTrack {
 
 struct BatchGuard;
 
-// Typed inverse log for provably-closed leaf edits in EditMode::Atomic.
-struct EditDeltaLog {
-    struct PropertyDelta {
-        mu::engraving::SourceHandle handle;
-        mu::engraving::Pid pid;
-        mu::engraving::PropertyValue old_value;
-        mu::engraving::PropertyFlags old_flags;
-        bool is_item = false;
-        bool old_generated = false;
-        bool old_pos_linked = false;
-        bool old_app_linked = false;
-    };
-
-    struct TextPropertyDelta {
-        mu::engraving::SourceHandle handle;
-        mu::engraving::Pid pid = mu::engraving::Pid::END;
-        mu::engraving::PropertyValue old_value;
-        mu::engraving::PropertyFlags old_flags = mu::engraving::PropertyFlags::NOSTYLE;
-        loia::String old_xml_text;
-        mu::engraving::PropertyFlags old_text_flags = mu::engraving::PropertyFlags::NOSTYLE;
-        loia::String old_font_family;
-        double old_font_size = 0.0;
-        mu::engraving::FontStyle old_font_style = mu::engraving::FontStyle::NORMAL;
-        muse::draw::Color old_frame_color;
-        mu::engraving::PropertyFlags old_frame_color_flags = mu::engraving::PropertyFlags::NOSTYLE;
-        bool old_generated = false;
-        bool old_pos_linked = false;
-        bool old_app_linked = false;
-        bool old_text_linked = false;
-    };
-
-    struct PitchDelta {
-        mu::engraving::SourceHandle handle;
-        int old_pitch = 0;
-        int old_tpc1 = 0;
-        int old_tpc2 = 0;
-    };
-
-    struct AddedItemDelta {
-        loia::Vec<mu::engraving::SourceHandle> handles;
-    };
-
-    struct StyleDelta {
-        mu::engraving::SourceHandle score_handle;
-        mu::engraving::Sid sid;
-        mu::engraving::PropertyValue old_value;
-    };
-
-    struct AddedBreakDelta {
-        mu::engraving::SourceHandle measure_handle;
-        mu::engraving::SourceHandle break_handle;
-    };
-
-    using Entry = loia::Variant<PropertyDelta, TextPropertyDelta, PitchDelta, AddedItemDelta, StyleDelta, AddedBreakDelta>;
-
-    loia::Vec<Entry> entries;
-    loia::u64 source_revision = 0;
-    loia::u64 saved_revision = 0;
-    loia::u64 document_revision = 0;
-
-    void record_property(mu::engraving::MasterScore &master, mu::engraving::EngravingObject &target, mu::engraving::Pid pid);
-    void record_pitch(mu::engraving::MasterScore &master, mu::engraving::Note &target);
-    void record_added_item(mu::engraving::MasterScore &master, mu::engraving::EngravingItem &created);
-    void record_style(mu::engraving::MasterScore &master, mu::engraving::Score &score, mu::engraving::Sid sid);
-    void record_added_break(mu::engraving::MasterScore &master, mu::engraving::MeasureBase &measure, mu::engraving::EngravingItem &added);
-    void rollback(mu::engraving::MasterScore &master);
-};
-
 bool can_defer_note_entry(const mu::engraving::MasterScore &master, const Batch &batch);
 
 struct EditContext {
     explicit EditContext(mu::engraving::MasterScore &master) : master_(master) {}
 
     mu::engraving::MasterScore &master() const { return master_; }
-
-    EditDeltaLog *delta_log() const { return delta_log_; }
 
     // The operation being prepared or run.
     loia::usize op() const { return op_; }
@@ -167,7 +90,6 @@ private:
     Result<void> check_scope(const mu::engraving::EngravingObject &object) const;
 
     mu::engraving::MasterScore &master_;
-    EditDeltaLog *delta_log_ = nullptr;
     loia::Optional<ScoreSel> scope_;
     mu::engraving::Score *scoped_score_ = nullptr;
     loia::usize op_ = 0;
@@ -230,13 +152,9 @@ private:
     Result<loia::Vec<Step>> prepare_batch(const Batch &batch);
     Result<EditResult> execute(loia::Vec<Step> steps, EditMode mode);
 
-    void attach_delta_log(EditDeltaLog *log) { context_.delta_log_ = log; }
-
     Document &document_;
     EditContext context_;
     bool defer_note_entry_ = false;
-    bool defer_leaf_semantics_ = false;
-    bool defer_leaf_requires_delta_ = false;
 };
 
 } // namespace engrave::api

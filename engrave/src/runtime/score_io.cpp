@@ -279,40 +279,6 @@ engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context
     return project;
 }
 
-engrave::Result<engraving::MscMemoryArchive> capture_memory_snapshot(const ScoreProject &project) {
-    engraving::MscMemoryArchive archive;
-    engraving::MscWriter::Params params;
-    params.main_file_name = "score.mscx";
-    params.mode = engraving::MscIoMode::MEMORY;
-    params.memory = &archive;
-    engraving::MscWriter writer(params);
-    if (!writer.open()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::IO, "cannot open in-memory snapshot writer"});
-    engraving::write::WriteContext write_ctx(project->master_score());
-    write_ctx.set_transaction_snapshot(true);
-    const bool ok = project->write_mscz(writer, &write_ctx);
-    writer.close();
-    if (!ok || writer.has_error() || archive.entries.empty())
-        return loia::Unexpected(engrave::Error{engrave::ErrorCode::IO, "in-memory snapshot capture failed"});
-    return archive;
-}
-
-engrave::Result<ScoreProject> load_memory_snapshot(const EngineContext &context, const engraving::MscMemoryArchive &archive) {
-    engraving::ScoreLoad score_load;
-    auto project = engraving::EngravingProject::create(context.engraving());
-    project->set_file_path("Untitled.mscz");
-    engraving::MscReader::Params params;
-    params.main_file_name = "score.mscx";
-    params.mode = engraving::MscIoMode::MEMORY;
-    params.memory = &archive;
-    engraving::MscReader reader(params);
-    if (auto opened = reader.open(); !opened) return invalid_input(opened.error().message);
-    engraving::rw::ReadInOutData inout;
-    inout.transaction_snapshot = true;
-    if (auto loaded = project->load_mscz(reader, &inout, false); !loaded) return load_error(loaded.error());
-    finish_load(*project);
-    return project;
-}
-
 engrave::Result<loia::String> export_native_score(const EngineContext &context, const ScoreProject &project, loia::StrView format,
                                                   int page) {
     ExportOptions options;

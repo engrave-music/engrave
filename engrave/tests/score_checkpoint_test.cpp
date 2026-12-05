@@ -1273,17 +1273,17 @@ TEST(ScoreCheckpointTest, ComplexMultiOpStaveSharingBendsExcerptsAndMidBatchExce
     }
 }
 
-TEST(ScoreCheckpointTest, DualVerificationMatchesRollbackSnapshotByteForByte) {
+TEST(ScoreCheckpointTest, SixOpFamiliesAtomicRollbackExactParity) {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     using Props = loia::Vec<Prop>;
 
-    struct DualCase {
+    struct FamilyCase {
         const char *name;
         const char *fixture;
         loia::UniqueFn<engrave::Batch(engrave::Document &) const> make;
     };
 
-    const std::array<DualCase, 6> cases{{
+    const std::array<FamilyCase, 6> cases{{
         {"Measures", "hairpins_and_repeats.mscx",
          [](engrave::Document &doc) {
              return make_batch(
@@ -1347,12 +1347,12 @@ TEST(ScoreCheckpointTest, DualVerificationMatchesRollbackSnapshotByteForByte) {
         const auto mscz = (*seed)->export_score({.format = engrave::Format::MSCZ});
         ASSERT_TRUE(mscz);
         auto doc_cp = engrave::test::core_env().engine->open(mscz->as_span());
-        auto doc_snap = engrave::test::core_env().engine->open(mscz->as_span());
-        ASSERT_TRUE(doc_cp && doc_snap);
+        auto doc_named = engrave::test::core_env().engine->open(mscz->as_span());
+        ASSERT_TRUE(doc_cp && doc_named);
 
-        const std::string baseline_mscx = native_source_bytes(**doc_cp);
+        const OracleState baseline = capture_oracle(**doc_cp);
         const std::string baseline_semantic = engrave::harness::to_std(music::dump_json(music::semantic_dump(&master_of(**doc_cp)), 1));
-        ASSERT_EQ(native_source_bytes(**doc_snap), baseline_mscx);
+        ASSERT_EQ(native_source_bytes(**doc_named), baseline.native_mscx);
 
         // Path 1: ScoreCheckpoint rollback via Document::edit(EditMode::Atomic).
         engrave::Batch cp_batch = c.make(**doc_cp);
@@ -1362,39 +1362,33 @@ TEST(ScoreCheckpointTest, DualVerificationMatchesRollbackSnapshotByteForByte) {
         ASSERT_TRUE(cp_res->rejection);
         EXPECT_EQ(cp_res->rejection->op_index, cp_batch.ops.size() - 1);
 
-        // Path 2: Legacy RollbackSnapshot capture -> Prefix commit of the same mutating ops -> restore_rollback_snapshot.
-        auto &snap_impl = engrave::DocumentAccess::impl(**doc_snap);
-        auto snap = snap_impl.capture_rollback_snapshot();
-        ASSERT_TRUE(snap) << snap.error().message.c_str();
-        engrave::Batch snap_batch = c.make(**doc_snap);
-        const auto committed = (*doc_snap)->edit(snap_batch, engrave::EditOptions{.mode = engrave::EditMode::Prefix});
+        const OracleState after_cp = capture_oracle(**doc_cp);
+        const std::string cp_sem = engrave::harness::to_std(music::dump_json(music::semantic_dump(&master_of(**doc_cp)), 1));
+        expect_oracle_equal(baseline, after_cp, c.name);
+        EXPECT_EQ(cp_sem, baseline_semantic);
+        ASSERT_TRUE(master_of(**doc_cp).sanity_check().has_value());
+
+        // Path 2: Named MSCZ checkpoint -> Prefix commit of the same mutating ops -> restore_checkpoint.
+        ASSERT_TRUE((*doc_named)->checkpoint("pre"));
+        engrave::Batch named_batch = c.make(**doc_named);
+        const auto committed = (*doc_named)->edit(named_batch, engrave::EditOptions{.mode = engrave::EditMode::Prefix});
         ASSERT_TRUE(committed) << committed.error().message.c_str();
         ASSERT_FALSE(committed->rejection) << committed->rejection->error.message.c_str();
-        ASSERT_NE(native_source_bytes(**doc_snap), baseline_mscx);
-        const auto restored = snap_impl.restore_rollback_snapshot(*snap);
+        ASSERT_NE(native_source_bytes(**doc_named), baseline.native_mscx);
+        const auto restored = (*doc_named)->restore_checkpoint("pre");
         ASSERT_TRUE(restored) << restored.error().message.c_str();
 
-        // Dual verification: ScoreCheckpoint rollback == RollbackSnapshot restore == baseline byte-for-byte!
-        const std::string cp_mscx = native_source_bytes(**doc_cp);
-        const std::string snap_mscx = native_source_bytes(**doc_snap);
-        EXPECT_EQ(cp_mscx, baseline_mscx);
-        EXPECT_EQ(cp_mscx, snap_mscx);
-
-        const std::string cp_sem = engrave::harness::to_std(music::dump_json(music::semantic_dump(&master_of(**doc_cp)), 1));
-        const std::string snap_sem = engrave::harness::to_std(music::dump_json(music::semantic_dump(&master_of(**doc_snap)), 1));
-        EXPECT_EQ(cp_sem, baseline_semantic);
-        EXPECT_EQ(cp_sem, snap_sem);
-
-        auto sorted_live_ids = [](engrave::Document &doc) {
-            std::vector<std::string> ids;
-            for (const auto &entry : engrave::live_ids(master_of(doc))) {
-                ids.push_back(
-                    engrave::harness::to_std(loia::format("{} {} {}/{}/{}", engrave::to_string(entry.id), entry.object->type_name(),
-                                                          entry.placement.score, entry.placement.tick, entry.placement.track)));
-            }
-            std::ranges::sort(ids);
-            return ids;
-        };
-        EXPECT_EQ(sorted_live_ids(**doc_cp), sorted_live_ids(**doc_snap));
+        const OracleState after_named = capture_oracle(**doc_named);
+        const std::string named_sem = engrave::harness::to_std(music::dump_json(music::semantic_dump(&master_of(**doc_named)), 1));
+        EXPECT_EQ(after_cp.native_mscx, after_named.native_mscx);
+        EXPECT_EQ(after_cp.score_mscx, after_named.score_mscx);
+        EXPECT_EQ(cp_sem, named_sem);
+        EXPECT_EQ(after_cp.live_ids, after_named.live_ids);
+        EXPECT_EQ(after_cp.midi_mapping, after_named.midi_mapping);
+        EXPECT_EQ(after_cp.sigmap, after_named.sigmap);
+        EXPECT_EQ(after_cp.automation, after_named.automation);
+        EXPECT_EQ(after_cp.tempo_summary, after_named.tempo_summary);
+        EXPECT_EQ(after_cp.styles, after_named.styles);
+        EXPECT_EQ(after_cp.excerpts, after_named.excerpts);
     }
 }
