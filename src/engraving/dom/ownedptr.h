@@ -6,9 +6,11 @@
 #include <loia/traits.h>
 
 namespace mu::engraving {
+struct EngravingObject;
+
 // Move-only pointer owning an object allocated with `new` (e.g. Factory / clone).
 // Uses `delete` rather than `loia::free_bytes` so allocator pairing stays exact,
-// and in Phase 6A.3 automatically routes through EngravingObject's destroying delete.
+// and automatically routes through EngravingObject's destroying delete.
 template <typename T>
 struct OwnedPtr {
     using trivially_relocatable_self = OwnedPtr;
@@ -25,20 +27,20 @@ struct OwnedPtr {
     constexpr OwnedPtr(OwnedPtr &&other) noexcept : ptr_(other.ptr_) { other.ptr_ = nullptr; }
 
     template <typename U>
-        requires loia::is_convertible_v<U *, T *>
+        requires(loia::is_convertible_v<U *, T *> && (loia::is_same_v<loia::remove_cv_t<U>, loia::remove_cv_t<T>> ||
+                                                      loia::is_base_of_v<EngravingObject, T> || __is_polymorphic(T)))
     constexpr OwnedPtr(OwnedPtr<U> &&other) noexcept : ptr_(other.release()) {}
 
     OwnedPtr &operator=(OwnedPtr &&other) noexcept {
         if (this != &other) {
-            delete ptr_;
-            ptr_ = other.ptr_;
-            other.ptr_ = nullptr;
+            reset(other.release());
         }
         return *this;
     }
 
     template <typename U>
-        requires loia::is_convertible_v<U *, T *>
+        requires(loia::is_convertible_v<U *, T *> && (loia::is_same_v<loia::remove_cv_t<U>, loia::remove_cv_t<T>> ||
+                                                      loia::is_base_of_v<EngravingObject, T> || __is_polymorphic(T)))
     OwnedPtr &operator=(OwnedPtr<U> &&other) noexcept {
         reset(other.release());
         return *this;

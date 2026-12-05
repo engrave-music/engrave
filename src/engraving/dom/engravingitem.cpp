@@ -330,7 +330,7 @@ EngravingItem::~EngravingItem() {
     delete right_parenthesis_;
     right_parenthesis_ = nullptr;
     if (source_handle().is_valid() && score() && Score::is_alive(score()) && master_score() && Score::is_alive(master_score()))
-        master_score()->eid_register()->touch(*this);
+        master_score()->eid_register()->touch_destroying(*this);
     // Snapping links are reciprocal non-owning display pointers. Detach while
     // both objects are still alive, including deletion between layout runs.
     if (layout_data_) layout_data_->disconnect_snapped_items();

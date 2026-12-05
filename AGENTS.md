@@ -23,19 +23,24 @@ from MuseScore core and consumed by `engrave-mcp` as `vendor/engrave`.
   - Strip desktop, GUI, and interactive leftovers (`UndoStack`/`UndoCommand`,
     interactive cursor/selection/palette, accessibility, messageboxes, UI-only
     properties, dead compat/DI layers).
-  - Dissolve remaining `muse/framework/global` shims into `@loia`, keep
+  - Dissolve remaining `muse/framework/global` shims into `@loia` and keep
     production code on direct UTF-8 `loia::String`/`loia::StrView` +
     `muse::text_ops` (legacy `muse::String`, `muse::Char`, `UtfCodec`,
-    `ByteArray`, and `std::` containers are retired from production), and
-    replace remaining `std::unique_ptr`/`std::shared_ptr` ownership with
-    `@loia` (`loia::Box`/`loia::Arc`), isolating UTF-16 strictly at Win32 OS
-    and XML/legacy importer ingress seams.
+    `ByteArray`, all production `std::` containers, and production
+    `std::unique_ptr`/`std::shared_ptr`/`std::weak_ptr` are retired in favor of
+    `loia::Box`/`loia::Arc` and transitional `OwnedPtr<T>` for `new`-allocated
+    DOM nodes; UTF-16 stays isolated strictly at Win32 OS and XML/legacy
+    importer ingress seams).
   - Collapse artificial adapter boundaries between `engrave/`, `muse/`, and
     `src/`.
-  - Incrementally replace `src/engraving/dom` and `rendering`
-    `EngravingObject`/`EngravingItem` virtual hierarchies and pointer-chasing
-    graphs with typed pools/handles and data-oriented passes (following the
-    flat `TrackEvents` playback architecture in [docs/playback.md](docs/playback.md)).
+  - `EngravingObject`/`EngravingItem` virtual hierarchies are retired
+    (`!__is_polymorphic(EngravingObject)` at 72 B, static `ElementType`
+    dispatch tables + C++20 destroying `operator delete` via
+    `DestroyDispatch`). Next milestones: eliminate layout-owned DOM nodes,
+    introduce a dense score backbone, and replace pointer-chasing DOM graphs
+    with typed generational pools/handles and data-oriented passes (following
+    the flat `TrackEvents` playback architecture in
+    [docs/playback.md](docs/playback.md)).
 
 ## Build, Toolchain & Validation
 

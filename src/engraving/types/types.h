@@ -335,39 +335,6 @@ constexpr bool autoplace_applies_to_type(ElementType type) {
     }
 }
 
-inline const loia::HashSet<ElementType> textbase_types = [] {
-    static constexpr ElementType vals[] = {
-        ElementType::TEXT,
-        ElementType::LYRICS,
-        ElementType::DYNAMIC,
-        ElementType::EXPRESSION,
-        ElementType::FINGERING,
-        ElementType::HARMONY,
-        ElementType::MARKER,
-        ElementType::JUMP,
-        ElementType::STAFF_TEXT,
-        ElementType::STAVE_SHARING_LABEL,
-        ElementType::SYSTEM_TEXT,
-        ElementType::TRIPLET_FEEL,
-        ElementType::PLAY_COUNT_TEXT,
-        ElementType::PLAYTECH_ANNOTATION,
-        ElementType::CAPO,
-        ElementType::STRING_TUNINGS,
-        ElementType::REHEARSAL_MARK,
-        ElementType::INSTRUMENT_CHANGE,
-        ElementType::FIGURED_BASS,
-        ElementType::TEMPO_TEXT,
-        ElementType::INSTRUMENT_NAME,
-        ElementType::MEASURE_NUMBER,
-        ElementType::MMREST_RANGE,
-        ElementType::STICKING,
-        ElementType::HARP_DIAGRAM,
-        ElementType::GUITAR_BEND_TEXT,
-        ElementType::HAMMER_ON_PULL_OFF_TEXT,
-    };
-    return loia::HashSet<ElementType>::from_span(vals);
-}();
-
 using ElementTypeSet = loia::HashSet<ElementType>;
 
 // ========================================

@@ -604,6 +604,9 @@ Note::~Note() {
     if (Tie *tb = tie_back_) {
         tie_back_ = nullptr;
         if (tb->parent() == this) {
+            if (Note *sn = tb->start_note(); sn && sn->tie_for() == tb) {
+                sn->set_tie_for(nullptr);
+            }
             delete tb;
         } else if (tb->end_note() == this) {
             tb->set_end_note(nullptr);

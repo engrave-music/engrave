@@ -444,10 +444,6 @@ struct EngravingObject {
 
     static void operator delete(void *ptr, std::size_t sz) noexcept { ::operator delete(ptr, sz); }
 
-    static void operator delete(void *ptr, std::align_val_t al) noexcept { ::operator delete(ptr, al); }
-
-    static void operator delete(void *ptr, std::size_t sz, std::align_val_t al) noexcept { ::operator delete(ptr, sz, al); }
-
     static void operator delete(void *ptr, void *place) noexcept { ::operator delete(ptr, place); }
 
     inline ElementType type() const { return type_; }

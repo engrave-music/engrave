@@ -153,7 +153,7 @@ SourceHandle EIDRegister::enroll(EngravingObject &item) {
     return handle;
 }
 
-TouchedSlot EIDRegister::id_state(uint32_t index) const {
+TouchedSlot EIDRegister::id_state(uint32_t index, bool destroying) const {
     const auto &slot = slots_[index];
     TouchedSlot state{index, slot.eid, {}, slot.item && slot.live && slot.published};
     if (!state.published) return state;
@@ -175,9 +175,11 @@ TouchedSlot EIDRegister::id_state(uint32_t index) const {
     if (object.is_engraving_item()) {
         const auto &item = *to_engraving_item(&object);
         state.published = (!item.generated() || item.is_tie() || item.is_partial_tie() || item.is_laissez_vib()) &&
-                          (!item.is_text() || !to_text_base(&item)->empty());
+                          (!item.is_text() || destroying || !to_text_base(&item)->empty());
         if (static_cast<long long>(item.track()) >= 0) {
-            state.placement.tick = item.tick().ticks();
+            // During ~EngravingItem(), derived subobjects are already destroyed;
+            // avoid GeometryDispatch::tick() and read the base parent-chain tick.
+            state.placement.tick = (destroying ? item.EngravingItem::tick_impl() : item.tick()).ticks();
             state.placement.track = static_cast<int>(item.track());
         }
     }
@@ -191,15 +193,20 @@ TouchedSlot EIDRegister::id_state(uint32_t index) const {
     return state;
 }
 
-void EIDRegister::touch(uint32_t index) {
+void EIDRegister::touch(uint32_t index, bool destroying) {
     if (!tracking_) return;
     const auto found = std::ranges::lower_bound(touched_, index, {}, &TouchedSlot::index);
-    if (found == touched_.end() || found->index != index) touched_.insert(found, id_state(index));
+    if (found == touched_.end() || found->index != index) touched_.insert(found, id_state(index, destroying));
 }
 
 void EIDRegister::touch(const EngravingObject &item) {
     const auto handle = handle_of(&item);
     if (handle.is_valid()) touch(handle.slot);
+}
+
+void EIDRegister::touch_destroying(const EngravingItem &item) {
+    const auto handle = handle_of(&item);
+    if (handle.is_valid()) touch(handle.slot, true);
 }
 
 void EIDRegister::set_live(EngravingObject &item, bool live) {

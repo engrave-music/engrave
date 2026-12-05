@@ -135,13 +135,10 @@ struct DestroyDispatch::Impl {
     static void destroy_as(EngravingObject *o) noexcept {
         static_assert(loia::is_base_of_v<EngravingObject, T>);
         static_assert(!__is_polymorphic(T));
+        static_assert(alignof(T) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
         auto *p = static_cast<T *>(o);
         p->~T();
-        if constexpr (alignof(T) > __STDCPP_DEFAULT_NEW_ALIGNMENT__) {
-            ::operator delete(p, sizeof(T), std::align_val_t{alignof(T)});
-        } else {
-            ::operator delete(p, sizeof(T));
-        }
+        ::operator delete(p, sizeof(T));
     }
 
     static void destroy_score(EngravingObject *o) noexcept {
@@ -156,6 +153,7 @@ struct DestroyDispatch::Impl {
     static constexpr void bind(loia::Array<Fn, 256> &table, loia::Array<bool, 256> &seen, ElementType type) {
         static_assert(loia::is_base_of_v<EngravingObject, T>);
         static_assert(!__is_polymorphic(T));
+        static_assert(alignof(T) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
         const auto idx = static_cast<unsigned char>(type);
         if (idx >= tot_element_types) throw "ElementType out of range in DestroyDispatch";
         if (seen[idx]) throw "duplicate ElementType in DestroyDispatch";
@@ -166,6 +164,8 @@ struct DestroyDispatch::Impl {
     static constexpr void bind_score(loia::Array<Fn, 256> &table, loia::Array<bool, 256> &seen) {
         static_assert(!__is_polymorphic(Score));
         static_assert(!__is_polymorphic(MasterScore));
+        static_assert(alignof(Score) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
+        static_assert(alignof(MasterScore) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
         const auto idx = static_cast<unsigned char>(ElementType::SCORE);
         if (idx >= tot_element_types) throw "ElementType::SCORE out of range in DestroyDispatch";
         if (seen[idx]) throw "duplicate ElementType in DestroyDispatch";

@@ -810,7 +810,7 @@ bool StaveSharingLayout::check_segment_annotations_for_same_voice(Segment *segme
             return false;
         }
 
-        if (muse::contains(::mu::engraving::textbase_types, type)) {
+        if (item->is_text_base()) {
             EngravingItem *matching_annotation = nullptr;
             for (auto i = range.first; i != range.second; ++i) {
                 EngravingItem *next_item = i->second;

@@ -34,6 +34,7 @@
 #include "sourcehandle.h"
 
 namespace mu::engraving {
+struct EngravingItem;
 struct EngravingObject;
 
 // EIDs in the input that could not be used as they were: the text was not a valid
@@ -87,6 +88,7 @@ struct EIDRegister {
     void set_live(EngravingObject &item, bool live);
     void publish(EngravingObject &item, bool published = true);
     void touch(const EngravingObject &item);
+    void touch_destroying(const EngravingItem &item);
 
     bool tracking_ids() const { return tracking_; }
 
@@ -102,7 +104,7 @@ struct EIDRegister {
 
     loia::Span<const TouchedSlot> touched_slots() const { return touched_; }
 
-    TouchedSlot id_state(uint32_t index) const;
+    TouchedSlot id_state(uint32_t index, bool destroying = false) const;
 
     bool membership_ready() const { return membership_ready_; }
 
@@ -128,7 +130,7 @@ private:
     SourceHandle allocate_slot(EngravingObject *item, EID eid);
     void retire_slot(SourceHandle handle);
     const Slot *find_slot(SourceHandle handle) const;
-    void touch(uint32_t index);
+    void touch(uint32_t index, bool destroying = false);
 
     uint64_t document_ = 0;
     loia::Vec<Slot> slots_;

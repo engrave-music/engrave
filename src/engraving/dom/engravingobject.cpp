@@ -843,7 +843,7 @@ bool EngravingObject::is_s_line_segment() const {
 //   isText
 //---------------------------------------------------------
 
-bool EngravingObject::is_text_base() const { return muse::contains(::mu::engraving::textbase_types, type()); }
+bool EngravingObject::is_text_base() const { return element_type_traits(type()).is_text_base; }
 
 //---------------------------------------------------------
 //   styleValue

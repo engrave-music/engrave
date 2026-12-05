@@ -64,8 +64,17 @@ MeasureBase::MeasureBase(ElementType type, const MeasureBase &m) : EngravingItem
     prev_ = m.prev_;
     tick_ = m.tick_;
 
+    // Attach cloned children directly without dispatching trigger_layout() before
+    // any derived Measure/Box subobject has been constructed. Break flags were
+    // already copied by EngravingItem(type, m).
     for (EngravingItem *e : m.el_) {
-        MeasureBase::add_impl(e->clone());
+        EngravingItem *cloned = e->clone();
+        if (cloned->ownership_parent() != this) {
+            cloned->set_ownership_parent(this);
+        }
+        el_.push_back(cloned);
+        source_child_added(*this, cloned);
+        cloned->added();
     }
 }
 
