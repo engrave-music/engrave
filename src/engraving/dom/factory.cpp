@@ -91,7 +91,6 @@
 #include "soundflag.h"
 #include "spacer.h"
 #include "staff.h"
-#include "stafflines.h"
 #include "staffstate.h"
 #include "stafftext.h"
 #include "stafftypechange.h"
@@ -456,9 +455,6 @@ Staff *Factory::create_staff(Part *parent) {
     staff->set_part(parent);
     return staff;
 }
-
-CREATE_ITEM_IMPL(StaffLines, DummyParentOr<Measure>, create_staff_lines)
-COPY_ITEM_IMPL(StaffLines, copy_staff_lines)
 
 CREATE_ITEM_IMPL(StaffState, DummyParentOr<EngravingItem>, create_staff_state)
 

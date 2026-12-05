@@ -21,9 +21,42 @@
  */
 
 #pragma once
+#include "draw/types/color.h"
+#include "draw/types/painterpath.h"
 #include "engravingitem.h"
 
 namespace mu::engraving {
+struct ParenthesisData {
+    muse::draw::PainterPath path;
+    Shape shape;
+    PointF pos;
+    PointF offset;
+    Color color;
+    track_idx_t track = muse::nidx;
+    int z = 0;
+    DirectionH direction = DirectionH::LEFT;
+    double start_y = 0.0;
+    double height = 0.0;
+    double mid_point_thickness = 0.0;
+    double end_point_thickness = 0.1;
+    double shoulder_width = 0.0;
+    double mag = 1.0;
+    double intrinsic_mag = 1.0;
+    SymId sym_id = SymId::NO_SYM;
+    double sym_scale = 1.0;
+    bool visible = true;
+    bool autoplace = true;
+    bool generated = false;
+
+    PointF effective_pos() const noexcept { return pos + offset; }
+
+    RectF bbox() const { return shape.bbox(); }
+
+    double width() const { return shape.bbox().width(); }
+
+    bool add_to_skyline() const noexcept { return visible && autoplace; }
+};
+
 struct Parenthesis : EngravingItem {
     DECLARE_CLASSOF(ElementType::PARENTHESIS)
 

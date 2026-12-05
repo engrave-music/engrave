@@ -61,7 +61,6 @@
 #include "dom/slur.h"
 #include "dom/spacer.h"
 #include "dom/staff.h"
-#include "dom/stafflines.h"
 #include "dom/system.h"
 #include "dom/tie.h"
 #include "dom/timesig.h"
@@ -1592,8 +1591,8 @@ void SystemLayout::create_skylines(const ElementsToLayout &elements_to_layout, L
         Skyline &skyline = ss->skyline();
         skyline.clear();
         for (Measure *m : elements_to_layout.measures) {
-            if (m->staff_lines(staff_idx)->add_to_skyline()) {
-                ss->skyline().add(m->staff_lines(staff_idx)->ldata()->bbox().translated(m->pos()), m->staff_lines(staff_idx));
+            if (const Measure::StaffLinesData *sl = m->staff_lines(staff_idx); sl && sl->visible) {
+                ss->skyline().add(sl->bbox.translated(m->pos()), m, ElementType::STAFF_LINES, false, true);
             }
             for (Segment *rendered = m->rendered_first(); rendered; rendered = rendered->rendered_next()) {
                 Segment &s = *rendered;

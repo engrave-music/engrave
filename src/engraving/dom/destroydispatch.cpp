@@ -84,7 +84,6 @@
 #include "soundflag.h"
 #include "spacer.h"
 #include "staff.h"
-#include "stafflines.h"
 #include "staffstate.h"
 #include "stafftext.h"
 #include "stafftypechange.h"
@@ -189,7 +188,7 @@ struct DestroyDispatch::Impl {
         bind<MMRestRange>(result, seen, ElementType::MMREST_RANGE);
         bind<InstrumentName>(result, seen, ElementType::INSTRUMENT_NAME);
         bind<BarLine>(result, seen, ElementType::BAR_LINE);
-        bind<StaffLines>(result, seen, ElementType::STAFF_LINES);
+        bind_sentinel(seen, ElementType::STAFF_LINES);
         bind<SystemDivider>(result, seen, ElementType::SYSTEM_DIVIDER);
         bind<Slur>(result, seen, ElementType::SLUR);
         bind<SlurSegment>(result, seen, ElementType::SLUR_SEGMENT);

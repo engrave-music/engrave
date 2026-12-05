@@ -82,7 +82,6 @@
 #include "slurtie.h"
 #include "spanner.h"
 #include "staff.h"
-#include "stafflines.h"
 #include "stafftype.h"
 #include "style/textstyle.h"
 #include "system.h"
@@ -861,7 +860,7 @@ PointF EngravingItem::page_pos_impl() const {
             LOGD("staffIdx out of bounds: %s", type_name());
             return 0.0;
         }
-        return measure->staff_lines(idx)->y();
+        return measure->staff_lines_y(idx);
     };
 
     auto system_staff_y = [this](const System *system, staff_idx_t idx) -> double {
@@ -925,7 +924,7 @@ PointF EngravingItem::canvas_pos_impl() const {
             LOGD("staffIdx out of bounds: %s", type_name());
             return 0.0;
         }
-        return measure->staff_lines(idx)->y();
+        return measure->staff_lines_y(idx);
     };
 
     auto system_staff_y = [this](const System *system, staff_idx_t idx) -> double {

@@ -1155,10 +1155,6 @@ loia::HashSet<EngravingItem *> collect_elements_anchored_to_note(const Note *not
             elems.emplace(sp);
         }
     }
-    if (const auto *group = note->chord() ? note->chord()->layout_parenthesis_group(note) : nullptr) {
-        elems.emplace(group->left);
-        elems.emplace(group->right);
-    }
     return elems;
 }
 

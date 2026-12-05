@@ -8572,7 +8572,7 @@ TEST(Read, AuthoredParenthesisGroupLegacyBaseline) {
         mu::engraving::rendering::score::LayoutContext ctx(&master);
         mu::engraving::rendering::score::ChordLayout::layout(copy.get(), ctx);
         ASSERT_FALSE(copy->layout_parentheses().empty());
-        EXPECT_EQ(copy->layout_parentheses().front().left->offset(), muse::PointF(0.25, -0.5) * master.style().spatium());
+        EXPECT_EQ(copy->layout_parentheses().front().left.offset, muse::PointF(0.25, -0.5) * master.style().spatium());
         master.renderer()->layout_data_store(master).erase(*copy);
         EXPECT_TRUE(copy->layout_parentheses().empty());
         ASSERT_TRUE((*document)->page_count());
@@ -8607,7 +8607,7 @@ TEST(Read, GhostParenthesesRemainLayoutOutput) {
     EXPECT_TRUE(chord->layout_parentheses().empty());
     ASSERT_TRUE((*opened)->page_count());
     ASSERT_FALSE(chord->layout_parentheses().empty());
-    EXPECT_TRUE(chord->layout_parentheses().front().left->generated());
+    EXPECT_TRUE(chord->layout_parentheses().front().left.generated);
     EXPECT_TRUE(chord->note_parentheses().empty());
     EXPECT_EQ(chord->notes().front()->parentheses_mode(), ParenthesesMode::NONE);
     master.renderer()->layout_data_store(master).erase(*chord);
@@ -9151,11 +9151,11 @@ TEST(Read, RemovingParenthesisGroupRebuildsShapeAndClearsItsOffset) {
         {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(chord->find_note(60)->eid()), "visible", false},
                                     engrave::SetProperty{engrave::from_engine(chord->find_note(60)->eid()), "visible", true})}));
     ASSERT_TRUE((*opened)->page_count());
-    EXPECT_TRUE(chord->layout_parentheses().front().left->visible());
+    EXPECT_TRUE(chord->layout_parentheses().front().left.visible);
     chord->find_note(60)->set_parentheses_mode(ParenthesesMode::NONE, false);
     ASSERT_TRUE((*opened)->page_count());
     ASSERT_EQ(chord->layout_parentheses().size(), 1u);
-    EXPECT_EQ(chord->layout_parentheses().front().left->offset(), muse::PointF());
+    EXPECT_EQ(chord->layout_parentheses().front().left.offset, muse::PointF());
     EXPECT_EQ(chord->layout_parentheses().front().info.notes().front()->pitch(), 64);
 }
 

@@ -55,7 +55,6 @@
     "Slur": "persisted",
     "SlurSegment": "layout",
     "Staff": "persisted",
-    "StaffLines": "layout",
     "StaffText": "persisted",
     "StaffTypeChange": "persisted",
     "Symbol": "persisted",

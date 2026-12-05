@@ -34,7 +34,7 @@ TEST(HarmonyNames, ColdS13NamesEqualRenderedText) {
                         muse::text_ops::replace_in_place(value, "\uE87C", "/");
                         rendered += value;
                     } else if (const auto *paren = item.as_paren()) {
-                        rendered += paren->paren_item->direction() == DirectionH::LEFT ? "(" : ")";
+                        rendered += paren->paren.direction == DirectionH::LEFT ? "(" : ")";
                     }
                 }
                 EXPECT_EQ(expected, rendered);

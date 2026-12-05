@@ -190,13 +190,15 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
     double root_ref_height = 0.0;
     double root_cap_height = 0.0;
     double paren_extension = 0.1 * spatium * (item->size() / 10.0);
+    const double paren_spatium = item->style().spatium();
+    const double paren_mag_s = paren_spatium / item->default_spatium();
     for (HarmonyRenderItem &render_item : item_list) {
         if (ChordSymbolParen *cur_paren = render_item.as_paren()) {
-            if (cur_paren->paren_item->direction() == DirectionH::LEFT) {
+            if (cur_paren->paren.direction == DirectionH::LEFT) {
                 // Opening paren
                 opening_paren_stack.push_back(cur_paren);
                 if (ctx.conf().style_b(Sid::HARMONY_PAREN_USE_SMUFL_SYM)) {
-                    cur_paren->paren_item->mutldata()->sym_id = SymId::CSYM_PARENS_LEFT_TALL;
+                    cur_paren->paren.sym_id = SymId::CSYM_PARENS_LEFT_TALL;
                 }
             } else {
                 // Closing paren
@@ -221,39 +223,39 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
                 if (smufl_parens) {
                     double sym_height = item->sym_height(SymId::CSYM_PARENS_RIGHT_TALL);
                     double scale = height / sym_height;
-                    cur_paren->paren_item->mutldata()->sym_id = SymId::CSYM_PARENS_RIGHT_TALL;
-                    cur_paren->paren_item->mutldata()->sym_scale = scale;
-                    opening_paren->paren_item->mutldata()->sym_scale = scale;
+                    cur_paren->paren.sym_id = SymId::CSYM_PARENS_RIGHT_TALL;
+                    cur_paren->paren.sym_scale = scale;
+                    opening_paren->paren.sym_scale = scale;
 
                     cur_paren->sety(start_y + height);
                     opening_paren->sety(start_y + height);
 
-                    ParenthesisLayout::create_smufl_shape(opening_paren->paren_item.get(), opening_paren->paren_item->mutldata());
-                    ParenthesisLayout::create_smufl_shape(cur_paren->paren_item.get(), cur_paren->paren_item->mutldata());
+                    ParenthesisLayout::create_smufl_shape(item, opening_paren->paren, paren_mag_s);
+                    ParenthesisLayout::create_smufl_shape(item, cur_paren->paren, paren_mag_s);
                 } else {
                     const double scale = (height - 2 * paren_extension) / root_cap_height;
-                    const double mag = opening_paren->paren_item->ldata()->mag();
+                    const double mag = opening_paren->paren.mag;
                     static constexpr double height_to_width_ratio = 20;
                     const double mid_point_thickness = height / height_to_width_ratio * mag * 1 / std::sqrt(scale);
                     const double end_point_thickness = 0.03;
                     const double shoulder = 0.2 * height * std::pow(mag, 0.1) * 1 / std::sqrt(scale);
 
-                    opening_paren->paren_item->mutldata()->start_y = start_y;
+                    opening_paren->paren.start_y = start_y;
                     opening_paren->sety(start_y);
-                    opening_paren->paren_item->mutldata()->height = height;
-                    opening_paren->paren_item->mutldata()->mid_point_thickness.set_value(mid_point_thickness);
-                    opening_paren->paren_item->mutldata()->end_point_thickness.set_value(end_point_thickness);
-                    opening_paren->paren_item->mutldata()->shoulder_width = shoulder;
+                    opening_paren->paren.height = height;
+                    opening_paren->paren.mid_point_thickness = mid_point_thickness;
+                    opening_paren->paren.end_point_thickness = end_point_thickness;
+                    opening_paren->paren.shoulder_width = shoulder;
 
-                    cur_paren->paren_item->mutldata()->start_y = start_y;
+                    cur_paren->paren.start_y = start_y;
                     cur_paren->sety(start_y);
-                    cur_paren->paren_item->mutldata()->height = height;
-                    cur_paren->paren_item->mutldata()->mid_point_thickness.set_value(mid_point_thickness);
-                    cur_paren->paren_item->mutldata()->end_point_thickness.set_value(end_point_thickness);
-                    cur_paren->paren_item->mutldata()->shoulder_width = shoulder;
+                    cur_paren->paren.height = height;
+                    cur_paren->paren.mid_point_thickness = mid_point_thickness;
+                    cur_paren->paren.end_point_thickness = end_point_thickness;
+                    cur_paren->paren.shoulder_width = shoulder;
 
-                    ParenthesisLayout::create_path_and_shape(opening_paren->paren_item.get(), opening_paren->paren_item->mutldata());
-                    ParenthesisLayout::create_path_and_shape(cur_paren->paren_item.get(), cur_paren->paren_item->mutldata());
+                    ParenthesisLayout::create_path_and_shape(item, opening_paren->paren, paren_spatium);
+                    ParenthesisLayout::create_path_and_shape(item, cur_paren->paren, paren_spatium);
                 }
 
                 double closing_pos = opening_paren->closing_paren_pos;
@@ -322,20 +324,20 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
         double padding = i != 0 ? compute_padding(item_list[i - 1], render_item) : 0.0;
 
         if (ChordSymbolParen *paren = render_item.as_paren()) {
-            if (paren->paren_item->direction() == DirectionH::LEFT) {
+            if (paren->paren.direction == DirectionH::LEFT) {
                 double height_to_ref_ratio = std::max(paren->height(), root_ref_height) / root_ref_height;
                 bool scale_paren_width = !smufl_parens && !prev_paren && !muse::real_is_equal(height_to_ref_ratio, 1.0);
                 const double paren_padding_scaler = 0.6;
-                double scaled_paren_width = paren->paren_item->width() * paren_padding_scaler / height_to_ref_ratio;
+                double scaled_paren_width = paren->paren.width() * paren_padding_scaler / height_to_ref_ratio;
 
-                double paren_width = scale_paren_width ? scaled_paren_width : paren->paren_item->width();
+                double paren_width = scale_paren_width ? scaled_paren_width : paren->paren.width();
 
                 double paren_adjust = additional_space + padding + (smufl_parens ? 0.0 : paren_width);
                 paren->movex(paren_adjust);
                 additional_space += paren_width + padding;
-            } else if (paren->paren_item->direction() == DirectionH::RIGHT) {
+            } else if (paren->paren.direction == DirectionH::RIGHT) {
                 paren->movex(additional_space + padding);
-                additional_space += paren->paren_item->width() + padding;
+                additional_space += paren->paren.width() + padding;
             }
             prev_paren = true;
         } else if (TextSegment *ts = render_item.as_text()) {
@@ -539,14 +541,8 @@ void HarmonyLayout::render_action_pop(const RenderActionPop &a, HarmonyRenderCtx
     harmony_ctx.pos = PointF(a.pop_x() ? pt.x() : harmony_ctx.x(), a.pop_y() ? pt.y() : harmony_ctx.y());
 }
 
-void HarmonyLayout::render_action_paren(Harmony *item, const RenderActionParen &a, HarmonyRenderCtx &harmony_ctx) {
-    OwnedPtr<Parenthesis> p(Factory::create_parenthesis(item));
-    p->set_direction(a.direction());
-    p->set_color(item->color());
-    p->set_follow_parent_color(true);
-    p->set_generated(true);
-
-    harmony_ctx.render_item_list.push(ChordSymbolParen(loia::move(p), harmony_ctx.h_align, harmony_ctx.x(), harmony_ctx.y()));
+void HarmonyLayout::render_action_paren(Harmony * /*item*/, const RenderActionParen &a, HarmonyRenderCtx &harmony_ctx) {
+    harmony_ctx.render_item_list.push(ChordSymbolParen(a.direction(), harmony_ctx.h_align, harmony_ctx.x(), harmony_ctx.y()));
 }
 
 void HarmonyLayout::kern_characters(const Harmony *item, const loia::String &text, HarmonyRenderCtx &harmony_ctx,

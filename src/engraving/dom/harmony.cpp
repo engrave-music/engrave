@@ -904,15 +904,7 @@ const ParsedChord *Harmony::parsed_form() const {
     return chords_.front()->get_parsed_chord();
 }
 
-void Harmony::set_color_impl(const Color &color) {
-    EngravingItem::set_color_impl(color);
-
-    for (const HarmonyRenderItem &item : ldata()->render_item_list()) {
-        if (const ChordSymbolParen *paren = item.as_paren()) {
-            paren->paren_item->set_color(color);
-        }
-    }
-}
+void Harmony::set_color_impl(const Color &color) { EngravingItem::set_color_impl(color); }
 
 //---------------------------------------------------------
 //   width

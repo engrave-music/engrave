@@ -35,7 +35,6 @@
 #include "dom/score.h"
 #include "dom/segment.h"
 #include "dom/staff.h"
-#include "dom/stafflines.h"
 #include "dom/system.h"
 #include "dom/textlinebase.h"
 #include "engraving/style/styletypes.h"
@@ -75,9 +74,8 @@ void MaskLayout::compute_masks(LayoutContext &ctx, Page *page) {
                 }
                 const Staff *staff = ctx.dom().staff(staff_idx);
                 const StaffType *staff_type = staff->staff_type(measure->tick());
-                StaffLines *staff_lines = measure->staff_lines(staff_idx);
                 if (staff_type->is_tab_staff()) {
-                    mask_tab_string_lines_for_frets(staff_lines, ctx);
+                    mask_tab_string_lines_for_frets(measure, staff_idx, ctx);
                 }
             }
         }
@@ -271,11 +269,10 @@ loia::Vec<TextBase *> MaskLayout::collect_all_system_text(const System *system) 
     return all_text;
 }
 
-void MaskLayout::mask_tab_string_lines_for_frets(StaffLines *staff_lines, const LayoutContext &ctx) {
-    staff_idx_t staff_idx = staff_lines->staff_idx();
+void MaskLayout::mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t staff_idx, const LayoutContext &ctx) {
     bool lines_through = ctx.dom().staff(staff_idx)->staff_type(Fraction())->lines_through();
 
-    PointF staff_lines_pos = staff_lines->page_pos();
+    PointF staff_lines_pos = measure->staff_lines_page_pos(staff_idx);
 
     double padding = ctx.conf().style_absolute(Sid::TAB_FRET_PADDING);
 
@@ -303,9 +300,10 @@ void MaskLayout::mask_tab_string_lines_for_frets(StaffLines *staff_lines, const 
         if (lines_through) {
             return;
         }
+        const PointF chord_page_pos = chord->page_pos();
         for (const auto &i : chord->layout_parentheses()) {
-            const Parenthesis *left_paren = i.left;
-            const Parenthesis *right_paren = i.right;
+            const ParenthesisData &left_paren = i.left;
+            const ParenthesisData &right_paren = i.right;
             bool all_hidden = false;
             for (const Note *note : i.info.notes()) {
                 if (!note->should_hide_fret()) {
@@ -321,15 +319,15 @@ void MaskLayout::mask_tab_string_lines_for_frets(StaffLines *staff_lines, const 
             // HACK: Overlapping mask regions which have the same y value and height cause errors
             // Parentheses on single fret marks have the same height as the fret marks
             static const double paren_padding_epsilon = 1.0;
-            if (left_paren && left_paren->visible()) {
-                Shape left_paren_shape = left_paren->ldata()->bbox().translated(left_paren->page_pos());
+            if (left_paren.visible) {
+                Shape left_paren_shape = left_paren.bbox().translated(chord_page_pos + left_paren.effective_pos());
                 left_paren_shape.pad(padding);
                 left_paren_shape.adjust(0, -paren_padding_epsilon, 0, paren_padding_epsilon);
                 mask.add(left_paren_shape.translated(-staff_lines_pos));
             }
 
-            if (right_paren && right_paren->visible()) {
-                Shape right_paren_shape = right_paren->ldata()->bbox().translated(right_paren->page_pos());
+            if (right_paren.visible) {
+                Shape right_paren_shape = right_paren.bbox().translated(chord_page_pos + right_paren.effective_pos());
                 right_paren_shape.pad(padding);
                 right_paren_shape.adjust(0, -paren_padding_epsilon, 0, paren_padding_epsilon);
                 mask.add(right_paren_shape.translated(-staff_lines_pos));
@@ -337,7 +335,6 @@ void MaskLayout::mask_tab_string_lines_for_frets(StaffLines *staff_lines, const 
         }
     };
 
-    const Measure *measure = staff_lines->measure();
     for (Segment *seg = measure->first(SegmentType::CHORD_REST); seg; seg = seg->next(SegmentType::CHORD_REST)) {
         for (track_idx_t track = start_track; track < end_track; ++track) {
             EngravingItem *el = seg->effective_element(track);
@@ -353,7 +350,10 @@ void MaskLayout::mask_tab_string_lines_for_frets(StaffLines *staff_lines, const 
         }
     }
 
-    staff_lines->mutldata()->set_mask(mask);
+    auto &staff_lines = measure->mutldata()->staff_lines;
+    if (staff_idx < staff_lines.size()) {
+        staff_lines[staff_idx].mask = std::move(mask);
+    }
 }
 
 void MaskLayout::compute_slur_tie_masks(SlurTieSegment *slur_tie_segment) {

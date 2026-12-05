@@ -30,7 +30,7 @@ struct MeasureBase;
 struct Parenthesis;
 struct Score;
 struct Segment;
-struct StaffLines;
+struct StaffLinesData;
 enum class SegmentType;
 enum class CourtesySegmentPosition : char;
 } // namespace mu::engraving
@@ -88,7 +88,8 @@ struct MeasureLayout {
 private:
     static void bar_lines_set_span(Segment *seg, LayoutContext &ctx);
 
-    static void layout_partial_width(StaffLines *lines, LayoutContext &ctx, double w, double w_partial, bool align_left);
+    static void layout_partial_width(Measure *m, staff_idx_t staff_idx, StaffLinesData &data, LayoutContext &ctx, double w,
+                                     double w_partial, bool align_left);
 
     static void move_to_next_measure(LayoutContext &ctx);
 

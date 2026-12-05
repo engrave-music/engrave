@@ -133,7 +133,7 @@ struct SLine;
 struct Slur;
 struct Spacer;
 struct SpannerSegment;
-struct StaffLines;
+struct StaffLinesData;
 struct StringTunings;
 
 struct BSymbol;
@@ -289,8 +289,8 @@ struct TLayout {
     static void layout_slur(Slur *item, LayoutContext &ctx);
     static void layout_spacer(Spacer *item, LayoutContext &ctx);
     static void layout_spanner(Spanner *item, LayoutContext &ctx);
-    static void layout_staff_lines(StaffLines *item, LayoutContext &ctx);
-    static void layout_for_width(StaffLines *item, double w, LayoutContext &ctx);
+    static void layout_staff_lines(Measure *m, staff_idx_t staff_idx, StaffLinesData &data, LayoutContext &ctx);
+    static void layout_for_width(Measure *m, staff_idx_t staff_idx, StaffLinesData &data, double w, LayoutContext &ctx);
     static void layout_staff_state(const StaffState *item, StaffState::LayoutData *ldata);
     static void layout_staff_text(const StaffText *item, StaffText::LayoutData *ldata);
     static void layout_stave_sharing_label(const StaveSharingLabel *item, StaveSharingLabel::LayoutData *ldata);

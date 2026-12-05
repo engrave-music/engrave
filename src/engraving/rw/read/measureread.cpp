@@ -45,7 +45,6 @@
 #include "../dom/segment.h"
 #include "../dom/spacer.h"
 #include "../dom/staff.h"
-#include "../dom/stafflines.h"
 #include "../dom/stafftext.h"
 #include "../dom/system.h"
 #include "../dom/systemdivider.h"
@@ -70,12 +69,7 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
     ctx.set_track(next_track);
 
     for (int n = int(measure->mstaves().size()); n <= staff_idx; ++n) {
-        Staff *staff = ctx.staff(n);
-        MStaff *s = new MStaff;
-        s->set_lines(Factory::create_staff_lines(measure));
-        s->lines()->set_track(n * ::mu::engraving::voices);
-        s->lines()->set_visible(!staff->is_lines_invisible(measure->tick()));
-        measure->mstaves().push_back(s);
+        measure->mstaves().push_back(new MStaff);
     }
 
     bool irregular = false;

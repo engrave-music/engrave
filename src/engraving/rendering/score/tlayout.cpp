@@ -98,7 +98,6 @@
 #include "dom/slur.h"
 #include "dom/spacer.h"
 #include "dom/staff.h"
-#include "dom/stafflines.h"
 #include "dom/staffstate.h"
 #include "dom/stafftext.h"
 #include "dom/stafftype.h"
@@ -4512,45 +4511,45 @@ void TLayout::layout_spanner(Spanner *item, LayoutContext &ctx) {
     layout_item(item, ctx);
 }
 
-void TLayout::layout_staff_lines(StaffLines *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    layout_for_width(item, item->measure()->width(), ctx);
+void TLayout::layout_staff_lines(Measure *m, staff_idx_t staff_idx, StaffLinesData &data, LayoutContext &ctx) {
+    layout_for_width(m, staff_idx, data, m->width(), ctx);
 }
 
-void TLayout::layout_for_width(StaffLines *item, double w, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    StaffLines::LayoutData *ldata = item->mutldata();
-    const Staff *s = item->staff();
-    double spatium_value = item->spatium();
+void TLayout::layout_for_width(Measure *m, staff_idx_t staff_idx, StaffLinesData &data, double w, LayoutContext &ctx) {
+    const Staff *s = m->score()->staff(staff_idx);
+    const double spatium_value = s ? s->spatium(m->tick()) : m->style().spatium();
     double dist = spatium_value;
-    item->set_pos(PointF(0.0, 0.0));
+    data.pos = PointF(0.0, 0.0);
+    data.mask.clear();
+    data.track = staff_idx * ::mu::engraving::voices;
+    data.spatium = spatium_value;
     int lines_value;
     if (s) {
-        ldata->set_mag(s->staff_mag(item->measure()->tick()));
-        item->set_visible(!s->is_lines_invisible(item->measure()->tick()));
-        item->set_color(s->color(item->measure()->tick()));
-        const StaffType *st = s->staff_type(item->measure()->tick());
+        data.mag = s->staff_mag(m->tick());
+        data.visible = !s->is_lines_invisible(m->tick());
+        data.color = s->color(m->tick());
+        const StaffType *st = s->staff_type(m->tick());
         dist *= st->line_distance().val();
         lines_value = st->lines();
-        ldata->set_pos_y(st->yoffset().val() * spatium_value);
-        //            if (_lines == 1)
-        //                  rypos() = 2 * _spatium;
+        data.pos.set_y(st->yoffset().val() * spatium_value);
     } else {
+        data.mag = 1.0;
+        data.visible = true;
         lines_value = 5;
-        item->set_color(item->configuration()->default_color());
+        data.color = m->configuration()->default_color();
     }
-    item->set_lw(ctx.conf().style_s(Sid::STAFF_LINE_WIDTH).val() * spatium_value);
-    double x1 = item->pos().x();
+    data.lw = ctx.conf().style_s(Sid::STAFF_LINE_WIDTH).val() * spatium_value;
+    double x1 = data.pos.x();
     double x2 = x1 + w;
-    double y = item->pos().y();
-    ldata->set_bbox(x1, -item->lw() * .5 + y, w, (lines_value - 1) * dist + item->lw());
+    double y = data.pos.y();
+    data.bbox = RectF(x1, -data.lw * .5 + y, w, (lines_value - 1) * dist + data.lw);
 
-    loia::Vec<LineF> ll;
+    data.lines.clear();
+    data.lines.reserve(lines_value);
     for (int i = 0; i < lines_value; ++i) {
-        ll.push_back(LineF(x1, y, x2, y));
+        data.lines.push_back(LineF(x1, y, x2, y));
         y += dist;
     }
-    item->set_lines(ll);
 }
 
 void TLayout::layout_staff_state(const StaffState *item, StaffState::LayoutData *ldata) {

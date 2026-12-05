@@ -156,7 +156,6 @@ struct Spacer;
 struct Spanner;
 struct SpannerSegment;
 struct Staff;
-struct StaffLines;
 struct StaffState;
 struct StaffText;
 struct StaveSharingLabel;
@@ -714,7 +713,6 @@ public:
     CONVERT(is_partial_tie_segment, PARTIAL_TIE_SEGMENT)
     CONVERT(is_partial_tie, PARTIAL_TIE)
     CONVERT(is_spacer, SPACER)
-    CONVERT(is_staff_lines, STAFF_LINES)
     CONVERT(is_ambitus, AMBITUS)
     CONVERT(is_bracket, BRACKET)
     CONVERT(is_instrument_change, INSTRUMENT_CHANGE)
@@ -996,7 +994,6 @@ CONVERT(SlurTieSegment, to_slur_tie_segment, is_slur_tie_segment)
 CONVERT(LaissezVibSegment, to_laissez_vib_segment, is_laissez_vib_segment)
 CONVERT(PartialTieSegment, to_partial_tie_segment, is_partial_tie_segment)
 CONVERT(Spacer, to_spacer, is_spacer)
-CONVERT(StaffLines, to_staff_lines, is_staff_lines)
 CONVERT(Ambitus, to_ambitus, is_ambitus)
 CONVERT(Bracket, to_bracket, is_bracket)
 CONVERT(InstrumentChange, to_instrument_change, is_instrument_change)

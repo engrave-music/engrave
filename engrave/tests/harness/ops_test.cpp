@@ -58,7 +58,6 @@
 #include "engraving/dom/spanner.h"
 #include "engraving/dom/spannermap.h"
 #include "engraving/dom/staff.h"
-#include "engraving/dom/stafflines.h"
 #include "engraving/dom/stafftext.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/systemtext.h"

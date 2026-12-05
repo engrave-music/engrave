@@ -748,10 +748,10 @@ TEST(LayoutDataStore, RecursiveChordLayoutChildTeardownRetiresEveryPayload) {
     std::unique_ptr<Chord> chord(Factory::create_chord(master.dummy()));
     chord->resize_ledger_lines_to(2);
     EXPECT_EQ(store.size(), before + 1u);
-    auto *paren = Factory::create_parenthesis(chord.get());
-    chord->mutldata()->parentheses.push_back(Chord::ParenthesisGroup{NoteParenthesisInfo{}, paren, nullptr});
-    paren->mutldata()->set_pos(1.25, 2.5);
-    EXPECT_EQ(store.size(), before + 2u);
+    ParenthesisData left;
+    left.pos = muse::PointF(1.25, 2.5);
+    chord->mutldata()->parentheses.push_back(Chord::ParenthesisGroup{NoteParenthesisInfo{}, std::move(left), {}});
+    EXPECT_EQ(store.size(), before + 1u);
     chord.reset();
     EXPECT_EQ(store.size(), before);
 }
@@ -814,31 +814,25 @@ TEST(LayoutDataStore, HarmonyOutputOwnsRenderedChildrenAndColdDestructionDoesNot
     auto *output = harmony->mutldata();
     {
         HarmonyRenderItems abandoned;
-        auto *paren = Factory::create_parenthesis(harmony.get());
-        paren->mutldata()->set_pos(1.25, 2.5);
-        abandoned.push(ChordSymbolParen(paren, false, 0.0, 0.0));
+        abandoned.push(ChordSymbolParen(DirectionH::LEFT, false, 0.0, 0.0));
     }
     EXPECT_EQ(store.size(), before + 1);
     HarmonyRenderItems scratch;
-    auto *paren = Factory::create_parenthesis(harmony.get());
-    paren->mutldata()->set_pos(3.0, 4.0);
-    scratch.push(ChordSymbolParen(paren, false, 0.0, 0.0));
+    scratch.push(ChordSymbolParen(DirectionH::RIGHT, false, 0.0, 0.0));
     output->render_item_list.append(std::move(scratch));
     EXPECT_TRUE(scratch.empty());
     ASSERT_EQ(output->render_item_list.value().size(), 1u);
     ASSERT_NE(output->render_item_list.front().as_paren(), nullptr);
-    EXPECT_EQ(output->render_item_list.front().as_paren()->paren_item.get(), paren);
+    EXPECT_EQ(output->render_item_list.front().as_paren()->paren.direction, DirectionH::RIGHT);
     store.erase(*harmony);
     EXPECT_EQ(store.size(), before);
     EXPECT_FALSE(harmony->has_layout_data());
     harmony.reset();
     EXPECT_EQ(store.size(), before);
     // The ordinary DOM-destruction order must also release live output-owned
-    // children while the parent source shell is still available.
+    // data while the parent source shell is still available.
     harmony.reset(Factory::create_harmony(master.dummy()));
-    paren = Factory::create_parenthesis(harmony.get());
-    paren->mutldata()->set_pos(5.0, 6.0);
-    harmony->mutldata()->render_item_list.push(ChordSymbolParen(paren, false, 0.0, 0.0));
+    harmony->mutldata()->render_item_list.push(ChordSymbolParen(DirectionH::LEFT, false, 0.0, 0.0));
     harmony.reset();
     EXPECT_EQ(store.size(), before);
 }
@@ -915,8 +909,7 @@ TEST(LayoutDataStore, LdFieldAndItemPresenceTrackStateUniformly) {
 
     std::unique_ptr<Harmony> harmony(Factory::create_harmony(master.dummy()));
     auto *harm_ld = harmony->mutldata();
-    auto *paren = Factory::create_parenthesis(harmony.get());
-    harm_ld->render_item_list.push(ChordSymbolParen(paren, false, 0.0, 0.0));
+    harm_ld->render_item_list.push(ChordSymbolParen(DirectionH::LEFT, false, 0.0, 0.0));
     EXPECT_FALSE(harm_ld->baseline.has_value());
     EXPECT_DOUBLE_EQ(harmony->base_line(), static_cast<const TextBase *>(harmony.get())->base_line());
     harm_ld->baseline = 12.5;

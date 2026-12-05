@@ -33,7 +33,6 @@
 #include "segment.h"
 #include "spanner.h"
 #include "staff.h"
-#include "stafflines.h"
 #include "stafftype.h"
 #include "system.h"
 
@@ -202,7 +201,7 @@ void BarLine::calc_y() {
         double line_distance2 = staff_type2->line_distance().val() * spatium2;
         double start_staff_y = system->staff(staff_idx1)->y();
 
-        y2 = measure->staff_lines(staff_idx2)->y1() - start_staff_y - to * line_distance2 * 0.5;
+        y2 = measure->staff_lines_y1(staff_idx2) - start_staff_y - to * line_distance2 * 0.5;
 
         // if bottom staff is single line, set span-to zeropoint to the top of the standard barline
         if (staff_type2->lines() <= 1) {

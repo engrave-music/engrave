@@ -25,6 +25,7 @@
 #include "layoutcontext.h"
 
 namespace mu::engraving {
+struct NoteParenthesisInfo;
 struct Segment;
 struct System;
 struct ParenPaddingTable;
@@ -42,6 +43,8 @@ struct ParenthesisLayout {
 
     static void create_path_and_shape(Parenthesis *item, Parenthesis::LayoutData *ldata);
     static void create_smufl_shape(Parenthesis *item, Parenthesis::LayoutData *ldata);
+    static void create_path_and_shape(const EngravingItem *owner, ParenthesisData &data, double spatium);
+    static void create_smufl_shape(const EngravingItem *owner, ParenthesisData &data, double mag_s);
 private:
     static void layout_parentheses(Parenthesis *left_paren, Parenthesis *right_paren, Shape &dummy_item_shape, bool item_add_to_skyline,
                                    const LayoutContext &ctx);
@@ -49,13 +52,13 @@ private:
     static void set_layout_values(Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx);
     static void set_clef_values(Parenthesis *item, Parenthesis::LayoutData *ldata);
     static void set_time_sig_values(Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx);
-    static void set_chord_values(Parenthesis *item, Parenthesis::LayoutData *ldata);
+    static void set_chord_values(const Chord *chord, const NoteParenthesisInfo &info, ParenthesisData &data);
     static void set_harmony_values(Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx);
     static void set_default_values(Parenthesis *item, Parenthesis::LayoutData *ldata);
 
     static Shape get_parent_shape(const EngravingItem *parent);
 
-    static Shape get_note_shape(const Note *note, Parenthesis *paren);
+    static Shape get_note_shape(const Note *note);
 
     static bool is_internal_paren_padding(const EngravingItem *item1, ElementType type1, const EngravingItem *item2, ElementType type2);
     static double compute_external_parenthesis_padding(const EngravingItem *item1, ElementType type1, const EngravingItem *item2,

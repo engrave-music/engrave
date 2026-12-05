@@ -39,7 +39,6 @@
 #include "dom/spacer.h"
 #include "dom/spanner.h"
 #include "dom/staff.h"
-#include "dom/stafflines.h"
 #include "dom/stafftext.h"
 #include "dom/system.h"
 #include "dom/systemdivider.h"
@@ -58,14 +57,6 @@ namespace mu::engraving {
 template <typename Fn>
 void for_each_layout_payload_child(const EngravingItem &owner, const EngravingItem::LayoutData &data, Fn &&visit) {
     switch (owner.type()) {
-        case ElementType::CHORD: {
-            const auto *chord_data = static_cast<const Chord::LayoutData *>(&data);
-            for (const auto &group : chord_data->parentheses) {
-                visit(group.left);
-                visit(group.right);
-            }
-            break;
-        }
         case ElementType::TUPLET: {
             const auto *tuplet_data = static_cast<const Tuplet::LayoutData *>(&data);
             visit(tuplet_data->number);
@@ -203,7 +194,6 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
                 if (!row) continue;
                 visit(row->measure_number());
                 visit(row->mm_range_text());
-                visit(row->lines());
                 visit(row->vspacer_up());
                 visit(row->vspacer_down());
             }

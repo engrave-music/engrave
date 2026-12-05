@@ -18,6 +18,8 @@ struct ChordStemSlashData;
 struct EngravingItem;
 struct EngravingObject;
 struct NoteDotData;
+struct NoteParenthesisInfo;
+struct ParenthesisData;
 class EIDRegister;
 
 enum class AuthoredChildRole : uint8_t {
@@ -103,6 +105,8 @@ void apply_dot_overrides(const EngravingItem &owner, uint32_t ordinal, NoteDotDa
 void apply_stem_overrides(const Chord &chord, ChordStemData &stem);
 void apply_hook_overrides(const Chord &chord, ChordHookData &hook);
 void apply_stem_slash_overrides(const Chord &chord, ChordStemSlashData &slash);
+void apply_chord_parenthesis_overrides(const Chord &chord, uint32_t group_idx, bool is_left, const NoteParenthesisInfo &info,
+                                       ParenthesisData &paren);
 void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue &value, PropertyFlags flags);
 void clone_authored_overrides(AuthoredOverrideTable &destination, const AuthoredOverrideTable &source, EIDRegister &registry);
 

@@ -98,15 +98,6 @@ AuthoredChildKey inferred_key(const EngravingItem &item) {
                 if (texts[i] == &item) return {AuthoredChildRole::SEGMENT_TEXT, key.ordinal, 0, static_cast<uint32_t>(i)};
         }
     }
-    if (item.is_parenthesis()) {
-        if (parent->is_chord()) {
-            const auto &groups = static_cast<const Chord *>(parent)->layout_parentheses();
-            for (size_t i = 0; i < groups.size(); ++i) {
-                if (groups[i].left == &item) return {AuthoredChildRole::PAREN_LEFT, static_cast<uint32_t>(i), 0, 1};
-                if (groups[i].right == &item) return {AuthoredChildRole::PAREN_RIGHT, static_cast<uint32_t>(i), 0, 1};
-            }
-        }
-    }
     if (parent->is_tuplet() && static_cast<const Tuplet *>(parent)->number() == &item) return {AuthoredChildRole::TUPLET_NUMBER};
 
     return {};
@@ -623,12 +614,6 @@ void apply_authored_overrides(EngravingItem &item) {
         bool visible = leaf_defaults             ? true :
                        defaults_owner->is_note() ? static_cast<const Note *>(defaults_owner)->display_visible() :
                                                    defaults_owner->visible();
-        if (item.is_parenthesis() && owner->is_chord() && item.authored_child.subordinal == 1) {
-            const auto &groups = static_cast<const Chord *>(owner)->layout_parentheses();
-            if (item.authored_child.ordinal < groups.size())
-                visible = std::ranges::any_of(groups[item.authored_child.ordinal].info.notes(),
-                                              [](const Note *note) { return note->display_visible(); });
-        }
         item.EngravingItem::set_visible_impl(visible);
     }
     for (const auto &entry : table->entries)
@@ -806,6 +791,50 @@ void apply_stem_slash_overrides(const Chord &chord, ChordStemSlashData &slash) {
             case Pid::Z: slash.z = value.to_int(); break;
             case Pid::OFFSET: slash.offset = value.value<PointF>(); break;
             case Pid::AUTOPLACE: slash.autoplace = value.to_bool(); break;
+            default: break;
+        }
+    }
+}
+
+void apply_chord_parenthesis_overrides(const Chord &chord, uint32_t group_idx, bool is_left, const NoteParenthesisInfo &info,
+                                       ParenthesisData &paren) {
+    paren.offset = PointF();
+    paren.autoplace = true;
+    paren.z = default_z(ElementType::PARENTHESIS);
+    paren.color = chord.get_property(Pid::COLOR).value<Color>();
+    paren.visible = std::ranges::any_of(info.notes(), [](const Note *note) { return note->display_visible(); });
+    paren.direction = is_left ? DirectionH::LEFT : DirectionH::RIGHT;
+
+    const AuthoredOverrideTable &table = chord.authored_overrides;
+    const AuthoredChildKey key{is_left ? AuthoredChildRole::PAREN_LEFT : AuthoredChildRole::PAREN_RIGHT, group_idx, 0, 1};
+    for (const auto &entry : table.entries) {
+        if (entry.child != key) continue;
+        PropertyValue value;
+        if (entry.flags == PropertyFlags::STYLED) {
+            switch (entry.pid) {
+                case Pid::COLOR: value = PropertyValue::from_value(chord.configuration()->default_color()); break;
+                case Pid::VISIBLE: value = true; break;
+                case Pid::Z: value = default_z(ElementType::PARENTHESIS); break;
+                case Pid::OFFSET: value = PropertyValue::from_value(PointF()); break;
+                case Pid::AUTOPLACE: value = true; break;
+                case Pid::HORIZONTAL_DIRECTION: value = DirectionH::LEFT; break;
+                default: continue;
+            }
+        } else if (entry.unit == AuthoredOverrideUnit::NATIVE) {
+            value = entry.value;
+        } else {
+            const double scale = unit_scale(chord, entry);
+            value = property_type(entry.pid) == PType::POINT ? PropertyValue(entry.value.value<PointF>() * scale) :
+                                                               PropertyValue(entry.value.to_double() * scale);
+        }
+        if (!value.is_valid()) continue;
+        switch (entry.pid) {
+            case Pid::COLOR: paren.color = value.value<Color>(); break;
+            case Pid::VISIBLE: paren.visible = value.to_bool(); break;
+            case Pid::Z: paren.z = value.to_int(); break;
+            case Pid::OFFSET: paren.offset = value.value<PointF>(); break;
+            case Pid::AUTOPLACE: paren.autoplace = value.to_bool(); break;
+            case Pid::HORIZONTAL_DIRECTION: paren.direction = value.value<DirectionH>(); break;
             default: break;
         }
     }

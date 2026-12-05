@@ -1635,7 +1635,8 @@ bool HorizontalSpacing::is_never_kernable(const EngravingItem *item, ElementType
 }
 
 bool HorizontalSpacing::is_always_kernable(const EngravingItem *item, ElementType type) {
-    return type == item->type() && (item->is_text_base() || item->is_chord_line() || item->is_parenthesis() || item->is_fret_diagram());
+    return type == ElementType::PARENTHESIS ||
+           (type == item->type() && (item->is_text_base() || item->is_chord_line() || item->is_fret_diagram()));
 }
 
 bool HorizontalSpacing::ignore_items(const EngravingItem *item1, ElementType type1, const EngravingItem *item2) {

@@ -303,6 +303,68 @@ void append_stem_slash(const Chord *chord, const RectF &rect, loia::Vec<PaintSor
     });
 }
 
+void append_chord_parentheses(const Chord *chord, const RectF &rect, loia::Vec<PaintSortEntry> &entries) {
+    const auto &groups = chord->layout_parentheses();
+    if (groups.empty()) {
+        return;
+    }
+    const PointF chord_page_pos = chord->page_pos();
+    for (uint32_t g = 0; g < static_cast<uint32_t>(groups.size()); ++g) {
+        for (uint32_t side = 0; side < 2; ++side) {
+            const ParenthesisData &paren = side == 0 ? groups[g].left : groups[g].right;
+            if (!paren.visible) {
+                continue;
+            }
+            const PointF page_pos = chord_page_pos + paren.effective_pos();
+            if (!paren.bbox().translated(page_pos).intersects(rect)) {
+                continue;
+            }
+            entries.push_back(PaintSortEntry{
+                .item = chord,
+                .kind = ElementType::PARENTHESIS,
+                .sub_index = g * 2u + side,
+                .z = paren.z,
+                .track = paren.track,
+                .page_pos = page_pos,
+            });
+        }
+    }
+}
+
+void append_staff_lines(const Measure *m, const RectF &rect, loia::Vec<PaintSortEntry> &entries) {
+    if (!m->has_layout_data()) {
+        return;
+    }
+    const auto &lines = m->ldata()->staff_lines;
+    const size_t nstaves = std::min(m->score()->nstaves(), lines.size());
+    const int z = default_z(ElementType::STAFF_LINES);
+    for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
+        const Staff *staff = m->score()->staff(staff_idx);
+        if (!staff || !staff->layout_show()) {
+            continue;
+        }
+        if (!m->visible(staff_idx) && !m->is_cutaway_clef(staff_idx)) {
+            continue;
+        }
+        const Measure::StaffLinesData &sl = lines[staff_idx];
+        if (!sl.visible) {
+            continue;
+        }
+        const PointF page_pos = m->staff_lines_page_pos(staff_idx);
+        if (!sl.bbox.translated(page_pos).intersects(rect)) {
+            continue;
+        }
+        entries.push_back(PaintSortEntry{
+            .item = m,
+            .kind = ElementType::STAFF_LINES,
+            .sub_index = static_cast<uint32_t>(staff_idx),
+            .z = z,
+            .track = sl.track,
+            .page_pos = page_pos,
+        });
+    }
+}
+
 void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &rect, loia::Vec<PaintSortEntry> &entries,
                                       loia::HashSet<const EngravingItem *> &seen) {
     // Chord::scan_elements_impl omits the Chord itself, so emit its layout artifacts on first note visit
@@ -315,6 +377,7 @@ void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &re
             append_ledger_lines(chord, rect, entries);
             append_jianpu_duration_lines(chord, rect, entries);
             append_tab_duration_symbol(chord, rect, entries);
+            append_chord_parentheses(chord, rect, entries);
         }
     }
 
@@ -373,6 +436,7 @@ void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &re
             append_ledger_lines(chord, rect, entries);
             append_jianpu_duration_lines(chord, rect, entries);
             append_tab_duration_symbol(chord, rect, entries);
+            append_chord_parentheses(chord, rect, entries);
             break;
         }
         case ElementType::REST:
@@ -399,6 +463,13 @@ loia::Vec<PaintSortEntry> Paint::collect_paint_entries(Page *page, const RectF &
     loia::Vec<PaintSortEntry> entries;
     if (!page) {
         return entries;
+    }
+    for (System *s : page->systems()) {
+        for (MeasureBase *mb : s->measures()) {
+            if (mb->is_measure()) {
+                append_staff_lines(to_measure(mb), rect, entries);
+            }
+        }
     }
     loia::HashSet<const EngravingItem *> seen;
     page->scan_elements([&](EngravingItem *item) {

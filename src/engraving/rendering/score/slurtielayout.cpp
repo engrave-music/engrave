@@ -1962,14 +1962,10 @@ void SlurTieLayout::calculate_laissez_vib_y(LaissezVibSegment *segment, SlurTieP
 
     const auto *note_paren_info = chord->layout_parenthesis_group(note);
 
-    Parenthesis *paren = nullptr;
-    if (note_paren_info) {
-        paren = note_paren_info->left;
-    }
-
     const bool avoid_stem = chord->stem() && chord->stem()->visible && chord->up() == lv->up();
-    if (paren && (!lv->is_outer_tie_of_chord(Grip::START) || avoid_stem)) {
-        RectF paren_bbox = paren->ldata()->bbox().translated(paren->system_pos());
+    if (note_paren_info && (!lv->is_outer_tie_of_chord(Grip::START) || avoid_stem)) {
+        const ParenthesisData &paren = note_paren_info->left;
+        RectF paren_bbox = paren.bbox().translated(chord->system_pos() + paren.effective_pos());
         double adj = s_pos.p1.y() - (lv->up() ? paren_bbox.top() : paren_bbox.bottom());
         const double paren_lv_padding = 0.1 * segment->spatium();
         adj += paren_lv_padding * (lv->up() ? 1.0 : -1.0);

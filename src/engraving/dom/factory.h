@@ -139,9 +139,6 @@ struct Factory {
 
     static Staff *create_staff(Part *parent);
 
-    static StaffLines *create_staff_lines(DummyParentOr<Measure> parent);
-    static StaffLines *copy_staff_lines(const StaffLines &src);
-
     static StaffState *create_staff_state(DummyParentOr<EngravingItem> parent);
 
     static StaffTypeChange *create_staff_type_change(DummyParentOr<MeasureBase> parent);

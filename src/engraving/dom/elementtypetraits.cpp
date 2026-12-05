@@ -47,7 +47,7 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
     bind(result, seen, ElementType::MMREST_RANGE, {.is_text_base = true, .allow_time_anchor = true});
     bind(result, seen, ElementType::INSTRUMENT_NAME, {.is_text_base = true, .allow_time_anchor = true});
     bind(result, seen, ElementType::BAR_LINE);
-    bind(result, seen, ElementType::STAFF_LINES);
+    bind(result, seen, ElementType::STAFF_LINES, {.is_engraving_item = false});
     bind(result, seen, ElementType::SYSTEM_DIVIDER);
     bind(result, seen, ElementType::SLUR, {.spanner_anchor = anchor_chordrest});
     bind(result, seen, ElementType::SLUR_SEGMENT);

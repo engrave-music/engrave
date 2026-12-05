@@ -76,7 +76,6 @@
 #include "soundflag.h"
 #include "spacer.h"
 #include "staff.h"
-#include "stafflines.h"
 #include "staffstate.h"
 #include "stafftext.h"
 #include "stafftypechange.h"
@@ -198,7 +197,7 @@ struct GeometryDispatch::Impl {
         bind_item<MMRestRange>(result, seen, ElementType::MMREST_RANGE);
         bind_item<InstrumentName>(result, seen, ElementType::INSTRUMENT_NAME);
         bind_item<BarLine>(result, seen, ElementType::BAR_LINE);
-        bind_item<StaffLines>(result, seen, ElementType::STAFF_LINES);
+        bind_sentinel(seen, ElementType::STAFF_LINES);
         bind_item<SystemDivider>(result, seen, ElementType::SYSTEM_DIVIDER);
         bind_item<Slur>(result, seen, ElementType::SLUR);
         bind_item<SlurSegment>(result, seen, ElementType::SLUR_SEGMENT);

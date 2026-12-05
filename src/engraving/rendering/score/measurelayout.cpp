@@ -49,7 +49,6 @@
 #include "dom/score.h"
 #include "dom/spacer.h"
 #include "dom/staff.h"
-#include "dom/stafflines.h"
 #include "dom/system.h"
 #include "dom/tie.h"
 #include "dom/timesig.h"
@@ -463,8 +462,10 @@ void MeasureLayout::compute_pre_spacing_items(Measure *m, LayoutContext &ctx) {
 }
 
 void MeasureLayout::layout_staff_lines(Measure *m, LayoutContext &ctx) {
-    int staff_idx = 0;
-    for (const MStaff *ms : m->mstaves()) {
+    auto &staff_lines = m->mutldata()->staff_lines;
+    const size_t nstaves = m->mstaves().size();
+    staff_lines.resize(nstaves);
+    for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         if (m->is_cutaway_clef(staff_idx) && (ctx.dom().staff(staff_idx)->cutaway() || !m->visible(staff_idx))) {
             // draw short staff lines for a courtesy clef on a hidden measure
             Segment *clef_seg = m->find_rendered_segment_r(SegmentType::CLEF, m->ticks());
@@ -472,12 +473,11 @@ void MeasureLayout::layout_staff_lines(Measure *m, LayoutContext &ctx) {
             double partial_width = clef_seg ? m->width() - clef_seg->x() + clef_seg->min_left() +
                                                   ctx.conf().style_absolute(Sid::CLEF_LEFT_MARGIN) * staff_mag :
                                               0.0;
-            layout_partial_width(ms->lines(), ctx, m->width(), partial_width / (m->spatium() * staff_mag), true);
+            layout_partial_width(m, staff_idx, staff_lines[staff_idx], ctx, m->width(), partial_width / (m->spatium() * staff_mag), true);
         } else {
             // normal staff lines
-            TLayout::layout_staff_lines(ms->lines(), ctx);
+            TLayout::layout_staff_lines(m, staff_idx, staff_lines[staff_idx], ctx);
         }
-        staff_idx += 1;
     }
 }
 
@@ -2264,46 +2264,52 @@ void MeasureLayout::layout_time_tick_anchors(Measure *m, LayoutContext &ctx) {
 ///   to the left or right of the measure
 //---------------------------------------------------------
 
-void MeasureLayout::layout_partial_width(StaffLines *lines, LayoutContext &ctx, double w, double w_partial, bool align_right) {
-    StaffLines::LayoutData *ldata = lines->mutldata();
-    const Staff *s = lines->staff();
-    double spatium_value = lines->spatium();
+void MeasureLayout::layout_partial_width(Measure *m, staff_idx_t staff_idx, StaffLinesData &data, LayoutContext &ctx, double w,
+                                         double w_partial, bool align_right) {
+    const Staff *s = m->score()->staff(staff_idx);
+    const double spatium_value = s ? s->spatium(m->tick()) : m->style().spatium();
     w_partial *= spatium_value;
     double dist = spatium_value;
-    lines->set_pos(PointF(0.0, 0.0));
+    data.pos = PointF(0.0, 0.0);
+    data.mask.clear();
+    data.track = staff_idx * ::mu::engraving::voices;
+    data.spatium = spatium_value;
     int lines_value;
     if (s) {
-        lines->mutldata()->set_mag(s->staff_mag(lines->measure()->tick()));
-        lines->set_color(s->color(lines->measure()->tick()));
-        const StaffType *st = s->staff_type(lines->measure()->tick());
+        data.mag = s->staff_mag(m->tick());
+        data.visible = !s->is_lines_invisible(m->tick());
+        data.color = s->color(m->tick());
+        const StaffType *st = s->staff_type(m->tick());
         dist *= st->line_distance().val();
         lines_value = st->lines();
-        lines->mutldata()->set_pos_y(lines->staff_offset_y());
+        data.pos.set_y(st->yoffset().val() * spatium_value);
     } else {
+        data.mag = 1.0;
+        data.visible = true;
         lines_value = 5;
-        lines->set_color(lines->configuration()->default_color());
+        data.color = m->configuration()->default_color();
     }
-    lines->set_lw(ctx.conf().style_s(Sid::STAFF_LINE_WIDTH).val() * spatium_value);
-    double x1 = lines->pos().x();
+    data.lw = ctx.conf().style_s(Sid::STAFF_LINE_WIDTH).val() * spatium_value;
+    double x1 = data.pos.x();
     double x2 = x1 + w;
-    double y = lines->pos().y();
-    ldata->set_bbox(x1, -lines->lw() * .5 + y, w, (lines_value - 1) * dist + lines->lw());
+    double y = data.pos.y();
+    data.bbox = RectF(x1, -data.lw * .5 + y, w, (lines_value - 1) * dist + data.lw);
 
     if (lines_value == 1) {
         double extra_size = spatium_value;
-        ldata->set_bbox(ldata->bbox().adjusted(0, -extra_size, 0, extra_size));
+        data.bbox = data.bbox.adjusted(0, -extra_size, 0, extra_size);
     }
 
-    loia::Vec<LineF> ll;
+    data.lines.clear();
+    data.lines.reserve(lines_value);
     for (int i = 0; i < lines_value; ++i) {
         if (align_right) {
-            ll.push_back(LineF(x2 - w_partial, y, x2, y));
+            data.lines.push_back(LineF(x2 - w_partial, y, x2, y));
         } else {
-            ll.push_back(LineF(x1, y, x1 + w_partial, y));
+            data.lines.push_back(LineF(x1, y, x1 + w_partial, y));
         }
         y += dist;
     }
-    lines->set_lines(ll);
 }
 
 void MeasureLayout::update_key_signatures(const Measure *measure, LayoutContext &ctx) {

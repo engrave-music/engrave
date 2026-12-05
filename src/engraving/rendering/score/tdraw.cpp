@@ -86,7 +86,6 @@
 #include "dom/score.h"
 #include "dom/slur.h"
 #include "dom/staff.h"
-#include "dom/stafflines.h"
 #include "dom/stafftext.h"
 #include "dom/stafftype.h"
 #include "dom/stavesharinglabel.h"
@@ -216,7 +215,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::REST: draw(item_cast<const Rest *>(item), painter); break;
 
         case ElementType::SLUR_SEGMENT: draw(item_cast<const SlurSegment *>(item), painter); break;
-        case ElementType::STAFF_LINES: draw(item_cast<const StaffLines *>(item), painter); break;
         case ElementType::STAFF_TEXT: draw(item_cast<const StaffText *>(item), painter); break;
         case ElementType::STAVE_SHARING_LABEL: draw(item_cast<const StaveSharingLabel *>(item), painter); break;
         case ElementType::STICKING: draw(item_cast<const Sticking *>(item), painter); break;
@@ -442,6 +440,42 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
                 }
             }
             painter->scale(imag, imag);
+            break;
+        }
+        case ElementType::STAFF_LINES: {
+            const Measure *measure = to_measure(owner);
+            const Measure::StaffLinesData *sl = measure->staff_lines(sub_index);
+            if (!sl) {
+                return;
+            }
+            painter->save();
+            if (!sl->mask.empty()) {
+                painter->set_mask(sl->bbox.padded(sl->spatium), sl->mask.to_rects());
+            }
+            painter->set_pen(Pen(sl->color, sl->lw, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->draw_lines(sl->lines);
+            painter->restore();
+            break;
+        }
+        case ElementType::PARENTHESIS: {
+            const Chord *chord = to_chord(owner);
+            const auto &groups = chord->layout_parentheses();
+            const size_t group_idx = sub_index / 2;
+            const bool is_right = (sub_index & 1u) != 0;
+            IF_ASSERT_FAILED(group_idx < groups.size()) { return; }
+            const ParenthesisData &paren = is_right ? groups[group_idx].right : groups[group_idx].left;
+            Pen pen(paren.color);
+            if (paren.sym_id != SymId::NO_SYM) {
+                painter->set_pen(pen);
+                chord->draw_symbol(paren.sym_id, painter, PointF(), paren.sym_scale);
+                return;
+            }
+            painter->set_brush(Brush(pen.color()));
+            pen.set_cap_style(PenCapStyle::ROUND_CAP);
+            pen.set_join_style(PenJoinStyle::ROUND_JOIN);
+            pen.set_width_f(paren.end_point_thickness * chord->spatium() * paren.intrinsic_mag);
+            painter->set_pen(pen);
+            painter->draw_path(paren.path);
             break;
         }
         default: break;
@@ -1768,9 +1802,21 @@ void TDraw::draw(const Harmony *item, Painter *painter) {
             painter->set_font(ts->font());
             painter->draw_text(ts->pos(), ts->text());
         } else if (const ChordSymbolParen *paren_item = render_item.as_paren()) {
-            Parenthesis *p = paren_item->paren_item.get();
+            const ParenthesisData &paren = paren_item->paren;
             painter->translate(paren_item->pos());
-            draw(p, painter);
+            Pen pen(color);
+            if (paren.sym_id != SymId::NO_SYM) {
+                painter->set_pen(pen);
+                const double mag_s = item->style().spatium() / item->default_spatium();
+                item->score()->engraving_font()->draw(paren.sym_id, painter, mag_s * paren.sym_scale, PointF());
+            } else {
+                painter->set_brush(Brush(pen.color()));
+                pen.set_cap_style(PenCapStyle::ROUND_CAP);
+                pen.set_join_style(PenJoinStyle::ROUND_JOIN);
+                pen.set_width_f(paren.end_point_thickness * item->style().spatium() * paren.intrinsic_mag);
+                painter->set_pen(pen);
+                painter->draw_path(paren.path);
+            }
             painter->translate(-paren_item->pos());
         }
     }
@@ -2156,17 +2202,6 @@ void TDraw::draw(const SlurSegment *item, Painter *painter) {
     }
     painter->set_pen(pen);
     painter->draw_path(item->ldata()->path());
-
-    painter->restore();
-}
-
-void TDraw::draw(const StaffLines *item, Painter *painter) {
-    painter->save();
-
-    set_mask(item, painter);
-
-    painter->set_pen(Pen(item->cur_color(), item->lw(), PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
-    painter->draw_lines(item->lines());
 
     painter->restore();
 }

@@ -507,11 +507,11 @@ RectF GuitarDiveLayout::get_note_and_parentheses_shape(const Note *note) {
         return note_bbox;
     }
 
-    const Parenthesis *left_paren = paren_info->left;
-    const Parenthesis *right_paren = paren_info->right;
+    const ParenthesisData &left_paren = paren_info->left;
+    const ParenthesisData &right_paren = paren_info->right;
 
-    note_bbox.unite(left_paren->ldata()->bbox().translated(left_paren->pos() - note->pos()));
-    note_bbox.unite(right_paren->ldata()->bbox().translated(right_paren->pos() - note->pos()));
+    note_bbox.unite(left_paren.bbox().translated(left_paren.effective_pos() - note->pos()));
+    note_bbox.unite(right_paren.bbox().translated(right_paren.effective_pos() - note->pos()));
 
     return note_bbox;
 }

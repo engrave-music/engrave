@@ -801,13 +801,6 @@ Chord *Chord::next() const {
     return nullptr;
 }
 
-Chord::LayoutData::~LayoutData() {
-    for (auto &group : parentheses) {
-        delete group.left;
-        delete group.right;
-    }
-}
-
 PointF Chord::hook_smufl_anchor() const {
     const HookData *h = hook();
     if (!h) {
@@ -1020,10 +1013,6 @@ void Chord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
         e->scan_elements(func);
     }
 
-    for (const auto &p : layout_parentheses()) {
-        p.left->scan_elements(func);
-        p.right->scan_elements(func);
-    }
     ChordRest::scan_elements_impl(func);
 }
 
@@ -1035,12 +1024,6 @@ const loia::Vec<Chord::ParenthesisGroup> &Chord::layout_parentheses() const {
 const Chord::ParenthesisGroup *Chord::layout_parenthesis_group(const Note *note) const {
     for (const auto &group : layout_parentheses())
         if (std::ranges::find(group.info.notes(), note) != group.info.notes().end()) return &group;
-    return nullptr;
-}
-
-const Chord::ParenthesisGroup *Chord::layout_parenthesis_group(const Parenthesis *paren) const {
-    for (const auto &group : layout_parentheses())
-        if (paren == group.left || paren == group.right) return &group;
     return nullptr;
 }
 

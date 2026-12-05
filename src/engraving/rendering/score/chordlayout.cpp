@@ -3739,27 +3739,21 @@ void ChordLayout::create_paren_groups(Chord *chord) {
 
     auto &output = chord->mutldata()->parentheses;
     auto shape = chord->shape();
-    shape.remove_if([](const ShapeElement &element) { return element.item() && element.item()->is_parenthesis(); });
+    shape.remove_if([](const ShapeElement &element) { return element.is_type(ElementType::PARENTHESIS); });
     chord->mutldata()->set_shape(shape);
-    for (auto &group : output) {
-        LayoutDataStore::delete_layout_child(group.left);
-        LayoutDataStore::delete_layout_child(group.right);
-    }
     output.clear();
     output.reserve(groups.size());
     for (size_t i = 0; i < groups.size(); ++i) {
-        auto &group = output.emplace_back(Chord::ParenthesisGroup{std::move(groups[i]), nullptr, nullptr});
+        auto &group = output.emplace_back(Chord::ParenthesisGroup{std::move(groups[i]), {}, {}});
+        const bool any_visible = std::ranges::any_of(group.info.notes(), [](const Note *note) { return note->display_visible(); });
         for (bool left : {true, false}) {
-            auto *&paren = left ? group.left : group.right;
-            if (!paren) paren = Factory::create_parenthesis(chord);
-            paren->set_track(chord->track());
-            paren->set_direction(left ? DirectionH::LEFT : DirectionH::RIGHT);
-            paren->set_generated(group.info.generated());
-            if (group.info.generated()) paren->assign_new_eid();
-            paren->set_visible(std::ranges::any_of(group.info.notes(), [](const Note *note) { return note->display_visible(); }));
-            paren->set_color(chord->color());
-            set_layout_child_key(*paren,
-                                 {left ? AuthoredChildRole::PAREN_LEFT : AuthoredChildRole::PAREN_RIGHT, static_cast<uint32_t>(i), 0, 1});
+            ParenthesisData &paren = left ? group.left : group.right;
+            paren.track = chord->track();
+            paren.direction = left ? DirectionH::LEFT : DirectionH::RIGHT;
+            paren.generated = group.info.generated();
+            paren.visible = any_visible;
+            paren.color = chord->color();
+            paren.z = default_z(ElementType::PARENTHESIS);
         }
     }
 }
@@ -3899,14 +3893,11 @@ void ChordLayout::fill_shape(const Chord *item, ChordRest::LayoutData *ldata) {
     }
 
     for (const auto &paren_info : item->layout_parentheses()) {
-        Parenthesis *left_paren = paren_info.left;
-        Parenthesis *right_paren = paren_info.right;
-
-        if (left_paren && left_paren->add_to_skyline()) {
-            left_paren->append_shape(shape, left_paren->pos());
+        if (paren_info.left.add_to_skyline()) {
+            shape.add_translated(paren_info.left.shape, paren_info.left.effective_pos());
         }
-        if (right_paren && right_paren->add_to_skyline()) {
-            right_paren->append_shape(shape, right_paren->pos());
+        if (paren_info.right.add_to_skyline()) {
+            shape.add_translated(paren_info.right.shape, paren_info.right.effective_pos());
         }
     }
 

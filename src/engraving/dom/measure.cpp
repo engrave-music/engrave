@@ -72,7 +72,6 @@
 #include "sig.h"
 #include "spacer.h"
 #include "staff.h"
-#include "stafflines.h"
 #include "stafftype.h"
 #include "stafftypechange.h"
 #include "system.h"
@@ -94,7 +93,6 @@ namespace mu::engraving {
 MStaff::~MStaff() {
     delete measure_number_;
     delete mm_range_text_;
-    delete lines_;
     delete vspacer_up_;
     delete vspacer_down_;
 }
@@ -102,7 +100,6 @@ MStaff::~MStaff() {
 MStaff::MStaff(const MStaff &m) {
     measure_number_ = 0;
     mm_range_text_ = 0;
-    lines_ = Factory::copy_staff_lines(*m.lines_);
     has_voices_ = m.has_voices_;
     vspacer_up_ = 0;
     vspacer_down_ = 0;
@@ -118,9 +115,6 @@ MStaff::MStaff(const MStaff &m) {
 //   MStaff::setScore
 
 void MStaff::set_score(Score *score) {
-    if (lines_) {
-        lines_->set_score(score);
-    }
     if (vspacer_up_) {
         vspacer_up_->set_score(score);
     }
@@ -136,9 +130,6 @@ void MStaff::set_score(Score *score) {
 }
 
 void MStaff::set_track(track_idx_t track) {
-    if (lines_) {
-        lines_->set_track(track);
-    }
     if (vspacer_up_) {
         vspacer_up_->set_track(track);
     }
@@ -160,12 +151,7 @@ Measure::Measure(Score *parent) : MeasureBase(ElementType::MEASURE, parent), tim
     size_t n = score()->nstaves();
     mstaves_.reserve(n);
     for (staff_idx_t staff_idx = 0; staff_idx < n; ++staff_idx) {
-        MStaff *ms = new MStaff;
-        Staff *staff = score()->staff(staff_idx);
-        ms->set_lines(Factory::create_staff_lines(this));
-        ms->lines()->set_track(staff_idx * ::mu::engraving::voices);
-        ms->lines()->set_visible(!staff->is_lines_invisible(tick()));
-        mstaves_.push_back(ms);
+        mstaves_.push_back(new MStaff);
     }
     set_exclude_from_numbering(false);
     measure_number_mode_ = MeasureNumberMode::AUTO;
@@ -197,12 +183,7 @@ Measure::Measure(const Measure &m) : MeasureBase(m) {
 
 void Measure::create_staves(staff_idx_t staff_idx) {
     for (staff_idx_t n = mstaves_.size(); n <= staff_idx; ++n) {
-        Staff *staff = score()->staff(n);
-        MStaff *s = new MStaff;
-        s->set_lines(Factory::create_staff_lines(this));
-        s->lines()->set_track(n * ::mu::engraving::voices);
-        s->lines()->set_visible(!staff->is_lines_invisible(tick()));
-        mstaves_.push_back(s);
+        mstaves_.push_back(new MStaff);
     }
 }
 
@@ -240,10 +221,27 @@ void Measure::set_has_voices(staff_idx_t staff_idx, bool v) {
     }
 }
 
-StaffLines *Measure::staff_lines(staff_idx_t staff_idx) const {
-    MStaff *staff = mstaff(staff_idx);
+const Measure::StaffLinesData *Measure::staff_lines(staff_idx_t staff_idx) const {
+    if (!has_layout_data()) {
+        return nullptr;
+    }
+    const auto &lines = ldata()->staff_lines;
+    return staff_idx < lines.size() ? &lines[staff_idx] : nullptr;
+}
 
-    return staff ? staff->lines() : nullptr;
+double Measure::staff_lines_y(staff_idx_t staff_idx) const {
+    const StaffLinesData *sl = staff_lines(staff_idx);
+    return sl ? sl->pos.y() : 0.0;
+}
+
+double Measure::staff_lines_y1(staff_idx_t staff_idx) const {
+    System *s = system();
+    return s->staff(staff_idx)->y() + staff_lines_y(staff_idx);
+}
+
+PointF Measure::staff_lines_page_pos(staff_idx_t staff_idx) const {
+    System *s = system();
+    return PointF(x() + s->x(), s->staff(staff_idx)->y() + s->y());
 }
 
 Spacer *Measure::vspacer_down(staff_idx_t staff_idx) const {
@@ -1161,12 +1159,7 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
     Segment *bs = find_segment_r(SegmentType::END_BAR_LINE, ticks());
 
     for (staff_idx_t i = s_staff; i < e_staff; ++i) {
-        Staff *staff = score()->staff(i);
-        auto ms = make_owned<MStaff>();
-        ms->set_lines(Factory::create_staff_lines(this));
-        ms->lines()->set_track(i * ::mu::engraving::voices);
-        ms->lines()->set_visible(!staff->is_lines_invisible(tick()));
-        mutate_add_mstaff(this, loia::move(ms), i);
+        mutate_add_mstaff(this, make_owned<MStaff>(), i);
     }
 
     if (!create_rest && !ts) {
@@ -1268,15 +1261,12 @@ void Measure::remove_m_staff(MStaff *staff, staff_idx_t idx) {
     }
 }
 
-void Measure::insert_staff(Staff *staff, staff_idx_t staff_idx) {
+void Measure::insert_staff(Staff * /*staff*/, staff_idx_t staff_idx) {
     for (Segment *s = first(); s; s = s->next()) {
         s->insert_staff(staff_idx);
     }
 
     auto ms = make_owned<MStaff>();
-    ms->set_lines(Factory::create_staff_lines(this));
-    ms->lines()->set_track(staff_idx * ::mu::engraving::voices);
-    ms->lines()->set_visible(!staff->is_lines_invisible(tick()));
     insert_m_staff(ms.get(), staff_idx);
     loia::ignore = ms.release();
 }
@@ -1399,7 +1389,6 @@ void Measure::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
             func(measure_number);
         }
 
-        func(ms->lines());
         if (ms->vspacer_up()) {
             func(ms->vspacer_up());
         }
@@ -1496,9 +1485,6 @@ void Measure::sort_staves(loia::Vec<staff_idx_t> &dst) {
     }
     mstaves_ = ms;
 
-    for (staff_idx_t staff_idx = 0; staff_idx < mstaves_.size(); ++staff_idx) {
-        mstaves_[staff_idx]->lines()->set_track(staff_idx * ::mu::engraving::voices);
-    }
     for (Segment &s : segments_) {
         s.sort_staves(dst);
     }

@@ -81,10 +81,6 @@ struct MStaff {
 
     void set_mm_range_text(MMRestRange *r) { mm_range_text_ = r; }
 
-    StaffLines *lines() const { return lines_; }
-
-    void set_lines(StaffLines *l) { lines_ = l; }
-
     Spacer *vspacer_up() const { return vspacer_up_; }
 
     void set_vspacer_up(Spacer *s) { vspacer_up_ = s; }
@@ -120,7 +116,6 @@ struct MStaff {
 private:
     MeasureNumber *measure_number_ = nullptr; // Measure number text object
     MMRestRange *mm_range_text_ = nullptr;    // Multi measure rest range text object
-    StaffLines *lines_ = nullptr;
     Spacer *vspacer_up_ = nullptr;
     Spacer *vspacer_down_ = nullptr;
     bool has_voices_ = false; // indicates that MStaff contains more than one voice,
@@ -139,6 +134,19 @@ private:
 //
 //   @P firstSegment    Segment       the first segment of the measure (read-only)
 //   @P lastSegment     Segment       the last segment of the measure (read-only)
+
+struct StaffLinesData {
+    loia::Vec<LineF> lines;
+    Shape mask;
+    RectF bbox;
+    PointF pos;
+    Color color;
+    double lw = 0.0;
+    double spatium = 0.0;
+    double mag = 1.0;
+    track_idx_t track = muse::nidx;
+    bool visible = true;
+};
 
 struct Measure final : MeasureBase {
 private:
@@ -168,7 +176,12 @@ public:
     bool has_voices(staff_idx_t staff_idx) const;
     void set_has_voices(staff_idx_t staff_idx, bool v);
 
-    StaffLines *staff_lines(staff_idx_t staff_idx) const;
+    using StaffLinesData = ::mu::engraving::StaffLinesData;
+
+    const StaffLinesData *staff_lines(staff_idx_t staff_idx) const;
+    double staff_lines_y(staff_idx_t staff_idx) const;
+    double staff_lines_y1(staff_idx_t staff_idx) const;
+    PointF staff_lines_page_pos(staff_idx_t staff_idx) const;
     Spacer *vspacer_down(staff_idx_t staff_idx) const;
     Spacer *vspacer_up(staff_idx_t staff_idx) const;
     void set_staff_visible(staff_idx_t staff_idx, bool visible);
@@ -460,6 +473,7 @@ public:
         Measure *mm_rest_last = nullptr;
         loia::Vec<Segment *> segments;
         loia::Vec<Segment *> rendered;
+        loia::Vec<StaffLinesData> staff_lines;
         Fraction output_ticks = Fraction(-1, 1);
         bool segment_output_invalid = false;
         bool has_courtesy_key_sig = false;

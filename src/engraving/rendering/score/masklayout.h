@@ -28,9 +28,9 @@
 
 namespace mu::engraving {
 struct BarLine;
+struct Measure;
 struct Page;
 struct System;
-struct StaffLines;
 struct TextBase;
 struct SlurTieSegment;
 enum class SegmentType;
@@ -55,6 +55,6 @@ private:
 
     static void cleanup_mask(const Shape &item_shape, Shape &mask, double min_fragment_length);
 
-    static void mask_tab_string_lines_for_frets(StaffLines *staff_lines, const LayoutContext &ctx);
+    static void mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t staff_idx, const LayoutContext &ctx);
 };
 } // namespace mu::engraving::rendering::score

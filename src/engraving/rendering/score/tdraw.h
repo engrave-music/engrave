@@ -100,7 +100,6 @@ struct RasgueadoSegment;
 struct RehearsalMark;
 struct Rest;
 
-struct StaffLines;
 struct StaffText;
 struct StaveSharingLabel;
 struct Sticking;
@@ -220,7 +219,6 @@ private:
     static void draw(const Rest *item, muse::draw::Painter *painter);
 
     static void draw(const SlurSegment *item, muse::draw::Painter *painter);
-    static void draw(const StaffLines *item, muse::draw::Painter *painter);
     static void draw(const StaffText *item, muse::draw::Painter *painter);
     static void draw(const StaveSharingLabel *item, muse::draw::Painter *painter);
     static void draw(const Sticking *item, muse::draw::Painter *painter);

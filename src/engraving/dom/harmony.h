@@ -74,35 +74,33 @@ private:
 };
 
 struct ChordSymbolParen : HarmonyRenderItemCommon {
-    using trivially_relocatable_self = ChordSymbolParen;
+    ChordSymbolParen(DirectionH dir, bool h_align, double input_x, double input_y) noexcept
+        : HarmonyRenderItemCommon(h_align, input_x, input_y) {
+        paren.direction = dir;
+        paren.generated = true;
+    }
 
-    ChordSymbolParen(OwnedPtr<Parenthesis> p, bool h_align, double input_x, double input_y) noexcept
-        : HarmonyRenderItemCommon(h_align, input_x, input_y), paren_item(loia::move(p)) {}
-
-    ChordSymbolParen(Parenthesis *p, bool h_align, double input_x, double input_y) noexcept
-        : HarmonyRenderItemCommon(h_align, input_x, input_y), paren_item(p) {}
-
-    ChordSymbolParen(const ChordSymbolParen &) = delete;
-    ChordSymbolParen &operator=(const ChordSymbolParen &) = delete;
+    ChordSymbolParen(const ChordSymbolParen &) = default;
+    ChordSymbolParen &operator=(const ChordSymbolParen &) = default;
     ChordSymbolParen(ChordSymbolParen &&) noexcept = default;
     ChordSymbolParen &operator=(ChordSymbolParen &&) noexcept = default;
     ~ChordSymbolParen() noexcept = default;
 
-    RectF bounding_rect() const { return paren_item->shape().bbox(); }
+    RectF bounding_rect() const { return paren.bbox(); }
 
-    RectF tight_bounding_rect() const { return paren_item->shape().bbox(); }
+    RectF tight_bounding_rect() const { return paren.bbox(); }
 
     double top = DBL_MAX;
     double bottom = -DBL_MAX;
     double closing_paren_pos = -DBL_MAX;
 
-    OwnedPtr<Parenthesis> paren_item;
+    ParenthesisData paren;
 
-    double height() const { return paren_item->height(); }
+    double height() const { return paren.bbox().height(); }
 
-    double left_padding() const { return paren_item->direction() == DirectionH::LEFT ? outer_padding : inner_padding; }
+    double left_padding() const noexcept { return paren.direction == DirectionH::LEFT ? outer_padding : inner_padding; }
 
-    double right_padding() const { return paren_item->direction() == DirectionH::LEFT ? inner_padding : outer_padding; }
+    double right_padding() const noexcept { return paren.direction == DirectionH::LEFT ? inner_padding : outer_padding; }
 
     HarmonyRenderItemType type() const noexcept { return HarmonyRenderItemType::PAREN; }
 

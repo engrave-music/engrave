@@ -37,6 +37,7 @@
 #include "articulation.h"
 #include "chordrest.h"
 #include "draw/types/color.h"
+#include "parenthesis.h"
 
 namespace mu::engraving {
 struct AccidentalState;
@@ -580,15 +581,16 @@ public:
     bool all_notes_tied_to_next() const;
     bool all_elements_invisible() const;
 
+    using ParenthesisData = ::mu::engraving::ParenthesisData;
+
     struct ParenthesisGroup {
         NoteParenthesisInfo info;
-        Parenthesis *left = nullptr;
-        Parenthesis *right = nullptr;
+        ParenthesisData left;
+        ParenthesisData right;
     };
 
     const loia::Vec<ParenthesisGroup> &layout_parentheses() const;
     const ParenthesisGroup *layout_parenthesis_group(const Note *note) const;
-    const ParenthesisGroup *layout_parenthesis_group(const Parenthesis *paren) const;
 
     struct LayoutData : ChordRest::LayoutData {
         double space_lw = 0.0;
@@ -605,7 +607,6 @@ public:
         loia::Optional<StemData> stem;
         loia::Optional<HookData> hook;
         loia::Optional<StemSlashData> stem_slash;
-        ~LayoutData();
         loia::Vec<LedgerLineData> ledger_lines;
     };
     DECLARE_LAYOUTDATA_METHODS(Chord)

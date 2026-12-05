@@ -830,24 +830,7 @@ void Score::delete_item(EngravingItem *el) {
                 Transpose::transposition_changed(this, part, old_v, tick_start, tick_end);
             }
         } break;
-        case ElementType::PARENTHESIS: {
-            Parenthesis *paren = to_parenthesis(el);
-            if (el->parent() && el->parent()->is_chord()) {
-                Chord *chord = to_chord(el->parent());
-                const auto *paren_info = chord->layout_parenthesis_group(paren);
-                IF_ASSERT_FAILED(paren_info) {
-                    LOGD() << "deleteItem: This parenthesis does not belong to this chord";
-                    return;
-                }
-                for (Note *note : paren_info->info.notes()) {
-                    note->change_property(Pid::HIDE_GENERATED_PARENTHESES, true);
-                    note->change_property(Pid::HAS_PARENTHESES, ParenthesesMode::NONE);
-                }
-                EditChord::remove_chord_parentheses(chord, paren_info->info.notes());
-            } else {
-                remove_element_linked(el);
-            }
-        } break;
+        case ElementType::PARENTHESIS: remove_element_linked(el); break;
         default: remove_element_linked(el); break;
     }
 }

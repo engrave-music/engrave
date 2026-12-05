@@ -226,7 +226,6 @@ IdClass id_class(const EngravingObject &object) {
         case ElementType::INSTRUMENT_NAME:
         case ElementType::MMREST_RANGE:
         case ElementType::MEASURE_NUMBER:
-        case ElementType::STAFF_LINES:
         case ElementType::GUITAR_BEND_TEXT:
         case ElementType::FIGURED_BASS_ITEM:
         case ElementType::PARENTHESIS:
