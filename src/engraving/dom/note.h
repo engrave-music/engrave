@@ -145,13 +145,13 @@ public:
 
     void unlink_tracked_impl();
 
-    double mag() const override;
-    EngravingItem *element_base() const override;
+    double mag_impl() const;
+    EngravingItem *element_base_impl() const;
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
     void set_track_impl(track_idx_t val);
 
-    staff_idx_t v_staff_idx() const override;
+    staff_idx_t v_staff_idx_impl() const;
 
     int play_ticks() const;
     Fraction play_ticks_fraction() const;
@@ -282,7 +282,7 @@ public:
         return is_layout_data_current() ? ld->visible.value_or(visible()) : visible();
     }
 
-    bool collect_for_drawing() const override;
+    bool collect_for_drawing_impl() const;
 
     void set_ghost(bool val) { ghost_ = val; }
 

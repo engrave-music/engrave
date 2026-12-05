@@ -93,7 +93,7 @@ Clef::Clef(DummyParentOr<Segment> parent) : EngravingItem(ElementType::CLEF, par
     clef_to_barline_position_ = ClefToBarlinePosition::AUTO;
 }
 
-double Clef::mag() const {
+double Clef::mag_impl() const {
     double mag = staff() ? staff()->staff_mag(this) : 1.0;
     if (is_small()) {
         mag *= style().style_d(Sid::SMALL_CLEF_MAG);

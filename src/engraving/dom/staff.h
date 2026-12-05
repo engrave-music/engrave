@@ -267,7 +267,8 @@ public:
     void dump_time_sigs(const char *) const {}
 #endif
 
-    void trigger_layout() const override;
+    using EngravingItem::trigger_layout;
+    void trigger_layout_impl() const;
     void trigger_layout(const Fraction &tick);
 
     Staff *find_linked_in_score_impl(const Score *score) const;

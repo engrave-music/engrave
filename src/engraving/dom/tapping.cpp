@@ -60,7 +60,7 @@ void Tapping::style_changed_impl() {
     Articulation::style_changed_impl();
 }
 
-double Tapping::mag() const { return ldata()->mag() * Articulation::mag(); }
+double Tapping::mag_impl() const { return ldata()->mag() * Articulation::mag_impl(); }
 
 TappingHalfSlur::TappingHalfSlur(EngravingItem *parent) : Slur(parent, ElementType::TAPPING_HALF_SLUR) {}
 
@@ -80,11 +80,11 @@ TappingText::TappingText(Tapping *parent)
 
 TappingText::TappingText(const TappingText &t) : TextBase(t) {}
 
-Color TappingText::cur_color() const {
+Color TappingText::cur_color_impl() const {
     if (Tapping *t = tapping()) {
         return t->cur_color();
     }
 
-    return EngravingItem::cur_color();
+    return EngravingItem::cur_color_impl();
 }
 } // namespace mu::engraving

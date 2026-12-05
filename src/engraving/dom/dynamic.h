@@ -70,7 +70,7 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(Dynamic)
 
-    PlacementV placement() const override {
+    PlacementV placement_impl() const {
         const auto *ld = ldata();
         return is_layout_data_current() && ld->voice_placement ? *ld->voice_placement : directed_placement();
     }

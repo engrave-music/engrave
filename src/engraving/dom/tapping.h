@@ -69,7 +69,7 @@ public:
 
     void style_changed_impl();
 
-    double mag() const override;
+    double mag_impl() const;
 
 protected:
     friend struct mu::engraving::Factory;
@@ -122,6 +122,6 @@ public:
 
     Tapping *tapping() const { return to_tapping(ownership_parent()); }
 
-    Color cur_color() const override;
+    Color cur_color_impl() const;
 };
 } // namespace mu::engraving

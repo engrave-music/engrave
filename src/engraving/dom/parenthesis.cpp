@@ -58,7 +58,7 @@ bool Parenthesis::follow_parent_cur_color() const { return follow_parent_color_;
 
 void Parenthesis::set_follow_parent_color(bool val) { follow_parent_color_ = val; }
 
-Color Parenthesis::cur_color() const {
+Color Parenthesis::cur_color_impl() const {
     if (follow_parent_color_ && layout_parent()) {
         return layout_parent()->cur_color();
     }

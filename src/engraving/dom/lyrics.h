@@ -99,7 +99,7 @@ public:
     PropertyValue property_default_impl(Pid id) const;
     void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
     void reset_impl();
-    void trigger_layout() const override;
+    void trigger_layout_impl() const;
 
     double y_relative_to_staff() const;
     void set_y_relative_to_staff(double y);
@@ -188,7 +188,7 @@ public:
 
     double line_spacing() const;
 
-    Color color() const override { return lyrics()->color(); }
+    Color color_impl() const { return lyrics()->color(); }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -273,7 +273,7 @@ public:
 
     bool lyrics_add_to_skyline_impl() const { return lyrics_line()->add_to_skyline(); }
 
-    Color color() const override { return lyrics_line()->color(); }
+    Color color_impl() const { return lyrics_line()->color(); }
 
     double base_line_shift_impl() const;
 

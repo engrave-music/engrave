@@ -58,8 +58,8 @@ public:
 
     ~Beam();
 
-    Fraction tick() const override;
-    Fraction rtick() const override;
+    Fraction tick_impl() const;
+    Fraction rtick_impl() const;
     Fraction ticks() const;
 
     void spatium_changed_impl(double /*oldValue*/, double /*newValue*/);
@@ -68,8 +68,8 @@ public:
 
     // Authored beams follow source membership; automatic beams belong to the output store.
     System *system() const;
-    EngravingItem *layout_parent() const override;
-    staff_idx_t v_staff_idx() const override;
+    EngravingItem *layout_parent_impl() const;
+    staff_idx_t v_staff_idx_impl() const;
     Staff *visual_staff() const;
     double visual_spatium() const;
 
@@ -162,7 +162,7 @@ public:
 
     void add_skyline(Skyline &);
 
-    void trigger_layout() const override;
+    void trigger_layout_impl() const;
 
     bool has_all_rests();
 

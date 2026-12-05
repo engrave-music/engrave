@@ -447,7 +447,7 @@ void Articulation::reset_property_impl(Pid id) {
 //   mag
 //---------------------------------------------------------
 
-double Articulation::mag() const { return layout_parent() ? layout_parent()->mag() * style().style_d(Sid::ARTICULATION_MAG) : 1.0; }
+double Articulation::mag_impl() const { return layout_parent() ? layout_parent()->mag() * style().style_d(Sid::ARTICULATION_MAG) : 1.0; }
 
 void Articulation::compute_categories() {
     categories_.set_flag(ArticulationCategory::DOUBLE,
@@ -584,7 +584,7 @@ bool Articulation::is_on_cross_beam_side() const {
     return chord->beam() && (chord->beam()->cross() || chord->staff_move() != 0) && (up() == chord->up());
 }
 
-staff_idx_t Articulation::v_staff_idx() const {
+staff_idx_t Articulation::v_staff_idx_impl() const {
     ChordRest *cr = chord_rest();
     if (!cr) {
         return staff_idx();

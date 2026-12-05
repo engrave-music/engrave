@@ -52,8 +52,8 @@ public:
 
     const loia::Vec<EngravingItem *> &leafs() const { return leafs_; }
 
-    PointF page_pos() const override;
-    PointF canvas_pos() const override;
+    PointF page_pos_impl() const;
+    PointF canvas_pos_impl() const;
 
 protected:
     BSymbol(const ElementType &type, EngravingObject *parent, ElementFlags f = ElementFlag::NOTHING);

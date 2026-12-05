@@ -671,9 +671,9 @@ void Harmony::set_harmony(const loia::String &s) {
 //   baseLine
 //---------------------------------------------------------
 
-double Harmony::base_line() const {
+double Harmony::base_line_impl() const {
     if (ldata()->render_item_list().empty() || !ldata()->baseline.has_value()) {
-        return TextBase::base_line();
+        return TextBase::base_line_impl();
     }
 
     return ldata()->baseline.value();
@@ -1116,7 +1116,7 @@ Sid Harmony::get_property_style_impl(Pid pid) const {
     return TextBase::get_property_style_impl(pid);
 }
 
-double Harmony::mag() const { return EngravingItem::mag(); }
+double Harmony::mag_impl() const { return EngravingItem::mag_impl(); }
 
 HarmonyInfo::HarmonyInfo(const HarmonyInfo &h) {
     id_ = h.id_;

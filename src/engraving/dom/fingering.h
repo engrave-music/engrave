@@ -53,9 +53,9 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(Fingering)
 
-    PlacementV placement() const override {
+    PlacementV placement_impl() const {
         const auto *ld = ldata();
-        return is_styled(Pid::PLACEMENT) && is_layout_data_current() && ld->placed ? *ld->placed : EngravingItem::placement();
+        return is_styled(Pid::PLACEMENT) && is_layout_data_current() && ld->placed ? *ld->placed : EngravingItem::placement_impl();
     }
 
     PropertyValue property_default_impl(Pid id) const;

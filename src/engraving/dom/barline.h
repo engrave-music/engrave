@@ -62,8 +62,8 @@ public:
 
     void set_ownership_parent(DummyParentOr<Segment> parent);
 
-    PointF canvas_pos() const override; ///< position in canvas coordinates
-    PointF page_pos() const override;   ///< position in page coordinates
+    PointF canvas_pos_impl() const; ///< position in canvas coordinates
+    PointF page_pos_impl() const;   ///< position in page coordinates
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
     void set_track_impl(track_idx_t t);

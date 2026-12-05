@@ -61,7 +61,7 @@ TimeSig::TimeSig(DummyParentOr<Segment> parent)
 
 void TimeSig::set_ownership_parent(DummyParentOr<Segment> parent) { EngravingItem::set_ownership_parent(parent); }
 
-double TimeSig::mag() const { return time_sig_placement() == TimeSigPlacement::NORMAL && staff() ? staff()->staff_mag(this) : 1.0; }
+double TimeSig::mag_impl() const { return time_sig_placement() == TimeSigPlacement::NORMAL && staff() ? staff()->staff_mag(this) : 1.0; }
 
 //    custom text has to be set after setSig()
 

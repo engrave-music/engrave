@@ -47,7 +47,7 @@ KeySig::KeySig(const KeySig &k) : EngravingItem(k) {
     hide_naturals_ = false;
 }
 
-double KeySig::mag() const { return staff() ? staff()->staff_mag(this) : 1.0; }
+double KeySig::mag_impl() const { return staff() ? staff()->staff_mag(this) : 1.0; }
 
 // A key edit replaces only the accidentals: the mode and Jianpu numbering are authored
 // apart from them. Custom accidentals, and the atonal mode that draws none, are what a

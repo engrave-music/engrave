@@ -427,7 +427,7 @@ public:
     loia::String display_text() const;
     loia::String harmony_name() const;
 
-    double base_line() const override;
+    double base_line_impl() const;
     void spatium_changed_impl(double old_value, double new_value);
     void local_spatium_changed_impl(double old_value, double new_value);
     void set_harmony(const loia::String &s);
@@ -437,7 +437,7 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &v);
     PropertyValue property_default_impl(Pid id) const;
 
-    double mag() const override;
+    double mag_impl() const;
 
     double bass_scale() const { return bass_scale_; }
 

@@ -39,7 +39,7 @@ private:
 
 public:
 
-    double mag() const override;
+    double mag_impl() const;
 
     void set_key(Key concert_key, Key transposed_key);
     void set_key(Key concert_key);

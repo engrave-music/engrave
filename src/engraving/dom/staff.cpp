@@ -96,7 +96,7 @@ Part *Staff::origin_part(const Fraction &tick) const {
     return part_->origin_part(staff2track(idx(), 0), tick);
 }
 
-void Staff::trigger_layout() const { score()->set_layout_all(idx(), this); }
+void Staff::trigger_layout_impl() const { score()->set_layout_all(idx(), this); }
 
 void Staff::trigger_layout(const Fraction &tick) { score()->set_layout(tick, idx()); }
 

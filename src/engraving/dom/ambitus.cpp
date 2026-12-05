@@ -77,7 +77,7 @@ Ambitus::~Ambitus() {
     delete bottom_accidental_;
 }
 
-double Ambitus::mag() const { return staff() ? staff()->staff_mag(tick()) : 1.0; }
+double Ambitus::mag_impl() const { return staff() ? staff()->staff_mag(tick()) : 1.0; }
 
 void Ambitus::init_from(Ambitus *a) {
     note_head_group_ = a->note_head_group_;

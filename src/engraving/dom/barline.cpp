@@ -60,8 +60,8 @@ BarLine::~BarLine() { muse::delete_all(el_); }
 
 void BarLine::set_ownership_parent(DummyParentOr<Segment> parent) { EngravingItem::set_ownership_parent(parent); }
 
-PointF BarLine::canvas_pos() const {
-    PointF pos = EngravingItem::canvas_pos();
+PointF BarLine::canvas_pos_impl() const {
+    PointF pos = EngravingItem::canvas_pos_impl();
     if (ownership_parent()) {
         System *system = measure()->system();
         double yoff = system ? system->staff(staff_idx())->y() : 0.0;
@@ -70,7 +70,7 @@ PointF BarLine::canvas_pos() const {
     return pos;
 }
 
-PointF BarLine::page_pos() const {
+PointF BarLine::page_pos_impl() const {
     if (segment() == 0) {
         return pos();
     }

@@ -72,14 +72,14 @@ PropertyValue Spacer::property_default_impl(Pid id) const {
     }
 }
 
-void Spacer::trigger_layout() const {
+void Spacer::trigger_layout_impl() const {
     if (!ownership_parent()) {
         return;
     }
 
     Measure *m = measure();
     if (!m) {
-        EngravingItem::trigger_layout();
+        EngravingItem::trigger_layout_impl();
         return;
     }
 

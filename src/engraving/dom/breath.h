@@ -44,7 +44,7 @@ private:
 
 public:
 
-    double mag() const override;
+    double mag_impl() const;
 
     void set_sym_id(SymId id) { sym_id_ = id; }
 

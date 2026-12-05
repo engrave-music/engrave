@@ -85,7 +85,7 @@ public:
 
     bool cross_staff_beam_between() const;
 
-    void trigger_layout() const override;
+    void trigger_layout_impl() const;
 
     TremoloStyle tremolo_style() const { return style_; }
 

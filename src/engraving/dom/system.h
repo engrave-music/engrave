@@ -125,7 +125,7 @@ public:
 
     void set_page(Page *p) { page_ = p; }
 
-    EngravingItem *layout_parent() const override;
+    EngravingItem *layout_parent_impl() const;
 
     //! A system is owned by its score; a page merely places it, see setPage().
     //! This overload hides EngravingItem::setOwnershipParent, so that no other

@@ -45,7 +45,7 @@ public:
     bool follow_parent_cur_color() const;
     void set_follow_parent_color(bool val);
 
-    Color cur_color() const override;
+    Color cur_color_impl() const;
 
     struct LayoutData : public EngravingItem::LayoutData {
         ld_field<muse::draw::PainterPath> path = "[Parenthesis] path";

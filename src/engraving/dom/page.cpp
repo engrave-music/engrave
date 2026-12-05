@@ -42,7 +42,7 @@ Page::Page(Score *parent) : EngravingItem(ElementType::PAGE, parent) {}
 
 void Page::set_ownership_parent(Score *score) { EngravingItem::set_ownership_parent(score); }
 
-EngravingItem *Page::layout_parent() const {
+EngravingItem *Page::layout_parent_impl() const {
     // A page is the top of the visual hierarchy: it is not laid out inside anything.
     return nullptr;
 }

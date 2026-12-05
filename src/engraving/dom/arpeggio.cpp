@@ -204,7 +204,7 @@ void Arpeggio::reset_impl() {
 
 bool Arpeggio::cross_staff() const { return (track() + span() - 1) / ::mu::engraving::voices != v_staff_idx(); }
 
-staff_idx_t Arpeggio::v_staff_idx() const { return chord() ? chord()->v_staff_idx() : EngravingItem::v_staff_idx(); }
+staff_idx_t Arpeggio::v_staff_idx_impl() const { return chord() ? chord()->v_staff_idx() : EngravingItem::v_staff_idx_impl(); }
 
 //---------------------------------------------------------
 //   getProperty

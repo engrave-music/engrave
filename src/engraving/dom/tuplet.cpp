@@ -96,7 +96,7 @@ void Tuplet::set_visible_impl(bool f) { EngravingItem::set_visible_impl(f); }
 
 void Tuplet::set_color_impl(const Color &col) { EngravingItem::set_color_impl(col); }
 
-Fraction Tuplet::rtick() const { return measure() ? tick() - measure()->tick() : Fraction(0, 1); }
+Fraction Tuplet::rtick_impl() const { return measure() ? tick() - measure()->tick() : Fraction(0, 1); }
 
 void Tuplet::apply_number_style() const {
     if (!number()) return;
@@ -321,7 +321,7 @@ bool Tuplet::cross() const {
 
 ///  Staff index for layout based on the first ChordRest
 
-staff_idx_t Tuplet::v_staff_idx() const {
+staff_idx_t Tuplet::v_staff_idx_impl() const {
     if (elements().empty()) {
         return muse::nidx;
     }

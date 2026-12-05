@@ -56,7 +56,7 @@ public:
 
     void set_staff_move(int val) { staff_move_ = val; }
 
-    staff_idx_t v_staff_idx() const override { return staff_idx() + staff_move_; }
+    staff_idx_t v_staff_idx_impl() const { return staff_idx() + staff_move_; }
 
     double min_shoulder_height() const;
     double max_shoulder_height() const;

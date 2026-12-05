@@ -220,12 +220,12 @@ PairF TremoloTwoChord::beam_pos() const {
 //   triggerLayout
 //---------------------------------------------------------
 
-void TremoloTwoChord::trigger_layout() const {
+void TremoloTwoChord::trigger_layout_impl() const {
     if (chord1_ && chord2_) {
         to_chord_rest(chord1_)->trigger_layout();
         to_chord_rest(chord2_)->trigger_layout();
     } else {
-        EngravingItem::trigger_layout();
+        EngravingItem::trigger_layout_impl();
     }
 }
 

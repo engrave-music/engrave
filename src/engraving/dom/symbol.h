@@ -74,7 +74,7 @@ public:
     bool set_property_impl(Pid, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
 
-    double base_line() const override { return 0.0; }
+    double base_line_impl() const { return 0.0; }
 
     Segment *segment() const { return is_system_divider() ? nullptr : (Segment *) ownership_parent(); }
 
@@ -104,7 +104,7 @@ public:
 
     loia::String to_string() const;
 
-    double base_line() const override { return 0.0; }
+    double base_line_impl() const { return 0.0; }
 
     Segment *segment() const { return (Segment *) ownership_parent(); }
 

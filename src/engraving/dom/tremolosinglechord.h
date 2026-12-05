@@ -68,7 +68,7 @@ public:
     void spatium_changed_impl(double old_value, double new_value);
     void local_spatium_changed_impl(double old_value, double new_value);
     void style_changed_impl();
-    staff_idx_t v_staff_idx() const override;
+    staff_idx_t v_staff_idx_impl() const;
 
     bool play_tremolo() const { return play_tremolo_; }
 

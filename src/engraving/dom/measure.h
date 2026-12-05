@@ -440,7 +440,8 @@ public:
     bool end_bar_line_visible() const;
     const BarLine *start_bar_line() const;
     const BarLine *start_bar_line(staff_idx_t staff_idx, bool first = false) const;
-    void trigger_layout() const override;
+    using EngravingItem::trigger_layout;
+    void trigger_layout_impl() const;
     void trigger_layout(staff_idx_t staff_idx) const;
 
     void check_header();

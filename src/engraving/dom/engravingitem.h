@@ -356,7 +356,8 @@ public:
     //! The parent in the visual hierarchy, which positions are relative to.
     //! Defaults to the owner; overridden where placement differs from ownership
     //! (e.g. measures are placed on systems, but not owned by them).
-    virtual EngravingItem *layout_parent() const;
+    EngravingItem *layout_parent() const;
+    EngravingItem *layout_parent_impl() const;
     static void notify_layout_parent_observer(const EngravingItem *item) noexcept;
 
     // A display-only clone; it never owns source identity or semantic caches.
@@ -386,7 +387,9 @@ public:
 
     //!Note muse::Returns basic representative for the current element.
     //!     For example: notes->chord, chords->beam, etc.
-    virtual EngravingItem *element_base() const { return const_cast<EngravingItem *>(this); }
+    EngravingItem *element_base() const;
+
+    EngravingItem *element_base_impl() const { return const_cast<EngravingItem *>(this); }
 
     double spatium() const;
     double default_spatium() const;
@@ -425,7 +428,8 @@ public:
     PointF default_pos_impl() const;
     Sid default_pos_sid() const;
 
-    virtual PlacementV placement() const;
+    PlacementV placement() const;
+    PlacementV placement_impl() const;
 
     void set_placement(PlacementV val) { set_flag(ElementFlag::PLACE_ABOVE, !bool(val)); }
 
@@ -444,8 +448,10 @@ public:
     void set_min_distance(Spatium v) { min_distance_ = v; }
 
     PointF system_pos() const;
-    virtual PointF page_pos() const;   ///< position in page coordinates
-    virtual PointF canvas_pos() const; ///< position in canvas coordinates
+    PointF page_pos() const; ///< position in page coordinates
+    PointF page_pos_impl() const;
+    PointF canvas_pos() const; ///< position in canvas coordinates
+    PointF canvas_pos_impl() const;
     double page_x() const;
     double canvas_x() const;
 
@@ -467,8 +473,10 @@ public:
 
     real_t &ryoffset() { return offset_.ry(); }
 
-    virtual Fraction tick() const;
-    virtual Fraction rtick() const;
+    Fraction tick() const;
+    Fraction tick_impl() const;
+    Fraction rtick() const;
+    Fraction rtick_impl() const;
 
     Fraction beat() const;
 
@@ -490,7 +498,8 @@ public:
     staff_idx_t effective_staff_idx() const; // for system objects migrating
     staff_idx_t effective_staff_idx_impl() const;
     bool is_top_system_object() const;
-    virtual staff_idx_t v_staff_idx() const;
+    staff_idx_t v_staff_idx() const;
+    staff_idx_t v_staff_idx_impl() const;
     voice_idx_t voice() const;
     void set_voice(voice_idx_t v);
     Staff *staff() const;
@@ -528,13 +537,16 @@ public:
 
     void set_color(const Color &c);
     void set_color_impl(const Color &c);
-    virtual Color color() const;
-    virtual Color cur_color() const;
+    Color color() const;
+    Color color_impl() const;
+    Color cur_color() const;
+    Color cur_color_impl() const;
 
     void add_element_linked(EngravingItem *element, bool add_to_linked_staves = true);
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
-    virtual bool collect_for_drawing() const;
+    bool collect_for_drawing() const;
+    bool collect_for_drawing_impl() const;
 
     void reset_impl(); // reset all properties & position to default
 
@@ -613,7 +625,8 @@ public:
 
     bool concert_pitch() const;
 
-    virtual void trigger_layout() const;
+    void trigger_layout() const;
+    void trigger_layout_impl() const;
     void trigger_layout_all() const;
     void trigger_layout_to_end() const;
 
@@ -648,7 +661,8 @@ public:
     const LayoutData *ldata() const;
     LayoutData *mutldata();
 
-    virtual double mag() const;
+    double mag() const;
+    double mag_impl() const;
 
     // Storage belongs only to elements explicitly touched by layout/mutators.
     bool has_layout_data() const { return layout_data_ != nullptr; }
@@ -661,7 +675,9 @@ public:
 
     void append_shape(Shape &dst, const PointF &offset) const { ldata()->append_shape(dst, offset); }
 
-    virtual double base_line() const { return -height(); }
+    double base_line() const;
+
+    double base_line_impl() const { return -height(); }
 
     RectF page_bounding_rect(LdAccess mode = LdAccess::CHECK) const { return ldata()->bbox(mode).translated(page_pos()); }
 

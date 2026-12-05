@@ -316,13 +316,13 @@ PropertyValue Lyrics::property_default_impl(Pid id) const {
     }
 }
 
-void Lyrics::trigger_layout() const {
+void Lyrics::trigger_layout_impl() const {
     if (separator_) {
         // The separator may extend to next system(s), so we must use Spanner::triggerLayout()
         separator_->trigger_layout();
     } else {
         // In this case is ok to use EngravingItem::triggerLayout()
-        EngravingItem::trigger_layout();
+        EngravingItem::trigger_layout_impl();
     }
 }
 

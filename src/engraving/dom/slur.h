@@ -51,7 +51,7 @@ public:
     double mid_width_impl() const;
     double dotted_width_impl() const;
 
-    Color cur_color() const override;
+    Color cur_color_impl() const;
 
 protected:
     SlurSegment(ElementType type, const SlurSegment &ss);

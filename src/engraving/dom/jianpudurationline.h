@@ -38,9 +38,9 @@ struct JianpuDurationLine final : EngravingItem {
     explicit JianpuDurationLine(DummyParentOr<ChordRest> parent);
     JianpuDurationLine &operator=(const JianpuDurationLine &) = delete;
 
-    PointF page_pos() const override;
+    PointF page_pos_impl() const;
     ChordRest *chord_rest() const;
-    double mag() const override;
+    double mag_impl() const;
 
     struct LayoutData : public EngravingItem::LayoutData {
         double line_width = 0.0;

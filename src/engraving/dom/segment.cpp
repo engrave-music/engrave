@@ -477,7 +477,7 @@ void Segment::init() {
     shapes_ = loia::Vec<Shape>(staves);
 }
 
-Fraction Segment::tick() const { return measure() ? tick_ + measure()->tick() : tick_; }
+Fraction Segment::tick_impl() const { return measure() ? tick_ + measure()->tick() : tick_; }
 
 ///   return next \a Segment, don’t stop searching at end
 ///   of \a Measure

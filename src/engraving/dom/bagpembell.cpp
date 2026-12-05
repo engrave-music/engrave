@@ -67,4 +67,4 @@ BagpipeNoteList BagpipeEmbellishment::resolve_note_list() const {
 //      return fixed magnification
 //---------------------------------------------------------
 
-double BagpipeEmbellishment::mag() const { return 0.7; }
+double BagpipeEmbellishment::mag_impl() const { return 0.7; }

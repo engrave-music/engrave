@@ -2446,7 +2446,7 @@ const BarLine *Measure::start_bar_line(staff_idx_t staff_idx, bool first_staff) 
     return nullptr;
 }
 
-void Measure::trigger_layout() const {
+void Measure::trigger_layout_impl() const {
     if (prev() || next()) { // avoid triggering layout before getting added to a score
         score()->set_layout(tick(), end_tick(), 0, score()->nstaves() - 1, this);
     }

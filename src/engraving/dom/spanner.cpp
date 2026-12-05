@@ -71,16 +71,16 @@ void SpannerSegment::set_spanner(Spanner *val) { set_ownership_parent(val); }
 
 void SpannerSegment::set_ownership_parent(Spanner *spanner) { EngravingItem::set_ownership_parent(spanner); }
 
-EngravingItem *SpannerSegment::layout_parent() const { return system_; }
+EngravingItem *SpannerSegment::layout_parent_impl() const { return system_; }
 
-double SpannerSegment::mag() const {
+double SpannerSegment::mag_impl() const {
     if (spanner()->system_flag()) {
         return 1.0;
     }
     return staff() ? staff()->staff_mag(spanner()->tick()) : 1.0;
 }
 
-Fraction SpannerSegment::tick() const {
+Fraction SpannerSegment::tick_impl() const {
     const Spanner *sp = spanner();
     return sp ? sp->tick() : Fraction(0, 1);
 }
@@ -217,7 +217,7 @@ void SpannerSegment::set_z_impl(int val) {
     EngravingItem::set_z_impl(val);
 }
 
-void SpannerSegment::trigger_layout() const {
+void SpannerSegment::trigger_layout_impl() const {
     if (Spanner *sp = spanner()) {
         sp->trigger_layout();
     }
@@ -260,7 +260,7 @@ Spanner::Spanner(ElementType type, const Spanner &s) : EngravingItem(type, s) {
 
 Spanner::~Spanner() { erase_spanner_segments(); }
 
-double Spanner::mag() const {
+double Spanner::mag_impl() const {
     if (system_flag()) {
         return 1.0;
     }
@@ -999,7 +999,7 @@ void Spanner::set_track2(track_idx_t v) {
 
 track_idx_t Spanner::effective_track2() const { return can_be_cross_staff() && track2_ != muse::nidx ? track2_ : track_; }
 
-void Spanner::trigger_layout() const {
+void Spanner::trigger_layout_impl() const {
     // Don't trigger layout until the tick is correctly set, otherwise is triggers layout of the entire score
     if (tick_.numerator() < 0) {
         return;
@@ -1086,7 +1086,7 @@ void Spanner::erase_detached_segments() {
     }
 }
 
-bool SpannerSegment::collect_for_drawing() const {
-    return EngravingItem::collect_for_drawing() && (spanner()->either_end_visible() || system_flag());
+bool SpannerSegment::collect_for_drawing_impl() const {
+    return EngravingItem::collect_for_drawing_impl() && (spanner()->either_end_visible() || system_flag());
 }
 } // namespace mu::engraving

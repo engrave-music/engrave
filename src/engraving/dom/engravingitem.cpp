@@ -50,6 +50,7 @@
 #include "engraving/rendering/score/scorerenderer.h"
 #include "engraving/style/styletypes.h"
 #include "factory.h"
+#include "geometrydispatch.h"
 #include "global/types/text_ops.h"
 #include "hairpin.h"
 #include "harmony.h"
@@ -370,8 +371,12 @@ void EngravingItem::notify_layout_parent_observer(const EngravingItem *item) noe
 
 EngravingItem *EngravingItem::layout_parent() const {
     notify_layout_parent_observer(this);
-    return ownership_parent_item();
+    return GeometryDispatch::layout_parent(*this);
 }
+
+EngravingItem *EngravingItem::layout_parent_impl() const { return ownership_parent_item(); }
+
+EngravingItem *EngravingItem::element_base() const { return GeometryDispatch::element_base(*this); }
 
 EngravingConfiguration *EngravingItem::configuration() const { return score()->configuration(); }
 
@@ -544,7 +549,9 @@ void EngravingItem::move(const PointF &s) {
     move_impl(s);
 }
 
-PlacementV EngravingItem::placement() const {
+PlacementV EngravingItem::placement() const { return GeometryDispatch::placement(*this); }
+
+PlacementV EngravingItem::placement_impl() const {
     return flag(ElementFlag::PLACE_ABOVE) && !is_system_object_below_bottom_staff() ? PlacementV::ABOVE : PlacementV::BELOW;
 }
 
@@ -579,7 +586,9 @@ void EngravingItem::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) 
     func(this);
 }
 
-bool EngravingItem::collect_for_drawing() const { return visible(); }
+bool EngravingItem::collect_for_drawing() const { return GeometryDispatch::collect_for_drawing(*this); }
+
+bool EngravingItem::collect_for_drawing_impl() const { return visible(); }
 
 void EngravingItem::reset_impl() {
     reset_property_linked(Pid::AUTOPLACE);
@@ -751,13 +760,17 @@ staff_idx_t EngravingItem::effective_staff_idx_impl() const {
 
 bool EngravingItem::is_top_system_object() const { return system_flag() && track() == 0; }
 
-staff_idx_t EngravingItem::v_staff_idx() const { return staff_idx(); }
+staff_idx_t EngravingItem::v_staff_idx() const { return GeometryDispatch::v_staff_idx(*this); }
+
+staff_idx_t EngravingItem::v_staff_idx_impl() const { return staff_idx(); }
 
 voice_idx_t EngravingItem::voice() const { return track2voice(track_); }
 
 void EngravingItem::set_voice(voice_idx_t v) { set_track((track_ / ::mu::engraving::voices) * ::mu::engraving::voices + v); }
 
-Fraction EngravingItem::tick() const {
+Fraction EngravingItem::tick() const { return GeometryDispatch::tick(*this); }
+
+Fraction EngravingItem::tick_impl() const {
     // walks EngravingObject, because the chain leaves EngravingItem at the score
     for (const EngravingObject *e = ownership_parent(); e; e = e->ownership_parent()) {
         if (e->is_segment()) {
@@ -769,7 +782,9 @@ Fraction EngravingItem::tick() const {
     return Fraction(0, 1);
 }
 
-Fraction EngravingItem::rtick() const {
+Fraction EngravingItem::rtick() const { return GeometryDispatch::rtick(*this); }
+
+Fraction EngravingItem::rtick_impl() const {
     for (const EngravingObject *e = ownership_parent(); e; e = e->ownership_parent()) {
         if (e->is_segment()) {
             return to_segment(e)->rtick();
@@ -804,9 +819,13 @@ void EngravingItem::set_color(const Color &c) { MutationDispatch::set_color(*thi
 
 void EngravingItem::set_color_impl(const Color &c) { color_ = c; }
 
-Color EngravingItem::color() const { return color_; }
+Color EngravingItem::color() const { return GeometryDispatch::color(*this); }
 
-Color EngravingItem::cur_color() const { return color(); }
+Color EngravingItem::color_impl() const { return color_; }
+
+Color EngravingItem::cur_color() const { return GeometryDispatch::cur_color(*this); }
+
+Color EngravingItem::cur_color_impl() const { return color(); }
 
 PointF EngravingItem::system_pos() const {
     // Returns position in system coordinates. Only applicable to items
@@ -826,7 +845,9 @@ PointF EngravingItem::system_pos() const {
 
 //    return position in canvas coordinates
 
-PointF EngravingItem::page_pos() const {
+PointF EngravingItem::page_pos() const { return GeometryDispatch::page_pos(*this); }
+
+PointF EngravingItem::page_pos_impl() const {
     PointF p(pos());
     EngravingItem *parent = layout_parent();
     if (parent == nullptr) {
@@ -888,7 +909,9 @@ PointF EngravingItem::page_pos() const {
     return p;
 }
 
-PointF EngravingItem::canvas_pos() const {
+PointF EngravingItem::canvas_pos() const { return GeometryDispatch::canvas_pos(*this); }
+
+PointF EngravingItem::canvas_pos_impl() const {
     PointF p(pos());
     EngravingItem *parent = layout_parent();
     if (parent == nullptr) {
@@ -1094,7 +1117,7 @@ PropertyValue EngravingItem::get_property_impl(Pid property_id) const {
         case Pid::VISIBLE: return visible();
         case Pid::OFFSET: return PropertyValue::from_value(offset_);
         case Pid::MIN_DISTANCE: return min_distance_;
-        case Pid::PLACEMENT: return has_voice_assignment_properties() ? placement() : EngravingItem::placement();
+        case Pid::PLACEMENT: return has_voice_assignment_properties() ? placement() : EngravingItem::placement_impl();
         case Pid::AUTOPLACE: return autoplace();
         case Pid::Z: return z();
         case Pid::SYSTEM_FLAG: return system_flag();
@@ -1407,7 +1430,7 @@ PlacementV EngravingItem::placement_based_on_voice_assignment(DirectionV styled_
     if (styled_direction != DirectionV::AUTO) return styled_direction == DirectionV::UP ? PlacementV::ABOVE : PlacementV::BELOW;
 
     const Part *item_part = score() ? part() : nullptr;
-    if (!item_part || (!is_spanner() && !ownership_parent())) return EngravingItem::placement();
+    if (!item_part || (!is_spanner() && !ownership_parent())) return EngravingItem::placement_impl();
 
     PlacementV new_placement = PlacementV::BELOW;
     const bool center_between_staves = get_property(Pid::CENTER_BETWEEN_STAVES).value<AutoOnOff>() == AutoOnOff::ON;
@@ -1831,7 +1854,9 @@ bool EngravingItem::is_user_modified_impl() const {
     return false;
 }
 
-void EngravingItem::trigger_layout() const {
+void EngravingItem::trigger_layout() const { GeometryDispatch::trigger_layout(*this); }
+
+void EngravingItem::trigger_layout_impl() const {
     if (ownership_parent()) {
         score()->set_layout(tick(), staff_idx(), this);
     }
@@ -2359,13 +2384,17 @@ void ItemLayoutData::dump(loia::String &out) const {
     sup_dump(out);
 }
 
-double EngravingItem::mag() const {
+double EngravingItem::mag() const { return GeometryDispatch::mag(*this); }
+
+double EngravingItem::mag_impl() const {
     if (!ldata()) {
         //LOGD() << "no layout data, will be returned default (1.0)";
         return 1.0;
     }
     return ldata()->mag();
 }
+
+double EngravingItem::base_line() const { return GeometryDispatch::base_line(*this); }
 
 PointF EngravingItem::staff_offset() const {
     if (is_key_sig()) {

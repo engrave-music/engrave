@@ -130,16 +130,16 @@ public:
 
     bool is_small() const { return ldata()->is_small; }
 
-    Fraction tick() const override { return tick_; }
+    Fraction tick_impl() const { return tick_; }
 
-    Fraction rtick() const override;
+    Fraction rtick_impl() const;
 
     void set_tick(const Fraction &v) { tick_ = v; }
 
     Fraction elements_duration();
     void sort_elements();
     bool cross() const;
-    staff_idx_t v_staff_idx() const override;
+    staff_idx_t v_staff_idx_impl() const;
 
     const PointF &p1() const { return ldata()->p1; }
 

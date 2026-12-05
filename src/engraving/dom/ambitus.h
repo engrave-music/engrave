@@ -45,7 +45,7 @@ public:
     static constexpr Spatium linewidth_default = 0.12_sp;
     static constexpr Spatium lineoffset_default = 0.8_sp; // the distance between notehead and line
 
-    double mag() const override;
+    double mag_impl() const;
 
     void init_from(Ambitus *a);
 

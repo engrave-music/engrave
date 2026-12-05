@@ -164,9 +164,9 @@ void StringTunings::update_text() {
 
 bool StringTunings::no_string_visible() const { return no_string_visible_; }
 
-void StringTunings::trigger_layout() const {
+void StringTunings::trigger_layout_impl() const {
     if (!part()) {
-        return StaffTextBase::trigger_layout();
+        return StaffTextBase::trigger_layout_impl();
     }
 
     Fraction start_tick = tick();

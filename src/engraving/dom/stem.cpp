@@ -40,11 +40,11 @@ Stem::Stem(DummyParentOr<Chord> parent) : EngravingItem(ElementType::STEM, paren
     // Authored values belong to the chord; recreating a display must preserve them.
 }
 
-EngravingItem *Stem::element_base() const { return chord(); }
+EngravingItem *Stem::element_base_impl() const { return chord(); }
 
 Spatium Stem::user_length() const { return chord()->stem_user_length(); }
 
-staff_idx_t Stem::v_staff_idx() const { return staff_idx() + chord()->staff_move(); }
+staff_idx_t Stem::v_staff_idx_impl() const { return staff_idx() + chord()->staff_move(); }
 
 bool Stem::up() const { return chord() ? chord()->up() : true; }
 

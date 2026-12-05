@@ -208,7 +208,7 @@ void Rest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 
 void Rest::set_track_impl(track_idx_t val) { ChordRest::set_track_impl(val); }
 
-double Rest::mag() const {
+double Rest::mag_impl() const {
     double m = staff() ? staff()->staff_mag(this) : 1.0;
     return m * intrinsic_mag_impl();
 }

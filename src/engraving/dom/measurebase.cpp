@@ -49,13 +49,12 @@ void MeasureBase::set_ownership_parent(Score *score) { EngravingItem::set_owners
 
 void MeasureBase::set_ownership_parent(Box *box) { EngravingItem::set_ownership_parent(box); }
 
-EngravingItem *MeasureBase::layout_parent() const {
+EngravingItem *MeasureBase::layout_parent_impl() const {
     if (auto *placed = system()) {
-        EngravingItem::notify_layout_parent_observer(this);
         return placed;
     }
     // e.g. a horizontal frame nested inside a vertical frame is placed within its parent frame
-    return EngravingItem::layout_parent();
+    return EngravingItem::layout_parent_impl();
 }
 
 MeasureBase::MeasureBase(const MeasureBase &m) : MeasureBase(m.type(), m) {}
@@ -323,7 +322,7 @@ MeasureBase *MeasureBase::get_in_score(Score *score, bool use_next_measure_fallb
 //   tick
 //---------------------------------------------------------
 
-Fraction MeasureBase::tick() const {
+Fraction MeasureBase::tick_impl() const {
     const MeasureBase *mb = top();
     return mb ? mb->tick_ : Fraction(-1, 1);
 }
@@ -351,7 +350,7 @@ void MeasureBase::compute_min_width() {
 //   triggerLayout
 //---------------------------------------------------------
 
-void MeasureBase::trigger_layout() const {
+void MeasureBase::trigger_layout_impl() const {
     // for measurebases within other measurebases (e.g., hbox within vbox), use top level
     const MeasureBase *mb = top();
     // avoid triggering layout before getting added to a score

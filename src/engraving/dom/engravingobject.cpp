@@ -499,7 +499,7 @@ static bool requests_spanner_relink(const EngravingObject &object, Pid id, const
 static PropertyValue stored_property(const EngravingObject &object, Pid id) {
     if (id == Pid::PLACEMENT && object.is_engraving_item()) {
         const EngravingItem &item = *to_engraving_item(&object);
-        if (item.has_voice_assignment_properties()) return item.EngravingItem::placement();
+        if (item.has_voice_assignment_properties()) return item.EngravingItem::placement_impl();
     }
     return object.get_property(id);
 }

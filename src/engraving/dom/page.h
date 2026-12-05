@@ -59,7 +59,7 @@ public:
     //! so that no other parent can be set by accident.
     void set_ownership_parent(Score *score);
 
-    EngravingItem *layout_parent() const override;
+    EngravingItem *layout_parent_impl() const;
 
     const loia::Vec<System *> &systems() const { return systems_; }
 
@@ -94,7 +94,7 @@ public:
 
     loia::Vec<EngravingItem *> items(const RectF &r);
 
-    PointF page_pos() const override { return PointF(); } ///< position in page coordinates
+    PointF page_pos_impl() const { return PointF(); } ///< position in page coordinates
 
     loia::Vec<EngravingItem *> elements() const; ///< list of visible elements
     RectF tbbox() const;                         // tight bounding box, excluding white space

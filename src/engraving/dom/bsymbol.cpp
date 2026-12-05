@@ -106,7 +106,7 @@ void BSymbol::remove_impl(EngravingItem *e) {
 //   pagePos
 //---------------------------------------------------------
 
-PointF BSymbol::page_pos() const {
+PointF BSymbol::page_pos_impl() const {
     if (ownership_parent() && (ownership_parent()->is_segment())) {
         PointF p(pos());
         System *system = segment()->measure()->system();
@@ -116,7 +116,7 @@ PointF BSymbol::page_pos() const {
         p.rx() = page_x();
         return p;
     } else {
-        return EngravingItem::page_pos();
+        return EngravingItem::page_pos_impl();
     }
 }
 
@@ -124,7 +124,7 @@ PointF BSymbol::page_pos() const {
 //   canvasPos
 //---------------------------------------------------------
 
-PointF BSymbol::canvas_pos() const {
+PointF BSymbol::canvas_pos_impl() const {
     if (ownership_parent() && (ownership_parent()->is_segment())) {
         PointF p(pos());
         Segment *s = to_segment(ownership_parent());
@@ -141,7 +141,7 @@ PointF BSymbol::canvas_pos() const {
         p.rx() = canvas_x();
         return p;
     } else {
-        return EngravingItem::canvas_pos();
+        return EngravingItem::canvas_pos_impl();
     }
 }
 } // namespace mu::engraving

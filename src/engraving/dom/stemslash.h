@@ -39,7 +39,7 @@ private:
 
 public:
 
-    double mag() const override { return layout_parent()->mag(); }
+    double mag_impl() const { return layout_parent()->mag(); }
 
     Chord *chord() const { return (Chord *) ownership_parent(); }
 

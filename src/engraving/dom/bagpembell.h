@@ -70,7 +70,7 @@ public:
 
     void set_embel_type(EmbellishmentType val) { embel_type_ = val; }
 
-    double mag() const override;
+    double mag_impl() const;
 
     static const BagpipeNoteInfo bagpipe_noteinfo_list[];
     BagpipeNoteList resolve_note_list() const;

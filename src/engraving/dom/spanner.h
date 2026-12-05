@@ -41,8 +41,8 @@ public:
 
     ~SpannerSegment() override;
 
-    double mag() const override;
-    Fraction tick() const override;
+    double mag_impl() const;
+    Fraction tick_impl() const;
 
     //! The spanner that owns this segment - derived from the ownership parent,
     //! so that it can never go stale.
@@ -77,7 +77,7 @@ public:
 
     //! Detach from the current system's segment list and attach to the given one.
     void move_to_system(System *s);
-    EngravingItem *layout_parent() const override;
+    EngravingItem *layout_parent_impl() const;
 
     //! A segment is owned by its spanner; a system merely places it, see
     //! setSystem()/moveToSystem(). This overload hides EngravingItem::setOwnershipParent,
@@ -130,9 +130,9 @@ public:
     void set_color_impl(const Color &col);
     void set_z_impl(int val);
 
-    bool collect_for_drawing() const override;
+    bool collect_for_drawing_impl() const;
 
-    void trigger_layout() const override;
+    void trigger_layout_impl() const;
 
     SmallLinkList link_list_for_property_propagation_impl() const;
     bool is_property_linked_to_master_impl(Pid id) const;
@@ -175,11 +175,11 @@ public:
 
     ~Spanner() override;
 
-    double mag() const override;
+    double mag_impl() const;
 
     void set_score_impl(Score *s);
 
-    Fraction tick() const override { return tick_; }
+    Fraction tick_impl() const { return tick_; }
 
     Fraction tick2() const { return tick_ + ticks_; }
 
@@ -225,7 +225,7 @@ public:
     void erase_detached_segments();
     bool either_end_visible() const;
 
-    void trigger_layout() const override;
+    void trigger_layout_impl() const;
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
     void removed_impl();

@@ -81,7 +81,7 @@ public:
 
     const BracketItem *bi() const { return bi_; }
 
-    Color color() const override { return bi_->color(); }
+    Color color_impl() const { return bi_->color(); }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -89,7 +89,7 @@ public:
 
     void change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps);
 
-    Fraction tick() const override;
+    Fraction tick_impl() const;
 
     Text *text() const { return text_; }
 

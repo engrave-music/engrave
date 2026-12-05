@@ -70,7 +70,7 @@ public:
         if (s || has_layout_data()) mutldata()->system = s;
     }
 
-    EngravingItem *layout_parent() const override;
+    EngravingItem *layout_parent_impl() const;
 
     //! A measure or frame is owned by its score, or by the frame it is nested in.
     //! A system merely places it; see setSystem(). These overloads hide
@@ -129,7 +129,7 @@ public:
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
 
-    Fraction tick() const override;
+    Fraction tick_impl() const;
     void set_tick(const Fraction &f);
 
     Fraction ticks() const { return len_; }
@@ -138,7 +138,7 @@ public:
 
     Fraction end_tick() const { return tick_ + len_; }
 
-    void trigger_layout() const override;
+    void trigger_layout_impl() const;
 
     double pause() const;
 

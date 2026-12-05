@@ -114,7 +114,7 @@ public:
 
     void set_ornament(Ornament *o) { ornament_ = o; }
 
-    PlacementV placement() const override;
+    PlacementV placement_impl() const;
 
     void do_compute_end_element_impl();
 

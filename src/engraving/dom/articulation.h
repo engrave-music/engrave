@@ -104,7 +104,7 @@ public:
     ~Articulation() override;
     Articulation &operator=(const Articulation &) = delete;
 
-    double mag() const override;
+    double mag_impl() const;
 
     SymId sym_id() const { return sym_id_; }
 
@@ -182,7 +182,7 @@ public:
 
     bool is_on_cross_beam_side() const;
 
-    staff_idx_t v_staff_idx() const override;
+    staff_idx_t v_staff_idx_impl() const;
 
     struct LayoutData : public EngravingItem::LayoutData {
         ld_field<bool> up = {"[Articulation] up", true};

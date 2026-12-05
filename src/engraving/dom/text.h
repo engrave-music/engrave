@@ -50,7 +50,7 @@ public:
     bool has_voice_assignment_properties_impl() const;
     VoiceAssignment voice_assignment() const;
 
-    bool collect_for_drawing() const override;
+    bool collect_for_drawing_impl() const;
 };
 } // namespace mu::engraving
 

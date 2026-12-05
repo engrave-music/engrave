@@ -54,7 +54,7 @@ bool Breath::is_caesura() const {
     return false;
 }
 
-double Breath::mag() const { return staff() ? staff()->staff_mag(tick()) : 1.0; }
+double Breath::mag_impl() const { return staff() ? staff()->staff_mag(tick()) : 1.0; }
 
 PropertyValue Breath::get_property_impl(Pid property_id) const {
     switch (property_id) {

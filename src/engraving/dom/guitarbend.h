@@ -213,7 +213,7 @@ public:
 
     bool is_user_modified_impl() const;
 
-    Color cur_color() const override { return guitar_bend()->cur_color(); }
+    Color cur_color_impl() const { return guitar_bend()->cur_color(); }
 
     struct LayoutData : public LineSegment::LayoutData {
     public:

@@ -220,7 +220,7 @@ public:
 
     double line_spacing() const;
     double line_height() const;
-    double base_line() const override;
+    double base_line_impl() const;
 
     bool empty() const { return xml_text().empty(); }
 

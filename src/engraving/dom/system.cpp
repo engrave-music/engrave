@@ -103,7 +103,7 @@ System::System(Score *parent) : EngravingItem(ElementType::SYSTEM, parent) {}
 
 void System::set_ownership_parent(Score *score) { EngravingItem::set_ownership_parent(score); }
 
-EngravingItem *System::layout_parent() const { return page_; }
+EngravingItem *System::layout_parent_impl() const { return page_; }
 
 //   ~System
 

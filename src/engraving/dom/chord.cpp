@@ -979,9 +979,9 @@ void Chord::cmd_update_notes(AccidentalState *as, staff_idx_t staff_idx) {
     }
 }
 
-PointF Chord::page_pos() const {
+PointF Chord::page_pos_impl() const {
     if (!is_grace()) {
-        return EngravingItem::page_pos();
+        return EngravingItem::page_pos_impl();
     }
 
     PointF p(pos());
@@ -1590,7 +1590,7 @@ double Chord::intrinsic_mag_impl() const {
     return m;
 }
 
-double Chord::mag() const {
+double Chord::mag_impl() const {
     const Staff *st = staff();
     return (st ? st->staff_mag(this) : 1.0) * intrinsic_mag_impl();
 }
@@ -1930,7 +1930,7 @@ GraceNotesGroup::GraceNotesGroup(DummyParentOr<Chord> c) : EngravingItem(Element
     }
 }
 
-EngravingItem *GraceNotesGroup::layout_parent() const { return parent_value; }
+EngravingItem *GraceNotesGroup::layout_parent_impl() const { return parent_value; }
 
 void GraceNotesGroup::set_pos_impl(double x, double y) {
     EngravingItem::set_pos_impl(x, y);

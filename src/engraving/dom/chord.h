@@ -146,7 +146,7 @@ public:
 
     Chord *parent() const { return parent_value; }
 
-    EngravingItem *layout_parent() const override;
+    EngravingItem *layout_parent_impl() const;
 
     void set_pos_impl(double x, double y);
 
@@ -208,7 +208,7 @@ public:
 
     void set_score_impl(Score *s);
     double intrinsic_mag_impl() const;
-    double mag() const override;
+    double mag_impl() const;
     double note_head_width() const;
 
     void set_color_impl(const Color &c);
@@ -327,7 +327,7 @@ public:
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
 
-    PointF page_pos() const override; ///< position in page coordinates
+    PointF page_pos_impl() const; ///< position in page coordinates
     void cmd_update_notes(AccidentalState *, staff_idx_t staff_idx);
 
     NoteType note_type() const { return note_type_; }

@@ -114,7 +114,7 @@ void TremoloSingleChord::style_changed_impl() {
     compute_shape();
 }
 
-staff_idx_t TremoloSingleChord::v_staff_idx() const { return chord() ? chord()->v_staff_idx() : EngravingItem::v_staff_idx(); }
+staff_idx_t TremoloSingleChord::v_staff_idx_impl() const { return chord() ? chord()->v_staff_idx() : EngravingItem::v_staff_idx_impl(); }
 
 //---------------------------------------------------------
 //   basePath

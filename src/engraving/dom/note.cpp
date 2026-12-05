@@ -1644,7 +1644,7 @@ void Note::reset_impl() {
 
 float Note::user_velocity_fraction() const { return user_velocity_ / 127.f; }
 
-double Note::mag() const {
+double Note::mag_impl() const {
     double m = chord() ? chord()->mag() : 1.0;
     if (is_small_) {
         m *= style().style_d(Sid::SMALL_NOTE_MAG);
@@ -1652,7 +1652,7 @@ double Note::mag() const {
     return m;
 }
 
-EngravingItem *Note::element_base() const { return chord(); }
+EngravingItem *Note::element_base_impl() const { return chord(); }
 
 void Note::set_small(bool val) { is_small_ = val; }
 
@@ -2532,9 +2532,9 @@ bool Note::transpose(Interval interval, bool use_double_sharps_flats) {
     return true;
 }
 
-staff_idx_t Note::v_staff_idx() const {
+staff_idx_t Note::v_staff_idx_impl() const {
     const Chord *c = chord();
-    return c ? c->v_staff_idx() : EngravingItem::v_staff_idx();
+    return c ? c->v_staff_idx() : EngravingItem::v_staff_idx_impl();
 }
 } // namespace mu::engraving
 
@@ -2555,4 +2555,4 @@ const loia::Vec<JianpuOctaveDot *> &Note::jianpu_octave_dots() const {
 }
 } // namespace mu::engraving
 
-bool Note::collect_for_drawing() const { return display_visible(); }
+bool Note::collect_for_drawing_impl() const { return display_visible(); }

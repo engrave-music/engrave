@@ -101,7 +101,7 @@ public:
 
     int stored_staff_move() const { return stored_staff_move_; }
 
-    staff_idx_t v_staff_idx() const override { return staff_idx() + staff_move_; }
+    staff_idx_t v_staff_idx_impl() const { return staff_idx() + staff_move_; }
 
     void check_staff_move_validity();
 

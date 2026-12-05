@@ -58,7 +58,7 @@ public:
     track_idx_t end_track() const { return track() + span_ - 1; }
 
     bool cross_staff() const;
-    staff_idx_t v_staff_idx() const override;
+    staff_idx_t v_staff_idx_impl() const;
     void find_and_attach_to_chords();
 
     void find_and_attach_to_rendered_chords() { find_and_attach_to_chords(); }

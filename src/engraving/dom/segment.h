@@ -299,7 +299,7 @@ public:
 
     void set_stretch(double v) { stretch_ = v; }
 
-    Fraction rtick() const override { return tick_; }
+    Fraction rtick_impl() const { return tick_; }
 
     void set_rtick(const Fraction &v) {
         assert(v >= Fraction(0, 1));
@@ -307,7 +307,7 @@ public:
         tick_ = v;
     }
 
-    Fraction tick() const override;
+    Fraction tick_impl() const;
 
     Fraction ticks() const { return ticks_; }
 

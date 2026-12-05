@@ -70,9 +70,9 @@ System *Beam::system() const {
     return measure ? measure->system() : nullptr;
 }
 
-EngravingItem *Beam::layout_parent() const { return system(); }
+EngravingItem *Beam::layout_parent_impl() const { return system(); }
 
-staff_idx_t Beam::v_staff_idx() const { return ldata()->visual_staff_idx.value_or(staff_idx()); }
+staff_idx_t Beam::v_staff_idx_impl() const { return ldata()->visual_staff_idx.value_or(staff_idx()); }
 
 Staff *Beam::visual_staff() const { return has_staff() && !score()->staves().empty() ? score()->staff(v_staff_idx()) : nullptr; }
 
@@ -455,7 +455,7 @@ void Beam::reset_impl() {
 //   triggerLayout
 //---------------------------------------------------------
 
-void Beam::trigger_layout() const {
+void Beam::trigger_layout_impl() const {
     if (!elements_.empty()) {
         elements_.front()->trigger_layout();
         elements_.back()->trigger_layout();
@@ -602,7 +602,7 @@ void Beam::add_skyline(Skyline &sk) {
 //   tick
 //---------------------------------------------------------
 
-Fraction Beam::tick() const {
+Fraction Beam::tick_impl() const {
     const auto &members = is_layout_copy() ? rendered_elements() : elements_;
     return (members.empty() || !members.front()->segment()) ? Fraction(0, 1) : members.front()->segment()->tick();
 }
@@ -611,7 +611,7 @@ Fraction Beam::tick() const {
 //   rtick
 //---------------------------------------------------------
 
-Fraction Beam::rtick() const {
+Fraction Beam::rtick_impl() const {
     const auto &members = is_layout_copy() ? rendered_elements() : elements_;
     return members.empty() ? Fraction(0, 1) : members.front()->segment()->rtick();
 }

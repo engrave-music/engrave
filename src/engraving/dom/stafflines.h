@@ -40,8 +40,8 @@ private:
 
 public:
 
-    PointF page_pos() const override;   ///< position in page coordinates
-    PointF canvas_pos() const override; ///< position in page coordinates
+    PointF page_pos_impl() const;   ///< position in page coordinates
+    PointF canvas_pos_impl() const; ///< position in page coordinates
 
     const loia::Vec<LineF> &lines() const { return lines_; }
 
@@ -55,7 +55,7 @@ public:
 
     void set_lw(double w) { lw_ = w; }
 
-    bool collect_for_drawing() const override;
+    bool collect_for_drawing_impl() const;
 
 private:
     friend struct Factory;

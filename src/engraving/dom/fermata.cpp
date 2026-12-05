@@ -167,7 +167,7 @@ void Fermata::reset_property_impl(Pid id) {
 //   mag
 //---------------------------------------------------------
 
-double Fermata::mag() const {
+double Fermata::mag_impl() const {
     double m = staff() ? staff()->staff_mag(tick()) * style().style_d(Sid::ARTICULATION_MAG) : 1.0;
     if (segment() && segment()->is_chord_rest_type() && segment()->element(track())) {
         m *= to_chord_rest(segment()->element(track()))->intrinsic_mag();

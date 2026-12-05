@@ -33,7 +33,7 @@ Hook::Hook(DummyParentOr<Chord> parent) : Symbol(ElementType::HOOK, parent, Elem
 
 Hook::Hook(const Hook &h) : Symbol(ElementType::HOOK, h), hook_type_(h.hook_type_) {}
 
-EngravingItem *Hook::element_base() const { return chord(); }
+EngravingItem *Hook::element_base_impl() const { return chord(); }
 
 void Hook::set_hook_type(int i) {
     bool straight = style().style_b(Sid::USE_STRAIGHT_NOTE_FLAGS);

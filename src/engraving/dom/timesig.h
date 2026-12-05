@@ -61,7 +61,7 @@ public:
 
     bool operator!=(const TimeSig &ts) const { return !(*this == ts); }
 
-    double mag() const override;
+    double mag_impl() const;
 
     Fraction sig() const { return sig_; }
 

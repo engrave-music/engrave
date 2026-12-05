@@ -84,7 +84,7 @@ private:
 
 public:
 
-    double mag() const override;
+    double mag_impl() const;
 
     Segment *segment() const { return (Segment *) ownership_parent(); }
 

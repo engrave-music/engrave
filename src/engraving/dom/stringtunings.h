@@ -56,7 +56,7 @@ public:
 
     bool no_string_visible() const;
 
-    void trigger_layout() const override;
+    void trigger_layout_impl() const;
 
 private:
     loia::String generate_text() const;

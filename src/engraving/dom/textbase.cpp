@@ -721,7 +721,7 @@ double TextBase::line_spacing() const { return font_metrics().line_spacing(); }
 
 double TextBase::line_height() const { return font_metrics().height(); }
 
-double TextBase::base_line() const { return font_metrics().ascent(); }
+double TextBase::base_line_impl() const { return font_metrics().ascent(); }
 
 FontStyle TextBase::font_style() const {
     if (is_harmony()) {

@@ -383,8 +383,8 @@ Accidental *Trill::accidental() const {
 
 Chord *Trill::cue_note_chord() const { return ornament_ ? ornament_->cue_note_chord() : cue_note_chord_; }
 
-PlacementV Trill::placement() const {
-    if (!ornament_) return EngravingItem::placement();
+PlacementV Trill::placement_impl() const {
+    if (!ornament_) return EngravingItem::placement_impl();
     const auto anchor = ornament_->anchor();
     return anchor == ArticulationAnchor::AUTO ? (track() % 2 ? PlacementV::BELOW : PlacementV::ABOVE) :
                                                 (anchor == ArticulationAnchor::TOP ? PlacementV::ABOVE : PlacementV::BELOW);

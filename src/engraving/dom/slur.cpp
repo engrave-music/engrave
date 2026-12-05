@@ -93,7 +93,7 @@ double SlurSegment::mid_width_impl() const { return style().style_absolute(Sid::
 
 double SlurSegment::dotted_width_impl() const { return style().style_absolute(Sid::SLUR_DOTTED_WIDTH); }
 
-Color SlurSegment::cur_color() const { return get_property(Pid::COLOR).value<Color>(); }
+Color SlurSegment::cur_color_impl() const { return get_property(Pid::COLOR).value<Color>(); }
 
 Slur::Slur(const Slur &s) : Slur(ElementType::SLUR, s) {}
 

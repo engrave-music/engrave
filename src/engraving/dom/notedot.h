@@ -40,13 +40,13 @@ private:
 
 public:
 
-    double mag() const override;
+    double mag_impl() const;
 
     Note *note() const { return ownership_parent()->is_note() ? to_note(ownership_parent()) : 0; }
 
     Rest *rest() const { return ownership_parent()->is_rest() ? to_rest(ownership_parent()) : 0; }
 
-    EngravingItem *element_base() const override;
+    EngravingItem *element_base_impl() const;
 
 private:
     friend struct Factory;

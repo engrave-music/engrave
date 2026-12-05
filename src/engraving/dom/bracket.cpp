@@ -150,11 +150,11 @@ void Bracket::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags
     bi->change_property(id, v, ps);
 }
 
-Fraction Bracket::tick() const {
+Fraction Bracket::tick_impl() const {
     if (measure()) {
         return measure()->tick();
     }
-    return EngravingItem::tick();
+    return EngravingItem::tick_impl();
 }
 
 bool Bracket::intersects(const Bracket *other) const { return first_staff_ <= other->last_staff_ && last_staff_ >= other->first_staff_; }

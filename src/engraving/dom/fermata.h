@@ -47,7 +47,7 @@ public:
     Fermata(const Fermata &) = default;
     Fermata &operator=(const Fermata &) = delete;
 
-    double mag() const override;
+    double mag_impl() const;
 
     SymId sym_id() const { return sym_id_; }
 

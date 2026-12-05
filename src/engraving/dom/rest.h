@@ -74,7 +74,7 @@ public:
 
     EngravingItem *linked_clone_impl() { return new Rest(*this, true); }
 
-    double mag() const override;
+    double mag_impl() const;
     double intrinsic_mag_impl() const;
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);

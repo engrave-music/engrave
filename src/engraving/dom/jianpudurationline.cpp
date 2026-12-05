@@ -30,15 +30,15 @@
 namespace mu::engraving {
 JianpuDurationLine::JianpuDurationLine(DummyParentOr<ChordRest> parent) : EngravingItem(ElementType::JIANPU_DURATION_LINE, parent) {}
 
-PointF JianpuDurationLine::page_pos() const {
+PointF JianpuDurationLine::page_pos_impl() const {
     const ChordRest *cr = chord_rest();
     const Measure *measure = cr ? cr->measure() : nullptr;
     const System *system = measure ? measure->system() : nullptr;
     if (system && system->staves().size() > staff_idx()) return PointF(page_x(), y() + system->staff_ypage(staff_idx()));
-    return EngravingItem::page_pos();
+    return EngravingItem::page_pos_impl();
 }
 
-double JianpuDurationLine::mag() const {
+double JianpuDurationLine::mag_impl() const {
     if (const ChordRest *cr = chord_rest()) return cr->mag();
     const Staff *st = staff();
     return st ? st->staff_mag(this) : 1.0;

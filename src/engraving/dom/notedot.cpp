@@ -42,7 +42,7 @@ NoteDot::NoteDot(Rest *parent) : EngravingItem(ElementType::NOTEDOT, parent) {}
 //   elementBase
 //---------------------------------------------------------
 
-EngravingItem *NoteDot::element_base() const {
+EngravingItem *NoteDot::element_base_impl() const {
     return ownership_parent_item(); // a dot can belong to a note or a rest
 }
 
@@ -50,5 +50,5 @@ EngravingItem *NoteDot::element_base() const {
 //   mag
 //---------------------------------------------------------
 
-double NoteDot::mag() const { return layout_parent()->mag() * style().style_d(Sid::DOT_MAG); }
+double NoteDot::mag_impl() const { return layout_parent()->mag() * style().style_d(Sid::DOT_MAG); }
 } // namespace mu::engraving

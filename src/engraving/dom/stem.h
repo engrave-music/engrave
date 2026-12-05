@@ -36,13 +36,13 @@ public:
     Stem(const Stem &) = default;
     Stem &operator=(const Stem &) = delete;
 
-    EngravingItem *element_base() const override;
+    EngravingItem *element_base_impl() const;
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
 
-    staff_idx_t v_staff_idx() const override;
+    staff_idx_t v_staff_idx_impl() const;
 
     Chord *chord() const { return to_chord(ownership_parent()); }
 

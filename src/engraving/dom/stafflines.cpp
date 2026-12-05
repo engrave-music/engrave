@@ -54,7 +54,7 @@ StaffLines::StaffLines(DummyParentOr<Measure> parent) : EngravingItem(ElementTyp
 //   pagePos
 //---------------------------------------------------------
 
-PointF StaffLines::page_pos() const {
+PointF StaffLines::page_pos_impl() const {
     System *system = measure()->system();
     return PointF(measure()->x() + system->x(), system->staff(staff_idx())->y() + system->y());
 }
@@ -63,7 +63,7 @@ PointF StaffLines::page_pos() const {
 //   canvasPos
 //---------------------------------------------------------
 
-PointF StaffLines::canvas_pos() const {
+PointF StaffLines::canvas_pos_impl() const {
     PointF p(page_pos());
     EngravingItem *e = layout_parent();
     while (e) {
@@ -76,9 +76,9 @@ PointF StaffLines::canvas_pos() const {
     return p;
 }
 
-bool StaffLines::collect_for_drawing() const {
+bool StaffLines::collect_for_drawing_impl() const {
     staff_idx_t idx = staff_idx();
-    return EngravingItem::collect_for_drawing() && (measure()->visible(idx) || measure()->is_cutaway_clef(idx)) &&
+    return EngravingItem::collect_for_drawing_impl() && (measure()->visible(idx) || measure()->is_cutaway_clef(idx)) &&
            score()->staff(idx)->layout_show();
 }
 
