@@ -15,6 +15,7 @@
 #include <loia/vec.h>
 
 #include "engraving/infrastructure/eidregister.h"
+#include "engraving/types/types.h"
 #include <engrave/error.h>
 #include <engrave/handle.h>
 
@@ -27,6 +28,7 @@ struct MasterScore;
 struct Measure;
 struct Segment;
 struct Score;
+struct Spanner;
 } // namespace mu::engraving
 
 namespace engrave {
@@ -95,12 +97,19 @@ struct Resolved {
     bool writable = true;
 };
 
+struct ResolvedSpannerSegment {
+    mu::engraving::Spanner *spanner = nullptr;
+    uint32_t index = 0;
+    mu::engraving::ElementType segment_type = mu::engraving::ElementType::INVALID;
+};
+
 // NotFound when no element has the id, StaleHandle when one has it but is no
 // longer part of the document. A segment address resolves to the segment; staff
 // and voice select the element inside it. ID lookup checks the document's handle
 // table; it does not enumerate or repair source objects.
 Result<Resolved> resolve(mu::engraving::MasterScore &score, const ElementId &id);
 Result<Resolved> resolve(mu::engraving::MasterScore &score, const Address &address);
+Result<ResolvedSpannerSegment> resolve_spanner_segment(mu::engraving::MasterScore &score, const SpannerSegmentAddress &address);
 
 loia::Optional<mu::engraving::Fraction> to_reduced_engine_fraction(Fraction value);
 Result<void> validate_segment_address(const SegmentAddress &address);

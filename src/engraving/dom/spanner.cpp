@@ -49,6 +49,26 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
+Sid spanner_segment_min_distance_sid(ElementType segment_type, bool system_flag) noexcept {
+    switch (segment_type) {
+        case ElementType::HAIRPIN_SEGMENT: return Sid::HAIRPIN_MIN_DISTANCE;
+        case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT: return Sid::TEMPO_CHANGE_MIN_DISTANCE;
+        case ElementType::LET_RING_SEGMENT:
+        case ElementType::HARMONIC_MARK_SEGMENT:
+        case ElementType::WHAMMY_BAR_SEGMENT:
+        case ElementType::RASGUEADO_SEGMENT: return Sid::LET_RING_MIN_DISTANCE;
+        case ElementType::PALM_MUTE_SEGMENT:
+        case ElementType::PICK_SCRAPE_SEGMENT: return Sid::PALM_MUTE_MIN_DISTANCE;
+        case ElementType::OTTAVA_SEGMENT: return Sid::OTTAVA_MIN_DISTANCE;
+        case ElementType::PEDAL_SEGMENT: return Sid::PEDAL_MIN_DISTANCE;
+        case ElementType::VOLTA_SEGMENT: return Sid::VOLTA_MIN_DISTANCE;
+        case ElementType::TRILL_SEGMENT: return Sid::TRILL_MIN_DISTANCE;
+        case ElementType::VIBRATO_SEGMENT: return Sid::VIBRATO_MIN_DISTANCE;
+        case ElementType::TEXTLINE_SEGMENT: return system_flag ? Sid::SYSTEM_TEXT_LINE_MIN_DISTANCE : Sid::TEXT_LINE_MIN_DISTANCE;
+        default: return Sid::NOSTYLE;
+    }
+}
+
 SpannerSegment::SpannerSegment(const ElementType &type, Spanner *sp, ElementFlags f) : EngravingItem(type, sp, f) {
     set_spanner_segment_type(SpannerSegmentType::SINGLE);
 }

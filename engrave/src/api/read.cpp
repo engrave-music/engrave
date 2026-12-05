@@ -24,6 +24,7 @@
 #include "engrave/src/api/state.h"
 #include "engrave/src/api/value_codec.h"
 #include "engrave/src/score/score_metadata.h"
+#include "engraving/dom/authoredoverride.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/engravingitem.h"
 #include "engraving/dom/engravingobject.h"
@@ -45,6 +46,9 @@
 #include "engraving/dom/textbase.h"
 #include "engraving/dom/timesig.h"
 #include "engraving/engravingproject.h"
+#include "engraving/internal/engravingconfiguration.h"
+#include "engraving/style/sid.h"
+#include "engraving/style/style.h"
 #include "engraving/types/constants.h"
 #include "engraving/types/typesconv.h"
 #include <engrave/document.h>
@@ -88,13 +92,12 @@ Fraction musical_time(mu::engraving::Fraction value) {
 
 loia::String plain_text(const loia::String &text) { return text; }
 
-PropertyRead read_property(const EngravingObject &object, Pid pid) {
+PropertyRead finish_property_read(Pid pid, const mu::engraving::PropertyValue &actual, const mu::engraving::PropertyValue &fallback,
+                                  bool styled) {
     const mu::engraving::PType type = mu::engraving::property_type(pid);
     PropertyRead read;
     read.name = api::name_of(pid);
-    const auto actual = object.get_property(pid);
     read.value = api::to_value(type, actual);
-    const mu::engraving::PropertyValue fallback = object.property_default(pid);
     if (fallback.is_valid() && api::kind_of(type) == ValueKind::ENUM) {
         // Some source defaults are typed sentinels (e.g. ClefType::INVALID),
         // not serializable enum tokens. Compare their engine values directly.
@@ -108,12 +111,166 @@ PropertyRead read_property(const EngravingObject &object, Pid pid) {
                               actual_fraction->num == default_fraction->num && actual_fraction->den == default_fraction->den :
                               read.value == default_value;
     }
-    read.styled = object.is_styled(pid);
-    if (read.styled && pid == Pid::PLACEMENT && object.is_engraving_item() &&
-        mu::engraving::to_engraving_item(&object)->has_voice_assignment_properties()) {
-        read.styled = object.get_property(Pid::DIRECTION).value<mu::engraving::DirectionV>() == mu::engraving::DirectionV::AUTO;
-    }
+    read.styled = styled;
     return read;
+}
+
+PropertyRead read_property(const EngravingObject &object, Pid pid) {
+    const auto actual = object.get_property(pid);
+    const mu::engraving::PropertyValue fallback = object.property_default(pid);
+    bool styled = object.is_styled(pid);
+    if (styled && pid == Pid::PLACEMENT && object.is_engraving_item() &&
+        mu::engraving::to_engraving_item(&object)->has_voice_assignment_properties()) {
+        styled = object.get_property(Pid::DIRECTION).value<mu::engraving::DirectionV>() == mu::engraving::DirectionV::AUTO;
+    }
+    return finish_property_read(pid, actual, fallback, styled);
+}
+
+mu::engraving::PropertyValue scaled_override_value(const Spanner &spanner, const mu::engraving::AuthoredOverrideEntry &entry) {
+    if (entry.unit == mu::engraving::AuthoredOverrideUnit::NATIVE) return entry.value;
+    const double scale = entry.unit == mu::engraving::AuthoredOverrideUnit::SPATIUM ? spanner.style().spatium() : mu::engraving::dpmm;
+    if (mu::engraving::property_type(entry.pid) == mu::engraving::PType::POINT) {
+        return entry.value.value<mu::engraving::PointF>() * scale;
+    }
+    return entry.value.to_double() * scale;
+}
+
+PropertyRead read_spanner_segment_property(const Spanner &spanner, uint32_t index, mu::engraving::ElementType segment_type, Pid pid) {
+    using mu::engraving::AuthoredChildKey;
+    using mu::engraving::AuthoredChildRole;
+    using mu::engraving::ElementType;
+    using mu::engraving::PlacementV;
+    using mu::engraving::PointF;
+    using mu::engraving::PropertyFlags;
+    using mu::engraving::PropertyValue;
+    using mu::engraving::Sid;
+
+    const AuthoredChildKey key{AuthoredChildRole::SPANNER_SEGMENT, index};
+    const auto *entry = spanner.authored_overrides.find(key, pid);
+    const auto override_or = [&](const PropertyValue &inherited, const PropertyValue &default_val) -> PropertyValue {
+        if (!entry) return inherited;
+        if (entry->flags == PropertyFlags::STYLED) return default_val.is_valid() ? default_val : inherited;
+        return entry->value.is_valid() ? scaled_override_value(spanner, *entry) : inherited;
+    };
+
+    PropertyValue actual;
+    PropertyValue fallback;
+    bool styled = false;
+
+    switch (pid) {
+        case Pid::APPEARANCE_LINKED_TO_MASTER:
+        case Pid::POSITION_LINKED_TO_MASTER:
+            fallback = segment_type == ElementType::GUITAR_BEND_SEGMENT ? spanner.property_default(pid) : PropertyValue(true);
+            actual = segment_type == ElementType::GUITAR_BEND_SEGMENT ? spanner.get_property(pid) :
+                                                                        override_or(spanner.get_property(pid), fallback);
+            break;
+        case Pid::AUTOPLACE: {
+            fallback = true;
+            const bool flag_enabled = override_or(spanner.get_property(pid), fallback).to_bool();
+            actual = spanner.score() && spanner.style().style_b(Sid::AUTOPLACE_ENABLED) && flag_enabled;
+            break;
+        }
+        case Pid::COLOR:
+            if (spanner.is_s_line()) {
+                fallback = spanner.property_default(pid);
+                actual = spanner.get_property(pid);
+            } else {
+                fallback = PropertyValue::from_value(spanner.configuration()->default_color());
+                actual = override_or(spanner.get_property(pid), fallback);
+            }
+            break;
+        case Pid::EXCLUDE_FROM_OTHER_PARTS:
+            actual = spanner.get_property(pid);
+            fallback = spanner.property_default(pid);
+            break;
+        case Pid::EXCLUDE_VERTICAL_ALIGN:
+            actual = false;
+            fallback = false;
+            break;
+        case Pid::GENERATED:
+            if (segment_type == ElementType::LYRICSLINE_SEGMENT || segment_type == ElementType::PARTIAL_LYRICSLINE_SEGMENT) {
+                actual = spanner.get_property(pid);
+                fallback = spanner.property_default(pid);
+            } else {
+                actual = false;
+                fallback = false;
+            }
+            break;
+        case Pid::HAS_PARENTHESES:
+            actual = PropertyValue::from_value(mu::engraving::ParenthesesMode::NONE);
+            fallback = actual;
+            break;
+        case Pid::MIN_DISTANCE: {
+            const Sid sid = mu::engraving::spanner_segment_min_distance_sid(segment_type, spanner.system_flag());
+            fallback = sid != Sid::NOSTYLE ? spanner.style_value(pid, sid) : PropertyValue(mu::engraving::Spatium(0.0));
+            actual = override_or(fallback, fallback);
+            styled = sid != Sid::NOSTYLE && (!entry || entry->flags == PropertyFlags::STYLED);
+            break;
+        }
+        case Pid::OFFSET:
+        case Pid::OFFSET2:
+        case Pid::BEND_VERTEX_OFF:
+        case Pid::SLUR_UOFF1:
+        case Pid::SLUR_UOFF2:
+        case Pid::SLUR_UOFF3:
+        case Pid::SLUR_UOFF4:
+            fallback = PropertyValue::from_value(PointF());
+            actual = override_or(fallback, fallback);
+            break;
+        case Pid::PLACEMENT:
+            if (segment_type == ElementType::TRILL_SEGMENT || segment_type == ElementType::VIBRATO_SEGMENT) {
+                actual = spanner.get_property(pid);
+                fallback = spanner.property_default(pid);
+            } else {
+                fallback = PropertyValue::from_value(PlacementV::BELOW);
+                const bool system_s_line =
+                    mu::engraving::spanner_segment_min_distance_sid(segment_type, spanner.system_flag()) != Sid::NOSTYLE;
+                PlacementV place =
+                    system_s_line ? spanner.placement() : override_or(spanner.get_property(pid), fallback).value<PlacementV>();
+                if (place == PlacementV::ABOVE && spanner.is_system_object_below_bottom_staff()) {
+                    place = PlacementV::BELOW;
+                }
+                actual = PropertyValue::from_value(place);
+            }
+            break;
+        case Pid::SIZE_SPATIUM_DEPENDENT:
+            fallback = spanner.property_default(pid);
+            actual = override_or(PropertyValue(true), fallback);
+            break;
+        case Pid::SYSTEM_FLAG:
+            actual = spanner.system_flag();
+            fallback = spanner.property_default(pid);
+            break;
+        case Pid::TICK:
+            actual = spanner.tick();
+            fallback = spanner.property_default(pid);
+            break;
+        case Pid::TRACK:
+            actual = spanner.track();
+            fallback = spanner.property_default(pid);
+            break;
+        case Pid::VISIBLE:
+            fallback = true;
+            actual = override_or(spanner.visible(), fallback);
+            break;
+        case Pid::VOICE:
+            actual = spanner.voice();
+            fallback = spanner.property_default(pid);
+            break;
+        case Pid::Z: {
+            const int def_z = mu::engraving::default_z(segment_type);
+            fallback = def_z;
+            const int z = override_or(spanner.z(), fallback).to_int();
+            actual = z == -1 ? def_z : z;
+            break;
+        }
+        default:
+            actual = spanner.get_property(pid);
+            fallback = spanner.property_default(pid);
+            break;
+    }
+
+    return finish_property_read(pid, actual, fallback, styled);
 }
 
 // The Pids a list of catalogue names names.  NotFound for a name the catalogue does
@@ -613,6 +770,30 @@ Result<QueryResult> Document::query(const Query &request) {
 Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec<loia::String> &props) {
     impl_->engine->check_thread();
     MasterScore &master = *impl_->project->master_score();
+    if (const auto *address = loia::get_if<Address>(&target)) {
+        if (const auto *spanner_seg = loia::get_if<SpannerSegmentAddress>(address)) {
+            const auto spanner = resolve(master, spanner_seg->spanner);
+            if (!spanner) return loia::Unexpected(spanner.error());
+            if (!spanner->object->is_spanner()) return fail(ErrorCode::INVALID_ARGUMENT, "a spanner segment address names a spanner");
+            impl_->ensure_layout(*spanner->object->score());
+            const Result<ResolvedSpannerSegment> resolved = resolve_spanner_segment(master, *spanner_seg);
+            if (!resolved) return loia::Unexpected(resolved.error());
+            const loia::StrView type_name = mu::engraving::TConv::to_xml(resolved->segment_type);
+            const loia::Vec<Pid> known = api::pids_of(type_name);
+            Result<loia::Vec<Pid>> named = props.empty() ? Result<loia::Vec<Pid>>(known) : named_pids(props);
+            if (!named) return loia::Unexpected(named.error());
+            for (loia::usize i = 0; i < named->size(); ++i) {
+                if (!has_property(known, (*named)[i]))
+                    return fail(ErrorCode::INVALID_ARGUMENT, loia::format("a {} has no property '{}'", type_name, props[i]));
+            }
+            loia::Vec<PropertyRead> reads;
+            reads.reserve(named->size());
+            for (const Pid pid : *named) {
+                reads.push_back(read_spanner_segment_property(*resolved->spanner, resolved->index, resolved->segment_type, pid));
+            }
+            return reads;
+        }
+    }
     const auto read_target = [&]() -> Result<Resolved> {
         return loia::visit(
             [&](const auto &value) -> Result<Resolved> {
@@ -628,12 +809,6 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
                                     const auto selected = select_score(master, address.score);
                                     if (!selected) return fail(ErrorCode::STALE_HANDLE, selected.error().message);
                                     impl_->ensure_layout(**selected);
-                                } else if constexpr (loia::SameAs<A, SpannerSegmentAddress>) {
-                                    const auto spanner = resolve(master, address.spanner);
-                                    if (!spanner) return loia::Unexpected(spanner.error());
-                                    if (!spanner->object->is_spanner())
-                                        return fail(ErrorCode::INVALID_ARGUMENT, "a spanner segment address names a spanner");
-                                    impl_->ensure_layout(*spanner->object->score());
                                 }
                                 return {};
                             },

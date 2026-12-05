@@ -26,6 +26,7 @@
 #include <cstring>
 #include <stdexcept>
 
+#include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/charconv.h>
@@ -139,6 +140,7 @@
 #include "../../dom/whammybar.h"
 #include "../../editing/editstaffbrackets.h"
 #include "../../infrastructure/rtti.h"
+#include "../../style/textstyle.h"
 #include "../../types/midicoreevent.h"
 #include "../../types/symnames.h"
 #include "../../types/typesconv.h"
@@ -477,7 +479,8 @@ bool TRead::read_item_properties(EngravingItem *item, XmlReader &e, ReadContext 
     return true;
 }
 
-bool TRead::read_authored_property(AuthoredChildReadState &state, loia::StrView tag, XmlReader &xml, ReadContext &ctx, Pid pid) {
+bool TRead::read_authored_property(AuthoredChildReadState &state, loia::StrView tag, XmlReader &xml, ReadContext &ctx, Pid pid,
+                                   PropertyFlags flags) {
     const char *name = property_name(pid);
     if (!name || tag != name) return false;
     const double spatium = ctx.score() ? ctx.spatium() : state.owner->spatium();
@@ -490,9 +493,23 @@ bool TRead::read_authored_property(AuthoredChildReadState &state, loia::StrView 
             break;
         default: break;
     }
+    if (pid == Pid::OFFSET && ctx.is_legacy_format()) {
+        if (state.key.role == AuthoredChildRole::SPANNER_SEGMENT && !element_type_traits(state.type).has_voice_assignment_properties) {
+            v = v.value<PointF>() - state.owner->default_pos();
+        } else if (state.text_style_type) {
+            const OffsetSids offsets = text_style(*state.text_style_type)->offset_sids;
+            const Sid style_id = state.place_above ? offsets.above : offsets.below;
+            if (style_id != Sid::NOSTYLE) {
+                PointF default_pos = state.owner->style().value(style_id).value<PointF>();
+                default_pos *= state.offset_is_spatium_dependent ? state.owner->spatium() : ::mu::engraving::dpmm;
+                v = v.value<PointF>() - default_pos;
+            }
+        }
+    }
     if (!ctx.should_skip_property(pid)) {
-        if (pid == Pid::SIZE_SPATIUM_DEPENDENT) state.offset_is_spatium_dependent = v.to_bool();
-        record_authored_child_property(state, pid, v, PropertyFlags::NOSTYLE);
+        if (pid == Pid::SIZE_SPATIUM_DEPENDENT) state.offset_is_spatium_dependent = state.on_staff || v.to_bool();
+        if (pid == Pid::PLACEMENT) state.place_above = v.value<PlacementV>() == PlacementV::ABOVE;
+        record_authored_child_property(state, pid, v, flags);
     }
     return true;
 }
@@ -541,6 +558,181 @@ bool TRead::read_authored_item_property(AuthoredChildReadState &state, XmlReader
         return false;
     }
     return true;
+}
+
+bool TRead::read_authored_nested_spanner_property(AuthoredChildReadState &state, XmlReader &e, ReadContext &ctx) {
+    const loia::StrView tag(e.name());
+    const bool legacy_format = ctx.is_legacy_format();
+    if (legacy_format && ctx.paste_mode() && tag == "ticks_f") {
+        (void) e.read_fraction();
+        return true;
+    }
+    if (!legacy_format && (tag == "startElement" || tag == "endElement")) {
+        e.skip_current_element();
+        return true;
+    }
+    if (tag == "play") {
+        record_authored_child_property(state, Pid::PLAY, e.read_bool(), PropertyFlags::NOSTYLE);
+        return true;
+    }
+    if (!legacy_format && tag == "track2") {
+        (void) e.read_int();
+        return true;
+    }
+    if (!legacy_format && (tag == "startTick" || tag == "ticks")) {
+        (void) e.read_fraction();
+        return true;
+    }
+    return read_authored_item_property(state, e, ctx);
+}
+
+void TRead::read_authored_segment_text(EngravingItem &owner, AuthoredChildKey key, ElementType type, TextStyleType default_style,
+                                       bool on_staff, XmlReader &xml, ReadContext &ctx) {
+    static constexpr loia::Array<Pid, 13> text_pids{{
+        Pid::FONT_FACE,
+        Pid::FONT_SIZE,
+        Pid::TEXT_LINE_SPACING,
+        Pid::FONT_STYLE,
+        Pid::COLOR,
+        Pid::FRAME_TYPE,
+        Pid::FRAME_WIDTH,
+        Pid::FRAME_PADDING,
+        Pid::FRAME_ROUND,
+        Pid::FRAME_FG_COLOR,
+        Pid::FRAME_BG_COLOR,
+        Pid::ALIGN,
+        Pid::POSITION,
+    }};
+
+    AuthoredChildReadState state = begin_authored_child_read(owner, key, type);
+    state.on_staff = on_staff;
+    state.place_above = type == ElementType::HAMMER_ON_PULL_OFF_TEXT;
+    TextStyleType active_style = default_style;
+    FontStyle font_style = FontStyle::NORMAL;
+
+    const auto sync_style_defaults = [&](TextStyleType style_type) {
+        active_style = style_type;
+        state.text_style_type = style_type;
+        bool size_spatium_dep = true;
+        font_style = FontStyle::NORMAL;
+        if (const TextStyle *ts = text_style(style_type)) {
+            for (const TextStyleProperty &prop : *ts) {
+                if (prop.pid == Pid::SIZE_SPATIUM_DEPENDENT) {
+                    size_spatium_dep = owner.style().style_b(prop.sid);
+                } else if (prop.pid == Pid::FONT_STYLE) {
+                    font_style = FontStyle(owner.style().style_i(prop.sid));
+                }
+            }
+        }
+        state.offset_is_spatium_dependent = state.on_staff || size_spatium_dep;
+    };
+    const auto style_flags = [&](Pid pid) {
+        if (const TextStyle *ts = text_style(active_style)) {
+            for (const TextStyleProperty &prop : *ts) {
+                if (prop.pid == pid) return PropertyFlags::UNSTYLED;
+            }
+        }
+        return PropertyFlags::NOSTYLE;
+    };
+    sync_style_defaults(default_style);
+
+    while (xml.read_next_start_element()) {
+        const loia::StrView tag(xml.name());
+        if (tag == property_name(Pid::TEXT_STYLE)) {
+            const PropertyValue v = read_property_value(Pid::TEXT_STYLE, xml, ctx);
+            if (!ctx.should_skip_property(Pid::TEXT_STYLE)) {
+                sync_style_defaults(v.value<TextStyleType>());
+                record_authored_child_property(state, Pid::TEXT_STYLE, v, PropertyFlags::NOSTYLE);
+            }
+            continue;
+        }
+        bool matched = false;
+        for (Pid pid : text_pids) {
+            if (read_authored_property(state, tag, xml, ctx, pid, style_flags(pid))) {
+                matched = true;
+                break;
+            }
+        }
+        if (matched) continue;
+
+        if (tag == "text") {
+            const loia::String str = line_break_from_tag(xml.read_xml());
+            record_authored_child_property(state, Pid::TEXT, str, PropertyFlags::NOSTYLE);
+        } else if (tag == "bold") {
+            font_style = xml.read_int() ? (font_style + FontStyle::BOLD) : (font_style - FontStyle::BOLD);
+            record_authored_child_property(state, Pid::FONT_STYLE, static_cast<int>(font_style), PropertyFlags::UNSTYLED);
+        } else if (tag == "italic") {
+            font_style = xml.read_int() ? (font_style + FontStyle::ITALIC) : (font_style - FontStyle::ITALIC);
+            record_authored_child_property(state, Pid::FONT_STYLE, static_cast<int>(font_style), PropertyFlags::UNSTYLED);
+        } else if (tag == "underline") {
+            font_style = xml.read_int() ? (font_style + FontStyle::UNDERLINE) : (font_style - FontStyle::UNDERLINE);
+            record_authored_child_property(state, Pid::FONT_STYLE, static_cast<int>(font_style), PropertyFlags::UNSTYLED);
+        } else if (tag == "strike") {
+            font_style = xml.read_int() ? (font_style + FontStyle::STRIKE) : (font_style - FontStyle::STRIKE);
+            record_authored_child_property(state, Pid::FONT_STYLE, static_cast<int>(font_style), PropertyFlags::UNSTYLED);
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::TEXT_LINKED_TO_MASTER, style_flags(Pid::TEXT_LINKED_TO_MASTER))) {
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::VOICE_ASSIGNMENT, style_flags(Pid::VOICE_ASSIGNMENT))) {
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::DIRECTION, style_flags(Pid::DIRECTION))) {
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::CENTER_BETWEEN_STAVES, style_flags(Pid::CENTER_BETWEEN_STAVES))) {
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::MUSIC_SYMBOL_SIZE, style_flags(Pid::MUSIC_SYMBOL_SIZE))) {
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::MUSICAL_SYMBOLS_SCALE, style_flags(Pid::MUSICAL_SYMBOLS_SCALE))) {
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::SIZE_SPATIUM_DEPENDENT, style_flags(Pid::SIZE_SPATIUM_DEPENDENT))) {
+        } else if (!read_authored_item_property(state, xml, ctx)) {
+            xml.unknown();
+        }
+    }
+    finish_authored_child_read(state);
+}
+
+void TRead::read_authored_line_segment(EngravingItem &owner, AuthoredChildKey key, ElementType seg_type, bool on_staff,
+                                       bool has_styled_min_distance, XmlReader &e, ReadContext &ctx) {
+    AuthoredChildReadState state = begin_authored_child_read(owner, key, seg_type);
+    state.on_staff = on_staff;
+    const double spatium_value = ctx.transaction_snapshot ? 1.0 : owner.style().spatium();
+    while (e.read_next_start_element()) {
+        const loia::StrView tag(e.name());
+        if (tag == "subtype") {
+            record_authored_child_property(state, Pid::SUBTYPE, e.read_int(), PropertyFlags::NOSTYLE);
+        } else if (tag == "off2") {
+            record_authored_child_property(state, Pid::OFFSET2, e.read_point() * spatium_value, PropertyFlags::NOSTYLE);
+        } else if (seg_type == ElementType::GUITAR_BEND_SEGMENT && tag == "bendVertexOffset") {
+            record_authored_child_property(state, Pid::BEND_VERTEX_OFF, e.read_point() * spatium_value, PropertyFlags::NOSTYLE);
+        } else if (seg_type == ElementType::GUITAR_BEND_SEGMENT && tag == "GuitarBendText") {
+            read_authored_segment_text(owner, {AuthoredChildRole::SEGMENT_TEXT, key.ordinal}, ElementType::GUITAR_BEND_TEXT,
+                                       TextStyleType::BEND, false, e, ctx);
+        } else if (has_styled_min_distance && read_authored_property(state, tag, e, ctx, Pid::MIN_DISTANCE, PropertyFlags::UNSTYLED)) {
+        } else if (!read_authored_item_property(state, e, ctx)) {
+            e.unknown();
+        }
+    }
+    finish_authored_child_read(state);
+}
+
+void TRead::read_authored_slur_tie_segment(EngravingItem &owner, AuthoredChildKey key, ElementType seg_type, XmlReader &e,
+                                           ReadContext &ctx) {
+    AuthoredChildReadState state = begin_authored_child_read(owner, key, seg_type);
+    state.on_staff = true;
+    const double spatium_value = ctx.transaction_snapshot ? 1.0 : owner.style().spatium();
+    while (e.read_next_start_element()) {
+        const loia::StrView tag(e.name());
+        if (tag == "o1") {
+            record_authored_child_property(state, Pid::SLUR_UOFF1, e.read_point() * spatium_value, PropertyFlags::NOSTYLE);
+        } else if (tag == "o2") {
+            record_authored_child_property(state, Pid::SLUR_UOFF2, e.read_point() * spatium_value, PropertyFlags::NOSTYLE);
+        } else if (tag == "o3") {
+            record_authored_child_property(state, Pid::SLUR_UOFF3, e.read_point() * spatium_value, PropertyFlags::NOSTYLE);
+        } else if (tag == "o4") {
+            record_authored_child_property(state, Pid::SLUR_UOFF4, e.read_point() * spatium_value, PropertyFlags::NOSTYLE);
+        } else if (tag == "HammerOnPullOffText") {
+            DO_ASSERT(seg_type == ElementType::HAMMER_ON_PULL_OFF_SEGMENT);
+            const uint32_t text_idx = static_cast<uint32_t>(e.int_attribute("idx"));
+            read_authored_segment_text(owner, {AuthoredChildRole::SEGMENT_TEXT, key.ordinal, 0, text_idx},
+                                       ElementType::HAMMER_ON_PULL_OFF_TEXT, TextStyleType::HAMMER_ON_PULL_OFF, true, e, ctx);
+        } else if (!read_authored_item_property(state, e, ctx)) {
+            e.unknown();
+        }
+    }
+    finish_authored_child_read(state);
 }
 
 static Spanner *try_create_spanner(loia::StrView tag, ReadContext &ctx, bool require_note_anchor) {
@@ -1886,38 +2078,52 @@ void TRead::read(Tapping *t, XmlReader &xml, ReadContext &ctx) {
         if (tag == "hand") {
             t->set_hand(TConv::from_xml(xml.read_ascii_text(), TappingHand::INVALID));
         } else if (tag == TConv::to_xml(ElementType::TAPPING_HALF_SLUR)) {
-            // Legacy XML can put the above/below discriminator after the properties.
-            auto saved = std::move(t->authored_overrides);
-            t->authored_overrides = {};
-            TappingHalfSlur half_slur(t);
-            begin_child_read(half_slur, {AuthoredChildRole::TAPPING_SLUR_ABOVE}, ctx);
-            read(&half_slur, xml, ctx);
-            finish_child_read(half_slur, ctx);
-            const auto role =
-                half_slur.is_half_slur_above() ? AuthoredChildRole::TAPPING_SLUR_ABOVE : AuthoredChildRole::TAPPING_SLUR_BELOW;
-            for (auto entry : t->authored_overrides.entries) {
-                entry.child.role = role;
-                saved.set(std::move(entry));
-            }
-            for (auto carrier : t->authored_overrides.carriers) {
-                carrier.child.role = role;
-                saved.set_carrier(carrier);
-            }
-            t->authored_overrides = std::move(saved);
+            read_authored_tapping_half_slur(*t, xml, ctx);
         } else if (!read_properties(to_articulation(t), xml, ctx)) {
             xml.unknown();
         }
     }
 }
 
-void TRead::read(TappingHalfSlur *t, XmlReader &xml, ReadContext &ctx) {
+void TRead::read_authored_tapping_half_slur(Tapping &owner, XmlReader &xml, ReadContext &ctx) {
+    // Legacy XML can put the above/below discriminator after the properties.
+    auto saved = loia::move(owner.authored_overrides);
+    owner.authored_overrides = {};
+    AuthoredChildReadState state =
+        begin_authored_child_read(owner, {AuthoredChildRole::TAPPING_SLUR_ABOVE}, ElementType::TAPPING_HALF_SLUR);
+    bool is_above = true;
+
     while (xml.read_next_start_element()) {
-        if (xml.name() == "isHalfSlurAbove") {
-            t->set_is_half_slur_above(xml.read_bool());
-        } else if (!read_properties(to_slur(t), xml, ctx)) {
+        const loia::StrView tag(xml.name());
+        if (tag == "isHalfSlurAbove") {
+            is_above = xml.read_bool();
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::PARTIAL_SPANNER_DIRECTION)) {
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::SLUR_DIRECTION)) {
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::MASK_SLURTIE)) {
+        } else if (tag == "lineType") {
+            const auto style_type = static_cast<SlurStyleType>(xml.read_int());
+            record_authored_child_property(state, Pid::SLUR_STYLE_TYPE, PropertyValue::from_value(style_type), PropertyFlags::NOSTYLE);
+        } else if (tag == "SlurSegment" || tag == "TieSegment" || tag == "LaissezVibSegment" || tag == "PartialTieSegment" ||
+                   tag == "HammerOnPullOffSegment" || tag == "TappingHalfSlurSegment") {
+            const uint32_t idx = static_cast<uint32_t>(xml.int_attribute("no", 0));
+            read_authored_slur_tie_segment(owner, {AuthoredChildRole::TAPPING_SLUR_ABOVE, idx, 0, 1},
+                                           ElementType::TAPPING_HALF_SLUR_SEGMENT, xml, ctx);
+        } else if (!read_authored_nested_spanner_property(state, xml, ctx)) {
             xml.unknown();
         }
     }
+
+    finish_authored_child_read(state);
+    const auto role = is_above ? AuthoredChildRole::TAPPING_SLUR_ABOVE : AuthoredChildRole::TAPPING_SLUR_BELOW;
+    for (auto entry : owner.authored_overrides.entries) {
+        entry.child.role = role;
+        saved.set(loia::move(entry));
+    }
+    for (auto carrier : owner.authored_overrides.carriers) {
+        carrier.child.role = role;
+        saved.set_carrier(carrier);
+    }
+    owner.authored_overrides = loia::move(saved);
 }
 
 void TRead::read(BagpipeEmbellishment *b, XmlReader &e, ReadContext &) {
@@ -2792,11 +2998,7 @@ void TRead::read(GuitarBend *g, XmlReader &e, ReadContext &ctx) {
             g->set_bend_type(ctx.is_legacy_format() ? static_cast<GuitarBendType>(e.read_int()) :
                                                       TConv::from_xml(e.read_ascii_text(), GuitarBendType::BEND));
         } else if (tag == "GuitarBendHold") {
-            GuitarBendHold *hold = new GuitarBendHold(g);
-            begin_child_read(*hold, {AuthoredChildRole::HOLD_LINE}, ctx);
-            TRead::read(hold, e, ctx);
-            finish_child_read(*hold, ctx);
-            delete hold;
+            read_authored_guitar_bend_hold(*g, e, ctx);
         } else if (TRead::read_property(g, tag, e, ctx, Pid::DIRECTION)) {
         } else if (TRead::read_property(g, tag, e, ctx, Pid::BEND_SHOW_HOLD_LINE)) {
         } else if (TRead::read_property(g, tag, e, ctx, Pid::BEND_START_TIME_FACTOR)) {
@@ -2813,31 +3015,34 @@ void TRead::read(GuitarBend *g, XmlReader &e, ReadContext &ctx) {
     }
 }
 
-void TRead::read(GuitarBendHold *h, XmlReader &xml, ReadContext &ctx) {
-
+void TRead::read_authored_guitar_bend_hold(GuitarBend &owner, XmlReader &xml, ReadContext &ctx) {
+    AuthoredChildReadState state = begin_authored_child_read(owner, {AuthoredChildRole::HOLD_LINE}, ElementType::GUITAR_BEND_HOLD);
     while (xml.read_next_start_element()) {
-        if (!TRead::read_properties(static_cast<SLine *>(h), xml, ctx)) {
+        const loia::StrView tag(xml.name());
+        if (ctx.is_legacy_format() && tag == "ticks") {
+            (void) xml.read_int();
+        } else if (tag == "Segment") {
+            uint32_t next = 0;
+            for (const auto &entry : owner.authored_overrides.carriers) {
+                if (entry.child.role == AuthoredChildRole::HOLD_LINE && entry.child.subordinal == 1) {
+                    next = loia::max(next, entry.child.ordinal + 1);
+                }
+            }
+            const auto ordinal = static_cast<uint32_t>(xml.int_attribute("no", static_cast<int>(next)));
+            read_authored_line_segment(owner, {AuthoredChildRole::HOLD_LINE, ordinal, 0, 1}, ElementType::GUITAR_BEND_HOLD_SEGMENT, true,
+                                       false, xml, ctx);
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::DIAGONAL)) {
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::LINE_WIDTH)) {
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::LINE_STYLE)) {
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::DASH_LINE_LEN)) {
+        } else if (read_authored_property(state, tag, xml, ctx, Pid::DASH_GAP_LEN)) {
+        } else if (tag == "lineColor" || tag == "color") {
+            record_authored_child_property(state, Pid::COLOR, PropertyValue::from_value(xml.read_color()), PropertyFlags::NOSTYLE);
+        } else if (!read_authored_nested_spanner_property(state, xml, ctx)) {
             xml.unknown();
         }
     }
-}
-
-bool TRead::read_properties(GuitarBendSegment *g, loia::StrView tag, XmlReader &xml, ReadContext &ctx) {
-    if (tag == "bendVertexOffset") {
-        const auto value = xml.read_point() * (ctx.transaction_snapshot ? 1.0 : g->style().spatium());
-        g->set_vertex_point_off(value);
-        read_child_property(*g, Pid::BEND_VERTEX_OFF, value, PropertyFlags::NOSTYLE, ctx);
-    } else if (tag == "GuitarBendText") {
-        GuitarBendText *bend_text = new GuitarBendText(g);
-        begin_child_read(*bend_text, {AuthoredChildRole::SEGMENT_TEXT, read_child_key(*g, ctx).ordinal}, ctx);
-        read(to_text_base(bend_text), xml, ctx);
-        finish_child_read(*bend_text, ctx);
-        g->set_bend_text(bend_text);
-    } else {
-        return false;
-    }
-
-    return true;
+    finish_authored_child_read(state);
 }
 
 void TRead::read(Hairpin *h, XmlReader &e, ReadContext &ctx) {
@@ -3083,31 +3288,6 @@ void TRead::read(LyricsLine *l, XmlReader &e, ReadContext &ctx) {
             e.unknown();
         }
     }
-}
-
-void TRead::read(LineSegment *l, XmlReader &e, ReadContext &ctx) {
-    while (e.read_next_start_element()) {
-        if (!read_properties(l, e, ctx)) {
-            e.unknown();
-        }
-    }
-}
-
-bool TRead::read_properties(LineSegment *l, XmlReader &e, ReadContext &ctx) {
-    const loia::StrView tag(e.name());
-    if (tag == "subtype") {
-        const int subtype = e.read_int();
-        l->set_spanner_segment_type(SpannerSegmentType(subtype));
-        read_child_property(*l, Pid::SUBTYPE, subtype, PropertyFlags::NOSTYLE, ctx);
-    } else if (tag == "off2") {
-        const auto value = e.read_point() * (ctx.transaction_snapshot ? 1.0 : l->style().spatium());
-        l->set_user_off2(value);
-        read_child_property(*l, Pid::OFFSET2, value, PropertyFlags::NOSTYLE, ctx);
-    } else if (l->is_guitar_bend_segment() && read_properties(static_cast<GuitarBendSegment *>(l), tag, e, ctx)) {
-    } else if (!read_item_properties(l, e, ctx)) {
-        return false;
-    }
-    return true;
 }
 
 bool TRead::read_properties(Lyrics *l, XmlReader &e, ReadContext &ctx) {
@@ -3670,22 +3850,16 @@ bool TRead::read_properties(SLine *l, XmlReader &e, ReadContext &ctx) {
     if (ctx.is_legacy_format() && tag == "ticks") {
         l->set_ticks(Fraction::from_ticks(e.read_int()));
     } else if (tag == "Segment") {
-        auto carrier = OwnedPtr<LineSegment>(l->create_line_segment());
-        auto *ls = carrier.get();
-        ls->set_track(l->track()); // needed in read to get the right staff mag
         uint32_t next = 0;
-        const auto role =
-            nested_spanner_role(read_child_key(*l, ctx).role) ? read_child_key(*l, ctx).role : AuthoredChildRole::SPANNER_SEGMENT;
-        if (const auto *table = authored_override_table(nested_spanner_role(role) ? read_child_owner(*l, ctx) : l))
-            for (const auto &entry : table->carriers)
-                if (entry.child.role == role && (!nested_spanner_role(role) || entry.child.subordinal == 1))
-                    next = std::max(next, entry.child.ordinal + 1);
+        for (const auto &entry : l->authored_overrides.carriers) {
+            if (entry.child.role == AuthoredChildRole::SPANNER_SEGMENT) next = loia::max(next, entry.child.ordinal + 1);
+        }
         const auto ordinal = static_cast<uint32_t>(e.int_attribute("no", static_cast<int>(next)));
-        begin_child_read(*ls, {AuthoredChildRole::SPANNER_SEGMENT, ordinal}, ctx);
-        TRead::read(ls, e, ctx);
-        finish_child_read(*ls, ctx);
-        ls->set_visible(l->visible());
-
+        const ElementType seg_type = spanner_segment_type(l->type());
+        const bool on_staff = seg_type != ElementType::GLISSANDO_SEGMENT && seg_type != ElementType::NOTELINE_SEGMENT &&
+                              !(seg_type == ElementType::TEXTLINE_SEGMENT && l->anchor() == Spanner::Anchor::NOTE);
+        const bool has_styled_min_distance = spanner_segment_min_distance_sid(seg_type, l->system_flag()) != Sid::NOSTYLE;
+        read_authored_line_segment(*l, {AuthoredChildRole::SPANNER_SEGMENT, ordinal}, seg_type, on_staff, has_styled_min_distance, e, ctx);
     } else if (!ctx.is_legacy_format() && TRead::read_styled_property(l, tag, e, ctx)) {
     } else if (TRead::read_property(l, tag, e, ctx, Pid::DIAGONAL)) {
     } else if (TRead::read_property(l, tag, e, ctx, Pid::LINE_WIDTH)) {
@@ -3738,64 +3912,12 @@ bool TRead::read_properties(SlurTie *s, XmlReader &e, ReadContext &ctx) {
         read_child_property(*s, Pid::SLUR_STYLE_TYPE, PropertyValue::from_value(s->style_type()), PropertyFlags::NOSTYLE, ctx);
     } else if (tag == "SlurSegment" || tag == "TieSegment" || tag == "LaissezVibSegment" || tag == "PartialTieSegment" ||
                tag == "HammerOnPullOffSegment" || tag == "TappingHalfSlurSegment") {
-        const int idx = e.int_attribute("no", 0);
-        auto carrier = OwnedPtr<SlurTieSegment>(s->new_slur_tie_segment());
-        auto *sts = carrier.get();
-        begin_child_read(*sts, {AuthoredChildRole::SPANNER_SEGMENT, static_cast<uint32_t>(idx)}, ctx);
-        TRead::read(sts, e, ctx);
-        finish_child_read(*sts, ctx);
+        const uint32_t idx = static_cast<uint32_t>(e.int_attribute("no", 0));
+        read_authored_slur_tie_segment(*s, {AuthoredChildRole::SPANNER_SEGMENT, idx}, spanner_segment_type(s->type()), e, ctx);
     } else if (!read_properties(to_spanner(s), e, ctx)) {
         return false;
     }
     return true;
-}
-
-void TRead::read(SlurTieSegment *s, XmlReader &e, ReadContext &ctx) {
-    double spatium_value = ctx.transaction_snapshot ? 1.0 : s->style().spatium();
-    while (e.read_next_start_element()) {
-        const loia::StrView tag(e.name());
-        if (tag == "o1") {
-            const auto value = e.read_point() * spatium_value;
-            s->set_property(Pid::SLUR_UOFF1, value);
-            read_child_property(*s, Pid::SLUR_UOFF1, value, PropertyFlags::NOSTYLE, ctx);
-        } else if (tag == "o2") {
-            const auto value = e.read_point() * spatium_value;
-            s->set_property(Pid::SLUR_UOFF2, value);
-            read_child_property(*s, Pid::SLUR_UOFF2, value, PropertyFlags::NOSTYLE, ctx);
-        } else if (tag == "o3") {
-            const auto value = e.read_point() * spatium_value;
-            s->set_property(Pid::SLUR_UOFF3, value);
-            read_child_property(*s, Pid::SLUR_UOFF3, value, PropertyFlags::NOSTYLE, ctx);
-        } else if (tag == "o4") {
-            const auto value = e.read_point() * spatium_value;
-            s->set_property(Pid::SLUR_UOFF4, value);
-            read_child_property(*s, Pid::SLUR_UOFF4, value, PropertyFlags::NOSTYLE, ctx);
-        } else if (tag == "HammerOnPullOffText") {
-            DO_ASSERT(s->is_hammer_on_pull_off_segment());
-            read_hopo_text(to_hammer_on_pull_off_segment(s), e, ctx, e.int_attribute("idx"));
-        } else if (!read_item_properties(s, e, ctx)) {
-            e.unknown();
-        }
-    }
-}
-
-void TRead::read_hopo_text(HammerOnPullOffSegment *hopo_seg, XmlReader &xml, ReadContext &ctx, int idx) {
-    int hopo_text_count = static_cast<int>(hopo_seg->hopo_text().size());
-    for (int i = hopo_text_count; i < idx; ++i) {
-        hopo_seg->add_hopo_text(new HammerOnPullOffText(hopo_seg));
-    }
-
-    HammerOnPullOffText *hopo_text = new HammerOnPullOffText(hopo_seg);
-    begin_child_read(*hopo_text, {AuthoredChildRole::SEGMENT_TEXT, read_child_key(*hopo_seg, ctx).ordinal, 0, static_cast<uint32_t>(idx)},
-                     ctx);
-    while (xml.read_next_start_element()) {
-        if (!read_properties(to_text_base(hopo_text), xml, ctx)) {
-            xml.unknown();
-        }
-    }
-
-    finish_child_read(*hopo_text, ctx);
-    hopo_seg->add_hopo_text(hopo_text);
 }
 
 loia::String TRead::line_break_from_tag(const loia::String &str) {
@@ -3909,11 +4031,6 @@ bool TRead::read_properties(Spanner *s, XmlReader &e, ReadContext &ctx) {
     const bool legacy_format = ctx.is_legacy_format();
     if (legacy_format && ctx.paste_mode() && tag == "ticks_f") {
         s->set_ticks(e.read_fraction());
-        return true;
-    }
-    if (!legacy_format && nested_spanner_role(read_child_key(*s, ctx).role) && (tag == "startElement" || tag == "endElement")) {
-        // Display endpoints come from the owner; this read-time carrier will be destroyed.
-        e.skip_current_element();
         return true;
     }
     if (tag == "play") {

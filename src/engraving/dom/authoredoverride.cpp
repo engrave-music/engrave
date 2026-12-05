@@ -315,13 +315,7 @@ ElementType carrier_type(const EngravingItem &owner, AuthoredChildKey key) {
         case AuthoredChildRole::TAPPING_SLUR_ABOVE:
         case AuthoredChildRole::TAPPING_SLUR_BELOW:
             return key.subordinal ? ElementType::TAPPING_HALF_SLUR_SEGMENT : ElementType::TAPPING_HALF_SLUR;
-        case AuthoredChildRole::SPANNER_SEGMENT:
-            if (owner.is_hammer_on_pull_off()) return ElementType::HAMMER_ON_PULL_OFF_SEGMENT;
-            if (owner.is_laissez_vib()) return ElementType::LAISSEZ_VIB_SEGMENT;
-            if (owner.is_partial_tie()) return ElementType::PARTIAL_TIE_SEGMENT;
-            if (owner.is_tie()) return ElementType::TIE_SEGMENT;
-            if (owner.is_slur()) return ElementType::SLUR_SEGMENT;
-            return ElementType::INVALID;
+        case AuthoredChildRole::SPANNER_SEGMENT: return spanner_segment_type(owner.type());
         default: return ElementType::INVALID;
     }
 }

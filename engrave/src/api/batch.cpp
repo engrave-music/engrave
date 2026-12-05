@@ -760,8 +760,13 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
                 return fail(ErrorCode::INVALID_ARGUMENT, "an address cannot name a measure or staff");
             const auto *segment = loia::get_if<SegmentAddress>(address);
             if (!segment) {
-                const auto found = resolve(master_, *address);
-                if (!found) return loia::Unexpected(found.error());
+                if (const auto *spanner_segment = loia::get_if<SpannerSegmentAddress>(address)) {
+                    const auto found = resolve_spanner_segment(master_, *spanner_segment);
+                    if (!found) return loia::Unexpected(found.error());
+                } else {
+                    const auto found = resolve(master_, *address);
+                    if (!found) return loia::Unexpected(found.error());
+                }
                 return fail(ErrorCode::INVALID_ARGUMENT, "layout builds this element; it cannot be edited");
             }
             if (auto valid = validate_segment_address(*segment); !valid) return loia::Unexpected(valid.error());

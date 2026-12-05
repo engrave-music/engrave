@@ -476,6 +476,19 @@ Error missing_segment(const SegmentAddress &address) {
     return {ErrorCode::STALE_HANDLE, loia::format("no {} segment at tick {}/{}", address.kind, address.tick.num, address.tick.den)};
 }
 
+Result<ResolvedSpannerSegment> resolve_spanner_segment(MasterScore &master, const SpannerSegmentAddress &address) {
+    const Result<Resolved> spanner = resolve(master, address.spanner);
+    if (!spanner) return loia::Unexpected(spanner.error());
+    if (!spanner->object->is_spanner()) {
+        return fail(ErrorCode::INVALID_ARGUMENT, "a spanner segment address names a spanner");
+    }
+    Spanner *sp = mu::engraving::to_spanner(spanner->object);
+    if (address.index < 0 || static_cast<loia::usize>(address.index) >= sp->nsegments()) {
+        return fail(ErrorCode::STALE_HANDLE, loia::format("no spanner segment at index {}", address.index));
+    }
+    return ResolvedSpannerSegment{sp, static_cast<uint32_t>(address.index), mu::engraving::spanner_segment_type(sp->type())};
+}
+
 Result<Resolved> resolve(MasterScore &master, const Address &address) {
     return loia::visit(
         [&master](const auto &value) -> Result<Resolved> {
@@ -497,12 +510,9 @@ Result<Resolved> resolve(MasterScore &master, const Address &address) {
                 if (!page) return page;
                 return resolve_at(mu::engraving::to_page(page->object)->systems(), value.index, "system");
             } else {
-                const Result<Resolved> spanner = resolve(master, value.spanner);
-                if (!spanner) return spanner;
-                if (!spanner->object->is_spanner()) {
-                    return fail(ErrorCode::INVALID_ARGUMENT, "a spanner segment address names a spanner");
-                }
-                return resolve_at(mu::engraving::to_spanner(spanner->object)->spanner_segments(), value.index, "spanner segment");
+                const Result<ResolvedSpannerSegment> segment = resolve_spanner_segment(master, value);
+                if (!segment) return loia::Unexpected(segment.error());
+                return fail(ErrorCode::INVALID_ARGUMENT, "spanner segments are read-only and do not resolve to a DOM object");
             }
         },
         address);

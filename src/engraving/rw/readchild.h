@@ -76,6 +76,9 @@ struct AuthoredChildReadState {
     EID eid = EID::invalid();
     track_idx_t track = muse::nidx;
     bool offset_is_spatium_dependent = true;
+    bool on_staff = false;
+    bool place_above = false;
+    loia::Optional<TextStyleType> text_style_type;
 };
 
 inline AuthoredChildReadState begin_authored_child_read(EngravingItem &owner, AuthoredChildKey key, ElementType type) {

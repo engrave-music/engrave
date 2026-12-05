@@ -76,12 +76,9 @@ struct Glissando;
 struct GradualTempoChange;
 struct Groups;
 struct GuitarBend;
-struct GuitarBendSegment;
-struct GuitarBendHold;
 
 struct Hairpin;
 struct HammerOnPullOff;
-struct HammerOnPullOffSegment;
 struct Harmony;
 struct HarmonicMark;
 struct HarpPedalDiagram;
@@ -99,7 +96,6 @@ struct KeySig;
 struct LayoutBreak;
 struct LaissezVib;
 struct LetRing;
-struct LineSegment;
 struct Location;
 struct Lyrics;
 struct LyricsLine;
@@ -140,7 +136,6 @@ struct SharedPart;
 struct SLine;
 struct Slur;
 struct SlurTie;
-struct SlurTieSegment;
 struct Spanner;
 struct Spacer;
 struct Staff;
@@ -161,7 +156,6 @@ struct BSymbol;
 struct FSymbol;
 
 struct Tapping;
-struct TappingHalfSlur;
 struct Text;
 struct TextLine;
 struct TextLineBase;
@@ -234,7 +228,7 @@ struct TRead {
     static void read(GradualTempoChange *c, XmlReader &xml, ReadContext &ctx);
     static void read(Groups *g, XmlReader &xml, ReadContext &ctx);
     static void read(GuitarBend *g, XmlReader &xml, ReadContext &ctx);
-    static void read(GuitarBendHold *h, XmlReader &xml, ReadContext &ctx);
+    static void read_authored_guitar_bend_hold(GuitarBend &owner, XmlReader &xml, ReadContext &ctx);
 
     static void read(Hairpin *h, XmlReader &xml, ReadContext &ctx);
     static void read(HammerOnPullOff *h, XmlReader &xml, ReadContext &ctx);
@@ -253,7 +247,6 @@ struct TRead {
     static void read(LaissezVib *lv, XmlReader &xml, ReadContext &ctx);
     static void read(LayoutBreak *b, XmlReader &xml, ReadContext &ctx);
     static void read(LetRing *r, XmlReader &xml, ReadContext &ctx);
-    static void read(LineSegment *l, XmlReader &xml, ReadContext &ctx);
     static void read(Location *l, XmlReader &xml, ReadContext &ctx);
     static void read(Lyrics *l, XmlReader &xml, ReadContext &ctx);
     static void read(LyricsLine *l, XmlReader &xml, ReadContext &ctx);
@@ -291,7 +284,6 @@ struct TRead {
     static void read(SLine *l, XmlReader &xml, ReadContext &ctx);
     static void read(Slur *s, XmlReader &xml, ReadContext &ctx);
     static void read(SlurTie *s, XmlReader &xml, ReadContext &ctx);
-    static void read(SlurTieSegment *s, XmlReader &xml, ReadContext &ctx);
     static void read(Spacer *s, XmlReader &xml, ReadContext &ctx);
     static void read(Staff *s, XmlReader &xml, ReadContext &ctx);
     static void read(StaffState *s, XmlReader &xml, ReadContext &ctx);
@@ -312,7 +304,7 @@ struct TRead {
     static void read(FSymbol *sym, XmlReader &xml, ReadContext &ctx);
 
     static void read(Tapping *t, XmlReader &xml, ReadContext &ctx);
-    static void read(TappingHalfSlur *t, XmlReader &xml, ReadContext &ctx);
+    static void read_authored_tapping_half_slur(Tapping &owner, XmlReader &xml, ReadContext &ctx);
     static void read(Text *t, XmlReader &xml, ReadContext &ctx);
     static void read(TextLine *l, XmlReader &xml, ReadContext &ctx);
     static void read(TextLineBase *b, XmlReader &xml, ReadContext &ctx);
@@ -338,8 +330,16 @@ struct TRead {
     static bool read_styled_property(EngravingItem *item, loia::StrView tag, XmlReader &xml, ReadContext &ctx);
 
     static bool read_item_properties(EngravingItem *item, XmlReader &xml, ReadContext &ctx);
-    static bool read_authored_property(AuthoredChildReadState &state, loia::StrView tag, XmlReader &xml, ReadContext &ctx, Pid pid);
+    static bool read_authored_property(AuthoredChildReadState &state, loia::StrView tag, XmlReader &xml, ReadContext &ctx, Pid pid,
+                                       PropertyFlags flags = PropertyFlags::NOSTYLE);
     static bool read_authored_item_property(AuthoredChildReadState &state, XmlReader &xml, ReadContext &ctx);
+    static bool read_authored_nested_spanner_property(AuthoredChildReadState &state, XmlReader &xml, ReadContext &ctx);
+    static void read_authored_segment_text(EngravingItem &owner, AuthoredChildKey key, ElementType type, TextStyleType default_style,
+                                           bool on_staff, XmlReader &xml, ReadContext &ctx);
+    static void read_authored_line_segment(EngravingItem &owner, AuthoredChildKey key, ElementType seg_type, bool on_staff,
+                                           bool has_styled_min_distance, XmlReader &xml, ReadContext &ctx);
+    static void read_authored_slur_tie_segment(EngravingItem &owner, AuthoredChildKey key, ElementType seg_type, XmlReader &xml,
+                                               ReadContext &ctx);
     static bool read_box_properties(Box *b, XmlReader &xml, ReadContext &ctx);
     static bool read_text_properties(TextBase *t, XmlReader &xml, ReadContext &ctx);
 
@@ -352,11 +352,8 @@ struct TRead {
     static bool read_properties(Clef *c, XmlReader &xml, ReadContext &ctx);
     static bool read_properties(Fermata *f, XmlReader &xml, ReadContext &ctx);
 
-    static bool read_properties(GuitarBendSegment *g, loia::StrView tag, XmlReader &xml, ReadContext &);
-
     static bool read_properties(Instrument *item, XmlReader &xml, ReadContext &ctx, Part *part, bool *custom_drumset);
 
-    static bool read_properties(LineSegment *l, XmlReader &xml, ReadContext &ctx);
     static bool read_properties(Lyrics *l, XmlReader &xml, ReadContext &ctx);
 
     static bool read_properties(MMRest *r, XmlReader &xml, ReadContext &ctx);
@@ -405,8 +402,6 @@ private:
 
     static void read_page_lock(Score *score, XmlReader &e);
     static void read_system_lock(Score *score, XmlReader &e);
-
-    static void read_hopo_text(HammerOnPullOffSegment *hopo_seg, XmlReader &xml, ReadContext &ctx, int idx);
 
     static loia::String line_break_from_tag(const loia::String &str);
 

@@ -471,6 +471,83 @@ TEST(Read, SpannerSegmentAddressPreparesFreshDisplaySegments) {
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 2u);
 }
 
+TEST(Read, SpannerSegmentAddressReadsAndRejectsEdits) {
+    const auto find_prop = [](const loia::Vec<engrave::PropertyRead> &props, loia::StrView name) -> const engrave::PropertyRead * {
+        for (const auto &prop : props) {
+            if (prop.name == name) return &prop;
+        }
+        return nullptr;
+    };
+
+    {
+        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
+        ASSERT_TRUE(opened);
+        auto &document = **opened;
+        const auto hairpins = document.query({.types = loia::Vec<loia::String>::of("HairPin")});
+        ASSERT_TRUE(hairpins);
+        ASSERT_FALSE(hairpins->elements.empty());
+        const auto id = hairpins->elements.front().id;
+
+        const auto all = document.get(engrave::Address{engrave::SpannerSegmentAddress{id, 0}});
+        ASSERT_TRUE(all) << all.error().message.c_str();
+        EXPECT_EQ(all->size(), 19u);
+        const auto *min_dist = find_prop(*all, "minDistance");
+        ASSERT_NE(min_dist, nullptr);
+        EXPECT_TRUE(min_dist->styled);
+        EXPECT_TRUE(min_dist->is_default);
+        const auto *visible = find_prop(*all, "visible");
+        ASSERT_NE(visible, nullptr);
+        EXPECT_TRUE(loia::get<bool>(visible->value));
+        EXPECT_TRUE(visible->is_default);
+        EXPECT_FALSE(visible->styled);
+
+        const auto oob = document.get(engrave::Address{engrave::SpannerSegmentAddress{id, 99}});
+        ASSERT_FALSE(oob);
+        EXPECT_EQ(oob.error().code, engrave::ErrorCode::STALE_HANDLE);
+
+        const auto edit_valid = document.edit(
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 0}}, "visible", false})});
+        ASSERT_FALSE(edit_valid);
+        EXPECT_EQ(edit_valid.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
+        EXPECT_TRUE(edit_valid.error().message.contains("layout builds this element"));
+
+        const auto edit_oob = document.edit(
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 99}}, "visible", false})});
+        ASSERT_FALSE(edit_oob);
+        EXPECT_EQ(edit_oob.error().code, engrave::ErrorCode::STALE_HANDLE);
+    }
+
+    {
+        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/slurs.mscz"));
+        ASSERT_TRUE(opened);
+        auto &document = **opened;
+        const auto slurs = document.query({.types = loia::Vec<loia::String>::of("Slur")});
+        ASSERT_TRUE(slurs);
+        ASSERT_FALSE(slurs->elements.empty());
+        const auto all = document.get(engrave::Address{engrave::SpannerSegmentAddress{slurs->elements.front().id, 0}});
+        ASSERT_TRUE(all) << all.error().message.c_str();
+        EXPECT_EQ(all->size(), 23u);
+        EXPECT_NE(find_prop(*all, "o1"), nullptr);
+        EXPECT_NE(find_prop(*all, "o4"), nullptr);
+        const auto *min_dist = find_prop(*all, "minDistance");
+        ASSERT_NE(min_dist, nullptr);
+        EXPECT_FALSE(min_dist->styled);
+    }
+
+    {
+        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/tab_grace_prebend.mscx"));
+        ASSERT_TRUE(opened);
+        auto &document = **opened;
+        const auto bends = document.query({.types = loia::Vec<loia::String>::of("GuitarBend")});
+        ASSERT_TRUE(bends);
+        ASSERT_FALSE(bends->elements.empty());
+        const auto all = document.get(engrave::Address{engrave::SpannerSegmentAddress{bends->elements.front().id, 0}});
+        ASSERT_TRUE(all) << all.error().message.c_str();
+        EXPECT_EQ(all->size(), 20u);
+        EXPECT_NE(find_prop(*all, "bendVertexOffset"), nullptr);
+    }
+}
+
 TEST(Read, SemanticDocumentBoundariesDeferAllLayoutUntilFirstRender) {
     using namespace mu::engraving;
     ItemLayoutSpy spy;

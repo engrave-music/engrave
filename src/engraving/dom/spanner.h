@@ -33,6 +33,40 @@
 namespace mu::engraving {
 struct Spanner;
 
+constexpr ElementType spanner_segment_type(ElementType spanner_type) noexcept {
+    switch (spanner_type) {
+        case ElementType::SLUR: return ElementType::SLUR_SEGMENT;
+        case ElementType::TIE: return ElementType::TIE_SEGMENT;
+        case ElementType::LAISSEZ_VIB: return ElementType::LAISSEZ_VIB_SEGMENT;
+        case ElementType::PARTIAL_TIE: return ElementType::PARTIAL_TIE_SEGMENT;
+        case ElementType::HAMMER_ON_PULL_OFF: return ElementType::HAMMER_ON_PULL_OFF_SEGMENT;
+        case ElementType::TAPPING_HALF_SLUR: return ElementType::TAPPING_HALF_SLUR_SEGMENT;
+        case ElementType::LYRICSLINE: return ElementType::LYRICSLINE_SEGMENT;
+        case ElementType::PARTIAL_LYRICSLINE: return ElementType::PARTIAL_LYRICSLINE_SEGMENT;
+        case ElementType::TRILL: return ElementType::TRILL_SEGMENT;
+        case ElementType::GLISSANDO: return ElementType::GLISSANDO_SEGMENT;
+        case ElementType::VIBRATO: return ElementType::VIBRATO_SEGMENT;
+        case ElementType::GUITAR_BEND: return ElementType::GUITAR_BEND_SEGMENT;
+        case ElementType::GUITAR_BEND_HOLD: return ElementType::GUITAR_BEND_HOLD_SEGMENT;
+        case ElementType::HAIRPIN: return ElementType::HAIRPIN_SEGMENT;
+        case ElementType::LET_RING: return ElementType::LET_RING_SEGMENT;
+        case ElementType::GRADUAL_TEMPO_CHANGE: return ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT;
+        case ElementType::TEXTLINE: return ElementType::TEXTLINE_SEGMENT;
+        case ElementType::OTTAVA: return ElementType::OTTAVA_SEGMENT;
+        case ElementType::PALM_MUTE: return ElementType::PALM_MUTE_SEGMENT;
+        case ElementType::PICK_SCRAPE: return ElementType::PICK_SCRAPE_SEGMENT;
+        case ElementType::WHAMMY_BAR: return ElementType::WHAMMY_BAR_SEGMENT;
+        case ElementType::RASGUEADO: return ElementType::RASGUEADO_SEGMENT;
+        case ElementType::HARMONIC_MARK: return ElementType::HARMONIC_MARK_SEGMENT;
+        case ElementType::PEDAL: return ElementType::PEDAL_SEGMENT;
+        case ElementType::VOLTA: return ElementType::VOLTA_SEGMENT;
+        case ElementType::NOTELINE: return ElementType::NOTELINE_SEGMENT;
+        default: return ElementType::INVALID;
+    }
+}
+
+Sid spanner_segment_min_distance_sid(ElementType segment_type, bool system_flag) noexcept;
+
 //!    parent: the Spanner it belongs to; placed on a System during layout
 
 struct SpannerSegment : EngravingItem {
