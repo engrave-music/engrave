@@ -227,7 +227,6 @@ IdClass id_class(const EngravingObject &object) {
         case ElementType::MMREST_RANGE:
         case ElementType::MEASURE_NUMBER:
         case ElementType::STAFF_LINES:
-        case ElementType::LEDGER_LINE:
         case ElementType::STEM:
         case ElementType::STEM_SLASH:
         case ElementType::HOOK:

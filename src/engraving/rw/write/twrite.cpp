@@ -80,7 +80,6 @@
 #include "dom/keysig.h"
 #include "dom/laissezvib.h"
 #include "dom/layoutbreak.h"
-#include "dom/ledgerline.h"
 #include "dom/letring.h"
 #include "dom/linkedobjects.h"
 #include "dom/location.h"
@@ -209,7 +208,6 @@ void TWrite::write_item(const EngravingItem *item, XmlWriter &xml, WriteContext 
         case ElementType::KEYSIG: write(item_cast<const KeySig *>(item), xml, ctx); break;
         case ElementType::LAISSEZ_VIB: write(item_cast<const LaissezVib *>(item), xml, ctx); break;
         case ElementType::LAYOUT_BREAK: write(item_cast<const LayoutBreak *>(item), xml, ctx); break;
-        case ElementType::LEDGER_LINE: write(item_cast<const LedgerLine *>(item), xml, ctx); break;
         case ElementType::LET_RING: write(item_cast<const LetRing *>(item), xml, ctx); break;
         case ElementType::LYRICS: write(item_cast<const Lyrics *>(item), xml, ctx); break;
         case ElementType::LYRICSLINE: write(item_cast<const LyricsLine *>(item), xml, ctx); break;
@@ -2503,16 +2501,6 @@ void TWrite::write(const LayoutBreak *item, XmlWriter &xml, WriteContext &ctx) {
         write_property(item, xml, id);
     }
 
-    xml.end_element();
-}
-
-void TWrite::write(const LedgerLine *item, XmlWriter &xml, WriteContext &) {
-    xml.start_element(item);
-    xml.tag("lineWidth", item->width() / source_spatium(*item));
-    xml.tag("lineLen", item->len() / source_spatium(*item));
-    if (!item->vertical()) {
-        xml.tag("vertical", item->vertical());
-    }
     xml.end_element();
 }
 

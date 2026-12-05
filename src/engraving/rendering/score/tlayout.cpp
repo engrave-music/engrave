@@ -68,7 +68,6 @@
 #include "dom/instrumentname.h"
 #include "dom/jump.h"
 #include "dom/keysig.h"
-#include "dom/ledgerline.h"
 #include "dom/letring.h"
 #include "dom/line.h"
 #include "dom/linkedobjects.h"
@@ -263,7 +262,6 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
         case ElementType::LAYOUT_BREAK: break;
         case ElementType::LET_RING: layout_let_ring(item_cast<LetRing *>(item), ctx); break;
         case ElementType::LET_RING_SEGMENT: layout_let_ring_segment(item_cast<LetRingSegment *>(item), ctx); break;
-        case ElementType::LEDGER_LINE: layout_ledger_line(item_cast<LedgerLine *>(item), ctx); break;
         case ElementType::LYRICS: layout_lyrics(item_cast<Lyrics *>(item), ctx); break;
         case ElementType::LYRICSLINE_SEGMENT: layout_lyrics_line_segment(item_cast<LyricsLineSegment *>(item), ctx); break;
         case ElementType::PARTIAL_LYRICSLINE_SEGMENT: layout_lyrics_line_segment(item_cast<LyricsLineSegment *>(item), ctx); break;
@@ -3389,25 +3387,19 @@ void TLayout::layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, cons
 
 void TLayout::layout_laissez_vib([[maybe_unused]] LaissezVib *item) {}
 
-static void layout_ledger_line(const LedgerLine *item, const LayoutContext &ctx, LedgerLine::LayoutData *ldata) {
-    double chord_mag = item->chord()->mag();
-    ldata->set_mag(chord_mag);
-    ldata->line_width = ctx.conf().style_absolute(Sid::LEDGER_LINE_WIDTH) * chord_mag;
-    if (item->staff()) {
-        const_cast<LedgerLine *>(item)->set_color(item->staff()->staff_type(item->tick())->color());
-    }
-    double w2 = ldata->line_width * .5;
+void TLayout::layout_ledger_line(const Chord *chord, Chord::LedgerLineData &ll, const LayoutContext &ctx) {
+    const double chord_mag = chord->mag();
+    ll.line_width = ctx.conf().style_absolute(Sid::LEDGER_LINE_WIDTH) * chord_mag;
+    const staff_idx_t line_staff_idx = track2staff(ll.track);
+    const Staff *line_staff = line_staff_idx != muse::nidx ? ctx.dom().staff(line_staff_idx) : nullptr;
+    ll.color = line_staff ? line_staff->staff_type(chord->tick())->color() : chord->configuration()->default_color();
+    const double w2 = ll.line_width * 0.5;
 
-    if (item->vertical()) {
-        ldata->set_bbox(-w2, 0, w2, item->len());
+    if (ll.vertical) {
+        ll.bbox = RectF(-w2, 0.0, w2, ll.len);
     } else {
-        ldata->set_bbox(0, -w2, item->len(), 2 * w2);
+        ll.bbox = RectF(0.0, -w2, ll.len, 2.0 * w2);
     }
-}
-
-void TLayout::layout_ledger_line(LedgerLine *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    ::layout_ledger_line(item, ctx, item->mutldata());
 }
 
 void TLayout::layout_let_ring(LetRing *item, LayoutContext &ctx) {

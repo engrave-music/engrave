@@ -29,7 +29,6 @@
 #include "factory.h"
 #include "hook.h"
 #include "laissezvib.h"
-#include "ledgerline.h"
 #include "log.h"
 #include "masterscore.h"
 #include "measure.h"

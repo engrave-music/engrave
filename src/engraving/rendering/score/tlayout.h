@@ -113,7 +113,6 @@ struct HammerOnPullOffSegment;
 struct HammerOnPullOffText;
 struct HarmonicMarkSegment;
 
-struct LedgerLine;
 struct LetRing;
 struct LetRingSegment;
 struct LineSegment;
@@ -249,7 +248,7 @@ struct TLayout {
     static void layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, const LayoutConfiguration &conf);
 
     static void layout_laissez_vib(LaissezVib *item);
-    static void layout_ledger_line(LedgerLine *item, LayoutContext &ctx);
+    static void layout_ledger_line(const Chord *chord, Chord::LedgerLineData &ll, const LayoutContext &ctx);
     static void layout_let_ring(LetRing *item, LayoutContext &ctx);
     static void layout_let_ring_segment(LetRingSegment *item, LayoutContext &ctx);
     static void layout_line_segment(LineSegment *item, LayoutContext &ctx); // factory

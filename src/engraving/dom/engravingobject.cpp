@@ -72,7 +72,6 @@ bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent)
         case ElementType::STEM:
         case ElementType::HOOK:
         case ElementType::STEM_SLASH:
-        case ElementType::LEDGER_LINE:
         case ElementType::TAB_DURATION_SYMBOL:
         case ElementType::GUITAR_BEND_HOLD:
         case ElementType::TAPPING_HALF_SLUR:

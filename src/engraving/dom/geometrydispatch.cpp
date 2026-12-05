@@ -48,7 +48,6 @@
 #include "keysig.h"
 #include "laissezvib.h"
 #include "layoutbreak.h"
-#include "ledgerline.h"
 #include "letring.h"
 #include "lyrics.h"
 #include "marker.h"
@@ -218,7 +217,7 @@ struct GeometryDispatch::Impl {
         bind_item<Arpeggio>(result, seen, ElementType::ARPEGGIO);
         bind_item<ChordBracket>(result, seen, ElementType::CHORD_BRACKET);
         bind_item<Accidental>(result, seen, ElementType::ACCIDENTAL);
-        bind_item<LedgerLine>(result, seen, ElementType::LEDGER_LINE);
+        bind_sentinel(seen, ElementType::LEDGER_LINE);
         bind_item<Stem>(result, seen, ElementType::STEM);
         bind_item<Hook>(result, seen, ElementType::HOOK);
         bind_item<Note>(result, seen, ElementType::NOTE);

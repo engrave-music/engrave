@@ -32,7 +32,6 @@
 #include "dom/instrumentname.h"
 #include "dom/keysig.h"
 #include "dom/laissezvib.h"
-#include "dom/ledgerline.h"
 #include "dom/lyrics.h"
 #include "dom/measure.h"
 #include "dom/measurerepeat.h"
@@ -138,7 +137,6 @@ using LayoutDataTypes = LayoutDataDispatch<
                       ElementType::TAPPING_HALF_SLUR_SEGMENT>,
     LayoutDataBinding<Harmony, 16, ElementType::HARMONY>, LayoutDataBinding<InstrumentName, 16, ElementType::INSTRUMENT_NAME>,
     LayoutDataBinding<KeySig, 16, ElementType::KEYSIG>, LayoutDataBinding<LaissezVibSegment, 16, ElementType::LAISSEZ_VIB_SEGMENT>,
-    LayoutDataBinding<LedgerLine, 64, ElementType::LEDGER_LINE>,
     LayoutDataBinding<LyricsLineSegment, 16, ElementType::LYRICSLINE_SEGMENT, ElementType::PARTIAL_LYRICSLINE_SEGMENT>,
     LayoutDataBinding<MeasureBase, 16, ElementType::HBOX, ElementType::VBOX, ElementType::TBOX, ElementType::FBOX>,
     LayoutDataBinding<Segment, 64, ElementType::SEGMENT>, LayoutDataBinding<Measure, 64, ElementType::MEASURE>,

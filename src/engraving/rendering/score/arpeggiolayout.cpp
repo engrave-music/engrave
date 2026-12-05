@@ -26,7 +26,6 @@
 #include "chordlayout.h"
 #include "dom/arpeggio.h"
 #include "dom/chord.h"
-#include "dom/ledgerline.h"
 #include "dom/part.h"
 #include "dom/score.h"
 #include "dom/segment.h"

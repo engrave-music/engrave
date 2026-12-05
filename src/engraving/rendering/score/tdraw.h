@@ -73,7 +73,6 @@ struct Jump;
 
 struct KeySig;
 
-struct LedgerLine;
 struct LetRingSegment;
 struct Lyrics;
 struct LyricsLineSegment;
@@ -197,7 +196,6 @@ private:
     static void draw(const KeySig *item, muse::draw::Painter *painter);
 
     static void draw(const LaissezVibSegment *item, muse::draw::Painter *painter);
-    static void draw(const LedgerLine *item, muse::draw::Painter *painter);
     static void draw(const LetRingSegment *item, muse::draw::Painter *painter);
     static void draw(const Lyrics *item, muse::draw::Painter *painter);
     static void draw(const LyricsLineSegment *item, muse::draw::Painter *painter);

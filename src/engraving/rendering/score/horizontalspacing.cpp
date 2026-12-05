@@ -1392,7 +1392,7 @@ double HorizontalSpacing::compute_padding(const ShapeElement &r1, const ShapeEle
     ElementType type1 = r1.type();
     ElementType type2 = r2.type();
     if (type1 == ElementType::PARENTHESIS || type2 == ElementType::PARENTHESIS) {
-        return ParenthesisLayout::compute_parenthesis_padding(item1, item2);
+        return ParenthesisLayout::compute_parenthesis_padding(item1, type1, item2, type2);
     }
     const PaddingTable &padding_table = item1->score()->padding_tables().horizontal_padding_table();
 

@@ -33,6 +33,7 @@
 #include "dom/note.h"
 #include "dom/page.h"
 #include "dom/score.h"
+#include "dom/staff.h"
 #include "dom/system.h"
 #include "draw/painter.h"
 #include "log.h"
@@ -168,6 +169,37 @@ void append_jianpu_duration_lines(const ChordRest *cr, const RectF &rect, loia::
     }
 }
 
+void append_ledger_lines(const Chord *chord, const RectF &rect, loia::Vec<PaintSortEntry> &entries) {
+    const Staff *st = chord->staff();
+    if (st && !st->show_ledger_lines(chord->tick())) {
+        return;
+    }
+    const auto &lines = chord->ledger_lines();
+    if (lines.empty()) {
+        return;
+    }
+    const PointF chord_page_pos = chord->page_pos();
+    const int z = default_z(ElementType::LEDGER_LINE);
+    for (uint32_t i = 0; i < static_cast<uint32_t>(lines.size()); ++i) {
+        const Chord::LedgerLineData &ll = lines[i];
+        if (!ll.visible) {
+            continue;
+        }
+        const PointF page_pos = chord_page_pos + ll.pos;
+        if (!ll.bbox.translated(page_pos).intersects(rect)) {
+            continue;
+        }
+        entries.push_back(PaintSortEntry{
+            .item = chord,
+            .kind = ElementType::LEDGER_LINE,
+            .sub_index = i,
+            .z = z,
+            .track = ll.track,
+            .page_pos = page_pos,
+        });
+    }
+}
+
 void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &rect, loia::Vec<PaintSortEntry> &entries,
                                       loia::HashSet<const EngravingItem *> &seen) {
     if (item->collect_for_drawing() && item->page_bounding_rect().intersects(rect) && item->display_visible() &&
@@ -208,13 +240,17 @@ void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &re
                     });
                 }
             }
-            // Chord::scan_elements_impl omits the Chord itself, so emit its duration lines on first note visit.
+            // Chord::scan_elements_impl omits the Chord itself, so emit its layout artifacts on first note visit.
             if (const Chord *chord = note->chord(); chord && seen.insert(chord).second) {
+                append_ledger_lines(chord, rect, entries);
                 append_jianpu_duration_lines(chord, rect, entries);
             }
             break;
         }
         case ElementType::CHORD:
+            append_ledger_lines(to_chord(item), rect, entries);
+            append_jianpu_duration_lines(to_chord_rest(item), rect, entries);
+            break;
         case ElementType::REST:
         case ElementType::MMREST:
         case ElementType::MEASURE_REPEAT: append_jianpu_duration_lines(to_chord_rest(item), rect, entries); break;

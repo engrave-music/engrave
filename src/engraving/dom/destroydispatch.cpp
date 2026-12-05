@@ -52,7 +52,6 @@
 #include "keysig.h"
 #include "laissezvib.h"
 #include "layoutbreak.h"
-#include "ledgerline.h"
 #include "letring.h"
 #include "lyrics.h"
 #include "marker.h"
@@ -209,7 +208,7 @@ struct DestroyDispatch::Impl {
         bind<Arpeggio>(result, seen, ElementType::ARPEGGIO);
         bind<ChordBracket>(result, seen, ElementType::CHORD_BRACKET);
         bind<Accidental>(result, seen, ElementType::ACCIDENTAL);
-        bind<LedgerLine>(result, seen, ElementType::LEDGER_LINE);
+        bind_sentinel(seen, ElementType::LEDGER_LINE);
         bind<Stem>(result, seen, ElementType::STEM);
         bind<Hook>(result, seen, ElementType::HOOK);
         bind<Note>(result, seen, ElementType::NOTE);

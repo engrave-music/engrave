@@ -36,8 +36,9 @@ struct ParenthesisLayout {
     static void layout_chord_parentheses(const Chord *chord, const LayoutContext &ctx);
     static void layout_parenthesis(Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx);
 
-    static double compute_parenthesis_padding(const EngravingItem *item1, const EngravingItem *item2);
-    static double compute_internal_parenthesis_padding(const EngravingItem *item1, const EngravingItem *item2);
+    static double compute_parenthesis_padding(const EngravingItem *item1, ElementType type1, const EngravingItem *item2, ElementType type2);
+    static double compute_internal_parenthesis_padding(const EngravingItem *item1, ElementType type1, const EngravingItem *item2,
+                                                       ElementType type2);
 
     static void create_path_and_shape(Parenthesis *item, Parenthesis::LayoutData *ldata);
     static void create_smufl_shape(Parenthesis *item, Parenthesis::LayoutData *ldata);
@@ -56,7 +57,8 @@ private:
 
     static Shape get_note_shape(const Note *note, Parenthesis *paren);
 
-    static bool is_internal_paren_padding(const EngravingItem *item1, const EngravingItem *item2);
-    static double compute_external_parenthesis_padding(const EngravingItem *item1, const EngravingItem *item2);
+    static bool is_internal_paren_padding(const EngravingItem *item1, ElementType type1, const EngravingItem *item2, ElementType type2);
+    static double compute_external_parenthesis_padding(const EngravingItem *item1, ElementType type1, const EngravingItem *item2,
+                                                       ElementType type2);
 };
 } // namespace mu::engraving::rendering::score

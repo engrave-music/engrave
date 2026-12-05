@@ -49,7 +49,6 @@
 #include "hook.h"
 #include "infrastructure/eidregister.h"
 #include "key.h"
-#include "ledgerline.h"
 #include "log.h"
 #include "masterscore.h"
 #include "measure.h"
@@ -584,7 +583,6 @@ void Chord::add_impl(EngravingItem *e) {
             grace_notes_.insert(grace_notes_.begin() + idx, gc);
             for (size_t i = idx; i < grace_notes_.size(); ++i) grace_notes_[i]->set_grace_index(i);
         } break;
-        case ElementType::LEDGER_LINE: ASSERT_X("Chord::add ledgerline"); break;
         case ElementType::ARTICULATION:
         case ElementType::ORNAMENT:
         case ElementType::TAPPING: {
@@ -749,11 +747,6 @@ void Chord::process_siblings(loia::FnRef<void(EngravingItem *)> func, bool inclu
     if (tremolo_single_chord_) {
         func(tremolo_single_chord_);
     }
-    if (include_temporary_siblings) {
-        for (LedgerLine *ll : ledger_lines()) {
-            func(ll);
-        }
-    }
     for (Articulation *a : articulations_) {
         func(a);
     }
@@ -820,30 +813,9 @@ Chord::LayoutData::~LayoutData() {
         delete group.left;
         delete group.right;
     }
-    muse::delete_all(ledger_lines);
 }
 
-void Chord::resize_ledger_lines_to(size_t new_size) {
-    auto &lines = mutldata()->ledger_lines;
-    // Reserve ownership slots before parenting shells. A failed growth must not
-    // leave an attached ledger line outside the payload's owning vector.
-    if (new_size > lines.max_size()) {
-        throw std::length_error("Chord::resize_ledger_lines_to exceeds max_size");
-    }
-    if (!lines.try_reserve(new_size)) {
-        throw std::bad_alloc();
-    }
-    while (lines.size() < new_size) {
-        auto *line = new LedgerLine(this);
-        line->set_generated(true);
-        lines.push_back(line);
-    }
-    while (lines.size() > new_size) {
-        assert(lines.back()->generated());
-        rendering::score::LayoutDataStore::delete_layout_child(lines.back());
-        lines.pop_back();
-    }
-}
+void Chord::resize_ledger_lines_to(size_t new_size) { mutldata()->ledger_lines.resize(new_size); }
 
 void Chord::set_beam_extension(double extension) {
     if (stem()) {
@@ -1015,12 +987,6 @@ void Chord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     }
     if (tremolo_single_chord_) {
         func(tremolo_single_chord_);
-    }
-    const Staff *st = staff();
-    if ((st && st->show_ledger_lines(tick())) || !st) { // also for palette
-        for (LedgerLine *ll : ledger_lines()) {
-            func(ll);
-        }
     }
     for (Note *note : notes_) {
         note->scan_elements(func);

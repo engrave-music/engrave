@@ -76,7 +76,6 @@
 #include "../../dom/keysig.h"
 #include "../../dom/laissezvib.h"
 #include "../../dom/layoutbreak.h"
-#include "../../dom/ledgerline.h"
 #include "../../dom/letring.h"
 #include "../../dom/line.h"
 #include "../../dom/linkedobjects.h"
@@ -207,7 +206,6 @@ void TRead::read_item(EngravingItem *item, XmlReader &xml, ReadContext &ctx) {
         case ElementType::KEYSIG: read(item_cast<KeySig *>(item), xml, ctx); break;
         case ElementType::LAISSEZ_VIB: read(item_cast<LaissezVib *>(item), xml, ctx); break;
         case ElementType::LAYOUT_BREAK: read(item_cast<LayoutBreak *>(item), xml, ctx); break;
-        case ElementType::LEDGER_LINE: read(item_cast<LedgerLine *>(item), xml, ctx); break;
         case ElementType::LET_RING: read(item_cast<LetRing *>(item), xml, ctx); break;
         case ElementType::LYRICS: read(item_cast<Lyrics *>(item), xml, ctx); break;
         case ElementType::LYRICSLINE: read(item_cast<LyricsLine *>(item), xml, ctx); break;
@@ -2973,31 +2971,6 @@ void TRead::read(LayoutBreak *b, XmlReader &e, ReadContext &ctx) {
             e.unknown();
         }
     }
-}
-
-void TRead::read(LedgerLine *l, XmlReader &e, ReadContext &ctx) {
-    while (e.read_next_start_element()) {
-        if (!read_properties(l, e, ctx)) {
-            e.unknown();
-        }
-    }
-}
-
-bool TRead::read_properties(LedgerLine *l, XmlReader &e, ReadContext &) {
-    const loia::StrView tag(e.name());
-
-    if (tag == "lineWidth") {
-        //! NOTE Probably need to be removed, because it is calculated in Layout
-        LedgerLine::LayoutData *ldata = l->mutldata();
-        ldata->line_width = (e.read_double() * l->spatium());
-    } else if (tag == "lineLen") {
-        l->set_len(e.read_double() * l->spatium());
-    } else if (tag == "vertical") {
-        l->set_vertical(e.read_int());
-    } else {
-        return false;
-    }
-    return true;
 }
 
 void TRead::read(LetRing *r, XmlReader &e, ReadContext &ctx) {

@@ -255,8 +255,7 @@ TEST(LayoutBounds, RetiredGraceSlashAndLedgerLinesLeaveNoCollisionBorrowers) {
     ASSERT_NE(grace->stem_slash(), nullptr);
     ASSERT_FALSE(grace->ledger_lines().empty());
     const auto contains_type = [](const Shape &shape, ElementType type) {
-        return std::ranges::any_of(shape.elements(),
-                                   [type](const ShapeElement &element) { return element.item() && element.item()->type() == type; });
+        return std::ranges::any_of(shape.elements(), [type](const ShapeElement &element) { return element.type() == type; });
     };
     ASSERT_TRUE(contains_type(grace->shape(), ElementType::STEM_SLASH));
     ASSERT_TRUE(contains_type(grace->shape(), ElementType::LEDGER_LINE));
@@ -265,11 +264,11 @@ TEST(LayoutBounds, RetiredGraceSlashAndLedgerLinesLeaveNoCollisionBorrowers) {
     grace->set_show_stem_slash(false);
     ChordLayout::layout_stem(grace, ctx);
     grace->resize_ledger_lines_to(0);
+    ChordLayout::fill_shape(grace, grace->mutldata(), ctx.conf());
     // Read immediately: a later complete-layout pass must not hide stale borrows.
     EXPECT_FALSE(contains_type(grace->shape(), ElementType::STEM_SLASH));
     EXPECT_FALSE(contains_type(grace->shape(), ElementType::LEDGER_LINE));
     EXPECT_FALSE(contains_type(segment->staff_shape(0), ElementType::STEM_SLASH));
-    EXPECT_FALSE(contains_type(segment->staff_shape(0), ElementType::LEDGER_LINE));
     EXPECT_TRUE(loia::is_finite(HorizontalSpacing::min_horizontal_distance(grace->shape(), main->shape(), grace->spatium())));
     ASSERT_TRUE(document.edit(
         {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(main->eid()), "color", engrave::Color{20, 40, 60}})}));

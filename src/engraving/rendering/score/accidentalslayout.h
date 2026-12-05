@@ -34,7 +34,6 @@ namespace mu::engraving {
 struct Accidental;
 struct Chord;
 struct EngravingItem;
-struct LedgerLine;
 struct Shape;
 struct ShapeElement;
 } // namespace mu::engraving

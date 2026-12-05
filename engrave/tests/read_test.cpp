@@ -993,7 +993,7 @@ TEST(Read, LedgerLinesBelongToLayoutAndPreserveNormalizedSource) {
     EXPECT_EQ(source_structure(), structure_before);
     EXPECT_EQ(document.revision(), revision);
     ASSERT_FALSE(chord->ledger_lines().empty());
-    for (const auto *line : chord->ledger_lines()) EXPECT_TRUE(line->generated());
+    for (const auto &line : chord->ledger_lines()) EXPECT_GT(line.len, 0.0);
     EXPECT_EQ(chord->ledger_lines().data(), chord->ldata()->ledger_lines.data());
     chord->resize_ledger_lines_to(0);
     EXPECT_TRUE(chord->ledger_lines().empty());

@@ -43,7 +43,6 @@ struct AccidentalState;
 struct Arpeggio;
 struct Chord;
 struct Hook;
-struct LedgerLine;
 struct Note;
 struct NoteEventList;
 struct Stem;
@@ -190,6 +189,17 @@ private:
 
 using NoteParenthesisInfoList = loia::Vec<NoteParenthesisInfo *>;
 
+struct ChordLedgerLineData {
+    PointF pos;
+    RectF bbox;
+    double len = 0.0;
+    double line_width = 0.0;
+    Color color;
+    track_idx_t track = muse::nidx;
+    bool vertical = false;
+    bool visible = true;
+};
+
 struct Chord final : ChordRest {
 private:
     DECLARE_CLASSOF(ElementType::CHORD)
@@ -219,7 +229,9 @@ public:
     Chord *prev() const;
     Chord *next() const;
 
-    const loia::Vec<LedgerLine *> &ledger_lines() const { return ldata()->ledger_lines; }
+    using LedgerLineData = ChordLedgerLineData;
+
+    const loia::Vec<LedgerLineData> &ledger_lines() const { return ldata()->ledger_lines; }
 
     void resize_ledger_lines_to(size_t new_size);
 
@@ -482,7 +494,7 @@ public:
         Hook *hook = nullptr;
         StemSlash *stem_slash = nullptr;
         ~LayoutData();
-        loia::Vec<LedgerLine *> ledger_lines;
+        loia::Vec<LedgerLineData> ledger_lines;
     };
     DECLARE_LAYOUTDATA_METHODS(Chord)
 

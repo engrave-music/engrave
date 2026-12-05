@@ -32,7 +32,6 @@
 #include "dom/guitarbend.h"
 #include "dom/hook.h"
 #include "dom/laissezvib.h"
-#include "dom/ledgerline.h"
 #include "dom/measure.h"
 #include "dom/note.h"
 #include "dom/parenthesis.h"
@@ -2320,8 +2319,8 @@ void SlurTieLayout::adjust_xfor_ledger_lines(TieSegment *tie_segment, bool start
 
     bool ledgers_above = false;
     bool ledgers_below = false;
-    for (LedgerLine *ledger : chord->ledger_lines()) {
-        if (ledger->y() < 0.0) {
+    for (const Chord::LedgerLineData &ledger : chord->ledger_lines()) {
+        if (ledger.pos.y() < 0.0) {
             ledgers_above = true;
         } else {
             ledgers_below = true;
@@ -2371,8 +2370,8 @@ void SlurTieLayout::adjust_yfor_ledger_lines(TieSegment *tie_segment, SlurTiePos
     int up_sign = tie->up() ? -1 : 1;
     double margin = 0.4 * spatium;
 
-    for (LedgerLine *ledger : chord->ledger_lines()) {
-        PointF ledger_pos = ledger->pos() + chord_system_pos;
+    for (const Chord::LedgerLineData &ledger : chord->ledger_lines()) {
+        PointF ledger_pos = ledger.pos + chord_system_pos;
         double y_diff = up_sign * (ledger_pos.y() - tie_point.y());
         bool collision = y_diff > 0 && y_diff < margin;
         if (collision) {

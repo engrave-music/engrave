@@ -100,7 +100,6 @@ struct KeySig;
 
 struct LayoutBreak;
 struct LaissezVib;
-struct LedgerLine;
 struct LetRing;
 struct LineSegment;
 struct Location;
@@ -258,7 +257,6 @@ struct TRead {
 
     static void read(LaissezVib *lv, XmlReader &xml, ReadContext &ctx);
     static void read(LayoutBreak *b, XmlReader &xml, ReadContext &ctx);
-    static void read(LedgerLine *l, XmlReader &xml, ReadContext &ctx);
     static void read(LetRing *r, XmlReader &xml, ReadContext &ctx);
     static void read(LineSegment *l, XmlReader &xml, ReadContext &ctx);
     static void read(Location *l, XmlReader &xml, ReadContext &ctx);
@@ -361,7 +359,6 @@ struct TRead {
 
     static bool read_properties(Instrument *item, XmlReader &xml, ReadContext &ctx, Part *part, bool *custom_drumset);
 
-    static bool read_properties(LedgerLine *l, XmlReader &xml, ReadContext &ctx);
     static bool read_properties(LineSegment *l, XmlReader &xml, ReadContext &ctx);
     static bool read_properties(Lyrics *l, XmlReader &xml, ReadContext &ctx);
 

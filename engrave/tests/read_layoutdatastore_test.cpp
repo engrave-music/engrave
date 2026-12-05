@@ -371,7 +371,7 @@ TEST(LayoutDataStore, DiscardRebuildPreservesRichTextHarmonyAndExcerptOutput) {
     expect_discard_rebuild_parity(document, **selected, selection);
 }
 
-TEST(LayoutDataStore, DiscardRetiresHiddenAndMmrSegmentViewsBeforeLedgerShells) {
+TEST(LayoutDataStore, DiscardRetiresHiddenAndMmrSegmentViewsBeforeLayoutShells) {
     using namespace mu::engraving;
     auto opened = g_engine->open(write470_fixture());
     ASSERT_TRUE(opened);
@@ -386,10 +386,13 @@ TEST(LayoutDataStore, DiscardRetiresHiddenAndMmrSegmentViewsBeforeLedgerShells) 
     auto *display = Factory::create_segment(mmr, SegmentType::CHORD_REST, Fraction(0, 1));
     mmr->add_output_segment(display);
     std::unique_ptr<Chord> chord(Factory::create_chord(hidden));
+    auto *stem = Factory::create_stem(chord.get());
+    chord->mutldata()->stem = stem;
     chord->resize_ledger_lines_to(1);
-    auto *ledger = chord->ldata()->ledger_lines.front();
-    hidden->staff_shape(0).add(Shape(muse::RectF(1, 2, 3, 4), ledger));
-    display->staff_shape(0).add(Shape(muse::RectF(1, 2, 3, 4), ledger));
+    hidden->staff_shape(0).add(Shape(muse::RectF(1, 2, 3, 4), stem));
+    hidden->staff_shape(0).add(muse::RectF(1, 2, 3, 4), chord.get(), ElementType::LEDGER_LINE);
+    display->staff_shape(0).add(Shape(muse::RectF(1, 2, 3, 4), stem));
+    display->staff_shape(0).add(muse::RectF(1, 2, 3, 4), chord.get(), ElementType::LEDGER_LINE);
     engrave::DocumentAccess::impl(**opened).discard_layout_output(master);
     EXPECT_EQ(measure->mm_rest(), nullptr);
     EXPECT_TRUE(hidden->staff_shape(0).empty());
@@ -398,7 +401,7 @@ TEST(LayoutDataStore, DiscardRetiresHiddenAndMmrSegmentViewsBeforeLedgerShells) 
     EXPECT_FALSE(chord->has_layout_data());
 }
 
-TEST(LayoutDataStore, LedgerOwnershipGrowthFailureDoesNotAttachAnUnownedShell) {
+TEST(LayoutDataStore, LedgerLineDataOwnsNoDomChildrenAndSurvivesDiscardRebuild) {
     using namespace mu::engraving;
     auto opened = g_engine->open(write470_fixture());
     ASSERT_TRUE(opened);
@@ -411,19 +414,17 @@ TEST(LayoutDataStore, LedgerOwnershipGrowthFailureDoesNotAttachAnUnownedShell) {
         });
         return out;
     };
-    chord->resize_ledger_lines_to(1);
-    const auto children = owned_children_of(*chord);
     const auto dummy_count = master.dummy()->owned().size();
-    const auto &lines = chord->ldata()->ledger_lines;
-    const auto size = lines.size();
-    EXPECT_THROW(chord->resize_ledger_lines_to(lines.max_size() + 1), std::length_error);
-    EXPECT_EQ(owned_children_of(*chord), children);
+    chord->resize_ledger_lines_to(1);
+    EXPECT_TRUE(owned_children_of(*chord).empty());
     EXPECT_EQ(master.dummy()->owned().size(), dummy_count);
-    EXPECT_EQ(lines.size(), size);
+    EXPECT_EQ(chord->ldata()->ledger_lines.size(), 1u);
     engrave::DocumentAccess::impl(**opened).discard_layout_output(master);
+    EXPECT_FALSE(chord->has_layout_data());
     EXPECT_TRUE(owned_children_of(*chord).empty());
     chord->resize_ledger_lines_to(2);
     EXPECT_EQ(chord->ldata()->ledger_lines.size(), 2u);
+    EXPECT_TRUE(owned_children_of(*chord).empty());
 }
 
 TEST(LayoutDataStore, ClosedDispatchKeepsColdDefaultsSparseAndPreservesLegacyPayloadProvenance) {
@@ -737,7 +738,7 @@ TEST(LayoutDataStore, GeneratedExcerptOutputIsDocumentOwnedBeforeRendering) {
     EXPECT_TRUE(std::ranges::any_of(outputs, [store](const auto &output) { return output.get() == store; }));
 }
 
-TEST(LayoutDataStore, RecursiveLedgerTeardownRetiresEveryPayload) {
+TEST(LayoutDataStore, RecursiveChordLayoutChildTeardownRetiresEveryPayload) {
     using namespace mu::engraving;
     auto opened = g_engine->open(write470_fixture());
     ASSERT_TRUE(opened);
@@ -745,9 +746,12 @@ TEST(LayoutDataStore, RecursiveLedgerTeardownRetiresEveryPayload) {
     auto &store = master.renderer()->layout_data_store(master);
     const auto before = store.size();
     std::unique_ptr<Chord> chord(Factory::create_chord(master.dummy()));
-    auto *ledger = new LedgerLine(chord.get());
-    chord->mutldata()->ledger_lines.push_back(ledger);
-    ledger->mutldata()->set_pos(1.25, 2.5);
+    chord->resize_ledger_lines_to(2);
+    EXPECT_EQ(store.size(), before + 1u);
+    auto *stem = Factory::create_stem(chord.get());
+    chord->mutldata()->stem = stem;
+    stem->mutldata()->set_pos(1.25, 2.5);
+    EXPECT_EQ(store.size(), before + 2u);
     chord.reset();
     EXPECT_EQ(store.size(), before);
 }

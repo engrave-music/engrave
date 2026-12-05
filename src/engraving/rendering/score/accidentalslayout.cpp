@@ -30,7 +30,6 @@
 #include "../paddingtable.h"
 #include "dom/accidental.h"
 #include "dom/chord.h"
-#include "dom/ledgerline.h"
 #include "dom/note.h"
 #include "dom/score.h"
 #include "layoutcontext.h"
@@ -255,8 +254,8 @@ void AccidentalsLayout::create_chords_shape(AccidentalsLayoutContext &ctx) {
 
     for (const Chord *chord : ctx.chords) {
         PointF chord_pos = keep_accidentals_close_to_chord(chord) ? PointF() : chord->pos();
-        for (const LedgerLine *ledger : chord->ledger_lines()) {
-            ctx.chords_shape.add(ledger->shape().translate(ledger->pos() + chord_pos));
+        for (const Chord::LedgerLineData &ledger : chord->ledger_lines()) {
+            ctx.chords_shape.add(ledger.bbox.translated(ledger.pos + chord_pos), chord, ElementType::LEDGER_LINE, false, ledger.visible);
         }
         for (const Note *note : chord->notes()) {
             SymId note_sym = note->ldata()->cached_notehead_sym;
@@ -737,8 +736,7 @@ double AccidentalsLayout::kerning_limitations_into_chord(Accidental *acc, const 
                                                          const AccidentalsLayoutContext &ctx) {
     AccidentalType acc_type = acc->accidental_type();
     if (chord_element.is_type(ElementType::LEDGER_LINE) && (acc_type == AccidentalType::NATURAL || acc_type == AccidentalType::SHARP)) {
-        const EngravingItem *chord_item = chord_element.item();
-        const double ledger_y = chord_item ? chord_item->y() : chord_element.center().y();
+        const double ledger_y = chord_element.center().y();
         if (ledger_y > acc_shape.top() && ledger_y < acc_shape.bottom()) {
             return acc_shape.right() - chord_element.left() + ctx.sharp_and_natural_ledger_line_padding();
         }
@@ -753,14 +751,14 @@ double AccidentalsLayout::compute_padding(Accidental *acc, const ShapeElement &c
     AccidentalType acc_type = acc->accidental_type();
     bool is_flat = acc_type == AccidentalType::FLAT || acc_type == AccidentalType::FLAT2;
 
-    bool kern_flat_into_ledger = is_flat && type == ElementType::LEDGER_LINE && item->y() > acc->note()->y();
+    bool kern_flat_into_ledger = is_flat && type == ElementType::LEDGER_LINE && chord_element.center().y() > acc->note()->y();
     if (kern_flat_into_ledger) {
         return 0.0;
     }
 
     const double y_approx_threshold_for_sharp_ledger_kerning = 1.1 * ctx.spatium();
     bool kern_sharp_into_ledger = acc_type == AccidentalType::SHARP && type == ElementType::LEDGER_LINE &&
-                                  item->y() > acc->note()->y() + y_approx_threshold_for_sharp_ledger_kerning;
+                                  chord_element.center().y() > acc->note()->y() + y_approx_threshold_for_sharp_ledger_kerning;
     if (kern_sharp_into_ledger) {
         return 0.0;
     }

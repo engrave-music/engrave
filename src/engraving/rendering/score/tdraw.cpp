@@ -61,7 +61,6 @@
 #include "dom/jump.h"
 #include "dom/keysig.h"
 #include "dom/laissezvib.h"
-#include "dom/ledgerline.h"
 #include "dom/letring.h"
 #include "dom/lyrics.h"
 #include "dom/marker.h"
@@ -193,7 +192,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
 
         case ElementType::KEYSIG: draw(item_cast<const KeySig *>(item), painter); break;
         case ElementType::LAISSEZ_VIB_SEGMENT: draw(item_cast<const LaissezVibSegment *>(item), painter); break;
-        case ElementType::LEDGER_LINE: draw(item_cast<const LedgerLine *>(item), painter); break;
         case ElementType::LET_RING_SEGMENT: draw(item_cast<const LetRingSegment *>(item), painter); break;
         case ElementType::LYRICS: draw(item_cast<const Lyrics *>(item), painter); break;
         case ElementType::LYRICSLINE_SEGMENT: draw(item_cast<const LyricsLineSegment *>(item), painter); break;
@@ -297,6 +295,22 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
             const ChordRest::JianpuDurationLineData &line = lines[sub_index];
             painter->set_pen(Pen(line.color, line.line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
             painter->draw_line(LineF(0.0, 0.0, line.len, 0.0));
+            break;
+        }
+        case ElementType::LEDGER_LINE: {
+            const Chord *chord = to_chord(owner);
+            if (chord->cross_measure() == CrossMeasure::SECOND) {
+                return;
+            }
+            const auto &lines = chord->ledger_lines();
+            IF_ASSERT_FAILED(sub_index < lines.size()) { return; }
+            const Chord::LedgerLineData &ll = lines[sub_index];
+            painter->set_pen(Pen(ll.color, ll.line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            if (ll.vertical) {
+                painter->draw_line(LineF(0.0, 0.0, 0.0, ll.len));
+            } else {
+                painter->draw_line(LineF(0.0, 0.0, ll.len, 0.0));
+            }
             break;
         }
         default: break;
@@ -1734,22 +1748,6 @@ void TDraw::draw(const LaissezVibSegment *item, muse::draw::Painter *painter) {
         item->draw_symbol(ldata->symbol, painter);
     } else {
         draw(static_cast<const TieSegment *>(item), painter);
-    }
-}
-
-void TDraw::draw(const LedgerLine *item, Painter *painter) {
-
-    if (item->chord()->cross_measure() == CrossMeasure::SECOND) {
-        return;
-    }
-
-    const LedgerLine::LayoutData *ldata = item->ldata();
-
-    painter->set_pen(Pen(item->cur_color(), ldata->line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
-    if (item->vertical()) {
-        painter->draw_line(LineF(0.0, 0.0, 0.0, item->len()));
-    } else {
-        painter->draw_line(LineF(0.0, 0.0, item->len(), 0.0));
     }
 }
 

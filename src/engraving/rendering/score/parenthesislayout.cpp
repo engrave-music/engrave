@@ -26,7 +26,6 @@
 
 #include "dom/chord.h"
 #include "dom/harmony.h"
-#include "dom/ledgerline.h"
 #include "dom/measure.h"
 #include "dom/note.h"
 #include "dom/parenthesis.h"
@@ -142,7 +141,7 @@ void ParenthesisLayout::layout_parentheses(Parenthesis *left_paren, Parenthesis 
     // is larger than the width of the item the parentheses surrounds. In this case, the result is visually unbalanced.  Move both parens
     // to the left (relative to the segment) in order to centre the item: (b  ) -> ( b )
     const double item_width = parent_width;
-    double paren_padding = compute_internal_parenthesis_padding(left_paren, right_paren);
+    double paren_padding = compute_internal_parenthesis_padding(left_paren, left_paren->type(), right_paren, right_paren->type());
 
     if (item_width >= paren_padding) {
         return;
@@ -171,23 +170,23 @@ void ParenthesisLayout::layout_parenthesis(Parenthesis *item, Parenthesis::Layou
     }
 }
 
-bool ParenthesisLayout::is_internal_paren_padding(const EngravingItem *item1, const EngravingItem *item2) {
+bool ParenthesisLayout::is_internal_paren_padding(const EngravingItem *item1, ElementType type1, const EngravingItem *item2,
+                                                  ElementType type2) {
     const Chord *chord1 = to_chord(item1->find_ancestor(ElementType::CHORD));
     const Chord *chord2 = to_chord(item2->find_ancestor(ElementType::CHORD));
-    const EngravingObject *parent1 = item1->ownership_parent();
-    const EngravingObject *parent2 = item2->ownership_parent();
+    const EngravingObject *parent1 = (type1 != item1->type()) ? item1 : item1->ownership_parent();
+    const EngravingObject *parent2 = (type2 != item2->type()) ? item2 : item2->ownership_parent();
 
-    bool internal_padding = (item1->is_parenthesis() && parent1 == item2) || (item2->is_parenthesis() && parent2 == item1) ||
-                            parent1 == parent2 || (chord1 && chord2 && chord1 == chord2);
+    bool internal_padding = (type1 == ElementType::PARENTHESIS && parent1 == item2) ||
+                            (type2 == ElementType::PARENTHESIS && parent2 == item1) || parent1 == parent2 ||
+                            (chord1 && chord2 && chord1 == chord2);
 
     return internal_padding;
 }
 
-double ParenthesisLayout::compute_external_parenthesis_padding(const EngravingItem *item1, const EngravingItem *item2) {
-    EngravingItem *parent = item1->is_parenthesis() ? item1->ownership_parent_item() : item2->ownership_parent_item();
-
-    ElementType type1 = item1->type();
-    ElementType type2 = item2->type();
+double ParenthesisLayout::compute_external_parenthesis_padding(const EngravingItem *item1, ElementType type1, const EngravingItem *item2,
+                                                               ElementType type2) {
+    EngravingItem *parent = type1 == ElementType::PARENTHESIS ? item1->ownership_parent_item() : item2->ownership_parent_item();
 
     const ParenPaddingTable &padding_table = parent->score()->padding_tables().parenthesis_padding_table_for(parent);
 
@@ -198,21 +197,23 @@ double ParenthesisLayout::compute_external_parenthesis_padding(const EngravingIt
     return padding;
 }
 
-double ParenthesisLayout::compute_parenthesis_padding(const EngravingItem *item1, const EngravingItem *item2) {
-    if (is_internal_paren_padding(item1, item2)) {
-        return compute_internal_parenthesis_padding(item1, item2);
+double ParenthesisLayout::compute_parenthesis_padding(const EngravingItem *item1, ElementType type1, const EngravingItem *item2,
+                                                      ElementType type2) {
+    if (is_internal_paren_padding(item1, type1, item2, type2)) {
+        return compute_internal_parenthesis_padding(item1, type1, item2, type2);
     }
 
-    return compute_external_parenthesis_padding(item1, item2);
+    return compute_external_parenthesis_padding(item1, type1, item2, type2);
 }
 
-double ParenthesisLayout::compute_internal_parenthesis_padding(const EngravingItem *item1, const EngravingItem *item2) {
-    bool paren_first = item1->is_parenthesis();
-    const EngravingItem *other = item1->is_parenthesis() ? item2 : item1;
+double ParenthesisLayout::compute_internal_parenthesis_padding(const EngravingItem *item1, ElementType type1, const EngravingItem *item2,
+                                                               ElementType type2) {
+    bool paren_first = type1 == ElementType::PARENTHESIS;
+    const ElementType other_type = paren_first ? type2 : type1;
     const double spatium = item1->style().spatium();
     double padding = 0.0;
 
-    switch (other->type()) {
+    switch (other_type) {
         case ElementType::NOTE:
             if (item1->staff_type() && item1->staff_type()->is_tab_staff()) {
                 padding = item1->style().style_s(Sid::TAB_FRET_PADDING).val() * spatium;

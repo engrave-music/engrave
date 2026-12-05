@@ -21,7 +21,6 @@
 #include "dom/harmony.h"
 #include "dom/hook.h"
 #include "dom/instrumentname.h"
-#include "dom/ledgerline.h"
 #include "dom/lyrics.h"
 #include "dom/measure.h"
 #include "dom/measurebase.h"
@@ -89,7 +88,6 @@ void for_each_layout_payload_child(const EngravingItem &owner, const EngravingIt
                 visit(group.left);
                 visit(group.right);
             }
-            for (auto *line : chord_data->ledger_lines) visit(line);
             break;
         }
         case ElementType::TUPLET: {

@@ -105,7 +105,6 @@ struct KeySig;
 struct LayoutBreak;
 struct LaissezVib;
 struct LaissezVibSegment;
-struct LedgerLine;
 struct LetRing;
 struct LetRingSegment;
 struct LineSegment;
@@ -744,7 +743,6 @@ public:
     CONVERT(is_pedal, PEDAL)
     CONVERT(is_pedal_segment, PEDAL_SEGMENT)
     CONVERT(is_ottava_segment, OTTAVA_SEGMENT)
-    CONVERT(is_ledger_line, LEDGER_LINE)
     CONVERT(is_volta_segment, VOLTA_SEGMENT)
     CONVERT(is_note_line, NOTELINE)
     CONVERT(is_note_line_segment, NOTELINE_SEGMENT)
@@ -1035,7 +1033,6 @@ CONVERT(TextLineSegment, to_text_line_segment, is_text_line_segment)
 CONVERT(Pedal, to_pedal, is_pedal)
 CONVERT(PedalSegment, to_pedal_segment, is_pedal_segment)
 CONVERT(OttavaSegment, to_ottava_segment, is_ottava_segment)
-CONVERT(LedgerLine, to_ledger_line, is_ledger_line)
 CONVERT(Volta, to_volta, is_volta)
 CONVERT(VoltaSegment, to_volta_segment, is_volta_segment)
 CONVERT(NoteLine, to_note_line, is_note_line)

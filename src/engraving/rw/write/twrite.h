@@ -87,7 +87,6 @@ struct Jump;
 struct KeySig;
 
 struct LayoutBreak;
-struct LedgerLine;
 struct LetRing;
 struct Location;
 struct Lyrics;
@@ -229,7 +228,6 @@ struct TWrite {
 
     static void write(const LaissezVib *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const LayoutBreak *item, XmlWriter &xml, WriteContext &ctx);
-    static void write(const LedgerLine *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const LetRing *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const Location *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const Lyrics *item, XmlWriter &xml, WriteContext &ctx);

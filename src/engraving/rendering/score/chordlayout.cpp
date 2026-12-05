@@ -49,7 +49,6 @@
 #include "dom/glissando.h"
 #include "dom/guitarbend.h"
 #include "dom/hook.h"
-#include "dom/ledgerline.h"
 #include "dom/lyrics.h"
 #include "dom/measure.h"
 #include "dom/note.h"
@@ -561,13 +560,16 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
         item->resize_ledger_lines_to(ledger_lines);
         double extra_len = 0;
         double ll_x = stem_x - (head_width + extra_len) * 0.5;
+        auto &lines = item->mutldata()->ledger_lines;
         for (int i = 0; i < ledger_lines; i++) {
-            LedgerLine *ldg_lin = item->ledger_lines()[i];
-            ldg_lin->set_track(item->track());
-            ldg_lin->set_visible(item->visible());
-            ldg_lin->set_len(head_width + extra_len);
-            ldg_lin->set_pos(ll_x, ll_y);
-            TLayout::layout_ledger_line(ldg_lin, ctx);
+            Chord::LedgerLineData &ldg_lin = lines[i];
+            ldg_lin = Chord::LedgerLineData{
+                .pos = PointF(ll_x, ll_y),
+                .len = head_width + extra_len,
+                .track = item->track(),
+                .visible = item->visible(),
+            };
+            TLayout::layout_ledger_line(item, ldg_lin, ctx);
             ll_y += line_dist_value / ledger_lines;
         }
         head_width += extra_len; // include ledger lines extra width in chord width
@@ -1460,14 +1462,14 @@ void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
 
     bool visible = false;
 
-    struct LedgerLineData {
+    struct LedgerLineSpec {
         int line;
         double min_x, max_x;
         bool visible;
         bool accidental;
     };
 
-    loia::Vec<LedgerLineData> ledger_line_data;
+    loia::Vec<LedgerLineSpec> ledger_line_data;
 
     // scan chord notes, collecting visibility and x and y extrema
     // NOTE: notes are sorted from bottom to top (line no. decreasing)
@@ -1478,7 +1480,7 @@ void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
     for (const bool top_to_bottom : {false, true}) {
         const int from = top_to_bottom ? n - 1 : 0;
         const int delta = top_to_bottom ? -1 : 1;
-        loia::Vec<LedgerLineData> vec_lines;
+        loia::Vec<LedgerLineSpec> vec_lines;
         double hw = 0.0;
         double min_x = loia::max_value<double>();
         double max_x = loia::min_positive<double>();
@@ -1536,7 +1538,7 @@ void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
             // and, if so, add data for new line(s)
             if (l < min_line) {
                 for (int i1 = l; i1 < min_line; i1 += 2) {
-                    vec_lines.emplace_back(LedgerLineData{/*line=*/i1,
+                    vec_lines.emplace_back(LedgerLineSpec{/*line=*/i1,
                                                           /*minX=*/min_x,
                                                           /*maxX=*/max_x,
                                                           /*visible=*/visible,
@@ -1546,7 +1548,7 @@ void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
             }
             if (l > max_line) {
                 for (int i1 = max_line + 2; i1 <= l; i1 += 2) {
-                    vec_lines.emplace_back(LedgerLineData{/*line=*/i1,
+                    vec_lines.emplace_back(LedgerLineSpec{/*line=*/i1,
                                                           /*minX=*/min_x,
                                                           /*maxX=*/max_x,
                                                           /*visible=*/visible,
@@ -1563,17 +1565,20 @@ void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
     double spatium_value = item->spatium();
     double step_distance = line_distance * 0.5;
     item->resize_ledger_lines_to(ledger_line_data.size());
+    auto &lines = item->mutldata()->ledger_lines;
     for (size_t i = 0; i < ledger_line_data.size(); ++i) {
-        LedgerLineData lld = ledger_line_data[i];
-        LedgerLine *h = item->ledger_lines()[i];
-        h->set_track(track);
-        h->set_visible(lld.visible && staff_visible);
-        h->set_len(lld.max_x - lld.min_x);
-        h->set_pos(lld.min_x, lld.line * spatium_value * step_distance);
+        const LedgerLineSpec &lld = ledger_line_data[i];
+        Chord::LedgerLineData &h = lines[i];
+        h = Chord::LedgerLineData{
+            .pos = PointF(lld.min_x, lld.line * spatium_value * step_distance),
+            .len = lld.max_x - lld.min_x,
+            .track = track,
+            .visible = lld.visible && staff_visible,
+        };
     }
 
-    for (LedgerLine *ll : item->ledger_lines()) {
-        TLayout::layout_ledger_line(ll, ctx);
+    for (Chord::LedgerLineData &ll : lines) {
+        TLayout::layout_ledger_line(item, ll, ctx);
     }
 }
 
@@ -3953,8 +3958,8 @@ void ChordLayout::fill_shape(const Chord *item, ChordRest::LayoutData *ldata) {
 
     shape.add(chord_rest_shape(item)); // add lyrics
 
-    for (const LedgerLine *l : item->ledger_lines()) {
-        l->append_shape(shape, l->pos());
+    for (const Chord::LedgerLineData &ll : item->ledger_lines()) {
+        shape.add(ll.bbox.translated(ll.pos), item, ElementType::LEDGER_LINE, false, ll.visible);
     }
 
     for (const ChordRest::JianpuDurationLineData &line : item->jianpu_duration_lines()) {
