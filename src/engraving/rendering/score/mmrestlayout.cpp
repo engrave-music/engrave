@@ -106,6 +106,7 @@ static EngravingItem *display_copy(const EngravingItem &source, EngravingItem &p
 }
 
 void MMRestLayout::clear_display_copies(Measure *measure) {
+    if (auto *store = measure->score()->layout_data_store()) store->retire_measure_borrowers(*measure);
     measure->score()->clear_layout_copies(*measure);
     const auto items = measure->el();
     for (auto *item : items) {
@@ -316,8 +317,11 @@ Segment *MMRestLayout::copy_elements(const Segment *source, Measure *measure, co
         const EngravingItem *item = rendered_source ? source->effective_element(track) : source->element(track);
         if (!item || !item->visible() || (check_visibility && !ctx.dom().staff(staff)->layout_show())) continue;
         if (auto *old = display->element(track)) {
+            if (auto *store = display->score()->layout_data_store()) {
+                store->retire_measure_borrowers(*measure);
+                store->retire_layout_copy(*old);
+            }
             display->set_element(track, nullptr);
-            if (auto *store = display->score()->layout_data_store()) store->retire_layout_copy(*old);
             delete old;
         }
         display->set_element(track, display_copy(*item, *display));

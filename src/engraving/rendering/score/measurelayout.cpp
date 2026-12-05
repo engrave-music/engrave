@@ -1842,6 +1842,7 @@ Segment *MeasureLayout::add_header_key_sig(Measure *m, bool is_first_keysig, con
         }
 
         if (remove) {
+            k_segment->clear_shapes();
             keysig->ownership_parent_item()->remove(keysig);
             if (keysig->generated()) {
                 delete keysig;

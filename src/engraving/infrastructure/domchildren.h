@@ -56,11 +56,6 @@ namespace mu::engraving {
 template <typename Fn>
 void for_each_layout_payload_child(const EngravingItem &owner, const EngravingItem::LayoutData &data, Fn &&visit) {
     switch (owner.type()) {
-        case ElementType::TUPLET: {
-            const auto *tuplet_data = static_cast<const Tuplet::LayoutData *>(&data);
-            visit(tuplet_data->number);
-            break;
-        }
         case ElementType::SEGMENT: {
             const auto *seg_data = static_cast<const Segment::LayoutData *>(&data);
             for (auto *copy : seg_data->display_copies) visit(copy);

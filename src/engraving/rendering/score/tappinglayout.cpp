@@ -73,8 +73,11 @@ void TappingLayout::layout_left_hand_tapping(Tapping *item, Tapping::LayoutData 
         ldata->sym_id = SymId::NO_SYM;
     }
     if (lh_sym != LHTappingSymbol::CIRCLED_T || dont_show_symbols) {
-        delete item->text();
-        item->set_text(nullptr);
+        if (TappingText *old = item->text()) {
+            ldata->clear_shape();
+            item->set_text(nullptr);
+            delete old;
+        }
     }
 
     if (dont_show_symbols) {
@@ -166,8 +169,11 @@ void TappingLayout::layout_right_hand_tapping(Tapping *item, Tapping::LayoutData
         ldata->sym_id = SymId::NO_SYM;
     }
     if (rh_sym != RHTappingSymbol::T) {
-        delete item->text();
-        item->set_text(nullptr);
+        if (TappingText *old = item->text()) {
+            ldata->clear_shape();
+            item->set_text(nullptr);
+            delete old;
+        }
     }
 
     if (rh_sym == RHTappingSymbol::PLUS) {

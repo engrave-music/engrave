@@ -77,14 +77,6 @@ bool number_style_property(Pid pid) {
     }
 }
 
-AuthoredChildKey inferred_key(const EngravingItem &item) {
-    auto *parent = item.ownership_parent();
-    if (!parent) return {};
-    if (parent->is_tuplet() && static_cast<const Tuplet *>(parent)->number() == &item) return {AuthoredChildRole::TUPLET_NUMBER};
-
-    return {};
-}
-
 bool fragment_owner(const EngravingItem &item) { return item.is_beam() || item.type() == ElementType::TREMOLO_TWOCHORD; }
 
 PropertyFlags default_flags(const EngravingItem &item, Pid pid) {
@@ -515,8 +507,6 @@ void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue
 void apply_authored_overrides(EngravingItem &item) {
     if (item.is_parenthesis() && (!item.ownership_parent() || !item.ownership_parent()->is_chord())) return;
     if (fragment_owner(item) && item.authored_child.role == AuthoredChildRole::NONE) return;
-    const auto key = inferred_key(item);
-    if (key.role != AuthoredChildRole::NONE) item.authored_child = key;
     const auto *owner = authored_override_owner(item);
     const auto *table = authored_override_table(owner);
     if (!table || item.authored_child.role == AuthoredChildRole::NONE) return;
@@ -540,7 +530,6 @@ void apply_authored_overrides(EngravingItem &item) {
             if (property.pid == Pid::TEXT || property.pid == Pid::TEXT_STYLE) continue;
             set_child_output_property(item, property.pid, text.property_default(property.pid), PropertyFlags::STYLED);
         }
-        if (item.authored_child.role == AuthoredChildRole::TUPLET_NUMBER) static_cast<const Tuplet *>(owner)->apply_number_style();
     }
     if (nested_spanner_role(item.authored_child.role) && item.authored_child.subordinal == 0)
         for (auto pid : {Pid::COLOR, Pid::VISIBLE, Pid::PLAY, Pid::LINE_WIDTH, Pid::LINE_STYLE, Pid::DIAGONAL, Pid::DASH_LINE_LEN,
@@ -826,6 +815,15 @@ void apply_value_text_overrides(const EngravingItem &owner, AuthoredChildKey key
         for (const TextStyleProperty &prop : *ts) {
             if (prop.pid == Pid::TEXT || prop.pid == Pid::TEXT_STYLE) continue;
             apply_styled_prop(prop.pid, owner.style().style_v(prop.sid));
+        }
+    }
+
+    if (key.role == AuthoredChildRole::TUPLET_NUMBER && owner.is_tuplet()) {
+        text.color = owner.color();
+        text.visible = owner.visible();
+        text.has_symbol_scale = true;
+        for (Pid pid : {Pid::FONT_FACE, Pid::FONT_STYLE, Pid::FONT_SIZE, Pid::ALIGN, Pid::POSITION, Pid::SIZE_SPATIUM_DEPENDENT}) {
+            apply_styled_prop(pid, owner.get_property(pid));
         }
     }
 

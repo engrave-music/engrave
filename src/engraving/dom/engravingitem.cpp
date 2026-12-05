@@ -339,7 +339,7 @@ EngravingItem::~EngravingItem() {
     if (layout_store_) {
         layout_store_->erase(*this);
     } else if (score() && Score::is_alive(score())) {
-        if (auto *store = score()->layout_data_store()) store->retire_item_borrowers(*this);
+        if (auto *store = score()->layout_data_store()) store->retire_destroyed_item(*this);
     }
 }
 
@@ -2095,11 +2095,14 @@ EngravingItem::LayoutData *EngravingItem::mutldata() {
 
 void EngravingItem::transfer_layout_data(Score *destination) {
     if (layout_store_) {
-        if (layout_store_->score() != destination) layout_store_->erase(*this);
+        if (layout_store_->score() != destination) {
+            if (is_spanner()) layout_store_->retire_spanner_refs(*to_spanner(this));
+            layout_store_->erase(*this);
+        }
         return;
     }
     if (score() && score() != destination && Score::is_alive(score())) {
-        if (auto *store = score()->layout_data_store()) store->retire_item_borrowers(*this);
+        if (auto *store = score()->layout_data_store()) store->retire_destroyed_item(*this);
     }
 }
 
@@ -2126,16 +2129,19 @@ bool EngravingItem::element_applies_to_track(const track_idx_t element_track, co
     return false;
 }
 
-void ItemLayoutData::register_shape_borrower() {
-    if (in_shape_borrowers_ || !item_ || !item_->layout_store_) {
-        return;
+void ItemLayoutData::note_shape_written() noexcept {
+    if (item_ && item_->layout_store_) {
+        item_->layout_store_->note_shape_written();
     }
-    in_shape_borrowers_ = true;
-    item_->layout_store_->register_shape_borrower(*const_cast<EngravingItem *>(item_));
+}
+
+Shape &ItemLayoutData::mut_shape() {
+    has_shape_ = true;
+    note_shape_written();
+    return shape_;
 }
 
 Shape &ItemLayoutData::reset_composite_shape() {
-    register_shape_borrower();
     auto &shape = mut_shape();
     shape.clear(Shape::Type::COMPOSITE);
     return shape;
@@ -2144,29 +2150,7 @@ Shape &ItemLayoutData::reset_composite_shape() {
 void ItemLayoutData::set_shape(const Shape &sh) {
     shape_ = sh;
     has_shape_ = true;
-    bool has_foreign = false;
-    for (const ShapeElement &el : sh.elements()) {
-        if (const EngravingItem *ref = el.item(); ref && ref != item_) {
-            ref->mark_borrowed_in_layout();
-            has_foreign = true;
-        }
-    }
-    if (has_foreign) {
-        register_shape_borrower();
-    }
-}
-
-void ItemLayoutData::set_mask(const Shape &m) {
-    mask_ = m;
-    has_mask_ = true;
-    for (const ShapeElement &el : m.elements()) {
-        if (const EngravingItem *ref = el.item()) {
-            ref->mark_borrowed_in_layout();
-        }
-    }
-    if (!m.empty()) {
-        register_shape_borrower();
-    }
+    note_shape_written();
 }
 
 void ItemLayoutData::set_bbox(const RectF &r) {
@@ -2178,20 +2162,23 @@ void ItemLayoutData::set_bbox(const RectF &r) {
     //DO_ASSERT(!isShapeComposite());
     shape_ = Shape(r, item_, Shape::Type::FIXED);
     has_shape_ = true;
+    note_shape_written();
 }
 
 static TextLineBaseSegmentData *mutable_snap_segment(const SnapNode &node) noexcept {
     if (!node.item || !node.is_segment() || !node.item->is_text_line_base() || !node.item->has_layout_data()) {
         return nullptr;
     }
-    return static_cast<TextLineBase *>(node.item)->text_line_segment_at(node.seg_idx);
+    auto &segs = static_cast<TextLineBase *>(node.item)->mutldata()->segments;
+    return node.seg_idx < segs.size() ? &segs[node.seg_idx] : nullptr;
 }
 
 static const TextLineBaseSegmentData *const_snap_segment(const SnapNode &node) noexcept {
     if (!node.item || !node.is_segment() || !node.item->is_text_line_base() || !node.item->has_layout_data()) {
         return nullptr;
     }
-    return static_cast<const TextLineBase *>(node.item)->text_line_segment_at(node.seg_idx);
+    const auto &segs = static_cast<const TextLineBase *>(node.item)->ldata()->segments;
+    return node.seg_idx < segs.size() ? &segs[node.seg_idx] : nullptr;
 }
 
 SnapNode snap_node_before(const SnapNode &node) {

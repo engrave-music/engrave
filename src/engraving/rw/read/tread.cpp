@@ -1687,50 +1687,33 @@ void TRead::read(Image *img, XmlReader &e, ReadContext &ctx) {
 }
 
 void TRead::read(Tuplet *t, XmlReader &e, ReadContext &ctx) {
-    Text *number = nullptr;
+    bool has_number = false;
     Fraction ratio;
     TDuration base_len;
+
+    const auto apply_tuplet_font_flag = [&](FontStyle flag, bool val) {
+        if (has_number) {
+            FontStyle fs = FontStyle(t->get_property(Pid::FONT_STYLE).to_int());
+            fs = val ? (fs + flag) : (fs - flag);
+            t->set_property(Pid::FONT_STYLE, static_cast<int>(fs));
+        }
+        if (t->is_styled(Pid::FONT_STYLE)) {
+            t->set_property_flags(Pid::FONT_STYLE, PropertyFlags::UNSTYLED);
+        }
+    };
 
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
 
         if (TRead::read_styled_property(t, tag, e, ctx)) {
         } else if (tag == "bold") { //important that these properties are read after number is created
-            bool val = e.read_int();
-            if (number) {
-                number->set_bold(val);
-                t->set_property(Pid::FONT_STYLE, number->get_property(Pid::FONT_STYLE));
-            }
-            if (t->is_styled(Pid::FONT_STYLE)) {
-                t->set_property_flags(Pid::FONT_STYLE, PropertyFlags::UNSTYLED);
-            }
+            apply_tuplet_font_flag(FontStyle::BOLD, e.read_int());
         } else if (tag == "italic") {
-            bool val = e.read_int();
-            if (number) {
-                number->set_italic(val);
-                t->set_property(Pid::FONT_STYLE, number->get_property(Pid::FONT_STYLE));
-            }
-            if (t->is_styled(Pid::FONT_STYLE)) {
-                t->set_property_flags(Pid::FONT_STYLE, PropertyFlags::UNSTYLED);
-            }
+            apply_tuplet_font_flag(FontStyle::ITALIC, e.read_int());
         } else if (tag == "underline") {
-            bool val = e.read_int();
-            if (number) {
-                number->set_underline(val);
-                t->set_property(Pid::FONT_STYLE, number->get_property(Pid::FONT_STYLE));
-            }
-            if (t->is_styled(Pid::FONT_STYLE)) {
-                t->set_property_flags(Pid::FONT_STYLE, PropertyFlags::UNSTYLED);
-            }
+            apply_tuplet_font_flag(FontStyle::UNDERLINE, e.read_int());
         } else if (tag == "strike") {
-            bool val = e.read_int();
-            if (number) {
-                number->set_strike(val);
-                t->set_property(Pid::FONT_STYLE, number->get_property(Pid::FONT_STYLE));
-            }
-            if (t->is_styled(Pid::FONT_STYLE)) {
-                t->set_property_flags(Pid::FONT_STYLE, PropertyFlags::UNSTYLED);
-            }
+            apply_tuplet_font_flag(FontStyle::STRIKE, e.read_int());
         } else if (tag == "normalNotes") {
             ratio.set_denominator(e.read_int());
         } else if (tag == "actualNotes") {
@@ -1744,20 +1727,14 @@ void TRead::read(Tuplet *t, XmlReader &e, ReadContext &ctx) {
         } else if (tag == "baseDots") {
             base_len.set_dots(e.read_int());
         } else if (tag == "Number") {
-            number = Factory::create_text(t, TextStyleType::TUPLET);
-            number->set_composition(true);
-            Tuplet::reset_number_property(number);
+            has_number = true;
+            for (auto p : {Pid::FONT_FACE, Pid::FONT_STYLE, Pid::FONT_SIZE, Pid::ALIGN, Pid::POSITION, Pid::SIZE_SPATIUM_DEPENDENT}) {
+                t->reset_property(p);
+            }
             const AuthoredChildKey key{AuthoredChildRole::TUPLET_NUMBER};
             // Anonymous numbers must stay anonymous across checkpoint reloads.
             if (!t->authored_overrides.carrier(key)) t->authored_overrides.set_carrier({key, ElementType::TEXT});
-            begin_child_read(*number, key, ctx);
-            TRead::read(number, e, ctx);
-            finish_child_read(*number, ctx);
-            t->read_number_style(*number);
-            // move property flags from _number back to tuplet
-            for (auto p : {Pid::FONT_FACE, Pid::FONT_SIZE, Pid::FONT_STYLE, Pid::ALIGN, Pid::POSITION}) {
-                t->set_property_flags(p, number->property_flags(p));
-            }
+            read_authored_segment_text(*t, key, ElementType::TEXT, TextStyleType::TUPLET, false, e, ctx);
         } else if (!read_item_properties(t, e, ctx)) {
             e.unknown();
         }
@@ -1765,10 +1742,6 @@ void TRead::read(Tuplet *t, XmlReader &e, ReadContext &ctx) {
 
     t->set_base_len(base_len);
     t->set_ratio(ratio);
-    if (number) {
-        finish_child_read(*number, ctx);
-        delete number;
-    }
 
     Fraction f = t->base_len().fraction() * t->ratio().denominator();
     t->set_ticks(f.reduced());

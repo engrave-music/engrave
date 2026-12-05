@@ -236,8 +236,6 @@ IdClass id_class(const EngravingObject &object) {
         const Measure *measure = static_cast<const EngravingItem &>(object).find_measure();
         if (measure && measure->is_mm_rest()) return IdClass::LAYOUT;
     }
-    // A tuplet draws its own number, and layout creates that text.
-    if (object.is_text() && object.ownership_parent() && object.ownership_parent()->is_tuplet()) return IdClass::LAYOUT;
     if (object.is_spanner()) {
         const Score *score = object.score();
         if (!score) return IdClass::SESSION;

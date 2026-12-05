@@ -7,7 +7,6 @@
 #include <loia/fn.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
-#include <loia/span.h>
 #include <loia/unique_fn.h>
 #include <loia/vec.h>
 
@@ -29,8 +28,6 @@ struct Tuplet;
 } // namespace mu::engraving
 
 namespace mu::engraving::rendering::score {
-struct HeaderFooterLayout;
-
 struct LayoutDataStore {
     explicit LayoutDataStore(Score &score);
     ~LayoutDataStore();
@@ -63,33 +60,12 @@ struct LayoutDataStore {
     void retire_shared_auxiliary_output();
     loia::Vec<Spanner *> rendered_spanners(int first_tick, int last_tick) const;
     void retire_measure_borrowers(Measure &measure);
+    void retire_spanner_refs(const Spanner &spanner);
     Beam *create_beam();
     void retire_beam_borrowers(const BeamBase &beam);
-    void register_shape_borrower(EngravingItem &owner);
-    void retire_shape_borrowers(const EngravingItem &item);
-    void retire_item_borrowers(const EngravingItem &item);
-    static void delete_layout_child(EngravingItem *item);
+    void retire_destroyed_item(const EngravingItem &item);
+    void note_shape_written() noexcept;
     void prune_spanner_segments();
-
-    struct RetireEntry;
-
-    struct RetireScope {
-        RetireScope() = default;
-        RetireScope(LayoutDataStore &store, loia::Vec<const EngravingItem *> retired);
-        RetireScope(RetireScope &&other) noexcept;
-        RetireScope &operator=(RetireScope &&other) noexcept;
-        RetireScope(const RetireScope &) = delete;
-        RetireScope &operator=(const RetireScope &) = delete;
-        ~RetireScope();
-
-    private:
-        void reset();
-
-        loia::Optional<loia::Box<RetireEntry>> entry_;
-    };
-
-    [[nodiscard]] static loia::Vec<RetireScope> retire_batch_for_disposal(loia::Span<EngravingItem *const> roots);
-    [[nodiscard]] RetireScope retire_for_disposal(const EngravingItem &item);
 
     size_t size() const;
     const ItemLayoutData *find(const EngravingItem &item) const;
@@ -103,17 +79,11 @@ struct LayoutDataStore {
     void for_each_output(loia::FnRef<void(EngravingItem &, ItemLayoutData &)> complete);
 
 private:
-    friend struct HeaderFooterLayout;
-
-    // The item and its payload must never have been published to layout borrowers.
-    static void delete_unborrowed_scratch(EngravingItem *item);
-
     void drain_records();
-    bool is_retired_in_flight(const EngravingItem &item) const;
     bool has_borrower_containers() const;
-    RetireScope retire_payload_children(const EngravingItem &item, const ItemLayoutData &data);
-    RetireScope begin_retire_scope(loia::Vec<const EngravingItem *> targets);
-    void prune_shape_borrowers(loia::Span<const EngravingItem *const> retired, const BeamBase *beam);
+    bool is_layout_locked() const;
+    void clear_spanner_segment_skylines(const Spanner &spanner);
+    void retire_all_shape_borrowers();
 
     struct Records;
     loia::Box<Records> records_;
@@ -122,10 +92,9 @@ private:
     ScoreOutput output_;
     loia::HashMap<const EngravingItem *, EngravingItem *> layout_copies_;
     loia::HashMap<const EngravingItem *, loia::Vec<const EngravingItem *>> layout_copy_sources_;
-    loia::HashSet<EngravingItem *> shape_borrowers_;
-    loia::Vec<RetireEntry *> in_flight_retired_;
+    loia::HashSet<const Measure *> retired_measures_;
     bool clearing_ = false;
-    bool suppress_shape_prune_ = false;
+    bool all_shapes_cleared_ = false;
 };
 } // namespace mu::engraving::rendering::score
 

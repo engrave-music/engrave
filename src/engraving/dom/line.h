@@ -130,6 +130,9 @@ public:
     size_t value_line_segment_count() const;
     LineSegmentDataBase *value_line_segment_at(size_t idx);
     const LineSegmentDataBase *value_line_segment_at(size_t idx) const;
+    size_t raw_value_line_segment_count() const;
+    LineSegmentDataBase *raw_value_line_segment_at(size_t idx);
+    const LineSegmentDataBase *raw_value_line_segment_at(size_t idx) const;
     LineSegmentDataBase *front_value_line_segment();
     const LineSegmentDataBase *front_value_line_segment() const;
     LineSegmentDataBase *back_value_line_segment();

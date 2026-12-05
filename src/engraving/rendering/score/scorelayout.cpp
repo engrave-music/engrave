@@ -98,20 +98,8 @@ void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction 
             collision |= !generated.empty() && generated.size() != score->ntracks();
         }
         if (!collision) return;
-        for (auto *spanner : score->spanner_list()) {
-            auto *start = spanner->start_element();
-            auto *end = spanner->end_element();
-            if (start && !source_object(*start) && start->find_measure() == measure) spanner->set_start_element(nullptr);
-            if (end && !source_object(*end) && end->find_measure() == measure) spanner->set_end_element(nullptr);
-        }
+        ctx.mut_layout_data().retire_measure_borrowers(*measure);
         if (auto *system = measure->system()) {
-            for (auto *staff : system->staves()) staff->skyline().clear();
-            for (auto *base : system->measures()) {
-                if (!base->is_measure()) continue;
-                auto *m = to_measure(base);
-                for (auto *source = m->first(); source; source = source->next()) source->clear_shapes();
-                for (auto *output : m->ldata()->segments) output->clear_shapes();
-            }
             if (auto *first = system->first_measure()) stick = std::min(stick, first->tick());
             if (auto *last = system->last_measure()) etick = std::max(etick, last->end_tick());
         }

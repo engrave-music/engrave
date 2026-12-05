@@ -31,9 +31,9 @@
 #include "../types/types.h"
 #include "durationelement.h"
 #include "property.h"
+#include "valuetext.h"
 
 namespace mu::engraving {
-struct Text;
 struct Spanner;
 
 //!     Example of 1/8 triplet:
@@ -51,8 +51,7 @@ struct Tuplet final : DurationElement {
         PointF p1, p2;
         PointF bracket_l[4];
         PointF bracket_r[3];
-        ~LayoutData();
-        Text *number = nullptr;
+        loia::Optional<ValueTextData> number;
     };
     DECLARE_LAYOUTDATA_METHODS(Tuplet)
 
@@ -73,11 +72,7 @@ public:
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
 
-    Text *number() const { return has_layout_data() ? ldata()->number : nullptr; }
-
-    void apply_number_style() const;
-    void read_number_style(const Text &);
-    static void reset_number_property(Text *number);
+    const ValueTextData *number() const { return has_layout_data() && ldata()->number ? &*ldata()->number : nullptr; }
 
     TupletNumberType number_type() const { return number_type_; }
 

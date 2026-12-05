@@ -1334,7 +1334,7 @@ bool TextBase::position_relative_to_notehead_rest() const {
         return !parent()->is_fret_diagram();
     }
     if (t == ElementType::TEXT) {
-        return !(parent()->is_box() || parent()->is_tuplet() || parent()->is_system());
+        return !(parent()->is_box() || parent()->is_system());
     }
     return element_type_traits(t).position_relative_to_notehead_rest;
 }
@@ -1639,7 +1639,7 @@ void TextBase::change_property_impl(Pid id, const PropertyValue &v, PropertyFlag
 
 bool mu::engraving::TextBase::has_symbol_scale() const {
     bool has_symbol_scale = is_dynamic() || is_string_tunings() || is_play_tech_annotation() ||
-                            (is_harp_pedal_diagram() && to_harp_pedal_diagram(this)->is_diagram()) || (parent() && parent()->is_tuplet());
+                            (is_harp_pedal_diagram() && to_harp_pedal_diagram(this)->is_diagram());
 
     return has_symbol_scale;
 }

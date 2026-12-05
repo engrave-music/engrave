@@ -126,7 +126,7 @@ void MaskLayout::mask_barline_for_text(BarLine *barline, const loia::Vec<SystemT
     PointF barline_pos = barline->page_pos();
     Shape barline_shape = barline->shape().translated(barline_pos);
 
-    Shape mask;
+    loia::Vec<RectF> mask;
     const double spatium = barline->spatium();
 
     for (const SystemTextMaskSource &src : all_system_text) {
@@ -175,14 +175,13 @@ void MaskLayout::mask_barline_for_text(BarLine *barline, const loia::Vec<SystemT
             continue;
         }
 
-        filtered_text_shape = filtered_text_shape.bbox();
-        filtered_text_shape.pad(mask_padding);
-
-        mask.add(filtered_text_shape.translate(-barline_pos));
+        RectF mask_rect = filtered_text_shape.bbox();
+        mask_rect.pad(mask_padding);
+        mask.push_back(mask_rect.translated(-barline_pos));
     }
 
     if (mask.empty()) {
-        barline->mutldata()->set_mask(mask);
+        barline->mutldata()->set_mask(loia::move(mask));
         return;
     }
 
@@ -192,12 +191,12 @@ void MaskLayout::mask_barline_for_text(BarLine *barline, const loia::Vec<SystemT
     const double min_fragment_lengh = 0.5 * spatium;
     cleanup_mask(barline_shape, mask, min_fragment_lengh);
 
-    barline->mutldata()->set_mask(mask);
+    barline->mutldata()->set_mask(loia::move(mask));
 }
 
-void MaskLayout::cleanup_mask(const Shape &item_shape, Shape &mask, double min_fragment_length) {
+void MaskLayout::cleanup_mask(const Shape &item_shape, loia::Vec<RectF> &mask, double min_fragment_length) {
     for (size_t i = 0; i < mask.size(); ++i) {
-        ShapeElement &el = mask.elements()[i];
+        RectF &el = mask[i];
 
         if (std::abs(el.top() - item_shape.top()) < min_fragment_length) {
             el.adjust(0.0, -min_fragment_length, 0.0, 0.0);
@@ -213,7 +212,7 @@ void MaskLayout::cleanup_mask(const Shape &item_shape, Shape &mask, double min_f
         }
 
         for (size_t j = i + 1; j < mask.size(); ++j) {
-            ShapeElement &other_el = mask.elements()[j];
+            RectF &other_el = mask[j];
             if (intersects(el.left(), el.right(), other_el.left(), other_el.right())) {
                 bool other_is_below = other_el.y() > el.y();
                 double vert_clearance = other_is_below ? other_el.top() - el.bottom() : el.top() - other_el.bottom();

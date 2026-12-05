@@ -63,7 +63,7 @@ private:
     static Shape create_filtered_item_shape(const Shape &overlying_item_shape, const Shape &masked_item_shape,
                                             const double horizontal_collision_padding, const double vertical_collision_padding);
 
-    static void cleanup_mask(const Shape &item_shape, Shape &mask, double min_fragment_length);
+    static void cleanup_mask(const Shape &item_shape, loia::Vec<RectF> &mask, double min_fragment_length);
 
     static void mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t staff_idx, const LayoutContext &ctx);
 };

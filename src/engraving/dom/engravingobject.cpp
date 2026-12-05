@@ -70,7 +70,7 @@ bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent)
     switch (type) {
         case ElementType::PAGE:
         case ElementType::SYSTEM: return true;
-        case ElementType::TEXT: return parent && (parent->is_tuplet() || parent->is_system());
+        case ElementType::TEXT: return parent && parent->is_system();
         case ElementType::PARENTHESIS: return parent && parent->is_chord();
         default: return false;
     }

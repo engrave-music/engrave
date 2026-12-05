@@ -2460,11 +2460,11 @@ void TDraw::draw(const Tuplet *item, Painter *painter) {
     }
 
     Color color(item->cur_color());
-    if (item->number()) {
+    if (const ValueTextData *num = item->number()) {
         painter->set_pen(color);
-        PointF pos(item->number()->pos());
+        const PointF pos = num->effective_pos();
         painter->translate(pos);
-        draw(item->number(), painter);
+        draw_value_text(item, *num, painter);
         painter->translate(-pos);
     }
     if (item->has_bracket()) {
@@ -2484,12 +2484,12 @@ void TDraw::draw(const Tuplet *item, Painter *painter) {
 void TDraw::set_mask(const EngravingItem *item, Painter *painter) {
     const EngravingItem::LayoutData *ldata = item->ldata();
 
-    const Shape &mask = ldata->mask();
+    const loia::Vec<RectF> &mask = ldata->mask();
     if (mask.empty()) {
         return;
     }
 
     RectF background = ldata->bbox().padded(item->spatium());
 
-    painter->set_mask(background, mask.to_rects());
+    painter->set_mask(background, mask);
 }

@@ -29,7 +29,6 @@
 #include "editing/editmeasures.h"
 #include "editing/editstaffbrackets.h"
 #include "editing/inserttime.h"
-#include "rendering/score/layoutdatastore.h"
 
 namespace mu::engraving {
 
@@ -385,18 +384,14 @@ void MutationSession::cleanup_detached() {
         }
     }
     loia::Vec<SourceHandle> to_delete;
-    loia::Vec<EngravingItem *> detached_items;
     to_delete.reserve(roots.size());
-    detached_items.reserve(roots.size());
     for (auto &root : roots) {
         if (auto *handle = loia::get_if<SourceHandle>(&root.object)) {
             if (auto *object = registry.item_from_handle(*handle); object && !source_attached(*object)) {
                 to_delete.push_back(*handle);
-                if (object->is_engraving_item()) detached_items.push_back(to_engraving_item(object));
             }
         }
     }
-    const auto retire_scopes = rendering::score::LayoutDataStore::retire_batch_for_disposal(detached_items);
     for (const SourceHandle &handle : to_delete) {
         if (auto *object = registry.item_from_handle(handle)) {
             delete object;

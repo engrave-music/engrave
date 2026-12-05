@@ -5853,8 +5853,8 @@ void TLayout::fill_tuplet_shape(const Tuplet *item, Tuplet::LayoutData *ldata) {
             s.add(tuplet_rect(item->ldata()->bracket_l[2], item->ldata()->bracket_l[3], height, item));
         }
     }
-    if (item->number()) {
-        s.add(item->number()->ldata()->bbox().translated(item->number()->pos()));
+    if (const ValueTextData *num = item->number()) {
+        s.add(num->bbox.translated(num->effective_pos()));
     }
 
     ldata->set_shape(s);

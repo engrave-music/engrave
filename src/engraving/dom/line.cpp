@@ -169,6 +169,24 @@ decltype(auto) visit_value_line_segments_const(const SLine *line, Fn &&fn) {
     }
 }
 
+template <typename Fn>
+decltype(auto) visit_raw_value_line_segments_const(const SLine *line, Fn &&fn) {
+    switch (line->type()) {
+        case ElementType::LYRICSLINE:
+        case ElementType::PARTIAL_LYRICSLINE: return fn(static_cast<const LyricsLine *>(line)->ldata()->segments);
+        case ElementType::TRILL: return fn(static_cast<const Trill *>(line)->ldata()->segments);
+        case ElementType::VIBRATO: return fn(static_cast<const Vibrato *>(line)->ldata()->segments);
+        case ElementType::GLISSANDO: return fn(static_cast<const Glissando *>(line)->ldata()->segments);
+        case ElementType::GUITAR_BEND: return fn(static_cast<const GuitarBend *>(line)->ldata()->bend_segments);
+        default:
+            if (line->is_text_line_base()) {
+                return fn(static_cast<const TextLineBase *>(line)->ldata()->segments);
+            }
+            ASSERT_X("SLine::visit_raw_value_line_segments_const: unexpected type");
+            std::abort();
+    }
+}
+
 template <typename Seg>
 void clear_segment_snap_links(SLine *line, uint32_t idx, Seg &seg) noexcept {
     if constexpr (loia::is_same_v<Seg, TextLineBaseSegmentData>) {
@@ -224,6 +242,22 @@ LineSegmentDataBase *SLine::value_line_segment_at(size_t idx) {
 const LineSegmentDataBase *SLine::value_line_segment_at(size_t idx) const {
     if (!is_layout_data_current()) return nullptr;
     return visit_value_line_segments_const(
+        this, [idx](const auto &segs) -> const LineSegmentDataBase * { return idx < segs.size() ? &segs[idx] : nullptr; });
+}
+
+size_t SLine::raw_value_line_segment_count() const {
+    if (!has_layout_data()) return 0;
+    return visit_raw_value_line_segments_const(this, [](const auto &segs) { return segs.size(); });
+}
+
+LineSegmentDataBase *SLine::raw_value_line_segment_at(size_t idx) {
+    if (!has_layout_data()) return nullptr;
+    return visit_value_line_segments(this, [idx](auto &segs) -> LineSegmentDataBase * { return idx < segs.size() ? &segs[idx] : nullptr; });
+}
+
+const LineSegmentDataBase *SLine::raw_value_line_segment_at(size_t idx) const {
+    if (!has_layout_data()) return nullptr;
+    return visit_raw_value_line_segments_const(
         this, [idx](const auto &segs) -> const LineSegmentDataBase * { return idx < segs.size() ? &segs[idx] : nullptr; });
 }
 

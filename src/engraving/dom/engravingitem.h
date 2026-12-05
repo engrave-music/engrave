@@ -247,13 +247,16 @@ struct ItemLayoutData {
     bool is_set_mask() const { return has_mask_; }
 
     void clear_mask() {
-        mask_ = Shape();
+        mask_.clear();
         has_mask_ = false;
     }
 
-    void set_mask(const Shape &m);
+    void set_mask(loia::Vec<RectF> m) {
+        mask_ = loia::move(m);
+        has_mask_ = true;
+    }
 
-    const Shape &mask() const { return mask_; }
+    const loia::Vec<RectF> &mask() const { return mask_; }
 
     void connect_snapped_before(SnapNode before);
     void disconnect_snapped_before();
@@ -289,12 +292,9 @@ protected:
         has_pos_ = true;
     }
 
-    Shape &mut_shape() {
-        has_shape_ = true;
-        return shape_;
-    }
+    Shape &mut_shape();
 
-    Shape &mut_mask() {
+    loia::Vec<RectF> &mut_mask() {
         has_mask_ = true;
         return mask_;
     }
@@ -341,27 +341,26 @@ protected:
         snapped_after_seg_ = encode_snap_seg(v.seg_idx);
     }
 
-    void register_shape_borrower();
+    void note_shape_written() noexcept;
 
     const EngravingItem *item_ = nullptr;
     bool is_skip_draw_ : 1 = false;
     bool has_pos_ : 1 = false;
     bool has_shape_ : 1 = false;
     bool has_mask_ : 1 = false;
-    bool in_shape_borrowers_ : 1 = false;
     uint16_t snapped_before_seg_ = k_no_snap_seg;
     uint16_t snapped_after_seg_ = k_no_snap_seg;
     double mag_ = 1.0; // standard magnification (derived value)
     PointF pos_;       // Reference position, relative to _parent, set by autoplace
     Shape shape_;
-    Shape mask_;
+    loia::Vec<RectF> mask_;
 
     EngravingItem *snapped_before_item_ = nullptr;
     EngravingItem *snapped_after_item_ = nullptr;
 };
 
 static_assert(!__is_polymorphic(ItemLayoutData));
-static_assert(sizeof(void *) != 8 || sizeof(loia::Vec<int>) != 24 || sizeof(ItemLayoutData) <= 152);
+static_assert(sizeof(void *) != 8 || sizeof(loia::Vec<int>) != 24 || sizeof(ItemLayoutData) <= 144);
 
 ///     \brief Base class of score layout elements
 ///
@@ -417,12 +416,6 @@ public:
         set_flag(ElementFlag::LAYOUT_COPY, value);
         if (value) set_layout_owned(true);
     }
-
-    bool is_borrowed_in_layout() const noexcept { return borrowed_in_layout_; }
-
-    void mark_borrowed_in_layout() const noexcept { borrowed_in_layout_ = true; }
-
-    void clear_borrowed_in_layout() const noexcept { borrowed_in_layout_ = false; }
 
     EngravingConfiguration *configuration() const;
     rendering::score::ScoreRenderer *renderer() const;
@@ -817,12 +810,13 @@ protected:
     EngravingItem(ElementType type, const EngravingItem &, bool link = false);
     void release_layout_data();
 
+    rendering::score::LayoutDataStore *bound_layout_store() const noexcept { return layout_store_; }
+
     int z_ = 0;
     Color color_; // element color attribute
 
 private:
     mutable ElementFlags flags_;
-    mutable bool borrowed_in_layout_ = false;
 
 protected:
     track_idx_t track_ = muse::nidx; // staffIdx * VOICES + voice

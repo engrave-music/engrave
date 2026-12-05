@@ -22,8 +22,6 @@
 
 #include "tuplet.h"
 
-#include <loia/array.h>
-
 #include "beam.h"
 #include "chord.h"
 #include "engraving/dom/dummyparent.h"
@@ -37,7 +35,6 @@
 #include "rest.h"
 #include "score.h"
 #include "style/textstyle.h"
-#include "text.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -97,35 +94,6 @@ void Tuplet::set_visible_impl(bool f) { EngravingItem::set_visible_impl(f); }
 void Tuplet::set_color_impl(const Color &col) { EngravingItem::set_color_impl(col); }
 
 Fraction Tuplet::rtick_impl() const { return measure() ? tick() - measure()->tick() : Fraction(0, 1); }
-
-void Tuplet::apply_number_style() const {
-    if (!number()) return;
-
-    for (auto pid : {Pid::FONT_FACE, Pid::FONT_STYLE, Pid::FONT_SIZE, Pid::ALIGN, Pid::POSITION, Pid::SIZE_SPATIUM_DEPENDENT}) {
-        set_child_output_property(*number(), pid, get_property(pid), property_flags(pid));
-    }
-}
-
-void Tuplet::read_number_style(const Text &number) {
-    constexpr loia::Array properties{Pid::FONT_FACE, Pid::FONT_STYLE, Pid::FONT_SIZE,
-                                     Pid::ALIGN,     Pid::POSITION,   Pid::SIZE_SPATIUM_DEPENDENT};
-    loia::Array<PropertyValue, properties.size()> values;
-    loia::Array<PropertyFlags, properties.size()> flags;
-    for (size_t i = 0; i < properties.size(); ++i) {
-        values[i] = number.get_property(properties[i]);
-        flags[i] = number.property_flags(properties[i]);
-    }
-    for (size_t i = 0; i < properties.size(); ++i) {
-        set_property(properties[i], values[i]);
-        set_property_flags(properties[i], flags[i]);
-    }
-}
-
-void Tuplet::reset_number_property(Text *number) {
-    for (auto p : {Pid::FONT_FACE, Pid::FONT_STYLE, Pid::FONT_SIZE, Pid::ALIGN, Pid::POSITION, Pid::SIZE_SPATIUM_DEPENDENT}) {
-        number->reset_property(p);
-    }
-}
 
 bool Tuplet::calc_has_bracket(const DurationElement *cr1, const DurationElement *cr2) const {
     if (bracket_type_ != TupletBracketType::AUTO_BRACKET) {
@@ -202,13 +170,7 @@ bool Tuplet::calc_has_bracket(const DurationElement *cr1, const DurationElement 
     return true;
 }
 
-void Tuplet::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
-    if (number()) {
-        number()->scan_elements(func);
-    }
-
-    func(this);
-}
+void Tuplet::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) { func(this); }
 
 void Tuplet::add_impl(EngravingItem *e) {
     switch (e->type()) {
@@ -603,8 +565,4 @@ int Tuplet::compute_tuplet_denominator(int numerator, Fraction total_duration) {
     return ratio.numerator();
 }
 
-} // namespace mu::engraving
-
-namespace mu::engraving {
-Tuplet::LayoutData::~LayoutData() { delete number; }
 } // namespace mu::engraving

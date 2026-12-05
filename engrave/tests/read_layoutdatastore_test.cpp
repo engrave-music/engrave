@@ -581,7 +581,6 @@ TEST(LayoutDataStore, EmptyMacrosRetireBorrowersOnlyForPublishedHeadersAndFooter
 
     auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
     auto &shape = segment->staff_shape(0);
-    const auto shape_size = shape.size();
     shape.add(muse::RectF(1, 1, 1, 1), header);
     shape.add(muse::RectF(2, 2, 1, 1), footer);
 
@@ -593,7 +592,7 @@ TEST(LayoutDataStore, EmptyMacrosRetireBorrowersOnlyForPublishedHeadersAndFooter
     HeaderFooterLayout::layout_header_footer(ctx, page);
     EXPECT_EQ(page->header_text(1), nullptr);
     EXPECT_EQ(page->footer_text(1), nullptr);
-    EXPECT_EQ(shape.size(), shape_size);
+    EXPECT_TRUE(shape.empty());
     EXPECT_EQ(store.size(), after_removal);
     const auto after_items = page->items(page->page_bounding_rect());
     EXPECT_EQ(std::find(after_items.begin(), after_items.end(), header), after_items.end());
@@ -604,7 +603,10 @@ TEST(LayoutDataStore, EmptyMacrosRetireBorrowersOnlyForPublishedHeadersAndFooter
     EXPECT_EQ(page->header_text(1), nullptr);
     EXPECT_EQ(page->footer_text(1), nullptr);
     EXPECT_EQ(store.size(), after_removal);
-    EXPECT_FALSE(page->items(page->page_bounding_rect()).empty());
+    master.set_layout_all();
+    master.ensure_layout();
+    ASSERT_FALSE(master.pages().empty());
+    EXPECT_FALSE(master.pages().front()->items(master.pages().front()->page_bounding_rect()).empty());
 }
 
 TEST(LayoutDataStore, CrossStaffGraceRefreshClearsDestinationStaffAfterGraceScopeEnds) {
@@ -892,7 +894,7 @@ TEST(LayoutDataStore, LdFieldAndItemPresenceTrackStateUniformly) {
 
     art_ld->set_pos(PointF(2.0, 3.0));
     art_ld->set_bbox(0.0, 0.0, 4.0, 5.0);
-    art_ld->set_mask(Shape(RectF(0.0, 0.0, 1.0, 1.0)));
+    art_ld->set_mask(loia::Vec<RectF>::of(RectF(0.0, 0.0, 1.0, 1.0)));
     art_ld->up = true;
     EXPECT_TRUE(art_ld->is_set_pos());
     EXPECT_TRUE(art_ld->is_set_shape());
@@ -948,28 +950,19 @@ TEST(LayoutDataStore, SingleOwnerChildrenAndBorrowerFastPathStaySound) {
         if (c) EXPECT_FALSE(c->is_layout_owned());
     });
 
-    // Unborrowed items skip borrower sweeps; borrowed items are pruned cleanly from foreign shapes & masks.
+    // Destroying a detached item outside layout clears foreign shapes; RectF masks store no DOM pointers.
     auto &store = *master.layout_data_store();
-    std::unique_ptr<Articulation> unborrowed(Factory::create_articulation(master.dummy()));
-    EXPECT_FALSE(unborrowed->is_borrowed_in_layout());
-    unborrowed->mutldata()->set_bbox(0.0, 0.0, 2.0, 2.0);
-    EXPECT_FALSE(unborrowed->is_borrowed_in_layout());
-    unborrowed.reset();
-
     std::unique_ptr<Articulation> borrowed_shape(Factory::create_articulation(master.dummy()));
-    std::unique_ptr<Articulation> borrowed_mask(Factory::create_articulation(master.dummy()));
+    borrowed_shape->mutldata()->set_bbox(0.0, 0.0, 3.0, 3.0);
     std::unique_ptr<Articulation> holder(Factory::create_articulation(master.dummy()));
     Shape composite(Shape::Type::COMPOSITE);
     composite.add(RectF(0.0, 0.0, 3.0, 3.0), borrowed_shape.get());
     holder->mutldata()->set_shape(composite);
-    holder->mutldata()->set_mask(Shape(RectF(1.0, 1.0, 2.0, 2.0), borrowed_mask.get()));
-    EXPECT_TRUE(borrowed_shape->is_borrowed_in_layout());
-    EXPECT_TRUE(borrowed_mask->is_borrowed_in_layout());
+    holder->mutldata()->set_mask(loia::Vec<RectF>::of(RectF(1.0, 1.0, 2.0, 2.0)));
 
     borrowed_shape.reset();
-    borrowed_mask.reset();
     EXPECT_TRUE(holder->ldata()->shape().empty());
-    EXPECT_TRUE(holder->ldata()->mask().empty());
+    EXPECT_EQ(holder->ldata()->mask().size(), 1u);
 
     // HashMap layout_copies_ tracks registration, remapping, and retirement accurately.
     std::unique_ptr<Articulation> src(Factory::create_articulation(master.dummy()));
@@ -1047,10 +1040,8 @@ TEST(LayoutDataStore, SpannerDestructionAfterDiscardPrunesChordSpannerSets) {
     ASSERT_NE(chords[2]->starting_spanners().find(slur_cold), chords[2]->starting_spanners().end());
     ASSERT_NE(chords[3]->ending_spanners().find(slur_cold), chords[3]->ending_spanners().end());
 
-    // Discard layout output: borrowed_in_layout_ is cleared on all live records and pools are drained.
+    // Discard layout output: pools are drained while source chords still track spanners.
     engrave::DocumentAccess::impl(document).discard_layout_output(master);
-    ASSERT_FALSE(slur_with_ldata->is_borrowed_in_layout());
-    ASSERT_FALSE(slur_cold->is_borrowed_in_layout());
     ASSERT_EQ(master.layout_data_store()->size(), 0u);
 
     // Case 1: Destroying a spanner while Chord::LayoutData is drained (!has_borrower_containers())
@@ -1061,7 +1052,7 @@ TEST(LayoutDataStore, SpannerDestructionAfterDiscardPrunesChordSpannerSets) {
     EXPECT_TRUE(chords[2]->starting_spanners().empty());
     EXPECT_TRUE(chords[3]->ending_spanners().empty());
 
-    // Case 2: Chord::LayoutData is live while slur_with_ldata->is_borrowed_in_layout() remains false.
+    // Case 2: Chord::LayoutData is live while spanner is destroyed after discard.
     chords[0]->mutldata();
     chords[1]->mutldata();
     slur_with_ldata->set_property(Pid::SPANNER_TICKS, Fraction(1, 8));

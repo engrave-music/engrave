@@ -28,7 +28,6 @@ bool source_object(const EngravingObject &item) {
             to_segment(node->ownership_parent())->owns_generated(to_engraving_item(node)))
             return false;
         if (node->is_measure() && to_measure(node)->is_mm_rest()) return false;
-        if (node->is_text() && node->ownership_parent() && node->ownership_parent()->is_tuplet()) return false;
         if (node->is_engraving_item() && to_engraving_item(node)->is_layout_copy()) return false;
     }
     return true;

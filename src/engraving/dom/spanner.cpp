@@ -84,7 +84,12 @@ Spanner::Spanner(ElementType type, const Spanner &s) : EngravingItem(type, s) {
     track2_ = s.track2_;
 }
 
-Spanner::~Spanner() { erase_spanner_segments(); }
+Spanner::~Spanner() {
+    auto *score_store = (score() && Score::is_alive(score())) ? score()->layout_data_store() : nullptr;
+    if (score_store) score_store->retire_spanner_refs(*this);
+    if (auto *bound = bound_layout_store(); bound && bound != score_store) bound->retire_spanner_refs(*this);
+    erase_spanner_segments();
+}
 
 double Spanner::mag_impl() const {
     if (system_flag()) {
@@ -104,10 +109,10 @@ void Spanner::detach_all_segments() {
         }
         return;
     }
-    if (is_s_line()) {
+    if (is_s_line() || is_lyrics_line()) {
         if (has_layout_data()) {
             auto *line = static_cast<SLine *>(this);
-            const size_t n = line->value_line_segment_count();
+            const size_t n = line->raw_value_line_segment_count();
             for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
                 line->move_value_line_segment_to_system(i, nullptr);
             }
@@ -707,7 +712,7 @@ void Spanner::set_visible_impl(bool f) {
                 ss.visible = f;
             }
         }
-    } else if (is_s_line()) {
+    } else if (is_s_line() || is_lyrics_line()) {
         auto *line = static_cast<SLine *>(this);
         const size_t n = line->value_line_segment_count();
         for (size_t i = 0; i < n; ++i) {
@@ -724,7 +729,7 @@ void Spanner::set_autoplace_impl(bool f) {
                 ss.autoplace = f;
             }
         }
-    } else if (is_s_line()) {
+    } else if (is_s_line() || is_lyrics_line()) {
         auto *line = static_cast<SLine *>(this);
         const size_t n = line->value_line_segment_count();
         for (size_t i = 0; i < n; ++i) {
@@ -741,7 +746,7 @@ void Spanner::set_color_impl(const Color &col) {
                 ss.color = col;
             }
         }
-    } else if (is_s_line()) {
+    } else if (is_s_line() || is_lyrics_line()) {
         auto *line = static_cast<SLine *>(this);
         const size_t n = line->value_line_segment_count();
         for (size_t i = 0; i < n; ++i) {
@@ -758,7 +763,7 @@ void Spanner::set_z_impl(int val) {
                 ss.z = val;
             }
         }
-    } else if (is_s_line()) {
+    } else if (is_s_line() || is_lyrics_line()) {
         auto *line = static_cast<SLine *>(this);
         const size_t n = line->value_line_segment_count();
         for (size_t i = 0; i < n; ++i) {
@@ -873,7 +878,7 @@ size_t Spanner::nsegments() const {
     if (is_slur_tie()) {
         return static_cast<const SlurTie *>(this)->slur_segments().size();
     }
-    if (is_s_line()) {
+    if (is_s_line() || is_lyrics_line()) {
         return static_cast<const SLine *>(this)->value_line_segment_count();
     }
     return 0;
@@ -903,7 +908,7 @@ void Spanner::erase_spanner_segments() {
         static_cast<SlurTie *>(this)->erase_slur_segments();
         return;
     }
-    if (is_s_line()) {
+    if (is_s_line() || is_lyrics_line()) {
         static_cast<SLine *>(this)->erase_value_line_segments();
         if (is_guitar_bend()) {
             static_cast<GuitarBend *>(this)->erase_hold_segments();
@@ -916,7 +921,7 @@ void Spanner::erase_detached_segments() {
         static_cast<SlurTie *>(this)->erase_detached_slur_segments();
         return;
     }
-    if (is_s_line()) {
+    if (is_s_line() || is_lyrics_line()) {
         static_cast<SLine *>(this)->erase_detached_value_line_segments();
     }
 }

@@ -34,7 +34,6 @@
 #include "engraving/dom/dummyparent.h"
 #include "global/types/datetime.h"
 #include "global/types/text_ops.h"
-#include "layoutdatastore.h"
 #include "tlayout.h"
 
 using namespace mu::engraving;
@@ -105,7 +104,7 @@ void HeaderFooterLayout::create_update_header_text(LayoutContext &ctx, Page *pag
     if (!update_header_footer_text(ctx, page, text, s)) {
         if (created) {
             page->set_header_text(area, nullptr);
-            LayoutDataStore::delete_unborrowed_scratch(text);
+            delete text;
         } else {
             remove_header_text(page, area);
         }
@@ -146,7 +145,7 @@ void HeaderFooterLayout::create_update_footer_text(LayoutContext &ctx, Page *pag
     if (!update_header_footer_text(ctx, page, text, s)) {
         if (created) {
             page->set_footer_text(area, nullptr);
-            LayoutDataStore::delete_unborrowed_scratch(text);
+            delete text;
         } else {
             remove_footer_text(page, area);
         }
@@ -192,7 +191,7 @@ bool HeaderFooterLayout::update_header_footer_text(LayoutContext &ctx, Page *pag
             empty_blocks++; // count empty blocks to remove them later if there is only 1 empty block
         }
         new_blocks.append_range(dummy_text->ldata()->blocks.as_span());
-        LayoutDataStore::delete_unborrowed_scratch(dummy_text);
+        delete dummy_text;
     }
 
     if (new_blocks.empty() || (new_blocks.size() == 1 && empty_blocks == 1)) {

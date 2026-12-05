@@ -32,12 +32,11 @@
 #include "dom/note.h"
 #include "dom/stafftype.h"
 #include "dom/system.h"
-#include "dom/text.h"
 #include "dom/tuplet.h"
 #include "engraving/dom/dummyparent.h"
 #include "global/types/text_ops.h"
-#include "layoutdatastore.h"
 #include "log.h"
+#include "textlayout.h"
 #include "tlayout.h"
 
 using namespace mu::engraving;
@@ -76,8 +75,8 @@ void TupletLayout::layout(Tuplet *item, LayoutContext &ctx) {
 
     // collect bounding box
     RectF r;
-    if (item->number()) {
-        r |= item->number()->ldata()->bbox().translated(item->number()->pos());
+    if (const ValueTextData *num = item->number()) {
+        r |= num->bbox.translated(num->effective_pos());
         if (item->has_bracket()) {
             RectF b;
             b.set_coords(item->mutldata()->bracket_l[1].x(), item->mutldata()->bracket_l[1].y(), item->mutldata()->bracket_r[2].x(),
@@ -154,33 +153,14 @@ bool TupletLayout::not_top_tuplet(ChordRest *cr) {
 
 void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
     if (item->number_type() == TupletNumberType::NO_TEXT) {
-        if (item->number()) {
-            LayoutDataStore::delete_layout_child(item->number());
-            item->mutldata()->number = nullptr;
-        }
-
+        item->mutldata()->number.reset();
         return;
     }
 
-    if (!item->number()) {
-        Text *number = Factory::create_text(item, TextStyleType::TUPLET);
-
-        number->set_composition(true);
-        item->mutldata()->number = number;
-    }
-
-    set_layout_child_key(*item->number(), {AuthoredChildRole::TUPLET_NUMBER});
-
-    item->number()->set_track(item->track());
-    item->number()->set_visible(item->visible());
-    item->number()->set_color(item->color());
-    item->apply_number_style();
-
-    item->number()->set_property_flags(Pid::FONT_FACE, item->property_flags(Pid::FONT_FACE));
-    item->number()->set_property_flags(Pid::FONT_SIZE, item->property_flags(Pid::FONT_SIZE));
-    item->number()->set_property_flags(Pid::FONT_STYLE, item->property_flags(Pid::FONT_STYLE));
-    item->number()->set_property_flags(Pid::ALIGN, item->property_flags(Pid::ALIGN));
-    item->number()->set_property_flags(Pid::POSITION, item->property_flags(Pid::POSITION));
+    ValueTextData &num = item->mutldata()->number.emplace();
+    num.element_type = ElementType::TEXT;
+    num.text_style_type = TextStyleType::TUPLET;
+    num.track = item->track();
 
     const MStyle &style = ctx.conf().style();
 
@@ -195,12 +175,12 @@ void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
             smufl_num.append("</sym>");
         }
         muse::text_ops::replace_in_place(smufl_num, ":", "Colon");
-        item->number()->set_xml_text(smufl_num);
+        num.xml_text = loia::move(smufl_num);
     } else {
-        item->number()->set_xml_text(number_string);
+        num.xml_text = loia::move(number_string);
     }
 
-    apply_authored_overrides(*item->number());
+    apply_value_text_overrides(*item, {AuthoredChildRole::TUPLET_NUMBER}, num);
 
     item->mutldata()->is_small = true;
     for (const DurationElement *e : item->elements()) {
@@ -210,7 +190,7 @@ void TupletLayout::create_number(Tuplet *item, LayoutContext &ctx) {
         }
     }
 
-    item->number()->mutldata()->set_mag(item->is_small() ? style.style_d(Sid::SMALL_NOTE_MAG) : 1.0);
+    num.mag = item->is_small() ? style.style_d(Sid::SMALL_NOTE_MAG) : 1.0;
 }
 
 void TupletLayout::compute_direction(Tuplet *item) {
@@ -561,10 +541,10 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
     // center number
     double x_number = 0.0;
     double number_width = 0.0;
-    if (item->number()) {
-        Text::LayoutData *num_ldata = item->number()->mutldata();
-        TLayout::layout_text(item->number(), num_ldata);
-        number_width = num_ldata->bbox().width();
+    if (auto &opt_num = item->mutldata()->number) {
+        ValueTextData &num = *opt_num;
+        TextLayout::layout_value_text(item, num, false);
+        number_width = num.bbox.width();
 
         double y_number = item->p1().y() + (item->p2().y() - item->p1().y()) * .5 - l1 * (item->is_up() ? 1.0 : -1.0);
 
@@ -586,7 +566,7 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
             x_number = item->p1().x() + deltax * .5;
         }
 
-        num_ldata->set_pos(PointF(x_number, y_number) - item->ldata()->pos());
+        num.pos = PointF(x_number, y_number) - item->ldata()->pos();
     }
 
     if (item->has_bracket()) {

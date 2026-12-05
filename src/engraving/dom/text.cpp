@@ -79,5 +79,5 @@ loia::String Text::read_xml_text(XmlReader &xml, Score *score) {
 
 bool Text::has_voice_assignment_properties_impl() const { return false; }
 
-bool mu::engraving::Text::collect_for_drawing_impl() const { return !(parent() && parent()->is_tuplet()); }
+bool mu::engraving::Text::collect_for_drawing_impl() const { return true; }
 } // namespace mu::engraving

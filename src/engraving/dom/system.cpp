@@ -128,8 +128,8 @@ System::~System() {
             if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
                 segs[ref.seg_idx].system = nullptr;
             }
-        } else if (ref.spanner->is_s_line()) {
-            if (auto *seg = static_cast<SLine *>(ref.spanner)->value_line_segment_at(ref.seg_idx); seg && seg->system == this) {
+        } else if (ref.spanner->is_s_line() || ref.spanner->is_lyrics_line()) {
+            if (auto *seg = static_cast<SLine *>(ref.spanner)->raw_value_line_segment_at(ref.seg_idx); seg && seg->system == this) {
                 if (ref.spanner->is_text_line_base()) {
                     auto *tl_seg = static_cast<TextLineBaseSegmentData *>(seg);
                     clear_snap_peer_links(SnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);
@@ -222,8 +222,8 @@ void System::clear() {
             if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
                 segs[ref.seg_idx].system = nullptr;
             }
-        } else if (ref.spanner->is_s_line()) {
-            if (auto *seg = static_cast<SLine *>(ref.spanner)->value_line_segment_at(ref.seg_idx); seg && seg->system == this) {
+        } else if (ref.spanner->is_s_line() || ref.spanner->is_lyrics_line()) {
+            if (auto *seg = static_cast<SLine *>(ref.spanner)->raw_value_line_segment_at(ref.seg_idx); seg && seg->system == this) {
                 if (ref.spanner->is_text_line_base()) {
                     auto *tl_seg = static_cast<TextLineBaseSegmentData *>(seg);
                     clear_snap_peer_links(SnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);

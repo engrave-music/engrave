@@ -5114,7 +5114,7 @@ TEST(Read, TupletNumberStyleLivesOnSourceBeforeLayoutAndAfterDisplayRemoval) {
         EXPECT_DOUBLE_EQ(copy->get_property(mu::engraving::Pid::FONT_SIZE).to_double(), 15.0);
         ASSERT_TRUE((*document)->page_count());
         ASSERT_NE(tuplet->number(), nullptr);
-        EXPECT_DOUBLE_EQ(tuplet->number()->get_property(mu::engraving::Pid::FONT_SIZE).to_double(), 15.0);
+        EXPECT_DOUBLE_EQ(tuplet->number()->font_size, 15.0);
         EXPECT_EQ(tuplet->property_flags(mu::engraving::Pid::FONT_SIZE), flags);
     }
 }
@@ -6019,8 +6019,8 @@ TEST(Read, TupletNumberTextSurvivesDisplayDisposalAndLayout) {
                 EXPECT_EQ(tuplet->number(), nullptr);
                 EXPECT_EQ(tuplet->authored_overrides.find(key, Pid::TEXT)->value, PropertyValue(loia::String("three")));
                 ASSERT_TRUE((*document)->page_count());
-                EXPECT_EQ(tuplet->number()->xml_text(), loia::String("three"));
-                EXPECT_TRUE(tuplet->number()->is_layout_owned());
+                ASSERT_NE(tuplet->number(), nullptr);
+                EXPECT_EQ(tuplet->number()->xml_text, loia::String("three"));
                 for_each_owned_item_child(*tuplet, [](const EngravingItem *child) { EXPECT_EQ(child, nullptr); });
                 tuplet->set_color(muse::draw::Color(10, 20, 30));
                 tuplet->set_visible(false);
@@ -6028,8 +6028,8 @@ TEST(Read, TupletNumberTextSurvivesDisplayDisposalAndLayout) {
                     rendering::score::LayoutContext ctx(tuplet->score());
                     rendering::score::TupletLayout::layout(tuplet, ctx);
                 }
-                EXPECT_EQ(tuplet->number()->color(), muse::draw::Color(10, 20, 30));
-                EXPECT_FALSE(tuplet->number()->visible());
+                EXPECT_EQ(tuplet->number()->color, muse::draw::Color(10, 20, 30));
+                EXPECT_FALSE(tuplet->number()->visible);
                 ASSERT_NE(tuplet->authored_overrides.find(key, Pid::OFFSET), nullptr);
                 const auto unit = millimetres ? AuthoredOverrideUnit::MILLIMETRE : AuthoredOverrideUnit::SPATIUM;
                 EXPECT_EQ(tuplet->authored_overrides.find(key, Pid::OFFSET)->unit, unit);
@@ -6037,12 +6037,11 @@ TEST(Read, TupletNumberTextSurvivesDisplayDisposalAndLayout) {
                 ASSERT_TRUE(set_child_override(*tuplet, key, Pid::TEXT, loia::String("chosen"), PropertyFlags::NOSTYLE));
                 const auto before = legacy_override_write(tuplet);
                 const auto entries = tuplet->authored_overrides.entries;
-                delete tuplet->number();
-                tuplet->mutldata()->number = nullptr;
+                tuplet->mutldata()->number.reset();
                 EXPECT_EQ(legacy_override_write(tuplet), before);
                 ASSERT_TRUE((*document)->page_count());
                 ASSERT_NE(tuplet->number(), nullptr);
-                EXPECT_EQ(tuplet->number()->xml_text(), loia::String("chosen"));
+                EXPECT_EQ(tuplet->number()->xml_text, loia::String("chosen"));
                 EXPECT_EQ(legacy_override_write(tuplet), before);
                 ASSERT_EQ(tuplet->authored_overrides.entries.size(), entries.size());
                 for (size_t i = 0; i < entries.size(); ++i) {
@@ -9326,7 +9325,7 @@ TEST(Read, PublicTupletNumberStyleSavesAndReopensCold) {
     EXPECT_EQ(number_owner->authored_overrides.find({AuthoredChildRole::TUPLET_NUMBER}, Pid::FONT_SIZE), nullptr);
     ASSERT_TRUE((*reopened)->render({.format = engrave::RenderFormat::SVG}));
     ASSERT_NE(number_owner->number(), nullptr);
-    EXPECT_DOUBLE_EQ(number_owner->number()->size(), 17.0);
+    EXPECT_DOUBLE_EQ(number_owner->number()->font_size, 17.0);
 }
 
 TEST(Read, StyleChangesDoNotAuthorOutputOverrides) {

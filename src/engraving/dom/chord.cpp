@@ -1882,15 +1882,9 @@ Note *Chord::first_grace_or_note() {
     return this->notes().back();
 }
 
-void Chord::add_starting_spanner(Spanner *spanner) {
-    if (spanner) spanner->mark_borrowed_in_layout();
-    starting_spanners_.insert(spanner);
-}
+void Chord::add_starting_spanner(Spanner *spanner) { starting_spanners_.insert(spanner); }
 
-void Chord::add_ending_spanner(Spanner *spanner) {
-    if (spanner) spanner->mark_borrowed_in_layout();
-    ending_spanners_.insert(spanner);
-}
+void Chord::add_ending_spanner(Spanner *spanner) { ending_spanners_.insert(spanner); }
 
 // GRACE NOTES
 
