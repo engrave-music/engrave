@@ -69,7 +69,6 @@
 #include "dom/mmrest.h"
 #include "dom/mmrestrange.h"
 #include "dom/note.h"
-#include "dom/notedot.h"
 #include "dom/noteline.h"
 #include "dom/ornament.h"
 #include "dom/ottava.h"
@@ -204,7 +203,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::MMREST_RANGE: draw(item_cast<const MMRestRange *>(item), painter); break;
 
         case ElementType::NOTE: draw(item_cast<const Note *>(item), painter); break;
-        case ElementType::NOTEDOT: draw(item_cast<const NoteDot *>(item), painter); break;
         case ElementType::NOTEHEAD: draw(item_cast<const NoteHead *>(item), painter); break;
         case ElementType::NOTELINE_SEGMENT: draw(item_cast<const NoteLineSegment *>(item), painter); break;
 
@@ -311,6 +309,17 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
             } else {
                 painter->draw_line(LineF(0.0, 0.0, ll.len, 0.0));
             }
+            break;
+        }
+        case ElementType::NOTEDOT: {
+            const loia::Vec<NoteDotData> *dots = owner->is_note() ? &to_note(owner)->dots() :
+                                                 owner->is_rest() ? &to_rest(owner)->dot_list() :
+                                                                    nullptr;
+            IF_ASSERT_FAILED(dots && sub_index < dots->size()) { return; }
+            const NoteDotData &dot = (*dots)[sub_index];
+            const double dot_mag_s = dot.mag * (owner->style().spatium() / owner->default_spatium());
+            painter->set_pen(dot.color);
+            owner->score()->engraving_font()->draw(SymId::AUGMENTATION_DOT, painter, dot_mag_s, PointF());
             break;
         }
         default: break;
@@ -1918,23 +1927,6 @@ void TDraw::draw(const Note *item, Painter *painter) {
     }
 }
 
-void TDraw::draw(const NoteDot *item, Painter *painter) {
-    if (item->note() && item->note()->dots_hidden()) { // don't draw dot if note is hidden
-        return;
-    } else if (item->rest() && item->rest()->is_gap()) { // don't draw dot for gap rests
-        return;
-    }
-    const Note *n = item->note();
-    Fraction tick = n ? n->chord()->tick() : item->rest()->tick();
-    // always draw dot for non-tab
-    // for tab, draw if on a note and stems through staff or on a rest and rests shown
-    if (!item->staff()->is_tab_staff(tick) || (n && item->staff()->staff_type(tick)->stem_through()) ||
-        (!n && item->staff()->staff_type(tick)->show_rests())) {
-        painter->set_pen(item->cur_color());
-        item->draw_symbol(SymId::AUGMENTATION_DOT, painter);
-    }
-}
-
 void TDraw::draw(const NoteHead *item, Painter *painter) { draw(static_cast<const Symbol *>(item), painter); }
 
 void TDraw::draw(const NoteLineSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
@@ -2188,15 +2180,11 @@ void TDraw::draw(const StringTunings *item, Painter *painter) {
 }
 
 void TDraw::draw(const Symbol *item, Painter *painter) {
-    bool tab_staff = item->staff() ? item->staff()->is_tab_staff(item->tick()) : false;
-
-    if (!item->is_note_dot() || !tab_staff) {
-        painter->set_pen(item->cur_color());
-        if (item->score_font()) {
-            item->score_font()->draw(item->sym(), painter, item->mag_s() * item->symbols_size(), PointF(), item->sym_angle());
-        } else {
-            item->draw_symbol(item->sym(), painter);
-        }
+    painter->set_pen(item->cur_color());
+    if (item->score_font()) {
+        item->score_font()->draw(item->sym(), painter, item->mag_s() * item->symbols_size(), PointF(), item->sym_angle());
+    } else {
+        item->draw_symbol(item->sym(), painter);
     }
 }
 

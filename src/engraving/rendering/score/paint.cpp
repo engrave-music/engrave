@@ -32,6 +32,7 @@
 #include "dom/measure.h"
 #include "dom/note.h"
 #include "dom/page.h"
+#include "dom/rest.h"
 #include "dom/score.h"
 #include "dom/staff.h"
 #include "dom/system.h"
@@ -200,6 +201,32 @@ void append_ledger_lines(const Chord *chord, const RectF &rect, loia::Vec<PaintS
     }
 }
 
+void append_note_dots(const EngravingItem *owner, const loia::Vec<NoteDotData> &dots, const RectF &rect,
+                      loia::Vec<PaintSortEntry> &entries) {
+    if (dots.empty()) {
+        return;
+    }
+    const PointF owner_page_pos = owner->page_pos();
+    for (uint32_t i = 0; i < static_cast<uint32_t>(dots.size()); ++i) {
+        const NoteDotData &dot = dots[i];
+        if (!dot.visible) {
+            continue;
+        }
+        const PointF page_pos = owner_page_pos + dot.effective_pos();
+        if (!dot.bbox.translated(page_pos).intersects(rect)) {
+            continue;
+        }
+        entries.push_back(PaintSortEntry{
+            .item = owner,
+            .kind = ElementType::NOTEDOT,
+            .sub_index = i,
+            .z = dot.z,
+            .track = dot.track,
+            .page_pos = page_pos,
+        });
+    }
+}
+
 void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &rect, loia::Vec<PaintSortEntry> &entries,
                                       loia::HashSet<const EngravingItem *> &seen) {
     if (item->collect_for_drawing() && item->page_bounding_rect().intersects(rect) && item->display_visible() &&
@@ -217,6 +244,13 @@ void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &re
     switch (item->type()) {
         case ElementType::NOTE: {
             const Note *note = to_note(item);
+            if (!note->dots_hidden()) {
+                const Staff *st = note->staff();
+                const Fraction tick = note->chord()->tick();
+                if (!st || !st->is_tab_staff(tick) || st->staff_type(tick)->stem_through()) {
+                    append_note_dots(note, note->dots(), rect, entries);
+                }
+            }
             const auto &dots = note->jianpu_octave_dots();
             if (!dots.empty()) {
                 const PointF note_page_pos = note->page_pos();
@@ -253,7 +287,18 @@ void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &re
             break;
         case ElementType::REST:
         case ElementType::MMREST:
-        case ElementType::MEASURE_REPEAT: append_jianpu_duration_lines(to_chord_rest(item), rect, entries); break;
+        case ElementType::MEASURE_REPEAT: {
+            const Rest *rest = to_rest(item);
+            if (!rest->is_gap()) {
+                const Staff *st = rest->staff();
+                const Fraction tick = rest->tick();
+                if (!st || !st->is_tab_staff(tick) || st->staff_type(tick)->show_rests()) {
+                    append_note_dots(rest, rest->dot_list(), rect, entries);
+                }
+            }
+            append_jianpu_duration_lines(rest, rect, entries);
+            break;
+        }
         default: break;
     }
 }

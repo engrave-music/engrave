@@ -222,7 +222,7 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
     bind(result, seen, ElementType::SPACER);
     bind(result, seen, ElementType::STAFF_STATE);
     bind(result, seen, ElementType::NOTEHEAD);
-    bind(result, seen, ElementType::NOTEDOT);
+    bind(result, seen, ElementType::NOTEDOT, {.is_engraving_item = false});
     bind(result, seen, ElementType::IMAGE);
     bind(result, seen, ElementType::MEASURE);
     bind(result, seen, ElementType::TAB_DURATION_SYMBOL);

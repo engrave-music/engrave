@@ -418,10 +418,10 @@ TEST(LayoutBounds, DottedSlurSurvivesRepeatedOutputRetirement) {
         EXPECT_GT(slur_bbox.width(), chord->spatium());
         EXPECT_GT(slur_bbox.height(), 0.0);
         ASSERT_EQ(chord->up_note()->dots().size(), 1u);
-        const auto *dot = chord->up_note()->dots().front();
-        EXPECT_FALSE(dot->ldata()->bbox().is_empty());
-        EXPECT_GT(dot->ldata()->bbox().width(), 0.0);
-        EXPECT_GT(dot->pos().x(), 0.0);
+        const auto &dot = chord->up_note()->dots().front();
+        EXPECT_FALSE(dot.bbox.is_empty());
+        EXPECT_GT(dot.bbox.width(), 0.0);
+        EXPECT_GT(dot.effective_pos().x(), 0.0);
         const auto saved_mscx = document.export_score({.format = engrave::Format::MSCX});
         ASSERT_TRUE(saved_mscx);
         const std::string_view mscx_text = as_text(*saved_mscx);

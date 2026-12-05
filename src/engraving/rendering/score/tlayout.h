@@ -64,7 +64,6 @@
 #include "../../dom/mmrest.h"
 #include "../../dom/mmrestrange.h"
 #include "../../dom/note.h"
-#include "../../dom/notedot.h"
 #include "../../dom/ornament.h"
 #include "../../dom/parenthesis.h"
 #include "../../dom/playcounttext.h"
@@ -268,7 +267,6 @@ struct TLayout {
     static void layout_note(const Note *item, Note::LayoutData *ldata);
     static KeySigEvent jianpu_key_sig_event(const Note &note);
     static void fill_note_shape(const Note *item, Note::LayoutData *ldata);
-    static void layout_note_dot(const NoteDot *item, NoteDot::LayoutData *ldata);
     static void layout_note_anchored_line(SLine *item, SLine::LayoutData *ldata, LayoutContext &ctx);
     static void layout_note_line(NoteLine *item, LayoutContext &ctx);
     static void layout_note_line_segment(NoteLineSegment *item, LayoutContext &ctx);

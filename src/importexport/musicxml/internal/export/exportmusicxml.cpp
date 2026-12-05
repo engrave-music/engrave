@@ -426,7 +426,8 @@ private:
     void write_parts();
     bool should_write_page_no(const Page *page);
 
-    static loia::String element_position(const ExportMusicXml *const exp_mxml, const EngravingItem *const elm);
+    static loia::String element_position(const ExportMusicXml *const exp_mxml, const EngravingItem *const elm,
+                                         const PointF &offset = PointF());
     static loia::String positioning_attributes_for_tbox_text(const PointF position, float spatium);
     void identification(XmlWriter &xml, Score const *const score);
 
@@ -3906,7 +3907,7 @@ static void write_pitch(XmlWriter &xml, const Note *const note, const bool use_d
 //   elementPosition
 //---------------------------------------------------------
 
-loia::String ExportMusicXml::element_position(const ExportMusicXml *const exp_mxml, const EngravingItem *const elm) {
+loia::String ExportMusicXml::element_position(const ExportMusicXml *const exp_mxml, const EngravingItem *const elm, const PointF &offset) {
     loia::String res;
 
     if (exp_mxml->configuration()->export_layout()) {
@@ -3915,10 +3916,11 @@ loia::String ExportMusicXml::element_position(const ExportMusicXml *const exp_mx
         const Measure *meas = elm->find_measure();
         IF_ASSERT_FAILED(meas) { return res; }
 
+        const PointF page_pos = elm->page_pos() + offset;
         double measure_x = exp_mxml->get_tenths_from_dots(meas->page_pos().x());
         double measure_y = page_height - exp_mxml->get_tenths_from_dots(meas->page_pos().y());
-        double note_x = exp_mxml->get_tenths_from_dots(elm->page_pos().x());
-        double note_y = page_height - exp_mxml->get_tenths_from_dots(elm->page_pos().y());
+        double note_x = exp_mxml->get_tenths_from_dots(page_pos.x());
+        double note_y = page_height - exp_mxml->get_tenths_from_dots(page_pos.y());
 
         res += muse::text_ops::arg(" default-x=\"%1\"", muse::text_ops::number(note_x - measure_x, 2));
         res += muse::text_ops::arg(" default-y=\"%1\"", muse::text_ops::number(note_y - measure_y, 2));
@@ -4040,7 +4042,7 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const loia::Vec<Lyri
                 if (color->value.value<Color>() != note->configuration()->default_color())
                     dot_tag += muse::text_ops::arg(" color=\"%1\"", color->value.value<Color>().to_string());
             }
-            if (const auto *dot = ordinal < note->dots().size() ? note->dots()[ordinal] : nullptr) dot_tag += element_position(this, dot);
+            if (const auto *dot = note->dot(ordinal)) dot_tag += element_position(this, note, dot->effective_pos());
             xml_.tag_raw(dot_tag);
         }
         if (note->staff() && !note->staff()->is_tab_staff(Fraction(0, 1))) {
@@ -4257,7 +4259,7 @@ void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, const loia::Vec<Lyrics 
                 if (color->value.value<Color>() != rest->configuration()->default_color())
                     dot_tag += muse::text_ops::arg(" color=\"%1\"", color->value.value<Color>().to_string());
             }
-            if (const auto *dot = rest->dot(ordinal)) dot_tag += element_position(this, dot);
+            if (const auto *dot = rest->dot(ordinal)) dot_tag += element_position(this, rest, dot->effective_pos());
             xml_.tag_raw(dot_tag);
         }
     }

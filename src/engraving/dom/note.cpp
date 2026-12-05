@@ -55,7 +55,6 @@
 #include "log.h"
 #include "masterscore.h"
 #include "measure.h"
-#include "notedot.h"
 #include "noteline.h"
 #include "parenthesis.h"
 #include "part.h"
@@ -1451,7 +1450,7 @@ int Note::transposition() const {
 
 bool Note::dot_is_up() const {
     if (user_dot_position_ != DirectionV::AUTO) return user_dot_position_ == DirectionV::UP;
-    return dots().empty() || dots()[0]->y() < spatium() * .1;
+    return dots().empty() || dots()[0].effective_pos().y() < spatium() * .1;
 }
 
 static bool has_altered_unison(Note *note) {
@@ -1584,9 +1583,6 @@ void Note::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 
     if (accidental_) {
         func(accidental_);
-    }
-    for (NoteDot *dot : dots()) {
-        func(dot);
     }
 }
 
@@ -2538,10 +2534,8 @@ staff_idx_t Note::v_staff_idx_impl() const {
 } // namespace mu::engraving
 
 namespace mu::engraving {
-Note::LayoutData::~LayoutData() { muse::delete_all(dots); }
-
-const loia::Vec<NoteDot *> &Note::dots() const {
-    static const loia::Vec<NoteDot *> empty;
+const loia::Vec<NoteDotData> &Note::dots() const {
+    static const loia::Vec<NoteDotData> empty;
     return has_layout_data() ? ldata()->dots : empty;
 }
 

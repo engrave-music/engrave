@@ -64,8 +64,6 @@ struct SLine;
 struct LineSegment;
 struct Lyrics;
 
-struct NoteDot;
-
 struct Parenthesis;
 
 struct Rest;
@@ -144,8 +142,8 @@ private:
     static constexpr bool is_supported_v =
         loia::is_same_v<T, EngravingItem *> ||
         is_supported_ptr_v<T, Accidental, Arpeggio, BarLine, Box, Bracket, Clef, Dynamic, FiguredBassItem, FretDiagram, Harmony, Image,
-                           KeySig, SLine, LineSegment, Lyrics, NoteDot, Parenthesis, Rest, Spanner, Slur, SlurTie, Spacer, StaffText, Stem,
-                           TextBase, Text, TimeSig>;
+                           KeySig, SLine, LineSegment, Lyrics, Parenthesis, Rest, Spanner, Slur, SlurTie, Spacer, StaffText, Stem, TextBase,
+                           Text, TimeSig>;
 
     struct ScratchLayouts;
     loia::Optional<loia::Box<ScratchLayouts>> scratch_layouts_;

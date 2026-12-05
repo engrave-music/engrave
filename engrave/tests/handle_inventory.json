@@ -42,7 +42,6 @@
     "MeasureNumber": "layout",
     "MeasureRepeat": "persisted",
     "Note": "persisted",
-    "NoteDot": "layout",
     "Ottava": "persisted",
     "OttavaSegment": "layout",
     "Page": "layout",

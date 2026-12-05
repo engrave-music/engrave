@@ -81,7 +81,6 @@
 #include "dom/mmrest.h"
 #include "dom/mmrestrange.h"
 #include "dom/note.h"
-#include "dom/notedot.h"
 #include "dom/noteline.h"
 #include "dom/ornament.h"
 #include "dom/ottava.h"
@@ -277,7 +276,6 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
             layout_mm_rest_range(item_cast<MMRestRange *>(item), static_cast<MMRestRange::LayoutData *>(ldata), ctx);
             break;
         case ElementType::NOTE: layout_note(item_cast<const Note *>(item), static_cast<Note::LayoutData *>(ldata)); break;
-        case ElementType::NOTEDOT: layout_note_dot(item_cast<const NoteDot *>(item), static_cast<NoteDot::LayoutData *>(ldata)); break;
         case ElementType::NOTEHEAD:
             layout_symbol(item_cast<const NoteHead *>(item), static_cast<NoteHead::LayoutData *>(ldata), ctx);
             break;
@@ -3810,11 +3808,11 @@ void TLayout::fill_note_shape(const Note *item, Note::LayoutData *ldata) {
     Shape shape(Shape::Type::COMPOSITE);
     shape.add(note_b_box, item);
 
-    for (const NoteDot *dot : item->dots()) {
-        if (!dot->add_to_skyline()) {
+    for (const NoteDotData &dot : item->dots()) {
+        if (!dot.add_to_skyline()) {
             continue;
         }
-        shape.add(item->sym_bbox(SymId::AUGMENTATION_DOT).translated(dot->pos()), dot);
+        shape.add(item->sym_bbox(SymId::AUGMENTATION_DOT).translated(dot.effective_pos()), item, ElementType::NOTEDOT, false, dot.visible);
     }
 
     Accidental *acc = item->accidental();
@@ -3877,17 +3875,6 @@ void TLayout::layout_jianpu_duration_line(const ChordRest *cr, ChordRest::Jianpu
     line.color = line_staff ? line_staff->staff_type(cr->tick())->color() : cr->configuration()->default_color();
     const double half_width = line.line_width * .5;
     line.bbox = RectF(0.0, -half_width, line.len, 2.0 * half_width);
-}
-
-void TLayout::layout_note_dot(const NoteDot *item, NoteDot::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
-
-    if (ldata->is_valid()) {
-        return;
-    }
-
-    ldata->set_bbox(item->sym_bbox(SymId::AUGMENTATION_DOT));
 }
 
 void TLayout::layout_ornament(const Ornament *item, Ornament::LayoutData *ldata, const LayoutConfiguration &conf) {

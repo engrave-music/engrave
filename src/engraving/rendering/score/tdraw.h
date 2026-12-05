@@ -84,7 +84,6 @@ struct MMRest;
 struct MMRestRange;
 
 struct Note;
-struct NoteDot;
 struct NoteLineSegment;
 
 struct Ornament;
@@ -207,7 +206,6 @@ private:
     static void draw(const MMRestRange *item, muse::draw::Painter *painter);
 
     static void draw(const Note *item, muse::draw::Painter *painter);
-    static void draw(const NoteDot *item, muse::draw::Painter *painter);
     static void draw(const NoteHead *item, muse::draw::Painter *painter);
     static void draw(const NoteLineSegment *item, muse::draw::Painter *painter);
 

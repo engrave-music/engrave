@@ -192,7 +192,10 @@ double ParenthesisLayout::compute_external_parenthesis_padding(const EngravingIt
 
     double padding = padding_table.padding(type1, type2);
 
-    double scaling = (item1->mag() + item2->mag()) / 2;
+    const auto shape_mag = [](const EngravingItem *item, ElementType type) {
+        return type == ElementType::NOTEDOT ? item->mag() * item->style().style_d(Sid::DOT_MAG) : item->mag();
+    };
+    double scaling = (shape_mag(item1, type1) + shape_mag(item2, type2)) / 2;
     padding *= scaling;
     return padding;
 }
@@ -235,7 +238,10 @@ double ParenthesisLayout::compute_internal_parenthesis_padding(const EngravingIt
         default: padding = 0.1 * spatium; break;
     }
 
-    double scaling = (item1->mag() + item2->mag()) / 2;
+    const auto shape_mag = [](const EngravingItem *item, ElementType type) {
+        return type == ElementType::NOTEDOT ? item->mag() * item->style().style_d(Sid::DOT_MAG) : item->mag();
+    };
+    double scaling = (shape_mag(item1, type1) + shape_mag(item2, type2)) / 2;
     padding *= scaling;
     return padding;
 }

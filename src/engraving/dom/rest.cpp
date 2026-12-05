@@ -148,12 +148,10 @@ double Rest::sym_width_no_ledger_lines(LayoutData *ldata) const {
     return sym_width(ldata->sym);
 }
 
-Rest::LayoutData::~LayoutData() { muse::delete_all(dots); }
+const NoteDotData *Rest::dot(int n) const { return n >= 0 && size_t(n) < dot_list().size() ? &dot_list()[n] : nullptr; }
 
-NoteDot *Rest::dot(int n) const { return n >= 0 && size_t(n) < dot_list().size() ? dot_list()[n] : nullptr; }
-
-const loia::Vec<NoteDot *> &Rest::dot_list() const {
-    static const loia::Vec<NoteDot *> empty;
+const loia::Vec<NoteDotData> &Rest::dot_list() const {
+    static const loia::Vec<NoteDotData> empty;
     return has_layout_data() ? ldata()->dots : empty;
 }
 
@@ -191,9 +189,6 @@ void Rest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     ChordRest::scan_elements_impl(func);
     for (EngravingItem *e : el()) {
         e->scan_elements(func);
-    }
-    for (NoteDot *dot : dot_list()) {
-        dot->scan_elements(func);
     }
     if (!is_gap()) {
         func(this);

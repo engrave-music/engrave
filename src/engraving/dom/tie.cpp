@@ -33,7 +33,6 @@
 #include "masterscore.h"
 #include "measure.h"
 #include "note.h"
-#include "notedot.h"
 #include "part.h"
 #include "partialtie.h"
 #include "repeatlist.h"

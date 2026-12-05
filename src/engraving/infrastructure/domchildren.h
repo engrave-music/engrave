@@ -28,7 +28,6 @@
 #include "dom/mmrest.h"
 #include "dom/mmrestrange.h"
 #include "dom/note.h"
-#include "dom/notedot.h"
 #include "dom/ornament.h"
 #include "dom/page.h"
 #include "dom/parenthesis.h"
@@ -67,18 +66,6 @@ void for_each_layout_payload_child(const EngravingItem &owner, const EngravingIt
         visit(cr_data->tab_dur);
     }
     switch (owner.type()) {
-        case ElementType::NOTE: {
-            const auto *note_data = static_cast<const Note::LayoutData *>(&data);
-            for (auto *dot : note_data->dots) visit(dot);
-            break;
-        }
-        case ElementType::REST:
-        case ElementType::MMREST:
-        case ElementType::MEASURE_REPEAT: {
-            const auto *rest_data = static_cast<const Rest::LayoutData *>(&data);
-            for (auto *dot : rest_data->dots) visit(dot);
-            break;
-        }
         case ElementType::CHORD: {
             const auto *chord_data = static_cast<const Chord::LayoutData *>(&data);
             visit(chord_data->stem);

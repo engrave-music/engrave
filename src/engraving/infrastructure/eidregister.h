@@ -69,6 +69,8 @@ struct EIDRegister {
     // False, and neither identity touched, when the EID already belongs to another
     // element; the caller gives the element a fresh EID instead.
     bool register_item_eid(const EID &eid, const EngravingObject *item);
+    // Validate and resolve an authored child carrier EID without enrolling a DOM object.
+    EID resolve_carrier_eid(const EID &eid);
     void remove_item(const EngravingObject *item);
     void on_item_destroyed(const EngravingObject *item);
 

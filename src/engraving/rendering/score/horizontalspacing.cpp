@@ -1396,8 +1396,11 @@ double HorizontalSpacing::compute_padding(const ShapeElement &r1, const ShapeEle
     }
     const PaddingTable &padding_table = item1->score()->padding_tables().horizontal_padding_table();
 
+    const auto shape_mag = [](const EngravingItem *item, ElementType type) {
+        return type == ElementType::NOTEDOT ? item->mag() * item->style().style_d(Sid::DOT_MAG) : item->mag();
+    };
     double padding = padding_table.at(type1).at(type2);
-    double scaling = (item1->mag() + item2->mag()) / 2;
+    double scaling = (shape_mag(item1, type1) + shape_mag(item2, type2)) / 2;
 
     if (type1 == ElementType::NOTE && is_special_note_padding_type(type2)) {
         compute_note_padding(to_note(item1), item2, type2, padding, scaling);

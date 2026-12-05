@@ -5,6 +5,7 @@
 
 #include "beam.h"
 #include "chord.h"
+#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/style/styletypes.h"
 #include "engravingitem.h"
 #include "guitarbend.h"
@@ -118,23 +119,6 @@ AuthoredChildKey inferred_key(const EngravingItem &item) {
         }
     }
     if (parent->is_tuplet() && static_cast<const Tuplet *>(parent)->number() == &item) return {AuthoredChildRole::TUPLET_NUMBER};
-    if (item.type() == ElementType::NOTEDOT) {
-        const ChordRest *duration = parent->is_note() ? static_cast<const ChordRest *>(static_cast<const Note *>(parent)->chord()) :
-                                    parent->is_rest() ? static_cast<const Rest *>(parent) :
-                                                        nullptr;
-        const auto *dots = parent->is_note() ? &static_cast<const Note *>(parent)->dots() :
-                           parent->is_rest() ? &static_cast<const Rest *>(parent)->dot_list() :
-                                               nullptr;
-        if (dots) {
-            // A Jianpu duration draws its leading dots as augmentation lines, so the
-            // dots it lays out are its last ones.
-            const size_t authored = duration ? size_t(std::max(duration->dots(), 0)) : 0;
-            const size_t first =
-                authored > dots->size() && static_cast<const EngravingItem *>(parent)->on_jianpu_staff() ? authored - dots->size() : 0;
-            for (size_t i = 0; i < dots->size(); ++i)
-                if ((*dots)[i] == &item) return {AuthoredChildRole::DOT, static_cast<uint32_t>(first + i)};
-        }
-    }
 
     return {};
 }
@@ -651,9 +635,8 @@ void apply_authored_overrides(EngravingItem &item) {
         const auto role = item.authored_child.role;
         const bool leaf_defaults = role == AuthoredChildRole::STEM || role == AuthoredChildRole::HOOK ||
                                    role == AuthoredChildRole::STEM_SLASH || role == AuthoredChildRole::SEGMENT_TEXT;
-        item.EngravingItem::set_color_impl(leaf_defaults || role == AuthoredChildRole::DOT ?
-                                               item.property_default(Pid::COLOR).value<Color>() :
-                                               defaults_owner->get_property(Pid::COLOR).value<Color>());
+        item.EngravingItem::set_color_impl(leaf_defaults ? item.property_default(Pid::COLOR).value<Color>() :
+                                                           defaults_owner->get_property(Pid::COLOR).value<Color>());
         bool visible = leaf_defaults             ? true :
                        defaults_owner->is_note() ? static_cast<const Note *>(defaults_owner)->display_visible() :
                                                    defaults_owner->visible();
@@ -667,6 +650,48 @@ void apply_authored_overrides(EngravingItem &item) {
     }
     for (const auto &entry : table->entries)
         if (entry.child == item.authored_child) set_child_output_property(item, entry.pid, effective_value(item, entry), entry.flags);
+}
+
+void apply_dot_overrides(const EngravingItem &owner, uint32_t ordinal, NoteDotData &dot) {
+    dot.authored_ordinal = ordinal;
+    dot.offset = PointF();
+    dot.autoplace = true;
+    dot.z = default_z(ElementType::NOTEDOT);
+    dot.color = owner.configuration()->default_color();
+    dot.visible = owner.is_note() ? static_cast<const Note &>(owner).display_visible() : owner.visible();
+
+    const auto *table = authored_override_table(&owner);
+    if (!table) return;
+    const AuthoredChildKey key{AuthoredChildRole::DOT, ordinal};
+    for (const auto &entry : table->entries) {
+        if (entry.child != key) continue;
+        PropertyValue value;
+        if (entry.flags == PropertyFlags::STYLED) {
+            switch (entry.pid) {
+                case Pid::COLOR: value = PropertyValue::from_value(owner.configuration()->default_color()); break;
+                case Pid::VISIBLE: value = true; break;
+                case Pid::Z: value = default_z(ElementType::NOTEDOT); break;
+                case Pid::OFFSET: value = PropertyValue::from_value(PointF()); break;
+                case Pid::AUTOPLACE: value = true; break;
+                default: continue;
+            }
+        } else if (entry.unit == AuthoredOverrideUnit::NATIVE) {
+            value = entry.value;
+        } else {
+            const double scale = unit_scale(owner, entry);
+            value = property_type(entry.pid) == PType::POINT ? PropertyValue(entry.value.value<PointF>() * scale) :
+                                                               PropertyValue(entry.value.to_double() * scale);
+        }
+        if (!value.is_valid()) continue;
+        switch (entry.pid) {
+            case Pid::COLOR: dot.color = value.value<Color>(); break;
+            case Pid::VISIBLE: dot.visible = value.to_bool(); break;
+            case Pid::Z: dot.z = value.to_int(); break;
+            case Pid::OFFSET: dot.offset = value.value<PointF>(); break;
+            case Pid::AUTOPLACE: dot.autoplace = value.to_bool(); break;
+            default: break;
+        }
+    }
 }
 
 void clone_authored_overrides(AuthoredOverrideTable &destination, const AuthoredOverrideTable &source, EIDRegister &registry) {

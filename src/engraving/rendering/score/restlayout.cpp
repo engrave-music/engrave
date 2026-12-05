@@ -57,31 +57,28 @@ int clamp_to_int(double value) {
 
 // Dots start start_x after the rest origin; visible ones keep the dot-note distance.
 void layout_rest_dots(const Rest *item, Rest::LayoutData *ldata, const LayoutContext &ctx, size_t count, double start_x, double y) {
-    while (ldata->dots.size() < count) {
-        auto *dot = Factory::create_note_dot(const_cast<Rest *>(item));
-        ldata->dots.push_back(dot);
-    }
-    while (ldata->dots.size() > count) {
-        LayoutDataStore::delete_layout_child(ldata->dots.back());
-        ldata->dots.pop_back();
-    }
+    ldata->dots.resize(count);
+    const size_t authored = size_t(std::max(item->dots(), 0));
+    const size_t first = authored > count && item->on_jianpu_staff() ? authored - count : 0;
+    const double dot_mag = item->mag() * ctx.conf().style_d(Sid::DOT_MAG);
+    const double dot_mag_s = dot_mag * (item->style().spatium() / item->default_spatium());
+    const RectF dot_bbox = item->score()->engraving_font()->bbox(SymId::AUGMENTATION_DOT, dot_mag_s);
     double visible_x = start_x + ctx.conf().style_absolute(Sid::DOT_NOTE_DISTANCE) * item->mag();
     double visible_dx = ctx.conf().style_absolute(Sid::DOT_DOT_DISTANCE) * item->mag();
     double invisible_x = start_x;
-    for (NoteDot *dot : item->dot_list()) {
-
-        dot->set_track(item->track());
-        dot->set_visible(item->visible());
-        NoteDot::LayoutData *dotldata = dot->mutldata();
-        apply_authored_overrides(*dot);
-        TLayout::layout_note_dot(dot, dotldata);
-        if (dot->visible()) {
-            dotldata->set_pos(visible_x, y);
+    for (size_t i = 0; i < ldata->dots.size(); ++i) {
+        NoteDotData &dot = ldata->dots[i];
+        dot.track = item->track();
+        dot.mag = dot_mag;
+        dot.bbox = dot_bbox;
+        apply_dot_overrides(*item, static_cast<uint32_t>(first + i), dot);
+        if (dot.visible) {
+            dot.pos = PointF(visible_x, y);
             visible_x += visible_dx;
         } else {
             invisible_x += 0.1 * item->spatium();
-            dotldata->set_pos(invisible_x, y);
-            invisible_x += item->sym_width(SymId::AUGMENTATION_DOT) * dot->mag();
+            dot.pos = PointF(invisible_x, y);
+            invisible_x += item->sym_width(SymId::AUGMENTATION_DOT) * dot.mag;
         }
     }
 }
@@ -782,9 +779,10 @@ void RestLayout::fill_shape(const Rest *item, Rest::LayoutData *ldata) {
         } else {
             shape.add(item->sym_bbox(ldata->sym), item);
         }
-        for (const NoteDot *dot : item->dot_list()) {
-            if (dot->add_to_skyline()) {
-                shape.add(item->sym_bbox(SymId::AUGMENTATION_DOT).translated(dot->pos()), dot);
+        for (const NoteDotData &dot : item->dot_list()) {
+            if (dot.add_to_skyline()) {
+                shape.add(item->sym_bbox(SymId::AUGMENTATION_DOT).translated(dot.effective_pos()), item, ElementType::NOTEDOT, false,
+                          dot.visible);
             }
         }
     }

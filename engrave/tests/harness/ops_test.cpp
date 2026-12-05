@@ -48,7 +48,6 @@
 #include "engraving/dom/mmrest.h"
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/note.h"
-#include "engraving/dom/notedot.h"
 #include "engraving/dom/ornament.h"
 #include "engraving/dom/parenthesis.h"
 #include "engraving/dom/part.h"

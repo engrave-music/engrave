@@ -770,7 +770,8 @@ double AccidentalsLayout::compute_padding(Accidental *acc, const ShapeElement &c
 
     const PaddingTable &padding_table = acc->score()->padding_tables().horizontal_padding_table();
 
-    return padding_table.at(ElementType::ACCIDENTAL).at(type) * 0.5 * (acc->mag() + item->mag());
+    const double other_mag = type == ElementType::NOTEDOT ? item->mag() * item->style().style_d(Sid::DOT_MAG) : item->mag();
+    return padding_table.at(ElementType::ACCIDENTAL).at(type) * 0.5 * (acc->mag() + other_mag);
 }
 
 double AccidentalsLayout::min_accidental_to_accidental_group_distance(Accidental *acc, Shape acc_shape, const Shape &accidentals_shape,

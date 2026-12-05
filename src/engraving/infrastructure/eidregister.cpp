@@ -121,6 +121,19 @@ bool EIDRegister::register_item_eid(const EID &eid, const EngravingObject *item)
     return true;
 }
 
+EID EIDRegister::resolve_carrier_eid(const EID &eid) {
+    if (!eid.is_valid()) {
+        ++repairs_.malformed;
+        return EID::invalid();
+    }
+    if (eid_to_handle_.contains(eid)) {
+        ++repairs_.duplicate;
+        return new_eid();
+    }
+    if (MScore::test_mode) EID::update_max_val_test_mode(eid, max_val_test_mode_);
+    return eid;
+}
+
 void EIDRegister::remove_item(const EngravingObject *item) {
     const SourceHandle handle = handle_of(item);
     if (!handle.is_valid()) return;

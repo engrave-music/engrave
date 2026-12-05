@@ -6582,8 +6582,8 @@ TEST(Read, ImportedDotColorAndColdVisibilitySurviveCloneAndLayout) {
         EXPECT_TRUE(copy->dots().empty());
         ASSERT_TRUE((*opened)->page_count());
         ASSERT_EQ(copy->dots().size(), 1u);
-        EXPECT_EQ(copy->dots().front()->color(), muse::draw::Color(10, 20, 30));
-        EXPECT_FALSE(copy->dots().front()->visible());
+        EXPECT_EQ(copy->dots().front().color, muse::draw::Color(10, 20, 30));
+        EXPECT_FALSE(copy->dots().front().visible);
     }
 }
 
@@ -6669,8 +6669,8 @@ TEST(Read, RestDotsStayColdUntilLayoutAndRespectSourceVisibility) {
                 EXPECT_TRUE(item->dot_list().empty());
                 ASSERT_TRUE(document->page_count());
                 ASSERT_NE(item->dot(0), nullptr);
-                EXPECT_EQ(item->dot(0)->color(), muse::draw::Color(30, 20, 10));
-                EXPECT_FALSE(item->dot(0)->visible());
+                EXPECT_EQ(item->dot(0)->color, muse::draw::Color(30, 20, 10));
+                EXPECT_FALSE(item->dot(0)->visible);
             }
         }
     }
@@ -6695,10 +6695,10 @@ TEST(Read, RetainedDotsFollowStaffRemoval) {
     auto *rest = to_rest(segment->next(SegmentType::CHORD_REST)->element(4));
     ASSERT_TRUE((*opened)->page_count());
     for_each_owned_item_child(*note, [](const EngravingItem *item) {
-        if (item) EXPECT_FALSE(item->is_note_dot());
+        if (item) EXPECT_NE(item->type(), ElementType::NOTEDOT);
     });
     for_each_owned_item_child(*rest, [](const EngravingItem *item) {
-        if (item) EXPECT_FALSE(item->is_note_dot());
+        if (item) EXPECT_NE(item->type(), ElementType::NOTEDOT);
     });
     const auto outline = (*opened)->outline();
     ASSERT_TRUE(outline);
@@ -6706,10 +6706,10 @@ TEST(Read, RetainedDotsFollowStaffRemoval) {
     ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
     ASSERT_NE(note->dot(0), nullptr);
     ASSERT_NE(rest->dot(0), nullptr);
-    EXPECT_EQ(note->dot(0)->track(), 0u);
-    EXPECT_EQ(rest->dot(0)->track(), 0u);
-    EXPECT_NE(note->dot(0)->staff(), nullptr);
-    EXPECT_NE(rest->dot(0)->staff(), nullptr);
+    EXPECT_EQ(note->dot(0)->track, 0u);
+    EXPECT_EQ(rest->dot(0)->track, 0u);
+    EXPECT_NE(note->staff(), nullptr);
+    EXPECT_NE(rest->staff(), nullptr);
 }
 
 TEST(Read, SlashToggleRestoresDotsHiddenBeforeFirstLayout) {
@@ -6723,10 +6723,10 @@ TEST(Read, SlashToggleRestoresDotsHiddenBeforeFirstLayout) {
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     chord->set_slash(true, true);
     ASSERT_TRUE((*opened)->page_count());
-    EXPECT_FALSE(chord->notes().back()->dot(0)->visible());
+    EXPECT_FALSE(chord->notes().back()->dot(0)->visible);
     chord->set_slash(false, false);
     ASSERT_TRUE((*opened)->page_count());
-    for (auto *note : chord->notes()) EXPECT_TRUE(note->dot(0)->visible());
+    for (auto *note : chord->notes()) EXPECT_TRUE(note->dot(0)->visible);
 }
 
 TEST(Read, CrossMeasureDisplayDotsDoNotChangeMusicXmlDurations) {
@@ -9473,7 +9473,7 @@ TEST(Read, OwnerColorKeepsGeneratedStemAndDotDefaultsAfterColdSave) {
         EXPECT_EQ(restored->stem()->color(), muse::draw::Color(0, 0, 0));
         auto *note = restored->notes().front();
         ASSERT_NE(note->dot(0), nullptr);
-        EXPECT_EQ(note->dot(0)->color(), muse::draw::Color(0, 0, 0));
+        EXPECT_EQ(note->dot(0)->color, muse::draw::Color(0, 0, 0));
         EXPECT_EQ(note->authored_overrides.find({AuthoredChildRole::DOT}, Pid::COLOR), nullptr);
         EXPECT_EQ(restored->authored_overrides.find({AuthoredChildRole::STEM}, Pid::COLOR), nullptr);
         engrave::DocumentAccess::impl(**reopened).discard_layout_output(copy);

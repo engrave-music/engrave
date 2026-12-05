@@ -95,7 +95,6 @@
 #include "engraving/dom/mmrestrange.h"
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/note.h"
-#include "engraving/dom/notedot.h"
 #include "engraving/dom/noteline.h"
 #include "engraving/dom/ornament.h"
 #include "engraving/dom/ottava.h"

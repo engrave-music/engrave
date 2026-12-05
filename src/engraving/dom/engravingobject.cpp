@@ -68,7 +68,6 @@ static_assert(sizeof(EngravingObject) == 72, "EngravingObject size must not grow
 namespace {
 bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept {
     switch (type) {
-        case ElementType::NOTEDOT:
         case ElementType::STEM:
         case ElementType::HOOK:
         case ElementType::STEM_SLASH:

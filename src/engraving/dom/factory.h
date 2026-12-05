@@ -109,10 +109,6 @@ struct Factory {
     static Note *create_note(DummyParentOr<Chord> parent);
     static Note *copy_note(const Note &src, bool link = false);
 
-    static NoteDot *create_note_dot(DummyParentOr<Note> parent);
-    static NoteDot *create_note_dot(Rest *parent);
-    static NoteDot *copy_note_dot(const NoteDot &src);
-
     static NoteLine *create_note_line(DummyParentOr<Note> parent);
 
     static Page *create_page(Score *parent);

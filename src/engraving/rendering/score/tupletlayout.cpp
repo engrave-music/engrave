@@ -520,7 +520,8 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
     }
     if (!cr2->is_chord()) {
         Shape shape = cr2->ldata()->shape();
-        auto sh_el = shape.find_if([](const ShapeElement &i) { return i.item() && i.item()->is_chord_rest(); });
+        auto sh_el =
+            shape.find_if([](const ShapeElement &i) { return i.item() && i.type() == i.item()->type() && i.item()->is_chord_rest(); });
         DO_ASSERT(sh_el);
         item->mutldata()->p2.rx() = sh_el->translated(cr2->page_pos()).right() + note_right;
     }

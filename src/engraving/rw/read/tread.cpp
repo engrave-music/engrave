@@ -89,7 +89,6 @@
 #include "../../dom/mmrestrange.h"
 #include "../../dom/mscore.h"
 #include "../../dom/note.h"
-#include "../../dom/notedot.h"
 #include "../../dom/noteline.h"
 #include "../../dom/ornament.h"
 #include "../../dom/ottava.h"
@@ -215,7 +214,6 @@ void TRead::read_item(EngravingItem *item, XmlReader &xml, ReadContext &ctx) {
         case ElementType::MMREST: read(item_cast<MMRest *>(item), xml, ctx); break;
         case ElementType::MMREST_RANGE: read(item_cast<MMRestRange *>(item), xml, ctx); break;
         case ElementType::NOTE: read(item_cast<Note *>(item), xml, ctx); break;
-        case ElementType::NOTEDOT: read(item_cast<NoteDot *>(item), xml, ctx); break;
         case ElementType::NOTEHEAD: read(item_cast<NoteHead *>(item), xml, ctx); break;
         case ElementType::NOTELINE: read(item_cast<NoteLine *>(item), xml, ctx); break;
         case ElementType::PAGE: read(item_cast<Page *>(item), xml, ctx); break;
@@ -481,6 +479,72 @@ bool TRead::read_item_properties(EngravingItem *item, XmlReader &e, ReadContext 
         const bool visible = p->visible();
         item->add(p);
         p->set_visible(visible);
+    } else {
+        return false;
+    }
+    return true;
+}
+
+bool TRead::read_authored_property(AuthoredChildReadState &state, loia::StrView tag, XmlReader &xml, ReadContext &ctx, Pid pid) {
+    const char *name = property_name(pid);
+    if (!name || tag != name) return false;
+    const double spatium = ctx.score() ? ctx.spatium() : state.owner->spatium();
+    PropertyValue v = read_property_value(pid, xml, ctx);
+    switch (property_type(pid)) {
+        case PType::ABSOLUTE: v = ctx.transaction_snapshot ? v.value<Spatium>().val() : v.value<Spatium>().to_absolute(spatium); break;
+        case PType::POINT:
+            if (ctx.transaction_snapshot) break;
+            v = v.value<PointF>() * (state.offset_is_spatium_dependent ? spatium : ::mu::engraving::dpmm);
+            break;
+        default: break;
+    }
+    if (!ctx.should_skip_property(pid)) {
+        if (pid == Pid::SIZE_SPATIUM_DEPENDENT) state.offset_is_spatium_dependent = v.to_bool();
+        record_authored_child_property(state, pid, v, PropertyFlags::NOSTYLE);
+    }
+    return true;
+}
+
+bool TRead::read_authored_item_property(AuthoredChildReadState &state, XmlReader &e, ReadContext &ctx) {
+    const loia::StrView tag(e.name());
+    if (tag == "eid") {
+        const EID parsed = EID::from_std_string(e.read_ascii_text());
+        EIDRegister *reg = ctx.score()->master_score()->eid_register();
+        if (!parsed.is_valid()) {
+            reg->note_malformed_eid();
+        } else if (ctx.paste_mode()) {
+            state.eid = reg->new_eid();
+            ctx.register_pasted_eid(parsed, state.eid);
+        } else {
+            state.eid = reg->resolve_carrier_eid(parsed);
+        }
+    } else if (read_authored_property(state, tag, e, ctx, Pid::SIZE_SPATIUM_DEPENDENT)) {
+    } else if (read_authored_property(state, tag, e, ctx, Pid::OFFSET)) {
+    } else if (read_authored_property(state, tag, e, ctx, Pid::MIN_DISTANCE)) {
+    } else if (read_authored_property(state, tag, e, ctx, Pid::AUTOPLACE)) {
+    } else if (tag == "track") {
+        const track_idx_t track = static_cast<track_idx_t>(e.read_int() + ctx.track_offset());
+        state.track = state.owner && track == state.owner->track() ? muse::nidx : track;
+    } else if (tag == "color") {
+        record_authored_child_property(state, Pid::COLOR, PropertyValue::from_value(e.read_color()), PropertyFlags::NOSTYLE);
+    } else if (tag == "visible") {
+        record_authored_child_property(state, Pid::VISIBLE, PropertyValue(bool(e.read_int())), PropertyFlags::NOSTYLE);
+    } else if (tag == "linkedTo") {
+        const EID linked = EID::from_std_string(e.read_ascii_text());
+        DO_ASSERT(linked.is_valid());
+    } else if (read_authored_property(state, tag, e, ctx, Pid::POSITION_LINKED_TO_MASTER)) {
+    } else if (read_authored_property(state, tag, e, ctx, Pid::APPEARANCE_LINKED_TO_MASTER)) {
+    } else if (read_authored_property(state, tag, e, ctx, Pid::EXCLUDE_FROM_OTHER_PARTS)) {
+    } else if (tag == "voice") {
+        (void) e.read_int();
+    } else if (tag == "tag") {
+        e.skip_current_element();
+    } else if (read_authored_property(state, tag, e, ctx, Pid::PLACEMENT)) {
+    } else if (tag == "z") {
+        record_authored_child_property(state, Pid::Z, PropertyValue(e.read_int()), PropertyFlags::NOSTYLE);
+    } else if (read_authored_property(state, tag, e, ctx, Pid::HAS_PARENTHESES)) {
+    } else if (tag == "Parenthesis") {
+        e.skip_current_element();
     } else {
         return false;
     }
@@ -3106,9 +3170,7 @@ void TRead::read(MMRest *r, XmlReader &e, ReadContext &ctx) {
                 r->add(image);
             }
         } else if (tag == "NoteDot") {
-            NoteDot *dot = Factory::create_note_dot(r);
-            TRead::read(dot, e, ctx);
-            delete dot;
+            read_authored_dot(r, e, ctx);
         } else if (tag == "mmRestNumberPos") {
             // Old property, deprecated in 4.5
             r->set_number_offset(Spatium(e.read_double()) - ctx.style().style_s(Sid::MM_REST_NUMBER_POS));
@@ -3231,9 +3293,7 @@ bool TRead::read_properties(Note *n, XmlReader &e, ReadContext &ctx) {
         TRead::read(b, e, ctx);
         n->add(b);
     } else if (tag == "NoteDot") {
-        NoteDot *dot = Factory::create_note_dot(n);
-        TRead::read(dot, e, ctx);
-        delete dot;
+        read_authored_dot(n, e, ctx);
     } else if (tag == "Events") {
         NoteEventList play_events;
         while (e.read_next_start_element()) {
@@ -3297,18 +3357,17 @@ void TRead::read(NoteEvent *item, XmlReader &e, ReadContext &) {
     }
 }
 
-void TRead::read(NoteDot *d, XmlReader &e, ReadContext &ctx) {
-    auto *parent = d->ownership_parent();
-    const auto *table = authored_override_table(static_cast<EngravingItem *>(parent));
+void TRead::read_authored_dot(EngravingItem *owner, XmlReader &e, ReadContext &ctx) {
+    const auto *table = authored_override_table(owner);
     uint32_t ordinal = 0;
     while (table->carrier({AuthoredChildRole::DOT, ordinal})) ++ordinal;
-    begin_child_read(*d, {AuthoredChildRole::DOT, static_cast<uint32_t>(ordinal)}, ctx);
+    auto state = begin_authored_child_read(*owner, {AuthoredChildRole::DOT, ordinal}, ElementType::NOTEDOT);
     while (e.read_next_start_element()) {
-        if (!read_item_properties(d, e, ctx)) {
+        if (!read_authored_item_property(state, e, ctx)) {
             e.unknown();
         }
     }
-    finish_child_read(*d, ctx);
+    finish_authored_child_read(state);
 }
 
 void TRead::read(NoteHead *h, XmlReader &xml, ReadContext &ctx) { read(static_cast<Symbol *>(h), xml, ctx); }
@@ -3577,9 +3636,7 @@ void TRead::read(Rest *r, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "NoteDot") {
-            NoteDot *dot = Factory::create_note_dot(r);
-            TRead::read(dot, e, ctx);
-            delete dot;
+            read_authored_dot(r, e, ctx);
         } else if (TRead::read_styled_property(r, tag, e, ctx)) {
         } else if (TRead::read_property(r, tag, e, ctx, Pid::ALIGN_WITH_OTHER_RESTS)) {
         } else if (TRead::read_properties(r, e, ctx)) {

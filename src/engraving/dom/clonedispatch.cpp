@@ -57,7 +57,6 @@
 #include "mmrest.h"
 #include "mmrestrange.h"
 #include "note.h"
-#include "notedot.h"
 #include "noteline.h"
 #include "ornament.h"
 #include "ottava.h"
@@ -260,7 +259,7 @@ struct CloneDispatch::Impl {
         bind<Spacer>(result, seen, ElementType::SPACER);
         bind<StaffState>(result, seen, ElementType::STAFF_STATE);
         bind<NoteHead>(result, seen, ElementType::NOTEHEAD);
-        bind<NoteDot>(result, seen, ElementType::NOTEDOT);
+        bind_non_cloneable(result, seen, ElementType::NOTEDOT);
         bind<Image>(result, seen, ElementType::IMAGE);
         bind<Measure>(result, seen, ElementType::MEASURE);
         bind<TabDurationSymbol>(result, seen, ElementType::TAB_DURATION_SYMBOL);

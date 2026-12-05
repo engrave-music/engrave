@@ -59,7 +59,6 @@
 #include "mmrest.h"
 #include "mmrestrange.h"
 #include "note.h"
-#include "notedot.h"
 #include "noteline.h"
 #include "ornament.h"
 #include "ottava.h"
@@ -315,7 +314,7 @@ struct MutationDispatch::Impl {
         bind_item<Spacer>(result, seen, ElementType::SPACER);
         bind_item<StaffState>(result, seen, ElementType::STAFF_STATE);
         bind_item<NoteHead>(result, seen, ElementType::NOTEHEAD);
-        bind_item<NoteDot>(result, seen, ElementType::NOTEDOT);
+        bind_sentinel(seen, ElementType::NOTEDOT);
         bind_item<Image>(result, seen, ElementType::IMAGE);
         bind_item<Measure>(result, seen, ElementType::MEASURE);
         bind_item<TabDurationSymbol>(result, seen, ElementType::TAB_DURATION_SYMBOL);

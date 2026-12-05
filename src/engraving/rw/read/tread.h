@@ -115,9 +115,9 @@ struct MidiArticulation;
 struct MMRest;
 
 struct NamedEventList;
+struct AuthoredChildReadState;
 struct Note;
 struct NoteEvent;
-struct NoteDot;
 struct NoteHead;
 struct NoteLine;
 
@@ -272,7 +272,7 @@ struct TRead {
 
     static void read(Note *n, XmlReader &xml, ReadContext &ctx);
     static void read(NoteEvent *item, XmlReader &xml, ReadContext &ctx);
-    static void read(NoteDot *d, XmlReader &xml, ReadContext &ctx);
+    static void read_authored_dot(EngravingItem *owner, XmlReader &xml, ReadContext &ctx);
     static void read(NoteHead *h, XmlReader &xml, ReadContext &ctx);
     static void read(NoteLine *nl, XmlReader &xml, ReadContext &ctx);
     static void read(Ornament *o, XmlReader &xml, ReadContext &ctx);
@@ -343,6 +343,8 @@ struct TRead {
     static bool read_styled_property(EngravingItem *item, loia::StrView tag, XmlReader &xml, ReadContext &ctx);
 
     static bool read_item_properties(EngravingItem *item, XmlReader &xml, ReadContext &ctx);
+    static bool read_authored_property(AuthoredChildReadState &state, loia::StrView tag, XmlReader &xml, ReadContext &ctx, Pid pid);
+    static bool read_authored_item_property(AuthoredChildReadState &state, XmlReader &xml, ReadContext &ctx);
     static bool read_box_properties(Box *b, XmlReader &xml, ReadContext &ctx);
     static bool read_text_properties(TextBase *t, XmlReader &xml, ReadContext &ctx);
 

@@ -194,15 +194,6 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
         case ElementType::SOUND_FLAG: return new SoundFlag(parent);
         case ElementType::STAFFTYPE_CHANGE: return new StaffTypeChange(parent_of_type_or_dummy<MeasureBase>(parent_item, dummy));
         case ElementType::NOTEHEAD: return new NoteHead(parent_of_type_or_dummy<Note>(parent_item, dummy));
-        case ElementType::NOTEDOT: {
-            if (parent_item && parent_item->is_note()) {
-                return new NoteDot(to_note(parent_item));
-            } else if (parent_item && parent_item->is_rest()) {
-                return new NoteDot(to_rest(parent_item));
-            } else {
-                return new NoteDot(dummy);
-            }
-        }
         case ElementType::TREMOLO_SINGLECHORD: return new TremoloSingleChord(parent_of_type_or_dummy<Chord>(parent_item, dummy));
         case ElementType::TREMOLO_TWOCHORD: return new TremoloTwoChord(parent_of_type_or_dummy<Chord>(parent_item, dummy));
         case ElementType::LAYOUT_BREAK: return new LayoutBreak(parent_of_type_or_dummy<MeasureBase>(parent_item, dummy));
@@ -426,10 +417,6 @@ Note *Factory::copy_note(const Note &src, bool link) {
 
     return copy;
 }
-
-CREATE_ITEM_IMPL(NoteDot, DummyParentOr<Note>, create_note_dot)
-CREATE_ITEM_IMPL(NoteDot, Rest *, create_note_dot)
-COPY_ITEM_IMPL(NoteDot, copy_note_dot)
 
 CREATE_ITEM_IMPL(NoteLine, DummyParentOr<Note>, create_note_line)
 

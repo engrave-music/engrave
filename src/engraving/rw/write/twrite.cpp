@@ -93,7 +93,6 @@
 #include "dom/mmrestrange.h"
 #include "dom/mscore.h"
 #include "dom/note.h"
-#include "dom/notedot.h"
 #include "dom/noteline.h"
 #include "dom/ornament.h"
 #include "dom/ottava.h"
@@ -217,7 +216,6 @@ void TWrite::write_item(const EngravingItem *item, XmlWriter &xml, WriteContext 
         case ElementType::MMREST: write(item_cast<const MMRest *>(item), xml, ctx); break;
         case ElementType::MMREST_RANGE: write(item_cast<const MMRestRange *>(item), xml, ctx); break;
         case ElementType::NOTE: write(item_cast<const Note *>(item), xml, ctx); break;
-        case ElementType::NOTEDOT: write(item_cast<const NoteDot *>(item), xml, ctx); break;
         case ElementType::NOTEHEAD: write(item_cast<const NoteHead *>(item), xml, ctx); break;
         case ElementType::NOTELINE: write(item_cast<const NoteLine *>(item), xml, ctx); break;
         case ElementType::ORNAMENT: write(item_cast<const Ornament *>(item), xml, ctx); break;
@@ -2664,12 +2662,6 @@ void TWrite::write(const NoteEvent *item, XmlWriter &xml, WriteContext &) {
     xml.tag("pitch", item->pitch(), 0);
     xml.tag("ontime", item->ontime(), 0);
     xml.tag("len", item->len(), NoteEvent::note_length);
-    xml.end_element();
-}
-
-void TWrite::write(const NoteDot *item, XmlWriter &xml, WriteContext &ctx) {
-    xml.start_element(item);
-    write_item_properties(item, xml, ctx);
     xml.end_element();
 }
 

@@ -121,7 +121,6 @@ struct MeasureNumber;
 struct MeasureRepeat;
 struct MStyle;
 struct Note;
-struct NoteDot;
 struct NoteHead;
 struct NoteLine;
 struct NoteLineSegment;
@@ -733,7 +732,6 @@ public:
     CONVERT(is_tremolo_bar, TREMOLOBAR)
     CONVERT(is_measure_repeat, MEASURE_REPEAT)
     CONVERT(is_tuplet, TUPLET)
-    CONVERT(is_note_dot, NOTEDOT)
     CONVERT(is_dynamic, DYNAMIC)
     CONVERT(is_expression, EXPRESSION)
     CONVERT(is_instrument_name, INSTRUMENT_NAME)
@@ -1023,7 +1021,6 @@ CONVERT(TremoloBar, to_tremolo_bar, is_tremolo_bar)
 CONVERT(MeasureRepeat, to_measure_repeat, is_measure_repeat)
 CONVERT(MMRest, to_mm_rest, is_mm_rest)
 CONVERT(Tuplet, to_tuplet, is_tuplet)
-CONVERT(NoteDot, to_note_dot, is_note_dot)
 CONVERT(Dynamic, to_dynamic, is_dynamic)
 CONVERT(Expression, to_expression, is_expression)
 CONVERT(InstrumentName, to_instrument_name, is_instrument_name)

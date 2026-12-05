@@ -2935,8 +2935,8 @@ bool ChordLayout::chord_has_dots_all_invisible(Chord *chord) {
     }
 
     for (Note *note : chord->notes()) {
-        for (NoteDot *dot : note->dots()) {
-            if (dot->visible()) {
+        for (const NoteDotData &dot : note->dots()) {
+            if (dot.visible) {
                 return false;
             }
         }
@@ -3094,33 +3094,29 @@ void ChordLayout::set_dot_relative_line(Note *note, int dot_move, LayoutContext 
 
     // apply to dots
 
-    int cdots = static_cast<int>(note->chord()->dots());
-    int ndots = static_cast<int>(note->dots().size());
+    const int raw_dots = static_cast<int>(note->chord()->dots());
+    int cdots = raw_dots;
 
     if (note->staff()->is_jianpu_staff(note->chord()->tick())) {
         // Only the digit with the duration lines shows the dots that the lines leave.
         cdots = jianpu_duration_note(note->chord()) == note ? jianpu_residual_dots(note->chord()->duration_type().type(), cdots) : 0;
     }
 
-    int n = cdots - ndots;
-    for (int i = 0; i < n; ++i) {
-        NoteDot *dot = Factory::create_note_dot(note);
-        note->mutldata()->dots.push_back(dot);
-    }
-    if (n < 0) {
-        for (int i = 0; i < -n; ++i) {
-            LayoutDataStore::delete_layout_child(note->mutldata()->dots.back());
-            note->mutldata()->dots.pop_back();
-        }
-    }
+    auto &dots = note->mutldata()->dots;
+    dots.resize(static_cast<size_t>(std::max(cdots, 0)));
 
-    for (NoteDot *dot : note->dots()) {
-
-        dot->set_track(note->track());
-        dot->set_visible(note->display_visible());
-        apply_authored_overrides(*dot);
-        TLayout::layout_note_dot(dot, dot->mutldata());
-        dot->mutldata()->set_pos_y(y);
+    const size_t authored = size_t(std::max(raw_dots, 0));
+    const size_t first = authored > dots.size() && note->on_jianpu_staff() ? authored - dots.size() : 0;
+    const double dot_mag = note->mag() * ctx.conf().style_d(Sid::DOT_MAG);
+    const double dot_mag_s = dot_mag * (note->style().spatium() / note->default_spatium());
+    const RectF dot_bbox = note->score()->engraving_font()->bbox(SymId::AUGMENTATION_DOT, dot_mag_s);
+    for (size_t i = 0; i < dots.size(); ++i) {
+        NoteDotData &dot = dots[i];
+        dot.track = note->track();
+        dot.mag = dot_mag;
+        dot.bbox = dot_bbox;
+        apply_dot_overrides(*note, static_cast<uint32_t>(first + i), dot);
+        dot.pos.set_y(y);
     }
 }
 
@@ -3691,7 +3687,7 @@ void ChordLayout::layout_note2(Note *item, LayoutContext &ctx) {
         // in case of dots with different size, center-align them
         if (item->mag() != chord->mag() && chord->notes().size() > 1) {
             double relative_mag = item->mag() / chord->mag();
-            double center_align_offset = item->dot(0)->width() * (1 / relative_mag - 1) / 2;
+            double center_align_offset = item->dot(0)->bbox.width() * (1 / relative_mag - 1) / 2;
             x += center_align_offset;
         }
         // adjust dot distance for hooks
@@ -3700,7 +3696,7 @@ void ChordLayout::layout_note2(Note *item, LayoutContext &ctx) {
             double hook_right = hook->width() + hook->x() + chord->pos().x();
             double hook_bottom = hook->height() + hook->y() + chord->pos().y() + (0.25 * item->spatium());
             // the top dot in the chord, not the dot for this particular note:
-            double dot_y = chord->notes().back()->y() + chord->notes().back()->dots().front()->pos().y();
+            double dot_y = chord->notes().back()->y() + chord->notes().back()->dots().front().effective_pos().y();
             if (chord->dot_pos_x() < hook_right && dot_y < hook_bottom) {
                 d = hook->width();
             }
@@ -3709,7 +3705,7 @@ void ChordLayout::layout_note2(Note *item, LayoutContext &ctx) {
         if (is_tab_staff && staff_type->stem_through()) {
             // with TAB's, dot Y is not calculated during layoutChords3(),
             // as layoutChords3() is not even called for TAB's;
-            // setDotRelativeLine() actually also manages creation/deletion of NoteDot's
+            // set_dot_relative_line() also populates NoteDotData entries
             ChordLayout::set_dot_relative_line(item, 0, ctx);
 
             // use TAB default note-to-dot spacing
@@ -3723,14 +3719,14 @@ void ChordLayout::layout_note2(Note *item, LayoutContext &ctx) {
         double visible_x = x + d;
         double invisible_x = x;
 
-        for (NoteDot *dot : item->dots()) {
-            if (dot->visible()) {
-                dot->mutldata()->set_pos_x(visible_x);
+        for (NoteDotData &dot : item->mutldata()->dots) {
+            if (dot.visible) {
+                dot.pos.set_x(visible_x);
                 visible_x += dd;
             } else {
                 invisible_x += (0.1 * item->spatium());
-                dot->mutldata()->set_pos_x(invisible_x);
-                invisible_x += item->sym_width(SymId::AUGMENTATION_DOT) * dot->mag();
+                dot.pos.set_x(invisible_x);
+                invisible_x += item->sym_width(SymId::AUGMENTATION_DOT) * dot.mag;
             }
         }
     }

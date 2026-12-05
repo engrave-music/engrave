@@ -27,7 +27,7 @@
 
 #include "chordrest.h"
 #include "containers.h"
-#include "notedot.h"
+#include "notedotdata.h"
 
 namespace mu::engraving {
 struct TDuration;
@@ -87,8 +87,8 @@ public:
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
 
-    NoteDot *dot(int n) const;
-    const loia::Vec<NoteDot *> &dot_list() const;
+    const NoteDotData *dot(int n) const;
+    const loia::Vec<NoteDotData> &dot_list() const;
 
     int dot_line() const { return ldata()->dotline; }
 
@@ -124,8 +124,7 @@ public:
     struct LayoutData : public ChordRest::LayoutData {
         int dotline = -1;
         RestVerticalClearance vertical_clearance;
-        ~LayoutData();
-        loia::Vec<NoteDot *> dots;
+        loia::Vec<NoteDotData> dots;
         loia::Vec<Rest *> merged_rests; // Rests from other voices that may be merged with this
         ld_field<SymId> sym = {"[Rest] sym", SymId::REST_QUARTER};
         // The "0" of a Jianpu rest; its bbox also covers the dots and lines.

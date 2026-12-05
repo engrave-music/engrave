@@ -30,6 +30,7 @@
 #include "containers.h"
 #include "engravingitem.h"
 #include "interval.h"
+#include "notedotdata.h"
 #include "noteevent.h"
 #include "noteval.h"
 #include "pitchspelling.h"
@@ -42,7 +43,6 @@ struct Accidental;
 struct AccidentalState;
 struct Chord;
 struct Factory;
-struct NoteDot;
 struct Score;
 struct Spanner;
 struct StaffType;
@@ -93,7 +93,6 @@ static const int invalid_line = -10000;
 //
 //   @P accidental       Accidental       note accidental (null if none)
 //   @P accidentalType   int              note accidental type
-//   @P dots             array[NoteDot]   list of note dots (some can be null, read only)
 //   @P dotsCount        int              number of note dots (read only)
 //   @P elements         array[EngravingItem]   list of elements attached to notehead
 //   @P fret             int              fret number in tablature
@@ -370,9 +369,9 @@ public:
 
     int customize_velocity(int velo) const;
 
-    NoteDot *dot(int n) { return n >= 0 && size_t(n) < dots().size() ? dots()[n] : nullptr; }
+    const NoteDotData *dot(int n) const { return n >= 0 && size_t(n) < dots().size() ? &dots()[n] : nullptr; }
 
-    const loia::Vec<NoteDot *> &dots() const;
+    const loia::Vec<NoteDotData> &dots() const;
 
     struct JianpuOctaveDotData {
         PointF pos;
@@ -511,8 +510,7 @@ public:
         loia::String fret_string;
         loia::Vec<LineAttachPoint> line_attach_points;
         DirectionV dot_position = DirectionV::AUTO;
-        ~LayoutData();
-        loia::Vec<NoteDot *> dots;
+        loia::Vec<NoteDotData> dots;
         // Jianpu display derived from pitch and key during layout; the note itself stays unchanged.
         loia::String jianpu_digit;
         loia::String jianpu_accidental;

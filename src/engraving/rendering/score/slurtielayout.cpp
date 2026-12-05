@@ -1288,8 +1288,10 @@ Shape SlurTieLayout::get_segment_shape(SlurSegment *slur_seg, Segment *seg, Chor
         }
 
         // Its own startCR or items belonging to it, lyrics, fingering, ledger lines, articulation on endCR
-        if (item == start_cr || parent == start_cr || item->is_text_base() || (item->is_articulation_family() && parent == end_cr) ||
-            type == ElementType::BEND || type == ElementType::TAPPING_HALF_SLUR_SEGMENT) {
+        const bool dot_belongs_to_start_note = type == ElementType::NOTEDOT && parent == start_cr;
+        if (item == start_cr || (parent == start_cr && !dot_belongs_to_start_note) || item->is_text_base() ||
+            (item->is_articulation_family() && parent == end_cr) || type == ElementType::BEND ||
+            type == ElementType::TAPPING_HALF_SLUR_SEGMENT) {
             return true;
         }
         // Ornament accidentals on start or end chord
@@ -1346,7 +1348,12 @@ void SlurTieLayout::add_min_clearance_to_shapes(Shape &seg_shapes, double spatiu
 
     for (ShapeElement &shape_el : seg_shapes.elements()) {
         const EngravingItem *item = shape_el.item();
-        if (!item || item->parent() == start_cr || item->parent() == end_cr) {
+        const ElementType type = shape_el.type();
+        if (!item) {
+            continue;
+        }
+        if (type == ElementType::NOTEDOT ? (item == start_cr || item == end_cr) :
+                                           (item->parent() == start_cr || item->parent() == end_cr)) {
             continue;
         }
 
@@ -2236,8 +2243,8 @@ void SlurTieLayout::adjust_x(TieSegment *tie_segment, SlurTiePos &s_pos, Grip st
     if (clear_all_dots) {
         double dots_outer_edge = -DBL_MAX;
         for (const Note *n : chord->notes()) {
-            for (const NoteDot *dot : n->dots()) {
-                dots_outer_edge = std::max(dots_outer_edge, dot->x() + dot->width() + n->x());
+            for (const NoteDotData &dot : n->dots()) {
+                dots_outer_edge = std::max(dots_outer_edge, dot.effective_pos().x() + dot.bbox.width() + n->x());
             }
         }
         dots_outer_edge += system_pos.x();
@@ -2283,10 +2290,12 @@ void SlurTieLayout::adjust_x(TieSegment *tie_segment, SlurTiePos &s_pos, Grip st
         if (muse::contains(ignored_types, type) || (type == ElementType::NOTEDOT && ignore_dot)) {
             return true;
         }
-        bool remove = !s.item() || s.item() == note || (type == ElementType::ACCIDENTAL && ignore_accidental(to_accidental(s.item()))) ||
+        bool remove = !s.item() || (type != ElementType::NOTEDOT && s.item() == note) ||
+                      (type == ElementType::ACCIDENTAL && ignore_accidental(to_accidental(s.item()))) ||
                       (type == ElementType::LAISSEZ_VIB_SEGMENT && ignore_lv_seg) ||
                       ((type == ElementType::ARPEGGIO || type == ElementType::CHORD_BRACKET) && ignore_arpeggio) ||
-                      (type == ElementType::PARENTHESIS && ignore_paren) || !s.item()->add_to_skyline();
+                      (type == ElementType::PARENTHESIS && ignore_paren) ||
+                      (type == ElementType::NOTEDOT ? !s.visible() : !s.item()->add_to_skyline());
         return remove;
     });
 

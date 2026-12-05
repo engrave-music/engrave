@@ -13,6 +13,7 @@
 namespace mu::engraving {
 struct EngravingItem;
 struct EngravingObject;
+struct NoteDotData;
 class EIDRegister;
 
 enum class AuthoredChildRole : uint8_t {
@@ -94,6 +95,7 @@ bool set_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid, con
 bool reset_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid);
 void set_layout_child_key(EngravingItem &item, AuthoredChildKey key);
 void apply_authored_overrides(EngravingItem &item);
+void apply_dot_overrides(const EngravingItem &owner, uint32_t ordinal, NoteDotData &dot);
 void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue &value, PropertyFlags flags);
 void clone_authored_overrides(AuthoredOverrideTable &destination, const AuthoredOverrideTable &source, EIDRegister &registry);
 

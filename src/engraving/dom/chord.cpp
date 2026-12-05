@@ -54,7 +54,6 @@
 #include "measure.h"
 #include "mscore.h"
 #include "note.h"
-#include "notedot.h"
 #include "noteevent.h"
 #include "noteline.h"
 #include "ornament.h"
