@@ -312,7 +312,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
     Measure *lm = fm;
     Measure *fm1 = fm;
     Measure *nm = nullptr;
-    LayoutBreak *section_break = nullptr;
+    bool has_section_break = false;
     Segment *end_of_measure_time_sig_seg = nullptr;
 
     //
@@ -338,11 +338,16 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
     };
     for (MeasureBase *measure = fm;; measure = measure->next()) {
         if (found_lm(measure, lm)) {
-            // save section break to reinstate after rewrite
-            LayoutBreak *layout_break = lm->section_break_element();
+            // Capture the first MeasureBase after [fm1, lm] before rewriting: when fm itself carries
+            // a section break, measure == lm and gets removed by the rewrite.
+            MeasureBase *after_range = lm ? lm->next() : nullptr;
 
-            if (lm && layout_break) {
-                section_break = Factory::copy_layout_break(*layout_break);
+            // save section break to reinstate after rewrite
+            LayoutBreak *layout_break = lm ? lm->section_break_element() : nullptr;
+            const bool range_has_section_break = layout_break != nullptr;
+            OwnedPtr<LayoutBreak> saved_section_break;
+            if (layout_break && staff_idx == muse::nidx) {
+                saved_section_break.reset(Factory::copy_layout_break(*layout_break));
             }
 
             if (!rewrite_measures(score, fm1, lm, ns, staff_idx)) {
@@ -370,29 +375,23 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
                 return false;
             }
 
-            // after rewrite, lm is not necessarily valid
-            // m is first MeasureBase after rewritten range
-            // m->prevMeasure () is new last measure of range
-            // set nm to first true Measure after rewritten range
-            // we may use this to reinstate time signatures
-            if (measure && measure->prev_measure()) {
-                nm = measure->prev_measure()->next_measure();
-            } else {
-                nm = nullptr;
-            }
+            // after rewrite, lm is not necessarily valid; after_range is the first MeasureBase
+            // after the rewritten range, so new_last is the new last measure of the rewritten range.
+            measure = after_range;
+            Measure *new_last = measure ? measure->prev_measure() : score->last_measure();
+            nm = new_last ? new_last->next_measure() : nullptr;
 
-            if (section_break) {
-                // reinstate section break, then stop rewriting
-                if (measure && measure->prev_measure()) {
-                    section_break->set_ownership_parent(measure->prev_measure());
-                    score->add_element_linked(section_break);
-                } else if (!measure) {
-                    section_break->set_ownership_parent(score->last_measure());
-                    score->add_element_linked(section_break);
-                } else {
-                    LOGD("unable to restore section break");
-                    nm = nullptr;
-                    section_break = nullptr;
+            if (range_has_section_break) {
+                has_section_break = true;
+                if (saved_section_break) {
+                    if (new_last) {
+                        saved_section_break->set_ownership_parent(new_last);
+                        score->add_element_linked(saved_section_break.release());
+                    } else {
+                        LOGD("unable to restore section break");
+                        nm = nullptr;
+                        has_section_break = false;
+                    }
                 }
                 break;
             }
@@ -409,7 +408,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
 
                 if (layout_break2) {
                     // frame has a section break; we can stop skipping ahead
-                    section_break = layout_break2;
+                    has_section_break = true;
                     break;
                 }
                 measure = measure->next();
@@ -419,7 +418,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
             }
             // stop rewriting if we encountered a section break on a frame
             // or if there is a time signature on first measure after the frame
-            if (section_break || (measure && to_measure(measure)->first(SegmentType::TIME_SIG))) {
+            if (has_section_break || (measure && to_measure(measure)->first(SegmentType::TIME_SIG))) {
                 break;
             }
 
@@ -453,7 +452,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
             if (ots) {
                 TimeSig *nts = Factory::copy_time_sig(*ots);
                 nts->set_ownership_parent(time_sig_seg);
-                if (section_break) {
+                if (has_section_break) {
                     nts->set_generated(false);
                     nts->set_show_courtesy_sig(false);
                 }

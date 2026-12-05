@@ -105,14 +105,11 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
     for (Score *score : score_list()) {
         Measure *start_measure = score->tick2measure(start_tick);
         Measure *end_measure = score->tick2measure(end_tick);
+        Measure *m_before_sel = start_measure ? start_measure->prev_measure() : nullptr;
 
         score->remove_measures(start_measure, end_measure, preserve_ties);
 
-        // adjust views
-        Measure *focus_on = start_measure->prev_measure() ? start_measure->prev_measure() : score->first_measure();
-
         // insert correct timesig after deletion
-        Measure *m_before_sel = start_measure->prev_measure();
         Measure *m_after_sel = m_before_sel ? m_before_sel->next_measure() : score->first_measure();
         if (m_after_sel) {
             Segment *s = m_after_sel->find_segment(SegmentType::TIME_SIG, m_after_sel->tick());

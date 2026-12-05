@@ -745,12 +745,16 @@ void MeasureBaseList::append(MeasureBase *m) {
 }
 
 void MeasureBaseList::insert_before(MeasureBase *before, MeasureBase *m) {
-    assert(m && m->list_index_ == MeasureBase::invalid_list_index);
+    IF_ASSERT_FAILED(m && m->list_index_ == MeasureBase::invalid_list_index) { return; }
     if (!before) {
         append(m);
         return;
     }
-    assert(before->list_index_ < items_.size() && items_[before->list_index_] == before);
+    IF_ASSERT_FAILED(before->list_index_ != MeasureBase::invalid_list_index && before->list_index_ < items_.size() &&
+                     items_[before->list_index_] == before) {
+        append(m);
+        return;
+    }
     const size_t idx = before->list_index_;
     items_.insert(items_.begin() + idx, m);
     ticks_.insert(ticks_.begin() + idx, m->tick().ticks());
@@ -760,8 +764,16 @@ void MeasureBaseList::insert_before(MeasureBase *before, MeasureBase *m) {
 
 void MeasureBaseList::insert_before(MeasureBase *before, loia::Span<MeasureBase *const> chain) {
     if (chain.empty()) return;
-    const size_t idx = before ? static_cast<size_t>(before->list_index_) : items_.size();
-    assert(!before || (idx < items_.size() && items_[idx] == before));
+    size_t idx = items_.size();
+    if (before) {
+        IF_ASSERT_FAILED(before->list_index_ != MeasureBase::invalid_list_index && before->list_index_ < items_.size() &&
+                         items_[before->list_index_] == before) {
+            idx = items_.size();
+        }
+        else {
+            idx = static_cast<size_t>(before->list_index_);
+        }
+    }
     const size_t count = chain.size();
     const size_t old_size = items_.size();
     items_.resize(old_size + count);
@@ -785,7 +797,10 @@ void MeasureBaseList::insert_before(MeasureBase *before, loia::Span<MeasureBase 
 }
 
 void MeasureBaseList::remove(MeasureBase *m) {
-    assert(m && m->list_index_ < items_.size() && items_[m->list_index_] == m);
+    IF_ASSERT_FAILED(m && m->list_index_ != MeasureBase::invalid_list_index && m->list_index_ < items_.size() &&
+                     items_[m->list_index_] == m) {
+        return;
+    }
     if (owner_) source_child_removed(*owner_, m);
     clear_measure_layout_copies(m);
     const size_t idx = m->list_index_;
@@ -796,12 +811,14 @@ void MeasureBaseList::remove(MeasureBase *m) {
 }
 
 void MeasureBaseList::remove(MeasureBase *fm, MeasureBase *lm) {
-    assert(fm && lm);
-    assert(fm->list_index_ < items_.size() && items_[fm->list_index_] == fm);
-    assert(lm->list_index_ < items_.size() && items_[lm->list_index_] == lm);
-    assert(fm->list_index_ <= lm->list_index_);
-    const size_t first_idx = fm->list_index_;
-    const size_t last_idx = lm->list_index_;
+    IF_ASSERT_FAILED(fm && lm) { return; }
+    const uint32_t first_idx = fm->list_index_;
+    const uint32_t last_idx = lm->list_index_;
+    IF_ASSERT_FAILED(first_idx != MeasureBase::invalid_list_index && last_idx != MeasureBase::invalid_list_index &&
+                     first_idx < items_.size() && last_idx < items_.size() && first_idx <= last_idx && items_[first_idx] == fm &&
+                     items_[last_idx] == lm) {
+        return;
+    }
     for (size_t i = first_idx; i <= last_idx; ++i) {
         MeasureBase *measure = items_[i];
         if (owner_) source_child_removed(*owner_, measure);

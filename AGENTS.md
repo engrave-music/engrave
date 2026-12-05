@@ -33,17 +33,21 @@ from MuseScore core and consumed by `engrave-mcp` as `vendor/engrave`.
     importer ingress seams).
   - Collapse artificial adapter boundaries between `engrave/`, `muse/`, and
     `src/`.
-  - `EngravingObject`/`EngravingItem` virtual hierarchies and Phase 6B
-    layout-owned artifact DOM nodes are retired: `!__is_polymorphic(EngravingObject)`
+  - `EngravingObject`/`EngravingItem` virtual hierarchies, Phase 6B
+    layout-owned artifact DOM nodes, and the Phase 6C dense score backbone are
+    complete: `!__is_polymorphic(EngravingObject)`
     (`sizeof(EngravingObject) == 72`, `sizeof(EngravingItem) == 160`,
     `sizeof(ItemLayoutData) <= 144`) with static `ElementType` dispatch tables
     (`105` concrete DOM types), C++20 destroying `operator delete` via
     `DestroyDispatch`, 38 layout-owned artifact DOM classes retired into owner
     `LayoutData` value structs, 48 B tagged `ShapeElement`, `PaintSortEntry`
-    paint pipeline, and `RetireScope`/`shape_borrowers_` deleted. Next
-    milestones: dense score backbone -> typed generational pools/handles ->
-    pool checkpointing rollback (following the flat `TrackEvents` playback
-    architecture in [docs/playback.md](docs/playback.md)).
+    paint pipeline, `RetireScope`/`shape_borrowers_` deleted, value
+    `Measure::mstaves_`, dense `MeasureBaseList` + 4 B `ticks_`, dense
+    `SegmentList` + `SegmentKey`, and compact bitmask + `SmallVec`
+    `Segment::elist_` + lazy `pre_appended_items_`. Next milestones: typed
+    generational DOM pools/handles -> pool checkpointing rollback (following the
+    flat `TrackEvents` playback architecture in
+    [docs/playback.md](docs/playback.md)).
 
 ## Build, Toolchain & Validation
 

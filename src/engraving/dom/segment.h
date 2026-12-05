@@ -99,7 +99,7 @@ constexpr SegmentType operator~(const SegmentType &t) { return static_cast<Segme
 //    All Elements in a segment start at the same tick. The Segment can store one EngravingItem for
 //    each voice in each staff in the score.
 //    Some elements (Clef, KeySig, TimeSig etc.) are assumed to always have voice zero
-//    and can be found in _elist[staffIdx * VOICES];
+//    and can be found via element(staff_idx * VOICES);
 
 //    Segments are children of Measures and store Clefs, KeySigs, TimeSigs,
 //    BarLines and ChordRests.
@@ -385,7 +385,7 @@ public:
 
     void clear_shapes() {
         for (auto &shape : shapes_) shape.clear();
-        has_pre_appended_shapes_ = false;
+        has_pre_appended_shapes_ = 0;
     }
 
     void create_shapes();
@@ -480,11 +480,11 @@ public:
 
     bool has_pre_appended_items() const { return pre_appended_count_ != 0; }
 
-    bool has_pre_appended_shapes() const { return has_pre_appended_shapes_; }
+    bool has_pre_appended_shapes() const { return has_pre_appended_shapes_ != 0; }
 
-    void mark_pre_appended_shapes() { has_pre_appended_shapes_ = true; }
+    void mark_pre_appended_shapes() { has_pre_appended_shapes_ = 1; }
 
-    void clear_pre_appended_shapes() { has_pre_appended_shapes_ = false; }
+    void clear_pre_appended_shapes() { has_pre_appended_shapes_ = 0; }
 
     void pre_append(GraceNotesGroup *item, track_idx_t track) {
         if (!item) {
@@ -492,11 +492,14 @@ public:
             return;
         }
         assert(track < ntracks_);
+        if (track >= ntracks_) {
+            return;
+        }
         if (pre_appended_items_.empty()) {
             pre_appended_items_ = loia::Vec<GraceNotesGroup *>::filled(ntracks_, nullptr);
         }
         auto *&slot = pre_appended_items_[track];
-        pre_appended_count_ += static_cast<uint16_t>(slot == nullptr);
+        pre_appended_count_ += static_cast<uint32_t>(slot == nullptr);
         slot = item;
     }
 
@@ -574,9 +577,9 @@ private:
 
     void store_element(track_idx_t track, EngravingItem *el);
 
-    uint16_t ntracks_ = 0;
-    uint16_t pre_appended_count_ = 0;
-    bool has_pre_appended_shapes_ = false;
+    uint32_t ntracks_ = 0;
+    uint32_t pre_appended_count_ : 31 = 0;
+    uint32_t has_pre_appended_shapes_ : 1 = 0;
     loia::SmallVec<uint64_t, 1> elist_mask_;          // 1 bit per track; inline word covers up to 16 staves (64 tracks).
     loia::SmallVec<EngravingItem *, 4> elist_;        // Packed non-null items in ascending track order.
     loia::Vec<GraceNotesGroup *> pre_appended_items_; // Lazily allocated to ntracks_ only while pre_appended_count_ > 0.

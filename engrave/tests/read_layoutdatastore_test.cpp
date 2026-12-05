@@ -11,6 +11,7 @@
 #include "engraving/dom/box.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/guitarbend.h"
+#include "engraving/dom/keysig.h"
 #include "engraving/dom/lyrics.h"
 #include "engraving/dom/ornament.h"
 #include "engraving/dom/sharedpart.h"
@@ -1438,4 +1439,158 @@ TEST(SegmentCompactElist, MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary) {
     expected.erase(expected.begin() + 15 * voices, expected.begin() + 16 * voices);
     verify_against_model();
     EXPECT_EQ(seg->ntracks(), 64u);
+}
+
+TEST(MeasureOps, RemoveMeasuresPreservesFirstKeySigAndRestoresFollowingTimeSig) {
+    using namespace mu::engraving;
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="5.00"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>
+  <Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>
+  <Measure><voice><KeySig><concertKey>1</concertKey></KeySig><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>
+  <Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>
+  <Measure len="3/4"><voice><TimeSig><sigN>3</sigN><sigD>4</sigD></TimeSig><Rest><durationType>measure</durationType><duration>3/4</duration></Rest></voice></Measure>
+  <Measure len="3/4"><voice><Rest><durationType>measure</durationType><duration>3/4</duration></Rest></voice></Measure>
+  <Measure len="3/4"><voice><Rest><durationType>measure</durationType><duration>3/4</duration></Rest></voice></Measure>
+</Staff></Score></museScore>)";
+
+    for (const loia::i32 last_index : {4, 5}) {
+        SCOPED_TRACE(last_index);
+        auto opened = g_engine->open(as_bytes(xml));
+        ASSERT_TRUE(opened) << opened.error().message.c_str();
+        auto &document = **opened;
+        auto &master = master_of(document);
+        ASSERT_EQ(master.measures()->size(), 7u);
+
+        const auto edited = document.edit(
+            {loia::Vec<engrave::Op>::of(engrave::RemoveMeasures{engrave::MeasureIndex{4}, engrave::MeasureIndex{last_index}})});
+        ASSERT_TRUE(edited) << edited.error().message.c_str();
+        ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
+
+        const size_t expected_measures = last_index == 4 ? 6u : 5u;
+        ASSERT_EQ(master.measures()->size(), expected_measures);
+
+        Staff *staff = master.staff(0);
+        ASSERT_NE(staff, nullptr);
+
+        // Bar 1 must remain in C major (no spurious G major key signature from the deleted range).
+        Measure *bar1 = master.first_measure();
+        ASSERT_NE(bar1, nullptr);
+        EXPECT_EQ(staff->key(bar1->tick()), Key::C);
+        if (Segment *ks_seg = bar1->find_segment(SegmentType::KEY_SIG, bar1->tick())) {
+            if (EngravingItem *ks_item = ks_seg->element(0)) {
+                EXPECT_EQ(to_key_sig(ks_item)->key(), Key::C);
+            }
+        }
+
+        // Bar 3 must retain G major and bar 4 must retain 4/4.
+        Measure *bar3 = bar1->next_measure()->next_measure();
+        ASSERT_NE(bar3, nullptr);
+        EXPECT_EQ(staff->key(bar3->tick()), Key::G);
+        Measure *bar4 = bar3->next_measure();
+        ASSERT_NE(bar4, nullptr);
+        const TimeSig *bar4_ts = staff->time_sig(bar4->tick());
+        ASSERT_NE(bar4_ts, nullptr);
+        EXPECT_EQ(bar4_ts->sig(), Fraction(4, 4));
+
+        // The measure immediately following the deleted range must inherit the explicit 3/4 TimeSig.
+        Measure *after = bar4->next_measure();
+        ASSERT_NE(after, nullptr);
+        EXPECT_EQ(after->timesig(), Fraction(3, 4));
+        Segment *after_ts_seg = after->find_segment(SegmentType::TIME_SIG, after->tick());
+        ASSERT_NE(after_ts_seg, nullptr);
+        TimeSig *after_ts = to_time_sig(after_ts_seg->element(0));
+        ASSERT_NE(after_ts, nullptr);
+        EXPECT_EQ(after_ts->sig(), Fraction(3, 4));
+        ASSERT_NE(staff->time_sig(after->tick()), nullptr);
+        EXPECT_EQ(staff->time_sig(after->tick())->sig(), Fraction(3, 4));
+    }
+}
+
+TEST(MeasureOps, SetTimeSigOnMeasureWithSectionBreakPreservesBreakAndFollowingMeter) {
+    using namespace mu::engraving;
+
+    struct Case {
+        const char *name;
+        int total_bars;
+        int break_bar;
+        int target_bar;
+    };
+
+    const Case cases[] = {
+        {"single_measure_with_section_break", 1, 0, 0},
+        {"first_of_two_with_section_break", 2, 0, 0},
+        {"middle_of_three_with_section_break", 3, 1, 1},
+    };
+
+    for (const Case &tc : cases) {
+        SCOPED_TRACE(tc.name);
+        std::string xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                          "<museScore version=\"5.00\"><Score><Division>480</Division>\n"
+                          "<Part id=\"1\"><Staff id=\"1\"/><Instrument id=\"piano\"><trackName>Piano</trackName></Instrument></Part>\n"
+                          "<Staff id=\"1\">\n";
+        for (int b = 0; b < tc.total_bars; ++b) {
+            xml += "<Measure>";
+            if (b == tc.break_bar) {
+                xml += "<LayoutBreak><subtype>section</subtype></LayoutBreak>";
+            }
+            xml += "<voice>";
+            if (b == 0) {
+                xml += "<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>";
+            }
+            xml += "<Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>";
+            xml += "</voice></Measure>\n";
+        }
+        xml += "</Staff></Score></museScore>";
+
+        auto opened = g_engine->open(as_bytes(xml));
+        ASSERT_TRUE(opened) << opened.error().message.c_str();
+        auto &document = **opened;
+        auto &master = master_of(document);
+        ASSERT_EQ(master.measures()->size(), static_cast<size_t>(tc.total_bars));
+
+        const auto edited = document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::MeasureIndex{tc.target_bar}, {3, 4}})});
+        ASSERT_TRUE(edited) << edited.error().message.c_str();
+        ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
+
+        // Rewriting one 4/4 measure into 3/4 splits it into two 3/4 measures.
+        const size_t expected_bars = static_cast<size_t>(tc.total_bars + 1);
+        ASSERT_EQ(master.measures()->size(), expected_bars);
+
+        loia::Vec<Measure *> bars;
+        for (Measure *m = master.first_measure(); m; m = m->next_measure()) {
+            bars.push_back(m);
+        }
+        ASSERT_EQ(bars.size(), expected_bars);
+
+        const size_t rewritten_first = static_cast<size_t>(tc.target_bar);
+        const size_t rewritten_last = rewritten_first + 1;
+        EXPECT_EQ(bars[rewritten_first]->timesig(), Fraction(3, 4));
+        EXPECT_EQ(bars[rewritten_last]->timesig(), Fraction(3, 4));
+
+        for (size_t i = 0; i < bars.size(); ++i) {
+            if (i == rewritten_last) {
+                EXPECT_TRUE(bars[i]->section_break());
+                EXPECT_NE(bars[i]->section_break_element(), nullptr);
+            } else {
+                EXPECT_FALSE(bars[i]->section_break());
+            }
+        }
+
+        if (rewritten_last + 1 < bars.size()) {
+            Measure *following = bars[rewritten_last + 1];
+            EXPECT_EQ(following->timesig(), Fraction(4, 4));
+            Segment *ts_seg = following->find_segment(SegmentType::TIME_SIG, following->tick());
+            ASSERT_NE(ts_seg, nullptr);
+            TimeSig *ts = to_time_sig(ts_seg->element(0));
+            ASSERT_NE(ts, nullptr);
+            EXPECT_EQ(ts->sig(), Fraction(4, 4));
+            EXPECT_FALSE(ts->generated());
+            EXPECT_FALSE(ts->show_courtesy_sig());
+        }
+
+        ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+    }
 }

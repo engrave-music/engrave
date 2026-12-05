@@ -361,7 +361,7 @@ Segment *Segment::rendered_next1_with_elems_on_staff(staff_idx_t staff_idx, Segm
 }
 
 void Segment::store_element(track_idx_t track, EngravingItem *el) {
-    assert(track < ntracks_);
+    IF_ASSERT_FAILED(track < ntracks_) { return; }
     const size_t word = track >> 6;
     const uint64_t bit = uint64_t{1} << (track & 63);
     const size_t rank = element_rank(track);
@@ -380,7 +380,7 @@ void Segment::store_element(track_idx_t track, EngravingItem *el) {
 }
 
 void Segment::set_element(track_idx_t track, EngravingItem *el) {
-    assert(track < ntracks_);
+    IF_ASSERT_FAILED(track < ntracks_) { return; }
     EngravingItem *old = element(track);
     if (old != el) source_child_removed(*this, old);
     if (el) {
@@ -443,7 +443,7 @@ Segment::Segment(const Segment &s) : EngravingItem(s) {
     // Reset transient collision shapes and pre-appended slots rather than borrowing source item pointers on an unlaid-out clone.
     pre_appended_items_.clear();
     pre_appended_count_ = 0;
-    has_pre_appended_shapes_ = false;
+    has_pre_appended_shapes_ = 0;
     shapes_ = loia::Vec<Shape>(s.shapes_.size());
 }
 
@@ -509,13 +509,13 @@ Segment::~Segment() {
 void Segment::init() {
     size_t staves = score()->nstaves();
     size_t tracks = staves * ::mu::engraving::voices;
-    assert(tracks <= UINT16_MAX);
-    ntracks_ = static_cast<uint16_t>(tracks);
+    assert(tracks <= INT32_MAX);
+    ntracks_ = static_cast<uint32_t>(tracks);
     elist_mask_ = loia::SmallVec<uint64_t, 1>::filled(mask_words_for(tracks), 0);
     elist_.clear();
     pre_appended_items_.clear();
     pre_appended_count_ = 0;
-    has_pre_appended_shapes_ = false;
+    has_pre_appended_shapes_ = 0;
     shapes_ = loia::Vec<Shape>(staves);
 }
 
@@ -837,7 +837,7 @@ void Segment::insert_staff(staff_idx_t staff) {
     const size_t old_ntracks = ntracks_;
     assert(track <= old_ntracks);
     const size_t new_ntracks = old_ntracks + ::mu::engraving::voices;
-    assert(new_ntracks <= UINT16_MAX);
+    assert(new_ntracks <= INT32_MAX);
     const size_t new_words = mask_words_for(new_ntracks);
     elist_mask_.resize(new_words, 0);
 
@@ -850,7 +850,7 @@ void Segment::insert_staff(staff_idx_t staff) {
         const uint64_t low_keep_mask = (uint64_t{1} << bit) - 1;
         elist_mask_[word] = (elist_mask_[word] & low_keep_mask) | ((elist_mask_[word] & ~low_keep_mask) << 4);
     }
-    ntracks_ = static_cast<uint16_t>(new_ntracks);
+    ntracks_ = static_cast<uint32_t>(new_ntracks);
 
     if (!pre_appended_items_.empty()) {
         for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
@@ -897,7 +897,7 @@ void Segment::remove_staff(staff_idx_t staff) {
         elist_mask_[w] = (elist_mask_[w] >> 4) | next_carry;
     }
     elist_mask_.resize(new_words);
-    ntracks_ = static_cast<uint16_t>(new_ntracks);
+    ntracks_ = static_cast<uint32_t>(new_ntracks);
 
     if (!pre_appended_items_.empty()) {
         for (track_idx_t t = track; t < track + ::mu::engraving::voices; ++t) {
@@ -1281,7 +1281,7 @@ SegmentType Segment::segment_type(ElementType type) {
 
 void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
     const size_t new_ntracks = dst.size() * ::mu::engraving::voices;
-    assert(new_ntracks <= UINT16_MAX);
+    assert(new_ntracks <= INT32_MAX);
     auto new_mask = loia::SmallVec<uint64_t, 1>::filled(mask_words_for(new_ntracks), 0);
     loia::SmallVec<EngravingItem *, 4> new_elist;
     new_elist.reserve(elist_.size());
@@ -1297,13 +1297,13 @@ void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
             }
         }
     }
-    ntracks_ = static_cast<uint16_t>(new_ntracks);
+    ntracks_ = static_cast<uint32_t>(new_ntracks);
     elist_mask_ = loia::move(new_mask);
     elist_ = loia::move(new_elist);
 
     if (!pre_appended_items_.empty()) {
         loia::Vec<GraceNotesGroup *> new_pre = loia::Vec<GraceNotesGroup *>::filled(new_ntracks, nullptr);
-        uint16_t new_count = 0;
+        uint32_t new_count = 0;
         for (staff_idx_t i = 0; i < dst.size(); ++i) {
             const track_idx_t src_start = dst[i] * ::mu::engraving::voices;
             const track_idx_t dst_start = i * ::mu::engraving::voices;
