@@ -916,10 +916,10 @@ TEST(Handles, RegistryHandlesAreDocumentScopedAndReadOnly) {
     EXPECT_EQ(a.entries(), before);
     EXPECT_EQ(a.item_from_handle({}), nullptr);
     auto invalid = handle;
-    invalid.slot = loia::max_value<uint32_t>();
+    invalid.id.slot = loia::max_value<uint32_t>();
     EXPECT_EQ(a.item_from_handle(invalid), nullptr);
     invalid = handle;
-    ++invalid.generation;
+    invalid.id = mu::engraving::DomId::make(handle.id.slot, handle.id.generation() + 1u, handle.id.type());
     EXPECT_EQ(a.item_from_handle(invalid), nullptr);
     expect_inv(**first);
     expect_inv(**second);
@@ -942,7 +942,8 @@ TEST(Handles, RegistryDestructionRetiresHandleBeforeAddressReuse) {
     next->assign_new_eid();
     const auto next_handle = registry.handle_of(next);
     EXPECT_NE(next_handle, handle);
-    if (next_handle.slot == handle.slot) EXPECT_GT(next_handle.generation, handle.generation);
+    if (next_handle.id.slot == handle.id.slot && next_handle.id.type() == handle.id.type())
+        EXPECT_GT(next_handle.id.generation(), handle.id.generation());
     EXPECT_EQ(registry.item_from_handle(handle), nullptr);
     delete next;
     expect_inv(**document);
@@ -1022,8 +1023,8 @@ TEST(Handles, HandlesRejectForcedObjectAddressReuse) {
     second->assign_new_eid();
     const auto current = registry.handle_of(second);
     EXPECT_EQ(first, second);
-    EXPECT_EQ(current.slot, old.slot);
-    EXPECT_GT(current.generation, old.generation);
+    EXPECT_EQ(current.id.slot, old.id.slot);
+    EXPECT_GT(current.id.generation(), old.id.generation());
     EXPECT_EQ(registry.item_from_handle(old), nullptr);
     EXPECT_EQ(registry.item_from_handle(current), second);
     std::destroy_at(second);

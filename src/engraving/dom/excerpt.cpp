@@ -43,7 +43,6 @@
 #include "guitarbend.h"
 #include "harmony.h"
 #include "layoutbreak.h"
-#include "linkedobjects.h"
 #include "log.h"
 #include "lyrics.h"
 #include "masterscore.h"
@@ -457,8 +456,8 @@ void MasterScore::delete_excerpt(Excerpt *excerpt) {
     // unlink the staves in the excerpt
     for (Staff *st : part_score->staves()) {
         bool has_links_in_master = false;
-        if (st->links()) {
-            for (auto le : *st->links()) {
+        if (st->has_links()) {
+            for (auto le : st->link_list()) {
                 if (le->score() == this) {
                     has_links_in_master = true;
                     break;
@@ -532,12 +531,11 @@ void MasterScore::init_parts(Excerpt *excerpt) {
     int nstaves{1}; // Initialise to 1 to force writing of the first part.
     loia::HashSet<uint64_t> assigned_staves_ids;
     for (Staff *excerpt_staff : excerpt->excerpt_score()->staves()) {
-        const LinkedObjects *ls = excerpt_staff->links();
-        if (ls == 0) {
+        if (!excerpt_staff->has_links()) {
             continue;
         }
 
-        for (auto le : *ls) {
+        for (auto le : excerpt_staff->link_list()) {
             if (le->score() != this) {
                 continue;
             }
@@ -587,7 +585,7 @@ static bool score_contains_spanner(const Score *score, Spanner *spanner) {
 
     for (auto it = spanners.cbegin(); it != spanners.cend(); ++it) {
         const Spanner *cur_spanner = it->second;
-        if (cur_spanner->links() && cur_spanner->links()->contains(spanner)) {
+        if (cur_spanner->link_group_id() != 0 && cur_spanner->link_group_id() == spanner->link_group_id()) {
             return true;
         }
     }
@@ -614,8 +612,8 @@ void Excerpt::clone_spanner(Spanner *s, Score *score, track_idx_t dst_track, tra
 
         ns->set_start_element(0);
         ns->set_end_element(0);
-        if (cr1 && cr1->links()) {
-            for (EngravingObject *e : *cr1->links()) {
+        if (cr1 && cr1->has_links()) {
+            for (EngravingObject *e : cr1->link_list()) {
                 ChordRest *cr = to_chord_rest(e);
                 if (cr == cr1) {
                     continue;
@@ -626,8 +624,8 @@ void Excerpt::clone_spanner(Spanner *s, Score *score, track_idx_t dst_track, tra
                 }
             }
         }
-        if (cr2 && cr2->links()) {
-            for (EngravingObject *e : *cr2->links()) {
+        if (cr2 && cr2->has_links()) {
+            for (EngravingObject *e : cr2->link_list()) {
                 ChordRest *cr = to_chord_rest(e);
                 if (cr == cr2) {
                     continue;

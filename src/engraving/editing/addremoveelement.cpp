@@ -26,7 +26,6 @@
 #include "../dom/chord.h"
 #include "../dom/engravingitem.h"
 #include "../dom/keysig.h"
-#include "../dom/linkedobjects.h"
 #include "../dom/measure.h"
 #include "../dom/note.h"
 #include "../dom/score.h"
@@ -184,8 +183,7 @@ void mu::engraving::prepare_element_removal(EngravingItem &item) {
 void mu::engraving::apply_element_replace(EngravingItem &before, EngravingItem &after) {
     auto *old_element = &before;
     auto *new_element = &after;
-    const LinkedObjects *links = old_element->links();
-    if (links) {
+    if (old_element->has_links()) {
         new_element->link_to(old_element);
         old_element->unlink();
     }

@@ -36,7 +36,6 @@
 #include "excerpt.h"
 #include "factory.h"
 #include "instrtemplate.h"
-#include "linkedobjects.h"
 #include "masterscore.h"
 #include "measure.h"
 #include "mscore.h"
@@ -752,14 +751,14 @@ void Staff::set_slash_style(const Fraction &tick, bool val) { staff_type(tick)->
 ///   e.g ornaments. NOTE: it's not necessarily the top staff!
 
 bool Staff::is_primary_staff() const {
-    if (!links_) {
+    if (!has_links()) {
         return true;
     }
 
     loia::Vec<const Staff *> linked_staves_in_this_score;
     loia::Vec<const Staff *> linked_non_tab_staves_in_this_score;
 
-    for (const EngravingObject *linked : *links_) {
+    for (const EngravingObject *linked : link_list()) {
         const Staff *staff = to_staff(linked);
 
         if (staff->score() == score()) {
@@ -1007,9 +1006,10 @@ void Staff::insert_time(const Fraction &tick, const Fraction &len) {
 
 loia::Vec<Staff *> Staff::staff_list() const {
     loia::Vec<Staff *> staff_list;
-    if (links_) {
-        staff_list.reserve(links_->size());
-        for (EngravingObject *e : *links_) {
+    if (has_links()) {
+        const auto links = link_list();
+        staff_list.reserve(links.size());
+        for (EngravingObject *e : links) {
             staff_list.push_back(to_staff(e));
         }
     } else {
@@ -1019,12 +1019,11 @@ loia::Vec<Staff *> Staff::staff_list() const {
 }
 
 Staff *Staff::primary_staff() const {
-    const LinkedObjects *linked_elements = links();
-    if (!linked_elements) {
+    if (!has_links()) {
         return nullptr;
     }
 
-    for (auto linked_element : *linked_elements) {
+    for (auto linked_element : link_list()) {
         Staff *staff = to_staff(linked_element);
         if (staff && staff->is_primary_staff()) {
             return staff;

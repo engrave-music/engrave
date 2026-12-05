@@ -34,7 +34,6 @@
 #include "engraving/style/styletypes.h"
 #include "factory.h"
 #include "global/types/text_ops.h"
-#include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
 #include "measure.h"

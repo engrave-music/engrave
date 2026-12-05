@@ -41,7 +41,6 @@ namespace mu::engraving {
 struct Beam;
 struct DummyParent;
 struct EngravingObject;
-struct LinkedObjects;
 struct Measure;
 struct MStyle;
 struct Score;

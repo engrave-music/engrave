@@ -186,7 +186,7 @@ bool mark_before(const MarkMusic &a, const MarkMusic &b) noexcept {
 }
 
 struct LinkedMarkKey {
-    const mu::engraving::LinkedObjects *links;
+    uint32_t link_group_id;
     mu::engraving::ElementType type;
     const mu::engraving::Part *part;
     loia::i64 num;
@@ -199,7 +199,7 @@ struct LinkedMarkKeyHash {
     using is_avalanching = void;
 
     loia::u64 operator()(const LinkedMarkKey &key) const noexcept {
-        loia::u64 h = loia::Hash<const void *>{}(key.links);
+        loia::u64 h = loia::Hash<uint32_t>{}(key.link_group_id);
         h = loia::hash_combine(h, loia::Hash<mu::engraving::ElementType>{}(key.type));
         h = loia::hash_combine(h, loia::Hash<const void *>{}(key.part));
         h = loia::hash_combine(h, loia::Hash<loia::i64>{}(key.num));
@@ -242,13 +242,13 @@ bool applies_to_selection(const EngravingItem &item, const loia::Vec<int> &stave
 Result<bool> first_linked_annotation(const EngravingItem &item, MarkScope scope, MarkRead &read) {
     // Staff and voice rows describe the individual source objects and their own anchors.
     if (scope != MarkScope::SYSTEM && scope != MarkScope::INSTRUMENT) return true;
-    const auto *links = item.links();
-    if (!links) return true;
+    const uint32_t link_group_id = item.link_group_id();
+    if (link_group_id == 0) return true;
     // Count source text once per examined copy, even when only one copy can emit text.
     if (item.is_text_base() && !charge(read.work, mu::engraving::to_text_base(&item)->xml_text().size())) return music_limit();
     const auto tick = reduced(item.tick());
     const auto *part = scope == MarkScope::INSTRUMENT ? item.part() : nullptr;
-    return read.seen_links.insert(LinkedMarkKey{links, item.type(), part, tick.num, tick.den}).second;
+    return read.seen_links.insert(LinkedMarkKey{link_group_id, item.type(), part, tick.num, tick.den}).second;
 }
 
 Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRead &read) {

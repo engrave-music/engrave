@@ -34,11 +34,11 @@
 #include "dynamic.h"
 #include "editing/mutationsession.h"
 #include "engraving/infrastructure/domchildren.h"
+#include "engraving/infrastructure/linkgrouppool.h"
 #include "engraving/style/styletypes.h"
 #include "engravingitem.h"
 #include "global/containers.h"
 #include "hairpin.h"
-#include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
 #include "measure.h"
@@ -63,8 +63,7 @@ using namespace mu::engraving;
 
 namespace mu::engraving {
 static_assert(!__is_polymorphic(EngravingObject));
-// Temporarily 80 B while 24 B source_handle_ remains; 6D.2 removes source_handle_ -> 56 B.
-static_assert(sizeof(EngravingObject) == 80, "EngravingObject size must not grow");
+static_assert(sizeof(EngravingObject) == 48, "EngravingObject size must not grow");
 
 bool EngravingObject::is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept {
     switch (type) {
@@ -97,8 +96,43 @@ const ElementStyle &EngravingObject::empty_style() {
     return style;
 }
 
+namespace {
+struct PendingPoolSlot {
+    const void *storage = nullptr;
+    DomId id{};
+    EngravingObject::PoolKind kind = EngravingObject::PoolKind::Heap;
+};
+
+thread_local PendingPoolSlot tls_pending_pool_identity{};
+} // namespace
+
+EngravingObject::ScopedPendingPoolIdentity::ScopedPendingPoolIdentity(const void *storage, DomId id, PoolKind kind) noexcept
+    : previous_{tls_pending_pool_identity.storage, tls_pending_pool_identity.id, tls_pending_pool_identity.kind} {
+    tls_pending_pool_identity = PendingPoolSlot{storage, id, kind};
+}
+
+EngravingObject::ScopedPendingPoolIdentity::~ScopedPendingPoolIdentity() noexcept {
+    tls_pending_pool_identity = PendingPoolSlot{previous_.storage, previous_.id, previous_.kind};
+}
+
+EngravingObject::PendingPoolIdentity EngravingObject::consume_pending_pool_identity(const void *self) noexcept {
+    if (tls_pending_pool_identity.storage == self) {
+        const PendingPoolIdentity matched{tls_pending_pool_identity.storage, tls_pending_pool_identity.id, tls_pending_pool_identity.kind};
+        tls_pending_pool_identity = {};
+        return matched;
+    }
+    return {};
+}
+
+void EngravingObject::adopt_pending_pool_identity() noexcept {
+    const PendingPoolIdentity identity = consume_pending_pool_identity(this);
+    dom_id_ = identity.id;
+    pool_kind_ = identity.kind;
+}
+
 EngravingObject::EngravingObject(const ElementType &type, EngravingObject *parent)
     : type_(type), layout_owned_(is_layout_owned_at_birth(type, parent)) {
+    adopt_pending_pool_identity();
     IF_ASSERT_FAILED(this != parent) { return; }
 
     if (type != ElementType::SCORE) {
@@ -116,31 +150,25 @@ EngravingObject::EngravingObject(const ElementType &type, EngravingObject *paren
 EngravingObject::EngravingObject(const EngravingObject &se) : EngravingObject(se.type_, se) {}
 
 EngravingObject::EngravingObject(ElementType type, const EngravingObject &se)
-    : property_flags_(se.property_flags_), type_(type),
+    : element_style_(se.styled_properties()), property_flags_(se.property_flags_), score_(se.score_), type_(type),
       layout_owned_(se.layout_owned_ || is_layout_owned_at_birth(type, se.parent_, se.score_)) {
+    adopt_pending_pool_identity();
     init_parent(se.parent_);
-    score_ = se.score_;
-    element_style_ = se.styled_properties();
-    links_ = 0;
 }
 
-//---------------------------------------------------------
-//   ~ScoreElement
-//---------------------------------------------------------
-
 EngravingObject::~EngravingObject() {
-    if (source_handle_.is_valid() && score_ && Score::is_alive(score_)) {
+    if (score_ && Score::is_alive(score_)) {
         MasterScore *master = score_->master_score();
         if (master && Score::is_alive(master)) master->eid_register()->on_item_destroyed(this);
     }
     detach_from_parent_list();
     parent_ = nullptr;
 
-    if (links_) {
-        links_->remove(this);
-        if (links_->empty()) {
-            delete links_;
-            links_ = 0;
+    if (link_group_id_ != 0) {
+        const uint32_t gid = link_group_id_;
+        link_group_id_ = 0;
+        if (LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr) {
+            pool->remove_member(gid, dom_id_);
         }
     }
 }
@@ -225,7 +253,7 @@ void EngravingObject::do_set_score(Score *sc) {
     const bool post_ctor_transfer = (score_ != nullptr);
     if (post_ctor_transfer && is_engraving_item()) to_engraving_item(this)->transfer_layout_data(sc);
 
-    if (source_handle_.is_valid() && score_ && Score::is_alive(score_)) {
+    if (score_ && Score::is_alive(score_)) {
         MasterScore *old_master = score_->master_score();
         MasterScore *new_master = sc ? sc->master_score() : nullptr;
         if (old_master && old_master != new_master && Score::is_alive(old_master)) old_master->eid_register()->on_item_destroyed(this);
@@ -607,87 +635,80 @@ void EngravingObject::reset_impl() {
     }
 }
 
-//---------------------------------------------------------
-//   linkTo
-//    link this to element
-//---------------------------------------------------------
 void EngravingObject::link_to(EngravingObject *element) {
     assert(element != this);
-    assert(!links_);
+    assert(link_group_id_ == 0);
+    assert(pool_kind_ == PoolKind::AuthoredPool && !dom_id_.is_null());
+    assert(element->pool_kind_ == PoolKind::AuthoredPool && !element->dom_id_.is_null());
+    assert(score_ && element->score_ && score_->link_pool() == element->score_->link_pool());
 
-    if (element->links()) {
-        set_links(element->links_);
-        assert(links_->contains(element));
+    LinkGroupPool *pool = score_->link_pool();
+    assert(pool != nullptr);
+    if (element->link_group_id_ != 0) {
+        link_group_id_ = element->link_group_id_;
+        assert(pool->contains(link_group_id_, element->dom_id_));
+        assert(!pool->contains(link_group_id_, dom_id_));
+        pool->add_member(link_group_id_, dom_id_);
     } else {
-        set_links(new LinkedObjects());
-        links_->push_back(element);
-        element->set_links(links_);
+        const uint32_t gid = pool->create_group(element->dom_id_, dom_id_);
+        element->link_group_id_ = gid;
+        link_group_id_ = gid;
     }
-    assert(!links_->contains(this));
-    links_->push_back(this);
 }
-
-//---------------------------------------------------------
-//   unlink
-//---------------------------------------------------------
 
 void EngravingObject::unlink() {
-    if (!links_) {
+    if (link_group_id_ == 0) {
         return;
     }
-
-    assert(links_->contains(this));
-    links_->remove(this);
-
-    // if link list is empty, remove list
-    if (links_->size() <= 1) {
-        if (!links_->empty()) {
-            links_->front()->links_ = nullptr;
-        }
-        delete links_;
+    const uint32_t gid = link_group_id_;
+    link_group_id_ = 0;
+    if (LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr) {
+        pool->remove_member(gid, dom_id_);
     }
-    links_ = 0; // this element is not linked anymore
 }
 
-//---------------------------------------------------------
-//   isLinked
-///  return true if se is different and
-///  linked to this element
-//---------------------------------------------------------
-
 bool EngravingObject::is_linked(EngravingObject *se) const {
-    if (se == this || !links_) {
+    if (se == this || link_group_id_ == 0) {
         return false;
     }
 
     if (se == nullptr) {
-        return !links_->empty() && links_->main_element() != this;
+        const LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr;
+        return pool && pool->group_size(link_group_id_) > 0 && pool->main_element(link_group_id_) != this;
     }
 
-    return links_->contains(se);
+    return link_group_id_ == se->link_group_id_ && score_ && se->score_ && score_->link_pool() == se->score_->link_pool();
 }
 
-//---------------------------------------------------------
-//   undoUnlink
-//---------------------------------------------------------
+size_t EngravingObject::link_count() const {
+    if (link_group_id_ == 0) {
+        return 0;
+    }
+    const LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr;
+    return pool ? pool->group_size(link_group_id_) : 0;
+}
+
+EngravingObject *EngravingObject::main_linked_element() const {
+    if (link_group_id_ == 0) {
+        return nullptr;
+    }
+    const LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr;
+    return pool ? pool->main_element(link_group_id_) : nullptr;
+}
 
 void EngravingObject::unlink_tracked() { TreeDispatch::unlink_tracked(*this); }
 
 void EngravingObject::unlink_tracked_impl() {
-    if (links_) {
+    if (link_group_id_ != 0) {
         mutate_unlink_object(this);
     }
 }
 
-void EngravingObject::set_links(LinkedObjects *le) { links_ = le; }
-
-//---------------------------------------------------------
-//   linkList
-//---------------------------------------------------------
-
 SmallLinkList EngravingObject::link_list() const {
-    if (links_) {
-        return SmallLinkList(links_->begin(), links_->end());
+    if (link_group_id_ != 0) {
+        if (const LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr) {
+            return pool->members(link_group_id_);
+        }
     }
     return {const_cast<EngravingObject *>(this)};
 }
@@ -786,6 +807,17 @@ EID EngravingObject::eid() const { return master_score()->eid_register()->eid_fr
 bool EngravingObject::set_eid(EID id) const { return master_score()->eid_register()->register_item_eid(id, this); }
 
 EID EngravingObject::assign_new_eid() const { return master_score()->eid_register()->new_eid_for_item(this); }
+
+SourceHandle EngravingObject::source_handle() const {
+    if (!score_ || !Score::is_alive(score_)) {
+        return {};
+    }
+    MasterScore *master = score_->master_score();
+    if (!master || !Score::is_alive(master)) {
+        return {};
+    }
+    return master->eid_register()->handle_of(this);
+}
 
 //---------------------------------------------------------
 //   isText

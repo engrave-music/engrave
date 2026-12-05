@@ -29,7 +29,6 @@
 #include "../dom/fret.h"
 #include "../dom/harmony.h"
 #include "../dom/keysig.h"
-#include "../dom/linkedobjects.h"
 #include "../dom/measure.h"
 #include "../dom/note.h"
 #include "../dom/part.h"

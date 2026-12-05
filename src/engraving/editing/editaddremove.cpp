@@ -41,7 +41,6 @@
 #include "../dom/keylist.h"
 #include "../dom/keysig.h"
 #include "../dom/layoutbreak.h"
-#include "../dom/linkedobjects.h"
 #include "../dom/lyrics.h"
 #include "../dom/masterscore.h"
 #include "../dom/measure.h"
@@ -459,20 +458,20 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
         (et == ElementType::CHORD && to_chord(element)->is_grace()) || et == ElementType::LAISSEZ_VIB || et == ElementType::PARTIAL_TIE ||
         et == ElementType::PARENTHESIS) {
         const EngravingObject *parent = element->ownership_parent();
-        const LinkedObjects *links = parent ? parent->links() : nullptr;
+        bool has_parent_links = parent && parent->has_links();
 
         // don't link part name
         if (et == ElementType::TEXT) {
             Text *t = to_text(element);
             if (t->text_style_type() == TextStyleType::INSTRUMENT_EXCERPT) {
-                links = 0;
+                has_parent_links = false;
             }
         }
-        if (links == 0 || !add_to_linked_staves) {
+        if (!has_parent_links || !add_to_linked_staves) {
             add_element_tracked(element);
             return;
         }
-        for (EngravingObject *ee : *links) {
+        for (EngravingObject *ee : parent->link_list()) {
             EngravingItem *e = static_cast<EngravingItem *>(ee);
             EngravingItem *ne;
             if (e == parent) {
@@ -515,9 +514,8 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
             MeasureBase *m = lb->measure();
             if (m->is_box()) {
                 // for frames, use linked frames
-                LinkedObjects *links = m->links();
-                if (links) {
-                    for (EngravingObject *lo : *links) {
+                if (m->has_links()) {
+                    for (EngravingObject *lo : m->link_list()) {
                         if (lo->is_box()) {
                             Box *box = to_box(lo);
                             Score *score = box->score();
@@ -959,13 +957,13 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
         }
         ne->style_changed();
 
-        if (element_to_relink) {
-            LinkedObjects *links = ne->links();
-            if (!links) {
+        if (element_to_relink && element_to_relink != ne && !ne->is_linked(element_to_relink)) {
+            if (!ne->has_links()) {
                 ne->link_to(element_to_relink);
+            } else if (!element_to_relink->has_links()) {
+                element_to_relink->link_to(ne);
             } else {
-                element_to_relink->set_links(links);
-                links->push_back(element_to_relink);
+                ne->score()->link_pool()->merge_groups(ne->link_group_id(), element_to_relink->link_group_id());
             }
         }
     }

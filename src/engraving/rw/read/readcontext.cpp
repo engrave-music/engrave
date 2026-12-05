@@ -28,7 +28,6 @@
 #include <loia/hash_map.h>
 
 #include "connectorinforeader.h"
-#include "dom/linkedobjects.h"
 #include "dom/masterscore.h"
 #include "dom/measure.h"
 #include "dom/note.h"
@@ -242,28 +241,13 @@ void ReadContext::clear_orphaned_connectors() {
 
     LOGD("Score contains unpaired spanner connectors");
 
-    loia::HashSet<LinkedObjects *> deleted_links;
-
-    auto delete_connectors = [&deleted_links](ConnectorInfoReader &c) {
+    auto delete_connectors = [](ConnectorInfoReader &c) {
         EngravingItem *conn = c.release_connector();
         if (!conn) {
             return;
         }
 
-        LinkedObjects *links = conn->links();
-        bool links_will_be_deleted = links && links->size() == 1;
-
         if (!conn->is_tuplet()) { // tuplets are added to score even when not finished
-            if (links_will_be_deleted) {
-                deleted_links.insert(links);
-                if (conn->is_trill()) {
-                    EngravingItem *ornament = (EngravingItem *) to_trill(conn)->ornament();
-                    if (ornament && ornament->links()) {
-                        deleted_links.insert(ornament->links());
-                    }
-                }
-            }
-
             if (conn->eid().is_valid()) {
                 conn->master_score()->eid_register()->remove_item(conn);
             }

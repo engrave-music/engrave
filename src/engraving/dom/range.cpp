@@ -33,7 +33,6 @@
 #include "excerpt.h"
 #include "factory.h"
 #include "global/types/text_ops.h"
-#include "linkedobjects.h"
 #include "log.h"
 #include "marker.h"
 #include "measure.h"
@@ -86,10 +85,10 @@ static bool chord_anchors_note_line(const Chord &chord) {
 
 static bool chord_or_link_matches(const Chord &chord, auto matches) {
     if (matches(chord)) return true;
-    const auto *links = chord.links();
-    return links && std::ranges::any_of(*links, [&](const EngravingObject *obj) {
-               return obj && obj != &chord && obj->is_chord() && matches(*to_chord(obj));
-           });
+    if (!chord.has_links()) return false;
+    const auto links = chord.link_list();
+    return std::ranges::any_of(
+        links, [&](const EngravingObject *obj) { return obj && obj != &chord && obj->is_chord() && matches(*to_chord(obj)); });
 }
 
 static Spanner *clone_note_spanner(const Spanner &src) {
@@ -846,8 +845,8 @@ bool ScoreRange::make_note_endpoint_ref(Note *note, NoteEndpointRef &out) {
 
     const Chord *primary = main;
     auto range = read_chords_.find(main);
-    if (range == read_chords_.end() && main->links()) {
-        for (auto *linked : *main->links()) {
+    if (range == read_chords_.end() && main->has_links()) {
+        for (auto *linked : main->link_list()) {
             if (!linked || !linked->is_chord()) continue;
             range = read_chords_.find(to_chord(linked));
             if (range != read_chords_.end()) {
@@ -1289,9 +1288,8 @@ bool ScoreRange::write(Score *score, const Fraction &tick) const {
             // clone staff if appropriate after all voices have been copied
             staff_idx_t staff_idx = track / ::mu::engraving::voices;
             Staff *ostaff = score->staff(staff_idx);
-            const LinkedObjects *linked_staves = ostaff->links();
-            if (linked_staves) {
-                for (auto le : *linked_staves) {
+            if (ostaff->has_links()) {
+                for (auto le : ostaff->link_list()) {
                     Staff *nstaff = to_staff(le);
                     if (nstaff == ostaff) {
                         continue;

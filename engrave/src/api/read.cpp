@@ -30,7 +30,6 @@
 #include "engraving/dom/engravingobject.h"
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/keysig.h"
-#include "engraving/dom/linkedobjects.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/measurebase.h"
@@ -506,10 +505,9 @@ loia::Optional<ElementId> parent_of(const EngravingObject &object) {
 // The ids of an element's link group, master first.  Empty when it has no links.
 loia::Vec<ElementId> links_of(const EngravingObject &object, MasterScore &master) {
     loia::Vec<ElementId> links;
-    const mu::engraving::LinkedObjects *group = object.links();
-    if (!group) return links;
+    if (!object.has_links()) return links;
     loia::Vec<loia::Pair<int, ElementId>> ordered;
-    for (const EngravingObject *member : *group) {
+    for (const EngravingObject *member : object.link_list()) {
         if (!member || !member->eid().is_valid()) continue;
         ordered.emplace_back(score_index(master, member->score()), from_engine(member->eid()));
     }

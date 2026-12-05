@@ -77,7 +77,6 @@
 #include "../../dom/layoutbreak.h"
 #include "../../dom/letring.h"
 #include "../../dom/line.h"
-#include "../../dom/linkedobjects.h"
 #include "../../dom/lyrics.h"
 #include "../../dom/marker.h"
 #include "../../dom/masterscore.h"

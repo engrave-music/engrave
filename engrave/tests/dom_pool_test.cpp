@@ -22,9 +22,13 @@
 #include "engraving/dom/segment.h"
 #include "engraving/dom/slur.h"
 #include "engraving/dom/staff.h"
+#include "engraving/dom/stafftext.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/tie.h"
 #include "engraving/infrastructure/dompoolstore.h"
+#include "engraving/infrastructure/eidregister.h"
+#include "engraving/infrastructure/linkgrouppool.h"
+#include "engraving/infrastructure/sourcehandle.h"
 #include "engraving/infrastructure/typeddompool.h"
 #include "engraving/rendering/score/layoutdatastore.h"
 #include "read_test_fixture.h"
@@ -422,4 +426,253 @@ TEST(DomPool, ScoreExcerptAndLayoutPoolsResolveConcreteAndBaseHandles) {
     EXPECT_EQ(lds->dom_pool().total_live(), 0u);
     ex_lds->clear();
     EXPECT_EQ(ex_lds->dom_pool().total_live(), 0u);
+}
+
+TEST(DomPool, SourceHandleReuseRejectsStaleAndClearsEidMetadata) {
+    static_assert(sizeof(SourceHandle) == 16 && alignof(SourceHandle) == 8);
+    static_assert(sizeof(EngravingObject) == 48);
+    static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 136);
+    static_assert(sizeof(void *) != 8 || sizeof(Segment) == 360);
+
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.70"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    <Rest><durationType>half</durationType></Rest>
+    <Rest><durationType>quarter</durationType></Rest>
+  </voice></Measure>
+</Staff></Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &document = **opened;
+    auto &master = master_of(document);
+    auto &registry = *master.eid_register();
+
+    // MasterScore itself is tracked via ElementType::SCORE side slot without polluting pooled DOM types.
+    const SourceHandle master_handle = master.source_handle();
+    ASSERT_TRUE(master_handle.valid());
+    ASSERT_TRUE(static_cast<bool>(master_handle));
+    EXPECT_EQ(master_handle.document, master.document_id());
+    EXPECT_EQ(master_handle.id.type(), ElementType::SCORE);
+    EXPECT_EQ(registry.item_from_handle(master_handle), &master);
+    EXPECT_EQ(registry.live_item(master_handle), &master);
+
+    // Unenrolled AuthoredPool and LayoutPool clones have invalid source_handle() until enrolled.
+    Chord *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
+    ASSERT_NE(chord, nullptr);
+    Note *note = chord->up_note();
+    ASSERT_NE(note, nullptr);
+
+    {
+        OwnedPtr<Note> layout_note(note->clone_layout());
+        EXPECT_EQ(layout_note->pool_kind(), EngravingObject::PoolKind::LayoutPool);
+        EXPECT_FALSE(layout_note->source_handle().valid());
+    }
+
+    Note *first = note->clone();
+    first->set_ownership_parent(master.dummy());
+    ASSERT_EQ(first->pool_kind(), EngravingObject::PoolKind::AuthoredPool);
+    EXPECT_FALSE(first->source_handle().valid());
+
+    const EID first_eid = first->assign_new_eid();
+    registry.set_live(*first, true);
+    registry.publish(*first, true);
+
+    const SourceHandle first_handle = first->source_handle();
+    ASSERT_TRUE(first_handle.valid());
+    EXPECT_EQ(first_handle.document, master.document_id());
+    EXPECT_EQ(first_handle.id, first->dom_id());
+    EXPECT_EQ(registry.item_from_handle(first_handle), first);
+    EXPECT_EQ(registry.live_item(first_handle), first);
+    EXPECT_TRUE(registry.published(first_handle));
+    EXPECT_EQ(registry.item_from_eid(first_eid), first);
+
+    loia::HashMap<SourceHandle, uint32_t> handle_map;
+    handle_map.emplace(first_handle, 7u);
+    EXPECT_EQ(handle_map.find(first_handle)->second, 7u);
+
+    const DomId first_dom_id = first->dom_id();
+    delete first;
+
+    // Destroyed object's handle and EID are immediately invalid.
+    EXPECT_EQ(registry.item_from_handle(first_handle), nullptr);
+    EXPECT_EQ(registry.live_item(first_handle), nullptr);
+    EXPECT_FALSE(registry.published(first_handle));
+    EXPECT_EQ(registry.item_from_eid(first_eid), nullptr);
+
+    // Next Note allocation reuses the exact freed pool slot with generation + 1.
+    Note *reused = note->clone();
+    reused->set_ownership_parent(master.dummy());
+    ASSERT_EQ(reused->pool_kind(), EngravingObject::PoolKind::AuthoredPool);
+    EXPECT_EQ(reused->dom_id().slot, first_dom_id.slot);
+    EXPECT_EQ(reused->dom_id().type(), first_dom_id.type());
+    EXPECT_EQ(reused->dom_id().generation(), first_dom_id.generation() + 1u);
+
+    // Reused slot must inherit ZERO stale EID / live / published metadata before or after enroll.
+    EXPECT_FALSE(reused->source_handle().valid());
+    EXPECT_FALSE(reused->eid().is_valid());
+    EXPECT_EQ(registry.item_from_handle(first_handle), nullptr);
+
+    const SourceHandle reused_handle = registry.enroll(*reused);
+    ASSERT_TRUE(reused_handle.valid());
+    EXPECT_NE(reused_handle, first_handle);
+    EXPECT_EQ(reused_handle.id, reused->dom_id());
+    EXPECT_EQ(reused->source_handle(), reused_handle);
+    EXPECT_FALSE(reused->eid().is_valid());
+    EXPECT_EQ(registry.live_item(reused_handle), nullptr);
+    EXPECT_FALSE(registry.published(reused_handle));
+    EXPECT_EQ(registry.item_from_handle(reused_handle), reused);
+    EXPECT_EQ(registry.item_from_handle(first_handle), nullptr);
+
+    delete reused;
+    EXPECT_EQ(registry.item_from_handle(reused_handle), nullptr);
+}
+
+TEST(DomPool, LinkGroupPoolCreateAddRemoveMergeMainElementAndZeroLeaks) {
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.70"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Rest><durationType>measure</durationType><duration>4/4</duration></Rest>
+  </voice></Measure>
+  <Measure><voice>
+    <Rest><durationType>measure</durationType><duration>4/4</duration></Rest>
+  </voice></Measure>
+</Staff></Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &document = **opened;
+    auto &master = master_of(document);
+    LinkGroupPool *pool = master.link_pool();
+    ASSERT_NE(pool, nullptr);
+
+    const auto outline = document.outline();
+    ASSERT_TRUE(outline);
+    ASSERT_TRUE(
+        document.edit({loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
+    ASSERT_EQ(master.excerpts().size(), 1u);
+    Score *excerpt = master.excerpts().front()->excerpt_score();
+    ASSERT_NE(excerpt, nullptr);
+    EXPECT_EQ(excerpt->link_pool(), pool);
+
+    const uint32_t baseline_groups = pool->live_group_count();
+    EXPECT_GT(baseline_groups, 0u);
+
+    // Create two independent link groups, verify group-id reuse, merge, unlink, and copy non-aliasing.
+    Measure *m1 = master.first_measure();
+    Measure *m2 = m1->next_measure();
+    Measure *ex_m1 = excerpt->first_measure();
+    ASSERT_TRUE(m1 && m2 && ex_m1);
+
+    StaffText *a = Factory::create_staff_text(m1->first(SegmentType::CHORD_REST));
+    StaffText *b = Factory::create_staff_text(ex_m1->first(SegmentType::CHORD_REST));
+    StaffText *c = Factory::create_staff_text(m2->first(SegmentType::CHORD_REST));
+    StaffText *d = Factory::create_staff_text(ex_m1->first(SegmentType::CHORD_REST));
+    for (StaffText *t : {a, b, c, d}) t->set_track(0);
+
+    // Group 1: link master (a) onto excerpt (b) -> master still wins main_element().
+    a->link_to(b);
+    const uint32_t gid1 = a->link_group_id();
+    EXPECT_NE(gid1, 0u);
+    EXPECT_EQ(b->link_group_id(), gid1);
+    EXPECT_EQ(pool->live_group_count(), baseline_groups + 1u);
+    EXPECT_TRUE(a->is_linked(b));
+    EXPECT_FALSE(a->is_linked()); // a is main_element -> is_linked(nullptr) is false
+    EXPECT_TRUE(b->is_linked());  // b is non-main -> is_linked(nullptr) is true
+    EXPECT_EQ(a->main_linked_element(), a);
+    EXPECT_EQ(b->main_linked_element(), a);
+
+    // Copy constructor must never alias the source's link_group_id_.
+    OwnedPtr<StaffText> unlinked_copy(a->clone());
+    EXPECT_EQ(unlinked_copy->link_group_id(), 0u);
+    EXPECT_FALSE(unlinked_copy->has_links());
+    EXPECT_FALSE(unlinked_copy->is_linked(a));
+
+    // Group 2: c <-> d, then merge Group 2 into Group 1.
+    d->link_to(c);
+    const uint32_t gid2 = c->link_group_id();
+    EXPECT_NE(gid2, 0u);
+    EXPECT_NE(gid2, gid1);
+    EXPECT_EQ(pool->live_group_count(), baseline_groups + 2u);
+
+    const uint32_t merged = pool->merge_groups(gid1, gid2);
+    EXPECT_EQ(merged, gid1);
+    EXPECT_EQ(pool->live_group_count(), baseline_groups + 1u);
+    EXPECT_EQ(a->link_count(), 4u);
+    for (StaffText *t : {a, b, c, d}) EXPECT_EQ(t->link_group_id(), gid1);
+
+    // Safe iteration while unlinking every peer collapses the group cleanly when <= 1 remains.
+    for (EngravingObject *peer : a->link_list_for_edit()) {
+        if (peer != a) peer->unlink();
+    }
+    EXPECT_EQ(a->link_group_id(), 0u);
+    EXPECT_FALSE(a->has_links());
+    EXPECT_EQ(pool->live_group_count(), baseline_groups);
+
+    // Next created group reuses a freed slot id.
+    b->link_to(a);
+    const uint32_t reused_gid = a->link_group_id();
+    EXPECT_TRUE(reused_gid == gid1 || reused_gid == gid2);
+    EXPECT_EQ(pool->live_group_count(), baseline_groups + 1u);
+
+    // Deleting one member of a 2-member group frees the group and clears the survivor.
+    delete b;
+    EXPECT_EQ(a->link_group_id(), 0u);
+    EXPECT_FALSE(a->has_links());
+    EXPECT_EQ(pool->live_group_count(), baseline_groups);
+    delete a;
+    delete c;
+    delete d;
+
+    // MMRest main_element() ordering:
+    // 1) first measure of MMRest (has_mm_rest() == true)
+    // 2) MMRest measure itself (is_mm_rest() == true)
+    // 3) subsequent measure of MMRest (has_mm_rest() == false)
+    Measure *mmr_measure = Factory::create_measure(&master);
+    mmr_measure->set_tick(m1->tick());
+    mmr_measure->set_ticks(m1->ticks() + m2->ticks());
+    mmr_measure->set_mm_rest_count(2);
+    m1->mutldata()->mm_rest = mmr_measure;
+
+    Segment *s_first = m1->first(SegmentType::CHORD_REST);
+    Segment *s_second = m2->first(SegmentType::CHORD_REST);
+    Segment *s_mmr = mmr_measure->ensure_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
+    StaffText *t_first = Factory::create_staff_text(s_first);
+    StaffText *t_second = Factory::create_staff_text(s_second);
+    StaffText *t_mmr = Factory::create_staff_text(s_mmr);
+    for (StaffText *t : {t_first, t_second, t_mmr}) t->set_track(0);
+
+    // Same tick (m1 and mmr_measure at tick 0) with CREATE_MULTI_MEASURE_RESTS enabled: first measure wins over MMRest.
+    master.style().set(Sid::CREATE_MULTI_MEASURE_RESTS, true);
+    t_first->link_to(t_mmr);
+    EXPECT_EQ(t_mmr->main_linked_element(), t_first);
+    t_first->unlink();
+
+    // MMRest vs subsequent measure at the same item tick (rtick = m1->ticks() on mmr_measure):
+    // MMRest wins when CREATE_MULTI_MEASURE_RESTS is enabled, loses when disabled.
+    Segment *s_mmr_m2 = mmr_measure->ensure_segment_r(SegmentType::CHORD_REST, m1->ticks());
+    StaffText *t_mmr_m2 = Factory::create_staff_text(s_mmr_m2);
+    t_mmr_m2->set_track(0);
+    t_mmr_m2->link_to(t_second);
+    EXPECT_EQ(t_second->main_linked_element(), t_mmr_m2);
+    master.style().set(Sid::CREATE_MULTI_MEASURE_RESTS, false);
+    EXPECT_EQ(t_second->main_linked_element(), t_second);
+    t_mmr_m2->unlink();
+
+    delete t_first;
+    delete t_second;
+    delete t_mmr;
+    delete t_mmr_m2;
+    m1->mutldata()->mm_rest = nullptr;
+    delete mmr_measure;
+    EXPECT_EQ(pool->live_group_count(), baseline_groups);
+
+    // Leaving scope destroys Document / MasterScore, exercising ~LinkGroupPool() live_group_count_ == 0 assertion.
 }

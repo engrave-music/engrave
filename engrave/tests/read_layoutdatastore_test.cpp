@@ -1212,9 +1212,8 @@ TEST(DestroyDispatch, NonPolymorphicDomAndDestroyingDelete) {
     static_assert(!__is_polymorphic(Note));
     static_assert(!__is_polymorphic(Chord));
     static_assert(!__is_polymorphic(GraceNotesGroup));
-    // Temporarily 80 B / 168 B while 24 B source_handle_ remains; 6D.2 drops them to 56 B / 144 B.
-    static_assert(sizeof(EngravingObject) == 80);
-    static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 168);
+    static_assert(sizeof(EngravingObject) == 48);
+    static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 136);
 
     auto opened = g_engine->open(write470_fixture());
     ASSERT_TRUE(opened);
@@ -1264,8 +1263,7 @@ TEST(DestroyDispatch, NonPolymorphicDomAndDestroyingDelete) {
 
 TEST(SegmentCompactElist, MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary) {
     using namespace mu::engraving;
-    // Temporarily 392 B (+8 B from EngravingObject::dom_id_); 6D.2 removes 24 B source_handle_ -> 368 B.
-    static_assert(sizeof(void *) != 8 || sizeof(Segment) == 392);
+    static_assert(sizeof(void *) != 8 || sizeof(Segment) == 360);
     constexpr staff_idx_t score_staves = 24;
     constexpr staff_idx_t initial_staves = 20;
     std::string mscx = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"

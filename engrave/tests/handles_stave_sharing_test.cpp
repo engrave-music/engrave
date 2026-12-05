@@ -449,7 +449,7 @@ TEST(StaveSharingOutput, PartialTiesAndBracketClonesKeepSourceLinksAndJumpPoints
             ASSERT_EQ(note->tie_jump_points()->size(), 1u);
             EXPECT_EQ(*note->tie_jump_points()->begin(), point);
         }
-        for (auto *bracket : brackets) EXPECT_EQ(bracket->links(), nullptr);
+        for (auto *bracket : brackets) EXPECT_FALSE(bracket->has_links());
         for (auto *finger : fingerings) {
             const auto *display = master.layout_copy(*finger);
             ASSERT_NE(display, nullptr);

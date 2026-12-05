@@ -67,7 +67,14 @@ struct TypedDomPool {
             }
         } guard{*this, chunk, local, slot, storage};
 
-        T *ptr = construct_fn(static_cast<void *>(storage.bytes));
+        const DomId pre_id = type_tag_ != ElementType::INVALID ? DomId::make(slot + 1u, chunk.gen[local], type_tag_) : DomId{};
+        T *ptr = [&]() {
+            if constexpr (requires { construct_fn(static_cast<void *>(storage.bytes), pre_id); }) {
+                return construct_fn(static_cast<void *>(storage.bytes), pre_id);
+            } else {
+                return construct_fn(static_cast<void *>(storage.bytes));
+            }
+        }();
         assert(ptr == reinterpret_cast<T *>(storage.bytes));
         guard.constructed = true;
 

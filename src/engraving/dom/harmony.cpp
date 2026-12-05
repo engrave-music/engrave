@@ -34,7 +34,6 @@
 #include "fret.h"
 #include "global/types/text_ops.h"
 #include "harmonydisplay.h"
-#include "linkedobjects.h"
 #include "log.h"
 #include "measure.h"
 #include "mscore.h"

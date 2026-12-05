@@ -24,16 +24,19 @@
 #include <cstddef>
 #include <cstdint>
 
+#include <loia/array.h>
 #include <loia/hash_map.h>
 #include <loia/span.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
+#include "../dom/domid.h"
 #include "../types/types.h"
 #include "eid.h"
 #include "sourcehandle.h"
 
 namespace mu::engraving {
+struct DomPoolStore;
 struct EngravingItem;
 struct EngravingObject;
 
@@ -55,14 +58,16 @@ struct IdPlacement {
 };
 
 struct TouchedSlot {
-    uint32_t index;
+    DomId id;
     EID eid;
     IdPlacement placement;
     bool published;
 };
 
 struct EIDRegister {
-    EIDRegister();
+    explicit EIDRegister(const DomPoolStore *dom_pool = nullptr);
+
+    uint64_t document_id() const noexcept { return document_; }
 
     EID new_eid(bool sequential = true);
     EID new_eid_for_item(const EngravingObject *item);
@@ -73,6 +78,7 @@ struct EIDRegister {
     EID resolve_carrier_eid(const EID &eid);
     void remove_item(const EngravingObject *item);
     void on_item_destroyed(const EngravingObject *item);
+    void reset_slot(DomId id);
 
     void note_malformed_eid() { ++repairs_.malformed; }
 
@@ -106,7 +112,7 @@ struct EIDRegister {
 
     loia::Span<const TouchedSlot> touched_slots() const { return touched_; }
 
-    TouchedSlot id_state(uint32_t index, bool destroying = false) const;
+    TouchedSlot id_state(DomId id, bool destroying = false) const;
 
     bool membership_ready() const { return membership_ready_; }
 
@@ -120,24 +126,47 @@ private:
     EIDRegister(const EIDRegister &) = delete;
     EIDRegister &operator=(const EIDRegister &) = delete;
 
-    struct Slot {
-        EngravingObject *item = nullptr;
+    static constexpr uint8_t flag_live = 1u << 0;
+    static constexpr uint8_t flag_published = 1u << 1;
+
+    struct PoolSlotMeta {
         EID eid = EID::invalid();
-        uint64_t generation = 1;
-        uint32_t next_free = 0;
-        bool live = false;
-        bool published = false;
+        uint32_t generation = 0; // 0 = unenrolled; matches DomId::generation() when enrolled
+        uint8_t flags = 0;
     };
 
-    SourceHandle allocate_slot(EngravingObject *item, EID eid);
-    void retire_slot(SourceHandle handle);
-    const Slot *find_slot(SourceHandle handle) const;
-    void touch(uint32_t index, bool destroying = false);
+    struct SideSlot {
+        EngravingObject *item = nullptr;
+        EID eid = EID::invalid();
+        uint32_t generation = 1;
+        uint32_t next_free = 0;
+        uint8_t flags = 0;
+    };
+
+    static constexpr bool is_side_id(DomId id) noexcept {
+        const ElementType t = id.type();
+        return t == ElementType::SCORE || t == ElementType::INVALID;
+    }
+
+    bool uses_dom_pool(const EngravingObject *item) const noexcept;
+    const PoolSlotMeta *find_pool_meta(DomId id) const noexcept;
+    PoolSlotMeta *find_pool_meta_mut(DomId id) noexcept;
+    const SideSlot *find_side_slot(DomId id) const noexcept;
+    SideSlot *find_side_slot_mut(DomId id) noexcept;
+    DomId allocate_side_slot(EngravingObject *item);
+    void retire_side_slot(DomId id) noexcept;
+    EngravingObject *item_from_id(DomId id) const noexcept;
+    TouchedSlot id_state_with_object(DomId id, const EngravingObject *obj_override, bool destroying) const;
+    void touch(DomId id, const EngravingObject *obj_override = nullptr, bool destroying = false);
 
     uint64_t document_ = 0;
-    loia::Vec<Slot> slots_;
-    uint32_t free_slot_ = 0;
-    loia::HashMap<EID, SourceHandle> eid_to_handle_;
+    const DomPoolStore *dom_pool_ = nullptr;
+    loia::Array<loia::Vec<PoolSlotMeta>, tot_element_types> pool_slots_;
+    loia::Vec<SideSlot> side_slots_;
+    uint32_t free_side_slot_ = 0;
+    loia::HashMap<const EngravingObject *, DomId> side_by_ptr_;
+    uint32_t non_score_side_count_ = 0;
+    loia::HashMap<EID, DomId> eid_to_id_;
     bool membership_ready_ = false;
     bool tracking_ = false;
     loia::Vec<TouchedSlot> touched_;

@@ -37,7 +37,6 @@
 #include "harppedaldiagram.h"
 #include "instrchange.h"
 #include "instrtemplate.h"
-#include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
 #include "measure.h"
@@ -132,12 +131,11 @@ const Part *Part::master_part() const {
     }
 
     Staff *st = staves_[0];
-    LinkedObjects *links = st->links();
-    if (!links) {
+    if (!st->has_links()) {
         return this;
     }
 
-    for (EngravingObject *le : *links) {
+    for (EngravingObject *le : st->link_list()) {
         if (le->is_staff() && to_staff(le)->score()->is_master()) {
             if (Part *p = to_staff(le)->part()) {
                 return p;

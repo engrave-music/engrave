@@ -1450,8 +1450,8 @@ TEST(MusicWrite, LinkedStaffLanesCannotOverlap) {
     auto document = test::core_env().engine->open(std::string(ENGRAVE_TEST_SOURCE_ROOT) + "/tests/data/inputs/golden/linked_parts.mscx");
     ASSERT_TRUE(document) << document.error().message.c_str();
     auto &master = read_test::master_of(**document);
-    ASSERT_NE(master.staff(0)->links(), nullptr);
-    ASSERT_EQ(master.staff(0)->links(), master.staff(1)->links());
+    ASSERT_TRUE(master.staff(0)->has_links());
+    ASSERT_EQ(master.staff(0)->link_group_id(), master.staff(1)->link_group_id());
     const auto bar = (*document)->outline()->measures[0].id;
     const auto revision = (*document)->revision();
     const auto *original = master.find_cr({0, 1}, 0);

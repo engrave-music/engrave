@@ -5,7 +5,6 @@
 
 #include "engraving/dom/bracketitem.h"
 #include "engraving/dom/chordlist.h"
-#include "engraving/dom/linkedobjects.h"
 #include "engraving/dom/partialtie.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/textlinebase.h"
@@ -73,16 +72,16 @@ TEST(Export470Plan, PlansBothTieReceiversAndPollsBeforePublishing) {
 TEST(Export470Plan, UsesTheFirstEmittedSpannerOfEachType) {
     using namespace mu::engraving;
     write::WriteContext context(nullptr);
-    LinkedObjects group;
+    constexpr uint32_t group = 1u;
     const auto first = EID::from_parts(1, 1), next = EID::from_parts(2, 2);
     EXPECT_FALSE(context.is_470());
     EXPECT_EQ(context.plan_470, nullptr);
     context.msc_version = 470;
     EXPECT_TRUE(context.is_470());
-    EXPECT_EQ(context.first_emitted_spanner_link(&group, ElementType::SLUR, first), first);
-    EXPECT_EQ(context.first_emitted_spanner_link(&group, ElementType::SLUR, next), first);
-    EXPECT_EQ(context.first_emitted_spanner_link(&group, ElementType::TIE, next), next);
-    EXPECT_EQ(context.first_emitted_spanner_link(nullptr, ElementType::SLUR, next), next);
+    EXPECT_EQ(context.first_emitted_spanner_link(group, ElementType::SLUR, first), first);
+    EXPECT_EQ(context.first_emitted_spanner_link(group, ElementType::SLUR, next), first);
+    EXPECT_EQ(context.first_emitted_spanner_link(group, ElementType::TIE, next), next);
+    EXPECT_EQ(context.first_emitted_spanner_link(0u, ElementType::SLUR, next), next);
 }
 
 TEST(Export470, SelectedExcerptIsStandaloneAndBounded) {
@@ -2278,9 +2277,9 @@ TEST(Export470, RebasesLinkedStartsToTheFirstEmittedMember) {
     };
     const auto &original = master_of(**document);
     const auto *main = find(original, "L_L");
-    ASSERT_TRUE(main && main->links());
-    ASSERT_EQ(main->links()->size(), 4u);
-    EXPECT_EQ(main->links()->main_element(), main);
+    ASSERT_TRUE(main && main->has_links());
+    ASSERT_EQ(main->link_count(), 4u);
+    EXPECT_EQ(main->main_linked_element(), main);
     const auto legacy = (*document)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
     ASSERT_TRUE(legacy) << legacy.error().message.c_str();
     pugi::xml_document xml;
@@ -2296,13 +2295,13 @@ TEST(Export470, RebasesLinkedStartsToTheFirstEmittedMember) {
     const auto &full = master_of(**reopened);
     ASSERT_EQ(full.excerpts().size(), 2u);
     const auto *first = find(full, "M_M");
-    ASSERT_TRUE(first && first->links());
-    ASSERT_EQ(first->links()->size(), 4u);
+    ASSERT_TRUE(first && first->has_links());
+    ASSERT_EQ(first->link_count(), 4u);
     const auto *master_member = find(full, "L_L");
     const auto *excerpt_left = find(full, "N_N");
     const auto *excerpt_right = find(full, "O_O");
     ASSERT_TRUE(master_member && excerpt_left && excerpt_right);
-    for (const auto *member : {master_member, excerpt_left, excerpt_right}) EXPECT_EQ(member->links(), first->links());
+    for (const auto *member : {master_member, excerpt_left, excerpt_right}) EXPECT_EQ(member->link_group_id(), first->link_group_id());
     const auto *embedded = full.excerpts()[0]->excerpt_score();
     expect_span(first, &full, {0, 1}, {1, 2}, 1);
     expect_span(master_member, &full, {1, 1}, {3, 2}, 0);
@@ -2317,9 +2316,9 @@ TEST(Export470, RebasesLinkedStartsToTheFirstEmittedMember) {
     EXPECT_TRUE(part.excerpts().empty());
     const auto *left = find(part, "N_N");
     const auto *right = find(part, "O_O");
-    ASSERT_TRUE(left && right && left->links());
-    EXPECT_EQ(left->links()->size(), 2u);
-    EXPECT_EQ(left->links(), right->links());
+    ASSERT_TRUE(left && right && left->has_links());
+    EXPECT_EQ(left->link_count(), 2u);
+    EXPECT_EQ(left->link_group_id(), right->link_group_id());
     expect_span(left, &part, {0, 1}, {1, 2}, 0);
     expect_span(right, &part, {0, 1}, {1, 2}, 1);
 }

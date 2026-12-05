@@ -79,7 +79,6 @@
 #include "dom/laissezvib.h"
 #include "dom/layoutbreak.h"
 #include "dom/letring.h"
-#include "dom/linkedobjects.h"
 #include "dom/location.h"
 #include "dom/lyrics.h"
 #include "dom/marker.h"
@@ -497,8 +496,8 @@ void write_authored_unit(const EngravingItem *owner, AuthoredChildKey child, Xml
 
 EID resolve_authored_link(const EngravingItem *owner, AuthoredChildKey child, const AuthoredOverrideCarrier *carrier,
                           const WriteContext &ctx) {
-    if (!owner->links() || ctx.clipboardmode() || ctx.standalone()) return EID::invalid();
-    const auto *main = owner->links()->main_element();
+    if (!owner->has_links() || ctx.clipboardmode() || ctx.standalone()) return EID::invalid();
+    const auto *main = owner->main_linked_element();
     if (main == owner || !main->is_engraving_item()) return EID::invalid();
     const auto *main_table = authored_override_table(to_engraving_item(main));
     auto matching = child;
@@ -867,9 +866,9 @@ void TWrite::write_score_spanners(const Score *score, XmlWriter &xml, WriteConte
         if (!pending.count(s)) {
             continue;
         }
-        if (s->links()) {
+        if (s->has_links()) {
             // The reader resolves linkedTo immediately, so write the eligible main first.
-            Spanner *main = to_spanner(s->links()->main_element());
+            Spanner *main = to_spanner(s->main_linked_element());
             if (pending.erase(main)) {
                 TWrite::write_item(main, xml, ctx);
             }
@@ -928,24 +927,24 @@ void TWrite::write_item_eid(const EngravingObject *item, XmlWriter &xml) {
 }
 
 void TWrite::write_item_link(const EngravingObject *item, XmlWriter &xml, WriteContext &ctx) {
-    if (!item->links() || item->links()->size() <= 1 || ctx.clipboardmode()) {
+    if (item->link_count() <= 1 || ctx.clipboardmode()) {
         return;
     }
 
     if (ctx.is_470() && item->is_spanner() && !item->is_partial_tie() && !item->is_laissez_vib() &&
         item->type() != ElementType::LYRICSLINE) {
-        const EID first = ctx.first_emitted_spanner_link(item->links(), item->type(), item->eid());
+        const EID first = ctx.first_emitted_spanner_link(item->link_group_id(), item->type(), item->eid());
         if (first != item->eid()) tag_eid(xml, "linkedTo", first);
         return;
     }
 
     if (ctx.standalone()) {
-        const EID first = ctx.standalone_link(item->links(), item->eid());
+        const EID first = ctx.standalone_link(item->link_group_id(), item->eid());
         if (first != item->eid()) tag_eid(xml, "linkedTo", first);
         return;
     }
 
-    EngravingItem *main_element = static_cast<EngravingItem *>(item->links()->main_element());
+    EngravingItem *main_element = static_cast<EngravingItem *>(item->main_linked_element());
     if (main_element != item) {
         EID eid_of_main_element = main_element->eid();
         DO_ASSERT(eid_of_main_element.is_valid());

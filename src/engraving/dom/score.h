@@ -43,6 +43,7 @@
 #include "../engravingerrors.h"
 #include "../engravingservices.h"
 #include "../infrastructure/dompoolstore.h"
+#include "../infrastructure/linkgrouppool.h"
 #include "../rendering/layoutoptions.h"
 #include "../style/pagestyle.h"
 #include "../style/style.h"
@@ -88,7 +89,6 @@ struct InstrumentTemplate;
 struct KeyList;
 struct KeySigEvent;
 struct LayoutBoundaries;
-struct LinkedObjects;
 struct Lyrics;
 struct MasterScore;
 struct Measure;
@@ -157,9 +157,11 @@ enum class SystemDividerType : unsigned char;
 
 struct Score : EngravingObject {
 private:
-    // Declared first so dom_pool_ is destroyed last, after all DOM children and layout teardown.
+    // Declared first so dom_pool_ and link_pool_ outlive all DOM children and layout teardown.
     loia::Optional<loia::Box<DomPoolStore>> owned_dom_pool_;
     DomPoolStore *dom_pool_ = nullptr;
+    loia::Optional<loia::Box<LinkGroupPool>> owned_link_pool_;
+    LinkGroupPool *link_pool_ = nullptr;
     // Borrowed from Document's output owner, or renderer-owned import scratch.
     rendering::score::LayoutDataStore *layout_data_store_ = nullptr;
     DECLARE_CLASSOF(ElementType::SCORE)
@@ -538,6 +540,8 @@ public:
     void bind_layout_data_store(rendering::score::LayoutDataStore *store) { layout_data_store_ = store; }
 
     DomPoolStore *dom_pool() const noexcept { return dom_pool_; }
+
+    LinkGroupPool *link_pool() const noexcept { return link_pool_; }
 
     NormalizeState normalize_state;
     // Installed on the master by Document; excerpts resolve through their master.

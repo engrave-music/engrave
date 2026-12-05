@@ -27,7 +27,6 @@
 #include "../dom/clef.h"
 #include "../dom/factory.h"
 #include "../dom/instrument.h"
-#include "../dom/linkedobjects.h"
 #include "../dom/measure.h"
 #include "../dom/note.h"
 #include "../dom/part.h"
@@ -212,13 +211,13 @@ void EditClef::change_clef(Score *score, Staff *ostaff, EngravingItem *e, ClefTy
         }
         clef->set_small(is_small);
 
-        if (clef_to_relink) {
-            LinkedObjects *links = clef->links();
-            if (!links) {
+        if (clef_to_relink && clef_to_relink != clef && !clef->is_linked(clef_to_relink)) {
+            if (!clef->has_links()) {
                 clef->link_to(clef_to_relink);
-            } else if (!clef->is_linked(clef_to_relink)) {
-                clef_to_relink->set_links(links);
-                links->push_back(clef_to_relink);
+            } else if (!clef_to_relink->has_links()) {
+                clef_to_relink->link_to(clef);
+            } else {
+                clef->score()->link_pool()->merge_groups(clef->link_group_id(), clef_to_relink->link_group_id());
             }
         }
     }

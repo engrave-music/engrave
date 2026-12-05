@@ -52,7 +52,6 @@
 #include "guitarbend.h"
 #include "laissezvib.h"
 #include "line.h"
-#include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
 #include "measure.h"
@@ -1002,8 +1001,8 @@ void Note::update_head_group(const NoteHeadGroup head_group) {
         return;
     }
 
-    if (links()) {
-        for (EngravingObject *score_element : *links()) {
+    if (has_links()) {
+        for (EngravingObject *score_element : link_list()) {
             score_element->change_property(Pid::HEAD_GROUP, group);
             Note *note = to_note(score_element);
 
@@ -1852,8 +1851,8 @@ int Note::epitch() const { return pitch_ - (concert_pitch() ? 0 : transposition(
 
 int Note::linked_ottava_pitch_offset() const {
     int linked_ottava_pitch_offset = 0;
-    if (links() && staff()->pitch_offset(tick()) == 0) {
-        for (EngravingObject *link : *links()) {
+    if (has_links() && staff()->pitch_offset(tick()) == 0) {
+        for (EngravingObject *link : link_list()) {
             int offset = to_note(link)->staff()->pitch_offset(tick());
             if (offset != 0) {
                 linked_ottava_pitch_offset = offset;
@@ -2025,8 +2024,8 @@ bool Note::set_property_impl(Pid property_id, const PropertyValue &v) {
         case Pid::HEAD_SCHEME: set_head_scheme(v.value<NoteHeadScheme>()); break;
         case Pid::HEAD_GROUP:
             set_head_group(v.value<NoteHeadGroup>());
-            if (links()) {
-                for (EngravingObject *score_element : *links()) {
+            if (has_links()) {
+                for (EngravingObject *score_element : link_list()) {
                     Note *note = to_note(score_element);
                     note->set_dead_note(staff() && !staff()->is_drum_staff(tick()) && head_group_ == NoteHeadGroup::HEAD_CROSS);
                     note->set_head_group(head_group_);

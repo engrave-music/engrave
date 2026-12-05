@@ -42,7 +42,6 @@
 #include "io/buffer.h"
 #include "key.h"
 #include "keysig.h"
-#include "linkedobjects.h"
 #include "log.h"
 #include "part.h"
 #include "repeatlist.h"
@@ -65,7 +64,7 @@ using namespace mu::engraving;
 //---------------------------------------------------------
 
 MasterScore::MasterScore(const EngravingServices &services, loia::Weak<engraving::EngravingProject> project)
-    : Score(services, /* is_master */ true) {
+    : Score(services, /* is_master */ true), eid_register_(dom_pool()) {
     set_master_score(this);
     project_ = loia::move(project);
     mutation_session_ = loia::make_box<MutationSession>(this);
@@ -543,8 +542,8 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
         if (before_measure) {
             if (before_measure->score() == score) {
                 actual_before_measure = before_measure;
-            } else if (!before_measure->is_measure() && before_measure->links()) {
-                for (EngravingObject *m : *before_measure->links()) {
+            } else if (!before_measure->is_measure() && before_measure->has_links()) {
+                for (EngravingObject *m : before_measure->link_list()) {
                     if (m && m->is_measure_base() && m->score() == score) {
                         actual_before_measure = to_measure_base(m);
                         break;

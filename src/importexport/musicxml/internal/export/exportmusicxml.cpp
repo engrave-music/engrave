@@ -93,7 +93,6 @@
 #include "engraving/dom/laissezvib.h"
 #include "engraving/dom/layoutbreak.h"
 #include "engraving/dom/letring.h"
-#include "engraving/dom/linkedobjects.h"
 #include "engraving/dom/lyrics.h"
 #include "engraving/dom/marker.h"
 #include "engraving/dom/masterscore.h"
@@ -7654,7 +7653,7 @@ static void write_staff_details(XmlWriter &xml, const Part *part, const loia::Ve
 
             xml.start_element("staff-details", attributes);
 
-            if (i > 0 && st->links() && st->links()->contains(part->staff(i - 1))) {
+            if (i > 0 && st->is_linked(part->staff(i - 1))) {
                 xml.tag("staff-type", "alternate");
             }
 

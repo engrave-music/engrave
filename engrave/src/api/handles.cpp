@@ -330,7 +330,7 @@ loia::Vec<LiveId> live_ids(MasterScore &master) {
         const mu::engraving::EID eid = object.eid();
         if (eid.is_valid())
             ids.push_back(
-                {from_engine(eid), &object, master.eid_register()->id_state(master.eid_register()->handle_of(&object).slot).placement});
+                {from_engine(eid), &object, master.eid_register()->id_state(master.eid_register()->handle_of(&object).id).placement});
     });
     loia::sort(ids.begin(), ids.end(), [](const LiveId &a, const LiveId &b) noexcept { return a.id < b.id; });
     return ids;
@@ -379,7 +379,7 @@ IdDiff batch_id_diff(MasterScore &master) {
     loia::Vec<LiveId> before, after;
     for (const auto &initial : registry.touched_slots()) {
         if (initial.published && initial.eid.is_valid()) before.push_back({from_engine(initial.eid), nullptr, initial.placement});
-        const auto current = registry.id_state(initial.index);
+        const auto current = registry.id_state(initial.id);
         if (current.published && current.eid.is_valid()) after.push_back({from_engine(current.eid), nullptr, current.placement});
     }
     loia::sort(before.begin(), before.end(), [](const LiveId &a, const LiveId &b) noexcept { return a.id < b.id; });

@@ -54,7 +54,7 @@ struct WriteContext {
 
     bool is_470() const noexcept { return msc_version == 470; }
 
-    EID first_emitted_spanner_link(const LinkedObjects *links, ElementType type, EID eid);
+    EID first_emitted_spanner_link(uint32_t link_group_id, ElementType type, EID eid);
 
     loia::HashSet<const Segment *> written_segments;
     const loia::BTreeMap<loia::String, loia::String> *metadata_override = nullptr;
@@ -87,7 +87,7 @@ struct WriteContext {
 
     bool standalone() const { return standalone_value; }
 
-    EID standalone_link(const void *group, EID current) { return standalone_links.try_emplace(group, current).first->second; }
+    EID standalone_link(uint32_t group_id, EID current) { return standalone_links.try_emplace(group_id, current).first->second; }
 
     void set_inline_style(bool value) { inline_style_value = value; }
 
@@ -133,8 +133,8 @@ private:
     bool inline_style_value{false};
     bool inline_excerpts_value{false};
     bool transaction_snapshot_value{false};
-    loia::HashMap<loia::Pair<const LinkedObjects *, ElementType>, EID> spanner_links;
-    loia::HashMap<const void *, EID> standalone_links;
+    loia::HashMap<loia::Pair<uint32_t, ElementType>, EID> spanner_links;
+    loia::HashMap<uint32_t, EID> standalone_links;
 
     loia::Optional<WriteRange> range_value;
 };

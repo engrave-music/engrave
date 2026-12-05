@@ -99,6 +99,8 @@ public:
 
     const EIDRegister *eid_register() const { return &eid_register_; }
 
+    uint64_t document_id() const noexcept { return eid_register_.document_id(); }
+
     void set_read_only(bool ro) { read_only_ = ro; }
 
     MutationSession *mutation_session() const { return mutation_session_ ? mutation_session_->get() : nullptr; }

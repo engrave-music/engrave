@@ -31,13 +31,8 @@
 #include "linksindexer.h"
 #include "write/writecontext.h"
 
-namespace mu::engraving {
-struct LinkedObjects;
-} // namespace mu::engraving
-
 namespace mu::engraving::rw {
 struct ReadLinks {
-    loia::BTreeMap<int /*staffIndex*/, loia::Vec<loia::Pair<LinkedObjects *, Location>>> staff_linked_elements; // one list per staff
     LinksIndexer links_indexer;
 };
 

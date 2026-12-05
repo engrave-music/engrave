@@ -29,7 +29,6 @@
 #include "dom/chord.h"
 #include "dom/drumset.h"
 #include "dom/factory.h"
-#include "dom/linkedobjects.h"
 #include "dom/measure.h"
 #include "dom/note.h"
 #include "dom/ornament.h"

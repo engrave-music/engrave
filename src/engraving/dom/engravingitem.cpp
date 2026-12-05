@@ -58,7 +58,6 @@
 #include "instrumentname.h"
 #include "keysig.h"
 #include "line.h"
-#include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
 #include "measure.h"
@@ -101,8 +100,7 @@ using namespace mu::engraving::rendering::score;
 
 namespace mu::engraving {
 static_assert(!__is_polymorphic(EngravingItem));
-// Temporarily 168 B while 24 B source_handle_ remains; 6D.2 removes source_handle_ -> 144 B.
-static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 168, "EngravingItem size must not grow");
+static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 136, "EngravingItem size must not grow");
 
 namespace {
 thread_local LayoutParentObserver g_layout_parent_observer = nullptr;
@@ -329,7 +327,7 @@ EngravingItem::~EngravingItem() {
     left_parenthesis_ = nullptr;
     delete right_parenthesis_;
     right_parenthesis_ = nullptr;
-    if (source_handle().is_valid() && score() && Score::is_alive(score()) && master_score() && Score::is_alive(master_score()))
+    if (score() && Score::is_alive(score()) && master_score() && Score::is_alive(master_score()))
         master_score()->eid_register()->touch_destroying(*this);
     // Snapping links are reciprocal non-owning display pointers. Detach while
     // both objects are still alive, including deletion between layout runs.
@@ -640,8 +638,7 @@ void EngravingItem::set_track_impl(track_idx_t val) {
         return;
     }
 
-    if (track_ != val && source_handle().is_valid() && score() && Score::is_alive(score()) && master_score() &&
-        Score::is_alive(master_score()))
+    if (track_ != val && score() && Score::is_alive(score()) && master_score() && Score::is_alive(master_score()))
         master_score()->eid_register()->touch(*this);
     track_ = val;
 
@@ -2000,13 +1997,13 @@ EngravingItem *EngravingItem::find_linked_in_score(const Score *score) const {
 }
 
 EngravingItem *EngravingItem::find_linked_in_score_impl(const Score *score) const {
-    if (!score || !staff() || !links() || links()->empty()) {
+    if (!score || !staff() || !has_links()) {
         return nullptr;
     }
 
     // If this is a system element it may not be on the same stave, so just check if linked elements are in the score
     if (system_flag() && track() == 0) {
-        for (EngravingObject *linked : *links()) {
+        for (EngravingObject *linked : link_list()) {
             if (linked != this && linked->score() == score) {
                 return to_engraving_item(linked);
             }
@@ -2024,11 +2021,11 @@ EngravingItem *EngravingItem::find_linked_in_score_impl(const Score *score) cons
 }
 
 EngravingItem *EngravingItem::find_linked_in_staff(const Staff *staff) const {
-    if (!links() || links()->empty()) {
+    if (!has_links()) {
         return nullptr;
     }
 
-    for (EngravingObject *linked : *links()) {
+    for (EngravingObject *linked : link_list()) {
         if (to_engraving_item(linked)->staff() == staff) {
             return to_engraving_item(linked);
         }

@@ -137,19 +137,18 @@ private:
 template <typename T, typename ConstructFn>
 T *DomPoolStore::alloc_with(ConstructFn &&construct_fn) {
     static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");
-    auto [id, ptr] = pools_->typed<T>().emplace_with(loia::forward<ConstructFn>(construct_fn));
-    ptr->set_pool_identity(id, pool_kind_);
+    auto [id, ptr] = pools_->typed<T>().emplace_with([&](void *mem, DomId pending_id) {
+        EngravingObject::ScopedPendingPoolIdentity pending(mem, pending_id, pool_kind_);
+        return construct_fn(mem);
+    });
+    assert(ptr->dom_id() == id && ptr->pool_kind() == pool_kind_);
     assert((pool_kind_ == DomPoolKind::LayoutPool) == ptr->is_layout_owned());
     return ptr;
 }
 
 template <typename T, typename... Args>
 T *DomPoolStore::alloc(Args &&...args) {
-    static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");
-    auto [id, ptr] = pools_->typed<T>().emplace(loia::forward<Args>(args)...);
-    ptr->set_pool_identity(id, pool_kind_);
-    assert((pool_kind_ == DomPoolKind::LayoutPool) == ptr->is_layout_owned());
-    return ptr;
+    return alloc_with<T>([&](void *mem) { return loia::construct_at(reinterpret_cast<T *>(mem), loia::forward<Args>(args)...); });
 }
 
 template <typename T>

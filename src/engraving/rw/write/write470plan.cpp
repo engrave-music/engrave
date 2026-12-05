@@ -19,7 +19,6 @@
 #include "engraving/dom/instrchange.h"
 #include "engraving/dom/keysig.h"
 #include "engraving/dom/laissezvib.h"
-#include "engraving/dom/linkedobjects.h"
 #include "engraving/dom/lyrics.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measurerepeat.h"
@@ -1225,8 +1224,8 @@ struct ScorePlanner {
         for (auto [tick, sp] : score.spanner_map().map()) {
             poll();
             if (!pending.contains(sp)) continue;
-            if (sp->links()) {
-                auto *main = to_spanner(sp->links()->main_element());
+            if (sp->has_links()) {
+                auto *main = to_spanner(sp->main_linked_element());
                 if (pending.erase(main)) pair(*main, nullptr);
             }
             if (pending.erase(sp)) pair(*sp, nullptr);
@@ -1287,8 +1286,8 @@ bool legacy_excerpt_tracks(const Excerpt &excerpt, Write470ScorePlan &plan) {
         poll();
         const auto local = staff->idx();
         auto linked = local;
-        if (const auto *links = staff->links()) {
-            for (const auto *item : *links) {
+        if (staff->has_links()) {
+            for (const auto *item : staff->link_list()) {
                 poll();
                 if (item->score() != master) continue;
                 const auto index = static_cast<const Staff *>(item)->idx();

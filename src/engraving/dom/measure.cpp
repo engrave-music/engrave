@@ -51,7 +51,6 @@
 #include "factory.h"
 #include "key.h"
 #include "keysig.h"
-#include "linkedobjects.h"
 #include "log.h"
 #include "marker.h"
 #include "masterscore.h"
@@ -1214,10 +1213,10 @@ void Measure::cmd_add_staves(staff_idx_t s_staff, staff_idx_t e_staff, bool crea
     loia::Vec<staff_idx_t> sl;
     for (staff_idx_t staff_idx = s_staff; staff_idx < e_staff; ++staff_idx) {
         Staff *s = score()->staff(staff_idx);
-        if (s->links()) {
+        if (s->has_links()) {
             bool already_in_list = false;
             for (staff_idx_t idx : sl) {
-                if (s->links()->contains(score()->staff(idx))) {
+                if (s->is_linked(score()->staff(idx))) {
                     already_in_list = true;
                     break;
                 }

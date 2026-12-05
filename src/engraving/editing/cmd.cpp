@@ -47,7 +47,6 @@
 #include "../dom/key.h"
 #include "../dom/laissezvib.h"
 #include "../dom/layoutbreak.h"
-#include "../dom/linkedobjects.h"
 #include "../dom/lyrics.h"
 #include "../dom/masterscore.h"
 #include "../dom/measure.h"

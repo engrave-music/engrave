@@ -504,7 +504,7 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
                             mutate_property(lbl, Pid::BARLINE_TYPE, PropertyValue::from_value(bar_type), PropertyFlags::NOSTYLE);
                             // set generated flag before and after so it sticks on type change and also works on undo/redo
                             mutate_property(lbl, Pid::GENERATED, generated, PropertyFlags::NOSTYLE);
-                            if (lbl != sbl && !generated && !lbl->links()) {
+                            if (lbl != sbl && !generated && !lbl->has_links()) {
                                 mutate_link_objects(lbl, sbl);
                             } else if (lbl != sbl && generated && lbl->is_linked(sbl)) {
                                 mutate_unlink_object(lbl);

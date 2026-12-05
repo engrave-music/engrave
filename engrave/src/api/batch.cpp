@@ -591,7 +591,7 @@ void warn_mismatched_ties(MasterScore &master, const loia::Vec<mu::engraving::So
         for (const Tie *tie : {note->tie_back(), note->tie_for()}) {
             if (!tie || !tie->start_note() || !tie->end_note() || tie->start_note()->ppitch() == tie->end_note()->ppitch()) continue;
             const bool duplicate = loia::any_of(reported.begin(), reported.end(), [&](const Tie *prev) {
-                return prev == tie || (prev->links() && prev->links() == tie->links());
+                return prev == tie || (prev->has_links() && prev->link_group_id() == tie->link_group_id());
             });
             if (duplicate) continue;
             reported.push_back(tie);
@@ -644,7 +644,7 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
         if (!entry || !loia::holds_alternative<RelativePosition>(entry->at) || entry->pitches.size() != 1) return false;
     }
     for (const auto *staff : master.staves())
-        if (staff->links()) return false;
+        if (staff->has_links()) return false;
 
     loia::Vec<const mu::engraving::Measure *> measures;
     for (auto *measure = master.first_measure(); measure; measure = measure->next_measure()) {

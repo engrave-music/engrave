@@ -69,7 +69,6 @@
 #include "dom/keysig.h"
 #include "dom/letring.h"
 #include "dom/line.h"
-#include "dom/linkedobjects.h"
 #include "dom/lyrics.h"
 #include "dom/marker.h"
 #include "dom/measure.h"
@@ -2402,8 +2401,8 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
     const StaffType *staff_type = item->parent()->staff_type();
     if (staff_type->is_tab_staff() && !item->empty()) {
         const Staff *staff = item->parent()->staff();
-        if (staff->links()) {
-            for (EngravingObject *linked_st : *staff->links()) {
+        if (staff->has_links()) {
+            for (EngravingObject *linked_st : staff->link_list()) {
                 Staff *linked_staff = to_staff(linked_st);
                 if (linked_staff->score() == staff->score() && !linked_staff->staff_type()->is_tab_staff() &&
                     linked_staff->idx() < staff->idx()) {

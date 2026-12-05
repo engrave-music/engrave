@@ -41,7 +41,6 @@
 #include "engraving/dom/drumset.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/factory.h"
-#include "engraving/dom/linkedobjects.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/mscore.h"
@@ -2593,8 +2592,8 @@ TEST(SmallLinkList, InlineOverflowAndUnlinkSnapshot) {
         clone->link_to(origin);
         clones.emplace_back(clone);
     }
-    ASSERT_NE(origin->links(), nullptr);
-    EXPECT_EQ(origin->links()->size(), 11u);
+    ASSERT_TRUE(origin->has_links());
+    EXPECT_EQ(origin->link_count(), 11u);
 
     std::vector<EngravingObject *> visited;
     for (EngravingObject *linked : origin->link_list()) {
@@ -2602,7 +2601,7 @@ TEST(SmallLinkList, InlineOverflowAndUnlinkSnapshot) {
         if (linked != origin) linked->unlink();
     }
     EXPECT_EQ(visited.size(), 11u);
-    EXPECT_EQ(origin->links(), nullptr);
+    EXPECT_FALSE(origin->has_links());
     EXPECT_EQ(origin->link_list().size(), 1u);
     EXPECT_EQ(origin->link_list().front(), origin);
 }

@@ -161,7 +161,7 @@ struct Vibrato;
 struct Volta;
 struct WhammyBar;
 
-struct LinkedObjects;
+struct LinkGroupPool;
 
 enum class Pid : short;
 enum class PropertyFlags : char;
@@ -423,7 +423,7 @@ struct EngravingObject {
     bool set_eid(EID id) const;
     EID assign_new_eid() const;
 
-    SourceHandle source_handle() const { return source_handle_; }
+    SourceHandle source_handle() const;
 
     //! The raw tree link: the ownership parent if there is one, otherwise the
     //! dummy the object is parked on. Prefer ownership_parent(), which reports
@@ -508,16 +508,23 @@ struct EngravingObject {
 
     SmallLinkList link_list() const;
 
+    SmallLinkList link_list_for_read() const { return link_list(); }
+
+    SmallLinkList link_list_for_edit() const { return link_list(); }
+
     void link_to(EngravingObject *);
     void unlink();
     bool is_linked(EngravingObject *se = nullptr) const;
 
+    bool has_links() const noexcept { return link_group_id_ != 0; }
+
+    uint32_t link_group_id() const noexcept { return link_group_id_; }
+
+    size_t link_count() const;
+    EngravingObject *main_linked_element() const;
+
     void unlink_tracked();
     void unlink_tracked_impl();
-
-    LinkedObjects *links() const { return links_; }
-
-    void set_links(LinkedObjects *le);
 
 protected:
     EngravingObject(ElementType type, const EngravingObject &se);
@@ -596,20 +603,35 @@ protected:
 
     const ElementStyle *element_style_{nullptr};
     PropertyFlagsStorage property_flags_;
-    LinkedObjects *links_ = nullptr;
     Score *score_ = nullptr;
 
 private:
     friend struct DomPoolStore;
     friend struct EIDRegister;
     friend struct Factory;
+    friend struct LinkGroupPool;
 
-    void set_pool_identity(DomId id, PoolKind kind) noexcept {
-        dom_id_ = id;
-        pool_kind_ = kind;
-    }
+    // Binds dom_id_ and pool_kind_ before T's constructor body runs so copy constructors
+    // that link or enroll `this` (e.g. Chord/Note linked clones) observe valid pool identity.
+    struct PendingPoolIdentity {
+        const void *storage = nullptr;
+        DomId id{};
+        PoolKind kind = PoolKind::Heap;
+    };
 
-    SourceHandle source_handle_;
+    struct ScopedPendingPoolIdentity {
+        ScopedPendingPoolIdentity(const void *storage, DomId id, PoolKind kind) noexcept;
+        ~ScopedPendingPoolIdentity() noexcept;
+        ScopedPendingPoolIdentity(const ScopedPendingPoolIdentity &) = delete;
+        ScopedPendingPoolIdentity &operator=(const ScopedPendingPoolIdentity &) = delete;
+
+    private:
+        PendingPoolIdentity previous_;
+    };
+
+    static PendingPoolIdentity consume_pending_pool_identity(const void *self) noexcept;
+    void adopt_pending_pool_identity() noexcept;
+
     static const ElementStyle &empty_style();
 
     enum class ParentListKind : uint8_t {
@@ -624,13 +646,13 @@ private:
     void attach_to_parent_list(bool allow_measure_tuplet);
     void do_set_score(Score *sc);
 
+    EngravingObject *parent_ = nullptr;
+    DomId dom_id_{};
+    uint32_t link_group_id_ = 0;
     const ElementType type_ = ElementType::INVALID;
     bool layout_owned_ = false;
     ParentListKind parent_list_kind_ = ParentListKind::NONE;
     PoolKind pool_kind_ = PoolKind::Heap;
-
-    EngravingObject *parent_ = nullptr;
-    DomId dom_id_{};
 
 public:
 

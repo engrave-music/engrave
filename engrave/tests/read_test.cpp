@@ -14,7 +14,6 @@
 #include "engraving/dom/guitarbend.h"
 #include "engraving/dom/harmony.h"
 #include "engraving/dom/harppedaldiagram.h"
-#include "engraving/dom/linkedobjects.h"
 #include "engraving/dom/noteline.h"
 #include "engraving/dom/range.h"
 #include "engraving/dom/tie.h"
@@ -1709,8 +1708,8 @@ TEST(Read, TimeSigRewritesKeepOneNoteLinePerLinkedStaff) {
             expect_line_on(line, 65, Fraction(4, 4), 67, Fraction(5, 4));
             staves.insert(to_note(line->start_element())->staff_idx());
             EXPECT_EQ(to_note(line->end_element())->staff_idx(), to_note(line->start_element())->staff_idx());
-            ASSERT_NE(line->links(), nullptr);
-            EXPECT_EQ(line->links()->size(), 2u);
+            ASSERT_TRUE(line->has_links());
+            EXPECT_EQ(line->link_count(), 2u);
         }
         const staff_idx_t expected_staves[] = {0, 1};
         EXPECT_EQ(staves, loia::FlatSet<staff_idx_t>::from_span(expected_staves));
@@ -1764,8 +1763,8 @@ TEST(Read, TimeSigRewritesKeepOneNoteLinePerExcerpt) {
             EXPECT_EQ(line->score(), score);
             EXPECT_EQ(to_note(line->start_element())->score(), score);
         }
-        ASSERT_NE(master_lines.front()->links(), nullptr);
-        EXPECT_TRUE(master_lines.front()->links()->contains(part_lines.front()));
+        ASSERT_TRUE(master_lines.front()->has_links());
+        EXPECT_TRUE(master_lines.front()->is_linked(part_lines.front()));
     }
     ASSERT_TRUE(document.export_score({.format = engrave::Format::MSCZ}));
 }
@@ -1831,7 +1830,7 @@ TEST(Read, TimeSigRewritePreservesExcerptOnlyNoteOwnedLines) {
         ASSERT_EQ(part_lines.size(), 2u);
         for (const Spanner *line : part_lines) {
             EXPECT_EQ(line->score(), part);
-            EXPECT_EQ(line->links(), nullptr);
+            EXPECT_FALSE(line->has_links());
             EXPECT_EQ(to_note(line->start_element())->score(), part);
             EXPECT_EQ(to_note(line->end_element())->score(), part);
             if (line->is_note_line()) {
@@ -1913,12 +1912,12 @@ TEST(Read, TimeSigRewritePreservesNonPrimaryLinkedStaffNoteLines) {
             if (line->is_note_line()) {
                 ++note_line_count;
                 EXPECT_EQ(st_idx, 1u);
-                EXPECT_EQ(line->links(), nullptr);
+                EXPECT_FALSE(line->has_links());
                 expect_line_on(line, 60, Fraction(0, 1), 62, Fraction(1, 4));
             } else {
                 gliss_staves.insert(st_idx);
-                ASSERT_NE(line->links(), nullptr);
-                EXPECT_EQ(line->links()->size(), 2u);
+                ASSERT_TRUE(line->has_links());
+                EXPECT_EQ(line->link_count(), 2u);
                 expect_line_on(line, 65, Fraction(4, 4), 67, Fraction(5, 4));
             }
         }
@@ -1966,7 +1965,7 @@ TEST(Read, TimeSigRewriteKeepsPrimaryNoteLineUnlinked) {
     ASSERT_EQ(lines.size(), 1u);
     expect_line_on(lines.front(), 60, Fraction(0, 1), 62, Fraction(1, 4));
     EXPECT_EQ(lines.front()->staff_idx(), 0u);
-    EXPECT_EQ(lines.front()->links(), nullptr);
+    EXPECT_FALSE(lines.front()->has_links());
     EXPECT_TRUE(live_note_lines(*excerpt).empty());
 }
 
@@ -2018,8 +2017,8 @@ TEST(Read, TimeSigRewriteUsesLinkedNoteIdentityAcrossTabOrder) {
         ASSERT_EQ(lines.size(), 2u);
         if (lines.front()->staff_idx() != 0) std::swap(lines.front(), lines.back());
         for (auto *line : lines) expect_line_on(line, 60, Fraction(0, 1), 62, Fraction(1, 4));
-        ASSERT_NE(lines.front()->links(), nullptr);
-        EXPECT_TRUE(lines.front()->links()->contains(lines.back()));
+        ASSERT_TRUE(lines.front()->has_links());
+        EXPECT_TRUE(lines.front()->is_linked(lines.back()));
         EXPECT_EQ(lines.front()->start_element()->find_linked_in_staff(master.staff(1)), lines.back()->start_element());
         EXPECT_EQ(lines.front()->end_element()->find_linked_in_staff(master.staff(1)), lines.back()->end_element());
     }
@@ -2081,14 +2080,14 @@ static void expect_time_sig_rewrite_preserves_excerpt_grace_ties(bool with_line)
         EXPECT_TRUE(chord_at(master, Fraction(1, 4))->grace_notes().empty());
         const auto &graces = chord_at(*excerpt, Fraction(1, 4))->grace_notes();
         ASSERT_EQ(graces.size(), 1u);
-        EXPECT_EQ(graces.front()->links(), nullptr);
+        EXPECT_FALSE(graces.front()->has_links());
         EXPECT_EQ(graces.front()->note_type(), NoteType::ACCIACCATURA);
         const auto lines = live_note_lines(*excerpt);
         ASSERT_EQ(lines.size(), with_line ? 1u : 0u);
         if (with_line) {
             EXPECT_EQ(lines.front()->start_element(), graces.front()->up_note());
             EXPECT_EQ(lines.front()->end_element(), chord_at(*excerpt, Fraction(1, 2))->up_note());
-            EXPECT_EQ(lines.front()->links(), nullptr);
+            EXPECT_FALSE(lines.front()->has_links());
         }
         EXPECT_EQ(graces.front()->up_note()->pitch(), 61);
         auto *grace_note = graces.front()->up_note();
@@ -2278,8 +2277,8 @@ TEST(Read, TimeSigRewritePreservesExcerptUnlinkedLineOverrides) {
         auto *m_bend = find_by_type(master_lines, ElementType::GUITAR_BEND);
         auto *p_bend = find_by_type(part_lines, ElementType::GUITAR_BEND);
         ASSERT_TRUE(m_gliss && p_gliss && m_nl && p_nl && m_bend && p_bend);
-        ASSERT_NE(m_bend->links(), nullptr);
-        EXPECT_TRUE(m_bend->links()->contains(p_bend));
+        ASSERT_TRUE(m_bend->has_links());
+        EXPECT_TRUE(m_bend->is_linked(p_bend));
         EXPECT_TRUE(m_bend->visible());
         EXPECT_NE(m_bend->get_property(Pid::COLOR).value<Color>(), part_bend_color);
         EXPECT_FALSE(p_bend->visible());
@@ -2291,8 +2290,8 @@ TEST(Read, TimeSigRewritePreservesExcerptUnlinkedLineOverrides) {
         EXPECT_FALSE(child_override(*m_bend, seg_key, Pid::BEND_VERTEX_OFF).has_value());
         EXPECT_FALSE(p_bend->is_appearance_linked_to_master());
 
-        ASSERT_NE(m_gliss->links(), nullptr);
-        EXPECT_TRUE(m_gliss->links()->contains(p_gliss));
+        ASSERT_TRUE(m_gliss->has_links());
+        EXPECT_TRUE(m_gliss->is_linked(p_gliss));
         EXPECT_EQ(m_gliss->offset(), PointF());
         EXPECT_EQ(p_gliss->offset(), part_gliss_offset);
         EXPECT_FALSE(p_gliss->is_position_linked_to_master());
@@ -2301,8 +2300,8 @@ TEST(Read, TimeSigRewritePreservesExcerptUnlinkedLineOverrides) {
         EXPECT_EQ(child_override(*p_gliss, seg_key, Pid::OFFSET2)->value<PointF>(), part_seg_off2);
         EXPECT_FALSE(child_override(*m_gliss, seg_key, Pid::OFFSET2).has_value());
 
-        ASSERT_NE(m_nl->links(), nullptr);
-        EXPECT_TRUE(m_nl->links()->contains(p_nl));
+        ASSERT_TRUE(m_nl->has_links());
+        EXPECT_TRUE(m_nl->is_linked(p_nl));
         EXPECT_TRUE(m_nl->visible());
         EXPECT_EQ(m_nl->property_flags(Pid::LINE_WIDTH), PropertyFlags::STYLED);
         EXPECT_NE(m_nl->get_property(Pid::COLOR).value<Color>(), part_noteline_color);
@@ -2430,8 +2429,7 @@ TEST(Read, TimeSigRewriteKeepsAfterGraceBeforeGeneratedTieContinuation) {
             ASSERT_NE(excerpt_first, nullptr);
             if (linked) {
                 ASSERT_EQ(excerpt_first->grace_notes_after().size(), 1u);
-                const auto *links = first->grace_notes_after().front()->links();
-                ASSERT_TRUE(links && links->contains(excerpt_first->grace_notes_after().front()));
+                ASSERT_TRUE(first->grace_notes_after().front()->is_linked(excerpt_first->grace_notes_after().front()));
             } else {
                 ASSERT_TRUE(first->grace_notes_after().empty());
                 add_after_grace(excerpt_first);
@@ -7336,7 +7334,7 @@ TEST(Read, S18DirectBreakSubtypeEditsRemoveLinkedSiblings) {
         auto *measure = master.first_measure();
         auto *other = part->first_measure();
         ASSERT_NE(other->section_break_element(), nullptr);
-        ASSERT_NE(other->section_break_element()->links(), nullptr);
+        ASSERT_TRUE(other->section_break_element()->has_links());
         auto *page = to_layout_break(measure->el().back());
         // Generated excerpts omit page breaks; attach a linked authored copy.
         auto *page_copy = page->linked_clone();
@@ -7431,7 +7429,7 @@ TEST(Read, S19LocalReplacementPreservesIndependentExcerptBreak) {
             ASSERT_NE(part, nullptr);
             auto *section = part->first_measure()->section_break_element();
             ASSERT_NE(section, nullptr);
-            ASSERT_NE(section->links(), nullptr);
+            ASSERT_TRUE(section->has_links());
             const auto excerpt_break_id = engrave::from_engine(section->eid());
             const auto excerpt_id = engrave::from_engine(part->eid());
             auto *measure = master.first_measure();

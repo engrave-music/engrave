@@ -67,7 +67,6 @@
 #include "instrtemplate.h"
 #include "key.h"
 #include "keysig.h"
-#include "linkedobjects.h"
 #include "log.h"
 #include "lyrics.h"
 #include "masterscore.h"
@@ -170,7 +169,9 @@ Score::Score(const EngravingServices &services, bool is_master, MasterScore *mas
     : EngravingObject(ElementType::SCORE, nullptr),
       owned_dom_pool_(is_master ? loia::Optional<loia::Box<DomPoolStore>>(loia::make_box<DomPoolStore>(DomPoolKind::AuthoredPool)) :
                                   loia::nullopt),
-      dom_pool_(owned_dom_pool_ ? owned_dom_pool_->get() : (master ? master->dom_pool() : nullptr)), services_(services),
+      dom_pool_(owned_dom_pool_ ? owned_dom_pool_->get() : (master ? master->dom_pool() : nullptr)),
+      owned_link_pool_(is_master ? loia::Optional<loia::Box<LinkGroupPool>>(loia::make_box<LinkGroupPool>(dom_pool_)) : loia::nullopt),
+      link_pool_(owned_link_pool_ ? owned_link_pool_->get() : (master ? master->link_pool() : nullptr)), services_(services),
       is_master_(is_master), master_score_(master) {
     score_ = this;
     valid_scores_registry().insert(this);
@@ -1970,10 +1971,10 @@ loia::Vec<staff_idx_t> Score::unique_staves() const {
 
     for (size_t staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
         Staff *s = staff(staff_idx);
-        if (s->links()) {
+        if (s->has_links()) {
             bool already_in_list = false;
             for (staff_idx_t idx : sl) {
-                if (s->links()->contains(staff(idx))) {
+                if (s->is_linked(staff(idx))) {
                     already_in_list = true;
                     break;
                 }
