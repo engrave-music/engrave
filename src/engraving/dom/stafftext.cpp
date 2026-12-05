@@ -47,6 +47,8 @@ StaffText::StaffText(const StaffText &t) : StaffTextBase(t) {
     }
 }
 
+StaffText::~StaffText() { delete sound_flag_; }
+
 EngravingItem *StaffText::linked_clone() {
     StaffText *clone = static_cast<StaffText *>(StaffTextBase::linked_clone());
 

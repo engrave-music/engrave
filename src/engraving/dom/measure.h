@@ -53,6 +53,7 @@ struct Spacer;
 struct Staff;
 struct System;
 struct TieMap;
+struct Tuplet;
 
 enum class MeasureNumberMode : char {
     AUTO, // show measure number depending on style
@@ -184,6 +185,8 @@ public:
     void set_measure_number(staff_idx_t staff_idx, MeasureNumber *t) { mstaves_[staff_idx]->set_measure_number(t); }
 
     const loia::Vec<MStaff *> &mstaves() const { return mstaves_; }
+
+    const loia::Vec<Tuplet *> &tuplets() const { return tuplets_; }
 
     loia::Vec<MStaff *> &mstaves() { return mstaves_; }
 
@@ -473,8 +476,12 @@ public:
 
 private:
 
+    friend struct EngravingObject;
     friend struct Factory;
     friend struct CloneDispatch;
+
+    void add_owned_tuplet(Tuplet *t);
+    void remove_owned_tuplet(Tuplet *t);
 
     Measure(Score *parent);
     Measure(const Measure &);
@@ -487,6 +494,7 @@ private:
     MStaff *mstaff(staff_idx_t staff_index) const;
 
     loia::Vec<MStaff *> mstaves_;
+    loia::Vec<Tuplet *> tuplets_;
     SegmentList segments_{this};
 
     double user_stretch_ = 0.0;

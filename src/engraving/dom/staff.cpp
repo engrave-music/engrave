@@ -77,6 +77,13 @@ Staff::Staff(const Staff &staff) : EngravingItem(staff) {
     part_ = staff.part_;
 }
 
+Staff::~Staff() {
+    if (part_) {
+        part_->detach_staff(this);
+        part_ = nullptr;
+    }
+}
+
 staff_idx_t Staff::idx() const { return muse::index_of(score()->staves(), (Staff *) this); }
 
 Part *Staff::origin_part(const Fraction &tick) const {

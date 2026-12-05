@@ -79,6 +79,8 @@ using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
 
 namespace mu::engraving {
+static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 184, "EngravingItem size must not grow");
+
 namespace {
 // ElementType -> its ordinal at ea2b00ee48, in current enumerator order. A deleted
 // enumerator loses its row; a new one needs a fresh value that no saved default uses.
@@ -297,6 +299,10 @@ void EngravingItem::release_layout_data() {
 }
 
 EngravingItem::~EngravingItem() {
+    delete left_parenthesis_;
+    left_parenthesis_ = nullptr;
+    delete right_parenthesis_;
+    right_parenthesis_ = nullptr;
     if (source_handle().is_valid() && score() && Score::is_alive(score()) && master_score() && Score::is_alive(master_score()))
         master_score()->eid_register()->touch(*this);
     // Snapping links are reciprocal non-owning display pointers. Detach while

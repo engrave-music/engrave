@@ -420,9 +420,9 @@ void LyricsLayout::create_or_remove_lyrics_line(Lyrics *item, LayoutContext &ctx
         item->separator()->style_changed();
     } else {
         if (item->separator()) {
-            item->separator()->remove_unmanaged();
-            delete item->separator();
-            item->set_separator(nullptr);
+            LyricsLine *separ = item->separator();
+            separ->remove_unmanaged();
+            delete separ;
         }
     }
 }

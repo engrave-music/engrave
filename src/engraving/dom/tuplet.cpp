@@ -52,6 +52,7 @@ static const ElementStyle tuplet_style = ElementStyle::of(
     StyledProperty{Sid::TUPLET_FONT_SPATIUM_DEPENDENT, Pid::SIZE_SPATIUM_DEPENDENT});
 
 Tuplet::Tuplet(DummyParentOr<Measure> parent) : DurationElement(ElementType::TUPLET, parent) {
+    attach_tuplet_to_measure();
     direction_ = DirectionV::AUTO;
     number_type_ = TupletNumberType::SHOW_NUMBER;
     bracket_type_ = TupletBracketType::AUTO_BRACKET;
@@ -62,6 +63,7 @@ Tuplet::Tuplet(DummyParentOr<Measure> parent) : DurationElement(ElementType::TUP
 }
 
 Tuplet::Tuplet(const Tuplet &t) : DurationElement(t) {
+    attach_tuplet_to_measure();
     clone_authored_overrides(authored_overrides, t.authored_overrides, *master_score()->eid_register());
     number_style_ = t.number_style_;
     tick_ = t.tick_;
@@ -80,6 +82,7 @@ Tuplet::Tuplet(const Tuplet &t) : DurationElement(t) {
 
 Tuplet::~Tuplet() {
     being_destructed_ = true;
+    detach_from_parent_list();
 
     for (DurationElement *de : all_elements_) {
         assert(de->tuplet() == this);

@@ -387,11 +387,22 @@ void Chord::unlink_tracked() {
 Chord::~Chord() {
     muse::delete_all(articulations_);
 
-    if (tremolo_two_chord()) {
-        if (tremolo_two_chord()->chord1() == this) {
-            tremolo_two_chord()->set_chord1(nullptr);
-        } else if (tremolo_two_chord()->chord2() == this) {
-            tremolo_two_chord()->set_chord2(nullptr);
+    if (TremoloSingleChord *t = tremolo_single_chord_) {
+        tremolo_single_chord_ = nullptr;
+        delete t;
+    }
+
+    if (TremoloTwoChord *t = tremolo_two_chord_) {
+        tremolo_two_chord_ = nullptr;
+        if (t->chord1() == this) {
+            t->set_chord1(nullptr);
+            if (Chord *c2 = t->chord2(); c2 && c2->tremolo_two_chord_ == t) {
+                t->set_chord2(nullptr);
+                c2->tremolo_two_chord_ = nullptr;
+            }
+            delete t;
+        } else if (t->chord2() == this) {
+            t->set_chord2(nullptr);
         }
     }
 
@@ -1928,7 +1939,7 @@ void Chord::add_ending_spanner(Spanner *spanner) {
 // GRACE NOTES
 
 GraceNotesGroup::GraceNotesGroup(DummyParentOr<Chord> c) : EngravingItem(ElementType::GRACE_NOTES_GROUP, c), parent_value(c.as<Chord>()) {
-    // LayoutContext owns this object; keep it detached from source ownership without polluting dummy()->children().
+    // LayoutContext owns this object; keep it detached from source ownership without polluting dummy()->owned().
     if (Score *sc = score(); sc && sc->dummy()) {
         set_ownership_parent(sc->dummy());
     }

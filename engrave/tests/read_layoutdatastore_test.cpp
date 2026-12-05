@@ -15,6 +15,7 @@
 #include "engraving/dom/sharedpart.h"
 #include "engraving/dom/tapping.h"
 #include "engraving/dom/tremolotwochord.h"
+#include "engraving/infrastructure/domchildren.h"
 #include "engraving/rendering/score/beamlayout.h"
 #include "engraving/rendering/score/chordlayout.h"
 #include "engraving/rendering/score/headerfooterlayout.h"
@@ -377,11 +378,12 @@ TEST(LayoutDataStore, DiscardRetiresHiddenAndMmrSegmentViewsBeforeLedgerShells) 
     auto *mmr = Factory::create_measure(&master);
     mmr->set_mm_rest_count(2);
     measure->set_mm_rest(mmr);
-    std::unique_ptr<Segment> hidden(Factory::create_segment(measure, SegmentType::CHORD_REST, Fraction(0, 1)));
+    auto *hidden = Factory::create_segment(measure, SegmentType::CHORD_REST, Fraction(0, 1));
+    measure->add(hidden);
     hidden->set_visible(false);
     auto *display = Factory::create_segment(mmr, SegmentType::CHORD_REST, Fraction(0, 1));
     mmr->add_output_segment(display);
-    std::unique_ptr<Chord> chord(Factory::create_chord(hidden.get()));
+    std::unique_ptr<Chord> chord(Factory::create_chord(hidden));
     chord->resize_ledger_lines_to(1);
     auto *ledger = chord->ldata()->ledger_lines.front();
     hidden->staff_shape(0).add(Shape(muse::RectF(1, 2, 3, 4), ledger));
@@ -400,15 +402,24 @@ TEST(LayoutDataStore, LedgerOwnershipGrowthFailureDoesNotAttachAnUnownedShell) {
     ASSERT_TRUE(opened);
     auto &master = master_of(**opened);
     std::unique_ptr<Chord> chord(Factory::create_chord(master.dummy()));
+    auto owned_children_of = [](const EngravingItem &item) {
+        loia::Vec<const EngravingItem *> out;
+        for_each_owned_item_child(item, [&](const EngravingItem *child) {
+            if (child) out.push_back(child);
+        });
+        return out;
+    };
     chord->resize_ledger_lines_to(1);
-    const auto children = chord->children();
+    const auto children = owned_children_of(*chord);
+    const auto dummy_count = master.dummy()->owned().size();
     const auto &lines = chord->ldata()->ledger_lines;
     const auto size = lines.size();
     EXPECT_THROW(chord->resize_ledger_lines_to(lines.max_size() + 1), std::length_error);
-    EXPECT_EQ(chord->children(), children);
+    EXPECT_EQ(owned_children_of(*chord), children);
+    EXPECT_EQ(master.dummy()->owned().size(), dummy_count);
     EXPECT_EQ(lines.size(), size);
     engrave::DocumentAccess::impl(**opened).discard_layout_output(master);
-    EXPECT_TRUE(chord->children().empty());
+    EXPECT_TRUE(owned_children_of(*chord).empty());
     chord->resize_ledger_lines_to(2);
     EXPECT_EQ(chord->ldata()->ledger_lines.size(), 2u);
 }
@@ -915,20 +926,29 @@ TEST(LayoutDataStore, SingleOwnerChildrenAndBorrowerFastPathStaySound) {
     auto &master = master_of(document);
     ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
 
-    // No layout-owned child may appear in any source object's children_ vector.
-    const auto verify_source_children = [&](auto &&self, const EngravingObject &owner) -> void {
-        for (const auto *child : owner.children()) {
+    // No layout-owned child may appear in Score::owned_children_, DummyParent::owned_, or owned DOM children.
+    const auto verify_item = [&](auto &&self, const EngravingItem &owner) -> void {
+        for_each_owned_item_child(owner, [&](const EngravingItem *child) {
+            if (!child) return;
             EXPECT_FALSE(child->is_layout_owned()) << owner.type_name() << " -> " << child->type_name();
             self(self, *child);
-        }
+        });
     };
-    verify_source_children(verify_source_children, master);
-    verify_source_children(verify_source_children, *master.dummy());
+    for (const auto *child : master.owned_children()) {
+        EXPECT_FALSE(child->is_layout_owned()) << "Score -> " << child->type_name();
+        if (child->is_engraving_item()) verify_item(verify_item, *to_engraving_item(child));
+    }
+    for (const auto *child : master.dummy()->owned()) {
+        EXPECT_FALSE(child->is_layout_owned()) << "Dummy -> " << child->type_name();
+        if (child->is_engraving_item()) verify_item(verify_item, *to_engraving_item(child));
+    }
 
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     ASSERT_NE(chord, nullptr);
     EXPECT_TRUE(chord->stem() == nullptr || chord->stem()->is_layout_owned());
-    EXPECT_TRUE(std::ranges::none_of(chord->children(), [](const auto *c) { return c->is_layout_owned(); }));
+    for_each_owned_item_child(*chord, [](const EngravingItem *c) {
+        if (c) EXPECT_FALSE(c->is_layout_owned());
+    });
 
     // Unborrowed items skip borrower sweeps; borrowed items are pruned cleanly from foreign shapes & masks.
     auto &store = *master.layout_data_store();

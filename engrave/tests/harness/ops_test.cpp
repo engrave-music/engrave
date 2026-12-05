@@ -1741,7 +1741,7 @@ TEST(EditAtomic, AddExpressionWithParenthesesPropFallsBackToSnapshotWithoutDummy
 
     auto count_dummy_parens = [&]() -> std::size_t {
         std::size_t count = 0;
-        for (const auto *child : engrave::harness::master_of(document).dummy()->children()) {
+        for (const auto *child : engrave::harness::master_of(document).dummy()->owned()) {
             if (child && child->is_parenthesis()) ++count;
         }
         return count;

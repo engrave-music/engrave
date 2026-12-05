@@ -35,6 +35,7 @@
 #include "../dom/segment.h"
 #include "../dom/spacer.h"
 #include "../dom/spanner.h"
+#include "../infrastructure/domchildren.h"
 #include "../rendering/score/layoutdatastore.h"
 #include "editsystemlocks.h"
 #include "global/containers.h"
@@ -68,13 +69,30 @@ static void reset_element_position(EngravingItem *e) {
 
 static void reset_child_positions(Score &score) {
     loia::BTreeSet<EngravingItem *> owners;
-    for (auto *spanner : score.spanner_list()) owners.insert(spanner);
-    const auto collect = [&](auto &&self, EngravingObject &object) -> void {
-        if (!source_object(object)) return;
-        if (object.is_engraving_item() && authored_override_table(to_engraving_item(&object))) owners.insert(to_engraving_item(&object));
-        for (auto *child : object.children()) self(self, *child);
+    const auto collect = [&](auto &&self, EngravingItem &item) -> void {
+        if (!source_object(item)) return;
+        if (authored_override_table(&item)) owners.insert(&item);
+        for_each_owned_item_child(item, [&](EngravingItem *child) {
+            if (child) self(self, *child);
+        });
+        if (item.is_chord_rest()) {
+            if (auto *beam = to_chord_rest(&item)->authored_beam()) self(self, *beam);
+        }
+        if (item.is_note()) {
+            for (auto *spanner : to_note(&item)->spanner_for()) {
+                if (spanner && spanner->anchor() == Spanner::Anchor::NOTE) self(self, *spanner);
+            }
+        }
     };
-    collect(collect, score);
+    for (auto *spanner : score.spanner_list()) {
+        if (spanner) collect(collect, *spanner);
+    }
+    for (auto *base = score.first(); base; base = base->next()) {
+        collect(collect, *base);
+    }
+    for (auto *child : score.owned_children()) {
+        if (child && child->is_engraving_item()) collect(collect, *to_engraving_item(child));
+    }
     for (auto *owner : owners) {
         auto &table = *authored_override_table(owner);
         loia::Vec<loia::Pair<AuthoredChildKey, Pid>> positions;

@@ -1621,8 +1621,7 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
             }
         }
         for (Segment *seg : empty_segments) {
-            nm->remove(seg);
-            delete seg;
+            score->remove_element_tracked(seg);
         }
         if (!nm->has_voices(dst_staff_idx, nm->tick(), nm->ticks())) {
             promote_gap_rests_to_real_rests(nm, dst_staff_idx);

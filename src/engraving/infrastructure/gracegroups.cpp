@@ -5,6 +5,7 @@
 #include <loia/optional.h>
 
 #include "dom/chord.h"
+#include "dom/dummyparent.h"
 #include "dom/score.h"
 #include "dom/segment.h"
 #include "infrastructure/domchildren.h"
@@ -75,6 +76,22 @@ void LayoutContext::clear_grace_attachments(EngravingObject *object) const {
             }
         }
     }
+    if (object->is_score()) {
+        Score *sc = to_score(object);
+        for (MeasureBase *mb = sc->first(); mb; mb = mb->next()) {
+            if (mb->parent() != sc) clear_grace_attachments(mb);
+        }
+        for (EngravingObject *child : sc->owned_children()) {
+            clear_grace_attachments(child);
+        }
+        return;
+    }
+    if (object->is_type(ElementType::DUMMY)) {
+        for (EngravingObject *child : static_cast<DummyParent *>(object)->owned()) {
+            clear_grace_attachments(child);
+        }
+        return;
+    }
     if (object->is_engraving_item()) {
         auto *item = to_engraving_item(object);
         if (item->has_layout_data()) {
@@ -82,10 +99,8 @@ void LayoutContext::clear_grace_attachments(EngravingObject *object) const {
                 if (child) clear_grace_attachments(child);
             });
         }
-    }
-    // Traverse live ownership, not saved Segment pointers: layout may have moved
-    // or deleted an attached segment. This also reaches retained undo objects.
-    for (EngravingObject *child : object->children()) {
-        clear_grace_attachments(child);
+        for_each_owned_item_child(*item, [&](EngravingItem *child) {
+            if (child) clear_grace_attachments(child);
+        });
     }
 }

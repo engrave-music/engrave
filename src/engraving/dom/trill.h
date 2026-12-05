@@ -75,6 +75,7 @@ private:
 public:
     Trill(DummyParentOr<EngravingItem> parent);
     Trill(const Trill &t);
+    ~Trill() override;
 
     EngravingItem *linked_clone() override;
 

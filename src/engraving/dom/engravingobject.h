@@ -452,9 +452,9 @@ struct EngravingObject {
 
     SourceHandle source_handle() const { return source_handle_; }
 
-    //! The raw tree link, i.e. the inverse of children(): the ownership parent
-    //! if there is one, otherwise the dummy the object is parked on. Prefer
-    //! ownershipParent(), which reports "not attached to anything" as null.
+    //! The raw tree link: the ownership parent if there is one, otherwise the
+    //! dummy the object is parked on. Prefer ownership_parent(), which reports
+    //! "not attached to anything" as null.
     EngravingObject *parent() const;
 
     void set_ownership_parent(EngravingObject *p);
@@ -463,9 +463,6 @@ struct EngravingObject {
     EngravingObject *ownership_parent() const;
     void move_to_dummy();
 
-    const EngravingObjectList &children() const { return children_; }
-
-    EngravingItemList children_items(bool all = false) const;
     loia::Vec<EngravingItem *> get_children(bool include_invisible = true) const;
 
     virtual void scan_elements(loia::FnRef<void(EngravingItem *)>) {}
@@ -604,9 +601,8 @@ protected:
 
     virtual int get_property_flags_idx(Pid id) const;
 
-    void add_child(EngravingObject *o);
-    void remove_child(EngravingObject *o);
-    void detach_child_only(EngravingObject *o);
+    void attach_tuplet_to_measure();
+    void detach_from_parent_list();
 
     void reset_property_flags_storage(const ElementStyle *style, loia::usize count, PropertyFlags fill = PropertyFlags::STYLED) {
         property_flags_.reset(count, fill);
@@ -625,14 +621,23 @@ private:
     SourceHandle source_handle_;
     static const ElementStyle &empty_style();
 
+    enum class ParentListKind : uint8_t {
+        NONE,
+        DUMMY,
+        SCORE,
+        MEASURE_TUPLET,
+    };
+
+    void init_parent(EngravingObject *p);
     void do_set_parent(EngravingObject *p);
+    void attach_to_parent_list(bool allow_measure_tuplet);
     void do_set_score(Score *sc);
 
     const ElementType type_ = ElementType::INVALID;
     bool layout_owned_ = false;
+    ParentListKind parent_list_kind_ = ParentListKind::NONE;
 
     EngravingObject *parent_ = nullptr;
-    EngravingObjectList children_;
 
 public:
 

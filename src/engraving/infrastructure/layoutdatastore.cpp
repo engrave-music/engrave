@@ -49,9 +49,6 @@ void collect_owned_subtree(const EngravingItem &item, loia::Vec<const EngravingI
     const auto visit = [&](const EngravingItem *child) {
         if (child) collect_owned_subtree(*child, out, seen);
     };
-    for (const auto *child : item.children()) {
-        if (child && child->is_engraving_item()) visit(to_engraving_item(child));
-    }
     if (item.has_layout_data()) for_each_layout_payload_child(item, *item.ldata(), visit);
     for_each_owned_item_child(item, visit);
 }
@@ -192,9 +189,6 @@ void LayoutDataStore::register_layout_copy(const EngravingItem &source, Engravin
             auto *mutable_child = const_cast<EngravingItem *>(child);
             if (!muse::contains(result, mutable_child)) result.push_back(mutable_child);
         };
-        for (const auto *child : owner.children()) {
-            if (child && child->is_engraving_item()) add(to_engraving_item(child));
-        }
         for_each_owned_item_child(owner, add);
         return result;
     };
@@ -548,7 +542,9 @@ void LayoutDataStore::delete_unborrowed_scratch(EngravingItem *item) {
     assert(!item->layout_data_ || (!item->layout_data_->item_snapped_before() && !item->layout_data_->item_snapped_after()));
     assert(!item->shared_item());
     assert(item->origin_items().empty());
-    assert(item->children().empty());
+#ifndef NDEBUG
+    for_each_owned_item_child(*item, [](const EngravingItem *child) { assert(!child); });
+#endif
 
     auto *score_store = item->score() && Score::is_alive(item->score()) ? item->score()->layout_data_store() : nullptr;
     auto *bound_store = item->layout_store_;
@@ -676,23 +672,35 @@ void LayoutDataStore::discard_score_output() {
             for (auto *staff : system->staves()) staff->skyline().clear();
         }
         // Staff shapes live on the segment even when its layout payload is absent.
-        const auto clear_segments = [&](auto &&self, EngravingObject &owner) -> void {
-            if (owner.is_segment()) {
-                auto *segment = to_segment(&owner);
-                if (!find(*segment)) segment->clear_shapes();
+        const auto clear_measure_segments = [&](auto &&self, Measure &measure) -> void {
+            for (Segment *seg = measure.first(); seg; seg = seg->next()) {
+                if (!find(*seg)) seg->clear_shapes();
             }
-            if (owner.is_measure() && find(*to_measure(&owner))) {
-                const auto *meas_data = to_measure(&owner)->ldata();
+            if (find(measure)) {
+                const auto *meas_data = measure.ldata();
                 if (meas_data->mm_rest) self(self, *meas_data->mm_rest);
                 for (auto *seg : meas_data->segments) {
                     if (seg && !find(*seg)) seg->clear_shapes();
                 }
             }
-            for (auto *child : owner.children()) {
-                if (child->score() == score_) self(self, *child);
-            }
         };
-        clear_segments(clear_segments, *score_);
+        for (MeasureBase *mb = score_->first(); mb; mb = mb->next()) {
+            if (mb->is_measure()) clear_measure_segments(clear_measure_segments, *to_measure(mb));
+        }
+        if (auto *dummy = score_->dummy()) {
+            for (auto *child : dummy->owned()) {
+                if (child->score() != score_) continue;
+                if (child->is_segment()) {
+                    if (!find(*to_segment(child))) to_segment(child)->clear_shapes();
+                } else if (child->is_measure()) {
+                    clear_measure_segments(clear_measure_segments, *to_measure(child));
+                }
+            }
+        }
+        for (auto *child : score_->owned_children()) {
+            if (child->score() != score_) continue;
+            if (child->is_segment() && !find(*to_segment(child))) to_segment(child)->clear_shapes();
+        }
     }
     records_->pool<Segment::LayoutData>().for_each_live(
         [](EngravingItem &owner, Segment::LayoutData &) { to_segment(&owner)->clear_shapes(); });

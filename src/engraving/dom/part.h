@@ -86,6 +86,7 @@ public:
     const loia::Vec<Staff *> &staves() const;
     loia::FlatSet<staff_idx_t> stave_idx_list() const;
     void append_staff(Staff *staff);
+    void detach_staff(Staff *staff);
     void clear_staves();
 
     Staff *staff(staff_idx_t idx) const;

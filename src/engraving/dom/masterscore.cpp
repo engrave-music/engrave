@@ -105,8 +105,8 @@ MasterScore::~MasterScore() {
         (*project)->master_score_ = nullptr;
     }
 
-    cmd_state_.flush_postponed_deletions();
     (*mutation_session_)->cleanup_detached();
+    cmd_state_.flush_postponed_deletions();
     delete expanded_repeat_list_;
     delete non_expanded_repeat_list_;
     delete sigmap_;

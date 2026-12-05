@@ -24,6 +24,7 @@
 
 #include "accidental.h"
 #include "chord.h"
+#include "containers.h"
 #include "editing/editchord.h"
 #include "editing/editparentheses.h"
 #include "editing/transpose.h"
@@ -69,14 +70,25 @@ Ornament::Ornament(const Ornament &o) : Articulation(ElementType::ORNAMENT, o) {
 }
 
 Ornament::~Ornament() {
-    std::fill(std::begin(notes_above_and_below_), std::end(notes_above_and_below_), nullptr);
-    std::fill(std::begin(accidentals_above_and_below_), std::end(accidentals_above_and_below_), nullptr);
-
-    if (cue_note_chord_ && cue_note_chord_->notes().size()) {
-        cue_note_chord_->notes().clear();
+    if (cue_note_chord_) {
+        for (Note *note : notes_above_and_below_) {
+            if (note) {
+                muse::remove(cue_note_chord_->notes(), note);
+            }
+        }
+        delete cue_note_chord_;
+        cue_note_chord_ = nullptr;
     }
 
-    cue_note_chord_ = nullptr;
+    for (Note *&note : notes_above_and_below_) {
+        delete note;
+        note = nullptr;
+    }
+
+    for (Accidental *&acc : accidentals_above_and_below_) {
+        delete acc;
+        acc = nullptr;
+    }
 }
 
 void Ornament::remove(EngravingItem *e) {

@@ -42,6 +42,8 @@ HammerOnPullOffSegment::HammerOnPullOffSegment(HammerOnPullOff *sp) : SlurSegmen
 HammerOnPullOffSegment::HammerOnPullOffSegment(const HammerOnPullOffSegment &other)
     : SlurSegment(ElementType::HAMMER_ON_PULL_OFF_SEGMENT, other) {}
 
+HammerOnPullOffSegment::~HammerOnPullOffSegment() { muse::delete_all(hopo_text_); }
+
 void HammerOnPullOffSegment::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     for (HammerOnPullOffText *hopo : hopo_text_) {
         hopo->scan_elements(func);

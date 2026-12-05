@@ -188,6 +188,8 @@ public:
 
     DummyParent *dummy() const { return dummy_; }
 
+    const loia::Vec<EngravingObject *> &owned_children() const { return owned_children_; }
+
     bool no_staves() const { return staves_.empty(); }
 
     void insert_part(Part *, size_t target_part_idx);
@@ -806,7 +808,12 @@ private:
 
     loia::BTreeMap<loia::String, loia::String> meta_tags_;
 
+    friend struct EngravingObject;
+    void add_owned_child(EngravingObject *o);
+    void remove_owned_child(EngravingObject *o);
+
     DummyParent *dummy_ = nullptr;
+    loia::Vec<EngravingObject *> owned_children_;
     LayoutOptions layout_options_;
 
     loia::Optional<loia::Box<PaddingTables>> padding_tables_;

@@ -266,9 +266,9 @@ void Score::remove_chord_rest(ChordRest *cr, bool clear_segment) {
                 }
             }
         }
+        Segment *s = clear_segment ? to_chord_rest(e)->segment() : nullptr;
         remove_element_tracked(static_cast<EngravingItem *>(e));
-        if (clear_segment) {
-            Segment *s = to_chord_rest(e)->segment();
+        if (clear_segment && s) {
             if (segments.find(s) == segments.end()) {
                 segments.insert(s);
             }

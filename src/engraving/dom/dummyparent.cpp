@@ -21,8 +21,31 @@
  */
 #include "dummyparent.h"
 
+#include "log.h"
 #include "score.h"
 
 using namespace mu::engraving;
 
 DummyParent::DummyParent(Score *score) : EngravingObject(ElementType::DUMMY, score) {}
+
+DummyParent::~DummyParent() {
+    while (!owned_.empty()) {
+        delete owned_.back();
+    }
+}
+
+void DummyParent::add_owned(EngravingObject *o) {
+    IF_ASSERT_FAILED(o != this) { return; }
+    assert(!o->is_layout_owned());
+    owned_.push_back(o);
+}
+
+void DummyParent::remove_owned(EngravingObject *o) {
+    // Search from the back: an unattached object is often reparented or deleted shortly after parking.
+    for (loia::usize i = owned_.size(); i-- > 0;) {
+        if (owned_[i] == o) {
+            owned_.erase(owned_.begin() + i);
+            return;
+        }
+    }
+}

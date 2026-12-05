@@ -68,6 +68,12 @@ Part::Part(Score *s, ElementType type) : EngravingObject(type, s) {
 }
 
 Part::~Part() {
+    for (Staff *s : staves_) {
+        if (s) {
+            if (s->part() == this) s->set_part(nullptr);
+            if (s->parent() == this) s->move_to_dummy();
+        }
+    }
     // A part is not an item, so nothing else unregisters its id. The register lives
     // on the master score, which outlives the part unless the whole document is
     // going away; a leftover entry would hand the id to whatever is allocated at the
@@ -188,6 +194,8 @@ void Part::append_staff(Staff *staff) {
     staves_.push_back(staff);
     source_child_added(*this, staff);
 }
+
+void Part::detach_staff(Staff *staff) { muse::remove(staves_, staff); }
 
 void Part::clear_staves() {
     source_collection_cleared(*this, SourceCollection::STAVES);

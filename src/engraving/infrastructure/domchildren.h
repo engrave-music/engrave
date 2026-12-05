@@ -2,19 +2,25 @@
 #pragma once
 
 #include "dom/accidental.h"
+#include "dom/ambitus.h"
 #include "dom/arpeggio.h"
 #include "dom/articulation.h"
+#include "dom/barline.h"
 #include "dom/beam.h"
 #include "dom/box.h"
+#include "dom/bracket.h"
+#include "dom/bsymbol.h"
 #include "dom/chord.h"
 #include "dom/chordrest.h"
 #include "dom/deadslapped.h"
 #include "dom/engravingitem.h"
+#include "dom/figuredbass.h"
 #include "dom/fret.h"
 #include "dom/guitarbend.h"
 #include "dom/hammeronpulloff.h"
 #include "dom/harmony.h"
 #include "dom/hook.h"
+#include "dom/instrumentname.h"
 #include "dom/jianpudurationline.h"
 #include "dom/jianpuoctavedot.h"
 #include "dom/ledgerline.h"
@@ -26,18 +32,24 @@
 #include "dom/mmrestrange.h"
 #include "dom/note.h"
 #include "dom/notedot.h"
+#include "dom/ornament.h"
+#include "dom/page.h"
 #include "dom/parenthesis.h"
 #include "dom/part.h"
 #include "dom/rest.h"
 #include "dom/score.h"
 #include "dom/segment.h"
 #include "dom/sharedpart.h"
+#include "dom/soundflag.h"
 #include "dom/spacer.h"
 #include "dom/spanner.h"
 #include "dom/staff.h"
 #include "dom/stafflines.h"
+#include "dom/stafftext.h"
 #include "dom/stem.h"
 #include "dom/stemslash.h"
+#include "dom/system.h"
+#include "dom/systemdivider.h"
 #include "dom/tabdurationsymbol.h"
 #include "dom/tapping.h"
 #include "dom/text.h"
@@ -45,7 +57,9 @@
 #include "dom/tie.h"
 #include "dom/tremolosinglechord.h"
 #include "dom/tremolotwochord.h"
+#include "dom/trill.h"
 #include "dom/tuplet.h"
+#include "global/containers.h"
 
 namespace mu::engraving {
 
@@ -141,12 +155,22 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
         for (auto *el : mb->el()) visit(el);
         if (item.is_t_box()) visit(to_t_box(&item)->text());
     }
+    if (item.is_b_symbol()) {
+        for (auto *leaf : to_b_symbol(&item)->leafs()) visit(leaf);
+    }
+    if (item.is_articulation_family()) {
+        visit(to_articulation(&item)->text());
+    }
 
     switch (item.type()) {
         case ElementType::NOTE: {
             auto *note = to_note(&item);
             visit(note->accidental());
-            visit(note->tie_for());
+            if (auto *tf = note->tie_for(); tf && tf->parent() == note) visit(tf);
+            if (auto *tb = note->tie_back(); tb && tb->parent() == note) visit(tb);
+            for (auto *sp : note->spanner_for()) {
+                if (sp && sp->parent() == note) visit(sp);
+            }
             for (auto *el : note->el()) visit(el);
             break;
         }
@@ -164,7 +188,35 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
         case ElementType::MMREST:
         case ElementType::MEASURE_REPEAT: visit(to_rest(&item)->dead_slapped()); break;
         case ElementType::FRET_DIAGRAM: visit(to_fret_diagram(&item)->harmony()); break;
+        case ElementType::STAFF_TEXT: visit(to_staff_text(&item)->sound_flag()); break;
         case ElementType::TAPPING: visit(to_tapping(&item)->text()); break;
+        case ElementType::ORNAMENT: {
+            auto *orn = to_ornament(&item);
+            auto *cue = orn->cue_note_chord();
+            visit(cue);
+            if (auto *above = orn->note_above(); above && (!cue || !muse::contains(cue->notes(), above))) visit(above);
+            visit(orn->note_below());
+            visit(orn->accidental_above());
+            visit(orn->accidental_below());
+            break;
+        }
+        case ElementType::TRILL: visit(to_trill(&item)->ornament()); break;
+        case ElementType::BAR_LINE:
+            if (const auto *els = to_bar_line(&item)->el()) {
+                for (auto *el : *els) visit(el);
+            }
+            break;
+        case ElementType::FIGURED_BASS:
+            for (auto *fbi : to_figured_bass(&item)->items()) visit(fbi);
+            break;
+        case ElementType::AMBITUS: {
+            auto *amb = to_ambitus(&item);
+            visit(amb->top_accidental());
+            visit(amb->bottom_accidental());
+            break;
+        }
+        case ElementType::BRACKET: visit(to_bracket(&item)->text()); break;
+        case ElementType::LYRICS: visit(to_lyrics(&item)->separator()); break;
         case ElementType::GUITAR_BEND_SEGMENT: visit(to_guitar_bend_segment(&item)->bend_text()); break;
         case ElementType::HAMMER_ON_PULL_OFF_SEGMENT:
             for (auto *txt : to_hammer_on_pull_off_segment(&item)->hopo_text()) visit(txt);
@@ -186,6 +238,24 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
                 visit(row->vspacer_down());
             }
             for (auto *s = m->first(); s; s = s->next()) visit(s);
+            for (auto *t : m->tuplets()) visit(t);
+            break;
+        }
+        case ElementType::PAGE: {
+            auto *page = to_page(&item);
+            for (int i = 0; i < ::mu::engraving::max_headers; ++i) visit(page->header_text(i));
+            for (int i = 0; i < ::mu::engraving::max_footers; ++i) visit(page->footer_text(i));
+            break;
+        }
+        case ElementType::SYSTEM: {
+            auto *sys = to_system(&item);
+            visit(sys->system_divider_left());
+            visit(sys->system_divider_right());
+            for (auto *br : sys->brackets()) visit(br);
+            for (auto *st : sys->staves()) {
+                if (!st) continue;
+                for (const auto &entry : st->instrument_names()) visit(entry.second);
+            }
             break;
         }
         default: break;

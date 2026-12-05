@@ -72,6 +72,7 @@ private:
 public:
     HammerOnPullOffSegment(HammerOnPullOff *sp);
     HammerOnPullOffSegment(const HammerOnPullOffSegment &other);
+    ~HammerOnPullOffSegment() override;
 
     HammerOnPullOff *hammer_on_pull_off() const { return to_hammer_on_pull_off(spanner()); }
 

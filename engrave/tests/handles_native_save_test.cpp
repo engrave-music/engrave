@@ -3,6 +3,7 @@
 
 #include "engraving/dom/guitarbend.h"
 #include "engraving/dom/symbol.h"
+#include "engraving/infrastructure/domchildren.h"
 #include "handles_test_fixture.h"
 
 using namespace handles_test;
@@ -527,13 +528,20 @@ TEST(NativeSave, EmptyTupletChordWritesRestWithoutCreatingSourceObjects) {
     ASSERT_TRUE(found && found->object->is_chord());
     auto *chord = to_chord(found->object);
     ASSERT_TRUE(chord->notes().empty());
+    const auto segment_children = [](const Segment &seg) {
+        loia::Vec<const EngravingItem *> out;
+        for_each_owned_item_child(seg, [&](const EngravingItem *child) {
+            if (child) out.push_back(child);
+        });
+        return out;
+    };
     const auto members = chord->tuplet()->elements();
-    const auto children = chord->segment()->children();
+    const auto children = segment_children(*chord->segment());
     const auto handles = master.eid_register()->size();
     const auto saved = (*document)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(saved);
     EXPECT_EQ(chord->tuplet()->elements(), members);
-    EXPECT_EQ(chord->segment()->children(), children);
+    EXPECT_EQ(segment_children(*chord->segment()), children);
     EXPECT_EQ(master.eid_register()->size(), handles);
     expect_no_layout(master);
     auto reopened = g_engine->open(saved->as_span(), {.format = engrave::Format::MSCX});

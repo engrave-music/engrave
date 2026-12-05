@@ -3,6 +3,7 @@
 #include <loia/btree.h>
 
 #include "engraving/dom/dummyparent.h"
+#include "engraving/infrastructure/domchildren.h"
 #include "global/flatmap.h"
 
 namespace read_test {
@@ -84,16 +85,42 @@ std::string mmr_source(bool prefix_note) {
 
 // Inspect ownership rather than scan_elements(), which omits layout-only groups.
 size_t grace_group_count(const mu::engraving::EngravingObject *object) {
+    using namespace mu::engraving;
+    if (!object) return 0;
     size_t result = object->is_grace_notes_group() ? 1 : 0;
-    for (const auto *child : object->children()) {
-        result += grace_group_count(child);
+    if (object->is_score()) {
+        const auto *sc = to_score(object);
+        for (const auto *mb = sc->first(); mb; mb = mb->next()) {
+            if (mb->parent() != sc) result += grace_group_count(mb);
+        }
+        for (const auto *child : sc->owned_children()) {
+            result += grace_group_count(child);
+        }
+        return result;
+    }
+    if (object->is_type(ElementType::DUMMY)) {
+        for (const auto *child : static_cast<const DummyParent *>(object)->owned()) {
+            result += grace_group_count(child);
+        }
+        return result;
     }
     if (object->is_segment()) {
-        const auto *segment = mu::engraving::to_segment(object);
-        for (mu::engraving::track_idx_t track = 0; track < segment->pre_appended_items().size(); ++track) {
+        const auto *segment = to_segment(object);
+        for (track_idx_t track = 0; track < segment->pre_appended_items().size(); ++track) {
             const auto *item = segment->pre_appended_item(track);
             EXPECT_TRUE(!item || !item->is_grace_notes_group());
         }
+    }
+    if (object->is_engraving_item()) {
+        const auto *item = to_engraving_item(object);
+        if (item->has_layout_data()) {
+            for_each_layout_payload_child(*item, *item->ldata(), [&](const EngravingItem *child) {
+                if (child) result += grace_group_count(child);
+            });
+        }
+        for_each_owned_item_child(*item, [&](const EngravingItem *child) {
+            if (child) result += grace_group_count(child);
+        });
     }
     return result;
 }
@@ -531,18 +558,25 @@ void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::S
         EXPECT_EQ(score.layout_state.end, Fraction(-1, 1));
         EXPECT_TRUE(score.pages().empty());
         EXPECT_TRUE(score.systems().empty());
-        const auto check_segments = [&](auto &&self, const EngravingObject &owner) -> void {
-            if (owner.is_segment()) {
-                const auto *segment = to_segment(&owner);
-                for (const auto &shape : segment->shapes()) EXPECT_TRUE(shape.empty());
-                EXPECT_EQ(segment->min_left(), 0.0);
-                EXPECT_EQ(segment->min_right(), 0.0);
-            }
-            for (auto *child : owner.children()) {
-                if (child->score() == &score) self(self, *child);
-            }
+        const auto check_segment = [](const Segment *segment) {
+            for (const auto &shape : segment->shapes()) EXPECT_TRUE(shape.empty());
+            EXPECT_EQ(segment->min_left(), 0.0);
+            EXPECT_EQ(segment->min_right(), 0.0);
         };
-        check_segments(check_segments, score);
+        for (const MeasureBase *mb = score.first(); mb; mb = mb->next()) {
+            if (!mb->is_measure()) continue;
+            for (const Segment *seg = to_measure(mb)->first(); seg; seg = seg->next()) check_segment(seg);
+        }
+        if (const auto *dummy = score.dummy()) {
+            for (const auto *child : dummy->owned()) {
+                if (child->score() != &score) continue;
+                if (child->is_segment()) check_segment(to_segment(child));
+            }
+        }
+        for (const auto *child : score.owned_children()) {
+            if (child->score() != &score) continue;
+            if (child->is_segment()) check_segment(to_segment(child));
+        }
         check_source();
         {
             ItemLayoutSpy reads;

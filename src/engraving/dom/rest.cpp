@@ -81,6 +81,8 @@ Rest::Rest(ElementType type, const Rest &r, bool link) : ChordRest(type, r, link
     }
 }
 
+Rest::~Rest() { delete dead_slapped_; }
+
 //   setOffset, overridden from EngravingItem
 //    (- raster vertical position in spatium units) -> no
 //    - half rests and whole rests outside the staff are

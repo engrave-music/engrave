@@ -39,6 +39,7 @@
 #include "style/style.h"
 #include "system.h"
 #include "tapping.h"
+#include "text.h"
 #include "types/symnames.h"
 
 using namespace mu;
@@ -71,8 +72,10 @@ Articulation::Articulation(const Articulation &a) : Articulation(ElementType::AR
 
 Articulation::Articulation(ElementType type, const Articulation &a)
     : EngravingItem(type, a), categories_(a.categories_), sym_id_(a.sym_id_), direction_(a.direction_), channel_name_(a.channel_name_),
-      text_type_(a.text_type_), text_(a.text_), anchor_(a.anchor_), ornament_style_(a.ornament_style_),
+      text_type_(a.text_type_), text_(nullptr), anchor_(a.anchor_), ornament_style_(a.ornament_style_),
       play_articulation_(a.play_articulation_), show_on_tab_styles_(a.show_on_tab_styles_) {}
+
+Articulation::~Articulation() { delete text_; }
 
 //---------------------------------------------------------
 //   setSymId

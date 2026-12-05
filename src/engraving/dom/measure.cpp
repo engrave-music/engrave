@@ -321,7 +321,24 @@ Measure::~Measure() {
         delete s;
         s = ns;
     }
+    while (!tuplets_.empty()) {
+        delete tuplets_.back();
+    }
     muse::delete_all(mstaves_);
+}
+
+void Measure::add_owned_tuplet(Tuplet *t) {
+    assert(t && !t->is_layout_owned());
+    tuplets_.push_back(t);
+}
+
+void Measure::remove_owned_tuplet(Tuplet *t) {
+    for (loia::usize i = tuplets_.size(); i-- > 0;) {
+        if (tuplets_[i] == t) {
+            tuplets_.erase(tuplets_.begin() + i);
+            return;
+        }
+    }
 }
 
 ///   return current accidental value at note position

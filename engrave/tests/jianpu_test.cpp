@@ -31,6 +31,7 @@
 #include "engraving/dom/system.h"
 #include "engraving/dom/tie.h"
 #include "engraving/dom/utils.h"
+#include "engraving/infrastructure/domchildren.h"
 #include "engraving/infrastructure/shape.h"
 #include "engraving/infrastructure/sourcehandle.h"
 #include "engraving/rendering/score/beamtremololayout.h"
@@ -534,9 +535,10 @@ TEST(Jianpu, RenderingLeavesTheSourceHandlesAndQueriesUntouched) {
             item->is_jianpu_octave_dot() ? ++dots : ++lines;
             EXPECT_FALSE(source_object(*item));
             EXPECT_TRUE(item->generated());
-            // Layout output: drawn, but not a child of its authored owner.
-            const auto &siblings = item->ownership_parent()->children();
-            EXPECT_EQ(std::find(siblings.begin(), siblings.end(), item), siblings.end());
+            // Layout output: drawn, but not an owned source child of its authored owner.
+            EXPECT_TRUE(item->is_layout_owned());
+            for_each_owned_item_child(*to_engraving_item(item->ownership_parent()),
+                                      [&](const EngravingItem *child) { EXPECT_NE(child, item); });
         });
         EXPECT_GT(dots, 0u);
         EXPECT_EQ(lines, 1u);

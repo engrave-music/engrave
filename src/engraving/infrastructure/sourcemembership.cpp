@@ -58,7 +58,7 @@ static EIDRegister *active_register(EngravingObject &owner) {
 }
 
 // Copies and imports sometimes initialize owned fields directly. Adoption of a
-// newly inserted subtree enrolls those actual fields, never constructor children_.
+// newly inserted subtree enrolls those actual fields.
 static void set_subtree_live(EIDRegister &registry, EngravingObject &item, bool live, bool detaching_score = false);
 
 static Part &as_part(EngravingObject &item) {

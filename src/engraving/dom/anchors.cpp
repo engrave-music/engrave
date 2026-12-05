@@ -25,6 +25,7 @@
 #include <climits>
 
 #include "engraving/dom/dummyparent.h"
+#include "engraving/infrastructure/domchildren.h"
 #include "factory.h"
 #include "figuredbass.h"
 #include "fret.h"
@@ -153,10 +154,14 @@ void MoveElementAnchors::do_move_segment(EngravingItem *element, Segment *new_se
         Measure *linked_parent_measure = to_measure(to_engraving_item(linked_element)->find_ancestor(ElementType::MEASURE));
         bool linked_parent_measure_is_m_mrest = linked_parent_measure && linked_parent_measure->is_mm_rest();
         if (linked_parent_measure_is_m_mrest != parent_measure_is_mm_rest) {
-            for (EngravingObject *child : linked_element->children()) {
+            loia::Vec<EngravingItem *> children;
+            for_each_owned_item_child(*to_engraving_item(linked_element), [&](EngravingItem *child) {
+                if (child) children.push_back(child);
+            });
+            for (EngravingItem *child : children) {
                 // e.g. fret diagram should also remove the harmony
                 child->unlink_tracked();
-                score->remove_element_linked(to_engraving_item(child));
+                score->remove_element_linked(child);
             }
             linked_element->unlink_tracked();
             score->remove_element_linked(static_cast<EngravingItem *>(linked_element));

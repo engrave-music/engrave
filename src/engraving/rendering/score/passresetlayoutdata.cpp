@@ -48,20 +48,17 @@ static void reset_item_layout_data(EngravingItem &item) {
     }
 }
 
-static void reset_layout_data(EngravingObject *obj) {
-    if (obj->is_engraving_item()) {
-        EngravingItem *item = to_engraving_item(obj);
-        reset_item_layout_data(*item);
-        if (item->has_layout_data()) {
-            for_each_layout_payload_child(*item, *item->ldata(), [](EngravingItem *child) {
-                if (child) reset_layout_data(child);
-            });
-        }
+static void reset_layout_data(EngravingItem *item) {
+    if (!item) return;
+    reset_item_layout_data(*item);
+    if (item->has_layout_data()) {
+        for_each_layout_payload_child(*item, *item->ldata(), [](EngravingItem *child) {
+            if (child) reset_layout_data(child);
+        });
     }
-
-    for (EngravingObject *ch : obj->children()) {
-        reset_layout_data(ch);
-    }
+    for_each_owned_item_child(*item, [](EngravingItem *child) {
+        if (child) reset_layout_data(child);
+    });
 }
 
 void PassResetLayoutData::do_run(Score *score, LayoutContext &ctx) {

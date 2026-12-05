@@ -154,6 +154,8 @@ Trill::Trill(const Trill &t) : SLine(t) {
     init_element_style(&::trill_style);
 }
 
+Trill::~Trill() { delete ornament_; }
+
 EngravingItem *Trill::linked_clone() {
     Trill *linked_trill = clone();
     Ornament *linked_ornament = to_ornament(ornament_->linked_clone());

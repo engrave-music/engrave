@@ -589,9 +589,49 @@ Note::~Note() {
     delete accidental_;
     muse::delete_all(el_);
 
-    if (tie_for_ && tie_for_->parent() == this) {
-        delete tie_for_;
+    if (Tie *tf = tie_for_) {
+        tie_for_ = nullptr;
+        if (tf->parent() == this) {
+            if (Note *en = tf->end_note(); en && en->tie_back_ == tf) {
+                en->tie_back_ = nullptr;
+            }
+            delete tf;
+        } else if (tf->start_note() == this) {
+            tf->set_start_note(nullptr);
+        }
     }
+
+    if (Tie *tb = tie_back_) {
+        tie_back_ = nullptr;
+        if (tb->parent() == this) {
+            delete tb;
+        } else if (tb->end_note() == this) {
+            tb->set_end_note(nullptr);
+        }
+    }
+
+    loia::Vec<Spanner *> outgoing;
+    outgoing.swap(spanner_for_);
+    for (Spanner *sp : outgoing) {
+        if (!sp) {
+            continue;
+        }
+        if (sp->parent() == this) {
+            if (EngravingItem *end_el = sp->end_element(); end_el && end_el->is_note()) {
+                muse::remove(to_note(end_el)->spanner_back_, sp);
+            }
+            delete sp;
+        } else if (sp->start_element() == this) {
+            sp->set_start_element(nullptr);
+        }
+    }
+
+    for (Spanner *sp : spanner_back_) {
+        if (sp && sp->end_element() == this) {
+            sp->set_end_element(nullptr);
+        }
+    }
+    spanner_back_.clear();
 }
 
 loia::Vec<Note *> Note::compound_notes() const {

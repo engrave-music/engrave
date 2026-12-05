@@ -20,6 +20,7 @@
 #include "engraving/dom/tie.h"
 #include "engraving/editing/edittimesig.h"
 #include "engraving/editing/mutationsession.h"
+#include "engraving/infrastructure/domchildren.h"
 #include "global/io/buffer.h"
 #include "global/types/text_ops.h"
 #include "importexport/midi/internal/midishared/midifile.h"
@@ -1347,7 +1348,7 @@ std::vector<mu::engraving::Spanner *> live_note_lines(mu::engraving::Score &scor
 
 /// A line whose old notes were deleted under it ends up parked on the score's dummy.
 size_t parked_note_lines(mu::engraving::Score &score) {
-    return static_cast<size_t>(std::ranges::count_if(score.dummy()->children(), is_note_owned_line));
+    return static_cast<size_t>(std::ranges::count_if(score.dummy()->owned(), is_note_owned_line));
 }
 
 mu::engraving::Chord *chord_at(mu::engraving::Score &score, mu::engraving::Fraction tick, mu::engraving::track_idx_t track = 0) {
@@ -5943,7 +5944,8 @@ TEST(Read, TupletNumberTextSurvivesDisplayDisposalAndLayout) {
                 EXPECT_EQ(tuplet->authored_overrides.find(key, Pid::TEXT)->value, PropertyValue(loia::String("three")));
                 ASSERT_TRUE((*document)->page_count());
                 EXPECT_EQ(tuplet->number()->xml_text(), loia::String("three"));
-                EXPECT_TRUE(tuplet->children().empty());
+                EXPECT_TRUE(tuplet->number()->is_layout_owned());
+                for_each_owned_item_child(*tuplet, [](const EngravingItem *child) { EXPECT_EQ(child, nullptr); });
                 tuplet->set_color(muse::draw::Color(10, 20, 30));
                 tuplet->set_visible(false);
                 {
@@ -6692,8 +6694,12 @@ TEST(Read, RetainedDotsFollowStaffRemoval) {
     auto *note = to_chord(segment->element(4))->notes().front();
     auto *rest = to_rest(segment->next(SegmentType::CHORD_REST)->element(4));
     ASSERT_TRUE((*opened)->page_count());
-    EXPECT_TRUE(std::ranges::none_of(note->children(), [](auto *item) { return item->is_note_dot(); }));
-    EXPECT_TRUE(std::ranges::none_of(rest->children(), [](auto *item) { return item->is_note_dot(); }));
+    for_each_owned_item_child(*note, [](const EngravingItem *item) {
+        if (item) EXPECT_FALSE(item->is_note_dot());
+    });
+    for_each_owned_item_child(*rest, [](const EngravingItem *item) {
+        if (item) EXPECT_FALSE(item->is_note_dot());
+    });
     const auto outline = (*opened)->outline();
     ASSERT_TRUE(outline);
     ASSERT_TRUE((*opened)->edit({loia::Vec<engrave::Op>::of(engrave::RemoveStaff{outline->parts.front().staves.front().id})}));

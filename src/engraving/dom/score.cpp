@@ -51,6 +51,7 @@
 #include "editing/editstavesharing.h"
 #include "editing/mutationsession.h"
 #include "editing/transpose.h"
+#include "engraving/infrastructure/domchildren.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/internal/engravingfont.h"
 #include "engraving/rendering/score/scorerenderer.h"
@@ -277,11 +278,11 @@ Score::~Score() {
     muse::delete_all(page_locks_.all_locks());
     page_locks_.clear();
 
-    muse::delete_all(parts_);
-    parts_.clear();
-
     muse::delete_all(staves_);
     staves_.clear();
+
+    muse::delete_all(parts_);
+    parts_.clear();
 
     for (auto &bracket_list : brackets_) {
         muse::delete_all(bracket_list);
@@ -293,19 +294,31 @@ Score::~Score() {
     system_dividers_.clear();
     delete dummy_;
     dummy_ = nullptr;
-    // Detached score children are deleted later by the base destructor. Their
-    // normal hooks can no longer reach this registry after the master is cleared.
-    if (master_score_ && Score::is_alive(master_score_)) {
-        auto &registry = *master_score_->eid_register();
-        const auto retire_children = [&](auto &&self, EngravingObject &owner) -> void {
-            for (auto *child : owner.children()) {
-                self(self, *child);
-                registry.on_item_destroyed(child);
-            }
-        };
-        retire_children(retire_children, *this);
+    // Delete remaining objects directly owned by Score (e.g. spanners, beams) while
+    // master_score_ is still valid so their destructors retire EIDs cleanly.
+    while (!owned_children_.empty()) {
+        EngravingObject *child = owned_children_.back();
+        if (master_score_ && Score::is_alive(master_score_)) {
+            master_score_->eid_register()->on_item_destroyed(child);
+        }
+        delete child;
     }
     master_score_ = nullptr;
+}
+
+void Score::add_owned_child(EngravingObject *o) {
+    IF_ASSERT_FAILED(o != this) { return; }
+    assert(!o->is_layout_owned());
+    owned_children_.push_back(o);
+}
+
+void Score::remove_owned_child(EngravingObject *o) {
+    for (loia::usize i = owned_children_.size(); i-- > 0;) {
+        if (owned_children_[i] == o) {
+            owned_children_.erase(owned_children_.begin() + i);
+            return;
+        }
+    }
 }
 
 //   Score::clone
@@ -831,8 +844,7 @@ void Score::remove_element(EngravingItem *element) {
 void Score::remove_element_tracked(EngravingItem *element) {
     if (element->generated()) {
         remove_element(element);
-        //! HACK: don't delete as it may still be used in PropertiesPanel
-        // element->deleteLater();
+        element->delete_later();
     } else {
         mutate_remove_element(element);
     }
@@ -1101,8 +1113,8 @@ void Score::split_staff(staff_idx_t staff_idx, int split_point) {
                 }
                 create_rest_src = false;
                 for (Note *note : remove_notes) {
-                    remove_element_linked(note);
                     Chord *chord = note->chord();
+                    remove_element_linked(note);
                     if (chord->notes().empty()) {
                         for (auto sp : spanner()) {
                             Slur *slur = to_slur(sp.second);
@@ -2923,9 +2935,11 @@ const SystemDivider *Score::system_divider(size_t system_idx, SystemDividerType 
 }
 
 void Score::add_system_divider(size_t system_idx, OwnedPtr<SystemDivider> divider) {
-    const auto assign_ids = [&](auto &&self, EngravingObject &item) -> void {
+    const auto assign_ids = [&](auto &&self, EngravingItem &item) -> void {
         if (!item.eid().is_valid()) item.assign_new_eid();
-        for (auto *child : item.children()) self(self, *child);
+        for_each_owned_item_child(item, [&](EngravingItem *child) {
+            if (child) self(self, *child);
+        });
     };
     divider->set_ownership_parent(this);
     assign_ids(assign_ids, *divider);

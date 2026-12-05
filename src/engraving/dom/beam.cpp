@@ -604,7 +604,7 @@ void Beam::add_skyline(Skyline &sk) {
 
 Fraction Beam::tick() const {
     const auto &members = is_layout_copy() ? rendered_elements() : elements_;
-    return members.empty() ? Fraction(0, 1) : members.front()->segment()->tick();
+    return (members.empty() || !members.front()->segment()) ? Fraction(0, 1) : members.front()->segment()->tick();
 }
 
 //---------------------------------------------------------

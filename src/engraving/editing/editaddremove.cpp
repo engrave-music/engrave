@@ -1061,34 +1061,34 @@ void Score::remove_element_linked(EngravingItem *element, bool remove_linked) {
     if (!element) {
         return;
     }
+    Measure *repeat_measure = element->is_measure_repeat() ? to_measure_repeat(element)->first_measure_of_group() : nullptr;
+    size_t repeat_staff_idx = element->is_measure_repeat() ? element->staff_idx() : 0;
+    int repeat_num_measures = element->is_measure_repeat() ? to_measure_repeat(element)->num_measures() : 0;
+
     loia::Vec<Segment *> segments;
     for (EngravingObject *ee : element->link_list()) {
         EngravingItem *e = static_cast<EngravingItem *>(ee);
         if (e == element || remove_linked) {
+            EngravingObject *parent = e->ownership_parent();
             remove_element_tracked(e);
 
-            if (e->ownership_parent() && (e->ownership_parent()->is_segment())) {
-                Segment *s = to_segment(e->ownership_parent());
+            if (parent && parent->is_segment()) {
+                Segment *s = to_segment(parent);
                 if (!muse::contains(segments, s)) {
                     segments.push_back(s);
                 }
             }
-            if (e->ownership_parent() && e->ownership_parent()->is_system()) {
+            if (parent && parent->is_system()) {
                 e->set_ownership_parent(0); // systems will be regenerated upon redo, so detach
             }
         }
     }
 
-    if (element->is_measure_repeat()) {
-        const MeasureRepeat *repeat = to_measure_repeat(element);
-        Measure *measure = repeat->first_measure_of_group();
-        size_t staff_idx = repeat->staff_idx();
-
-        if (measure) {
-            for (int i = 0; i < repeat->num_measures(); ++i) {
-                change_measure_repeat_count(measure, 0, staff_idx);
-                measure = measure->next_measure();
-            }
+    if (repeat_measure) {
+        Measure *measure = repeat_measure;
+        for (int i = 0; i < repeat_num_measures && measure; ++i) {
+            change_measure_repeat_count(measure, 0, repeat_staff_idx);
+            measure = measure->next_measure();
         }
     }
 

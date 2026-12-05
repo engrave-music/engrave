@@ -65,7 +65,9 @@ Lyrics::Lyrics(const Lyrics &l) : TextBase(l) {
 
 Lyrics::~Lyrics() {
     if (separator_) {
-        remove(separator_);
+        LyricsLine *separ = separator_;
+        remove(separ);
+        delete separ;
     }
 }
 
@@ -202,9 +204,9 @@ void Lyrics::remove_from_score() {
     }
 
     if (separator_) {
-        separator_->remove_unmanaged();
-        delete separator_;
-        separator_ = 0;
+        LyricsLine *separ = separator_;
+        separ->remove_unmanaged();
+        delete separ;
     }
     Lyrics *prev = Navigation::prev_lyrics(this);
     if (prev) {
@@ -405,9 +407,10 @@ void Lyrics::remove_invalid_segments() {
     if (chord_rest() && source_melisma() && ticks_ < chord_rest()->ticks()) {
         set_ticks(Fraction(0, 1));
         if (separator_) {
-            separator_->set_ticks(Fraction(0, 1));
-            separator_->remove_unmanaged();
-            separator_ = nullptr;
+            LyricsLine *separ = separator_;
+            separ->set_ticks(Fraction(0, 1));
+            separ->remove_unmanaged();
+            delete separ;
         }
         if (syllabic_ == LyricsSyllabic::BEGIN || syllabic_ == LyricsSyllabic::SINGLE) {
             change_property(Pid::SYLLABIC, int(LyricsSyllabic::SINGLE));

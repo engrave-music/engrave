@@ -37,6 +37,8 @@ Tapping::Tapping(const Tapping &other) : Articulation(ElementType::TAPPING, othe
     clone_authored_overrides(authored_overrides, other.authored_overrides, *master_score()->eid_register());
 }
 
+Tapping::~Tapping() { delete text_; }
+
 Tapping::LayoutData::~LayoutData() {
     delete half_slur_above;
     delete half_slur_below;

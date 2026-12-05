@@ -748,7 +748,7 @@ private:
     void set_has_right_parenthesis(bool v, bool add_to_linked = true, bool generated = false);
 };
 
-static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) <= 208);
+static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) <= 184);
 
 struct ElementList : loia::Vec<EngravingItem *> {
 public:

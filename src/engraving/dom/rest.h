@@ -68,7 +68,7 @@ private:
 public:
     AuthoredOverrideTable authored_overrides;
 
-    ~Rest() = default;
+    ~Rest();
 
     Rest &operator=(const Rest &) = delete;
 

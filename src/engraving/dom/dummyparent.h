@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/vec.h>
+
 #include "engravingobject.h"
 
 namespace mu::engraving {
@@ -34,9 +36,19 @@ struct Score;
 struct DummyParent : EngravingObject {
 public:
     DummyParent(Score *score);
+    ~DummyParent() override;
+
+    const loia::Vec<EngravingObject *> &owned() const { return owned_; }
 
     PropertyValue get_property_impl(Pid) const { return PropertyValue(); }
 
     bool set_property_impl(Pid, const PropertyValue &) { return false; }
+
+private:
+    friend struct EngravingObject;
+    void add_owned(EngravingObject *o);
+    void remove_owned(EngravingObject *o);
+
+    loia::Vec<EngravingObject *> owned_;
 };
 } // namespace mu::engraving

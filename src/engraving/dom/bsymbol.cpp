@@ -55,6 +55,8 @@ BSymbol::BSymbol(ElementType type, const BSymbol &s) : EngravingItem(type, s) {
     }
 }
 
+BSymbol::~BSymbol() { muse::delete_all(leafs_); }
+
 //---------------------------------------------------------
 //   add
 //---------------------------------------------------------
