@@ -21,14 +21,30 @@
  */
 #pragma once
 
+#include <loia/optional.h>
+
 #include "articulation.h"
 #include "engraving/types/types.h"
 #include "slur.h"
 #include "textbase.h"
 
 namespace mu::engraving {
-struct TappingHalfSlur;
 struct TappingText;
+
+struct TappingHalfSlurData {
+    bool is_above = true;
+    bool up = true;
+    DirectionV slur_direction = DirectionV::AUTO;
+    SlurStyleType style_type = SlurStyleType::SOLID;
+    AutoOnOff mask_slur_tie = AutoOnOff::AUTO;
+    PartialSpannerDirection partial_spanner_direction = PartialSpannerDirection::NONE;
+    Slur::StemFloated stem_floated;
+    Color color;
+    int z = default_z(ElementType::TAPPING_HALF_SLUR);
+    bool visible = true;
+    bool autoplace = true;
+    SlurTieSegmentData seg;
+};
 
 struct Tapping : Articulation {
 private:
@@ -43,9 +59,8 @@ public:
     bool is_user_modified_impl() const { return !authored_overrides.entries.empty(); }
 
     struct LayoutData : public Articulation::LayoutData {
-        TappingHalfSlur *half_slur_above = nullptr;
-        TappingHalfSlur *half_slur_below = nullptr;
-        ~LayoutData();
+        loia::Optional<TappingHalfSlurData> half_slur_above;
+        loia::Optional<TappingHalfSlurData> half_slur_below;
     };
     DECLARE_LAYOUTDATA_METHODS(Tapping)
 
@@ -57,13 +72,27 @@ public:
 
     void set_text(TappingText *text) { text_ = text; }
 
-    TappingHalfSlur *half_slur_above() const { return ldata()->half_slur_above; }
+    const TappingHalfSlurData *half_slur_above() const {
+        if (!is_layout_data_current()) return nullptr;
+        const auto &opt = ldata()->half_slur_above;
+        return opt ? &*opt : nullptr;
+    }
 
-    void set_half_slur_above(TappingHalfSlur *s) { mutldata()->half_slur_above = s; }
+    TappingHalfSlurData *mut_half_slur_above() {
+        auto &opt = mutldata()->half_slur_above;
+        return opt ? &*opt : nullptr;
+    }
 
-    TappingHalfSlur *half_slur_below() const { return ldata()->half_slur_below; }
+    const TappingHalfSlurData *half_slur_below() const {
+        if (!is_layout_data_current()) return nullptr;
+        const auto &opt = ldata()->half_slur_below;
+        return opt ? &*opt : nullptr;
+    }
 
-    void set_half_slur_below(TappingHalfSlur *s) { mutldata()->half_slur_below = s; }
+    TappingHalfSlurData *mut_half_slur_below() {
+        auto &opt = mutldata()->half_slur_below;
+        return opt ? &*opt : nullptr;
+    }
 
     LHTappingShowItems lh_show_items() const;
 
@@ -78,38 +107,6 @@ protected:
 private:
     TappingHand hand_ = TappingHand::INVALID;
     TappingText *text_ = nullptr;
-};
-
-struct TappingHalfSlurSegment : SlurSegment {
-private:
-    DECLARE_CLASSOF(ElementType::TAPPING_HALF_SLUR_SEGMENT)
-
-public:
-    TappingHalfSlurSegment(TappingHalfSlur *sp);
-    TappingHalfSlurSegment(const TappingHalfSlurSegment &other);
-
-    TappingHalfSlur *tapping_half_slur() const { return to_tapping_half_slur(spanner()); }
-};
-
-struct TappingHalfSlur : Slur {
-private:
-    DECLARE_CLASSOF(ElementType::TAPPING_HALF_SLUR)
-
-public:
-    bool is_half_slur_above() const { return is_half_slur_above_; }
-
-    void set_is_half_slur_above(bool v) { is_half_slur_above_ = v; }
-
-public:
-    TappingHalfSlur(EngravingItem *parent);
-    TappingHalfSlur(const TappingHalfSlur &);
-
-    TappingHalfSlurSegment *new_slur_tie_segment_impl() { return new TappingHalfSlurSegment(this); }
-
-    Tapping *tapping() const { return to_tapping(ownership_parent()); }
-
-private:
-    bool is_half_slur_above_ = true;
 };
 
 struct TappingText final : TextBase {

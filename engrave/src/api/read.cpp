@@ -135,6 +135,49 @@ mu::engraving::PropertyValue scaled_override_value(const Spanner &spanner, const
     return entry.value.to_double() * scale;
 }
 
+loia::Vec<Pid> spanner_segment_pids(mu::engraving::ElementType segment_type) {
+    using mu::engraving::ElementType;
+    switch (segment_type) {
+        case ElementType::SLUR_SEGMENT:
+        case ElementType::TIE_SEGMENT:
+        case ElementType::LAISSEZ_VIB_SEGMENT:
+        case ElementType::PARTIAL_TIE_SEGMENT:
+        case ElementType::HAMMER_ON_PULL_OFF_SEGMENT:
+        case ElementType::TAPPING_HALF_SLUR_SEGMENT: {
+            constexpr Pid k_pids[] = {
+                Pid::APPEARANCE_LINKED_TO_MASTER,
+                Pid::AUTOPLACE,
+                Pid::COLOR,
+                Pid::EXCLUDE_FROM_OTHER_PARTS,
+                Pid::EXCLUDE_VERTICAL_ALIGN,
+                Pid::GENERATED,
+                Pid::HAS_PARENTHESES,
+                Pid::MIN_DISTANCE,
+                Pid::OFFSET,
+                Pid::OFFSET2,
+                Pid::PLACEMENT,
+                Pid::POSITION_LINKED_TO_MASTER,
+                Pid::SIZE_SPATIUM_DEPENDENT,
+                Pid::SLUR_UOFF1,
+                Pid::SLUR_UOFF2,
+                Pid::SLUR_UOFF3,
+                Pid::SLUR_UOFF4,
+                Pid::SYSTEM_FLAG,
+                Pid::TICK,
+                Pid::TRACK,
+                Pid::VISIBLE,
+                Pid::VOICE,
+                Pid::Z,
+            };
+            loia::Vec<Pid> out;
+            out.reserve(std::size(k_pids));
+            for (const Pid pid : k_pids) out.push_back(pid);
+            return out;
+        }
+        default: return api::pids_of(mu::engraving::TConv::to_xml(segment_type));
+    }
+}
+
 PropertyRead read_spanner_segment_property(const Spanner &spanner, uint32_t index, mu::engraving::ElementType segment_type, Pid pid) {
     using mu::engraving::AuthoredChildKey;
     using mu::engraving::AuthoredChildRole;
@@ -779,7 +822,7 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
             const Result<ResolvedSpannerSegment> resolved = resolve_spanner_segment(master, *spanner_seg);
             if (!resolved) return loia::Unexpected(resolved.error());
             const loia::StrView type_name = mu::engraving::TConv::to_xml(resolved->segment_type);
-            const loia::Vec<Pid> known = api::pids_of(type_name);
+            const loia::Vec<Pid> known = spanner_segment_pids(resolved->segment_type);
             Result<loia::Vec<Pid>> named = props.empty() ? Result<loia::Vec<Pid>>(known) : named_pids(props);
             if (!named) return loia::Unexpected(named.error());
             for (loia::usize i = 0; i < named->size(); ++i) {

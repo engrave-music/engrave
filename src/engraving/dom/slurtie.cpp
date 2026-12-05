@@ -22,6 +22,7 @@
 
 #include "slurtie.h"
 
+#include "authoredoverride.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/rendering/score/scorerenderer.h"
 #include "hammeronpulloff.h"
@@ -41,127 +42,32 @@ using namespace muse::draw;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-SlurTieSegment::SlurTieSegment(const ElementType &type, SlurTie *sp) : SpannerSegment(type, sp) { set_flag(ElementFlag::ON_STAFF, true); }
+bool SlurTieSegmentData::autoplace_enabled(const EngravingItem &owner) const {
+    return owner.score() && owner.style().style_b(Sid::AUTOPLACE_ENABLED) && autoplace;
+}
 
-SlurTieSegment::SlurTieSegment(const SlurTieSegment &b) : SlurTieSegment(b.type(), b) {}
-
-SlurTieSegment::SlurTieSegment(ElementType type, const SlurTieSegment &b) : SpannerSegment(type, b) {
-    for (int i = 0; i < int(Grip::GRIPS); ++i) {
-        ups_[i] = b.ups_[i];
-        ups_[i].p = PointF();
+PointF SlurTieSegmentData::page_pos() const {
+    PointF p = effective_pos();
+    if (system) {
+        p.rx() += system->page_x();
+        const staff_idx_t idx = v_staff_idx();
+        if (idx != muse::nidx && idx < system->staves().size()) {
+            p.ry() += system->staff_ypage(idx);
+        }
     }
+    return p;
 }
 
-void SlurTieSegment::move_impl(const PointF &s) {
-    EngravingItem::move_impl(s);
-    for (int k = 0; k < int(Grip::GRIPS); ++k) {
-        ups_[k].p += s;
+SlurTie::LayoutData::~LayoutData() noexcept {
+    if (!slur_segments.empty() && item_) {
+        Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
+        for (SlurTieSegmentData &seg : slur_segments) {
+            if (seg.system) {
+                seg.system->remove_spanner_refs(owner);
+                seg.system = nullptr;
+            }
+        }
     }
-}
-
-double SlurTieSegment::end_width() const {
-    return is_slur_segment() ? static_cast<const SlurSegment *>(this)->end_width_impl() :
-                               static_cast<const TieSegment *>(this)->end_width_impl();
-}
-
-double SlurTieSegment::mid_width() const {
-    return is_slur_segment() ? static_cast<const SlurSegment *>(this)->mid_width_impl() :
-                               static_cast<const TieSegment *>(this)->mid_width_impl();
-}
-
-double SlurTieSegment::dotted_width() const {
-    return is_slur_segment() ? static_cast<const SlurSegment *>(this)->dotted_width_impl() :
-                               static_cast<const TieSegment *>(this)->dotted_width_impl();
-}
-
-void SlurTieSegment::spatium_changed_impl(double old_value, double new_value) {
-    EngravingItem::spatium_changed_impl(old_value, new_value);
-    double diff = new_value / old_value;
-    for (UP &u : ups_) {
-        u.off *= diff;
-    }
-}
-
-bool SlurTieSegment::is_user_modified_impl() const {
-    return SpannerSegment::is_user_modified_impl() ||
-           !(visible() && autoplace() && color() == configuration()->default_color() && offset().is_null() &&
-             ups(Grip::START).off.is_null() && ups(Grip::BEZIER1).off.is_null() && ups(Grip::BEZIER2).off.is_null() &&
-             ups(Grip::END).off.is_null());
-}
-
-EngravingObject *SlurTieSegment::property_delegate_impl(Pid pid) const {
-    switch (pid) {
-        case Pid::SLUR_STYLE_TYPE:
-        case Pid::SLUR_DIRECTION:
-        case Pid::MASK_SLURTIE: return slur_tie();
-        default: return SpannerSegment::property_delegate_impl(pid);
-    }
-}
-
-PropertyValue SlurTieSegment::get_property_impl(Pid property_id) const {
-    if (EngravingObject *e = const_cast<SlurTieSegment *>(this)->property_delegate(property_id)) {
-        return e->get_property(property_id);
-    }
-
-    switch (property_id) {
-        case Pid::SLUR_UOFF1: return ups(Grip::START).off;
-        case Pid::SLUR_UOFF2: return ups(Grip::BEZIER1).off;
-        case Pid::SLUR_UOFF3: return ups(Grip::BEZIER2).off;
-        case Pid::SLUR_UOFF4: return ups(Grip::END).off;
-        default: return SpannerSegment::get_property_impl(property_id);
-    }
-}
-
-bool SlurTieSegment::set_property_impl(Pid property_id, const PropertyValue &v) {
-    if (EngravingObject *e = const_cast<SlurTieSegment *>(this)->property_delegate(property_id)) {
-        return e->set_property(property_id, v);
-    }
-
-    switch (property_id) {
-        case Pid::SLUR_UOFF1: ups(Grip::START).off = v.value<PointF>(); break;
-        case Pid::SLUR_UOFF2: ups(Grip::BEZIER1).off = v.value<PointF>(); break;
-        case Pid::SLUR_UOFF3: ups(Grip::BEZIER2).off = v.value<PointF>(); break;
-        case Pid::SLUR_UOFF4: ups(Grip::END).off = v.value<PointF>(); break;
-        default: return SpannerSegment::set_property_impl(property_id, v);
-    }
-    trigger_layout();
-    return true;
-}
-
-PropertyValue SlurTieSegment::property_default_impl(Pid id) const {
-    if (EngravingObject *e = const_cast<SlurTieSegment *>(this)->property_delegate(id)) {
-        return e->property_default(id);
-    }
-
-    switch (id) {
-        case Pid::SLUR_UOFF1:
-        case Pid::SLUR_UOFF2:
-        case Pid::SLUR_UOFF3:
-        case Pid::SLUR_UOFF4: return PointF();
-        default: return SpannerSegment::property_default_impl(id);
-    }
-}
-
-void SlurTieSegment::reset_impl() {
-    EngravingItem::reset_impl();
-    reset_property_linked(Pid::SLUR_UOFF1);
-    reset_property_linked(Pid::SLUR_UOFF2);
-    reset_property_linked(Pid::SLUR_UOFF3);
-    reset_property_linked(Pid::SLUR_UOFF4);
-    slur_tie()->reset();
-}
-
-void SlurTieSegment::change_property_impl(Pid pid, const PropertyValue &val, PropertyFlags ps) {
-    if (pid == Pid::AUTOPLACE && (val.to_bool() == true && !autoplace())) {
-        // Switching autoplacement on. Save user-defined
-        // placement properties to undo stack.
-        notify_property_change(Pid::SLUR_UOFF1);
-        notify_property_change(Pid::SLUR_UOFF2);
-        notify_property_change(Pid::SLUR_UOFF3);
-        notify_property_change(Pid::SLUR_UOFF4);
-        // other will be saved in base classes.
-    }
-    SpannerSegment::change_property_impl(pid, val, ps);
 }
 
 SlurTie::SlurTie(const ElementType &type, EngravingObject *parent) : Spanner(type, parent) {
@@ -179,6 +85,119 @@ SlurTie::SlurTie(ElementType type, const SlurTie &t) : Spanner(type, t) {
 }
 
 SlurTie::~SlurTie() {}
+
+const loia::Vec<SlurTieSegmentData> &SlurTie::slur_segments() const {
+    static const loia::Vec<SlurTieSegmentData> empty;
+    return is_layout_data_current() ? ldata()->slur_segments : empty;
+}
+
+SlurTieSegmentData *SlurTie::front_slur_segment() {
+    if (!is_layout_data_current()) return nullptr;
+    auto &segs = mutldata()->slur_segments;
+    return segs.empty() ? nullptr : &segs.front();
+}
+
+const SlurTieSegmentData *SlurTie::front_slur_segment() const {
+    const auto &segs = slur_segments();
+    return segs.empty() ? nullptr : &segs.front();
+}
+
+SlurTieSegmentData *SlurTie::back_slur_segment() {
+    if (!is_layout_data_current()) return nullptr;
+    auto &segs = mutldata()->slur_segments;
+    return segs.empty() ? nullptr : &segs.back();
+}
+
+const SlurTieSegmentData *SlurTie::back_slur_segment() const {
+    const auto &segs = slur_segments();
+    return segs.empty() ? nullptr : &segs.back();
+}
+
+SlurTieSegmentData *SlurTie::slur_segment_at(size_t n) {
+    if (!is_layout_data_current()) return nullptr;
+    auto &segs = mutldata()->slur_segments;
+    return n < segs.size() ? &segs[n] : nullptr;
+}
+
+const SlurTieSegmentData *SlurTie::slur_segment_at(size_t n) const {
+    const auto &segs = slur_segments();
+    return n < segs.size() ? &segs[n] : nullptr;
+}
+
+void SlurTie::move_segment_to_system(uint32_t seg_idx, System *s) {
+    auto &segs = mutldata()->slur_segments;
+    IF_ASSERT_FAILED(seg_idx < segs.size()) { return; }
+    SlurTieSegmentData &seg = segs[seg_idx];
+    if (s) {
+        seg.authored_ordinal = seg_idx;
+        seg.track = track();
+        apply_slur_tie_segment_overrides(*this, {AuthoredChildRole::SPANNER_SEGMENT, seg_idx}, seg);
+    }
+    if (seg.system == s) {
+        return;
+    }
+    if (seg.system) {
+        seg.system->remove_segment_ref(this, seg_idx);
+    }
+    seg.system = s;
+    if (s) {
+        s->add_segment_ref(this, seg_idx);
+    }
+}
+
+uint32_t SlurTie::get_next_layout_system_segment(System *system) {
+    auto &segs = mutldata()->slur_segments;
+    uint32_t found = UINT32_MAX;
+    uint32_t detached = UINT32_MAX;
+    for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+        if (segs[i].system == system) {
+            found = i;
+            break;
+        }
+        if (detached == UINT32_MAX && !segs[i].system) {
+            detached = i;
+        }
+    }
+    if (found == UINT32_MAX) {
+        found = detached;
+    }
+    if (found == UINT32_MAX) {
+        found = static_cast<uint32_t>(segs.size());
+        segs.emplace_back();
+    }
+    move_segment_to_system(found, system);
+    return found;
+}
+
+void SlurTie::erase_slur_segments() {
+    if (!has_layout_data()) return;
+    auto &segs = mutldata()->slur_segments;
+    for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+        if (segs[i].system) {
+            segs[i].system->remove_segment_ref(this, i);
+            segs[i].system = nullptr;
+        }
+    }
+    segs.clear();
+}
+
+void SlurTie::erase_detached_slur_segments() {
+    if (!has_layout_data()) return;
+    auto &segs = mutldata()->slur_segments;
+    uint32_t write = 0;
+    for (uint32_t read = 0; read < static_cast<uint32_t>(segs.size()); ++read) {
+        if (!segs[read].system) {
+            continue;
+        }
+        if (write != read) {
+            segs[write] = loia::move(segs[read]);
+            segs[write].authored_ordinal = write;
+            segs[write].system->remap_segment_ref(this, read, write);
+        }
+        ++write;
+    }
+    segs.resize(write);
+}
 
 PropertyValue SlurTie::get_property_impl(Pid property_id) const {
     switch (property_id) {
@@ -210,18 +229,22 @@ PropertyValue SlurTie::property_default_impl(Pid id) const {
 }
 
 void SlurTie::fixup_segments(unsigned nsegs) {
-    Spanner::fixup_segments(nsegs, [this]() { return new_slur_tie_segment(); });
-}
-
-SlurTieSegment *SlurTie::new_slur_tie_segment() {
-    switch (type()) {
-        case ElementType::SLUR: return static_cast<Slur *>(this)->new_slur_tie_segment_impl();
-        case ElementType::HAMMER_ON_PULL_OFF: return static_cast<HammerOnPullOff *>(this)->new_slur_tie_segment_impl();
-        case ElementType::TAPPING_HALF_SLUR: return static_cast<TappingHalfSlur *>(this)->new_slur_tie_segment_impl();
-        case ElementType::TIE: return static_cast<Tie *>(this)->new_slur_tie_segment_impl();
-        case ElementType::LAISSEZ_VIB: return static_cast<LaissezVib *>(this)->new_slur_tie_segment_impl();
-        case ElementType::PARTIAL_TIE: return static_cast<PartialTie *>(this)->new_slur_tie_segment_impl();
-        default: UNREACHABLE; return nullptr;
+    auto &segs = mutldata()->slur_segments;
+    while (segs.size() > nsegs) {
+        const uint32_t idx = static_cast<uint32_t>(segs.size() - 1);
+        if (segs.back().system) {
+            segs.back().system->remove_segment_ref(this, idx);
+            segs.back().system = nullptr;
+        }
+        segs.pop_back();
+    }
+    while (segs.size() < nsegs) {
+        segs.emplace_back();
+    }
+    for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+        segs[i].authored_ordinal = i;
+        segs[i].track = track();
+        apply_slur_tie_segment_overrides(*this, {AuthoredChildRole::SPANNER_SEGMENT, i}, segs[i]);
     }
 }
 
@@ -231,6 +254,12 @@ double SlurTie::scaling_factor() const {
     }
     return static_cast<const Tie *>(this)->scaling_factor_impl();
 }
+
+double SlurTie::end_width() const { return style().style_absolute(is_slur() ? Sid::SLUR_END_WIDTH : Sid::TIE_END_WIDTH); }
+
+double SlurTie::mid_width() const { return style().style_absolute(is_slur() ? Sid::SLUR_MID_WIDTH : Sid::TIE_MID_WIDTH); }
+
+double SlurTie::dotted_width() const { return style().style_absolute(is_slur() ? Sid::SLUR_DOTTED_WIDTH : Sid::TIE_DOTTED_WIDTH); }
 
 void SlurTie::reset_impl() {
     EngravingItem::reset_impl();

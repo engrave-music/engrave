@@ -25,17 +25,6 @@
 #include "tie.h"
 
 namespace mu::engraving {
-struct PartialTieSegment : TieSegment {
-private:
-    DECLARE_CLASSOF(ElementType::PARTIAL_TIE_SEGMENT)
-
-public:
-    PartialTieSegment(PartialTie *sp);
-    PartialTieSegment(const PartialTieSegment &s);
-
-    PartialTie *partial_tie() const { return (PartialTie *) spanner(); }
-};
-
 struct PartialTie : Tie {
 private:
     DECLARE_CLASSOF(ElementType::PARTIAL_TIE);
@@ -54,8 +43,6 @@ public:
     PropertyValue property_default_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
 
-    SlurTieSegment *new_slur_tie_segment_impl();
-
     Note *note() const { return is_outgoing() ? start_note() : end_note(); }
 
     void set_start_note_impl(Note *note);
@@ -66,17 +53,5 @@ public:
     bool all_jump_points_inactive_impl() const;
 
     Note *start_note_impl() const;
-
-    PartialTieSegment *front_segment() { return to_partial_tie_segment(Spanner::front_segment()); }
-
-    const PartialTieSegment *front_segment() const { return to_partial_tie_segment(Spanner::front_segment()); }
-
-    PartialTieSegment *back_segment() { return to_partial_tie_segment(Spanner::back_segment()); }
-
-    const PartialTieSegment *back_segment() const { return to_partial_tie_segment(Spanner::back_segment()); }
-
-    PartialTieSegment *segment_at(int n) { return to_partial_tie_segment(Spanner::segment_at(n)); }
-
-    const PartialTieSegment *segment_at(int n) const { return to_partial_tie_segment(Spanner::segment_at(n)); }
 };
 } // namespace mu::engraving

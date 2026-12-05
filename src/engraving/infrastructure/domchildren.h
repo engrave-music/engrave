@@ -67,12 +67,6 @@ void for_each_layout_payload_child(const EngravingItem &owner, const EngravingIt
             for (auto *seg : bend_data->segments) visit(seg);
             break;
         }
-        case ElementType::TAPPING: {
-            const auto *tapping_data = static_cast<const Tapping::LayoutData *>(&data);
-            visit(tapping_data->half_slur_above);
-            visit(tapping_data->half_slur_below);
-            break;
-        }
         case ElementType::SEGMENT: {
             const auto *seg_data = static_cast<const Segment::LayoutData *>(&data);
             for (auto *copy : seg_data->display_copies) visit(copy);
@@ -177,9 +171,6 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
         }
         case ElementType::LYRICS: visit(to_lyrics(&item)->separator()); break;
         case ElementType::GUITAR_BEND_SEGMENT: visit(to_guitar_bend_segment(&item)->bend_text()); break;
-        case ElementType::HAMMER_ON_PULL_OFF_SEGMENT:
-            for (auto *txt : to_hammer_on_pull_off_segment(&item)->hopo_text()) visit(txt);
-            break;
         case ElementType::SEGMENT: {
             auto *seg = to_segment(&item);
             for (auto *el : seg->elist()) visit(el);

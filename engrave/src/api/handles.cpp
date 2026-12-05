@@ -218,7 +218,6 @@ IdClass id_class(const EngravingObject &object) {
         // brackets), so an id on one is not in the file and does not survive the next layout
         // pass.  RootItem and DummyParent belong to the score itself.
         case ElementType::GUITAR_BEND_HOLD:
-        case ElementType::TAPPING_HALF_SLUR:
         case ElementType::SYSTEM:
         case ElementType::PAGE:
         case ElementType::BRACKET_ITEM:

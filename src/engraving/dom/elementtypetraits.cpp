@@ -50,13 +50,13 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
     bind(result, seen, ElementType::STAFF_LINES, {.is_engraving_item = false});
     bind(result, seen, ElementType::SYSTEM_DIVIDER);
     bind(result, seen, ElementType::SLUR, {.spanner_anchor = anchor_chordrest});
-    bind(result, seen, ElementType::SLUR_SEGMENT);
+    bind(result, seen, ElementType::SLUR_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::TIE, {.is_in_spanner_map = false, .spanner_anchor = anchor_note});
-    bind(result, seen, ElementType::TIE_SEGMENT);
+    bind(result, seen, ElementType::TIE_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::LAISSEZ_VIB, {.is_in_spanner_map = false, .spanner_anchor = anchor_note});
-    bind(result, seen, ElementType::LAISSEZ_VIB_SEGMENT);
+    bind(result, seen, ElementType::LAISSEZ_VIB_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::PARTIAL_TIE, {.is_in_spanner_map = false, .spanner_anchor = anchor_note});
-    bind(result, seen, ElementType::PARTIAL_TIE_SEGMENT);
+    bind(result, seen, ElementType::PARTIAL_TIE_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::STEM_SLASH, {.is_engraving_item = false});
     bind(result, seen, ElementType::ARPEGGIO);
     bind(result, seen, ElementType::CHORD_BRACKET);
@@ -251,11 +251,11 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
     bind(result, seen, ElementType::TIME_TICK_ANCHOR);
     bind(result, seen, ElementType::PARENTHESIS);
     bind(result, seen, ElementType::HAMMER_ON_PULL_OFF, {.spanner_anchor = anchor_chordrest});
-    bind(result, seen, ElementType::HAMMER_ON_PULL_OFF_SEGMENT);
-    bind(result, seen, ElementType::HAMMER_ON_PULL_OFF_TEXT, {.is_text_base = true, .allow_time_anchor = true});
+    bind(result, seen, ElementType::HAMMER_ON_PULL_OFF_SEGMENT, {.is_engraving_item = false});
+    bind(result, seen, ElementType::HAMMER_ON_PULL_OFF_TEXT, {.is_engraving_item = false});
     bind(result, seen, ElementType::TAPPING);
-    bind(result, seen, ElementType::TAPPING_HALF_SLUR, {.is_in_spanner_map = false, .spanner_anchor = anchor_chordrest});
-    bind(result, seen, ElementType::TAPPING_HALF_SLUR_SEGMENT);
+    bind(result, seen, ElementType::TAPPING_HALF_SLUR, {.is_engraving_item = false});
+    bind(result, seen, ElementType::TAPPING_HALF_SLUR_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::TAPPING_TEXT,
          {.is_text_base = true, .allow_time_anchor = true, .position_relative_to_notehead_rest = true});
     bind(result, seen, ElementType::JIANPU_OCTAVE_DOT, {.is_engraving_item = false});

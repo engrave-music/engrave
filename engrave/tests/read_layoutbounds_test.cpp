@@ -411,8 +411,8 @@ TEST(LayoutBounds, DottedSlurSurvivesRepeatedOutputRetirement) {
         EXPECT_NE(svg_text.find("<svg"), std::string_view::npos);
         EXPECT_NE(svg_text.find("</svg>"), std::string_view::npos);
         EXPECT_NE(rendered->pages, unslurred_svg->pages);
-        ASSERT_EQ(slur->spanner_segments().size(), 1u);
-        const auto &slur_bbox = slur->spanner_segments().front()->ldata()->bbox();
+        ASSERT_EQ(to_slur(slur)->slur_segments().size(), 1u);
+        const auto &slur_bbox = to_slur(slur)->slur_segments().front().bbox();
         EXPECT_FALSE(slur_bbox.is_empty());
         EXPECT_GT(slur_bbox.width(), chord->spatium());
         EXPECT_GT(slur_bbox.height(), 0.0);

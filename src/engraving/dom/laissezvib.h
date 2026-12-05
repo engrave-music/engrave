@@ -25,23 +25,6 @@
 #include "tie.h"
 
 namespace mu::engraving {
-struct LaissezVibSegment : TieSegment {
-private:
-    DECLARE_CLASSOF(ElementType::LAISSEZ_VIB_SEGMENT)
-
-public:
-    LaissezVibSegment(LaissezVib *sp);
-    LaissezVibSegment(const LaissezVibSegment &s);
-
-    LaissezVib *laissez_vib() const { return (LaissezVib *) spanner(); }
-
-    struct LayoutData : public TieSegment::LayoutData {
-        SymId symbol = SymId::NO_SYM;
-        ld_field<PointF> pos_relative_to_note = {"[LaissezVibSegment] posRelativeToNote", PointF()};
-    };
-    DECLARE_LAYOUTDATA_METHODS(LaissezVibSegment)
-};
-
 struct LaissezVib : Tie {
 private:
     DECLARE_CLASSOF(ElementType::LAISSEZ_VIB);
@@ -60,22 +43,9 @@ public:
 
     SymId sym_id() const;
 
-    SlurTieSegment *new_slur_tie_segment_impl();
-
     void set_end_note_impl(Note *note);
     void set_end_element_impl(EngravingItem *);
 
-    LaissezVibSegment *front_segment() { return to_laissez_vib_segment(Spanner::front_segment()); }
-
-    const LaissezVibSegment *front_segment() const { return to_laissez_vib_segment(Spanner::front_segment()); }
-
-    LaissezVibSegment *back_segment() { return to_laissez_vib_segment(Spanner::back_segment()); }
-
-    const LaissezVibSegment *back_segment() const { return to_laissez_vib_segment(Spanner::back_segment()); }
-
-    LaissezVibSegment *segment_at(int n) { return to_laissez_vib_segment(Spanner::segment_at(n)); }
-
-    const LaissezVibSegment *segment_at(int n) const { return to_laissez_vib_segment(Spanner::segment_at(n)); }
 private:
     Spatium min_length_ = 2.0_sp;
 };

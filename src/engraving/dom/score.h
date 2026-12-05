@@ -237,7 +237,6 @@ public:
                             EngravingItem *element_to_relink = nullptr);
     void add_cr(ChordRest *element, Measure *, const Fraction &tick);
     void remove_element_linked(EngravingItem *element, bool remove_linked = true);
-    void remove_hopo_text(HammerOnPullOffText *hopo_text);
     void change_spanner_elements(Spanner *spanner, EngravingItem *start_element, EngravingItem *end_element);
     void change_element(EngravingItem *old_element, EngravingItem *new_element);
     void change_chord_rest_len(ChordRest *cr, const TDuration &);

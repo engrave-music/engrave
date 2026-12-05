@@ -40,6 +40,7 @@
 #include "dom/staff.h"
 #include "dom/stafftype.h"
 #include "dom/system.h"
+#include "dom/tapping.h"
 #include "dom/tie.h"
 #include "dom/tremolotwochord.h"
 #include "draw/types/transform.h"
@@ -56,7 +57,7 @@ using namespace muse::draw;
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
 
-SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutContext &ctx) {
+uint32_t SlurTieLayout::layout_system(Slur *item, System *system, LayoutContext &ctx) {
     const double horizontal_tie_clearance = 0.35 * item->spatium();
     const double tie_clearance = 0.65 * item->spatium();
     const double continued_slur_offset_y = item->spatium() * .4;
@@ -64,8 +65,8 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
     Fraction stick = system->first_measure()->tick();
     Fraction etick = system->last_measure()->end_tick();
 
-    SlurSegment *slur_segment =
-        to_slur_segment(TLayout::get_next_layout_system_segment(item, system, [item]() { return item->new_slur_tie_segment(); }));
+    const uint32_t seg_idx = item->get_next_layout_system_segment(system);
+    SlurTieSegmentData &slur_segment = *item->slur_segment_at(seg_idx);
 
     SpannerSegmentType sst;
     if (item->tick() >= stick) {
@@ -76,13 +77,12 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
         if (item->start_cr() == 0 || item->start_cr()->measure() == 0) {
             LOGD("Slur::layout(): track %zu-%zu  %p - %p tick %d-%d null start anchor", item->track(), item->track2(), item->start_cr(),
                  item->end_cr(), item->tick().ticks(), item->tick2().ticks());
-            return slur_segment;
+            return seg_idx;
         }
         if (item->ticks().is_zero() && !(item->start_cr() && item->start_cr()->is_grace()) &&
-            !(item->end_cr() && item->end_cr()->is_grace()) && !item->is_incoming() && !item->is_outgoing() &&
-            !item->is_tapping_half_slur()) {
+            !(item->end_cr() && item->end_cr()->is_grace()) && !item->is_incoming() && !item->is_outgoing()) {
             LOGD("Slur::layout(): track %zu tick %d zero-length slur, skipping", item->track(), item->tick().ticks());
-            return slur_segment;
+            return seg_idx;
         }
         compute_up(item, ctx);
         sst = item->tick2() < etick ? SpannerSegmentType::SINGLE : SpannerSegmentType::BEGIN;
@@ -91,12 +91,12 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
     } else {
         sst = SpannerSegmentType::END;
     }
-    slur_segment->set_spanner_segment_type(sst);
+    slur_segment.spanner_segment_type = sst;
 
     auto *start_cr = item->start_cr();
     auto *end_cr = item->end_cr();
     if (!start_cr || (!end_cr && (sst == SpannerSegmentType::SINGLE || sst == SpannerSegmentType::END || item->is_outgoing()))) {
-        return slur_segment;
+        return seg_idx;
     }
 
     SlurTiePos s_pos;
@@ -123,7 +123,7 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
                 tie = nullptr;
             }
             if (tie && !tie->segments_empty()) {
-                end_point = tie->segment_at(0)->ups(Grip::START).pos();
+                end_point = tie->slur_segment_at(0)->ups(Grip::START).pos();
             }
             bool adjusted_vertically = false;
             if (tie) {
@@ -145,7 +145,7 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
                 // there is a tie that ends on this chordrest
                 tie = tie_back;
                 if (!tie->segments_empty()) {
-                    end_point = tie->segment_at(static_cast<int>(tie->nsegments()) - 1)->ups(Grip::END).pos();
+                    end_point = tie->back_slur_segment()->ups(Grip::END).pos();
                     if (std::abs(end_point.y() - p1.y()) < tie_clearance) {
                         p1.rx() += horizontal_tie_clearance;
                     }
@@ -156,7 +156,7 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
         // beginning of system
         Measure *measure = item->start_cr()->measure();
         ChordRest *first_cr = incoming_partial_slur ? measure->first_chord_rest(item->track()) : system->first_chord_rest(item->track2());
-        const bool same_staff = first_cr && first_cr->v_staff_idx() == slur_segment->v_staff_idx();
+        const bool same_staff = first_cr && first_cr->v_staff_idx() == slur_segment.v_staff_idx();
         double y = p1.y();
         if (first_cr && first_cr == item->end_cr()) {
             constrain_left_anchor = true;
@@ -190,9 +190,9 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
             if (tie_back && (tie_back->is_partial_tie() || !tie_back->is_inside()) && tie_back->up() == item->up() &&
                 !tie_segment_should_be_skipped(tie_back)) {
                 // there is a tie that ends on this chordrest
-                if (!tie_back->segments_empty()) { //Checks for spanner segment esxists
+                if (!tie_back->segments_empty()) {
                     tie = tie_back;
-                    end_point = tie->back_segment()->ups(Grip::START).pos();
+                    end_point = tie->back_slur_segment()->ups(Grip::START).pos();
                 }
             }
             if (tie) {
@@ -225,7 +225,7 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
             }
             bool adjusted_vertically = false;
             if (tie && !tie->segments_empty()) {
-                end_point = tie->segment_at(0)->ups(Grip::END).pos();
+                end_point = tie->slur_segment_at(0)->ups(Grip::END).pos();
                 if (item->up() && tie->up()) {
                     if (end_point.y() - p2.y() < tie_clearance) {
                         p2.ry() = end_point.y() - tie_clearance;
@@ -242,7 +242,8 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
             if (!adjusted_vertically && tie_for && (tie_for->is_partial_tie() || !tie_for->is_inside()) && tie_for->up() == item->up() &&
                 !tie_segment_should_be_skipped(tie_for)) {
                 // there is a tie that starts on this chordrest
-                if (!tie_for->segments_empty() && std::abs(tie_for->front_segment()->ups(Grip::START).pos().y() - p2.y()) < tie_clearance) {
+                if (!tie_for->segments_empty() &&
+                    std::abs(tie_for->front_slur_segment()->ups(Grip::START).pos().y() - p2.y()) < tie_clearance) {
                     p2.rx() -= horizontal_tie_clearance;
                 }
             }
@@ -252,7 +253,7 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
         Measure *measure = outgoing_partial_slur ? end_cr->measure() : system->last_measure();
         ChordRest *last_cr = outgoing_partial_slur ? measure->last_chord_rest(item->track()) : system->last_chord_rest(item->track());
         double y = p1.y();
-        const bool same_staff = last_cr && last_cr->v_staff_idx() == slur_segment->v_staff_idx();
+        const bool same_staff = last_cr && last_cr->v_staff_idx() == slur_segment.v_staff_idx();
         if (last_cr && last_cr == item->start_cr()) {
             y += 0.25 * item->spatium() * (item->up() ? -1 : 1);
         } else if (last_cr && last_cr->is_chord() && same_staff) {
@@ -289,15 +290,15 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
             if (tie_for && (tie_for->is_partial_tie() || !tie_for->is_inside()) && tie_for->up() == item->up() &&
                 !tie_segment_should_be_skipped(tie_for)) {
                 // there is a tie that starts on this chordrest
-                if (!tie_for->segments_empty()) { //Checks is spanner segment exists
+                if (!tie_for->segments_empty()) {
                     tie = tie_for;
-                    end_point = tie->segment_at(0)->ups(Grip::END).pos();
+                    end_point = tie->slur_segment_at(0)->ups(Grip::END).pos();
                 }
 
                 if (outgoing_partial_slur && tie->type() == ElementType::TIE && tie->nsegments() == 1) {
                     // For partial slurs ending midway through a tie, get top of the tie shape at the slur's end X
-                    const TieSegment *tie_seg = tie->front_segment();
-                    const Shape tie_shape = tie_seg->shape().translate(tie_seg->pos());
+                    const SlurTieSegmentData *tie_seg = tie->front_slur_segment();
+                    const Shape tie_shape = tie_seg->shape.translated(tie_seg->effective_pos());
                     if (item->up() && tie->up()) {
                         end_point.ry() = p2.y() + tie_shape.top_distance(p2);
                     } else if (!item->up() && !tie->up()) {
@@ -322,30 +323,26 @@ SpannerSegment *SlurTieLayout::layout_system(Slur *item, System *system, LayoutC
         p1.ry() = p2.y() + (0.25 * item->spatium() * (item->up() ? -1 : 1));
     }
 
-    if (item->is_tapping_half_slur()) {
-        p1 = p2 - PointF(2.5 * item->spatium(), 0.0);
-    }
-
     bool is_hanging_slur =
         sst == SpannerSegmentType::BEGIN || sst == SpannerSegmentType::END || incoming_partial_slur || outgoing_partial_slur;
     if (is_hanging_slur && ctx.conf().style_b(Sid::ANGLE_HANGING_SLURS_AWAY_FROM_STAFF)) {
-        adjust_slur_floating_end_point_angles(slur_segment, p1, p2, incoming_partial_slur, outgoing_partial_slur);
+        adjust_slur_floating_end_point_angles(item, slur_segment, p1, p2, incoming_partial_slur, outgoing_partial_slur);
     }
 
-    layout_segment(slur_segment, p1, p2, &ctx);
+    layout_segment(item, slur_segment, p1, p2, &ctx);
 
-    return slur_segment;
+    return seg_idx;
 }
 
-void SlurTieLayout::adjust_slur_floating_end_point_angles(SlurSegment *slur_seg, PointF &p1, PointF &p2, bool incoming_partial,
-                                                          bool outgoing_partial) {
-    bool start_is_hanging = slur_seg->spanner_segment_type() == SpannerSegmentType::END || incoming_partial;
-    bool end_is_hanging = slur_seg->spanner_segment_type() == SpannerSegmentType::BEGIN || outgoing_partial;
+void SlurTieLayout::adjust_slur_floating_end_point_angles(const Slur *slur, const SlurTieSegmentData &slur_seg, PointF &p1, PointF &p2,
+                                                          bool incoming_partial, bool outgoing_partial) {
+    bool start_is_hanging = slur_seg.spanner_segment_type == SpannerSegmentType::END || incoming_partial;
+    bool end_is_hanging = slur_seg.spanner_segment_type == SpannerSegmentType::BEGIN || outgoing_partial;
 
     IF_ASSERT_FAILED(start_is_hanging != end_is_hanging) { return; }
 
-    bool up = slur_seg->slur()->up();
-    const double height_diff = 1.0 * slur_seg->spatium();
+    bool up = slur->up();
+    const double height_diff = 1.0 * slur->spatium();
 
     if (start_is_hanging) {
         double y_cur = p1.y();
@@ -390,58 +387,53 @@ double SlurTieLayout::ending_x_for_open_ended_slur_tie(const Measure *measure, s
 //    relative to System() position
 //---------------------------------------------------------
 
-void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
-    item->stem_floated().reset();
-    double spatium_value = (item->staff_type() ? item->staff_type()->line_distance().val() : 1.0) * item->spatium();
+static void compute_slur_pos_common(const EngravingItem *owner, ChordRest *scr, ChordRest *ecr, bool up, Slur::StemFloated &stem_floated,
+                                    SlurTiePos *sp, LayoutContext &ctx, bool (*stem_side_fn)(const ChordRest *, bool, bool),
+                                    void (*fix_artic_fn)(const ChordRest *, const ChordRest *, double, PointF &, Chord *, double, bool),
+                                    double (*def_stem_start_fn)(TremoloTwoChord *), double (*def_stem_end_fn)(TremoloTwoChord *),
+                                    void (*avoid_pre_bends_fn)(const Chord *, const Chord *, SlurTiePos *)) {
+    stem_floated.reset();
+    double spatium_value = (owner->staff_type() ? owner->staff_type()->line_distance().val() : 1.0) * owner->spatium();
     const double stem_side_inset = 0.5;
     const double stem_offset_x = 0.35;
     const double beam_clearance = 0.35;
     const double beam_anchor_inset = 0.15;
     const double straight_stem_x_offset = 0.5; // how far down a straight stem a slur attaches (percent)
     const double min_offset = 0.2;
-    // hack alert!! -- fakeCutout
-    // The fakeCutout const describes the slope of a line from the top of the stem to the full width of the hook.
-    // this is necessary because hooks don't have SMuFL cutouts
-    // Gonville and MuseJazz have really weirdly-shaped hooks compared to Leland and Bravura and Emmentaler,
-    // so we need to adjust the slope of our hook-avoidance line. this will be unnecessary when hooks have
-    // SMuFL anchors
     const loia::String font_name = muse::text_ops::to_lower_ascii(ctx.engraving_font()->name());
     bool bulky_hook = font_name == "gonville" || font_name == "musejazz";
     const double fake_cutout_slope = bulky_hook ? 1.5 : 1.0;
 
-    if (item->end_cr() == 0) {
-        sp->p1 = item->start_cr()->page_pos();
-        sp->p1.rx() += item->start_cr()->width();
+    if (ecr == 0) {
+        sp->p1 = scr->page_pos();
+        sp->p1.rx() += scr->width();
         sp->p2 = sp->p1;
         sp->p2.rx() += 5 * spatium_value;
-        sp->system1 = item->start_cr()->measure()->system();
+        sp->system1 = scr->measure()->system();
         sp->system2 = sp->system1;
         return;
     }
 
-    bool use_tablature = item->staff() && item->staff()->is_tab_staff(item->end_cr()->tick());
-    const bool use_jianpu = item->on_jianpu_staff();
+    bool use_tablature = owner->staff() && owner->staff()->is_tab_staff(ecr->tick());
+    const bool use_jianpu = owner->on_jianpu_staff();
     bool staff_has_stems = !use_jianpu; // assume staff uses stems, except Jianpu
     const StaffType *stt = 0;
     if (use_tablature) {
-        stt = item->staff()->staff_type(item->tick());
+        stt = owner->staff()->staff_type(owner->tick());
         staff_has_stems = stt->stem_through(); // if tab with stems beside, stems do not count for slur pos
     }
 
-    // start and end cr, chord, and note
-    ChordRest *scr = item->start_cr();
-    ChordRest *ecr = item->end_cr();
     Chord *sc = 0;
     Note *note1 = 0;
     if (scr->is_chord()) {
         sc = to_chord(scr);
-        note1 = item->up() || use_jianpu ? sc->up_note() : sc->down_note();
+        note1 = up || use_jianpu ? sc->up_note() : sc->down_note();
     }
     Chord *ec = 0;
     Note *note2 = 0;
     if (ecr->is_chord()) {
         ec = to_chord(ecr);
-        note2 = item->up() || use_jianpu ? ec->up_note() : ec->down_note();
+        note2 = up || use_jianpu ? ec->up_note() : ec->down_note();
     }
 
     sp->system1 = scr->measure()->system();
@@ -462,12 +454,12 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
     }
 
     // adjust for cross-staff
-    if (scr->v_staff_idx() != item->v_staff_idx() && sp->system1) {
-        double diff = sp->system1->staff(scr->v_staff_idx())->y() - sp->system1->staff(item->v_staff_idx())->y();
+    if (scr->v_staff_idx() != owner->v_staff_idx() && sp->system1) {
+        double diff = sp->system1->staff(scr->v_staff_idx())->y() - sp->system1->staff(owner->v_staff_idx())->y();
         sp->p1.ry() += diff;
     }
-    if (ecr->v_staff_idx() != item->v_staff_idx() && sp->system2) {
-        double diff = sp->system2->staff(ecr->v_staff_idx())->y() - sp->system2->staff(item->v_staff_idx())->y();
+    if (ecr->v_staff_idx() != owner->v_staff_idx() && sp->system2) {
+        double diff = sp->system2->staff(ecr->v_staff_idx())->y() - sp->system2->staff(owner->v_staff_idx())->y();
         sp->p2.ry() += diff;
     }
 
@@ -488,72 +480,56 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
     SlurAnchor sa1 = SlurAnchor::NONE;
     SlurAnchor sa2 = SlurAnchor::NONE;
     if (staff_has_stems) {
-        if (sc && sc->hook() && sc->up() == item->up()) {
+        if (sc && sc->hook() && sc->up() == up) {
             sa1 = SlurAnchor::STEM;
         }
-        if (scr->up() == ecr->up() && scr->up() == item->up()) {
-            if (stem1 && !stem_side_start_for_beam(item)) {
+        if (scr->up() == ecr->up() && scr->up() == up) {
+            if (stem1 && !stem_side_fn(scr, up, true)) {
                 sa1 = SlurAnchor::STEM;
             }
-            if (stem2 && !stem_side_end_for_beam(item)) {
+            if (stem2 && !stem_side_fn(ecr, up, false)) {
                 sa2 = SlurAnchor::STEM;
             }
         } else if (ecr->segment()->system() != scr->segment()->system()) {
             // in the case of continued slurs, we anchor to stem when necessary
-            if (scr->up() == item->up() && stem1 && !scr->beam()) {
+            if (scr->up() == up && stem1 && !scr->beam()) {
                 sa1 = SlurAnchor::STEM;
             }
-            if (ecr->up() == item->up() && stem2 && !ecr->beam()) {
+            if (ecr->up() == up && stem2 && !ecr->beam()) {
                 sa2 = SlurAnchor::STEM;
             }
         }
     }
 
-    double up_value = item->up() ? -1.0 : 1.0;
+    double up_value = up ? -1.0 : 1.0;
     double hw1 = note1 ? note1->tab_head_width(stt) : scr->width() * scr->mag(); // if stt == 0, tabHeadWidth()
     double hw2 = note2 ? note2->tab_head_width(stt) : ecr->width() * ecr->mag(); // defaults to headWidth()
     PointF pt;
     switch (sa1) {
         case SlurAnchor::STEM: //sc can't be null
         {
-            // place slur starting point at stem end point
             pt = StemLayout::stem_pos(sc) - sc->page_pos() + sc->stem()->line.p2();
-            if (use_tablature) { // in tabs, stems are centred on note:
-                pt.rx() =
-                    hw1 * 0.5 +
-                    (note1 ?
-                         note1->bbox_x_shift() :
-                         0.0); // skip half notehead to touch stem, anatoly-os: incorrect. half notehead width is not always the stem position
+            if (use_tablature) {
+                pt.rx() = hw1 * 0.5 + (note1 ? note1->bbox_x_shift() : 0.0);
             }
-            // clear the stem (x)
-            // allow slight overlap (y)
-            // don't allow overlap with hook if not disabling the autoplace checks against start/end segments in SlurSegment::layoutSegment()
             double yadj = -stem_side_inset * sc->intrinsic_mag();
             yadj *= spatium_value * up_value;
             double offset = std::max(stem_offset_x * sc->intrinsic_mag(), min_offset);
             pt += PointF(offset * spatium_value, yadj);
-            // account for articulations
-            fix_articulations(item, pt, sc, up_value, true);
-            // adjust for hook
+            fix_artic_fn(scr, ecr, owner->spatium(), pt, sc, up_value, true);
             double fake_cutout = 0.0;
             if (!ctx.conf().style_b(Sid::USE_STRAIGHT_NOTE_FLAGS)) {
                 const Chord::HookData *hook = sc->hook();
-                // regular flags
-
                 if (hook && hook->bbox.translated(hook->effective_pos()).contains(pt)) {
-                    // TODO: in the utopian far future where all hooks have SMuFL cutouts, this fakeCutout business will no
-                    // longer be used. for the time being fakeCutout describes a point on the line y=mx+b, out from the top of the stem
-                    // where y = yadj, m = fakeCutoutSlope, and x = y/m + fakeCutout
                     fake_cutout = std::min(0.0, std::abs(yadj) - (hook->width() / fake_cutout_slope));
                     pt.rx() = StemLayout::stem_pos_x(sc) - fake_cutout;
                 }
             } else {
                 const Chord::HookData *hook = sc->hook();
-                // straight flags
                 if (hook && hook->bbox.translated(hook->effective_pos()).contains(pt)) {
                     double hook_width = hook->width() * sc->mag();
                     pt.rx() = (hook_width * straight_stem_x_offset) + (hook->effective_pos().x() + sc->x());
-                    if (item->up()) {
+                    if (up) {
                         pt.ry() = sc->down_note()->pos().y() - stem1->height() - (beam_clearance * spatium_value * .7);
                     } else {
                         pt.ry() = sc->up_note()->pos().y() + stem1->height() + (beam_clearance * spatium_value * .7);
@@ -571,7 +547,6 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
             if (use_tablature) {
                 pt.rx() = hw2 * 0.5;
             }
-            // don't allow overlap with beam
             double yadj;
             if (ec->beam() && ec->beam()->rendered_elements().front() != ec) {
                 yadj = 0.75;
@@ -583,8 +558,7 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
             yadj *= spatium_value * up_value;
             double offset = std::max(stem_offset_x * ec->intrinsic_mag(), min_offset);
             pt += PointF(-offset * spatium_value, yadj);
-            // account for articulations
-            fix_articulations(item, pt, ec, up_value, true);
+            fix_artic_fn(scr, ecr, owner->spatium(), pt, ec, up_value, true);
             sp->p2 += pt;
         } break;
         case SlurAnchor::NONE: break;
@@ -593,30 +567,22 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
     // A Jianpu slur is horizontal.
     double jianpu_y = 0.0;
     if (use_jianpu) {
-        if (item->up()) {
+        if (up) {
             jianpu_y = std::min(scr->ldata()->bbox().top(), ecr->ldata()->bbox().top());
         } else {
             jianpu_y = std::max(scr->ldata()->bbox().bottom(), ecr->ldata()->bbox().bottom());
         }
     }
 
-    //
-    // default position:
-    //    horizontal: middle of notehead
-    //    vertical:   _spatium * .4 above/below notehead
-    //
-    //------p1
-    // Compute x0, y0 and stemPos
-    if (sa1 == SlurAnchor::NONE || sa2 == SlurAnchor::NONE) { // need stemPos if sa2 == SlurAnchor::NONE
-        bool stem_pos = false;                                // p1 starts at chord stem side
+    if (sa1 == SlurAnchor::NONE || sa2 == SlurAnchor::NONE) {
+        bool stem_pos = false;
 
-        // default positions
         po.rx() = hw1 * .5 + (note1 ? note1->bbox_x_shift() : 0.0);
         if (use_jianpu) {
             po.ry() = jianpu_y;
         } else if (note1) {
             po.ry() = note1->pos().y();
-        } else if (item->up()) {
+        } else if (up) {
             po.ry() = scr->ldata()->bbox().top();
         } else {
             po.ry() = scr->ldata()->bbox().top() + scr->height();
@@ -624,41 +590,31 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
         double offset = use_tablature ? 0.75 : 0.9;
         po.ry() += scr->intrinsic_mag() * spatium_value * offset * up_value;
 
-        // adjustments for stem and/or beam
         TremoloTwoChord *trem = sc ? sc->tremolo_two_chord() : nullptr;
-        if (stem1 || trem) { //sc not null
+        if (stem1 || trem) {
             Beam *beam1 = sc->beam();
-            if (stem1 && beam1 && (beam1->rendered_elements().back() != sc) && (sc->up() == item->up())) {
+            if (stem1 && beam1 && (beam1->rendered_elements().back() != sc) && (sc->up() == up)) {
                 TLayout::layout_beam(beam1, ctx);
-                // start chord is beamed but not the last chord of beam group
-                // and slur direction is same as start chord (stem side)
-
-                // in these cases, layout start of slur to stem
                 double beam_width_sp = ctx.conf().style_s(Sid::BEAM_WIDTH).val() * beam1->mag_s();
                 double offset2 = std::max(beam_clearance * sc->intrinsic_mag(), min_offset) * spatium_value;
                 double sh = sc->stem_length() + (beam_width_sp / 2) + offset2;
-                if (item->up()) {
+                if (up) {
                     po.ry() = StemLayout::stem_pos(sc).y() - sc->page_pos().y() - sh;
                 } else {
                     po.ry() = StemLayout::stem_pos(sc).y() - sc->page_pos().y() + sh;
                 }
                 po.rx() = StemLayout::stem_pos_x(sc) + (beam_anchor_inset * spatium_value * sc->intrinsic_mag()) +
                           (sc->stem_line_width_mag() / 2 * up_value);
-
-                // account for articulations
-                fix_articulations(item, po, sc, up_value, true);
-
-                // force end of slur to layout to stem as well,
-                // if start and end chords have same stem direction
+                fix_artic_fn(scr, ecr, owner->spatium(), po, sc, up_value, true);
                 stem_pos = true;
-            } else if (trem && trem->chord2() != sc && sc->up() == item->up()) {
+            } else if (trem && trem->chord2() != sc && sc->up() == up) {
                 TremoloLayout::layout(trem, ctx);
-                Note *note = item->up() ? sc->up_note() : sc->down_note();
-                double stem_height = stem1 ? sc->stem_length() : default_stem_length_start(trem);
+                Note *note = up ? sc->up_note() : sc->down_note();
+                double stem_height = stem1 ? sc->stem_length() : def_stem_start_fn(trem);
                 double offset2 = std::max(beam_clearance * sc->intrinsic_mag(), min_offset) * spatium_value;
                 double sh = stem_height + offset2;
 
-                if (item->up()) {
+                if (up) {
                     po.ry() = StemLayout::stem_pos(sc).y() - sc->page_pos().y() - sh;
                 } else {
                     po.ry() = StemLayout::stem_pos(sc).y() - sc->page_pos().y() + sh;
@@ -669,220 +625,142 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
                     po.rx() = StemLayout::stem_pos_x(sc) + (beam_anchor_inset * spatium_value * sc->intrinsic_mag()) +
                               (sc->stem_line_width_mag() / 2. * up_value);
                 }
-                fix_articulations(item, po, sc, up_value, true);
-
+                fix_artic_fn(scr, ecr, owner->spatium(), po, sc, up_value, true);
                 stem_pos = true;
             } else {
-                // start chord is not beamed or is last chord of beam group
-                // or slur direction is opposite that of start chord
-
-                // at this point slur is in default position relative to note on slur side
-                // but we may need to make further adjustments
-
-                // if stem and slur are both up
-                // we need to clear stem horizontally
                 double stem_offset_mag = stem_offset_x * sc->intrinsic_mag();
-                if (sc->up() && item->up()) {
-                    // stems in tab staves come from the middle of the head, which means it's much easier
-                    // to just subtract an offset from the notehead center (which po already is)
+                if (sc->up() && up) {
                     if (use_tablature) {
                         po.rx() += stem_offset_mag * spatium_value;
                     } else {
                         po.rx() = hw1 + spatium_value * stem_offset_mag;
                     }
                 }
-
-                //
-                // handle case: stem up   - stem down
-                //              stem down - stem up
-                //
-                if ((sc->up() != ecr->up()) && (sc->up() == item->up())) {
-                    item->stem_floated().left = true;
-                    // start and end chord have opposite direction
-                    // and slur direction is same as start chord
-                    // (so slur starts on stem side)
-
-                    // float the start point along the stem to follow direction of movement
-                    // see for example Gould p. 111
-
-                    // get position of note on slur side for start & end chords
+                if ((sc->up() != ecr->up()) && (sc->up() == up)) {
+                    stem_floated.left = true;
                     Note *n1 = sc->up() ? sc->up_note() : sc->down_note();
                     Note *n2 = 0;
                     if (ec) {
                         n2 = ec->up() ? ec->up_note() : ec->down_note();
                     }
-
-                    // differential in note positions
                     double yd = (n2 ? n2->pos().y() : ecr->pos().y()) - n1->pos().y();
                     yd *= .5;
-
-                    // float along stem according to differential
                     double sh = stem1 ? stem1->height() : 0.0;
-                    if (item->up() && yd < 0.0) {
+                    if (up && yd < 0.0) {
                         po.ry() = std::max(po.y() + yd, sc->down_note()->pos().y() - sh - spatium_value);
-                    } else if (!item->up() && yd > 0.0) {
+                    } else if (!up && yd > 0.0) {
                         po.ry() = std::min(po.y() + yd, sc->up_note()->pos().y() + sh + spatium_value);
                     }
-
-                    // account for articulations
-                    fix_articulations(item, po, sc, up_value, true);
-
-                    // we may wish to force end to align to stem as well,
-                    // if it is in same direction
-                    // (but it won't be, so this assignment should have no effect)
+                    fix_artic_fn(scr, ecr, owner->spatium(), po, sc, up_value, true);
                     stem_pos = true;
                 } else {
-                    // avoid articulations
-                    fix_articulations(item, po, sc, up_value, sc->up() == item->up());
+                    fix_artic_fn(scr, ecr, owner->spatium(), po, sc, up_value, sc->up() == up);
                 }
             }
         } else if (sc) {
-            // avoid articulations
-            fix_articulations(item, po, sc, up_value, sc->up() == item->up());
+            fix_artic_fn(scr, ecr, owner->spatium(), po, sc, up_value, sc->up() == up);
         }
-
-        // TODO: offset start position if there is another slur ending on this cr
 
         if (sa1 == SlurAnchor::NONE) {
             sp->p1 += po;
         }
 
-        //------p2
         if (sa2 == SlurAnchor::NONE) {
-            // default positions
             po.rx() = hw2 * .5 + (note2 ? note2->bbox_x_shift() : 0.0);
             if (use_jianpu) {
                 po.ry() = jianpu_y;
             } else if (note2) {
                 po.ry() = note2->pos().y();
-            } else if (item->up()) {
-                po.ry() = item->end_cr()->ldata()->bbox().top();
+            } else if (up) {
+                po.ry() = ecr->ldata()->bbox().top();
             } else {
-                po.ry() = item->end_cr()->ldata()->bbox().top() + item->end_cr()->height();
+                po.ry() = ecr->ldata()->bbox().top() + ecr->height();
             }
             double offset2 = use_tablature ? 0.75 : 0.9;
             po.ry() += ecr->intrinsic_mag() * spatium_value * offset2 * up_value;
 
-            // adjustments for stem and/or beam
             TremoloTwoChord *trem2 = ec ? ec->tremolo_two_chord() : nullptr;
-            if (stem2 || trem2) { //ec can't be null
+            if (stem2 || trem2) {
                 Beam *beam2 = ec->beam();
                 if ((stem_pos && (scr->up() == ec->up())) ||
-                    (beam2 && (!beam2->rendered_elements().empty()) && (beam2->rendered_elements().front() != ec) &&
-                     (ec->up() == item->up()) && sc && (sc->note_type() == NoteType::NORMAL)) ||
-                    (trem2 && ec->up() == item->up())) {
+                    (beam2 && (!beam2->rendered_elements().empty()) && (beam2->rendered_elements().front() != ec) && (ec->up() == up) &&
+                     sc && (sc->note_type() == NoteType::NORMAL)) ||
+                    (trem2 && ec->up() == up)) {
                     if (beam2) {
                         TLayout::layout_beam(beam2, ctx);
                     }
                     if (trem2) {
                         TremoloLayout::layout(trem2, ctx);
                     }
-                    // slur start was laid out to stem and start and end have same direction
-                    // OR
-                    // end chord is beamed but not the first chord of beam group
-                    // and slur direction is same as end chord (stem side)
-                    // and start chordrest is not a grace chord
-
-                    // in these cases, layout end of slur to stem
                     double beam_width_sp = beam2 ? ctx.conf().style_s(Sid::BEAM_WIDTH).val() : 0;
-                    Note *note = item->up() ? ec->up_note() : ec->down_note();
-                    double stem_height = stem2 ? ec->stem_length() + (beam_width_sp / 2) : default_stem_length_end(trem2);
+                    Note *note = up ? ec->up_note() : ec->down_note();
+                    double stem_height = stem2 ? ec->stem_length() + (beam_width_sp / 2) : def_stem_end_fn(trem2);
                     double offset3 = std::max(beam_clearance * ec->intrinsic_mag(), min_offset) * spatium_value;
                     double sh = stem_height + offset3;
 
-                    if (item->up()) {
+                    if (up) {
                         po.ry() = StemLayout::stem_pos(ec).y() - ec->page_pos().y() - sh;
                     } else {
                         po.ry() = StemLayout::stem_pos(ec).y() - ec->page_pos().y() + sh;
                     }
                     if (!stem2) {
-                        // tremolo whole notes
                         po.set_x(note->notehead_center_x());
                     } else {
                         po.set_x(StemLayout::stem_pos_x(ec) + (ec->stem_line_width_mag() / 2 * up_value) -
                                  (beam_anchor_inset * spatium_value * ec->intrinsic_mag()));
                     }
-
-                    // account for articulations
-                    fix_articulations(item, po, ec, up_value, true);
+                    fix_artic_fn(scr, ecr, owner->spatium(), po, ec, up_value, true);
                 } else {
-                    // slur was not aligned to stem or start and end have different direction
-                    // AND
-                    // end chord is not beamed or is first chord of beam group
-                    // or slur direction is opposite that of end chord
-
-                    // if stem and slur are both down,
-                    // we need to clear stem horizontally
                     double stem_offset_mag = stem_offset_x * ec->intrinsic_mag();
-                    if (!ec->up() && !item->up()) {
-                        // stems in tab staves come from the middle of the head, which means it's much easier
-                        // to just subtract an offset from the notehead center (which po already is)
+                    if (!ec->up() && !up) {
                         if (use_tablature) {
                             po.rx() -= stem_offset_mag * spatium_value;
                         } else {
                             po.rx() = -spatium_value * stem_offset_mag + note2->x();
                         }
-                    } else if (use_tablature && item->up() && ec->up()) {
-                        // same as above
+                    } else if (use_tablature && up && ec->up()) {
                         po.rx() -= spatium_value * stem_offset_mag;
                     }
 
-                    //
-                    // handle case: stem up   - stem down
-                    //              stem down - stem up
-                    //
-                    if ((scr->up() != ec->up()) && (ec->up() == item->up())) {
-                        item->stem_floated().right = true;
-                        // start and end chord have opposite direction
-                        // and slur direction is same as end chord
-                        // (so slur end on stem side)
-
-                        // float the end point along the stem to follow direction of movement
-                        // see for example Gould p. 111
-
+                    if ((scr->up() != ec->up()) && (ec->up() == up)) {
+                        stem_floated.right = true;
                         Note *n1 = 0;
                         if (sc) {
                             n1 = sc->up() ? sc->up_note() : sc->down_note();
                         }
                         Note *n2 = ec->up() ? ec->up_note() : ec->down_note();
-
-                        double yd = n2->pos().y() - (n1 ? n1->pos().y() : item->start_cr()->pos().y());
+                        double yd = n2->pos().y() - (n1 ? n1->pos().y() : scr->pos().y());
                         yd *= .5;
-
                         double mh = stem2 ? stem2->height() : 0.0;
-                        if (item->up() && yd > 0.0) {
+                        if (up && yd > 0.0) {
                             po.ry() = std::max(po.y() - yd, ec->down_note()->pos().y() - mh - spatium_value);
-                        } else if (!item->up() && yd < 0.0) {
+                        } else if (!up && yd < 0.0) {
                             po.ry() = std::min(po.y() - yd, ec->up_note()->pos().y() + mh + spatium_value);
                         }
-
-                        // account for articulations
-                        fix_articulations(item, po, ec, up_value, true);
+                        fix_artic_fn(scr, ecr, owner->spatium(), po, ec, up_value, true);
                     } else {
-                        // avoid articulations
-                        fix_articulations(item, po, ec, up_value, ec->up() == item->up());
+                        fix_artic_fn(scr, ecr, owner->spatium(), po, ec, up_value, ec->up() == up);
                     }
                 }
             } else if (ec) {
-                // avoid articulations
-                fix_articulations(item, po, ec, up_value, ec->up() == item->up());
+                fix_artic_fn(scr, ecr, owner->spatium(), po, ec, up_value, ec->up() == up);
             }
-            // TODO: offset start position if there is another slur ending on this cr
             sp->p2 += po;
         }
     }
 
-    if (item->staff_type()->is_tab_staff()) {
-        SlurTieLayout::avoid_pre_bends_on_tab(sc, ec, sp);
-    }
-
-    if (item->is_tapping_half_slur()) {
-        adjust_for_tapping_half_slurs(to_tapping_half_slur(item), sp, note2);
+    if (owner->staff_type()->is_tab_staff()) {
+        avoid_pre_bends_fn(sc, ec, sp);
     }
 }
 
-void SlurTieLayout::adjust_for_tapping_half_slurs(TappingHalfSlur *item, SlurTiePos *sp, Note *end_note) {
-    if (item->staff_type()->is_tab_staff()) {
+void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
+    compute_slur_pos_common(item, item->start_cr(), item->end_cr(), item->up(), item->stem_floated(), sp, ctx, &stem_side_for_beam,
+                            &fix_articulations, &default_stem_length_start, &default_stem_length_end, &avoid_pre_bends_on_tab);
+}
+
+void SlurTieLayout::adjust_for_tapping_half_slurs(Tapping *tapping, bool up, SlurTiePos *sp, Note *end_note) {
+    if (tapping->staff_type()->is_tab_staff()) {
         return;
     }
 
@@ -890,20 +768,16 @@ void SlurTieLayout::adjust_for_tapping_half_slurs(TappingHalfSlur *item, SlurTie
     bool note_is_inside_staff = end_note->line() > 1 && end_note->line() < 2 * (staff_lines - 1) - 1;
     bool note_is_on_space = end_note->line() % 2 != 0;
     if (note_is_inside_staff && note_is_on_space) {
-        sp->p2.ry() += (item->up() ? 0.2 : -0.2) * item->spatium();
+        sp->p2.ry() += (up ? 0.2 : -0.2) * tapping->spatium();
     }
 }
 
-void SlurTieLayout::fix_articulations(Slur *item, PointF &pt, Chord *c, double up, bool stem_side) {
-    //
-    // handle special case of tenuto and staccato
-    // yo = current offset of slur from chord position
-    // return unchanged position, or position of outmost "close" articulation
-    //
+void SlurTieLayout::fix_articulations(const ChordRest *start_cr, const ChordRest *end_cr, double spatium, PointF &pt, Chord *c, double up,
+                                      bool stem_side) {
     double slur_tip_to_artic_vert_dist = c->spatium() * 0.5 * up;
-    double slur_tip_inward_adjust = 0.1 * item->spatium();
-    bool start = item->start_cr() && item->start_cr() == c;
-    bool end = item->end_cr() && item->end_cr() == c;
+    double slur_tip_inward_adjust = 0.1 * spatium;
+    bool start = start_cr && start_cr == c;
+    bool end = end_cr && end_cr == c;
     for (Articulation *a : c->articulations()) {
         if (!a->layout_close_to_note() || !a->add_to_skyline()) {
             continue;
@@ -929,23 +803,23 @@ void SlurTieLayout::fix_articulations(Slur *item, PointF &pt, Chord *c, double u
     }
 }
 
-void SlurTieLayout::adjust_end_points(SlurSegment *slur_seg) {
-    double spatium = slur_seg->spatium();
-    double lw = (slur_seg->staff_type() ? slur_seg->staff_type()->line_distance().val() : 1.0) * spatium;
-    const double staff_line_margin = 0.175 + (0.5 * slur_seg->style().style_s(Sid::STAFF_LINE_WIDTH).val() * (spatium / lw));
-    PointF p1 = slur_seg->ups(Grip::START).p;
-    PointF p2 = slur_seg->ups(Grip::END).p;
+void SlurTieLayout::adjust_end_points(const EngravingItem *owner, bool up, SlurTieSegmentData &slur_seg) {
+    double spatium = owner->spatium();
+    double lw = (owner->staff_type() ? owner->staff_type()->line_distance().val() : 1.0) * spatium;
+    const double staff_line_margin = 0.175 + (0.5 * owner->style().style_s(Sid::STAFF_LINE_WIDTH).val() * (spatium / lw));
+    PointF p1 = slur_seg.ups(Grip::START).p;
+    PointF p2 = slur_seg.ups(Grip::END).p;
 
     double y1sp = p1.y() / lw;
     double y2sp = p2.y() / lw;
 
     // point 1
-    const Staff *staff = slur_seg->staff();
-    int lines = staff ? staff->lines(slur_seg->tick()) : 0;
-    auto adjust_point = [staff_line_margin](bool up, double ysp) {
+    const Staff *staff = owner->staff();
+    int lines = staff ? staff->lines(owner->tick()) : 0;
+    auto adjust_point = [staff_line_margin](bool is_up, double ysp) {
         double y1offset = ysp - floor(ysp);
         double adjust = 0;
-        if (up) {
+        if (is_up) {
             if (y1offset < staff_line_margin) {
                 // endpoint too close to the line above
                 adjust = -(y1offset + staff_line_margin);
@@ -966,17 +840,16 @@ void SlurTieLayout::adjust_end_points(SlurSegment *slur_seg) {
         return adjust;
     };
     if (y1sp > -staff_line_margin && y1sp < (lines - 1) + staff_line_margin) {
-        slur_seg->ups(Grip::START).p.ry() += adjust_point(slur_seg->slur()->up(), y1sp) * lw;
+        slur_seg.ups(Grip::START).p.ry() += adjust_point(up, y1sp) * lw;
     }
     if (y2sp > -staff_line_margin && y2sp < (lines - 1) + staff_line_margin) {
-        slur_seg->ups(Grip::END).p.ry() += adjust_point(slur_seg->slur()->up(), y2sp) * lw;
+        slur_seg.ups(Grip::END).p.ry() += adjust_point(up, y2sp) * lw;
     }
 }
 
-void SlurTieLayout::avoid_collisions(SlurSegment *slur_seg, PointF &pp1, PointF &p2, PointF &p3, PointF &p4,
+void SlurTieLayout::avoid_collisions(Slur *slur, SlurTieSegmentData &slur_seg, PointF &pp1, PointF &p2, PointF &p3, PointF &p4,
                                      Transform &to_system_coordinates, double &slur_angle, const LayoutContext *ctx) {
-    Slur *slur = slur_seg->slur();
-    double spatium = slur_seg->spatium();
+    double spatium = slur->spatium();
     double slur_length = std::abs(p2.x() / spatium);
     bool slur_up = slur->up();
     int up_sign = slur_up ? -1 : 1;
@@ -988,7 +861,7 @@ void SlurTieLayout::avoid_collisions(SlurSegment *slur_seg, PointF &pp1, PointF 
         return;
     }
 
-    Shape seg_shapes = get_segment_shapes(slur_seg, start_cr, end_cr, ctx); // Shape of the music under this slur
+    Shape seg_shapes = get_segment_shapes(slur, slur_seg, start_cr, end_cr, ctx); // Shape of the music under this slur
     add_min_clearance_to_shapes(seg_shapes, spatium, slur_up, start_cr, end_cr);
 
     if (seg_shapes.empty()) {
@@ -998,12 +871,9 @@ void SlurTieLayout::avoid_collisions(SlurSegment *slur_seg, PointF &pp1, PointF 
     const double arc_clearance =
         -up_sign * compute_arc_clearance(spatium, slur_length, slur_angle); // Collision clearance at the center of the slur
 
-    // balance: determines how much endpoint adjustment VS shape adjustment we will do.
-    // 0 = end point is fixed, only the shape can be adjusted,
-    // 1 = shape is fixed, only end the point can be adjusted.
     double left_balance = 0.0;
     double right_balance = 0.0;
-    compute_adjustment_balance(slur_seg, start_cr, end_cr, left_balance, right_balance);
+    compute_adjustment_balance(slur, slur_seg, start_cr, end_cr, left_balance, right_balance);
 
     static constexpr unsigned max_iter = 30; // Max iterations allowed
 
@@ -1094,7 +964,7 @@ void SlurTieLayout::avoid_collisions(SlurSegment *slur_seg, PointF &pp1, PointF 
                 // and a bit also the left point to compensate asymmetry
                 p3 += PointF(-abs(shape_right_step), shape_right_step) / 2.0;
             }
-        } else if (!slur_seg->is_end_points_edited()) {
+        } else if (!slur_seg.is_end_points_edited()) {
             // In the odd iterations, adjust the end points
             // Slurs steeper than 45° are gently compensated
             static constexpr double steep_limit = M_PI / 4;
@@ -1161,12 +1031,13 @@ void SlurTieLayout::avoid_collisions(SlurSegment *slur_seg, PointF &pp1, PointF 
     } while ((collision.left || collision.mid || collision.right) && iter < max_iter);
 }
 
-Shape SlurTieLayout::get_segment_shapes(SlurSegment *slur_seg, ChordRest *start_cr, ChordRest *end_cr, const LayoutContext *ctx) {
+Shape SlurTieLayout::get_segment_shapes(Slur *slur, const SlurTieSegmentData &slur_seg, ChordRest *start_cr, ChordRest *end_cr,
+                                        const LayoutContext *ctx) {
     Shape seg_shapes;
 
     // Determine start and end segments for collision checks
     Segment *start_seg = nullptr;
-    if (slur_seg->is_single_begin_type()) {
+    if (slur_seg.is_single_begin_type()) {
         if (start_cr->is_chord() && to_chord(start_cr)->is_grace_after()) {
             // if this is a grace-note-after, the shape is stored the *appended* segment
             Chord *parent = to_chord(start_cr->ownership_parent());
@@ -1180,11 +1051,11 @@ Shape SlurTieLayout::get_segment_shapes(SlurSegment *slur_seg, ChordRest *start_
             start_seg = start_cr->segment(); // first of the slur
         }
     } else {
-        start_seg = slur_seg->system()->first_measure()->find_first_r(SegmentType::CHORD_REST, Fraction(0, 0)); // first of the system
+        start_seg = slur_seg.system->first_measure()->find_first_r(SegmentType::CHORD_REST, Fraction(0, 0)); // first of the system
     }
 
     Segment *end_seg = nullptr;
-    if (slur_seg->is_single_end_type()) {
+    if (slur_seg.is_single_end_type()) {
         if (end_cr->is_chord() && to_chord(end_cr)->is_grace_after()) {
             // if this is a grace-note-after, the shape is stored the *appended* segment
             Chord *parent = to_chord(end_cr->ownership_parent());
@@ -1198,7 +1069,7 @@ Shape SlurTieLayout::get_segment_shapes(SlurSegment *slur_seg, ChordRest *start_
             end_seg = end_cr->segment(); // last of the slur
         }
     } else {
-        end_seg = slur_seg->system()->last_measure()->rendered_last(); // last of the system
+        end_seg = slur_seg.system->last_measure()->rendered_last(); // last of the system
     }
 
     if (!start_seg || !end_seg) {
@@ -1210,14 +1081,14 @@ Shape SlurTieLayout::get_segment_shapes(SlurSegment *slur_seg, ChordRest *start_
             seg->is_time_tick_type()) {
             continue;
         }
-        seg_shapes.add(get_segment_shape(slur_seg, seg, start_cr, end_cr));
+        seg_shapes.add(get_segment_shape(slur, slur_seg, seg, start_cr, end_cr));
     }
 
     return seg_shapes;
 }
 
-Shape SlurTieLayout::get_segment_shape(SlurSegment *slur_seg, Segment *seg, ChordRest *start_cr, ChordRest *end_cr) {
-    Slur *slur = slur_seg->slur();
+Shape SlurTieLayout::get_segment_shape(Slur *slur, const SlurTieSegmentData &slur_seg, Segment *seg, ChordRest *start_cr,
+                                       ChordRest *end_cr) {
     staff_idx_t start_staff_idx = start_cr->staff_idx();
     staff_idx_t end_staff_idx = end_cr->staff_idx();
     Shape seg_shape = seg->staff_shape(start_staff_idx).translated(seg->pos() + seg->measure()->pos());
@@ -1227,8 +1098,8 @@ Shape SlurTieLayout::get_segment_shape(SlurSegment *slur_seg, Segment *seg, Chor
     // If cross-staff, also add the shape of second staff
     if (cross_staff_slur) {
         end_staff_idx = (end_cr->staff_idx() != start_staff_idx) ? end_cr->staff_idx() : end_cr->v_staff_idx();
-        SysStaff *start_staff = slur_seg->system()->staves()[start_staff_idx];
-        SysStaff *end_staff = slur_seg->system()->staves()[end_staff_idx];
+        SysStaff *start_staff = slur_seg.system->staves()[start_staff_idx];
+        SysStaff *end_staff = slur_seg.system->staves()[end_staff_idx];
         double dist = end_staff->y() - start_staff->y();
         Shape second_staff_shape = seg->staff_shape(end_staff_idx).translated(seg->pos() + seg->measure()->pos()); // translate horizontally
         second_staff_shape.translate(PointF(0.0, dist));                                                           // translate vertically
@@ -1240,7 +1111,7 @@ Shape SlurTieLayout::get_segment_shape(SlurSegment *slur_seg, Segment *seg, Chor
         if (!e || !e->is_chord_rest()) {
             continue;
         }
-        if (e->v_staff_idx() != slur_seg->v_staff_idx() && !cross_staff_slur) {
+        if (e->v_staff_idx() != slur_seg.v_staff_idx() && !cross_staff_slur) {
             continue;
         }
         // Gets tie and 2 note tremolo shapes
@@ -1253,15 +1124,15 @@ Shape SlurTieLayout::get_segment_shape(SlurSegment *slur_seg, Segment *seg, Chor
                 Tie *tie_for = note->tie_for();
                 Tie *tie_back = note->tie_back();
                 if (tie_for && tie_for->up() == slur->up() && !tie_for->segments_empty()) {
-                    TieSegment *tie_segment = tie_for->front_segment();
+                    const SlurTieSegmentData *tie_segment = tie_for->front_slur_segment();
                     if (tie_segment->is_single_begin_type()) {
-                        seg_shape.add(tie_segment->shape());
+                        seg_shape.add(tie_segment->shape);
                     }
                 }
                 if (tie_back && tie_back->up() == slur->up() && !tie_back->segments_empty()) {
-                    TieSegment *tie_segment = tie_back->back_segment();
+                    const SlurTieSegmentData *tie_segment = tie_back->back_slur_segment();
                     if (tie_segment->is_end_type()) {
-                        seg_shape.add(tie_segment->shape());
+                        seg_shape.add(tie_segment->shape);
                     }
                 }
             }
@@ -1379,11 +1250,10 @@ double SlurTieLayout::compute_arc_clearance(double spatium, double slur_length, 
     return clearance * spatium;
 }
 
-void SlurTieLayout::compute_adjustment_balance(SlurSegment *slur_seg, const ChordRest *start_cr, const ChordRest *end_cr,
-                                               double &left_balance, double &right_balance) {
-    Slur *slur = slur_seg->slur();
-    if (slur_seg->is_single_begin_type() && !slur->stem_floated().left) {
-        if (slur_seg->is_begin_type() || has_articulation_above(slur_seg, start_cr) || slur->is_cross_staff()) {
+void SlurTieLayout::compute_adjustment_balance(const Slur *slur, const SlurTieSegmentData &slur_seg, const ChordRest *start_cr,
+                                               const ChordRest *end_cr, double &left_balance, double &right_balance) {
+    if (slur_seg.is_single_begin_type() && !slur->stem_floated().left) {
+        if (slur_seg.is_begin_type() || has_articulation_above(slur->up(), start_cr) || const_cast<Slur *>(slur)->is_cross_staff()) {
             left_balance = 0.1;
         } else {
             left_balance = 0.4;
@@ -1392,8 +1262,8 @@ void SlurTieLayout::compute_adjustment_balance(SlurSegment *slur_seg, const Chor
         left_balance = 0.9;
     }
 
-    if (slur_seg->is_single_end_type() && !slur->stem_floated().right) {
-        if (slur_seg->is_end_type() || has_articulation_above(slur_seg, end_cr) || slur->is_cross_staff()) {
+    if (slur_seg.is_single_end_type() && !slur->stem_floated().right) {
+        if (slur_seg.is_end_type() || has_articulation_above(slur->up(), end_cr) || const_cast<Slur *>(slur)->is_cross_staff()) {
             right_balance = 0.1;
         } else {
             right_balance = 0.4;
@@ -1403,7 +1273,7 @@ void SlurTieLayout::compute_adjustment_balance(SlurSegment *slur_seg, const Chor
     }
 }
 
-bool SlurTieLayout::has_articulation_above(SlurSegment *slur_seg, const ChordRest *chord_rest) {
+bool SlurTieLayout::has_articulation_above(bool slur_up, const ChordRest *chord_rest) {
     IF_ASSERT_FAILED(chord_rest) { return false; }
 
     if (!chord_rest->is_chord()) {
@@ -1412,7 +1282,6 @@ bool SlurTieLayout::has_articulation_above(SlurSegment *slur_seg, const ChordRes
 
     const Chord *chord = to_chord(chord_rest);
 
-    bool slur_up = slur_seg->slur()->up();
     for (const Articulation *artic : chord->articulations()) {
         if (!artic->layout_close_to_note() && artic->up() == slur_up) {
             return true;
@@ -1440,15 +1309,13 @@ double SlurTieLayout::compute_adjustment_step(int up_sign, double spatium, doubl
     return step;
 }
 
-bool SlurTieLayout::stem_side_for_beam(Slur *slur, bool start) {
-    // determines if the anchor point is exempted from the stem inset due to beams or tremolos.
-    if (!slur) {
+bool SlurTieLayout::stem_side_for_beam(const ChordRest *cr, bool up, bool start) {
+    if (!cr) {
         return false;
     }
 
-    ChordRest *cr = start ? slur->start_cr() : slur->end_cr();
-    Chord *c = to_chord(cr);
-    bool adjust_for_beam = cr && cr->beam() && cr->up() == slur->up();
+    const Chord *c = cr->is_chord() ? to_chord(cr) : nullptr;
+    bool adjust_for_beam = cr->beam() && cr->up() == up;
     if (start) {
         adjust_for_beam = adjust_for_beam && cr->beam()->rendered_elements().back() != cr;
     } else {
@@ -1460,7 +1327,7 @@ bool SlurTieLayout::stem_side_for_beam(Slur *slur, bool start) {
 
     bool adjust_for_trem = false;
     TremoloTwoChord *trem = c ? c->tremolo_two_chord() : nullptr;
-    adjust_for_trem = trem && trem->up() == slur->up();
+    adjust_for_trem = trem && trem->up() == up;
     if (start) {
         adjust_for_trem = adjust_for_trem && trem->chord2() != c;
     } else {
@@ -1469,10 +1336,8 @@ bool SlurTieLayout::stem_side_for_beam(Slur *slur, bool start) {
     return adjust_for_trem;
 }
 
-bool SlurTieLayout::is_over_beams(Slur *slur) {
+bool SlurTieLayout::is_over_beams(const ChordRest *start_cr, const ChordRest *end_cr, bool up) {
     // returns true if all the chords spanned by the slur are beamed, and all beams are on the same side of the slur
-    const ChordRest *start_cr = slur->start_cr();
-    const ChordRest *end_cr = slur->end_cr();
     if (!start_cr || !end_cr) {
         return false;
     }
@@ -1486,11 +1351,11 @@ bool SlurTieLayout::is_over_beams(Slur *slur) {
             return false;
         }
         ChordRest *cr = to_chord_rest(seg->effective_elements()[track]);
-        bool has_beam = cr->beam() && cr->up() == slur->up();
+        bool has_beam = cr->beam() && cr->up() == up;
         bool has_trem = false;
         if (cr->is_chord()) {
             Chord *c = to_chord(cr);
-            has_trem = c->tremolo_two_chord() && c->up() == slur->up();
+            has_trem = c->tremolo_two_chord() && c->up() == up;
         }
         if (!(has_beam || has_trem)) {
             return false;
@@ -1560,7 +1425,7 @@ bool SlurTieLayout::tie_segment_should_be_skipped(const Tie *item) {
     return show_tied_fret == ShowTiedFret::NONE;
 }
 
-TieSegment *SlurTieLayout::layout_tie_for(Tie *item, System *system) {
+SlurTieSegmentData *SlurTieLayout::layout_tie_for(Tie *item, System *system) {
     item->set_pos(0, 0);
 
     if (!item->start_note()) {
@@ -1601,35 +1466,33 @@ TieSegment *SlurTieLayout::layout_tie_for(Tie *item, System *system) {
     correct_for_jianpu(item, s_pos);
 
     item->fixup_segments(segment_count);
-    TieSegment *segment = item->segment_at(0);
-    segment->set_track(item->track());
-    segment->set_spanner_segment_type(s_pos.system1 != s_pos.system2 ? SpannerSegmentType::BEGIN : SpannerSegmentType::SINGLE);
-    segment->move_to_system(system); // Needed to populate System.spannerSegments
-    segment->reset_adjustment_offset();
-    segment->mutldata()->all_jump_points_inactive = item->all_jump_points_inactive();
+    SlurTieSegmentData &segment = *item->slur_segment_at(0);
+    segment.track = item->track();
+    segment.spanner_segment_type = s_pos.system1 != s_pos.system2 ? SpannerSegmentType::BEGIN : SpannerSegmentType::SINGLE;
+    item->move_segment_to_system(0, system);
+    segment.reset_adjustment_offset();
+    segment.all_jump_points_inactive = item->all_jump_points_inactive();
 
-    const Chord *start_chord = item->start_note()->chord();
-
-    if (segment->autoplace() && !segment->is_edited()) {
-        adjust_x(segment, s_pos, Grip::START);
-        if (segment->is_single_type()) {
-            adjust_x(segment, s_pos, Grip::END);
+    if (segment.autoplace_enabled(*item) && !segment.is_edited()) {
+        adjust_x(item, segment, s_pos, Grip::START);
+        if (segment.is_single_type()) {
+            adjust_x(item, segment, s_pos, Grip::END);
         }
     }
 
-    adjust_yfor_ledger_lines(segment, s_pos);
+    adjust_yfor_ledger_lines(item, segment, s_pos);
 
-    segment->ups(Grip::START).p = s_pos.p1;
-    segment->ups(Grip::END).p = s_pos.p2;
+    segment.ups(Grip::START).p = s_pos.p1;
+    segment.ups(Grip::END).p = s_pos.p2;
 
-    if (segment->autoplace() && !segment->is_edited()) {
-        adjust_y(segment);
+    if (segment.autoplace_enabled(*item) && !segment.is_edited()) {
+        adjust_y(item, segment);
     } else {
-        compute_bezier(segment);
+        compute_bezier(item, segment);
     }
 
-    add_line_attach_points(segment); // add attach points to start and end note
-    return segment;
+    add_line_attach_points(item, segment);
+    return &segment;
 }
 
 // A Jianpu tie runs above the digits of both chords.
@@ -1653,7 +1516,7 @@ void SlurTieLayout::correct_for_jianpu(Tie *item, SlurTiePos &s_pos) {
     s_pos.p2 += PointF(0, min_y);
 }
 
-TieSegment *SlurTieLayout::layout_tie_back(Tie *item, System *system, LayoutContext &ctx) {
+SlurTieSegmentData *SlurTieLayout::layout_tie_back(Tie *item, System *system, LayoutContext &ctx) {
     Chord *chord = item->end_note() ? item->end_note()->chord() : nullptr;
 
     if (item->staff_type() && item->staff_type()->is_tab_staff()) {
@@ -1682,35 +1545,35 @@ TieSegment *SlurTieLayout::layout_tie_back(Tie *item, System *system, LayoutCont
     s_pos.p1 = PointF(x, y);
 
     item->fixup_segments(2);
-    TieSegment *segment = item->segment_at(1);
-    segment->set_track(item->track());
-    segment->move_to_system(system);
-    segment->reset_adjustment_offset();
+    SlurTieSegmentData &segment = *item->slur_segment_at(1);
+    segment.track = item->track();
+    item->move_segment_to_system(1, system);
+    segment.reset_adjustment_offset();
 
     if (chord) {
-        segment->set_staff_move(static_cast<int>(chord->v_staff_idx() - segment->staff_idx()));
+        segment.staff_move = static_cast<int>(chord->v_staff_idx() - segment.staff_idx());
     }
 
-    adjust_y(segment);
-    segment->set_spanner_segment_type(SpannerSegmentType::END);
+    adjust_y(item, segment);
+    segment.spanner_segment_type = SpannerSegmentType::END;
 
-    if (segment->autoplace() && !segment->is_edited()) {
-        adjust_x(segment, s_pos, Grip::END);
+    if (segment.autoplace_enabled(*item) && !segment.is_edited()) {
+        adjust_x(item, segment, s_pos, Grip::END);
     }
 
-    adjust_yfor_ledger_lines(segment, s_pos);
+    adjust_yfor_ledger_lines(item, segment, s_pos);
 
-    segment->ups(Grip::START).p = s_pos.p1;
-    segment->ups(Grip::END).p = s_pos.p2;
+    segment.ups(Grip::START).p = s_pos.p1;
+    segment.ups(Grip::END).p = s_pos.p2;
 
-    if (segment->autoplace() && !segment->is_edited()) {
-        adjust_y(segment);
+    if (segment.autoplace_enabled(*item) && !segment.is_edited()) {
+        adjust_y(item, segment);
     } else {
-        compute_bezier(segment);
+        compute_bezier(item, segment);
     }
 
-    add_line_attach_points(segment);
-    return segment;
+    add_line_attach_points(item, segment);
+    return &segment;
 }
 
 void SlurTieLayout::compute_start_and_end_system(Tie *item, SlurTiePos &slur_tie_pos) {
@@ -1821,96 +1684,102 @@ void SlurTieLayout::create_slur_segments(Slur *item, LayoutContext &ctx) {
         }
         ++segments_needed;
     }
-    int current_segments = int(item->spanner_segments().size());
+    int current_segments = int(item->nsegments());
 
     if (current_segments != segments_needed) {
         item->fixup_segments(segments_needed);
     }
 
-    int seg_idx = 0;
+    uint32_t seg_idx = 0;
     for (system_idx_t i = start_sys_idx; i <= end_sys_idx; ++i) {
         System *system = systems[i];
         if (system->vbox()) {
             continue;
         }
-        SlurSegment *line_segm = item->segment_at(seg_idx++);
-        line_segm->move_to_system(system);
+        SlurTieSegmentData &line_segm = *item->slur_segment_at(seg_idx);
+        item->move_segment_to_system(seg_idx, system);
+        ++seg_idx;
         if (start_sys_idx == end_sys_idx) {
-            line_segm->set_spanner_segment_type(SpannerSegmentType::SINGLE);
+            line_segm.spanner_segment_type = SpannerSegmentType::SINGLE;
         } else if (i == start_sys_idx) {
-            line_segm->set_spanner_segment_type(SpannerSegmentType::BEGIN);
+            line_segm.spanner_segment_type = SpannerSegmentType::BEGIN;
         } else if (i > 0 && i != end_sys_idx) {
-            line_segm->set_spanner_segment_type(SpannerSegmentType::MIDDLE);
+            line_segm.spanner_segment_type = SpannerSegmentType::MIDDLE;
         } else if (i == end_sys_idx) {
-            line_segm->set_spanner_segment_type(SpannerSegmentType::END);
+            line_segm.spanner_segment_type = SpannerSegmentType::END;
         }
     }
 }
 
-void SlurTieLayout::adjust_overlapping_slurs(const loia::Vec<SpannerSegment *> &spanner_segments, const LayoutContext *ctx) {
-    loia::Vec<SlurSegment *> segments;
-    for (SpannerSegment *seg : spanner_segments) {
-        if (seg->is_slur_segment()) {
-            segments.push_back(to_slur_segment(seg));
+void SlurTieLayout::adjust_overlapping_slurs(const loia::Vec<System::SpannerSegmentRef> &segment_refs, const LayoutContext *ctx) {
+    struct SlurSegRef {
+        Slur *slur = nullptr;
+        SlurTieSegmentData *seg = nullptr;
+    };
+
+    loia::Vec<SlurSegRef> segments;
+    for (const System::SpannerSegmentRef &ref : segment_refs) {
+        if (ref.spanner && ref.spanner->is_slur()) {
+            Slur *slur = to_slur(ref.spanner);
+            if (SlurTieSegmentData *seg = slur->slur_segment_at(ref.seg_idx)) {
+                segments.push_back({slur, seg});
+            }
         }
     }
     if (segments.size() <= 1) {
         return;
     }
 
-    //how far vertically an endpoint should adjust to avoid other slur endpoints:
-    const double spatium = segments.front()->spatium();
+    const double spatium = segments.front().slur->spatium();
     const double slur_collision_vert_offset = 0.65 * spatium;
     const double slur_collision_horiz_offset = 0.2 * spatium;
     const double fuzzy_horiz_compare = 0.25 * spatium;
     auto compare = [fuzzy_horiz_compare](double x1, double x2) { return std::abs(x1 - x2) < fuzzy_horiz_compare; };
-    for (SlurSegment *slur1 : segments) {
-        for (SlurSegment *slur2 : segments) {
-            if (slur2 == slur1) {
+    for (const SlurSegRef &r1 : segments) {
+        Slur *slur1 = r1.slur;
+        SlurTieSegmentData *seg1 = r1.seg;
+        for (const SlurSegRef &r2 : segments) {
+            Slur *slur2 = r2.slur;
+            SlurTieSegmentData *seg2 = r2.seg;
+            if (seg2 == seg1) {
                 continue;
             }
-            if (slur1->slur()->end_chord() == slur2->slur()->start_chord() &&
-                compare(slur1->ups(Grip::END).p.y(), slur2->ups(Grip::START).p.y())) {
-                slur1->ups(Grip::END).p.rx() -= slur_collision_horiz_offset;
-                slur2->ups(Grip::START).p.rx() += slur_collision_horiz_offset;
-                SlurTieLayout::compute_bezier(slur1, PointF(), ctx);
-                SlurTieLayout::compute_bezier(slur2, PointF(), ctx);
+            if (slur1->end_chord() == slur2->start_chord() && compare(seg1->ups(Grip::END).p.y(), seg2->ups(Grip::START).p.y())) {
+                seg1->ups(Grip::END).p.rx() -= slur_collision_horiz_offset;
+                seg2->ups(Grip::START).p.rx() += slur_collision_horiz_offset;
+                SlurTieLayout::compute_bezier(slur1, *seg1, PointF(), ctx);
+                SlurTieLayout::compute_bezier(slur2, *seg2, PointF(), ctx);
                 continue;
             }
-
-            SlurTieSegment *slur_tie2 = to_slur_tie_segment(slur2);
 
             // slurs don't collide with themselves or slurs on other staves
-            if (slur1->v_staff_idx() != slur_tie2->v_staff_idx()) {
+            if (seg1->v_staff_idx() != seg2->v_staff_idx()) {
                 continue;
             }
             // slurs which don't overlap don't need to be checked
-            if (slur1->ups(Grip::END).p.x() < slur_tie2->ups(Grip::START).p.x() ||
-                slur_tie2->ups(Grip::END).p.x() < slur1->ups(Grip::START).p.x() || slur1->slur()->up() != slur_tie2->slur_tie()->up()) {
+            if (seg1->ups(Grip::END).p.x() < seg2->ups(Grip::START).p.x() || seg2->ups(Grip::END).p.x() < seg1->ups(Grip::START).p.x() ||
+                slur1->up() != slur2->up()) {
                 continue;
             }
             // START POINT
-            if (compare(slur1->ups(Grip::START).p.x(), slur_tie2->ups(Grip::START).p.x())) {
-                if (slur1->ups(Grip::END).p.x() > slur_tie2->ups(Grip::END).p.x() || slur_tie2->is_tie_segment()) {
-                    // slur1 is the "outside" slur
-                    slur1->ups(Grip::START).p.ry() += slur_collision_vert_offset * (slur1->slur()->up() ? -1 : 1);
-                    SlurTieLayout::compute_bezier(slur1, PointF(), ctx);
+            if (compare(seg1->ups(Grip::START).p.x(), seg2->ups(Grip::START).p.x())) {
+                if (seg1->ups(Grip::END).p.x() > seg2->ups(Grip::END).p.x()) {
+                    seg1->ups(Grip::START).p.ry() += slur_collision_vert_offset * (slur1->up() ? -1 : 1);
+                    SlurTieLayout::compute_bezier(slur1, *seg1, PointF(), ctx);
                 }
             }
             // END POINT
-            if (compare(slur1->ups(Grip::END).p.x(), slur_tie2->ups(Grip::END).p.x())) {
-                // slurs have the same endpoint
-                if (slur1->ups(Grip::START).p.x() < slur_tie2->ups(Grip::START).p.x() || slur_tie2->is_tie_segment()) {
-                    // slur1 is the "outside" slur
-                    slur1->ups(Grip::END).p.ry() += slur_collision_vert_offset * (slur1->slur()->up() ? -1 : 1);
-                    SlurTieLayout::compute_bezier(slur1, PointF(), ctx);
+            if (compare(seg1->ups(Grip::END).p.x(), seg2->ups(Grip::END).p.x())) {
+                if (seg1->ups(Grip::START).p.x() < seg2->ups(Grip::START).p.x()) {
+                    seg1->ups(Grip::END).p.ry() += slur_collision_vert_offset * (slur1->up() ? -1 : 1);
+                    SlurTieLayout::compute_bezier(slur1, *seg1, PointF(), ctx);
                 }
             }
         }
     }
 }
 
-LaissezVibSegment *SlurTieLayout::create_laissez_vib_segment(LaissezVib *item) {
+SlurTieSegmentData *SlurTieLayout::create_laissez_vib_segment(LaissezVib *item) {
     Chord *start_chord = item->start_note()->chord();
     item->set_tick(start_chord->tick());
 
@@ -1918,44 +1787,40 @@ LaissezVibSegment *SlurTieLayout::create_laissez_vib_segment(LaissezVib *item) {
     calculate_is_inside(item);
 
     item->fixup_segments(1);
-    LaissezVibSegment *segment = item->segment_at(0);
-    segment->set_spanner_segment_type(SpannerSegmentType::SINGLE);
-    segment->set_track(item->track());
-    segment->move_to_system(item->start_note()->chord()->segment()->measure()->system());
-    segment->reset_adjustment_offset();
+    SlurTieSegmentData &segment = *item->slur_segment_at(0);
+    segment.spanner_segment_type = SpannerSegmentType::SINGLE;
+    segment.track = item->track();
+    item->move_segment_to_system(0, item->start_note()->chord()->segment()->measure()->system());
+    segment.reset_adjustment_offset();
 
-    return segment;
+    return &segment;
 }
 
-void SlurTieLayout::calculate_laissez_vib_x(LaissezVibSegment *segment, SlurTiePos &s_pos, bool smufl) {
-    LaissezVib *lv = segment->laissez_vib();
-
+void SlurTieLayout::calculate_laissez_vib_x(LaissezVib *lv, SlurTieSegmentData &segment, SlurTiePos &s_pos, bool smufl) {
     compute_start_and_end_system(lv, s_pos);
     s_pos.p1 = compute_default_start_or_end_point(lv, Grip::START);
 
     correct_for_cross_staff(lv, s_pos, SpannerSegmentType::SINGLE);
 
-    if (segment->autoplace() && !segment->is_edited()) {
-        adjust_x(segment, s_pos, Grip::START);
+    if (segment.autoplace_enabled(*lv) && !segment.is_edited()) {
+        adjust_x(lv, segment, s_pos, Grip::START);
     }
 
     if (smufl) {
-        LaissezVibSegment::LayoutData *ldata = segment->mutldata();
-        ldata->symbol = lv->sym_id();
-        ldata->set_bbox(segment->sym_bbox(ldata->symbol));
-        ldata->set_shape(Shape(ldata->bbox(), segment));
-        ldata->set_mag(segment->laissez_vib()->start_note()->mag());
+        segment.symbol = lv->sym_id();
+        const RectF sym_bb = lv->sym_bbox(segment.symbol);
+        segment.shape.clear();
+        segment.shape.add(sym_bb, lv, ElementType::LAISSEZ_VIB_SEGMENT, false, segment.visible);
+        segment.mag = lv->start_note()->mag();
     }
 
-    const double width = smufl ? segment->width() : lv->absolute_from_spatium(lv->min_length());
+    const double width = smufl ? segment.width() : lv->absolute_from_spatium(lv->min_length());
 
     s_pos.p2 = PointF(s_pos.p1.x() + width, s_pos.p1.y());
 }
 
-void SlurTieLayout::calculate_laissez_vib_y(LaissezVibSegment *segment, SlurTiePos &s_pos) {
-    LaissezVib *lv = segment->laissez_vib();
-
-    adjust_yfor_ledger_lines(segment, s_pos);
+void SlurTieLayout::calculate_laissez_vib_y(LaissezVib *lv, SlurTieSegmentData &segment, SlurTiePos &s_pos) {
+    adjust_yfor_ledger_lines(lv, segment, s_pos);
 
     Note *note = lv->start_note();
     Chord *chord = note->chord();
@@ -1967,23 +1832,23 @@ void SlurTieLayout::calculate_laissez_vib_y(LaissezVibSegment *segment, SlurTieP
         const ParenthesisData &paren = note_paren_info->left;
         RectF paren_bbox = paren.bbox().translated(chord->system_pos() + paren.effective_pos());
         double adj = s_pos.p1.y() - (lv->up() ? paren_bbox.top() : paren_bbox.bottom());
-        const double paren_lv_padding = 0.1 * segment->spatium();
+        const double paren_lv_padding = 0.1 * lv->spatium();
         adj += paren_lv_padding * (lv->up() ? 1.0 : -1.0);
         s_pos.p1.ry() -= adj;
         s_pos.p2.ry() -= adj;
     }
 
-    segment->ups(Grip::START).p = s_pos.p1;
-    segment->ups(Grip::END).p = s_pos.p2;
+    segment.ups(Grip::START).p = s_pos.p1;
+    segment.ups(Grip::END).p = s_pos.p2;
 
-    if (segment->autoplace() && !segment->is_edited()) {
-        adjust_y(segment);
+    if (segment.autoplace_enabled(*lv) && !segment.is_edited()) {
+        adjust_y(lv, segment);
     } else {
-        compute_bezier(segment);
+        compute_bezier(lv, segment);
     }
 }
 
-PartialTieSegment *SlurTieLayout::create_partial_tie_segment(PartialTie *item) {
+SlurTieSegmentData *SlurTieLayout::create_partial_tie_segment(PartialTie *item) {
     Chord *chord = item->is_outgoing() ? item->start_note()->chord() : item->end_note()->chord();
     item->set_tick(chord->tick());
 
@@ -1991,19 +1856,19 @@ PartialTieSegment *SlurTieLayout::create_partial_tie_segment(PartialTie *item) {
     calculate_is_inside(item);
 
     item->fixup_segments(1);
-    PartialTieSegment *segment = item->segment_at(0);
-    segment->set_spanner_segment_type(SpannerSegmentType::SINGLE);
-    segment->move_to_system(chord->segment()->measure()->system());
-    segment->set_track(item->track());
-    segment->reset_adjustment_offset();
-    segment->mutldata()->all_jump_points_inactive = item->all_jump_points_inactive();
+    SlurTieSegmentData &segment = *item->slur_segment_at(0);
+    segment.spanner_segment_type = SpannerSegmentType::SINGLE;
+    item->move_segment_to_system(0, chord->segment()->measure()->system());
+    segment.track = item->track();
+    segment.reset_adjustment_offset();
+    segment.all_jump_points_inactive = item->all_jump_points_inactive();
 
-    return segment;
+    return &segment;
 }
 
-PartialTieSegment *SlurTieLayout::layout_partial_tie(PartialTie *item) {
+SlurTieSegmentData *SlurTieLayout::layout_partial_tie(PartialTie *item) {
     const bool outgoing = item->is_outgoing();
-    PartialTieSegment *segment = create_partial_tie_segment(item);
+    SlurTieSegmentData *segment = create_partial_tie_segment(item);
     SlurTiePos s_pos;
 
     compute_start_and_end_system(item, s_pos);
@@ -2013,26 +1878,26 @@ PartialTieSegment *SlurTieLayout::layout_partial_tie(PartialTie *item) {
         s_pos.p2 = compute_default_start_or_end_point(item, Grip::END);
     }
 
-    if (segment->autoplace() && !segment->is_edited()) {
-        adjust_x(segment, s_pos, outgoing ? Grip::START : Grip::END);
+    if (segment->autoplace_enabled(*item) && !segment->is_edited()) {
+        adjust_x(item, *segment, s_pos, outgoing ? Grip::START : Grip::END);
     }
 
     set_partial_tie_end_pos(item, s_pos);
 
     correct_for_cross_staff(item, s_pos, SpannerSegmentType::SINGLE);
 
-    adjust_yfor_ledger_lines(segment, s_pos);
+    adjust_yfor_ledger_lines(item, *segment, s_pos);
 
     segment->ups(Grip::START).p = s_pos.p1;
     segment->ups(Grip::END).p = s_pos.p2;
 
-    if (segment->autoplace() && !segment->is_edited()) {
-        adjust_y(segment);
+    if (segment->autoplace_enabled(*item) && !segment->is_edited()) {
+        adjust_y(item, *segment);
     } else {
-        compute_bezier(segment);
+        compute_bezier(item, *segment);
     }
 
-    add_line_attach_points(segment);
+    add_partial_tie_line_attach_points(item, *segment);
 
     return segment;
 }
@@ -2089,11 +1954,14 @@ void SlurTieLayout::set_partial_tie_end_pos(PartialTie *item, SlurTiePos &s_pos)
 }
 
 void SlurTieLayout::layout_laissez_vib_chord(Chord *chord, LayoutContext &ctx) {
-    // Laissez vib ties should all end at the same rightmost point while honouring each tie's minimum length
-    // Ties drawn by MuseScore can start at differing points
-    // SMuFL symbols will also start at the same point because they are of fixed length
     double chord_lv_end_point = -DBL_MAX;
-    loia::BTreeMap<LaissezVibSegment *, SlurTiePos> lv_segments_with_positions;
+
+    struct LvEntry {
+        LaissezVib *lv = nullptr;
+        SlurTiePos s_pos;
+    };
+
+    loia::Vec<LvEntry> lv_entries;
     const bool smufl_layout = ctx.conf().style_b(Sid::LAISSEZ_VIB_USE_SMUFL_SYM);
 
     for (const Note *note : chord->notes()) {
@@ -2102,32 +1970,33 @@ void SlurTieLayout::layout_laissez_vib_chord(Chord *chord, LayoutContext &ctx) {
             continue;
         }
         SlurTiePos s_pos;
-        LaissezVibSegment *lv_seg = create_laissez_vib_segment(lv);
+        SlurTieSegmentData *lv_seg = create_laissez_vib_segment(lv);
 
-        calculate_laissez_vib_x(lv_seg, s_pos, smufl_layout);
+        calculate_laissez_vib_x(lv, *lv_seg, s_pos, smufl_layout);
 
         chord_lv_end_point = std::max(chord_lv_end_point, s_pos.p2.x());
 
-        lv_segments_with_positions.insert({lv_seg, s_pos});
+        lv_entries.push_back({lv, s_pos});
     }
 
-    for (auto &seg_with_pos : lv_segments_with_positions) {
-        LaissezVibSegment *lv_seg = seg_with_pos.first;
-        Note *note = lv_seg->laissez_vib()->start_note();
-        SlurTiePos s_pos = seg_with_pos.second;
+    for (LvEntry &entry : lv_entries) {
+        LaissezVib *lv = entry.lv;
+        SlurTieSegmentData &lv_seg = *lv->slur_segment_at(0);
+        Note *note = lv->start_note();
+        SlurTiePos s_pos = entry.s_pos;
         const double x_diff = chord_lv_end_point - s_pos.p2.x();
         s_pos.p2.set_x(chord_lv_end_point);
         if (smufl_layout) {
             s_pos.p1.set_x(s_pos.p1.x() + x_diff);
         }
 
-        calculate_laissez_vib_y(lv_seg, s_pos);
+        calculate_laissez_vib_y(lv, lv_seg, s_pos);
 
-        LaissezVibSegment::LayoutData *ldata = lv_seg->mutldata();
         if (smufl_layout) {
-            ldata->set_bbox(lv_seg->sym_bbox(ldata->symbol));
-            ldata->set_shape(Shape(ldata->bbox(), lv_seg));
-            ldata->set_pos(s_pos.p1);
+            const RectF sym_bb = lv->sym_bbox(lv_seg.symbol);
+            lv_seg.shape.clear();
+            lv_seg.shape.add(sym_bb, lv, ElementType::LAISSEZ_VIB_SEGMENT, false, lv_seg.visible);
+            lv_seg.pos = s_pos.p1;
         }
 
         double y_origin = s_pos.system1->staff(chord->staff_idx())->y();
@@ -2136,7 +2005,7 @@ void SlurTieLayout::layout_laissez_vib_chord(Chord *chord, LayoutContext &ctx) {
 
         const PointF chord_pos = chord->pos() + chord->segment()->pos() + chord->measure()->pos() + PointF(0.0, y_diff);
         const PointF note_pos = chord_pos + note->pos();
-        ldata->pos_relative_to_note = s_pos.p1 - note_pos;
+        lv_seg.pos_relative_to_note = s_pos.p1 - note_pos;
 
         TLayout::fill_note_shape(note, note->mutldata());
     }
@@ -2201,13 +2070,12 @@ void SlurTieLayout::force_horizontal(Tie *tie, SlurTiePos &s_pos) {
     }
 }
 
-void SlurTieLayout::adjust_x(TieSegment *tie_segment, SlurTiePos &s_pos, Grip start_or_end) {
+void SlurTieLayout::adjust_x(Tie *tie, SlurTieSegmentData &tie_segment, SlurTiePos &s_pos, Grip start_or_end) {
     bool start = start_or_end == Grip::START;
 
     PointF &tie_point = start ? s_pos.p1 : s_pos.p2;
     double resulting_x = tie_point.x();
 
-    Tie *tie = tie_segment->tie();
     Note *note = start ? tie->start_note() : tie->end_note();
     const Note *other_note = start ? tie->end_note() : tie->start_note();
     if (!note || note->should_hide_fret()) {
@@ -2217,14 +2085,14 @@ void SlurTieLayout::adjust_x(TieSegment *tie_segment, SlurTiePos &s_pos, Grip st
     Chord *chord = note->chord();
     const Chord *other_chord = other_note ? other_note->chord() : nullptr;
     const Segment *chord_seg = chord->segment();
-    const double spatium = tie_segment->spatium();
+    const double spatium = tie->spatium();
     const double padding = 0.20 * spatium * (start ? 1 : -1); // TODO: style
     const bool is_grace =
         (chord && chord->is_grace()) || ((other_chord && other_chord->is_grace()) && chord->segment() == other_chord->segment());
 
     PointF system_pos = chord_seg->pos() + chord->measure()->pos() + (is_grace ? chord->pos() : PointF());
-    if (chord->v_staff_idx() != tie_segment->v_staff_idx()) {
-        System *system = tie_segment->system();
+    if (chord->v_staff_idx() != tie_segment.v_staff_idx()) {
+        System *system = tie_segment.system;
         double y_diff = system->staff(chord->v_staff_idx())->y() - system->staff(tie->staff_idx())->y();
         system_pos += PointF(0.0, y_diff);
     }
@@ -2243,7 +2111,7 @@ void SlurTieLayout::adjust_x(TieSegment *tie_segment, SlurTiePos &s_pos, Grip st
         }
         dots_outer_edge += system_pos.x();
         resulting_x = dots_outer_edge + padding;
-        tie_segment->add_adjustment_offset(PointF(resulting_x - tie_point.x(), 0.0), start_or_end);
+        tie_segment.add_adjustment_offset(PointF(resulting_x - tie_point.x(), 0.0), start_or_end);
         tie_point.set_x(resulting_x);
         return;
     }
@@ -2259,16 +2127,16 @@ void SlurTieLayout::adjust_x(TieSegment *tie_segment, SlurTiePos &s_pos, Grip st
     const bool avoid_stem = chord->stem() && chord->stem()->visible && chord->up() == tie->up();
 
     if (is_outer_tie_of_chord && !avoid_stem) {
-        tie_segment->add_adjustment_offset(PointF(resulting_x - tie_point.x(), 0.0), start_or_end);
+        tie_segment.add_adjustment_offset(PointF(resulting_x - tie_point.x(), 0.0), start_or_end);
         tie_point.set_x(resulting_x);
         return;
     }
 
     Shape shape = is_grace ? chord->shape().translate(system_pos) : chord_seg->staff_shape(chord->v_staff_idx()).translated(system_pos);
     bool ignore_dot = start && (is_outer_tie_of_chord || dots_placement == TieDotsPlacement::BEFORE_DOTS);
-    bool ignore_lv_seg = tie_segment->is_laissez_vib_segment();
+    bool ignore_lv_seg = tie->is_laissez_vib();
     bool ignore_arpeggio = note == chord->down_note() && !tie->up();
-    bool ignore_paren = tie_segment->is_laissez_vib_segment() && start;
+    bool ignore_paren = tie->is_laissez_vib() && start;
     auto ignore_accidental = [&](const Accidental *acc) {
         bool acc_is_inward_of_tie = tie->up() ? acc->line() >= note->line() : acc->line() <= note->line();
         return !start && is_outer_tie_of_chord && acc_is_inward_of_tie;
@@ -2303,15 +2171,15 @@ void SlurTieLayout::adjust_x(TieSegment *tie_segment, SlurTiePos &s_pos, Grip st
 
     resulting_x = start ? std::max(resulting_x, point_to_clear) : std::min(resulting_x, point_to_clear);
 
-    adjust_xfor_ledger_lines(tie_segment, start, chord, note, system_pos, padding, resulting_x);
+    adjust_xfor_ledger_lines(tie, start, chord, note, system_pos, padding, resulting_x);
 
-    tie_segment->add_adjustment_offset(PointF(resulting_x - tie_point.x(), 0.0), start_or_end);
+    tie_segment.add_adjustment_offset(PointF(resulting_x - tie_point.x(), 0.0), start_or_end);
     tie_point.set_x(resulting_x);
 }
 
-void SlurTieLayout::adjust_xfor_ledger_lines(TieSegment *tie_segment, bool start, Chord *chord, Note *note, const PointF &chord_system_pos,
+void SlurTieLayout::adjust_xfor_ledger_lines(const Tie *tie, bool start, Chord *chord, Note *note, const PointF &chord_system_pos,
                                              double padding, double &resulting_x) {
-    if (tie_segment->tie()->is_inside() || chord->ledger_lines().empty()) {
+    if (tie->is_inside() || chord->ledger_lines().empty()) {
         return;
     }
 
@@ -2345,7 +2213,7 @@ void SlurTieLayout::adjust_xfor_ledger_lines(TieSegment *tie_segment, bool start
     Shape note_shape = note->shape();
     note_shape.remove_if([&](ShapeElement &s) {
         const ElementType type = s.type();
-        if (type == ElementType::NOTEDOT || (tie_segment->is_laissez_vib_segment() && type == ElementType::LAISSEZ_VIB_SEGMENT)) {
+        if (type == ElementType::NOTEDOT || (tie->is_laissez_vib() && type == ElementType::LAISSEZ_VIB_SEGMENT)) {
             return true;
         }
         return s.item() && !s.item()->add_to_skyline();
@@ -2356,9 +2224,8 @@ void SlurTieLayout::adjust_xfor_ledger_lines(TieSegment *tie_segment, bool start
     resulting_x = start ? std::max(resulting_x, x_note_edge) : std::min(resulting_x, x_note_edge);
 }
 
-void SlurTieLayout::adjust_yfor_ledger_lines(TieSegment *tie_segment, SlurTiePos &s_pos) {
-    Tie *tie = tie_segment->tie();
-    Note *note = tie_segment->is_single_begin_type() ? tie->start_note() : tie->end_note();
+void SlurTieLayout::adjust_yfor_ledger_lines(Tie *tie, SlurTieSegmentData &tie_segment, SlurTiePos &s_pos) {
+    Note *note = tie_segment.is_single_begin_type() ? tie->start_note() : tie->end_note();
     if (!note) {
         return;
     }
@@ -2368,7 +2235,7 @@ void SlurTieLayout::adjust_yfor_ledger_lines(TieSegment *tie_segment, SlurTiePos
         return;
     }
     PointF chord_system_pos = chord->pos() + chord->segment()->pos() + chord->segment()->measure()->pos();
-    PointF &tie_point = tie_segment->is_single_begin_type() ? s_pos.p1 : s_pos.p2;
+    PointF &tie_point = tie_segment.is_single_begin_type() ? s_pos.p1 : s_pos.p2;
     double spatium = tie->spatium();
     int up_sign = tie->up() ? -1 : 1;
     double margin = 0.4 * spatium;
@@ -2380,40 +2247,38 @@ void SlurTieLayout::adjust_yfor_ledger_lines(TieSegment *tie_segment, SlurTiePos
         if (collision) {
             s_pos.p1 += PointF(0.0, -up_sign * (margin - y_diff));
             s_pos.p2 += PointF(0.0, -up_sign * (margin - y_diff));
-            compute_bezier(tie_segment);
+            compute_bezier(tie, tie_segment);
             break;
         }
     }
 }
 
-void SlurTieLayout::adjust_y(TieSegment *tie_segment) {
-    Staff *staff = tie_segment->score() ? tie_segment->score()->staff(tie_segment->v_staff_idx()) : nullptr;
+void SlurTieLayout::adjust_y(Tie *tie, SlurTieSegmentData &tie_segment) {
+    Staff *staff = tie->score() ? tie->score()->staff(tie_segment.v_staff_idx()) : nullptr;
     if (!staff) {
         return;
     }
 
-    const double spatium = tie_segment->spatium();
-    TieSegment::LayoutData *ldata = tie_segment->mutldata();
+    const double spatium = tie->spatium();
 
-    ldata->set_pos(PointF());
-    ldata->move_y(tie_segment->staff_offset_y());
+    tie_segment.pos = PointF(0.0, tie->staff_offset_y());
 
-    Fraction tick = tie_segment->tick();
+    Fraction tick = tie->tick();
 
-    compute_bezier(tie_segment);
+    compute_bezier(tie, tie_segment);
 
-    bool up = tie_segment->tie()->up();
+    bool up = tie->up();
     int up_sign = up ? -1 : 1;
 
     const double staff_line_dist = staff->line_distance(tick) * spatium;
-    const double staff_line_thickness = tie_segment->style().style_absolute(Sid::STAFF_LINE_WIDTH) * staff->staff_mag(tick);
+    const double staff_line_thickness = tie->style().style_absolute(Sid::STAFF_LINE_WIDTH) * staff->staff_mag(tick);
 
     // 1. Check for bad end point protrusion
 
-    const double end_point_y = tie_segment->ups(Grip::START).p.y();
+    const double end_point_y = tie_segment.ups(Grip::START).p.y();
     const int closest_line_to_endpoints = up ? floor(end_point_y / staff_line_dist) : ceil(end_point_y / staff_line_dist);
     const bool is_end_inside_staff = closest_line_to_endpoints >= 0 && closest_line_to_endpoints < staff->lines(tick);
-    const bool is_end_inside_ledger_lines = !is_end_inside_staff && !tie_segment->tie()->is_outer_tie_of_chord(Grip::START);
+    const bool is_end_inside_ledger_lines = !is_end_inside_staff && !tie->is_outer_tie_of_chord(Grip::START);
 
     const double half_line_thickness_correction = 0.5 * staff_line_thickness * up_sign;
     const double protrusion = std::abs(end_point_y - (closest_line_to_endpoints * spatium - half_line_thickness_correction));
@@ -2422,19 +2287,19 @@ void SlurTieLayout::adjust_y(TieSegment *tie_segment) {
     bool bad_intersection = protrusion < bad_intersection_limit && (is_end_inside_staff || is_end_inside_ledger_lines);
     if (bad_intersection) {
         double corrected_y = closest_line_to_endpoints * spatium + half_line_thickness_correction + bad_intersection_limit * up_sign;
-        tie_segment->add_adjustment_offset(PointF(0.0, corrected_y - end_point_y), Grip::START);
-        tie_segment->add_adjustment_offset(PointF(0.0, corrected_y - end_point_y), Grip::END);
-        tie_segment->ups(Grip::START).p.set_y(corrected_y);
-        tie_segment->ups(Grip::END).p.set_y(corrected_y);
-        compute_bezier(tie_segment);
+        tie_segment.add_adjustment_offset(PointF(0.0, corrected_y - end_point_y), Grip::START);
+        tie_segment.add_adjustment_offset(PointF(0.0, corrected_y - end_point_y), Grip::END);
+        tie_segment.ups(Grip::START).p.set_y(corrected_y);
+        tie_segment.ups(Grip::END).p.set_y(corrected_y);
+        compute_bezier(tie, tie_segment);
     }
 
     // 2. Check for bad arc protrusion
 
-    RectF tie_segment_b_box = tie_segment->ldata()->bbox();
+    RectF tie_segment_b_box = tie_segment.bbox();
     double tie_length = tie_segment_b_box.width();
     double tie_height = tie_segment_b_box.height();
-    double mid_thickness = tie_segment->ldata()->mid_thickness() * 2;
+    double mid_thickness = tie_segment.mid_thickness * 2;
     double y_outer_apogee = up ? tie_segment_b_box.top() : tie_segment_b_box.bottom();
     double y_inner_apogee = y_outer_apogee - mid_thickness * up_sign;
     double y_mid_apogee = 0.5 * (y_outer_apogee + y_inner_apogee);
@@ -2460,18 +2325,17 @@ void SlurTieLayout::adjust_y(TieSegment *tie_segment) {
     bool is_small_tie = tie_length < 2.0 * spatium && tie_height < 0.7 * spatium;
     // For ties this small, try to fit them within a staff space before changing their arc
     if (is_small_tie) {
-        Tie *tie2 = tie_segment->tie();
-        bool is_inside = tie2->is_inside();
-        bool is_outer_of_chord = tie2->is_outer_tie_of_chord(Grip::START) || tie2->is_outer_tie_of_chord(Grip::END);
-        bool has_tied_second_inside = tie2->has_tied_second_inside();
-        if (!is_inside && !is_outer_of_chord && !has_tied_second_inside && !has_end_point_above_note(tie_segment)) {
-            double current_y = tie_segment->ups(Grip::START).p.y();
+        bool is_inside = tie->is_inside();
+        bool is_outer_of_chord = tie->is_outer_tie_of_chord(Grip::START) || tie->is_outer_tie_of_chord(Grip::END);
+        bool has_tied_second_inside = tie->has_tied_second_inside();
+        if (!is_inside && !is_outer_of_chord && !has_tied_second_inside && !has_end_point_above_note(tie, tie_segment)) {
+            double current_y = tie_segment.ups(Grip::START).p.y();
             double y_correction = -up_sign * (bad_arc_intersection_limit - outward_margin);
-            tie_segment->add_adjustment_offset(PointF(0.0, y_correction), Grip::START);
-            tie_segment->add_adjustment_offset(PointF(0.0, y_correction), Grip::END);
-            tie_segment->ups(Grip::START).p.set_y(current_y + y_correction);
-            tie_segment->ups(Grip::END).p.set_y(current_y + y_correction);
-            compute_bezier(tie_segment);
+            tie_segment.add_adjustment_offset(PointF(0.0, y_correction), Grip::START);
+            tie_segment.add_adjustment_offset(PointF(0.0, y_correction), Grip::END);
+            tie_segment.ups(Grip::START).p.set_y(current_y + y_correction);
+            tie_segment.ups(Grip::END).p.set_y(current_y + y_correction);
+            compute_bezier(tie, tie_segment);
             return;
         } else {
             correct_outwards = true;
@@ -2485,23 +2349,23 @@ void SlurTieLayout::adjust_y(TieSegment *tie_segment) {
     if (correct_outwards) {
         if (rest > 0) {
             rest *= up_sign;
-            double current_y = tie_segment->ups(Grip::START).p.y();
-            tie_segment->add_adjustment_offset(PointF(0.0, rest), Grip::START);
-            tie_segment->add_adjustment_offset(PointF(0.0, rest), Grip::END);
-            tie_segment->ups(Grip::START).p.set_y(current_y + rest);
-            tie_segment->ups(Grip::END).p.set_y(current_y + rest);
+            double current_y = tie_segment.ups(Grip::START).p.y();
+            tie_segment.add_adjustment_offset(PointF(0.0, rest), Grip::START);
+            tie_segment.add_adjustment_offset(PointF(0.0, rest), Grip::END);
+            tie_segment.ups(Grip::START).p.set_y(current_y + rest);
+            tie_segment.ups(Grip::END).p.set_y(current_y + rest);
         }
-        compute_bezier(tie_segment, PointF(0.0, -arc_correction));
+        compute_bezier(tie, tie_segment, PointF(0.0, -arc_correction));
     } else if (correct_inwards) {
-        compute_bezier(tie_segment, PointF(0.0, arc_correction));
+        compute_bezier(tie, tie_segment, PointF(0.0, arc_correction));
     }
 }
 
-bool SlurTieLayout::has_end_point_above_note(TieSegment *tie_segment) {
-    Note *start_note = tie_segment->tie()->start_note();
-    Note *end_note = tie_segment->tie()->end_note();
+bool SlurTieLayout::has_end_point_above_note(const Tie *tie, const SlurTieSegmentData &tie_segment) {
+    Note *start_note = tie->start_note();
+    Note *end_note = tie->end_note();
 
-    if ((tie_segment->is_single_begin_type() && !start_note) || (tie_segment->is_single_end_type() && !end_note)) {
+    if ((tie_segment.is_single_begin_type() && !start_note) || (tie_segment.is_single_end_type() && !end_note)) {
         return false;
     }
 
@@ -2511,51 +2375,55 @@ bool SlurTieLayout::has_end_point_above_note(TieSegment *tie_segment) {
     Chord *end_chord = end_note->chord();
     PointF end_note_pos = end_note->pos() + end_chord->pos() + end_chord->segment()->pos() + end_chord->measure()->pos();
 
-    PointF tie_start_pos = tie_segment->ups(Grip::START).pos();
-    PointF tie_end_pos = tie_segment->ups(Grip::END).pos();
+    PointF tie_start_pos = tie_segment.ups(Grip::START).pos();
+    PointF tie_end_pos = tie_segment.ups(Grip::END).pos();
 
     return (tie_start_pos.x() < start_note_pos.x() + start_note->width() && !start_note->should_hide_fret()) ||
            (tie_end_pos.x() > end_note_pos.x() && !end_note->should_hide_fret());
 }
 
-void SlurTieLayout::resolve_vertical_tie_collisions(const loia::Vec<TieSegment *> &stacked_ties) {
+void SlurTieLayout::resolve_vertical_tie_collisions(const loia::Vec<TieSegRef> &stacked_ties) {
     if (stacked_ties.size() < 2) {
         return;
     }
 
-    loia::SmallVec<TieSegment *, 8> downward_ties;
-    loia::SmallVec<TieSegment *, 8> upward_ties;
-    for (TieSegment *tie_segment : stacked_ties) {
-        if (!tie_segment->tie()->up()) {
-            downward_ties.push_back(tie_segment);
+    loia::SmallVec<TieSegRef, 8> downward_ties;
+    loia::SmallVec<TieSegRef, 8> upward_ties;
+    for (const TieSegRef &ref : stacked_ties) {
+        if (!ref.tie->up()) {
+            downward_ties.push_back(ref);
         } else {
-            upward_ties.push_back(tie_segment);
+            upward_ties.push_back(ref);
         }
     }
 
-    auto fix_tie_collision = [](TieSegment *this_tie, TieSegment *next_tie) {
-        double spatium = this_tie->spatium();
-        bool up = this_tie->tie()->up();
+    auto fix_tie_collision = [](const TieSegRef &this_ref, const TieSegRef &next_ref) {
+        Tie *this_tie_owner = this_ref.tie;
+        Tie *next_tie_owner = next_ref.tie;
+        SlurTieSegmentData &this_tie = *this_ref.seg;
+        SlurTieSegmentData &next_tie = *next_ref.seg;
+
+        double spatium = this_tie_owner->spatium();
+        bool up = this_tie_owner->up();
         int up_sign = up ? -1 : 1;
 
-        double this_tie_outer_y = up ? this_tie->ldata()->bbox().top() : this_tie->ldata()->bbox().bottom();
-        double next_tie_inner_y =
-            (up ? next_tie->ldata()->bbox().top() : next_tie->ldata()->bbox().bottom()) - up_sign * 2 * next_tie->ldata()->mid_thickness();
+        double this_tie_outer_y = up ? this_tie.bbox().top() : this_tie.bbox().bottom();
+        double next_tie_inner_y = (up ? next_tie.bbox().top() : next_tie.bbox().bottom()) - up_sign * 2 * next_tie.mid_thickness;
         double clearance_margin = 0.15 * spatium;
         bool collision = up_sign * (next_tie_inner_y - this_tie_outer_y) < clearance_margin;
         if (!collision) {
             return;
         }
 
-        if (!this_tie->score()) {
+        if (!this_tie_owner->score()) {
             return;
         }
-        Staff *staff = this_tie->score() ? this_tie->score()->staff(this_tie->v_staff_idx()) : nullptr;
+        Staff *staff = this_tie_owner->score()->staff(this_tie.v_staff_idx());
         if (!staff) {
             return;
         }
 
-        Fraction tick = this_tie->tick();
+        Fraction tick = this_tie_owner->tick();
         double y_mid_point = 0.5 * (this_tie_outer_y + next_tie_inner_y);
         double half_line_dist = 0.5 * staff->line_distance(tick) * spatium;
         int mid_line = round(y_mid_point / half_line_dist);
@@ -2567,16 +2435,16 @@ void SlurTieLayout::resolve_vertical_tie_collisions(const loia::Vec<TieSegment *
         double this_tie_y_correction = y_mid_point - up_sign * 0.5 * clearance_margin - this_tie_outer_y;
         double next_tie_y_correction = y_mid_point + up_sign * 0.5 * clearance_margin - next_tie_inner_y;
 
-        double this_shoulder_off = this_tie->adjustment_offset(Grip::BEZIER1).y();
-        double next_shoulder_off = next_tie->adjustment_offset(Grip::BEZIER1).y();
+        double this_shoulder_off = this_tie.adjustment_offset(Grip::BEZIER1).y();
+        double next_shoulder_off = next_tie.adjustment_offset(Grip::BEZIER1).y();
         // Subtract it otherwise it gets summed twice
-        this_tie->add_adjustment_offset(PointF(0.0, -this_shoulder_off), Grip::BEZIER1);
-        this_tie->add_adjustment_offset(PointF(0.0, -this_shoulder_off), Grip::BEZIER2);
-        next_tie->add_adjustment_offset(PointF(0.0, -next_shoulder_off), Grip::BEZIER1);
-        next_tie->add_adjustment_offset(PointF(0.0, -next_shoulder_off), Grip::BEZIER2);
+        this_tie.add_adjustment_offset(PointF(0.0, -this_shoulder_off), Grip::BEZIER1);
+        this_tie.add_adjustment_offset(PointF(0.0, -this_shoulder_off), Grip::BEZIER2);
+        next_tie.add_adjustment_offset(PointF(0.0, -next_shoulder_off), Grip::BEZIER1);
+        next_tie.add_adjustment_offset(PointF(0.0, -next_shoulder_off), Grip::BEZIER2);
 
-        compute_bezier(this_tie, PointF(0.0, -up_sign * (this_shoulder_off + this_tie_y_correction)));
-        compute_bezier(next_tie, PointF(0.0, -up_sign * (next_shoulder_off + next_tie_y_correction)));
+        compute_bezier(this_tie_owner, this_tie, PointF(0.0, -up_sign * (this_shoulder_off + this_tie_y_correction)));
+        compute_bezier(next_tie_owner, next_tie, PointF(0.0, -up_sign * (next_shoulder_off + next_tie_y_correction)));
     };
 
     if (upward_ties.size() >= 2) {
@@ -2663,9 +2531,9 @@ void SlurTieLayout::compute_up(Slur *slur, LayoutContext &ctx) {
     }
 }
 
-void SlurTieLayout::compute_bezier(TieSegment *tie_seg, PointF shoulder_offset) {
-    const PointF tie_start = tie_seg->ups(Grip::START).p + tie_seg->ups(Grip::START).off;
-    const PointF tie_end = tie_seg->ups(Grip::END).p + tie_seg->ups(Grip::END).off;
+void SlurTieLayout::compute_bezier(Tie *tie, SlurTieSegmentData &tie_seg, PointF shoulder_offset) {
+    const PointF tie_start = tie_seg.ups(Grip::START).p + tie_seg.ups(Grip::START).off;
+    const PointF tie_end = tie_seg.ups(Grip::END).p + tie_seg.ups(Grip::END).off;
     if (!muse::real_is_equal_or_more(tie_end.x(), tie_start.x())) {
         return;
     }
@@ -2682,21 +2550,21 @@ void SlurTieLayout::compute_bezier(TieSegment *tie_seg, PointF shoulder_offset) 
     tie_end_normalized = t.map(tie_end_normalized); // apply that rotation
     shoulder_offset = t.map(shoulder_offset);       // also apply to shoulderOffset
 
-    const double spatium_value = tie_seg->spatium();
+    const double spatium_value = tie->spatium();
     double tie_length_in_sp = tie_end_normalized.x() / spatium_value;
 
-    const double min_shoulder_height = tie_seg->min_shoulder_height();
-    const double max_shoulder_height = tie_seg->max_shoulder_height();
+    const double min_shoulder_height = tie->min_shoulder_height();
+    const double max_shoulder_height = tie->max_shoulder_height();
     double shoulder_h = min_shoulder_height + spatium_value * 0.3 * sqrt(std::abs(tie_length_in_sp - 1));
     shoulder_h = std::clamp(shoulder_h, min_shoulder_height, max_shoulder_height);
 
     shoulder_h -= shoulder_offset.y();
 
-    PointF shoulder_adjust_offset = tie_seg->tie()->up() ? PointF(0.0, shoulder_offset.y()) : PointF(0.0, -shoulder_offset.y());
-    tie_seg->add_adjustment_offset(shoulder_adjust_offset, Grip::BEZIER1);
-    tie_seg->add_adjustment_offset(shoulder_adjust_offset, Grip::BEZIER2);
+    PointF shoulder_adjust_offset = tie->up() ? PointF(0.0, shoulder_offset.y()) : PointF(0.0, -shoulder_offset.y());
+    tie_seg.add_adjustment_offset(shoulder_adjust_offset, Grip::BEZIER1);
+    tie_seg.add_adjustment_offset(shoulder_adjust_offset, Grip::BEZIER2);
 
-    if (!tie_seg->tie()->up()) {
+    if (!tie->up()) {
         shoulder_h = -shoulder_h;
     }
 
@@ -2711,15 +2579,15 @@ void SlurTieLayout::compute_bezier(TieSegment *tie_seg, PointF shoulder_offset) 
     const PointF bezier1(bezier1_x, -shoulder_h);
     const PointF bezier2(bezier2_x, -shoulder_h);
 
-    compute_mid_thickness(tie_seg, tie_length_in_sp);
+    compute_mid_thickness(tie, false, tie->style_type(), tie->scaling_factor(), tie_seg, tie_length_in_sp);
 
     PointF tie_thickness(0.0, 0.0);
-    if (tie_seg->tie()->style_type() == SlurStyleType::SOLID) {
-        tie_thickness.set_y(tie_seg->ldata()->mid_thickness());
+    if (tie->style_type() == SlurStyleType::SOLID) {
+        tie_thickness.set_y(tie_seg.mid_thickness);
     }
 
-    const PointF bezier1_offset = t.map(tie_seg->ups(Grip::BEZIER1).off);
-    const PointF bezier2_offset = t.map(tie_seg->ups(Grip::BEZIER2).off);
+    const PointF bezier1_offset = t.map(tie_seg.ups(Grip::BEZIER1).off);
+    const PointF bezier2_offset = t.map(tie_seg.ups(Grip::BEZIER2).off);
 
     //-----------------------------------calculate p6
     const PointF bezier1_final = bezier1 + bezier1_offset;
@@ -2731,7 +2599,7 @@ void SlurTieLayout::compute_bezier(TieSegment *tie_seg, PointF shoulder_offset) 
     PainterPath path = PainterPath();
     path.move_to(PointF());
     path.cubic_to(bezier1 + bezier1_offset - tie_thickness, bezier2 + bezier2_offset - tie_thickness, tie_end_normalized);
-    if (tie_seg->tie()->style_type() == SlurStyleType::SOLID) {
+    if (tie->style_type() == SlurStyleType::SOLID) {
         path.cubic_to(bezier2 + bezier2_offset + tie_thickness, bezier1 + bezier1_offset + tie_thickness, PointF());
     }
 
@@ -2740,48 +2608,41 @@ void SlurTieLayout::compute_bezier(TieSegment *tie_seg, PointF shoulder_offset) 
     t.translate(tie_start.x(), tie_start.y());
     t.rotate_radians(tie_angle);
     path = t.map(path);
-    tie_seg->mutldata()->path.set_value(path);
+    tie_seg.path = path;
 
-    tie_seg->ups(Grip::BEZIER1).p = t.map(bezier1);
-    tie_seg->ups(Grip::BEZIER2).p = t.map(bezier2);
-    tie_seg->ups(Grip::END).p = t.map(tie_end_normalized) - tie_seg->ups(Grip::END).off;
-    tie_seg->ups(Grip::DRAG).p = t.map(tie_drag);
-    tie_seg->ups(Grip::SHOULDER).p = t.map(tie_shoulder);
+    tie_seg.ups(Grip::BEZIER1).p = t.map(bezier1);
+    tie_seg.ups(Grip::BEZIER2).p = t.map(bezier2);
+    tie_seg.ups(Grip::END).p = t.map(tie_end_normalized) - tie_seg.ups(Grip::END).off;
+    tie_seg.ups(Grip::DRAG).p = t.map(tie_drag);
+    tie_seg.ups(Grip::SHOULDER).p = t.map(tie_shoulder);
 
-    fill_shape(tie_seg, tie_length_in_sp);
+    fill_shape(tie, spanner_segment_type(tie->type()), tie->style_type(), tie_seg, tie_length_in_sp);
 }
 
-void SlurTieLayout::compute_bezier(SlurSegment *slur_seg, PointF shoulder_offset, const LayoutContext *ctx) {
-    /* ************************************************
-     * LEGEND: pp1 = start point
-     *         pp2 = end point
-     *         p2 = end point (in slur coordinates)
-     *         p3 = first bezier point (in slur coord.)
-     *         p4 = second bezier point (in slur coord.)
-     *         p5 = whole slur drag point (in slur coord.)
-     *         p6 = shoulder drag point (in slur coord.)
-     * REMEMBER! ups().pos() = ups().p + ups().off
-     * ***********************************************/
+static void compute_slur_bezier_impl(
+    EngravingItem *owner, ElementType seg_type, bool is_tapping_half_slur, Slur *as_slur, bool up, SlurStyleType style_type,
+    double scaling_factor, const ChordRest *start_cr, const ChordRest *end_cr, SlurTieSegmentData &slur_seg, PointF shoulder_offset,
+    const LayoutContext *ctx, void (*adjust_end_points_fn)(const EngravingItem *, bool, SlurTieSegmentData &),
+    double (*compute_shoulder_h_fn)(const EngravingItem *, bool, bool, const ChordRest *, const ChordRest *, double, PointF),
+    void (*avoid_collisions_fn)(Slur *, SlurTieSegmentData &, PointF &, PointF &, PointF &, PointF &, Transform &, double &,
+                                const LayoutContext *),
+    void (*compute_mid_thickness_fn)(const EngravingItem *, bool, SlurStyleType, double, SlurTieSegmentData &, double),
+    void (*fill_shape_fn)(const EngravingItem *, ElementType, SlurStyleType, SlurTieSegmentData &, double)) {
     // Avoid bad staff line intersections
-    if (slur_seg->autoplace()) {
-        adjust_end_points(slur_seg);
+    if (slur_seg.autoplace) {
+        adjust_end_points_fn(owner, up, slur_seg);
     }
-    // If end point adjustment is locked, restore the endpoints to
-    // where they were before
-    if (slur_seg->is_end_points_edited()) {
-        slur_seg->ups(Grip::START).off += slur_seg->end_point_off1();
-        slur_seg->ups(Grip::END).off += slur_seg->end_point_off2();
+    // If end point adjustment is locked, restore the endpoints to where they were before
+    if (slur_seg.is_end_points_edited()) {
+        slur_seg.ups(Grip::START).off += slur_seg.end_point_off1;
+        slur_seg.ups(Grip::END).off += slur_seg.end_point_off2;
     }
     // Get start and end points (have been calculated before)
-    PointF pp1 = slur_seg->ups(Grip::START).p + slur_seg->ups(Grip::START).off;
-    PointF pp2 = slur_seg->ups(Grip::END).p + slur_seg->ups(Grip::END).off;
-    // Keep track of the original value before it gets changed
+    PointF pp1 = slur_seg.ups(Grip::START).p + slur_seg.ups(Grip::START).off;
+    PointF pp2 = slur_seg.ups(Grip::END).p + slur_seg.ups(Grip::END).off;
     PointF oldp1 = pp1;
     PointF oldp2 = pp2;
 
-    // Set up coordinate transforms
-    // CAUTION: transform operations are applies in reverse order to how
-    // they are added to the transformation.
     double slur_angle = atan((pp2.y() - pp1.y()) / (pp2.x() - pp1.x()));
     Transform rotate;
     rotate.rotate_radians(-slur_angle);
@@ -2789,20 +2650,14 @@ void SlurTieLayout::compute_bezier(SlurSegment *slur_seg, PointF shoulder_offset
     to_slur_coordinates.rotate_radians(-slur_angle);
     to_slur_coordinates.translate(-pp1.x(), -pp1.y());
     Transform to_system_coordinates = to_slur_coordinates.inverted();
-    // Transform p2 and shoulder offset
     PointF p2 = to_slur_coordinates.map(pp2);
     shoulder_offset = rotate.map(shoulder_offset);
 
-    // COMPUTE DEFAULT SLUR SHAPE
-    // Compute default shoulder height and width
-    double spatium_value = slur_seg->spatium();
-    double shoulder_w; // expressed as fraction of slur-length
+    double spatium_value = owner->spatium();
+    double shoulder_w;
     double d = p2.x() / spatium_value;
 
     if (d < 0) {
-        //! NOTE A negative d means that end point is before the start point.
-        //! This only exists as a temporary state when horizontal spacing hasn't yet been computed,
-        //! and it makes no sense for any of the following calculations
         return;
     }
 
@@ -2816,102 +2671,183 @@ void SlurTieLayout::compute_bezier(SlurSegment *slur_seg, PointF shoulder_offset
         shoulder_w = 0.7;
     }
 
-    double shoulder_h = compute_shoulder_height(slur_seg, d, shoulder_offset);
+    double shoulder_h = compute_shoulder_h_fn(owner, is_tapping_half_slur, up, start_cr, end_cr, d, shoulder_offset);
 
     double c = p2.x();
     double c1 = (c - c * shoulder_w) * .5 + shoulder_offset.x();
     double c2 = c1 + c * shoulder_w + shoulder_offset.x();
     PointF p3(c1, -shoulder_h);
     PointF p4(c2, -shoulder_h);
-    // Set Bezier points default position
-    slur_seg->ups(Grip::BEZIER1).p = to_system_coordinates.map(p3);
-    slur_seg->ups(Grip::BEZIER2).p = to_system_coordinates.map(p4);
-    // Add offsets
-    p3 += shoulder_offset + rotate.map(slur_seg->ups(Grip::BEZIER1).off);
-    p4 += shoulder_offset + rotate.map(slur_seg->ups(Grip::BEZIER2).off);
-    slur_seg->ups(Grip::BEZIER1).off += rotate.inverted().map(shoulder_offset);
-    slur_seg->ups(Grip::BEZIER2).off += rotate.inverted().map(shoulder_offset);
+    slur_seg.ups(Grip::BEZIER1).p = to_system_coordinates.map(p3);
+    slur_seg.ups(Grip::BEZIER2).p = to_system_coordinates.map(p4);
+    p3 += shoulder_offset + rotate.map(slur_seg.ups(Grip::BEZIER1).off);
+    p4 += shoulder_offset + rotate.map(slur_seg.ups(Grip::BEZIER2).off);
+    slur_seg.ups(Grip::BEZIER1).off += rotate.inverted().map(shoulder_offset);
+    slur_seg.ups(Grip::BEZIER2).off += rotate.inverted().map(shoulder_offset);
 
-    // ADAPT SLUR SHAPE AND ENDPOINT POSITION
-    // to clear collisions with underlying items
-    if (slur_seg->autoplace() && !slur_seg->is_tapping_half_slur_segment()) {
-        avoid_collisions(slur_seg, pp1, p2, p3, p4, to_system_coordinates, slur_angle, ctx);
+    if (slur_seg.autoplace && !is_tapping_half_slur && as_slur) {
+        avoid_collisions_fn(as_slur, slur_seg, pp1, p2, p3, p4, to_system_coordinates, slur_angle, ctx);
     }
 
-    // Re-check end points for bad staff line collisions
-    slur_seg->ups(Grip::START).p = pp1 - slur_seg->ups(Grip::START).off;
-    slur_seg->ups(Grip::END).p = to_system_coordinates.map(p2) - slur_seg->ups(Grip::END).off;
-    adjust_end_points(slur_seg);
-    PointF newpp1 = slur_seg->ups(Grip::START).p + slur_seg->ups(Grip::START).off;
+    slur_seg.ups(Grip::START).p = pp1 - slur_seg.ups(Grip::START).off;
+    slur_seg.ups(Grip::END).p = to_system_coordinates.map(p2) - slur_seg.ups(Grip::END).off;
+    adjust_end_points_fn(owner, up, slur_seg);
+    PointF newpp1 = slur_seg.ups(Grip::START).p + slur_seg.ups(Grip::START).off;
     PointF difference = rotate.map(newpp1 - pp1);
     pp1 = newpp1;
-    pp2 = slur_seg->ups(Grip::END).p + slur_seg->ups(Grip::END).off;
+    pp2 = slur_seg.ups(Grip::END).p + slur_seg.ups(Grip::END).off;
     p3 -= difference;
     p4 -= difference;
-    // Keep track of how much the end points position has changed
-    if (!slur_seg->is_end_points_edited()) {
-        slur_seg->set_end_point_off1(pp1 - oldp1);
-        slur_seg->set_end_point_off2(pp2 - oldp2);
+    if (!slur_seg.is_end_points_edited()) {
+        slur_seg.end_point_off1 = pp1 - oldp1;
+        slur_seg.end_point_off2 = pp2 - oldp2;
     } else {
-        slur_seg->set_end_point_off1(PointF());
-        slur_seg->set_end_point_off2(PointF());
+        slur_seg.end_point_off1 = PointF();
+        slur_seg.end_point_off2 = PointF();
     }
-    // Recompute the transformation because pp1 and pp1 may have changed
     to_slur_coordinates.reset();
     to_slur_coordinates.rotate_radians(-slur_angle);
     to_slur_coordinates.translate(-pp1.x(), -pp1.y());
     to_system_coordinates = to_slur_coordinates.inverted();
     p2 = to_slur_coordinates.map(pp2);
 
-    // Calculate p5 and p6
-    PointF p5 = 0.5 * p2;        // mid-point between pp1 and p2
-    PointF p6 = 0.5 * (p3 + p4); // mid-point between p3 and p4
+    PointF p5 = 0.5 * p2;
+    PointF p6 = 0.5 * (p3 + p4);
 
-    // Update all slur points after collision avoidance
-    slur_seg->ups(Grip::BEZIER1).p = to_system_coordinates.map(p3) - slur_seg->ups(Grip::BEZIER1).off;
-    slur_seg->ups(Grip::BEZIER2).p = to_system_coordinates.map(p4) - slur_seg->ups(Grip::BEZIER2).off;
-    slur_seg->ups(Grip::DRAG).p = to_system_coordinates.map(p5);
-    slur_seg->ups(Grip::SHOULDER).p = to_system_coordinates.map(p6);
+    slur_seg.ups(Grip::BEZIER1).p = to_system_coordinates.map(p3) - slur_seg.ups(Grip::BEZIER1).off;
+    slur_seg.ups(Grip::BEZIER2).p = to_system_coordinates.map(p4) - slur_seg.ups(Grip::BEZIER2).off;
+    slur_seg.ups(Grip::DRAG).p = to_system_coordinates.map(p5);
+    slur_seg.ups(Grip::SHOULDER).p = to_system_coordinates.map(p6);
 
-    // Set slur thickness
-    compute_mid_thickness(slur_seg, p2.x() / slur_seg->spatium());
+    compute_mid_thickness_fn(owner, true, style_type, scaling_factor, slur_seg, p2.x() / spatium_value);
 
     PointF thick(0.0, 0.0);
-    if (slur_seg->slur()->style_type() == SlurStyleType::SOLID) {
-        thick.set_y(slur_seg->ldata()->mid_thickness());
+    if (style_type == SlurStyleType::SOLID) {
+        thick.set_y(slur_seg.mid_thickness);
     }
 
-    // Set path
     PainterPath path = PainterPath();
     path.move_to(PointF());
     path.cubic_to(p3 - thick, p4 - thick, p2);
-    if (slur_seg->slur()->style_type() == SlurStyleType::SOLID) {
+    if (style_type == SlurStyleType::SOLID) {
         path.cubic_to(p4 + thick, p3 + thick, PointF());
     }
 
     path = to_system_coordinates.map(path);
-    slur_seg->mutldata()->path.set_value(path);
+    slur_seg.path = path;
 
-    fill_shape(slur_seg, p2.x() / slur_seg->spatium());
+    fill_shape_fn(owner, seg_type, style_type, slur_seg, p2.x() / spatium_value);
 }
 
-double SlurTieLayout::compute_shoulder_height(SlurSegment *slur_seg, double slur_length_in_sp, PointF shoulder_offset) {
-    double spatium = slur_seg->spatium();
+void SlurTieLayout::compute_bezier(Slur *slur, SlurTieSegmentData &slur_seg, PointF shoulder_offset, const LayoutContext *ctx) {
+    compute_slur_bezier_impl(slur, spanner_segment_type(slur->type()), false, slur, slur->up(), slur->style_type(), slur->scaling_factor(),
+                             slur->start_cr(), slur->end_cr(), slur_seg, shoulder_offset, ctx, &adjust_end_points, &compute_shoulder_height,
+                             &avoid_collisions, &compute_mid_thickness, &fill_shape);
+}
 
-    if (slur_seg->is_tapping_half_slur_segment()) {
-        double shoulder_h = (slur_seg->staff_type()->is_tab_staff() ? 1.0 : 0.6) * spatium;
-        return slur_seg->slur()->up() ? shoulder_h : -shoulder_h;
+void SlurTieLayout::layout_tapping_half_slur(Tapping *tapping, TappingHalfSlurData &half_slur, System *system, LayoutContext &ctx) {
+    Chord *chord = tapping->parent() && tapping->parent()->is_chord() ? to_chord(tapping->parent()) : nullptr;
+    if (!chord || !chord->measure()) {
+        return;
+    }
+
+    SlurTieSegmentData &seg = half_slur.seg;
+    seg.system = system;
+    seg.spanner_segment_type = SpannerSegmentType::SINGLE;
+
+    switch (half_slur.slur_direction) {
+        case DirectionV::UP: half_slur.up = true; break;
+        case DirectionV::DOWN: half_slur.up = false; break;
+        case DirectionV::AUTO:
+            if (chord->on_jianpu_staff()) {
+                half_slur.up = ctx.conf().style().style_v(Sid::JIANPU_DIMINUTION_BEAM_PLACEMENT).value<PlacementV>() != PlacementV::ABOVE;
+            } else {
+                half_slur.up = !chord->up();
+                if (chord->measure()->has_rendered_voices(chord->staff_idx(), chord->tick(), chord->ticks())) {
+                    half_slur.up = chord->voice() == 0;
+                }
+            }
+            break;
+    }
+
+    SlurTiePos s_pos;
+    Slur::StemFloated stem_floated;
+    compute_slur_pos_common(tapping, chord, chord, half_slur.up, stem_floated, &s_pos, ctx, &stem_side_for_beam, &fix_articulations,
+                            &default_stem_length_start, &default_stem_length_end, &avoid_pre_bends_on_tab);
+    const bool use_jianpu = tapping->on_jianpu_staff();
+    Note *note2 = half_slur.up || use_jianpu ? chord->up_note() : chord->down_note();
+    if (note2) {
+        adjust_for_tapping_half_slurs(tapping, half_slur.up, &s_pos, note2);
+    }
+
+    PointF p2 = s_pos.p2;
+    const double horizontal_tie_clearance = 0.35 * tapping->spatium();
+    const double tie_clearance = 0.65 * tapping->spatium();
+    Tie *tie = (half_slur.up ? chord->up_note() : chord->down_note())->tie_back();
+    if (tie && (tie->is_inside() || tie->up() != half_slur.up || tie_segment_should_be_skipped(tie))) {
+        tie = nullptr;
+    }
+    bool adjusted_vertically = false;
+    if (tie && !tie->segments_empty()) {
+        PointF end_point = tie->slur_segment_at(0)->ups(Grip::END).pos();
+        if (half_slur.up && tie->up()) {
+            if (end_point.y() - p2.y() < tie_clearance) {
+                p2.ry() = end_point.y() - tie_clearance;
+                adjusted_vertically = true;
+            }
+        } else if (!half_slur.up && !tie->up()) {
+            if (p2.y() - end_point.y() < tie_clearance) {
+                p2.ry() = end_point.y() + tie_clearance;
+                adjusted_vertically = true;
+            }
+        }
+    }
+    Tie *tie_for = chord->up_note()->tie_for();
+    if (!adjusted_vertically && tie_for && (tie_for->is_partial_tie() || !tie_for->is_inside()) && tie_for->up() == half_slur.up &&
+        !tie_segment_should_be_skipped(tie_for)) {
+        if (!tie_for->segments_empty() && std::abs(tie_for->front_slur_segment()->ups(Grip::START).pos().y() - p2.y()) < tie_clearance) {
+            p2.rx() -= horizontal_tie_clearance;
+        }
+    }
+
+    const PointF p1 = p2 - PointF(2.5 * tapping->spatium(), 0.0);
+
+    const StaffType *st_type = tapping->staff_type();
+    if (st_type && st_type->is_hidden_element_on_tab(Sid::SLUR_SHOW_TAB_COMMON, Sid::SLUR_SHOW_TAB_SIMPLE)) {
+        seg.skip_draw = true;
+        return;
+    }
+
+    seg.skip_draw = false;
+    seg.pos = PointF(0.0, tapping->staff_offset_y());
+    seg.ups(Grip::START).p = p1;
+    seg.ups(Grip::END).p = p2;
+    seg.extra_height = 0.0;
+
+    const double scaling_factor = chord->is_grace() ? to_chord(chord->parent())->intrinsic_mag() : chord->intrinsic_mag();
+    compute_slur_bezier_impl(tapping, ElementType::TAPPING_HALF_SLUR_SEGMENT, true, nullptr, half_slur.up, half_slur.style_type,
+                             scaling_factor, chord, chord, seg, PointF(), &ctx, &adjust_end_points, &compute_shoulder_height,
+                             &avoid_collisions, &compute_mid_thickness, &fill_shape);
+}
+
+double SlurTieLayout::compute_shoulder_height(const EngravingItem *owner, bool is_tapping_half_slur, bool up, const ChordRest *start_cr,
+                                              const ChordRest *end_cr, double slur_length_in_sp, PointF shoulder_offset) {
+    double spatium = owner->spatium();
+
+    if (is_tapping_half_slur) {
+        double shoulder_h = (owner->staff_type()->is_tab_staff() ? 1.0 : 0.6) * spatium;
+        return up ? shoulder_h : -shoulder_h;
     }
 
     double shoulder_h = sqrt(slur_length_in_sp / 4) * spatium;
 
     static constexpr double shoulder_reduction = 0.75;
-    if (is_over_beams(slur_seg->slur())) {
+    if (is_over_beams(start_cr, end_cr, up)) {
         shoulder_h *= shoulder_reduction;
     }
 
     shoulder_h -= shoulder_offset.y();
-    if (!slur_seg->slur()->up()) {
+    if (!up) {
         shoulder_h = -shoulder_h;
     }
 
@@ -2973,19 +2909,18 @@ bool SlurTieLayout::is_direction_mixture(const Chord *c1, const Chord *c2, Layou
     return false;
 }
 
-bool SlurTieLayout::should_hide_slur_segment(SlurSegment *item) {
-    if (item->is_hammer_on_pull_off_segment()) {
+bool SlurTieLayout::should_hide_slur_segment(const Slur *slur) {
+    if (slur->is_hammer_on_pull_off()) {
         return false;
     }
 
-    if (item->configuration()->specific_slurs_layout_workaround()) {
-        Slur *slur = item->slur();
+    if (slur->configuration()->specific_slurs_layout_workaround()) {
         if (slur->connected_element() == Slur::ConnectedElement::GLISSANDO) {
             return false;
         }
     }
 
-    const StaffType *st_type = item->staff_type();
+    const StaffType *st_type = slur->staff_type();
     if (st_type && st_type->is_hidden_element_on_tab(Sid::SLUR_SHOW_TAB_COMMON, Sid::SLUR_SHOW_TAB_SIMPLE)) {
         return true;
     }
@@ -2993,40 +2928,34 @@ bool SlurTieLayout::should_hide_slur_segment(SlurSegment *item) {
     return false;
 }
 
-void SlurTieLayout::add_line_attach_points(TieSegment *segment) {
-    // Add tie attach point to start and end note of segment
-    Tie *tie = segment->tie();
+void SlurTieLayout::add_line_attach_points(Tie *tie, const SlurTieSegmentData &segment) {
     Note *start_note = tie->start_note();
     Note *end_note = tie->end_note();
 
     const bool single_or_begin =
-        segment->spanner_segment_type() == SpannerSegmentType::SINGLE || segment->spanner_segment_type() == SpannerSegmentType::BEGIN;
+        segment.spanner_segment_type == SpannerSegmentType::SINGLE || segment.spanner_segment_type == SpannerSegmentType::BEGIN;
 
     const bool single_or_end =
-        segment->spanner_segment_type() == SpannerSegmentType::SINGLE || segment->spanner_segment_type() == SpannerSegmentType::END;
+        segment.spanner_segment_type == SpannerSegmentType::SINGLE || segment.spanner_segment_type == SpannerSegmentType::END;
 
     if (start_note && single_or_begin) {
-        start_note->add_start_line_attach_point(segment->ups(Grip::START).pos(), tie);
+        start_note->add_start_line_attach_point(segment.ups(Grip::START).pos(), tie);
     }
     if (end_note && single_or_end) {
-        end_note->add_end_line_attach_point(segment->ups(Grip::END).pos(), tie);
+        end_note->add_end_line_attach_point(segment.ups(Grip::END).pos(), tie);
     }
 }
 
-void SlurTieLayout::add_line_attach_points(PartialTieSegment *segment) {
-    // Add tie attach point to parent note
-    PartialTie *tie = segment->partial_tie();
+void SlurTieLayout::add_partial_tie_line_attach_points(PartialTie *tie, const SlurTieSegmentData &segment) {
     Note *note = tie ? tie->note() : nullptr;
     if (!note) {
         return;
     }
 
-    const bool is_outgoing = tie->is_outgoing();
-
-    if (is_outgoing) {
-        note->add_start_line_attach_point(segment->ups(Grip::START).pos(), tie);
+    if (tie->is_outgoing()) {
+        note->add_start_line_attach_point(segment.ups(Grip::START).pos(), tie);
     } else {
-        note->add_end_line_attach_point(segment->ups(Grip::END).pos(), tie);
+        note->add_end_line_attach_point(segment.ups(Grip::END).pos(), tie);
     }
 }
 
@@ -3058,25 +2987,17 @@ void SlurTieLayout::calculate_direction(Tie *item) {
                                                                                 secondary_chord->actual_ticks())) {
             item->set_up(simple_exception ? is_up_voice(secondary_chord->voice()) : secondary_chord->up());
         } else if (n == 1) {
-            //
-            // single note
-            //
             if (tie_has_both_notes && primary_chord->up() != secondary_chord->up()) {
-                // if stem direction is mixed, always up
                 item->set_up(true);
             } else {
                 item->set_up(!primary_chord->up());
             }
         } else {
-            //
-            // chords
-            //
-            // first, find pivot point in chord (below which all ties curve down and above which all ties curve up)
             Note *pivot_point = nullptr;
             bool multiple_pivots = false;
             for (size_t i = 0; i < n - 1; ++i) {
                 if (!notes[i]->tie_for()) {
-                    continue; // don't include notes that don't have ties
+                    continue;
                 }
                 for (size_t j = i + 1; j < n; ++j) {
                     if (!notes[j]->tie_for()) {
@@ -3084,7 +3005,6 @@ void SlurTieLayout::calculate_direction(Tie *item) {
                     }
                     int note_diff = compare_notes_pos(notes[i], notes[j]);
                     if (!multiple_pivots && std::abs(note_diff) <= 1) {
-                        // TODO: Fix unison ties somehow--if noteDiff == 0 then we need to determine which of the unison is 'lower'
                         if (pivot_point) {
                             multiple_pivots = true;
                             pivot_point = nullptr;
@@ -3095,29 +3015,26 @@ void SlurTieLayout::calculate_direction(Tie *item) {
                 }
             }
             if (!pivot_point) {
-                // if the pivot point was not found (either there are no unisons/seconds or there are more than one),
-                // determine if this note is in the lower or upper half of this chord
                 int notes_above = 0, ties_above = 0;
                 int notes_below = 0, ties_below = 0;
                 int unison_ties = 0;
                 for (size_t i = 0; i < n; ++i) {
                     if (notes[i] == primary_note) {
-                        // skip counting if this note is the current note or if this note doesn't have a tie
                         continue;
                     }
                     int note_diff = compare_notes_pos(primary_note, notes[i]);
-                    if (note_diff == 0) { // unison
+                    if (note_diff == 0) {
                         if (notes[i]->tie_for()) {
                             unison_ties++;
                         }
                     }
-                    if (note_diff < 0) { // the note is above startNote
+                    if (note_diff < 0) {
                         notes_above++;
                         if (notes[i]->tie_for()) {
                             ties_above++;
                         }
                     }
-                    if (note_diff > 0) { // the note is below startNote
+                    if (note_diff > 0) {
                         notes_below++;
                         if (notes[i]->tie_for()) {
                             ties_below++;
@@ -3126,23 +3043,19 @@ void SlurTieLayout::calculate_direction(Tie *item) {
                 }
 
                 if (ties_above == 0 && ties_below == 0 && unison_ties == 0) {
-                    // this is the only tie in the chord.
                     if (notes_above == notes_below) {
                         item->set_up(!primary_chord->up());
                     } else {
                         item->set_up(notes_above < notes_below);
                     }
                 } else if (ties_above == ties_below) {
-                    // this note is dead center, so its tie should go counter to the stem direction
                     item->set_up(!primary_chord->up());
                 } else {
                     item->set_up(ties_above < ties_below);
                 }
             } else if (pivot_point == primary_note) {
-                // the current note is the lower of the only second or unison in the chord; tie goes down.
                 item->set_up(false);
             } else {
-                // if lower than the pivot, tie goes down, otherwise up
                 int note_diff = compare_notes_pos(primary_note, pivot_point);
                 item->set_up(note_diff >= 0);
             }
@@ -3181,41 +3094,37 @@ void SlurTieLayout::calculate_is_inside(Tie *item) {
     }
 }
 
-void SlurTieLayout::layout_segment(SlurSegment *item, const PointF &p1, const PointF &p2, const LayoutContext *ctx) {
-    SlurSegment::LayoutData *ldata = item->mutldata();
-    if (should_hide_slur_segment(item)) {
-        ldata->set_is_skip_draw(true);
+void SlurTieLayout::layout_segment(Slur *slur, SlurTieSegmentData &seg, const PointF &p1, const PointF &p2, const LayoutContext *ctx) {
+    if (should_hide_slur_segment(slur)) {
+        seg.skip_draw = true;
         return;
     }
 
-    ldata->set_is_skip_draw(false);
+    seg.skip_draw = false;
+    seg.pos = PointF(0.0, slur->staff_offset_y());
+    seg.ups(Grip::START).p = p1;
+    seg.ups(Grip::END).p = p2;
+    seg.extra_height = 0.0;
 
-    ldata->set_pos(PointF());
-    item->ups(Grip::START).p = p1;
-    item->ups(Grip::END).p = p2;
-    item->set_extra_height(0.0);
-
-    //Adjust Y pos to staff type yOffset before other calculations
-    ldata->move_y(item->staff_offset_y());
-
-    compute_bezier(item, PointF(), ctx);
+    compute_bezier(slur, seg, PointF(), ctx);
 }
 
-void SlurTieLayout::compute_mid_thickness(SlurTieSegment *slur_tie_seg, double slur_tie_length_in_sp) {
-    Staff *staff = slur_tie_seg->score() ? slur_tie_seg->score()->staff(slur_tie_seg->v_staff_idx()) : nullptr;
-    const double mag = staff ? staff->staff_mag(slur_tie_seg->slur_tie()->tick()) : 1.0;
-    const double scaling_factor = slur_tie_seg->slur_tie()->scaling_factor();
+void SlurTieLayout::compute_mid_thickness(const EngravingItem *owner, bool is_slur, SlurStyleType style_type, double scaling_factor,
+                                          SlurTieSegmentData &slur_tie_seg, double slur_tie_length_in_sp) {
+    Staff *staff = owner->score() ? owner->score()->staff(slur_tie_seg.v_staff_idx()) : nullptr;
+    const double mag = staff ? staff->staff_mag(owner->tick()) : 1.0;
 
-    if (slur_tie_seg->slur_tie()->style_type() != SlurStyleType::SOLID) {
-        slur_tie_seg->mutldata()->mid_thickness.set_value(0.5 * slur_tie_seg->dotted_width() * mag * scaling_factor);
+    const double dotted_width = owner->style().style_absolute(is_slur ? Sid::SLUR_DOTTED_WIDTH : Sid::TIE_DOTTED_WIDTH);
+    if (style_type != SlurStyleType::SOLID) {
+        slur_tie_seg.mid_thickness = 0.5 * dotted_width * mag * scaling_factor;
         return;
     }
 
-    const double end_width = slur_tie_seg->end_width();
-    const double mid_width = slur_tie_seg->mid_width();
-    const double min_tie_length = mag * slur_tie_seg->style().style_s(Sid::MIN_TIE_LENGTH).val();
+    const double end_width = owner->style().style_absolute(is_slur ? Sid::SLUR_END_WIDTH : Sid::TIE_END_WIDTH);
+    const double mid_width = owner->style().style_absolute(is_slur ? Sid::SLUR_MID_WIDTH : Sid::TIE_MID_WIDTH);
+    const double min_tie_length = mag * owner->style().style_s(Sid::MIN_TIE_LENGTH).val();
     const double short_tie_limit = mag * 4.0;
-    const double min_tie_thickness = mag * (0.15 * slur_tie_seg->spatium() - end_width);
+    const double min_tie_thickness = mag * (0.15 * owner->spatium() - end_width);
     const double normal_thickness = mag * (mid_width - end_width);
 
     bool invalid = muse::real_is_equal_or_more(min_tie_length, short_tie_limit);
@@ -3232,34 +3141,35 @@ void SlurTieLayout::compute_mid_thickness(SlurTieSegment *slur_tie_seg, double s
 
     final_thickness = std::min(final_thickness, normal_thickness * scaling_factor);
 
-    slur_tie_seg->mutldata()->mid_thickness.set_value(final_thickness);
+    slur_tie_seg.mid_thickness = final_thickness;
 }
 
-void SlurTieLayout::fill_shape(SlurTieSegment *slur_tie_seg, double slur_tie_length_in_sp) {
+void SlurTieLayout::fill_shape(const EngravingItem *owner, ElementType seg_type, SlurStyleType style_type, SlurTieSegmentData &slur_tie_seg,
+                               double slur_tie_length_in_sp) {
     Shape shape(Shape::Type::COMPOSITE);
-    PointF start_point = slur_tie_seg->ups(Grip::START).pos();
+    PointF start_point = slur_tie_seg.ups(Grip::START).pos();
 
-    double mid_thickness = 2 * slur_tie_seg->ldata()->mid_thickness();
+    double mid_thickness = 2 * slur_tie_seg.mid_thickness;
     int nb_shapes = round(5.0 * slur_tie_length_in_sp);
     nb_shapes = std::max(nb_shapes, 20);
     nb_shapes = std::min(nb_shapes, 50);
-    const CubicBezier b(start_point, slur_tie_seg->ups(Grip::BEZIER1).pos(), slur_tie_seg->ups(Grip::BEZIER2).pos(),
-                        slur_tie_seg->ups(Grip::END).pos());
+    const CubicBezier b(start_point, slur_tie_seg.ups(Grip::BEZIER1).pos(), slur_tie_seg.ups(Grip::BEZIER2).pos(),
+                        slur_tie_seg.ups(Grip::END).pos());
     for (int i = 1; i <= nb_shapes; i++) {
         double percent = pow(sin(0.5 * M_PI * (double(i) / double(nb_shapes))), 2);
         const PointF point = b.point_at_percent(percent);
         RectF re = RectF(start_point, point).normalized();
         double approx_thickness_at_percent = mid_thickness;
-        if (slur_tie_seg->slur_tie()->style_type() == SlurStyleType::SOLID) {
+        if (style_type == SlurStyleType::SOLID) {
             approx_thickness_at_percent *= (1 - 2 * std::abs(0.5 - percent));
         }
         if (re.height() < approx_thickness_at_percent) {
             double adjust = (approx_thickness_at_percent - re.height()) * .5;
             re.adjust(0.0, -adjust, 0.0, adjust);
         }
-        shape.add(re, slur_tie_seg);
+        shape.add(re, owner, seg_type, false, slur_tie_seg.visible);
         start_point = point;
     }
 
-    slur_tie_seg->mutldata()->set_shape(shape);
+    slur_tie_seg.shape = shape;
 }

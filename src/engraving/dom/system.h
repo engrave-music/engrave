@@ -48,6 +48,7 @@ struct InstrumentName;
 struct Measure;
 struct MeasureBase;
 struct Page;
+struct Spanner;
 struct SpannerSegment;
 
 ///  One staff in a System.
@@ -253,10 +254,27 @@ public:
 
     loia::Vec<BracketData> &brackets() { return brackets_; }
 
+    struct SpannerSegmentRef {
+        Spanner *spanner = nullptr;
+        uint32_t seg_idx = 0;
+
+        bool operator==(const SpannerSegmentRef &) const noexcept = default;
+    };
+
     const loia::Vec<SpannerSegment *> &spanner_segments() const {
         static const loia::Vec<SpannerSegment *> empty;
         return is_layout_data_current() ? spanner_segments_ : empty;
     }
+
+    const loia::Vec<SpannerSegmentRef> &segment_refs() const {
+        static const loia::Vec<SpannerSegmentRef> empty;
+        return is_layout_data_current() ? segment_refs_ : empty;
+    }
+
+    void add_segment_ref(Spanner *spanner, uint32_t seg_idx);
+    void remove_segment_ref(Spanner *spanner, uint32_t seg_idx) noexcept;
+    void remove_spanner_refs(Spanner *spanner) noexcept;
+    void remap_segment_ref(Spanner *spanner, uint32_t old_idx, uint32_t new_idx) noexcept;
 
     const SystemDividerLayout *system_divider_left() const { return system_divider_left_ ? &*system_divider_left_ : nullptr; }
 
@@ -373,6 +391,7 @@ private:
     loia::Vec<SysStaff *> staves_;
     loia::Vec<BracketData> brackets_;
     loia::Vec<SpannerSegment *> spanner_segments_;
+    loia::Vec<SpannerSegmentRef> segment_refs_;
 
     double left_margin_ = 0.0; // left margin for instrument name, brackets etc.
     mutable bool fixed_down_distance_ = false;

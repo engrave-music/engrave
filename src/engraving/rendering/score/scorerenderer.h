@@ -69,7 +69,6 @@ struct Rest;
 
 struct Spanner;
 struct Slur;
-struct SlurSegment;
 struct SlurTie;
 struct Spacer;
 struct StaffText;
@@ -77,7 +76,6 @@ struct StaffText;
 struct TextBase;
 struct Text;
 struct TextLineBaseSegment;
-struct TieSegment;
 struct TimeSig;
 } // namespace mu::engraving
 
@@ -126,9 +124,6 @@ struct ScoreRenderer {
 
     // Layout Text 1
     void layout_text1(TextBase *item, bool base = false);
-
-    void compute_bezier(TieSegment *tie_seg, PointF shoulder_offset = PointF());
-    void compute_bezier(SlurSegment *slur_seg, PointF shoulder_offset = PointF());
 
     bool score_has_timestamp_headers_footers(const Score *score) const;
 

@@ -38,6 +38,7 @@
 namespace mu::engraving {
 struct TextBase;
 struct TextBlock;
+struct ValueTextFontParams;
 
 static constexpr double subscript_size = 0.6;
 static constexpr double subscript_offset = 0.5;    // of x-height
@@ -124,7 +125,9 @@ public:
 
     TextFragment split(int column);
     muse::draw::Font font(const TextBase *) const;
+    muse::draw::Font font(const ValueTextFontParams &params) const;
     double calculated_font_size(const TextBase *) const;
+    double calculated_font_size(const ValueTextFontParams &params) const;
     int columns() const;
     void change_format(FormatId id, const FormatValue &data);
 

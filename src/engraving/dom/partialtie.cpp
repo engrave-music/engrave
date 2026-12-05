@@ -35,12 +35,6 @@ bool PartialTie::set_property_impl(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-SlurTieSegment *PartialTie::new_slur_tie_segment_impl() {
-    PartialTieSegment *seg = new PartialTieSegment(this);
-    seg->set_track(track());
-    return seg;
-}
-
 void PartialTie::set_start_note_impl(Note *note) {
     set_partial_spanner_direction(PartialSpannerDirection::OUTGOING);
     Tie::set_start_note_impl(note);
@@ -83,8 +77,4 @@ Note *PartialTie::start_note_impl() const {
     }
     return start_tie() ? start_tie()->start_note() : nullptr;
 }
-
-PartialTieSegment::PartialTieSegment(PartialTie *sp) : TieSegment(ElementType::PARTIAL_TIE_SEGMENT, sp) {}
-
-PartialTieSegment::PartialTieSegment(const PartialTieSegment &s) : TieSegment(ElementType::PARTIAL_TIE_SEGMENT, s) {}
 } // namespace mu::engraving

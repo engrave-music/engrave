@@ -1262,12 +1262,15 @@ void ChordLayout::layout_articulations2(Chord *item, LayoutContext &ctx, bool la
 //---------------------------------------------------------
 
 void ChordLayout::layout_articulations3(Chord *item, Slur *slur, LayoutContext &ctx) {
-    SlurSegment *ss;
+    SlurTieSegmentData *ss;
     if (item == slur->start_cr()) {
-        ss = slur->front_segment();
+        ss = slur->front_slur_segment();
     } else if (item == slur->end_cr()) {
-        ss = slur->back_segment();
+        ss = slur->back_slur_segment();
     } else {
+        return;
+    }
+    if (!ss) {
         return;
     }
     Segment *s = item->segment();
@@ -1282,7 +1285,7 @@ void ChordLayout::layout_articulations3(Chord *item, Slur *slur, LayoutContext &
             continue;
         }
         Shape a_shape = a->shape().translate(a->pos() + item->pos() + s->pos() + m->pos() + item->staff_offset() + item_staff_pos);
-        Shape s_shape = ss->shape().translate(ss->pos() + slur_staff_pos);
+        Shape s_shape = ss->shape.translated(ss->effective_pos() + slur_staff_pos);
         static const auto ignored_types = [] {
             constexpr ElementType entries[] = {ElementType::HAMMER_ON_PULL_OFF_TEXT};
             return loia::FlatSet<ElementType>::from_span(entries);
@@ -1968,17 +1971,17 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
         }
         return bottom;
     };
-    loia::Vec<SpannerSegment *> shifted_slur_segments;
+    loia::Vec<SlurTieSegmentData *> shifted_slur_segments;
     const auto shift_chord_slurs = [system, &shifted_slur_segments](Chord *chord, double dy) {
         for (const auto *spanners : {&chord->starting_spanners(), &chord->ending_spanners()}) {
             for (Spanner *spanner : *spanners) {
                 if (!spanner->is_slur()) {
                     continue;
                 }
-                for (SpannerSegment *segment : spanner->spanner_segments()) {
-                    if (segment->system() == system && !muse::contains(shifted_slur_segments, segment)) {
-                        shifted_slur_segments.push_back(segment);
-                        segment->mutldata()->move(PointF(0.0, dy));
+                for (SlurTieSegmentData &segment : to_slur(spanner)->mutldata()->slur_segments) {
+                    if (segment.system == system && !muse::contains(shifted_slur_segments, &segment)) {
+                        shifted_slur_segments.push_back(&segment);
+                        segment.pos.ry() += dy;
                     }
                 }
             }

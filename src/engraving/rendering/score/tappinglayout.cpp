@@ -22,6 +22,7 @@
 
 #include "tappinglayout.h"
 
+#include "dom/authoredoverride.h"
 #include "dom/chord.h"
 #include "dom/slur.h"
 #include "dom/staff.h"
@@ -61,7 +62,7 @@ void TappingLayout::layout_tapping(Tapping *item, Tapping::LayoutData *ldata, La
 
 void TappingLayout::layout_left_hand_tapping(Tapping *item, Tapping::LayoutData *ldata, const MStyle &style, bool tab_staff,
                                              LayoutContext &ctx) {
-    update_half_slurs(item, style, tab_staff, ctx);
+    update_half_slurs(item, ldata, style, tab_staff, ctx);
 
     LHTappingSymbol lh_sym = tab_staff ? style.style_v(Sid::LH_TAPPING_SYMBOL_TAB).value<LHTappingSymbol>() :
                                          style.style_v(Sid::LH_TAPPING_SYMBOL_NORMAL_STAVE).value<LHTappingSymbol>();
@@ -100,7 +101,7 @@ void TappingLayout::layout_left_hand_tapping(Tapping *item, Tapping::LayoutData 
     }
 }
 
-void TappingLayout::update_half_slurs(Tapping *item, const MStyle &style, bool tab_staff, LayoutContext &ctx) {
+void TappingLayout::update_half_slurs(Tapping *item, Tapping::LayoutData *ldata, const MStyle &style, bool tab_staff, LayoutContext &ctx) {
     Chord *chord = item->parent() && item->parent()->is_chord() ? to_chord(item->parent()) : nullptr;
     if (!chord) {
         return;
@@ -108,78 +109,41 @@ void TappingLayout::update_half_slurs(Tapping *item, const MStyle &style, bool t
 
     bool show_half_slur_above = item->lh_show_items() != LHTappingShowItems::SYMBOL;
     if (show_half_slur_above) {
-        TappingHalfSlur *half_slur_above = item->half_slur_above();
-        if (!half_slur_above) {
-            half_slur_above = new TappingHalfSlur(item);
-            item->set_half_slur_above(half_slur_above);
-        }
-
-        set_layout_child_key(*half_slur_above, {AuthoredChildRole::TAPPING_SLUR_ABOVE});
-
-        half_slur_above->set_ownership_parent(item);
-        half_slur_above->set_is_half_slur_above(true);
-        half_slur_above->set_track(item->track());
-        half_slur_above->set_tick(item->tick());
-        half_slur_above->set_ticks(Fraction(0, 1));
-        half_slur_above->set_start_element(chord);
-        half_slur_above->set_end_element(chord);
-        if (tab_staff) {
-            half_slur_above->set_slur_direction(DirectionV::UP);
-        }
-
-        apply_authored_overrides(*half_slur_above);
+        TappingHalfSlurData &half_slur_above = ldata->half_slur_above.emplace();
+        apply_tapping_half_slur_overrides(*item, AuthoredChildRole::TAPPING_SLUR_ABOVE, tab_staff, half_slur_above);
+        half_slur_above.seg.track = item->track();
         layout_half_slur(item, half_slur_above, ctx);
-    } else if (item->half_slur_above()) {
-        delete item->half_slur_above();
-        item->set_half_slur_above(nullptr);
+    } else {
+        ldata->half_slur_above.reset();
     }
 
-    bool show_half_slur_below = tab_staff && show_half_slur_above && style.style_b(Sid::LH_TAPPING_SLUR_TOP_AND_BOTTOM_NOTE_ON_TAB) &&
-                                to_chord(item->parent())->notes().size() > 1;
+    bool show_half_slur_below =
+        tab_staff && show_half_slur_above && style.style_b(Sid::LH_TAPPING_SLUR_TOP_AND_BOTTOM_NOTE_ON_TAB) && chord->notes().size() > 1;
     if (show_half_slur_below) {
-        TappingHalfSlur *half_slur_below = item->half_slur_below();
-        if (!half_slur_below) {
-            half_slur_below = new TappingHalfSlur(item);
-            item->set_half_slur_below(half_slur_below);
-        }
-
-        set_layout_child_key(*half_slur_below, {AuthoredChildRole::TAPPING_SLUR_BELOW});
-
-        half_slur_below->set_ownership_parent(item);
-        half_slur_below->set_is_half_slur_above(false);
-        half_slur_below->set_track(item->track());
-        half_slur_below->set_tick(item->tick());
-        half_slur_below->set_ticks(Fraction(0, 1));
-        half_slur_below->set_start_element(chord);
-        half_slur_below->set_end_element(chord);
-        half_slur_below->set_slur_direction(DirectionV::DOWN);
-
-        apply_authored_overrides(*half_slur_below);
+        TappingHalfSlurData &half_slur_below = ldata->half_slur_below.emplace();
+        apply_tapping_half_slur_overrides(*item, AuthoredChildRole::TAPPING_SLUR_BELOW, tab_staff, half_slur_below);
+        half_slur_below.seg.track = item->track();
         layout_half_slur(item, half_slur_below, ctx);
-    } else if (item->half_slur_below()) {
-        delete item->half_slur_below();
-        item->set_half_slur_below(nullptr);
+    } else {
+        ldata->half_slur_below.reset();
     }
 }
 
-void TappingLayout::layout_half_slur(Tapping *item, TappingHalfSlur *slur, LayoutContext &ctx) {
+void TappingLayout::layout_half_slur(Tapping *item, TappingHalfSlurData &slur, LayoutContext &ctx) {
     System *system = to_system(item->find_ancestor(ElementType::SYSTEM));
     IF_ASSERT_FAILED(system) { return; }
 
-    for (SpannerSegment *seg : slur->spanner_segments()) {
-        seg->move_to_system(nullptr);
-    }
-
     Skyline &skyline = system->staff(item->staff_idx())->skyline();
-    TappingHalfSlurSegment *slur_seg = to_tapping_half_slur_segment(SlurTieLayout::layout_system(slur, system, ctx));
+    SlurTieLayout::layout_tapping_half_slur(item, slur, system, ctx);
 
-    Shape seg_shape = slur_seg->shape();
+    Shape seg_shape = slur.seg.shape;
 
     RectF mask(seg_shape.bbox());
     mask.set_width(0.5 * mask.width());
     const double mask_pad = 0.25 * item->spatium();
     mask.adjust(-mask_pad, -mask_pad, 0.0, mask_pad);
-    slur_seg->mutldata()->set_mask(mask);
+    slur.seg.mask.clear();
+    slur.seg.mask.push_back(mask);
 
     Shape masked_shape;
     double rounding_margin = 0.05 * item->spatium(); // otherwise rounding errors may affect the threshold
@@ -188,9 +152,9 @@ void TappingLayout::layout_half_slur(Tapping *item, TappingHalfSlur *slur, Layou
             masked_shape.add(el);
         }
     }
-    slur_seg->mutldata()->set_shape(masked_shape);
+    slur.seg.shape = masked_shape;
 
-    skyline.add(masked_shape.translated(slur_seg->pos()));
+    skyline.add(masked_shape.translated(slur.seg.effective_pos()));
 }
 
 void TappingLayout::layout_right_hand_tapping(Tapping *item, Tapping::LayoutData *ldata, const MStyle &style, bool tab_staff,

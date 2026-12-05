@@ -1116,9 +1116,9 @@ std::string slurred_lower_voice_score(int measure_count) {
     return xml;
 }
 
-const SpannerSegment *first_slur_segment(const Chord *start) {
+const SlurTieSegmentData *first_slur_segment(const Chord *start) {
     for (const Spanner *spanner : start->starting_spanners())
-        if (spanner->is_slur() && !spanner->spanner_segments().empty()) return spanner->spanner_segments().front();
+        if (spanner->is_slur() && !to_slur(spanner)->slur_segments().empty()) return to_slur(spanner)->front_slur_segment();
     return nullptr;
 }
 } // namespace
@@ -1140,8 +1140,8 @@ TEST(Jianpu, EvictedMeasureKeepsTheSlursOfItsSystem) {
     const auto *band_chord = to_chord(chord_rest_at(master, evicted->tick(), 1));
     const auto *before = first_slur_segment(band_chord);
     ASSERT_NE(before, nullptr);
-    ASSERT_EQ(before->system(), first_on_page);
-    const PointF pos_before = before->pos();
+    ASSERT_EQ(before->system, first_on_page);
+    const PointF pos_before = before->effective_pos();
     const double band_before = band_chord->up_note()->pos().y();
     ASSERT_GT(band_before, 0.0) << "the lower voice sits in a lower band";
 
@@ -1151,9 +1151,9 @@ TEST(Jianpu, EvictedMeasureKeepsTheSlursOfItsSystem) {
     EXPECT_DOUBLE_EQ(band_chord->up_note()->pos().y(), band_before);
     const auto *after = first_slur_segment(band_chord);
     ASSERT_NE(after, nullptr);
-    EXPECT_EQ(after->system(), first_on_page);
-    EXPECT_DOUBLE_EQ(after->pos().y(), pos_before.y());
-    EXPECT_DOUBLE_EQ(after->pos().x(), pos_before.x());
+    EXPECT_EQ(after->system, first_on_page);
+    EXPECT_DOUBLE_EQ(after->effective_pos().y(), pos_before.y());
+    EXPECT_DOUBLE_EQ(after->effective_pos().x(), pos_before.x());
 }
 
 // A relaid measure starts off its voice bands again, while its system keeps the slur
@@ -1172,8 +1172,8 @@ TEST(Jianpu, RelaidMeasureSlursFollowTheirBand) {
     const auto *band_chord = to_chord(chord_rest_at(master, relaid->tick(), 1));
     const auto *slur = first_slur_segment(band_chord);
     ASSERT_NE(slur, nullptr);
-    ASSERT_EQ(slur->system(), system);
-    const PointF slur_before = slur->pos();
+    ASSERT_EQ(slur->system, system);
+    const PointF slur_before = slur->effective_pos();
     const double band_before = band_chord->up_note()->pos().y();
     ASSERT_GT(band_before, 0.0) << "the lower voice sits in a lower band";
     Note *upper = to_chord(chord_rest_at(master, relaid->tick(), 0))->up_note();
@@ -1199,8 +1199,8 @@ TEST(Jianpu, RelaidMeasureSlursFollowTheirBand) {
         } else {
             ASSERT_DOUBLE_EQ(band_moved, 0.0);
         }
-        EXPECT_NEAR(slur->pos().y() - slur_before.y(), band_moved, 1e-9);
-        EXPECT_DOUBLE_EQ(slur->pos().x(), slur_before.x());
+        EXPECT_NEAR(slur->effective_pos().y() - slur_before.y(), band_moved, 1e-9);
+        EXPECT_DOUBLE_EQ(slur->effective_pos().x(), slur_before.x());
     }
 }
 

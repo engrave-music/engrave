@@ -40,13 +40,19 @@ struct Autoplace {
     }
 
     static void autoplace_spanner_segment(const SpannerSegment *item, SpannerSegment::LayoutData *ldata);
+    static void autoplace_spanner_segment(const Spanner *spanner, const System *system, ElementType seg_type, const Shape &shape,
+                                          Spatium min_distance, bool autoplace, PointF &pos);
 
     static double distance_to_move_item(const EngravingItem *item, const SkylineLine &staff_skyline, const Shape &shape, bool above,
                                         double min_skyline_horizontal_clearance, double min_distance);
+    static double distance_to_move_item(const EngravingItem *item, ElementType item_type, const SkylineLine &staff_skyline,
+                                        const Shape &shape, bool above, double min_skyline_horizontal_clearance, double min_distance);
 
     static void do_autoplace_element(const EngravingItem *item, EngravingItem::LayoutData *ldata, const System *system, bool above,
                                      bool add, double min_skyline_horizontal_clearance, double spatium);
 
     static bool items_should_ignore_each_other(const EngravingItem *item_to_autoplace, const EngravingItem *item_in_skyline);
+    static bool items_should_ignore_each_other(const EngravingItem *item_to_autoplace, ElementType type1,
+                                               const EngravingItem *item_in_skyline, ElementType type2);
 };
 } // namespace mu::engraving::rendering::score

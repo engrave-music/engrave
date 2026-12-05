@@ -6530,18 +6530,10 @@ TEST(Read, SpannerSegmentRemovalDetachesEveryGuitarTechnique) {
     ASSERT_TRUE(opened);
     ASSERT_TRUE((*opened)->page_count());
     auto &master = master_of(**opened);
-    for (const auto type :
-         {ElementType::LET_RING, ElementType::PALM_MUTE, ElementType::WHAMMY_BAR, ElementType::RASGUEADO, ElementType::HARMONIC_MARK,
-          ElementType::PICK_SCRAPE, ElementType::HAMMER_ON_PULL_OFF, ElementType::TAPPING_HALF_SLUR}) {
+    for (const auto type : {ElementType::LET_RING, ElementType::PALM_MUTE, ElementType::WHAMMY_BAR, ElementType::RASGUEADO,
+                            ElementType::HARMONIC_MARK, ElementType::PICK_SCRAPE, ElementType::HAMMER_ON_PULL_OFF}) {
         SCOPED_TRACE(static_cast<int>(type));
-        std::unique_ptr<Tapping> tapping(Factory::create_tapping(master.dummy()));
-        std::unique_ptr<Spanner> spanner(type == ElementType::TAPPING_HALF_SLUR ?
-                                             new TappingHalfSlur(tapping.get()) :
-                                             to_spanner(Factory::create_item(type, master.first_measure())));
-        const auto create_segment = [&]() -> SpannerSegment * {
-            if (spanner->is_slur()) return to_slur(spanner.get())->new_slur_tie_segment();
-            return to_s_line(spanner.get())->create_line_segment();
-        };
+        std::unique_ptr<Spanner> spanner(to_spanner(Factory::create_item(type, master.first_measure())));
 
         struct CmdLock {
             MasterScore &score;
@@ -6559,7 +6551,43 @@ TEST(Read, SpannerSegmentRemovalDetachesEveryGuitarTechnique) {
         ASSERT_TRUE(first->is_layout_data_current());
         ASSERT_TRUE(second->is_layout_data_current());
 
-        auto *segment = create_segment();
+        if (spanner->is_slur_tie()) {
+            SlurTie *st = to_slur_tie(spanner.get());
+            const uint32_t seg_idx = st->get_next_layout_system_segment(first.get());
+            ASSERT_TRUE(first->is_layout_data_current());
+            ASSERT_EQ(first->segment_refs().size(), 1u);
+            EXPECT_EQ(first->segment_refs().front().spanner, st);
+            EXPECT_EQ(first->segment_refs().front().seg_idx, seg_idx);
+
+            st->move_segment_to_system(seg_idx, second.get());
+            ASSERT_TRUE(first->is_layout_data_current());
+            ASSERT_TRUE(second->is_layout_data_current());
+            EXPECT_TRUE(first->segment_refs().empty());
+            ASSERT_EQ(second->segment_refs().size(), 1u);
+            EXPECT_EQ(second->segment_refs().front().spanner, st);
+
+            st->move_segment_to_system(seg_idx, nullptr);
+            EXPECT_TRUE(second->segment_refs().empty());
+            EXPECT_EQ(st->slur_segment_at(seg_idx)->system, nullptr);
+
+            st->move_segment_to_system(seg_idx, first.get());
+            ASSERT_EQ(first->segment_refs().size(), 1u);
+            spanner->erase_spanner_segments();
+            EXPECT_TRUE(first->segment_refs().empty());
+
+            const uint32_t seg_idx2 = st->get_next_layout_system_segment(first.get());
+            {
+                std::unique_ptr<System> temporary(Factory::create_system(&master));
+                temporary->mutldata();
+                st->move_segment_to_system(seg_idx2, temporary.get());
+                ASSERT_EQ(temporary->segment_refs().size(), 1u);
+            }
+            EXPECT_EQ(st->slur_segment_at(seg_idx2)->system, nullptr);
+            spanner->erase_spanner_segments();
+            continue;
+        }
+
+        auto *segment = to_s_line(spanner.get())->create_line_segment();
         spanner->add(segment);
         segment->move_to_system(first.get());
         ASSERT_TRUE(first->is_layout_data_current());
@@ -6588,7 +6616,7 @@ TEST(Read, SpannerSegmentRemovalDetachesEveryGuitarTechnique) {
         ASSERT_TRUE(first->is_layout_data_current());
         EXPECT_TRUE(first->spanner_segments().empty());
 
-        segment = create_segment();
+        segment = to_s_line(spanner.get())->create_line_segment();
         spanner->add(segment);
         {
             std::unique_ptr<System> temporary(Factory::create_system(&master));

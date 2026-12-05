@@ -534,10 +534,6 @@ void EngravingItem::move(const PointF &s) {
         to_beam(this)->move_impl(s);
         return;
     }
-    if (is_slur_tie_segment()) {
-        static_cast<SlurTieSegment *>(this)->move_impl(s);
-        return;
-    }
     move_impl(s);
 }
 

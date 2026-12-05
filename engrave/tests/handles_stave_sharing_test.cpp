@@ -314,7 +314,7 @@ TEST(StaveSharingOutput, TiesAndSlursRemainOutsideSourceSpannerMembership) {
         EXPECT_EQ(std::ranges::count_if(shared, [](auto *sp) { return sp->is_slur(); }), 1);
         for (auto *span : shared) {
             EXPECT_FALSE(source_object(*span));
-            EXPECT_FALSE(span->spanner_segments().empty());
+            EXPECT_FALSE(span->segments_empty());
             ASSERT_NE(span->start_element(), nullptr);
             ASSERT_NE(span->end_element(), nullptr);
             EXPECT_FALSE(source_object(*span->start_element()));
@@ -483,25 +483,26 @@ TEST(StaveSharingOutput, AuxiliaryRetirementInvalidatesEveryBorrowingPage) {
     }
     ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
     ASSERT_EQ(master.pages().size(), 2u);
-    loia::HashSet<const EngravingItem *> retired_segments;
+    loia::HashSet<const Spanner *> retired_spanners;
     for (const auto *spanner : master.layout_data_store()->score_output().shared_spanners) {
-        for (const auto *seg : spanner->spanner_segments()) retired_segments.insert(seg);
+        if (!spanner->segments_empty()) retired_spanners.insert(spanner);
     }
-    ASSERT_FALSE(retired_segments.empty());
+    ASSERT_FALSE(retired_spanners.empty());
     bool saw_shared_segment = false;
     for (auto *page : master.pages()) {
-        const auto items = page->items(muse::RectF(0, 0, 10000, 10000));
-        EXPECT_FALSE(items.empty());
-        for (const auto *item : items) {
-            if (retired_segments.contains(item)) saw_shared_segment = true;
+        for (const auto *sys : page->systems()) {
+            for (const auto &ref : sys->segment_refs()) {
+                if (retired_spanners.contains(ref.spanner)) saw_shared_segment = true;
+            }
         }
     }
     EXPECT_TRUE(saw_shared_segment);
     master.layout_data_store()->retire_measure_borrowers(*master.first_measure());
     EXPECT_TRUE(master.layout_data_store()->score_output().shared_spanners.empty());
     for (auto *page : master.pages()) {
-        const auto items = page->items(muse::RectF(0, 0, 10000, 10000));
-        for (const auto *item : items) EXPECT_FALSE(retired_segments.contains(item));
+        for (const auto *sys : page->systems()) {
+            for (const auto &ref : sys->segment_refs()) EXPECT_FALSE(retired_spanners.contains(ref.spanner));
+        }
     }
 }
 
@@ -1397,11 +1398,12 @@ TEST(StaveSharingOutput, AutomaticCrossSystemSpannersKeepTheirStartTrack) {
         } else {
             EXPECT_EQ(line_end, second->effective_element(1));
         }
-        for (const Spanner *span : {static_cast<const Spanner *>(shared_slur), static_cast<const Spanner *>(shared_hairpin)}) {
-            ASSERT_EQ(span->nsegments(), 2u);
-            EXPECT_EQ(span->segment_at(0)->system(), first->system());
-            EXPECT_EQ(span->segment_at(1)->system(), second->system());
-        }
+        ASSERT_EQ(shared_slur->nsegments(), 2u);
+        EXPECT_EQ(shared_slur->slur_segment_at(0)->system, first->system());
+        EXPECT_EQ(shared_slur->slur_segment_at(1)->system, second->system());
+        ASSERT_EQ(shared_hairpin->nsegments(), 2u);
+        EXPECT_EQ(shared_hairpin->segment_at(0)->system(), first->system());
+        EXPECT_EQ(shared_hairpin->segment_at(1)->system(), second->system());
         EXPECT_EQ(source_native(master), cold);
         if (pass == 0) {
             end->set_pitch(74);
@@ -1646,14 +1648,14 @@ TEST(StaveSharingOutput, LateSlurSplitPublishesSegmentsOnAllThreePages) {
             ASSERT_EQ(copy->nsegments(), 3u);
             const std::array measures{first, second, third};
             for (size_t i = 0; i < measures.size(); ++i) {
-                auto *segment = to_slur_segment(copy->spanner_segments()[i]);
-                EXPECT_EQ(segment->system(), measures[i]->system());
-                EXPECT_EQ(segment->authored_child.ordinal, i);
-                EXPECT_GT(segment->ldata()->bbox().width(), 0.0);
-                EXPECT_NEAR(segment->ups(Grip::START).off.x(), 0.25 * (i + 1) * segment->spatium(), 1e-6);
-                const auto &path = segment->ldata()->path();
+                const auto &segment = copy->slur_segments()[i];
+                EXPECT_EQ(segment.system, measures[i]->system());
+                EXPECT_EQ(segment.authored_ordinal, i);
+                EXPECT_GT(segment.bbox().width(), 0.0);
+                EXPECT_NEAR(segment.ups(Grip::START).off.x(), 0.25 * (i + 1) * copy->spatium(), 1e-6);
+                const auto &path = segment.path;
                 ASSERT_FALSE(path.is_empty());
-                EXPECT_NEAR(path.element_at(0).x, segment->ups(Grip::START).pos().x(), 1e-6);
+                EXPECT_NEAR(path.element_at(0).x, segment.ups(Grip::START).pos().x(), 1e-6);
             }
         }
         master.invalidate_layout(third->tick(), third->end_tick());

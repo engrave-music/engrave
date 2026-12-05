@@ -32,8 +32,8 @@ struct TappingLayout {
 private:
     static void layout_left_hand_tapping(Tapping *item, Tapping::LayoutData *ldata, const MStyle &style, bool tab_staff,
                                          LayoutContext &ctx);
-    static void update_half_slurs(Tapping *item, const MStyle &style, bool tab_staff, LayoutContext &ctx);
-    static void layout_half_slur(Tapping *item, TappingHalfSlur *slur, LayoutContext &ctx);
+    static void update_half_slurs(Tapping *item, Tapping::LayoutData *ldata, const MStyle &style, bool tab_staff, LayoutContext &ctx);
+    static void layout_half_slur(Tapping *item, TappingHalfSlurData &slur, LayoutContext &ctx);
 
     static void layout_right_hand_tapping(Tapping *item, Tapping::LayoutData *ldata, const MStyle &style, bool tab_staff,
                                           LayoutContext &ctx);

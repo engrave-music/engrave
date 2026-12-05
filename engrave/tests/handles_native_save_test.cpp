@@ -449,8 +449,8 @@ TEST(NativeSave, NestedSpannersAndStemlessBeamSurviveColdSaveAndDiscard) {
         EXPECT_DOUBLE_EQ(hold->get_property(Pid::LINE_WIDTH).value<Spatium>().val(), 0.35);
         const auto *half = to_tapping(tapping->object)->half_slur_above();
         ASSERT_NE(half, nullptr);
-        EXPECT_EQ(half->get_property(Pid::COLOR).value<muse::draw::Color>(), muse::draw::Color(20, 40, 160));
-        EXPECT_EQ(half->slur_direction(), DirectionV::DOWN);
+        EXPECT_EQ(half->seg.color, muse::draw::Color(20, 40, 160));
+        EXPECT_EQ(half->slur_direction, DirectionV::DOWN);
         check(master);
         for (const auto show : {GuitarBendShowHoldLine::HIDE, GuitarBendShowHoldLine::SHOW}) {
             auto bend = engrave::resolve(master, *engrave::element_id_from_string("H_H"));

@@ -49,6 +49,7 @@
 #include "score.h"
 #include "style/textstyle.h"
 #include "types/symnames.h"
+#include "valuetext.h"
 
 using namespace mu;
 using namespace muse::draw;
@@ -168,41 +169,40 @@ int TextFragment::columns() const { return static_cast<int>(muse::text_ops::code
 
 bool TextFragment::operator==(const TextFragment &f) const noexcept { return format == f.format && text == f.text; }
 
-Font TextFragment::font(const TextBase *t) const {
+Font TextFragment::font(const ValueTextFontParams &params) const {
     Font font;
 
-    double m = calculated_font_size(t);
+    double m = calculated_font_size(params);
 
     loia::String family;
     Font::Type font_type = Font::Type::UNKNOWN;
     if (format.font_family() == "ScoreText") {
-        if (t->has_symbol_scale()) {
-            const loia::String &font_name =
-                t->score()->engraving_fonts()->font_by_name(t->style().style_st(Sid::MUSICAL_SYMBOL_FONT))->family();
+        const Score *sc = params.score;
+        if (params.has_symbol_scale) {
+            const loia::String &font_name = sc->engraving_fonts()->font_by_name(sc->style().style_st(Sid::MUSICAL_SYMBOL_FONT))->family();
             family = muse::text_ops::from_utf8(font_name);
             font_type = Font::Type::MUSIC_SYMBOL;
 
             m = StyleDef::default_smufl_point_size();
-            m *= t->get_property(Pid::MUSICAL_SYMBOLS_SCALE).to_double();
-            if (t->size_is_spatium_dependent()) {
-                m *= t->spatium_scaling();
+            m *= params.symbol_scale;
+            if (params.size_spatium_dependent) {
+                m *= params.spatium_scaling;
             }
 
-            if (t->style().style_b(Sid::DYNAMICS_OVERRIDE_FONT)) {
-                const loia::String &font_name2 =
-                    t->score()->engraving_fonts()->font_by_name(t->style().style_st(Sid::DYNAMICS_FONT))->family();
+            if (sc->style().style_b(Sid::DYNAMICS_OVERRIDE_FONT)) {
+                const loia::String &font_name2 = sc->engraving_fonts()->font_by_name(sc->style().style_st(Sid::DYNAMICS_FONT))->family();
                 family = muse::text_ops::from_utf8(font_name2);
             }
 
-            m *= t->mag();
-        } else if (t->has_symbol_size()) {
-            family = t->style().style_st(Sid::MUSICAL_TEXT_FONT);
+            m *= params.mag;
+        } else {
+            family = sc->style().style_st(Sid::MUSICAL_TEXT_FONT);
             font_type = Font::Type::MUSIC_SYMBOL_TEXT;
-            m = t->get_property(Pid::MUSIC_SYMBOL_SIZE).to_double();
-            if (t->size_is_spatium_dependent()) {
-                m *= t->spatium_scaling();
+            m = params.symbol_size;
+            if (params.size_spatium_dependent) {
+                m *= params.spatium_scaling;
             }
-            m *= t->mag();
+            m *= params.mag;
         }
         // check if all symbols are available
         font.set_family(family, font_type);
@@ -225,18 +225,41 @@ Font TextFragment::font(const TextBase *t) const {
     return font;
 }
 
-double TextFragment::calculated_font_size(const TextBase *t) const {
+Font TextFragment::font(const TextBase *t) const {
+    ValueTextFontParams params;
+    params.score = t->score();
+    params.spatium_scaling = t->spatium_scaling();
+    params.mag = t->mag();
+    params.has_symbol_scale = t->has_symbol_scale();
+    params.size_spatium_dependent = t->size_is_spatium_dependent();
+    if (params.has_symbol_scale) {
+        params.symbol_scale = t->get_property(Pid::MUSICAL_SYMBOLS_SCALE).to_double();
+    } else {
+        params.symbol_size = t->get_property(Pid::MUSIC_SYMBOL_SIZE).to_double();
+    }
+    return font(params);
+}
+
+double TextFragment::calculated_font_size(const ValueTextFontParams &params) const {
     double size = format.font_size();
 
-    if (t->size_is_spatium_dependent()) {
-        size *= t->spatium_scaling();
+    if (params.size_spatium_dependent) {
+        size *= params.spatium_scaling;
     }
     if (format.valign() != VerticalAlignment::ALIGN_NORMAL) {
         size *= ::mu::engraving::subscript_size;
     }
 
     assert(size > 0.0);
-    return size * t->mag();
+    return size * params.mag;
+}
+
+double TextFragment::calculated_font_size(const TextBase *t) const {
+    ValueTextFontParams params;
+    params.spatium_scaling = t->spatium_scaling();
+    params.mag = t->mag();
+    params.size_spatium_dependent = t->size_is_spatium_dependent();
+    return calculated_font_size(params);
 }
 
 void TextFragment::resolve_fallback(muse::draw::Font::Type font_type, const muse::draw::FontMetrics &fm, loia::String &family) const {
@@ -539,103 +562,7 @@ static loia::StrView parse_string_property(loia::StrView s) {
 
 static double parse_num_property(loia::StrView s) { return muse::text_ops::to_double(parse_string_property(s)); }
 
-//    create layout from text
-void TextBase::create_blocks() { create_blocks(mutldata()); }
-
-void TextBase::create_blocks(LayoutData *ldata, bool source_only, const loia::String *display_text) const {
-    // Capture markup before clearing blocks in case text_invalid_ reads ldata().
-    const loia::String source = display_text ? *display_text : xml_text();
-    ldata->blocks.clear();
-    ldata->blocks.emplace_back();
-    CharFormat format = base_format_;
-    // Parsing only writes at the end of the current block.
-    auto append_character = [&](char32_t code) {
-        auto &block = ldata->blocks.back();
-        block.remove_empty_fragment();
-        block.append(format, muse::text_ops::from_ucs4(code == U'\t' ? U' ' : code));
-    };
-
-    int state = 0;
-    loia::String token;
-    loia::String sym;
-    bool sym_state = false;
-    for (const auto step : loia::utf8::codepoints(source.view())) {
-        const char32_t c = step.cp;
-        if (state == 0) {
-            if (c == U'<') {
-                state = 1;
-                token.clear();
-            } else if (c == U'&') {
-                state = 2;
-                token.clear();
-            } else if (c == U'\n') {
-                auto &block = ldata->blocks.back();
-                if (block.fragments().empty()) {
-                    block.insert_empty_fragment_if_needed(format);
-                }
-                block.set_eol(true);
-                ldata->blocks.emplace_back().insert_empty_fragment_if_needed(format);
-            } else {
-                if (sym_state) {
-                    muse::text_ops::append_char(sym, c);
-                } else {
-                    append_character(step.cp);
-                }
-            }
-        } else if (state == 1) {
-            if (c == U'>') {
-                state = 0;
-                prepare_format(token, format);
-                if (token == "sym") {
-                    sym_state = true;
-                    sym.clear();
-                } else if (token == "/sym") {
-                    sym_state = false;
-                    SymId id = SymNames::sym_id_by_name(sym);
-                    if (id != SymId::NO_SYM) {
-                        CharFormat fmt = format;
-
-                        char32_t code = source_symbol_base + static_cast<char32_t>(id);
-                        if (!source_only) {
-                            const auto score_font = score()->engraving_font();
-                            code = U' ';
-                            if (id != SymId::SPACE) {
-                                code = score_font->is_valid(id) ? score_font->sym_code(id) :
-                                                                  score()->engraving_fonts()->fallback_font()->sym_code(id);
-                            }
-                        }
-                        format.set_font_family("ScoreText");
-                        append_character(code);
-                        format = fmt;
-                    } else {
-                        LOGD("unknown symbol <%s>", sym.c_str());
-                    }
-                }
-            } else {
-                muse::text_ops::append_char(token, c);
-            }
-        } else if (state == 2) {
-            if (c == U';') {
-                state = 0;
-                if (token == "lt") {
-                    append_character('<');
-                } else if (token == "gt") {
-                    append_character('>');
-                } else if (token == "amp") {
-                    append_character('&');
-                } else if (token == "quot") {
-                    append_character('"');
-                }
-            } else {
-                muse::text_ops::append_char(token, c);
-            }
-        }
-    }
-    ldata->layout_invalid = false;
-}
-
-//   prepareFormat - used when reading from XML and when pasting from clipboard
-bool TextBase::prepare_format(const loia::String &token, CharFormat &format) const {
+static bool prepare_char_format(const loia::String &token, CharFormat &format, const loia::String *log_source = nullptr) {
     if (token == "b") {
         format.set_bold(true);
         return true;
@@ -671,50 +598,155 @@ bool TextBase::prepare_format(const loia::String &token, CharFormat &format) con
             return true;
         } else if (remainder.starts_with("face=\"")) {
             loia::String face(parse_string_property(muse::text_ops::mid(remainder, 6)));
-            face = un_escape(face);
+            face = TextBase::un_escape(face);
             format.set_font_family(face);
             return true;
         } else {
-            LOGD("cannot parse html property <%s> in text <%s>", token.c_str(), text_.c_str());
+            LOGD("cannot parse html property <%s> in text <%s>", token.c_str(), log_source ? log_source->c_str() : "");
         }
     }
     return false;
 }
 
+void parse_xml_text_to_blocks(const Score *score, const loia::String &source, const CharFormat &base_format, loia::Vec<TextBlock> &blocks,
+                              bool source_only) {
+    blocks.clear();
+    blocks.emplace_back();
+    CharFormat format = base_format;
+    auto append_character = [&](char32_t code) {
+        auto &block = blocks.back();
+        block.remove_empty_fragment();
+        block.append(format, muse::text_ops::from_ucs4(code == U'\t' ? U' ' : code));
+    };
+
+    int state = 0;
+    loia::String token;
+    loia::String sym;
+    bool sym_state = false;
+    for (const auto step : loia::utf8::codepoints(source.view())) {
+        const char32_t c = step.cp;
+        if (state == 0) {
+            if (c == U'<') {
+                state = 1;
+                token.clear();
+            } else if (c == U'&') {
+                state = 2;
+                token.clear();
+            } else if (c == U'\n') {
+                auto &block = blocks.back();
+                if (block.fragments().empty()) {
+                    block.insert_empty_fragment_if_needed(format);
+                }
+                block.set_eol(true);
+                blocks.emplace_back().insert_empty_fragment_if_needed(format);
+            } else {
+                if (sym_state) {
+                    muse::text_ops::append_char(sym, c);
+                } else {
+                    append_character(step.cp);
+                }
+            }
+        } else if (state == 1) {
+            if (c == U'>') {
+                state = 0;
+                prepare_char_format(token, format, &source);
+                if (token == "sym") {
+                    sym_state = true;
+                    sym.clear();
+                } else if (token == "/sym") {
+                    sym_state = false;
+                    SymId id = SymNames::sym_id_by_name(sym);
+                    if (id != SymId::NO_SYM) {
+                        CharFormat fmt = format;
+
+                        char32_t code = source_symbol_base + static_cast<char32_t>(id);
+                        if (!source_only && score) {
+                            const auto score_font = score->engraving_font();
+                            code = U' ';
+                            if (id != SymId::SPACE) {
+                                code = score_font->is_valid(id) ? score_font->sym_code(id) :
+                                                                  score->engraving_fonts()->fallback_font()->sym_code(id);
+                            }
+                        }
+                        format.set_font_family("ScoreText");
+                        append_character(code);
+                        format = fmt;
+                    } else {
+                        LOGD("unknown symbol <%s>", sym.c_str());
+                    }
+                }
+            } else {
+                muse::text_ops::append_char(token, c);
+            }
+        } else if (state == 2) {
+            if (c == U';') {
+                state = 0;
+                if (token == "lt") {
+                    append_character('<');
+                } else if (token == "gt") {
+                    append_character('>');
+                } else if (token == "amp") {
+                    append_character('&');
+                } else if (token == "quot") {
+                    append_character('"');
+                }
+            } else {
+                muse::text_ops::append_char(token, c);
+            }
+        }
+    }
+}
+
+void layout_text_frame(const Font &base_font, FrameType frame_type, Spatium frame_width, Spatium padding_width, double spatium_value,
+                       size_t rows, const RectF &content_bbox, RectF &frame_out, RectF &bbox_out) {
+    if (content_bbox.width() <= 1.0 || content_bbox.height() < 1.0) {
+        FontMetrics fm(base_font);
+        double ch = fm.ascent();
+        double cw = fm.width('n');
+        frame_out = RectF(0.0, -ch, cw, ch);
+    } else {
+        frame_out = content_bbox;
+    }
+
+    if (frame_type == FrameType::RECTANGLE) {
+        if (frame_out.height() > frame_out.width() && rows == 1) {
+            double w = frame_out.height() - frame_out.width();
+            frame_out.adjust(-w * .5, 0.0, w * .5, 0.0);
+        }
+    } else if (frame_type == FrameType::CIRCLE) {
+        if (frame_out.width() > frame_out.height()) {
+            frame_out.set_top(frame_out.y() + (frame_out.width() - frame_out.height()) * -.5);
+            frame_out.set_height(frame_out.width());
+        } else {
+            frame_out.set_left(frame_out.x() + (frame_out.height() - frame_out.width()) * -.5);
+            frame_out.set_width(frame_out.height());
+        }
+    }
+    double w = (padding_width + frame_width * .5f).val() * spatium_value;
+    frame_out.adjust(-w, -w, w, w);
+    w = 0.5 * frame_width.val() * spatium_value;
+    bbox_out = frame_out.adjusted(-w, -w, w, w);
+}
+
+//    create layout from text
+void TextBase::create_blocks() { create_blocks(mutldata()); }
+
+void TextBase::create_blocks(LayoutData *ldata, bool source_only, const loia::String *display_text) const {
+    // Capture markup before clearing blocks in case text_invalid_ reads ldata().
+    const loia::String source = display_text ? *display_text : xml_text();
+    parse_xml_text_to_blocks(score(), source, base_format_, ldata->blocks, source_only);
+    ldata->layout_invalid = false;
+}
+
+//   prepareFormat - used when reading from XML and when pasting from clipboard
+bool TextBase::prepare_format(const loia::String &token, CharFormat &format) const { return prepare_char_format(token, format, &text_); }
+
 void TextBase::layout_frame() { layout_frame(mutldata()); }
 
 void TextBase::layout_frame(LayoutData *ldata) const {
-    //      if (empty()) {    // or bbox.width() <= 1.0
-    if (ldata->bbox().width() <= 1.0 || ldata->bbox().height() < 1.0) { // or bbox.width() <= 1.0
-        // this does not work for Harmony:
-        FontMetrics fm(font());
-        double ch = fm.ascent();
-        double cw = fm.width('n');
-        ldata->frame = RectF(0.0, -ch, cw, ch);
-    } else {
-        ldata->frame = ldata->bbox();
-    }
-
-    if (rectangle()) {
-        // make sure width >= height, if only one row (basically: make square for single characters)
-        if (ldata->frame.height() > ldata->frame.width() && ldata->rows() == 1) {
-            double w = ldata->frame.height() - ldata->frame.width();
-            ldata->frame.adjust(-w * .5, 0.0, w * .5, 0.0);
-        }
-    } else if (circle()) {
-        if (ldata->frame.width() > ldata->frame.height()) {
-            ldata->frame.set_top(ldata->frame.y() + (ldata->frame.width() - ldata->frame.height()) * -.5);
-            ldata->frame.set_height(ldata->frame.width());
-        } else {
-            ldata->frame.set_left(ldata->frame.x() + (ldata->frame.height() - ldata->frame.width()) * -.5);
-            ldata->frame.set_width(ldata->frame.height());
-        }
-    }
-    double spatium_value = spatium();
-    double w = (padding_width() + frame_width() * .5f).val() * spatium_value;
-    ldata->frame.adjust(-w, -w, w, w);
-    w = 0.5 * frame_width().val() * spatium_value;
-    ldata->set_bbox(ldata->frame.adjusted(-w, -w, w, w));
+    RectF bbox;
+    layout_text_frame(font(), frame_type_, frame_width_, padding_width_, spatium(), ldata->rows(), ldata->bbox(), ldata->frame, bbox);
+    ldata->set_bbox(bbox);
 }
 
 double TextBase::line_spacing() const { return font_metrics().line_spacing(); }

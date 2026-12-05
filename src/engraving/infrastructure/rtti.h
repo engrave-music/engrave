@@ -48,7 +48,6 @@ struct Part;
 struct Rest;
 struct SLine;
 struct Slur;
-struct SlurSegment;
 struct Spanner;
 struct StaffTextBase;
 struct Symbol;
@@ -56,7 +55,6 @@ struct SystemText;
 struct TextBase;
 struct TextLineBase;
 struct Tie;
-struct TieSegment;
 struct VBox;
 
 // An inherited classof still tests the declaring class's exact tag.
@@ -128,7 +126,6 @@ constexpr bool is_text_base_concrete_type(Tag type) noexcept {
         case Tag::STICKING:
         case Tag::HARP_DIAGRAM:
         case Tag::GUITAR_BEND_TEXT:
-        case Tag::HAMMER_ON_PULL_OFF_TEXT:
         case Tag::TAPPING_TEXT: return true;
         default: return false;
     }
@@ -162,12 +159,10 @@ bool item_type_allows(const From *item) noexcept {
     } else if constexpr (loia::is_same_v<T, SLine>) {
         return is_s_line_concrete_type(type);
     } else if constexpr (loia::is_same_v<T, Slur>) {
-        return type == Tag::SLUR || type == Tag::HAMMER_ON_PULL_OFF || type == Tag::TAPPING_HALF_SLUR;
-    } else if constexpr (loia::is_same_v<T, SlurSegment>) {
-        return type == Tag::SLUR_SEGMENT || type == Tag::HAMMER_ON_PULL_OFF_SEGMENT || type == Tag::TAPPING_HALF_SLUR_SEGMENT;
+        return type == Tag::SLUR || type == Tag::HAMMER_ON_PULL_OFF;
     } else if constexpr (loia::is_same_v<T, Spanner>) {
-        return type == Tag::SLUR || type == Tag::HAMMER_ON_PULL_OFF || type == Tag::TAPPING_HALF_SLUR || type == Tag::TIE ||
-               type == Tag::LAISSEZ_VIB || type == Tag::PARTIAL_TIE || is_s_line_concrete_type(type);
+        return type == Tag::SLUR || type == Tag::HAMMER_ON_PULL_OFF || type == Tag::TIE || type == Tag::LAISSEZ_VIB ||
+               type == Tag::PARTIAL_TIE || is_s_line_concrete_type(type);
     } else if constexpr (loia::is_same_v<T, StaffTextBase>) {
         return type == Tag::STAFF_TEXT || type == Tag::STAVE_SHARING_LABEL || type == Tag::SYSTEM_TEXT || type == Tag::TRIPLET_FEEL ||
                type == Tag::PLAYTECH_ANNOTATION || type == Tag::CAPO || type == Tag::STRING_TUNINGS;
@@ -181,8 +176,6 @@ bool item_type_allows(const From *item) noexcept {
         return is_text_line_base_concrete_type(type);
     } else if constexpr (loia::is_same_v<T, Tie>) {
         return type == Tag::TIE || type == Tag::LAISSEZ_VIB || type == Tag::PARTIAL_TIE;
-    } else if constexpr (loia::is_same_v<T, TieSegment>) {
-        return type == Tag::TIE_SEGMENT || type == Tag::LAISSEZ_VIB_SEGMENT || type == Tag::PARTIAL_TIE_SEGMENT;
     } else if constexpr (loia::is_same_v<T, VBox>) {
         return type == Tag::VBOX || type == Tag::TBOX || type == Tag::FBOX;
     } else {

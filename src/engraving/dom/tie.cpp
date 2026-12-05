@@ -47,52 +47,9 @@ using namespace mu;
 using namespace muse::draw;
 
 namespace mu::engraving {
-//---------------------------------------------------------
-//   TieSegment
-//---------------------------------------------------------
+double Tie::min_shoulder_height() const { return style().style_absolute(Sid::TIE_MIN_SHOULDER_HEIGHT); }
 
-TieSegment::TieSegment(Tie *sp) : SlurTieSegment(ElementType::TIE_SEGMENT, sp) {}
-
-TieSegment::TieSegment(const ElementType &type, Tie *sp) : SlurTieSegment(type, sp) {}
-
-TieSegment::TieSegment(const TieSegment &s) : TieSegment(ElementType::TIE_SEGMENT, s) {}
-
-TieSegment::TieSegment(ElementType type, const TieSegment &s) : SlurTieSegment(type, s) {}
-
-void TieSegment::consolidate_adjustment_offset_into_user_offset() {
-    for (size_t i = 0; i < adjustment_offsets_.size(); ++i) {
-        Grip grip = static_cast<Grip>(i);
-        PointF adjust_offset = adjustment_offsets_[i];
-        if (!adjust_offset.is_null()) {
-            ups(grip).p -= adjust_offset;
-            ups(grip).off = adjust_offset;
-        }
-    }
-    reset_adjustment_offset();
-}
-
-bool TieSegment::is_edited() const {
-    for (int i = 0; i < int(Grip::GRIPS); ++i) {
-        if (!ups_[i].off.is_null()) {
-            return true;
-        }
-    }
-    return false;
-}
-
-double TieSegment::min_shoulder_height() const { return style().style_absolute(Sid::TIE_MIN_SHOULDER_HEIGHT); }
-
-double TieSegment::max_shoulder_height() const { return style().style_absolute(Sid::TIE_MAX_SHOULDER_HEIGHT); }
-
-double TieSegment::end_width_impl() const { return style().style_absolute(Sid::TIE_END_WIDTH); }
-
-double TieSegment::mid_width_impl() const { return style().style_absolute(Sid::TIE_MID_WIDTH); }
-
-double TieSegment::dotted_width_impl() const { return style().style_absolute(Sid::TIE_DOTTED_WIDTH); }
-
-//---------------------------------------------------------
-//   Tie
-//---------------------------------------------------------
+double Tie::max_shoulder_height() const { return style().style_absolute(Sid::TIE_MAX_SHOULDER_HEIGHT); }
 
 Tie::Tie(const ElementType &type, EngravingObject *parent) : SlurTie(type, parent) {}
 

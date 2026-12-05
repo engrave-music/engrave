@@ -504,6 +504,54 @@ void PageLayout::repair_shared_spanners(Score &score) {
         if (span->anchor() == Spanner::Anchor::NOTE || (!span->is_slur() && !span->is_s_line())) continue;
         if (span->is_ottava() && span->staff()->staff_type()->is_tab_staff()) continue;
 
+        if (span->is_slur()) {
+            Slur *slur = to_slur(span);
+            loia::Vec<System *> covered;
+            bool stale = false;
+            Fraction end = slur->tick2();
+            for (auto *system : systems) {
+                const auto *first = system->first_measure();
+                if (!first) continue;
+                if (first->tick() > end) break;
+                if (slur->tick() >= system->end_tick() || !system->staff(slur->staff_idx())->show()) {
+                    continue;
+                }
+                const auto &segments = slur->slur_segments();
+                const auto existing = std::ranges::find(segments, system, &SlurTieSegmentData::system);
+                const SlurTieSegmentData *segment = existing == segments.end() ? nullptr : &*existing;
+                stale |= !segment || segment->authored_ordinal != covered.size();
+                covered.push_back(system);
+            }
+            auto &segments = slur->mutldata()->slur_segments;
+            for (uint32_t i = 0; i < static_cast<uint32_t>(segments.size()); ++i) {
+                if (!segments[i].system || std::ranges::contains(covered, segments[i].system)) continue;
+                slur->move_segment_to_system(i, nullptr);
+                stale = true;
+            }
+            if (!stale) continue;
+            refit = true;
+
+            for (auto *system : covered) {
+                slur->get_next_layout_system_segment(system);
+            }
+            for (const SlurTieSegmentData &seg : segments) {
+                if (seg.system) {
+                    seg.system->remove_spanner_refs(slur);
+                }
+            }
+            std::ranges::stable_sort(segments, {}, [](const SlurTieSegmentData &segment) {
+                const auto *system = segment.system;
+                return system ? system->first_measure()->tick() : Fraction::max();
+            });
+            for (uint32_t i = 0; i < static_cast<uint32_t>(segments.size()); ++i) {
+                segments[i].authored_ordinal = i;
+                if (segments[i].system) {
+                    segments[i].system->add_segment_ref(slur, i);
+                }
+            }
+            continue;
+        }
+
         loia::Optional<PlacementV> placement;
         if (span->is_hairpin()) {
             auto *hairpin = to_hairpin(span);
@@ -514,7 +562,7 @@ void PageLayout::repair_shared_spanners(Score &score) {
         loia::Vec<System *> covered;
         bool stale = false;
         Fraction end = span->tick2();
-        const bool layout_on_end_boundary = span->is_slur() || (span->is_pedal() && to_pedal(span)->connect45_hook_to_next());
+        const bool layout_on_end_boundary = span->is_pedal() && to_pedal(span)->connect45_hook_to_next();
         for (auto *system : systems) {
             const auto *first = system->first_measure();
             if (!first) continue;
@@ -542,10 +590,8 @@ void PageLayout::repair_shared_spanners(Score &score) {
         // Reserve every segment before any curve is computed: a segment on
         // the last page may already occupy the first ordinal.
         for (auto *system : covered) {
-            TLayout::get_next_layout_system_segment(span, system, [span]() -> SpannerSegment * {
-                return span->is_slur() ? static_cast<SpannerSegment *>(to_slur(span)->new_slur_tie_segment()) :
-                                         to_s_line(span)->create_line_segment();
-            });
+            TLayout::get_next_layout_system_segment(span, system,
+                                                    [span]() -> SpannerSegment * { return to_s_line(span)->create_line_segment(); });
         }
         std::ranges::stable_sort(segments, {}, [](auto *segment) {
             const auto *system = segment->system();

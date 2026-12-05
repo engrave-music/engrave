@@ -3294,15 +3294,6 @@ void TWrite::write(const Tapping *item, XmlWriter &xml, WriteContext &ctx) {
     xml.end_element();
 }
 
-void TWrite::write(const TappingHalfSlur *item, XmlWriter &xml, WriteContext &ctx) {
-    xml.start_element(item);
-
-    xml.tag("isHalfSlurAbove", item->is_half_slur_above());
-    write_properties(static_cast<const SlurTie *>(item), xml, ctx);
-
-    xml.end_element();
-}
-
 void TWrite::write(const TempoText *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
     write_property(item, xml, Pid::PLAY);

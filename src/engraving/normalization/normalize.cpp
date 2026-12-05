@@ -523,7 +523,7 @@ static void normalize_anchors(Score &score, bool include_hidden_staves) {
             if (slur->track2() == muse::nidx) slur->set_track2(slur->track());
             if (!slur->start_cr() || !slur->start_cr()->measure()) continue;
             if (slur->ticks().is_zero() && !slur->start_cr()->is_grace() && !(slur->end_cr() && slur->end_cr()->is_grace()) &&
-                !slur->is_incoming() && !slur->is_outgoing() && !slur->is_tapping_half_slur())
+                !slur->is_incoming() && !slur->is_outgoing())
                 continue;
             if (!slur->end_cr()) {
                 slur->set_end_element(slur->start_cr());

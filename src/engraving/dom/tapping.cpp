@@ -39,11 +39,6 @@ Tapping::Tapping(const Tapping &other) : Articulation(ElementType::TAPPING, othe
 
 Tapping::~Tapping() { delete text_; }
 
-Tapping::LayoutData::~LayoutData() {
-    delete half_slur_above;
-    delete half_slur_below;
-}
-
 LHTappingShowItems Tapping::lh_show_items() const {
     DO_ASSERT(hand_ == TappingHand::LEFT);
 
@@ -61,15 +56,6 @@ void Tapping::style_changed_impl() {
 }
 
 double Tapping::mag_impl() const { return ldata()->mag() * Articulation::mag_impl(); }
-
-TappingHalfSlur::TappingHalfSlur(EngravingItem *parent) : Slur(parent, ElementType::TAPPING_HALF_SLUR) {}
-
-TappingHalfSlur::TappingHalfSlur(const TappingHalfSlur &other) : Slur(ElementType::TAPPING_HALF_SLUR, other) {}
-
-TappingHalfSlurSegment::TappingHalfSlurSegment(TappingHalfSlur *sp) : SlurSegment(sp, ElementType::TAPPING_HALF_SLUR_SEGMENT) {}
-
-TappingHalfSlurSegment::TappingHalfSlurSegment(const TappingHalfSlurSegment &other)
-    : SlurSegment(ElementType::TAPPING_HALF_SLUR_SEGMENT, other) {}
 
 static ElementStyle tap_text_style;
 

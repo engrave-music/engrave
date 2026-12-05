@@ -21,75 +21,22 @@
  */
 #pragma once
 
-#include <loia/fn.h>
 #include <loia/vec.h>
 
 #include "slur.h"
-#include "textbase.h"
 
 namespace mu::engraving {
-struct HammerOnPullOffText final : TextBase {
+struct HammerOnPullOff final : Slur {
 private:
-    DECLARE_CLASSOF(ElementType::HAMMER_ON_PULL_OFF_TEXT)
+    DECLARE_CLASSOF(ElementType::HAMMER_ON_PULL_OFF)
 
 public:
-    HammerOnPullOffText(HammerOnPullOffSegment *parent = nullptr);
-    HammerOnPullOffText(const HammerOnPullOffText &h);
+    friend struct Factory;
 
-    HammerOnPullOffSegment *hopo_segment() const { return to_hammer_on_pull_off_segment(ownership_parent()); }
+    HammerOnPullOff(DummyParentOr<EngravingItem> parent);
+    HammerOnPullOff(const HammerOnPullOff &);
 
-    Chord *start_chord() const { return start_chord_; }
-
-    Chord *end_chord() const { return end_chord_; }
-
-    void set_start_chord(Chord *c) { start_chord_ = c; }
-
-    void set_end_chord(Chord *c) { end_chord_ = c; }
-
-    bool is_user_modified_impl() const;
-
-    bool is_valid() const { return is_valid_; }
-
-    void set_is_valid(bool v) { is_valid_ = v; }
-
-    bool is_hammer_on() const { return is_hammer_on_; }
-
-    void set_is_hammer_on(bool v) { is_hammer_on_ = v; }
-
-    PropertyValue property_default_impl(Pid id) const;
-
-private:
-    Chord *start_chord_ = nullptr;
-    Chord *end_chord_ = nullptr;
-    bool is_valid_ = true;
-    bool is_hammer_on_ = true;
-};
-
-struct HammerOnPullOffSegment final : SlurSegment {
-private:
-    DECLARE_CLASSOF(ElementType::HAMMER_ON_PULL_OFF_SEGMENT)
-
-public:
-    HammerOnPullOffSegment(HammerOnPullOff *sp);
-    HammerOnPullOffSegment(const HammerOnPullOffSegment &other);
-    ~HammerOnPullOffSegment();
-
-    HammerOnPullOff *hammer_on_pull_off() const { return to_hammer_on_pull_off(spanner()); }
-
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
-
-    void set_track_impl(track_idx_t idx);
-
-    void update_hopo_text();
-
-    void add_hopo_text(HammerOnPullOffText *t) { hopo_text_.push_back(t); }
-
-    const loia::Vec<HammerOnPullOffText *> &hopo_text() const { return hopo_text_; }
-
-    bool is_user_modified_impl() const;
-    bool is_valid() const;
-
-    void reset_impl();
+    void update_hopo_text(SlurTieSegmentData &seg);
 
 private:
     struct HopoTextRegion {
@@ -99,22 +46,7 @@ private:
         bool is_valid = true;
     };
 
-    loia::Vec<HopoTextRegion> compute_hopo_text_regions(Chord *start_chord, Chord *end_chord);
-    void resolve_start_end_notes(Note **start_note, Note **end_note, Chord *start_chord, Chord *end_chord, bool is_tab_staff);
-
-    loia::Vec<HammerOnPullOffText *> hopo_text_;
-};
-
-struct HammerOnPullOff final : Slur {
-private:
-    DECLARE_CLASSOF(ElementType::HAMMER_ON_PULL_OFF)
-
-public:
-    SlurTieSegment *new_slur_tie_segment_impl() { return new HammerOnPullOffSegment(this); }
-
-    friend struct Factory;
-
-    HammerOnPullOff(DummyParentOr<EngravingItem> parent);
-    HammerOnPullOff(const HammerOnPullOff &);
+    loia::Vec<HopoTextRegion> compute_hopo_text_regions(Chord *start_chord, Chord *end_chord) const;
+    void resolve_start_end_notes(Note **start_note, Note **end_note, Chord *start_chord, Chord *end_chord, bool is_tab_staff) const;
 };
 } // namespace mu::engraving

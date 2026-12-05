@@ -98,12 +98,10 @@ Slur *Score::add_slur(ChordRest *first_chord_rest, ChordRest *second_chord_rest,
     slur->set_end_element(second_chord_rest);
 
     first_chord_rest->score()->add_element_linked(slur);
-    SlurTieSegment *ss = slur->new_slur_tie_segment();
-    ss->set_spanner_segment_type(SpannerSegmentType::SINGLE);
     if (first_chord_rest == second_chord_rest && !(slur->is_outgoing() || slur->is_incoming())) {
-        ss->set_slur_offset(Grip::END, PointF(3.0 * first_chord_rest->style().spatium(), 0.0));
+        set_child_override(*slur, {AuthoredChildRole::SPANNER_SEGMENT, 0}, Pid::SLUR_UOFF4,
+                           PointF(3.0 * first_chord_rest->style().spatium(), 0.0), PropertyFlags::NOSTYLE);
     }
-    slur->add(ss);
 
     return slur;
 }

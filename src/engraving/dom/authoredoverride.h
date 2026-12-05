@@ -20,6 +20,10 @@ struct EngravingObject;
 struct NoteDotData;
 struct NoteParenthesisInfo;
 struct ParenthesisData;
+struct SlurTieSegmentData;
+struct Tapping;
+struct TappingHalfSlurData;
+struct ValueTextData;
 class EIDRegister;
 
 enum class AuthoredChildRole : uint8_t {
@@ -107,6 +111,9 @@ void apply_hook_overrides(const Chord &chord, ChordHookData &hook);
 void apply_stem_slash_overrides(const Chord &chord, ChordStemSlashData &slash);
 void apply_chord_parenthesis_overrides(const Chord &chord, uint32_t group_idx, bool is_left, const NoteParenthesisInfo &info,
                                        ParenthesisData &paren);
+void apply_value_text_overrides(const EngravingItem &owner, AuthoredChildKey key, ValueTextData &text);
+void apply_slur_tie_segment_overrides(const EngravingItem &owner, AuthoredChildKey key, SlurTieSegmentData &seg);
+void apply_tapping_half_slur_overrides(const Tapping &tapping, AuthoredChildRole role, bool tab_staff, TappingHalfSlurData &slur);
 void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue &value, PropertyFlags flags);
 void clone_authored_overrides(AuthoredOverrideTable &destination, const AuthoredOverrideTable &source, EIDRegister &registry);
 

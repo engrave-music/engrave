@@ -25,42 +25,6 @@
 #include "slurtie.h"
 
 namespace mu::engraving {
-//---------------------------------------------------------
-//   @@ SlurSegment
-///    a single segment of slur; also used for Tie
-//---------------------------------------------------------
-
-struct SlurSegment : SlurTieSegment {
-private:
-    DECLARE_CLASSOF(ElementType::SLUR_SEGMENT)
-
-    M_PROPERTY2(double, extra_height, set_extra_height, 0.0)
-    M_PROPERTY2(PointF, end_point_off1, set_end_point_off1, PointF(0.0, 0.0))
-    M_PROPERTY2(PointF, end_point_off2, set_end_point_off2, PointF(0.0, 0.0))
-
-public:
-    SlurSegment(Slur *sp, ElementType type = ElementType::SLUR_SEGMENT);
-    SlurSegment(const SlurSegment &ss);
-
-    bool is_edited() const;
-    bool is_end_points_edited() const;
-
-    Slur *slur() const { return to_slur(spanner()); }
-
-    double end_width_impl() const;
-    double mid_width_impl() const;
-    double dotted_width_impl() const;
-
-    Color cur_color_impl() const;
-
-protected:
-    SlurSegment(ElementType type, const SlurSegment &ss);
-};
-
-//---------------------------------------------------------
-//   @@ Slur
-//---------------------------------------------------------
-
 struct Slur : SlurTie {
 private:
     DECLARE_CLASSOF(ElementType::SLUR)
@@ -90,26 +54,12 @@ public:
     PropertyValue property_default_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
 
-    SlurSegment *front_segment() { return to_slur_segment(Spanner::front_segment()); }
-
-    const SlurSegment *front_segment() const { return to_slur_segment(Spanner::front_segment()); }
-
-    SlurSegment *back_segment() { return to_slur_segment(Spanner::back_segment()); }
-
-    const SlurSegment *back_segment() const { return to_slur_segment(Spanner::back_segment()); }
-
-    SlurSegment *segment_at(int n) { return to_slur_segment(Spanner::segment_at(n)); }
-
-    const SlurSegment *segment_at(int n) const { return to_slur_segment(Spanner::segment_at(n)); }
-
     bool is_cross_staff();
     bool has_cross_beams();
 
     const StemFloated &stem_floated() const { return stem_floated_; }
 
     StemFloated &stem_floated() { return stem_floated_; }
-
-    SlurTieSegment *new_slur_tie_segment_impl() { return new SlurSegment(this); }
 
     double scaling_factor_impl() const;
 

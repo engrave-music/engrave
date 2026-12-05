@@ -30,8 +30,10 @@
 #include "dom/part.h"
 #include "dom/staff.h"
 #include "dom/textlinebase.h"
+#include "dom/valuetext.h"
 #include "global/types/text_ops.h"
 #include "log.h"
+#include "style/textstyle.h"
 #include "tlayout.h"
 #include "types/typesconv.h"
 
@@ -157,6 +159,190 @@ void TextLayout::layout_base_text_base1(const TextBase *item, TextBase::LayoutDa
 
 void TextLayout::layout_base_text_base1(TextBase *item, const LayoutContext &) { layout_base_text_base1(item, item->mutldata()); }
 
+namespace {
+ValueTextFontParams font_params_for(const TextBase *t) {
+    ValueTextFontParams params;
+    params.score = t->score();
+    params.spatium_scaling = t->spatium_scaling();
+    params.mag = t->mag();
+    params.has_symbol_scale = t->has_symbol_scale();
+    params.size_spatium_dependent = t->size_is_spatium_dependent();
+    if (params.has_symbol_scale) {
+        params.symbol_scale = t->get_property(Pid::MUSICAL_SYMBOLS_SCALE).to_double();
+    } else {
+        params.symbol_size = t->get_property(Pid::MUSIC_SYMBOL_SIZE).to_double();
+    }
+    return params;
+}
+
+void layout_value_text_block(TextBlock &block, const ValueTextFontParams &params, const Font &base_font, double line_spacing_factor,
+                             const EngravingItem *ctx_owner, ElementType element_type, bool visible) {
+    TextFragments &fragments = block.fragments();
+    Shape &shape = block.shape();
+    shape.clear();
+    double x = 0.0;
+    double line_spacing = 0.0;
+
+    if (fragments.empty()) {
+        FontMetrics fm(base_font);
+        shape.add(RectF(0.0, -fm.ascent(), 1.0, fm.ascent()), ctx_owner, element_type, false, visible);
+        line_spacing = fm.line_spacing();
+    } else if (fragments.size() == 1 && fragments.front().text.empty()) {
+        TextFragment &f = fragments.front();
+        f.pos.set_x(x);
+        Font font = f.font(params);
+        TextLayout::substitute_music_font(font, f.calculated_font_size(params));
+        FontMetrics fm(font);
+        if (f.format.valign() != VerticalAlignment::ALIGN_NORMAL) {
+            double voffset = fm.x_height() / ::mu::engraving::subscript_size;
+            if (f.format.valign() == VerticalAlignment::ALIGN_SUB_SCRIPT) {
+                voffset *= ::mu::engraving::subscript_offset;
+            } else {
+                voffset *= ::mu::engraving::superscript_offset;
+            }
+            f.pos.set_y(voffset);
+        } else {
+            f.pos.set_y(0.0);
+        }
+        shape.add(RectF(0.0, -fm.ascent(), 1.0, fm.ascent()), ctx_owner, element_type, false, visible);
+        line_spacing = std::max(line_spacing, fm.line_spacing());
+    } else {
+        for (size_t idx = 0; idx < fragments.size(); ++idx) {
+            TextFragment &f = fragments[idx];
+            f.pos.set_x(x);
+            Font fragment_font = f.font(params);
+            FontMetrics fm(fragment_font);
+            if (f.format.valign() != VerticalAlignment::ALIGN_NORMAL) {
+                double voffset = fm.x_height() / ::mu::engraving::subscript_size;
+                if (f.format.valign() == VerticalAlignment::ALIGN_SUB_SCRIPT) {
+                    voffset *= ::mu::engraving::subscript_offset;
+                } else {
+                    voffset *= ::mu::engraving::superscript_offset;
+                }
+                f.pos.set_y(voffset);
+            } else {
+                f.pos.set_y(0.0);
+            }
+
+            if (idx + 1 < fragments.size()) {
+                x += fm.width(f.text);
+            }
+
+            RectF text_b_rect = fm.tight_bounding_rect(f.text).translated(f.pos);
+            shape.add(text_b_rect, ctx_owner, element_type, false, visible);
+            if (fragment_font.type() == Font::Type::MUSIC_SYMBOL || fragment_font.type() == Font::Type::MUSIC_SYMBOL_TEXT) {
+                line_spacing = std::max(line_spacing, 1.25 * (shape.bbox().height() - shape.bbox().bottom()));
+            } else {
+                line_spacing = std::max(line_spacing, fm.line_spacing());
+            }
+        }
+    }
+
+    line_spacing *= line_spacing_factor;
+    block.set_line_spacing(line_spacing);
+}
+} // namespace
+
+void TextLayout::layout_value_text(const EngravingItem *ctx_owner, ValueTextData &text, bool apply_default_pos) {
+    IF_ASSERT_FAILED(ctx_owner) { return; }
+
+    text.pos = PointF();
+    if (text.place_below()) {
+        const Staff *st =
+            (ctx_owner->score() && text.track != muse::nidx) ? ctx_owner->score()->staff(track2staff(text.track)) : ctx_owner->staff();
+        text.pos.set_y(st ? st->staff_height(ctx_owner->tick()) : 0.0);
+    }
+
+    const ValueTextFontParams params = text.font_params(ctx_owner);
+    const Font base_font = text.base_font(ctx_owner);
+    parse_xml_text_to_blocks(ctx_owner->score(), text.xml_text, text.base_format(), text.blocks);
+
+    double y = 0.0;
+    double max_block_width = -DBL_MAX;
+    for (TextBlock &block : text.blocks) {
+        layout_value_text_block(block, params, base_font, text.line_spacing_factor, ctx_owner, text.element_type, text.visible);
+        y += block.line_spacing();
+        block.set_y(y);
+        max_block_width = std::max(max_block_width, block.bounding_rect().width());
+    }
+
+    Shape shape;
+    for (size_t i = 0; i < text.blocks.size(); ++i) {
+        TextBlock &block = text.blocks[i];
+        double x_adj = -block.bounding_rect().left();
+        if (text.position == AlignH::HCENTER) {
+            x_adj += -max_block_width * 0.5;
+        } else if (text.position == AlignH::RIGHT) {
+            x_adj += -max_block_width;
+        }
+
+        double diff = max_block_width - block.bounding_rect().width();
+        if (!muse::real_is_null(diff)) {
+            if (text.align.horizontal == AlignH::HCENTER) {
+                x_adj += diff * 0.5;
+            } else if (text.align.horizontal == AlignH::RIGHT) {
+                x_adj += diff;
+            } else if (text.align.horizontal == AlignH::JUSTIFY && i != text.blocks.size() - 1) {
+                justify_line(params, &block, max_block_width);
+            }
+        }
+
+        for (TextFragment &fragment : block.fragments()) {
+            fragment.pos.rx() += x_adj;
+        }
+        block.shape().translate(PointF(x_adj, 0.0));
+        shape.add(block.shape().translated(PointF(0.0, block.y())));
+    }
+
+    RectF bb = shape.bbox();
+    double yoff = 0.0;
+    if (text.align.vertical == AlignV::BOTTOM) {
+        yoff = -bb.bottom();
+    } else if (text.align.vertical == AlignV::VCENTER) {
+        yoff = -(bb.top() + bb.bottom()) * 0.5;
+    } else if (text.align.vertical == AlignV::BASELINE) {
+        yoff = -text.blocks.front().line_spacing();
+    } else {
+        yoff = -bb.top();
+    }
+
+    for (TextBlock &block : text.blocks) {
+        block.set_y(block.y() + yoff);
+    }
+
+    shape.translate_y(yoff);
+    text.shape = shape;
+    text.bbox = shape.bbox();
+
+    const double spatium_value = text.resolved_spatium(ctx_owner);
+    if (text.has_frame()) {
+        layout_text_frame(base_font, text.frame_type, text.frame_width, text.frame_padding, spatium_value, text.blocks.size(), text.bbox,
+                          text.frame, text.bbox);
+        Shape framed_shape;
+        framed_shape.add(text.bbox, ctx_owner, text.element_type, false, text.visible);
+        text.shape = std::move(framed_shape);
+    } else {
+        text.frame = RectF();
+    }
+
+    if (!muse::real_is_null(text.text_angle)) {
+        Transform t;
+        t.rotate(text.text_angle);
+        text.shape.transform(t);
+        text.bbox = text.shape.bbox();
+    }
+
+    if (apply_default_pos) {
+        const OffsetSids offsets = text_style(text.text_style_type)->offset_sids;
+        const Sid offset_sid = text.place_above() ? offsets.above : offsets.below;
+        if (offset_sid != Sid::NOSTYLE) {
+            PointF default_pos = ctx_owner->style().value(offset_sid).value<PointF>();
+            default_pos *= text.size_spatium_dependent ? spatium_value : ::mu::engraving::dpmm;
+            text.pos += default_pos;
+        }
+    }
+}
+
 void TextLayout::compute_text_high_res_shape(const TextBase *item, TextBase::LayoutData *ldata) {
     Shape &shape = ldata->high_res_shape.mut_value();
     shape.clear();
@@ -244,7 +430,7 @@ void TextLayout::text_horizontal_layout(const TextBase *item, Shape &shape, doub
         } else if (align_h == AlignH::JUSTIFY) {
             // Don't justify final line
             if (i != ldata->blocks.size() - 1) {
-                justify_line(item, &text_block, max_block_width);
+                justify_line(font_params_for(item), &text_block, max_block_width);
             }
         }
 
@@ -256,7 +442,7 @@ void TextLayout::text_horizontal_layout(const TextBase *item, Shape &shape, doub
     }
 }
 
-void TextLayout::justify_line(const TextBase *item, TextBlock *text_block, double max_block_width) {
+void TextLayout::justify_line(const ValueTextFontParams &params, TextBlock *text_block, double max_block_width) {
     struct SubFragment {
         loia::String text;
         CharFormat format;
@@ -266,7 +452,7 @@ void TextLayout::justify_line(const TextBase *item, TextBlock *text_block, doubl
     loia::Vec<SubFragment> subfrags;
     for (const TextFragment &f : text_block->fragments()) {
         loia::String current;
-        FontMetrics fm(f.font(item));
+        FontMetrics fm(f.font(params));
         for (const auto step : loia::utf8::codepoints(f.text.view())) {
             muse::text_ops::append_char(current, step.cp);
             if (muse::text_ops::is_unicode_space(step.cp)) {

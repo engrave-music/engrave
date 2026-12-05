@@ -307,6 +307,16 @@ void Spanner::remove_impl(EngravingItem *e) {
 }
 
 void Spanner::removed_impl() {
+    if (is_slur_tie()) {
+        if (has_layout_data()) {
+            auto *st = static_cast<SlurTie *>(this);
+            const size_t n = st->mutldata()->slur_segments.size();
+            for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
+                st->move_segment_to_system(i, nullptr);
+            }
+        }
+        return;
+    }
     for (SpannerSegment *seg : ldata()->segments) {
         seg->move_to_system(nullptr);
     }
@@ -329,9 +339,21 @@ void Spanner::remove_unmanaged() {
 }
 
 void Spanner::remove_unmanaged_impl() {
-    for (SpannerSegment *ss : spanner_segments()) {
-        if (ss->system()) {
-            ss->move_to_system(nullptr);
+    if (is_slur_tie()) {
+        if (has_layout_data()) {
+            auto *st = static_cast<SlurTie *>(this);
+            const size_t n = st->mutldata()->slur_segments.size();
+            for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
+                if (st->mutldata()->slur_segments[i].system) {
+                    st->move_segment_to_system(i, nullptr);
+                }
+            }
+        }
+    } else {
+        for (SpannerSegment *ss : spanner_segments()) {
+            if (ss->system()) {
+                ss->move_to_system(nullptr);
+            }
         }
     }
     score()->remove_unmanaged_spanner(this);
@@ -902,29 +924,61 @@ Measure *Spanner::find_end_measure() const {
 }
 
 void Spanner::set_visible_impl(bool f) {
-    for (SpannerSegment *ss : spanner_segments()) {
-        ss->EngravingItem::set_visible_impl(f);
+    if (is_slur_tie()) {
+        if (is_layout_data_current()) {
+            for (SlurTieSegmentData &ss : static_cast<SlurTie *>(this)->mutldata()->slur_segments) {
+                ss.visible = f;
+            }
+        }
+    } else {
+        for (SpannerSegment *ss : spanner_segments()) {
+            ss->EngravingItem::set_visible_impl(f);
+        }
     }
     EngravingItem::set_visible_impl(f);
 }
 
 void Spanner::set_autoplace_impl(bool f) {
-    for (SpannerSegment *ss : spanner_segments()) {
-        ss->EngravingItem::set_autoplace_impl(f);
+    if (is_slur_tie()) {
+        if (is_layout_data_current()) {
+            for (SlurTieSegmentData &ss : static_cast<SlurTie *>(this)->mutldata()->slur_segments) {
+                ss.autoplace = f;
+            }
+        }
+    } else {
+        for (SpannerSegment *ss : spanner_segments()) {
+            ss->EngravingItem::set_autoplace_impl(f);
+        }
     }
     EngravingItem::set_autoplace_impl(f);
 }
 
 void Spanner::set_color_impl(const Color &col) {
-    for (SpannerSegment *ss : spanner_segments()) {
-        ss->EngravingItem::set_color_impl(col);
+    if (is_slur_tie()) {
+        if (is_layout_data_current()) {
+            for (SlurTieSegmentData &ss : static_cast<SlurTie *>(this)->mutldata()->slur_segments) {
+                ss.color = col;
+            }
+        }
+    } else {
+        for (SpannerSegment *ss : spanner_segments()) {
+            ss->EngravingItem::set_color_impl(col);
+        }
     }
     EngravingItem::set_color_impl(col);
 }
 
 void Spanner::set_z_impl(int val) {
-    for (SpannerSegment *ss : spanner_segments()) {
-        ss->EngravingItem::set_z_impl(val);
+    if (is_slur_tie()) {
+        if (is_layout_data_current()) {
+            for (SlurTieSegmentData &ss : static_cast<SlurTie *>(this)->mutldata()->slur_segments) {
+                ss.z = val;
+            }
+        }
+    } else {
+        for (SpannerSegment *ss : spanner_segments()) {
+            ss->EngravingItem::set_z_impl(val);
+        }
     }
     EngravingItem::set_z_impl(val);
 }
@@ -1035,6 +1089,13 @@ const loia::Vec<SpannerSegment *> &Spanner::spanner_segments() const {
     return is_layout_data_current() ? ldata()->segments : empty;
 }
 
+size_t Spanner::nsegments() const {
+    if (is_slur_tie()) {
+        return static_cast<const SlurTie *>(this)->slur_segments().size();
+    }
+    return spanner_segments().size();
+}
+
 void Spanner::reset_segment_overrides(PropertyGroup group) {
     if (score()->is_master()) return;
     const auto erased = authored_overrides.entries.erase_if([group](const auto &entry) noexcept {
@@ -1081,6 +1142,10 @@ Spanner::LayoutData::~LayoutData() {
 }
 
 void Spanner::erase_spanner_segments() {
+    if (is_slur_tie()) {
+        static_cast<SlurTie *>(this)->erase_slur_segments();
+        return;
+    }
     if (!has_layout_data()) return;
     auto &segments = mutldata()->segments;
     for (auto *segment : segments) {
@@ -1092,6 +1157,10 @@ void Spanner::erase_spanner_segments() {
 }
 
 void Spanner::erase_detached_segments() {
+    if (is_slur_tie()) {
+        static_cast<SlurTie *>(this)->erase_detached_slur_segments();
+        return;
+    }
     if (!has_layout_data()) return;
     auto &segments = mutldata()->segments;
     for (size_t i = 0; i < segments.size();) {

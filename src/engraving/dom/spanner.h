@@ -251,9 +251,9 @@ public:
         return n >= 0 && static_cast<size_t>(n) < nsegments() ? spanner_segments()[n] : nullptr;
     }
 
-    size_t nsegments() const { return spanner_segments().size(); }
+    size_t nsegments() const;
 
-    bool segments_empty() const { return spanner_segments().empty(); }
+    bool segments_empty() const { return nsegments() == 0; }
 
     void erase_spanner_segments();
     void erase_detached_segments();

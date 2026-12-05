@@ -104,8 +104,6 @@ struct GradualTempoChange;
 struct HairpinSegment;
 struct Hairpin;
 struct HammerOnPullOff;
-struct HammerOnPullOffSegment;
-struct HammerOnPullOffText;
 struct HarmonicMarkSegment;
 
 struct LetRing;
@@ -131,6 +129,7 @@ struct RasgueadoSegment;
 
 struct SLine;
 struct Slur;
+struct SlurTieSegmentData;
 struct Spacer;
 struct SpannerSegment;
 struct StaffLinesData;
@@ -225,8 +224,7 @@ struct TLayout {
     static void layout_hairpin_segment(HairpinSegment *item, LayoutContext &ctx);
     static void layout_hairpin(Hairpin *item, LayoutContext &ctx);
     static void layout_hammer_on_pull_off(HammerOnPullOff *item, LayoutContext &ctx);
-    static void layout_hammer_on_pull_off_segment(HammerOnPullOffSegment *item, LayoutContext &ctx);
-    static void layout_hammer_on_pull_off_text(HammerOnPullOffText *item, LayoutContext &ctx);
+    static void layout_hammer_on_pull_off_segment(HammerOnPullOff *hopo, SlurTieSegmentData &seg, LayoutContext &ctx);
     static void layout_harp_pedal_diagram(const HarpPedalDiagram *item, HarpPedalDiagram::LayoutData *ldata);
     static void layout_harmonic_mark_segment(HarmonicMarkSegment *item, LayoutContext &ctx);
     static void layout_harmony(Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
@@ -310,7 +308,6 @@ struct TLayout {
     static void layout_tab_duration_symbol(const ChordRest *cr, ChordRest::TabDurationData &td);
     static void layout_tab_duration_symbol2(const Chord *chord, ChordRest::TabDurationData &td);
     static void layout_tapping(Tapping *item, Tapping::LayoutData *ldata, LayoutContext &ctx);
-    static void layout_tapping_half_slur(TappingHalfSlur *item);
     static void layout_tempo_text(const TempoText *item, TempoText::LayoutData *ldata);
 
     static void layout_text(const Text *item, Text::LayoutData *ldata);
@@ -347,7 +344,6 @@ struct TLayout {
     static SpannerSegment *layout_system(Spanner *item, System *system, LayoutContext &ctx); // factory
     static SpannerSegment *layout_system(LyricsLine *line, System *system, LayoutContext &ctx);
     static SpannerSegment *layout_system(Volta *line, System *system, LayoutContext &ctx);
-    static SpannerSegment *layout_system(Slur *line, System *system, LayoutContext &ctx);
 
 private:
 

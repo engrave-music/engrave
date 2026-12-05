@@ -107,6 +107,7 @@
 #include "dom/trill.h"
 #include "dom/tripletfeel.h"
 #include "dom/tuplet.h"
+#include "dom/valuetext.h"
 #include "dom/vibrato.h"
 #include "dom/volta.h"
 #include "dom/whammybar.h"
@@ -169,8 +170,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::GUITAR_BEND_TEXT: draw_text_base(to_text_base(item), painter); break;
 
         case ElementType::HAIRPIN_SEGMENT: draw(item_cast<const HairpinSegment *>(item), painter); break;
-        case ElementType::HAMMER_ON_PULL_OFF_SEGMENT: draw(item_cast<const HammerOnPullOffSegment *>(item), painter); break;
-        case ElementType::HAMMER_ON_PULL_OFF_TEXT: draw(item_cast<const HammerOnPullOffText *>(item), painter); break;
         case ElementType::HARP_DIAGRAM: draw(item_cast<const HarpPedalDiagram *>(item), painter); break;
         case ElementType::HARMONIC_MARK_SEGMENT: draw(item_cast<const HarmonicMarkSegment *>(item), painter); break;
         case ElementType::HARMONY: draw(item_cast<const Harmony *>(item), painter); break;
@@ -182,7 +181,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::JUMP: draw(item_cast<const Jump *>(item), painter); break;
 
         case ElementType::KEYSIG: draw(item_cast<const KeySig *>(item), painter); break;
-        case ElementType::LAISSEZ_VIB_SEGMENT: draw(item_cast<const LaissezVibSegment *>(item), painter); break;
         case ElementType::LET_RING_SEGMENT: draw(item_cast<const LetRingSegment *>(item), painter); break;
         case ElementType::LYRICS: draw(item_cast<const Lyrics *>(item), painter); break;
         case ElementType::LYRICSLINE_SEGMENT: draw(item_cast<const LyricsLineSegment *>(item), painter); break;
@@ -201,7 +199,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::ORNAMENT: draw(item_cast<const Ornament *>(item), painter); break;
         case ElementType::OTTAVA_SEGMENT: draw(item_cast<const OttavaSegment *>(item), painter); break;
         case ElementType::PARENTHESIS: draw(item_cast<const Parenthesis *>(item), painter); break;
-        case ElementType::PARTIAL_TIE_SEGMENT: draw(item_cast<const PartialTieSegment *>(item), painter); break;
         case ElementType::PALM_MUTE_SEGMENT: draw(item_cast<const PalmMuteSegment *>(item), painter); break;
         case ElementType::PEDAL_SEGMENT: draw(item_cast<const PedalSegment *>(item), painter); break;
         case ElementType::PICK_SCRAPE_SEGMENT: draw(item_cast<const PickScrapeSegment *>(item), painter); break;
@@ -212,7 +209,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::REHEARSAL_MARK: draw(item_cast<const RehearsalMark *>(item), painter); break;
         case ElementType::REST: draw(item_cast<const Rest *>(item), painter); break;
 
-        case ElementType::SLUR_SEGMENT: draw(item_cast<const SlurSegment *>(item), painter); break;
         case ElementType::STAFF_TEXT: draw(item_cast<const StaffText *>(item), painter); break;
         case ElementType::STAVE_SHARING_LABEL: draw(item_cast<const StaveSharingLabel *>(item), painter); break;
         case ElementType::STICKING: draw(item_cast<const Sticking *>(item), painter); break;
@@ -222,11 +218,9 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::SYSTEM_TEXT: draw(item_cast<const SystemText *>(item), painter); break;
 
         case ElementType::TAPPING: draw(to_tapping(item), painter); break;
-        case ElementType::TAPPING_HALF_SLUR_SEGMENT: draw(to_slur_segment(item), painter); break;
         case ElementType::TEMPO_TEXT: draw(item_cast<const TempoText *>(item), painter); break;
         case ElementType::TEXT: draw(item_cast<const Text *>(item), painter); break;
         case ElementType::TEXTLINE_SEGMENT: draw(item_cast<const TextLineSegment *>(item), painter); break;
-        case ElementType::TIE_SEGMENT: draw(item_cast<const TieSegment *>(item), painter); break;
         case ElementType::TIMESIG: draw(item_cast<const TimeSig *>(item), painter); break;
         case ElementType::TREMOLO_SINGLECHORD: draw(item_cast<const TremoloSingleChord *>(item), painter); break;
         case ElementType::TREMOLO_TWOCHORD: draw(item_cast<const TremoloTwoChord *>(item), painter); break;
@@ -259,6 +253,57 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         default: MUSE_NOT_IMPLEMENTED << " type: " << item->type_name(); UNREACHABLE;
     }
 }
+
+namespace {
+void draw_slur_tie_segment_path(const EngravingItem *owner, bool is_slur, SlurStyleType style_type, const SlurTieSegmentData &seg,
+                                Painter *painter) {
+    painter->save();
+    if (!seg.mask.empty()) {
+        painter->set_mask(seg.bbox().padded(owner->spatium()), seg.mask);
+    }
+
+    Pen pen(seg.color);
+    const Staff *st = owner->score() && seg.track != muse::nidx ? owner->score()->staff(track2staff(seg.track)) : owner->staff();
+    const double mag = st ? st->staff_mag(owner->tick()) : 1.0;
+
+    loia::Vec<double> dotted = loia::Vec<double>::of(0.01, 1.99);
+    loia::Vec<double> dashed = loia::Vec<double>::of(3.00, 3.00);
+    loia::Vec<double> wide_dashed = loia::Vec<double>::of(5.00, 6.00);
+
+    const double end_width = owner->style().style_absolute(is_slur ? Sid::SLUR_END_WIDTH : Sid::TIE_END_WIDTH);
+    const double dotted_width = owner->style().style_absolute(is_slur ? Sid::SLUR_DOTTED_WIDTH : Sid::TIE_DOTTED_WIDTH);
+
+    switch (style_type) {
+        case SlurStyleType::SOLID:
+            painter->set_brush(Brush(pen.color()));
+            pen.set_cap_style(PenCapStyle::ROUND_CAP);
+            pen.set_join_style(PenJoinStyle::ROUND_JOIN);
+            pen.set_width_f(end_width * mag);
+            break;
+        case SlurStyleType::DOTTED:
+            painter->set_brush(BrushStyle::NO_BRUSH);
+            pen.set_cap_style(PenCapStyle::ROUND_CAP);
+            pen.set_dash_pattern(dotted);
+            pen.set_width_f(dotted_width * mag);
+            break;
+        case SlurStyleType::DASHED:
+            painter->set_brush(BrushStyle::NO_BRUSH);
+            pen.set_dash_pattern(dashed);
+            pen.set_width_f(dotted_width * mag);
+            break;
+        case SlurStyleType::WIDE_DASHED:
+            painter->set_brush(BrushStyle::NO_BRUSH);
+            pen.set_dash_pattern(wide_dashed);
+            pen.set_width_f(dotted_width * mag);
+            break;
+        case SlurStyleType::UNDEFINED: break;
+    }
+    painter->set_pen(pen);
+    painter->draw_path(seg.path);
+
+    painter->restore();
+}
+} // namespace
 
 void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, uint32_t sub_index, Painter *painter) {
     switch (kind) {
@@ -564,6 +609,62 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
                 div->score_font->draw(div->sym, painter, system->mag_s() * div->symbols_size, PointF(), div->sym_angle);
             } else {
                 system->draw_symbol(div->sym, painter);
+            }
+            break;
+        }
+        case ElementType::SLUR_SEGMENT:
+        case ElementType::HAMMER_ON_PULL_OFF_SEGMENT: {
+            const Slur *slur = to_slur(owner);
+            const SlurTieSegmentData *seg = slur->slur_segment_at(sub_index);
+            if (seg) {
+                draw_slur_tie_segment_path(slur, true, slur->style_type(), *seg, painter);
+            }
+            break;
+        }
+        case ElementType::TAPPING_HALF_SLUR_SEGMENT: {
+            const Tapping *tapping = to_tapping(owner);
+            const TappingHalfSlurData *hs = sub_index == 0 ? tapping->half_slur_above() : tapping->half_slur_below();
+            if (hs) {
+                draw_slur_tie_segment_path(tapping, true, hs->style_type, hs->seg, painter);
+            }
+            break;
+        }
+        case ElementType::TIE_SEGMENT:
+        case ElementType::PARTIAL_TIE_SEGMENT: {
+            const Tie *tie = to_tie(owner);
+            if (tie->end_note() && tie->end_note()->chord()->cross_measure() == CrossMeasure::SECOND) {
+                return;
+            }
+            const SlurTieSegmentData *seg = tie->slur_segment_at(sub_index);
+            if (seg) {
+                draw_slur_tie_segment_path(tie, false, tie->style_type(), *seg, painter);
+            }
+            break;
+        }
+        case ElementType::LAISSEZ_VIB_SEGMENT: {
+            const LaissezVib *lv = to_laissez_vib(owner);
+            const SlurTieSegmentData *seg = lv->slur_segment_at(sub_index);
+            if (!seg) {
+                return;
+            }
+            if (lv->score()->style().style_b(Sid::LAISSEZ_VIB_USE_SMUFL_SYM)) {
+                painter->set_pen(seg->color);
+                lv->draw_symbol(seg->symbol, painter);
+            } else {
+                if (lv->end_note() && lv->end_note()->chord()->cross_measure() == CrossMeasure::SECOND) {
+                    return;
+                }
+                draw_slur_tie_segment_path(lv, false, lv->style_type(), *seg, painter);
+            }
+            break;
+        }
+        case ElementType::HAMMER_ON_PULL_OFF_TEXT: {
+            const HammerOnPullOff *hopo = to_hammer_on_pull_off(owner);
+            const uint32_t seg_idx = sub_index >> 16;
+            const uint32_t text_idx = sub_index & 0xFFFFu;
+            const SlurTieSegmentData *seg = hopo->slur_segment_at(seg_idx);
+            if (seg && text_idx < seg->hopo_texts.size()) {
+                draw_value_text(hopo, seg->hopo_texts[text_idx].text, painter);
             }
             break;
         }
@@ -1609,6 +1710,45 @@ void TDraw::draw_text_base(const TextBase *item, Painter *painter) {
     painter->restore();
 }
 
+void TDraw::draw_value_text(const EngravingItem *ctx_owner, const ValueTextData &text, Painter *painter) {
+    painter->save();
+    painter->rotate(text.text_angle);
+
+    if (text.has_frame()) {
+        const double base_spatium = DefaultStyle::base_style().value(Sid::SPATIUM).to_real();
+        const double sp = text.resolved_spatium(ctx_owner);
+        const double frame_scale = text.size_spatium_dependent ? sp : base_spatium;
+        if (!real_is_null(text.frame_width.val())) {
+            const double frame_width_val = text.frame_width.val() * frame_scale;
+            Pen pen(text.frame_fg_color, frame_width_val, PenStyle::SOLID_LINE, PenCapStyle::SQUARE_CAP, PenJoinStyle::MITER_JOIN);
+            painter->set_pen(pen);
+        } else {
+            painter->set_no_pen();
+        }
+        painter->set_brush(text.frame_bg_color.alpha() ? Brush(text.frame_bg_color) : BrushStyle::NO_BRUSH);
+        if (text.circle()) {
+            painter->draw_ellipse(text.frame);
+        } else {
+            const double frame_radius = text.frame_round.val() * frame_scale;
+            painter->draw_rounded_rect(text.frame, frame_radius, frame_radius);
+        }
+    }
+
+    painter->set_brush(BrushStyle::NO_BRUSH);
+    painter->set_pen(text.color);
+    const ValueTextFontParams params = text.font_params(ctx_owner);
+    for (const TextBlock &t : text.blocks) {
+        painter->translate(0.0, t.y());
+        for (const TextFragment &f : t.fragments()) {
+            painter->set_font(f.font(params));
+            painter->draw_text(f.pos, f.text);
+        }
+        painter->translate(0.0, -t.y());
+    }
+
+    painter->restore();
+}
+
 void TDraw::draw(const TextBlock &text_block, const TextBase *item, Painter *painter) {
     painter->translate(0.0, text_block.y());
     for (const TextFragment &f : text_block.fragments()) {
@@ -1770,10 +1910,6 @@ void TDraw::draw(const HairpinSegment *item, Painter *painter) {
     }
 }
 
-void TDraw::draw(const HammerOnPullOffSegment *item, muse::draw::Painter *painter) { draw(to_slur_segment(item), painter); }
-
-void TDraw::draw(const HammerOnPullOffText *item, muse::draw::Painter *painter) { draw_text_base(item, painter); }
-
 void TDraw::draw(const HarpPedalDiagram *item, Painter *painter) { draw_text_base(item, painter); }
 
 void TDraw::draw(const HarmonicMarkSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
@@ -1917,16 +2053,6 @@ void TDraw::draw(const KeySig *item, Painter *painter) {
             y = i * step;
             painter->draw_line(LineF(x1, y, x2, y));
         }
-    }
-}
-
-void TDraw::draw(const LaissezVibSegment *item, muse::draw::Painter *painter) {
-    const LaissezVibSegment::LayoutData *ldata = item->ldata();
-    if (item->score()->style().style_b(Sid::LAISSEZ_VIB_USE_SMUFL_SYM)) {
-        painter->set_pen(item->cur_color());
-        item->draw_symbol(ldata->symbol, painter);
-    } else {
-        draw(static_cast<const TieSegment *>(item), painter);
     }
 }
 
@@ -2131,8 +2257,6 @@ void TDraw::draw(const Parenthesis *item, muse::draw::Painter *painter) {
     painter->draw_path(item->ldata()->path());
 }
 
-void TDraw::draw(const PartialTieSegment *item, muse::draw::Painter *painter) { draw(static_cast<const TieSegment *>(item), painter); }
-
 void TDraw::draw(const PalmMuteSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
 void TDraw::draw(const PedalSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
@@ -2171,51 +2295,6 @@ void TDraw::draw(const Rest *item, Painter *painter) {
     } else {
         item->draw_symbol(ldata->sym, painter);
     }
-}
-
-//! NOTE May be removed later (should be only single mode)
-void TDraw::draw(const SlurSegment *item, Painter *painter) {
-
-    painter->save();
-    set_mask(item, painter);
-
-    Pen pen(item->cur_color());
-    double mag = item->staff() ? item->staff()->staff_mag(item->slur()->tick()) : 1.0;
-
-    // Keep the dot spacing and cap compensation in sync with tie.cpp.
-    loia::Vec<double> dotted = loia::Vec<double>::of(0.01, 1.99); // Short marks render as round dots.
-    loia::Vec<double> dashed = loia::Vec<double>::of(3.00, 3.00); // Equal nominal lengths account for the cap extension.
-    loia::Vec<double> wide_dashed = loia::Vec<double>::of(5.00, 6.00);
-
-    switch (item->slur_tie()->style_type()) {
-        case SlurStyleType::SOLID:
-            painter->set_brush(Brush(pen.color()));
-            pen.set_cap_style(PenCapStyle::ROUND_CAP);
-            pen.set_join_style(PenJoinStyle::ROUND_JOIN);
-            pen.set_width_f(item->end_width() * mag);
-            break;
-        case SlurStyleType::DOTTED:
-            painter->set_brush(BrushStyle::NO_BRUSH);
-            pen.set_cap_style(PenCapStyle::ROUND_CAP); // round dots
-            pen.set_dash_pattern(dotted);
-            pen.set_width_f(item->dotted_width() * mag);
-            break;
-        case SlurStyleType::DASHED:
-            painter->set_brush(BrushStyle::NO_BRUSH);
-            pen.set_dash_pattern(dashed);
-            pen.set_width_f(item->dotted_width() * mag);
-            break;
-        case SlurStyleType::WIDE_DASHED:
-            painter->set_brush(BrushStyle::NO_BRUSH);
-            pen.set_dash_pattern(wide_dashed);
-            pen.set_width_f(item->dotted_width() * mag);
-            break;
-        case SlurStyleType::UNDEFINED: break;
-    }
-    painter->set_pen(pen);
-    painter->draw_path(item->ldata()->path());
-
-    painter->restore();
 }
 
 void TDraw::draw(const StaffText *item, Painter *painter) { draw_text_base(item, painter); }
@@ -2299,57 +2378,6 @@ void TDraw::draw(const TempoText *item, Painter *painter) { draw_text_base(item,
 void TDraw::draw(const Text *item, Painter *painter) { draw_text_base(item, painter); }
 
 void TDraw::draw(const TextLineSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
-
-void TDraw::draw(const TieSegment *item, Painter *painter) {
-
-    // hide tie toward the second chord of a cross-measure value
-    if (item->tie()->end_note() && item->tie()->end_note()->chord()->cross_measure() == CrossMeasure::SECOND) {
-        return;
-    }
-
-    painter->save();
-
-    set_mask(item, painter);
-
-    Color pen_color = item->get_property(Pid::COLOR).value<Color>();
-
-    Pen pen(pen_color);
-    double mag = item->staff() ? item->staff()->staff_mag(item->tie()->tick()) : 1.0;
-    // Keep the dot spacing and cap compensation in sync with slur.cpp.
-    loia::Vec<double> dotted = loia::Vec<double>::of(0.01, 1.99); // Short marks render as round dots.
-    loia::Vec<double> dashed = loia::Vec<double>::of(3.00, 3.00); // Equal nominal lengths account for the cap extension.
-    loia::Vec<double> wide_dashed = loia::Vec<double>::of(5.00, 6.00);
-
-    switch (item->slur_tie()->style_type()) {
-        case SlurStyleType::SOLID:
-            painter->set_brush(Brush(pen.color()));
-            pen.set_cap_style(PenCapStyle::ROUND_CAP);
-            pen.set_join_style(PenJoinStyle::ROUND_JOIN);
-            pen.set_width_f(item->end_width() * mag);
-            break;
-        case SlurStyleType::DOTTED:
-            painter->set_brush(BrushStyle::NO_BRUSH);
-            pen.set_cap_style(PenCapStyle::ROUND_CAP); // True dots
-            pen.set_dash_pattern(dotted);
-            pen.set_width_f(item->dotted_width() * mag);
-            break;
-        case SlurStyleType::DASHED:
-            painter->set_brush(BrushStyle::NO_BRUSH);
-            pen.set_dash_pattern(dashed);
-            pen.set_width_f(item->dotted_width() * mag);
-            break;
-        case SlurStyleType::WIDE_DASHED:
-            painter->set_brush(BrushStyle::NO_BRUSH);
-            pen.set_dash_pattern(wide_dashed);
-            pen.set_width_f(item->dotted_width() * mag);
-            break;
-        case SlurStyleType::UNDEFINED: break;
-    }
-    painter->set_pen(pen);
-    painter->draw_path(item->ldata()->path());
-
-    painter->restore();
-}
 
 void TDraw::draw(const TimeSig *item, Painter *painter) {
 

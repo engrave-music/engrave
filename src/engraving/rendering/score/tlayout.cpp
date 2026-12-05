@@ -36,6 +36,7 @@
 #include "dom/ambitus.h"
 #include "dom/arpeggio.h"
 #include "dom/articulation.h"
+#include "dom/authoredoverride.h"
 #include "dom/barline.h"
 #include "dom/beam.h"
 #include "dom/bend.h"
@@ -228,10 +229,6 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
         case ElementType::HAIRPIN: layout_hairpin(item_cast<Hairpin *>(item), ctx); break;
         case ElementType::HAIRPIN_SEGMENT: layout_hairpin_segment(item_cast<HairpinSegment *>(item), ctx); break;
         case ElementType::HAMMER_ON_PULL_OFF: layout_hammer_on_pull_off(item_cast<HammerOnPullOff *>(item), ctx); break;
-        case ElementType::HAMMER_ON_PULL_OFF_SEGMENT:
-            layout_hammer_on_pull_off_segment(item_cast<HammerOnPullOffSegment *>(item), ctx);
-            break;
-        case ElementType::HAMMER_ON_PULL_OFF_TEXT: layout_hammer_on_pull_off_text(item_cast<HammerOnPullOffText *>(item), ctx); break;
         case ElementType::HARP_DIAGRAM:
             layout_harp_pedal_diagram(item_cast<const HarpPedalDiagram *>(item), static_cast<HarpPedalDiagram::LayoutData *>(ldata));
             break;
@@ -323,7 +320,6 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
             layout_system_text(item_cast<const SystemText *>(item), static_cast<SystemText::LayoutData *>(ldata));
             break;
         case ElementType::TAPPING: layout_tapping(to_tapping(item), static_cast<Tapping::LayoutData *>(ldata), ctx); break;
-        case ElementType::TAPPING_HALF_SLUR: layout_tapping_half_slur(to_tapping_half_slur(item)); break;
         case ElementType::TEMPO_TEXT:
             layout_tempo_text(item_cast<const TempoText *>(item), static_cast<TempoText::LayoutData *>(ldata));
             break;
@@ -2873,43 +2869,47 @@ void TLayout::layout_hairpin(Hairpin *item, LayoutContext &ctx) {
 
 void TLayout::layout_hammer_on_pull_off(HammerOnPullOff *item, LayoutContext &ctx) { layout_slur(to_slur(item), ctx); }
 
-void TLayout::layout_hammer_on_pull_off_segment(HammerOnPullOffSegment *item, LayoutContext &ctx) {
-    // The layout of the slur has already been done. Here we layout the H/P letters.
-    item->update_hopo_text();
+void TLayout::layout_hammer_on_pull_off_segment(HammerOnPullOff *hopo, SlurTieSegmentData &seg, LayoutContext &ctx) {
+    (void) ctx;
+    hopo->update_hopo_text(seg);
 
-    System *system = item->system();
+    System *system = seg.system;
+    if (!system) {
+        return;
+    }
     Fraction system_end_tick = system->end_tick();
-    Skyline &sk = system->staff(item->staff_idx())->skyline();
+    Skyline &sk = system->staff(seg.staff_idx())->skyline();
 
-    for (HammerOnPullOffText *hopo_text : item->hopo_text()) {
-        bool above = hopo_text->place_above();
+    for (uint32_t text_idx = 0; text_idx < static_cast<uint32_t>(seg.hopo_texts.size()); ++text_idx) {
+        HopoTextData &ht = seg.hopo_texts[text_idx];
+        apply_value_text_overrides(*hopo, {AuthoredChildRole::SEGMENT_TEXT, seg.authored_ordinal, 0, text_idx}, ht.text);
+
+        bool above = ht.text.place_above();
 
         Align align;
         align.vertical = AlignV::BASELINE;
         align.horizontal = AlignH::HCENTER;
-        hopo_text->set_position(AlignH::HCENTER);
-        hopo_text->set_align(align);
-        layout_item(hopo_text, ctx);
+        ht.text.position = AlignH::HCENTER;
+        ht.text.align = align;
+        TextLayout::layout_value_text(hopo, ht.text, false);
 
-        const Chord *start_chord = hopo_text->start_chord();
-        const Chord *end_chord = hopo_text->end_chord();
+        const Chord *start_chord = ht.start_chord;
+        const Chord *end_chord = ht.end_chord;
         double start_x = start_chord->system_pos().x() + start_chord->up_note()->head_width();
         double end_x = start_x;
         if (end_chord->tick() < system_end_tick) {
             end_x = end_chord->system_pos().x();
         } else {
-            // The last endChord of this segment is in next system. Use end barline instead.
             Segment *end_seg = system->last_measure()->rendered_last(SegmentType::BAR_LINE_TYPES);
             end_x = end_seg ? end_seg->system_pos().x() : end_x;
         }
         if (start_chord->stem() && end_chord->stem() && start_chord->up() == above && end_chord->up() == above) {
-            // Mid-way between centered on the notes and centered on the stems
             end_x += (above ? 0.5 : -0.5) * end_chord->up_note()->head_width();
         }
         double center_x = 0.5 * (start_x + end_x);
 
-        double vert_padding = 0.5 * item->spatium();
-        Shape hopo_text_shape = hopo_text->ldata()->shape().translated(PointF(center_x, 0.0));
+        double vert_padding = 0.5 * hopo->spatium();
+        Shape hopo_text_shape = ht.text.shape.translated(PointF(center_x, 0.0));
         SkylineLine &skl = above ? sk.north() : sk.south();
         SkylineLine skyline = skl.get_filtered_copy([](const ShapeElement &el) {
             const ElementType type = el.type();
@@ -2918,7 +2918,7 @@ void TLayout::layout_hammer_on_pull_off_segment(HammerOnPullOffSegment *item, La
 
         double y = above ? -skyline.min_distance_to_shape_above(hopo_text_shape) : skyline.min_distance_to_shape_below(hopo_text_shape);
         y += above ? -vert_padding : vert_padding;
-        y = above ? std::min(y, -vert_padding) : std::max(y, item->staff()->staff_height(item->tick()) + vert_padding);
+        y = above ? std::min(y, -vert_padding) : std::max(y, hopo->staff()->staff_height(hopo->tick()) + vert_padding);
 
         Note *start_note = above ? start_chord->up_note() : start_chord->down_note();
         Note *end_note = above ? end_chord->up_note() : end_chord->down_note();
@@ -2926,22 +2926,18 @@ void TLayout::layout_hammer_on_pull_off_segment(HammerOnPullOffSegment *item, La
                                       std::max(start_note->y(), end_note->y()) + 2 * vert_padding;
         y = above ? std::min(y, y_note_limit) : std::max(y, y_note_limit);
 
-        hopo_text->mutldata()->set_pos(center_x, y);
+        ht.text.pos = PointF(center_x, y);
 
         hopo_text_shape.translate_y(y);
         skl.add(hopo_text_shape);
     }
 
-    Shape hopo_segment_shape = item->mutldata()->shape();
-    for (HammerOnPullOffText *hopo_text : item->hopo_text()) {
-        hopo_segment_shape.add(hopo_text->ldata()->shape().translated(hopo_text->pos()));
+    Shape hopo_segment_shape = seg.shape;
+    for (const HopoTextData &ht : seg.hopo_texts) {
+        hopo_segment_shape.add(ht.text.shape.translated(ht.text.effective_pos()));
     }
 
-    item->mutldata()->set_shape(hopo_segment_shape);
-}
-
-void TLayout::layout_hammer_on_pull_off_text(HammerOnPullOffText *item, LayoutContext &ctx) {
-    TextLayout::layout_base_text_base(item, ctx);
+    seg.shape = hopo_segment_shape;
 }
 
 void TLayout::layout_harp_pedal_diagram(const HarpPedalDiagram *item, HarpPedalDiagram::LayoutData *ldata) {
@@ -3809,11 +3805,11 @@ void TLayout::fill_note_shape(const Note *item, Note::LayoutData *ldata) {
         shape.add(acc->ldata()->shape().translated(acc->pos()));
     }
     const LaissezVib *lv = item->laissez_vib();
-    const LaissezVibSegment *lv_seg = lv && !lv->segments_empty() ? lv->front_segment() : nullptr;
+    const SlurTieSegmentData *lv_seg = lv && !lv->segments_empty() ? lv->front_slur_segment() : nullptr;
     if (lv_seg && lv_seg->add_to_skyline()) {
-        const PointF corner_closest_to_note = lv->up() ? lv_seg->shape().bbox().bottom_left() : lv_seg->shape().bbox().top_left();
-        const PointF pos = lv_seg->ldata()->pos_relative_to_note.value() - corner_closest_to_note;
-        shape.add(lv_seg->shape().translate(pos));
+        const PointF corner_closest_to_note = lv->up() ? lv_seg->shape.bbox().bottom_left() : lv_seg->shape.bbox().top_left();
+        const PointF pos = lv_seg->pos_relative_to_note - corner_closest_to_note;
+        shape.add(lv_seg->shape.translated(pos));
     }
     for (auto e : item->el()) {
         if (e->add_to_skyline()) {
@@ -5028,8 +5024,6 @@ void TLayout::layout_tapping(Tapping *item, Tapping::LayoutData *ldata, LayoutCo
     TappingLayout::layout_tapping(item, ldata, ctx);
 }
 
-void TLayout::layout_tapping_half_slur([[maybe_unused]] TappingHalfSlur *item) {}
-
 void TLayout::layout_tempo_text(const TempoText *item, TempoText::LayoutData *ldata) {
     LAYOUT_CALL_ITEM(item);
     IF_ASSERT_FAILED(item->ownership_parent()) { return; }
@@ -5955,7 +5949,7 @@ void TLayout::layout_whammy_bar_segment(WhammyBarSegment *item, LayoutContext &c
     Autoplace::autoplace_spanner_segment(item, ldata);
 }
 
-using LayoutSystemTypes = rtti::TypeList<LyricsLine, Slur, HammerOnPullOff, TappingHalfSlur, Volta>;
+using LayoutSystemTypes = rtti::TypeList<LyricsLine, Volta>;
 
 struct LayoutSystemVisitor : rtti::Visitor<LayoutSystemVisitor> {
     template <typename T>
@@ -6173,9 +6167,4 @@ SpannerSegment *TLayout::layout_system(LyricsLine *line, System *system, LayoutC
 SpannerSegment *TLayout::layout_system(Volta *line, System *system, LayoutContext &ctx) {
     LAYOUT_CALL_ITEM(line);
     return layout_system_s_line(line, system, ctx);
-}
-
-SpannerSegment *TLayout::layout_system(Slur *line, System *system, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(line);
-    return SlurTieLayout::layout_system(line, system, ctx);
 }

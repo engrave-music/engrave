@@ -35,7 +35,7 @@ struct AlignmentLayout {
     static void align_items_with_their_snapping_chain(const loia::Vec<EngravingItem *> &elements, const System *system);
     static void align_items_for_system(const loia::Vec<EngravingItem *> &elements, const System *system);
     static void align_items_group(const loia::Vec<EngravingItem *> &elements, const System *system);
-    static void align_hopo_letters(const HammerOnPullOff *hopo, const System *system);
+    static void align_hopo_letters(HammerOnPullOff *hopo, const System *system);
 
 private:
     static void move_item_to_y(EngravingItem *item, double y, const System *system);

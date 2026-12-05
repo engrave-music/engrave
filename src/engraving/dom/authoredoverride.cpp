@@ -25,6 +25,7 @@
 #include "textlinebase.h"
 #include "tremolotwochord.h"
 #include "tuplet.h"
+#include "valuetext.h"
 
 namespace mu::engraving {
 namespace {
@@ -77,7 +78,7 @@ bool number_style_property(Pid pid) {
 AuthoredChildKey inferred_key(const EngravingItem &item) {
     auto *parent = item.ownership_parent();
     if (!parent) return {};
-    if (item.is_guitar_bend_hold() || item.is_tapping_half_slur()) return item.authored_child;
+    if (item.is_guitar_bend_hold()) return item.authored_child;
     if (parent->is_spanner() && item.is_spanner_segment()) {
         const auto &segments = static_cast<const Spanner *>(parent)->spanner_segments();
         for (size_t i = 0; i < segments.size(); ++i)
@@ -92,11 +93,6 @@ AuthoredChildKey inferred_key(const EngravingItem &item) {
         const auto key = segment.authored_child.role == AuthoredChildRole::NONE ? inferred_key(segment) : segment.authored_child;
         if (parent->is_guitar_bend_segment() && static_cast<const GuitarBendSegment *>(parent)->bend_text() == &item)
             return {AuthoredChildRole::SEGMENT_TEXT, key.ordinal};
-        if (parent->is_hammer_on_pull_off_segment()) {
-            const auto &texts = static_cast<const HammerOnPullOffSegment *>(parent)->hopo_text();
-            for (size_t i = 0; i < texts.size(); ++i)
-                if (texts[i] == &item) return {AuthoredChildRole::SEGMENT_TEXT, key.ordinal, 0, static_cast<uint32_t>(i)};
-        }
     }
     if (parent->is_tuplet() && static_cast<const Tuplet *>(parent)->number() == &item) return {AuthoredChildRole::TUPLET_NUMBER};
 
@@ -124,11 +120,6 @@ PropertyValue output_default(const EngravingItem &item, Pid pid) {
     if (pid == Pid::TEXT_STYLE) {
         if (item.authored_child.role == AuthoredChildRole::TUPLET_NUMBER) return TextStyleType::TUPLET;
         if (item.type() == ElementType::GUITAR_BEND_TEXT) return TextStyleType::BEND;
-        if (item.type() == ElementType::HAMMER_ON_PULL_OFF_TEXT) return TextStyleType::HAMMER_ON_PULL_OFF;
-    }
-    if (item.is_tapping_half_slur() && pid == Pid::SLUR_DIRECTION) {
-        if (item.authored_child.role == AuthoredChildRole::TAPPING_SLUR_BELOW) return DirectionV::DOWN;
-        return item.staff_type() && item.staff_type()->is_tab_staff() ? DirectionV::UP : DirectionV::AUTO;
     }
     if (item.is_spanner_segment() && (pid == Pid::AUTOPLACE || pid == Pid::PLACEMENT || pid == Pid::POSITION_LINKED_TO_MASTER ||
                                       pid == Pid::APPEARANCE_LINKED_TO_MASTER))
@@ -437,18 +428,6 @@ void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue
             break;
         case Pid::OFFSET2:
             if (item.is_spanner_segment()) static_cast<SpannerSegment &>(item).set_user_off2(value.value<PointF>());
-            break;
-        case Pid::SLUR_UOFF1:
-        case Pid::SLUR_UOFF2:
-        case Pid::SLUR_UOFF3:
-        case Pid::SLUR_UOFF4:
-            if (item.is_slur_tie_segment()) {
-                const auto grip = pid == Pid::SLUR_UOFF1 ? Grip::START :
-                                  pid == Pid::SLUR_UOFF2 ? Grip::BEZIER1 :
-                                  pid == Pid::SLUR_UOFF3 ? Grip::BEZIER2 :
-                                                           Grip::END;
-                static_cast<SlurTieSegment &>(item).ups(grip).off = value.value<PointF>();
-            }
             break;
         case Pid::BEND_VERTEX_OFF:
             if (item.is_guitar_bend_segment()) static_cast<GuitarBendSegment &>(item).set_vertex_point_off(value.value<PointF>());
@@ -832,6 +811,221 @@ void apply_chord_parenthesis_overrides(const Chord &chord, uint32_t group_idx, b
             default: break;
         }
     }
+}
+
+void apply_value_text_overrides(const EngravingItem &owner, AuthoredChildKey key, ValueTextData &text) {
+    text.offset = PointF();
+    text.autoplace = true;
+    text.visible = true;
+    text.z = default_z(text.element_type);
+    text.color = owner.configuration()->default_color();
+    text.valign = VerticalAlignment::ALIGN_NORMAL;
+
+    const auto *table = authored_override_table(&owner);
+    if (table) {
+        if (const auto *style_entry = table->find(key, Pid::TEXT_STYLE)) {
+            if (style_entry->flags != PropertyFlags::STYLED && style_entry->value.is_valid()) {
+                text.text_style_type = style_entry->value.value<TextStyleType>();
+            }
+        }
+    }
+
+    const auto apply_styled_prop = [&](Pid pid, const PropertyValue &val) {
+        if (!val.is_valid()) return;
+        switch (pid) {
+            case Pid::FONT_FACE: text.family = val.value<loia::String>(); break;
+            case Pid::FONT_SIZE: text.font_size = val.to_double(); break;
+            case Pid::TEXT_LINE_SPACING: text.line_spacing_factor = val.to_double(); break;
+            case Pid::SIZE_SPATIUM_DEPENDENT: text.size_spatium_dependent = val.to_bool(); break;
+            case Pid::FONT_STYLE: text.font_style = FontStyle(val.to_int()); break;
+            case Pid::COLOR: text.color = val.value<Color>(); break;
+            case Pid::ALIGN:
+            case Pid::BEGIN_TEXT_ALIGN: text.align = val.value<Align>(); break;
+            case Pid::POSITION: text.position = val.value<AlignH>(); break;
+            case Pid::FRAME_TYPE: text.frame_type = FrameType(val.to_int()); break;
+            case Pid::FRAME_PADDING: text.frame_padding = val.value<Spatium>(); break;
+            case Pid::FRAME_WIDTH: text.frame_width = val.value<Spatium>(); break;
+            case Pid::FRAME_ROUND: text.frame_round = val.value<Spatium>(); break;
+            case Pid::FRAME_FG_COLOR: text.frame_fg_color = val.value<Color>(); break;
+            case Pid::FRAME_BG_COLOR: text.frame_bg_color = val.value<Color>(); break;
+            case Pid::MUSICAL_SYMBOLS_SCALE: text.symbol_scale = val.to_double(); break;
+            case Pid::MUSIC_SYMBOL_SIZE: text.symbol_size = val.to_double(); break;
+            default: break;
+        }
+    };
+
+    const TextStyle *ts = text_style(text.text_style_type);
+    if (ts) {
+        for (const TextStyleProperty &prop : *ts) {
+            if (prop.pid == Pid::TEXT || prop.pid == Pid::TEXT_STYLE) continue;
+            apply_styled_prop(prop.pid, owner.style().style_v(prop.sid));
+        }
+    }
+
+    if (!table) return;
+    for (const auto &entry : table->entries) {
+        if (entry.child != key) continue;
+        PropertyValue value;
+        if (entry.flags == PropertyFlags::STYLED) {
+            if (ts) {
+                for (const TextStyleProperty &prop : *ts) {
+                    if (prop.pid == entry.pid) {
+                        value = owner.style().style_v(prop.sid);
+                        break;
+                    }
+                }
+            }
+            if (!value.is_valid()) {
+                switch (entry.pid) {
+                    case Pid::COLOR: value = PropertyValue::from_value(owner.configuration()->default_color()); break;
+                    case Pid::VISIBLE: value = true; break;
+                    case Pid::Z: value = default_z(text.element_type); break;
+                    case Pid::OFFSET: value = PropertyValue::from_value(PointF()); break;
+                    case Pid::AUTOPLACE: value = true; break;
+                    case Pid::PLACEMENT:
+                        value = PropertyValue::from_value(text.element_type == ElementType::HAMMER_ON_PULL_OFF_TEXT ? PlacementV::ABOVE :
+                                                                                                                      PlacementV::BELOW);
+                        break;
+                    default: continue;
+                }
+            }
+        } else if (entry.unit == AuthoredOverrideUnit::NATIVE) {
+            value = entry.value;
+        } else {
+            const double scale = unit_scale(owner, entry);
+            value = property_type(entry.pid) == PType::POINT ? PropertyValue(entry.value.value<PointF>() * scale) :
+                                                               PropertyValue(entry.value.to_double() * scale);
+        }
+        if (!value.is_valid()) continue;
+        switch (entry.pid) {
+            case Pid::COLOR: text.color = value.value<Color>(); break;
+            case Pid::VISIBLE: text.visible = value.to_bool(); break;
+            case Pid::Z: text.z = value.to_int(); break;
+            case Pid::OFFSET: text.offset = value.value<PointF>(); break;
+            case Pid::AUTOPLACE: text.autoplace = value.to_bool(); break;
+            case Pid::PLACEMENT: text.placement = value.value<PlacementV>(); break;
+            case Pid::TEXT: text.xml_text = value.value<loia::String>(); break;
+            case Pid::TEXT_SCRIPT_ALIGN: text.valign = VerticalAlignment(value.to_int()); break;
+            default: apply_styled_prop(entry.pid, value); break;
+        }
+    }
+}
+
+namespace {
+void apply_slur_tie_segment_entries(const EngravingItem &owner, const AuthoredOverrideTable *table, AuthoredChildKey key,
+                                    const Color &default_color, bool default_visible, int default_z_val, bool default_autoplace,
+                                    SlurTieSegmentData &seg) {
+    seg.offset = PointF();
+    seg.color = default_color;
+    seg.visible = default_visible;
+    seg.z = default_z_val;
+    seg.autoplace = default_autoplace;
+    for (UP &u : seg.ups_arr) {
+        u.off = PointF();
+    }
+
+    if (!table) return;
+    for (const auto &entry : table->entries) {
+        if (entry.child != key) continue;
+        PropertyValue value;
+        if (entry.flags == PropertyFlags::STYLED) {
+            switch (entry.pid) {
+                case Pid::COLOR: value = PropertyValue::from_value(owner.configuration()->default_color()); break;
+                case Pid::VISIBLE: value = true; break;
+                case Pid::Z: value = default_z_val; break;
+                case Pid::OFFSET:
+                case Pid::SLUR_UOFF1:
+                case Pid::SLUR_UOFF2:
+                case Pid::SLUR_UOFF3:
+                case Pid::SLUR_UOFF4: value = PropertyValue::from_value(PointF()); break;
+                case Pid::AUTOPLACE: value = default_autoplace; break;
+                default: continue;
+            }
+        } else if (entry.unit == AuthoredOverrideUnit::NATIVE) {
+            value = entry.value;
+        } else {
+            const double scale = unit_scale(owner, entry);
+            value = property_type(entry.pid) == PType::POINT ? PropertyValue(entry.value.value<PointF>() * scale) :
+                                                               PropertyValue(entry.value.to_double() * scale);
+        }
+        if (!value.is_valid()) continue;
+        switch (entry.pid) {
+            case Pid::COLOR: seg.color = value.value<Color>(); break;
+            case Pid::VISIBLE: seg.visible = value.to_bool(); break;
+            case Pid::Z: seg.z = value.to_int(); break;
+            case Pid::OFFSET: seg.offset = value.value<PointF>(); break;
+            case Pid::AUTOPLACE: seg.autoplace = value.to_bool(); break;
+            case Pid::SLUR_UOFF1: seg.ups(Grip::START).off = value.value<PointF>(); break;
+            case Pid::SLUR_UOFF2: seg.ups(Grip::BEZIER1).off = value.value<PointF>(); break;
+            case Pid::SLUR_UOFF3: seg.ups(Grip::BEZIER2).off = value.value<PointF>(); break;
+            case Pid::SLUR_UOFF4: seg.ups(Grip::END).off = value.value<PointF>(); break;
+            default: break;
+        }
+    }
+}
+} // namespace
+
+void apply_slur_tie_segment_overrides(const EngravingItem &owner, AuthoredChildKey key, SlurTieSegmentData &seg) {
+    const Color def_color = owner.get_property(Pid::COLOR).value<Color>();
+    const bool def_visible = owner.visible();
+    const int def_z = owner.z();
+    const bool def_autoplace = owner.autoplace();
+    apply_slur_tie_segment_entries(owner, authored_override_table(&owner), key, def_color, def_visible, def_z, def_autoplace, seg);
+}
+
+void apply_tapping_half_slur_overrides(const Tapping &tapping, AuthoredChildRole role, bool tab_staff, TappingHalfSlurData &slur) {
+    const DirectionV default_dir =
+        role == AuthoredChildRole::TAPPING_SLUR_BELOW ? DirectionV::DOWN : (tab_staff ? DirectionV::UP : DirectionV::AUTO);
+    slur.is_above = role == AuthoredChildRole::TAPPING_SLUR_ABOVE;
+    slur.slur_direction = default_dir;
+    slur.style_type = SlurStyleType::SOLID;
+    slur.mask_slur_tie = AutoOnOff::AUTO;
+    slur.partial_spanner_direction = PartialSpannerDirection::NONE;
+    slur.color = tapping.configuration()->default_color();
+    slur.z = default_z(ElementType::TAPPING_HALF_SLUR);
+    slur.visible = true;
+    slur.autoplace = true;
+
+    const AuthoredOverrideTable &table = tapping.authored_overrides;
+    const AuthoredChildKey parent_key{role, 0, 0, 0};
+    for (const auto &entry : table.entries) {
+        if (entry.child != parent_key) continue;
+        PropertyValue value;
+        if (entry.flags == PropertyFlags::STYLED) {
+            switch (entry.pid) {
+                case Pid::COLOR: value = PropertyValue::from_value(tapping.configuration()->default_color()); break;
+                case Pid::VISIBLE: value = true; break;
+                case Pid::Z: value = default_z(ElementType::TAPPING_HALF_SLUR); break;
+                case Pid::AUTOPLACE: value = true; break;
+                case Pid::SLUR_DIRECTION: value = PropertyValue::from_value(default_dir); break;
+                case Pid::SLUR_STYLE_TYPE: value = SlurStyleType::SOLID; break;
+                case Pid::MASK_SLURTIE: value = AutoOnOff::AUTO; break;
+                case Pid::PARTIAL_SPANNER_DIRECTION: value = PartialSpannerDirection::NONE; break;
+                default: continue;
+            }
+        } else if (entry.unit == AuthoredOverrideUnit::NATIVE) {
+            value = entry.value;
+        } else {
+            const double scale = unit_scale(tapping, entry);
+            value = property_type(entry.pid) == PType::POINT ? PropertyValue(entry.value.value<PointF>() * scale) :
+                                                               PropertyValue(entry.value.to_double() * scale);
+        }
+        if (!value.is_valid()) continue;
+        switch (entry.pid) {
+            case Pid::COLOR: slur.color = value.value<Color>(); break;
+            case Pid::VISIBLE: slur.visible = value.to_bool(); break;
+            case Pid::Z: slur.z = value.to_int(); break;
+            case Pid::AUTOPLACE: slur.autoplace = value.to_bool(); break;
+            case Pid::SLUR_DIRECTION: slur.slur_direction = value.value<DirectionV>(); break;
+            case Pid::SLUR_STYLE_TYPE: slur.style_type = value.value<SlurStyleType>(); break;
+            case Pid::MASK_SLURTIE: slur.mask_slur_tie = value.value<AutoOnOff>(); break;
+            case Pid::PARTIAL_SPANNER_DIRECTION: slur.partial_spanner_direction = value.value<PartialSpannerDirection>(); break;
+            default: break;
+        }
+    }
+
+    const AuthoredChildKey seg_key{role, 0, 0, 1};
+    apply_slur_tie_segment_entries(tapping, &table, seg_key, slur.color, slur.visible, slur.z, slur.autoplace, slur.seg);
 }
 
 void clone_authored_overrides(AuthoredOverrideTable &destination, const AuthoredOverrideTable &source, EIDRegister &registry) {

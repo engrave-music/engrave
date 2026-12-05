@@ -34,6 +34,7 @@
 #include "dom/parenthesis.h"
 #include "dom/score.h"
 #include "dom/segment.h"
+#include "dom/slurtie.h"
 #include "dom/staff.h"
 #include "dom/system.h"
 #include "dom/textlinebase.h"
@@ -80,19 +81,22 @@ void MaskLayout::compute_masks(LayoutContext &ctx, Page *page) {
             }
         }
 
-        for (SpannerSegment *spanner_seg : system->spanner_segments()) {
-            if (!spanner_seg->is_slur_tie_segment() || spanner_seg->is_tapping_half_slur_segment() ||
-                !system->staff(spanner_seg->staff_idx())->show() || !spanner_seg->visible()) {
+        for (const System::SpannerSegmentRef &ref : system->segment_refs()) {
+            if (!ref.spanner || !ref.spanner->is_slur_tie()) {
+                continue;
+            }
+            SlurTie *slur_tie = to_slur_tie(ref.spanner);
+            SlurTieSegmentData *seg = slur_tie->slur_segment_at(ref.seg_idx);
+            if (!seg || !system->staff(seg->staff_idx())->show() || !seg->visible) {
                 continue;
             }
 
-            spanner_seg->mutldata()->set_mask(Shape());
+            seg->mask.clear();
 
-            AutoOnOff slur_tie_mask_override = spanner_seg->get_property(Pid::MASK_SLURTIE).value<AutoOnOff>();
+            AutoOnOff slur_tie_mask_override = slur_tie->mask_slur_tie();
             if (slur_tie_mask_override == AutoOnOff::ON ||
-                (slur_tie_mask_override == AutoOnOff::AUTO &&
-                 ((mask_slurs && spanner_seg->is_slur_segment()) || (mask_ties && spanner_seg->is_tie_segment())))) {
-                compute_slur_tie_masks(to_slur_tie_segment(spanner_seg));
+                (slur_tie_mask_override == AutoOnOff::AUTO && ((mask_slurs && slur_tie->is_slur()) || (mask_ties && slur_tie->is_tie())))) {
+                compute_slur_tie_masks(slur_tie, *seg);
             }
         }
     }
@@ -356,15 +360,13 @@ void MaskLayout::mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t s
     }
 }
 
-void MaskLayout::compute_slur_tie_masks(SlurTieSegment *slur_tie_segment) {
-
-    Spanner *spanner = slur_tie_segment->spanner();
-    const Segment *start_seg = spanner->start_segment();
-    const Segment *end_seg = spanner->end_segment();
-    const EngravingItem *start_element = spanner->start_element();
-    const EngravingItem *end_element = spanner->end_element();
+void MaskLayout::compute_slur_tie_masks(SlurTie *slur_tie, SlurTieSegmentData &slur_tie_segment) {
+    const Segment *start_seg = slur_tie->start_segment();
+    const Segment *end_seg = slur_tie->end_segment();
+    const EngravingItem *start_element = slur_tie->start_element();
+    const EngravingItem *end_element = slur_tie->end_element();
     staff_idx_t start_staff_idx = start_element ? start_element->v_staff_idx() : 0;
-    staff_idx_t end_staff_idx = end_element ? end_element->v_staff_idx() : spanner->score()->nstaves() - 1;
+    staff_idx_t end_staff_idx = end_element ? end_element->v_staff_idx() : slur_tie->score()->nstaves() - 1;
     if (start_staff_idx > end_staff_idx) {
         std::swap(start_staff_idx, end_staff_idx);
     }
@@ -372,7 +374,7 @@ void MaskLayout::compute_slur_tie_masks(SlurTieSegment *slur_tie_segment) {
     loia::Vec<const EngravingItem *> items_to_mask_over;
     for (const Segment *seg = start_seg; seg && seg != end_seg; seg = seg->rendered_next1()) {
         if (!seg->enabled() || !seg->is_type(SegmentType::KEY_SIG_TYPES | SegmentType::TIME_SIG_TYPES | SegmentType::CLEF_TYPES) ||
-            seg->system() != slur_tie_segment->system()) {
+            seg->system() != slur_tie_segment.system) {
             continue;
         }
         for (staff_idx_t staff_idx = start_staff_idx; staff_idx <= end_staff_idx; ++staff_idx) {
@@ -383,11 +385,11 @@ void MaskLayout::compute_slur_tie_masks(SlurTieSegment *slur_tie_segment) {
         }
     }
 
-    PointF slur_tie_pos = slur_tie_segment->page_pos();
-    Shape slur_tie_shape = slur_tie_segment->shape().translated(slur_tie_pos);
+    PointF slur_tie_pos = slur_tie_segment.page_pos();
+    Shape slur_tie_shape = slur_tie_segment.shape.translated(slur_tie_pos);
 
     Shape mask;
-    const double spatium = slur_tie_segment->spatium();
+    const double spatium = slur_tie->spatium();
     const double mask_padding = spatium * StyleDef::style_values[size_t(Sid::KEYSIG_LEFT_MARGIN)].default_value.to_double() / 2;
     const double horizontal_collision_padding = mask_padding;
     const double vertical_collision_padding = spatium * 0.1;
@@ -411,7 +413,7 @@ void MaskLayout::compute_slur_tie_masks(SlurTieSegment *slur_tie_segment) {
     }
 
     if (mask.empty()) {
-        slur_tie_segment->mutldata()->set_mask(mask);
+        slur_tie_segment.mask.clear();
         return;
     }
 
@@ -425,7 +427,8 @@ void MaskLayout::compute_slur_tie_masks(SlurTieSegment *slur_tie_segment) {
     mask_bbox.adjust(0.0, slur_tie_shape.top() - mask.top(), 0.0, slur_tie_shape.bottom() - mask.bottom());
     mask_bbox.pad(mask_padding);
 
-    slur_tie_segment->mutldata()->set_mask(mask_bbox);
+    slur_tie_segment.mask.clear();
+    slur_tie_segment.mask.push_back(mask_bbox);
 }
 
 Shape MaskLayout::create_filtered_item_shape(const Shape &overlying_item_shape, const Shape &masked_item_shape,

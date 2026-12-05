@@ -22,12 +22,21 @@
 
 #pragma once
 
+#include <cstdint>
+
+#include <loia/array.h>
 #include <loia/optional.h>
+#include <loia/vec.h>
 
 #include "draw/types/painterpath.h"
+#include "mscore.h"
 #include "spanner.h"
+#include "valuetext.h"
 
 namespace mu::engraving {
+struct Chord;
+struct System;
+
 struct SlurTiePos {
     PointF p1;                 // start point of slur in system coordinates
     System *system1 = nullptr; // start system of slur
@@ -43,9 +52,9 @@ struct UP {
     PointF p;   // layout position relative to pos()
     PointF off; // user offset in point units
 
-    PointF pos() const { return p + off; }
+    PointF pos() const noexcept { return p + off; }
 
-    bool operator!=(const UP &up) const { return p != up.p || off != up.off; }
+    bool operator!=(const UP &up) const noexcept { return p != up.p || off != up.off; }
 };
 
 //    Helper class to optimize cubic Bezier curve points
@@ -71,48 +80,96 @@ public:
     }
 };
 
-struct SlurTie;
+struct HopoTextData {
+    Chord *start_chord = nullptr;
+    Chord *end_chord = nullptr;
+    ValueTextData text;
+    bool is_hammer_on = true;
+    bool is_valid = true;
+};
 
-struct SlurTieSegment : SpannerSegment {
+struct SlurTieSegmentData {
+    SpannerSegmentType spanner_segment_type = SpannerSegmentType::SINGLE;
+    System *system = nullptr;
+    uint32_t authored_ordinal = 0;
 
-public:
+    loia::Array<UP, static_cast<size_t>(Grip::GRIPS)> ups_arr{};
+    loia::Array<PointF, static_cast<size_t>(Grip::GRIPS)> adjustment_offsets{};
+    PointF end_point_off1;
+    PointF end_point_off2;
+    double extra_height = 0.0;
 
-    void spatium_changed_impl(double, double);
+    muse::draw::PainterPath path;
+    double mid_thickness = 0.0;
+    Shape shape;
+    loia::Vec<RectF> mask;
+    PointF pos;
+    PointF offset;
+    Color color;
+    int z = -1;
+    track_idx_t track = muse::nidx;
+    int staff_move = 0;
+    double mag = 1.0;
+    bool visible = true;
+    bool autoplace = true;
+    bool skip_draw = false;
 
-    SlurTie *slur_tie() const { return (SlurTie *) spanner(); }
+    bool all_jump_points_inactive = false;
+    SymId symbol = SymId::NO_SYM;
+    PointF pos_relative_to_note;
 
-    PropertyValue get_property_impl(Pid property_id) const;
-    bool set_property_impl(Pid property_id, const PropertyValue &);
-    PropertyValue property_default_impl(Pid id) const;
-    EngravingObject *property_delegate_impl(Pid) const;
-    void reset_impl();
-    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
-    void move_impl(const PointF &s);
+    loia::Vec<HopoTextData> hopo_texts;
 
-    void set_slur_offset(Grip i, const PointF &val) { ups_[int(i)].off = val; }
+    const UP &ups(Grip i) const noexcept { return ups_arr[static_cast<size_t>(i)]; }
 
-    const UP &ups(Grip i) const { return ups_[int(i)]; }
+    UP &ups(Grip i) noexcept { return ups_arr[static_cast<size_t>(i)]; }
 
-    UP &ups(Grip i) { return ups_[int(i)]; }
+    void set_slur_offset(Grip i, const PointF &val) noexcept { ups_arr[static_cast<size_t>(i)].off = val; }
 
-    bool is_user_modified_impl() const;
+    PointF effective_pos() const noexcept { return pos + offset; }
 
-    double end_width() const;
-    double mid_width() const;
-    double dotted_width() const;
+    RectF bbox() const noexcept { return shape.bbox(); }
 
-    struct LayoutData : public SpannerSegment::LayoutData {
-        ld_field<muse::draw::PainterPath> path = "path";
-        ld_field<double> mid_thickness = "midThickness";
-    };
-    DECLARE_LAYOUTDATA_METHODS(SlurTieSegment)
+    double width() const noexcept { return bbox().width(); }
 
-protected:
-    SlurTieSegment(const ElementType &type, SlurTie *sp);
-    SlurTieSegment(const SlurTieSegment &);
-    SlurTieSegment(ElementType type, const SlurTieSegment &);
+    staff_idx_t staff_idx() const noexcept { return track2staff(track); }
 
-    struct UP ups_[int(Grip::GRIPS)];
+    staff_idx_t v_staff_idx() const noexcept { return track == muse::nidx ? muse::nidx : staff_idx() + staff_move; }
+
+    bool is_single_type() const noexcept { return spanner_segment_type == SpannerSegmentType::SINGLE; }
+
+    bool is_begin_type() const noexcept { return spanner_segment_type == SpannerSegmentType::BEGIN; }
+
+    bool is_single_begin_type() const noexcept { return is_single_type() || is_begin_type(); }
+
+    bool is_single_end_type() const noexcept { return is_single_type() || is_end_type(); }
+
+    bool is_middle_type() const noexcept { return spanner_segment_type == SpannerSegmentType::MIDDLE; }
+
+    bool is_end_type() const noexcept { return spanner_segment_type == SpannerSegmentType::END; }
+
+    bool add_to_skyline() const noexcept { return visible && autoplace && !skip_draw; }
+
+    bool autoplace_enabled(const EngravingItem &owner) const;
+
+    bool is_edited() const noexcept {
+        for (const UP &u : ups_arr) {
+            if (!u.off.is_null()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool is_end_points_edited() const noexcept { return !(ups(Grip::START).off.is_null() && ups(Grip::END).off.is_null()); }
+
+    void add_adjustment_offset(const PointF &off, Grip grip) noexcept { adjustment_offsets[static_cast<size_t>(grip)] += off; }
+
+    void reset_adjustment_offset() noexcept { adjustment_offsets.fill(PointF()); }
+
+    PointF adjustment_offset(Grip grip) const noexcept { return adjustment_offsets[static_cast<size_t>(grip)]; }
+
+    PointF page_pos() const;
 };
 
 //   @P lineType       int  (0 - solid, 1 - dotted, 2 - dashed, 3 - wide dashed)
@@ -133,6 +190,9 @@ public:
 
     struct LayoutData : Spanner::LayoutData {
         loia::Optional<bool> up;
+        loia::Vec<SlurTieSegmentData> slur_segments;
+
+        ~LayoutData() noexcept;
     };
     DECLARE_LAYOUTDATA_METHODS(SlurTie)
 
@@ -142,6 +202,20 @@ public:
     }
 
     void set_up(bool val) { mutldata()->up = val; }
+
+    const loia::Vec<SlurTieSegmentData> &slur_segments() const;
+
+    SlurTieSegmentData *front_slur_segment();
+    const SlurTieSegmentData *front_slur_segment() const;
+    SlurTieSegmentData *back_slur_segment();
+    const SlurTieSegmentData *back_slur_segment() const;
+    SlurTieSegmentData *slur_segment_at(size_t n);
+    const SlurTieSegmentData *slur_segment_at(size_t n) const;
+
+    void move_segment_to_system(uint32_t seg_idx, System *s);
+    uint32_t get_next_layout_system_segment(System *system);
+    void erase_slur_segments();
+    void erase_detached_slur_segments();
 
     void reset_impl();
 
@@ -157,8 +231,6 @@ public:
 
     void set_mask_slur_tie(AutoOnOff val) { mask_slur_tie_ = val; }
 
-    SlurTieSegment *new_slur_tie_segment();
-
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
@@ -166,6 +238,9 @@ public:
     void fixup_segments(unsigned nsegs);
 
     double scaling_factor() const;
+    double end_width() const;
+    double mid_width() const;
+    double dotted_width() const;
 
 protected:
 

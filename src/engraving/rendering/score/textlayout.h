@@ -23,6 +23,7 @@
 #pragma once
 
 #include "dom/textbase.h"
+#include "dom/valuetext.h"
 #include "draw/types/font.h"
 #include "layoutcontext.h"
 
@@ -32,6 +33,7 @@ struct TextLayout {
     static void layout_base_text_base(TextBase *item, LayoutContext &ctx);
     static void layout_base_text_base1(const TextBase *item, TextBase::LayoutData *data);
     static void layout_base_text_base1(TextBase *item, const LayoutContext &ctx);
+    static void layout_value_text(const EngravingItem *ctx_owner, ValueTextData &text, bool apply_default_pos = true);
 
     static void compute_text_high_res_shape(const TextBase *item, TextBase::LayoutData *ldata);
     static void layout_text_block(TextBlock *item, const TextBase *t);
@@ -40,7 +42,7 @@ struct TextLayout {
 
 private:
     static void text_horizontal_layout(const TextBase *item, Shape &shape, double max_block_width, TextBase::LayoutData *ldata);
-    static void justify_line(const TextBase *item, TextBlock *text_block, double max_block_width);
+    static void justify_line(const ValueTextFontParams &params, TextBlock *text_block, double max_block_width);
     static double music_symbol_base_line_adjust(const TextBlock *block, const TextBase *t, const TextFragment &f, size_t idx);
 };
 } // namespace mu::engraving::rendering::score

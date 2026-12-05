@@ -157,6 +157,7 @@ private:
     static System *get_next_system(LayoutContext &lc);
     static void create_skylines(const ElementsToLayout &elements_to_layout, LayoutContext &ctx);
     static void process_lines(System *system, LayoutContext &ctx, const loia::Vec<Spanner *> &lines, bool align = false);
+    static void process_slurs(System *system, LayoutContext &ctx, const loia::Vec<Spanner *> &slurs);
     static void layout_ties(Chord *ch, System *system, const Fraction &stick, LayoutContext &ctx);
     static void do_layout_ties(System *system, const loia::Vec<Segment *> &sl, const Fraction &stick, const Fraction &etick,
                                LayoutContext &ctx);

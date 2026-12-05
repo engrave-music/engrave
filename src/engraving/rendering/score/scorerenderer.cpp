@@ -77,12 +77,6 @@ void ScoreRenderer::layout_text1(TextBase *item, bool base) {
     }
 }
 
-void ScoreRenderer::compute_bezier(TieSegment *tie_seg, PointF shoulder_offset) { SlurTieLayout::compute_bezier(tie_seg, shoulder_offset); }
-
-void ScoreRenderer::compute_bezier(SlurSegment *slur_seg, PointF shoulder_offset) {
-    SlurTieLayout::compute_bezier(slur_seg, shoulder_offset);
-}
-
 void ScoreRenderer::layout_text_line_base_segment(TextLineBaseSegment *item) {
     if (layout_hook) layout_hook(item);
     LayoutContext ctx(item->score());

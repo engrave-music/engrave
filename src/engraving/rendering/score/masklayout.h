@@ -32,7 +32,8 @@ struct Measure;
 struct Page;
 struct System;
 struct TextBase;
-struct SlurTieSegment;
+struct SlurTie;
+struct SlurTieSegmentData;
 enum class SegmentType;
 } // namespace mu::engraving
 
@@ -46,7 +47,7 @@ private:
     static void mask_barline_for_text(BarLine *barline, const loia::Vec<TextBase *> &all_system_text);
     static loia::Vec<TextBase *> collect_all_system_text(const System *system);
 
-    static void compute_slur_tie_masks(SlurTieSegment *slur_tie_segment);
+    static void compute_slur_tie_masks(SlurTie *slur_tie, SlurTieSegmentData &seg);
 
     static Shape create_filtered_item_shape(const Shape &overlying_item_shape, const Shape &masked_item_shape,
                                             const double collision_padding);

@@ -88,8 +88,6 @@ struct HBox;
 struct Hairpin;
 struct HairpinSegment;
 struct HammerOnPullOff;
-struct HammerOnPullOffSegment;
-struct HammerOnPullOffText;
 struct HarmonicMark;
 struct HarmonicMarkSegment;
 struct Harmony;
@@ -101,7 +99,6 @@ struct Jump;
 struct KeySig;
 struct LayoutBreak;
 struct LaissezVib;
-struct LaissezVibSegment;
 struct LetRing;
 struct LetRingSegment;
 struct LineSegment;
@@ -132,7 +129,6 @@ struct Part;
 struct PartialLyricsLine;
 struct PartialLyricsLineSegment;
 struct PartialTie;
-struct PartialTieSegment;
 struct Pedal;
 struct PedalSegment;
 struct PickScrape;
@@ -148,9 +144,7 @@ struct Segment;
 struct SharedPart;
 struct SLine;
 struct Slur;
-struct SlurSegment;
 struct SlurTie;
-struct SlurTieSegment;
 struct Spacer;
 struct Spanner;
 struct SpannerSegment;
@@ -168,8 +162,6 @@ struct SystemDivider;
 struct SystemText;
 struct SoundFlag;
 struct Tapping;
-struct TappingHalfSlur;
-struct TappingHalfSlurSegment;
 struct TBox;
 struct TempoText;
 struct Text;
@@ -179,7 +171,6 @@ struct TextLineBase;
 struct TextLineBaseSegment;
 struct TextLineSegment;
 struct Tie;
-struct TieSegment;
 struct TimeSig;
 struct TimeTickAnchor;
 struct TremoloBar;
@@ -707,9 +698,7 @@ public:
     CONVERT(is_system, SYSTEM)
     CONVERT(is_lyrics, LYRICS)
     CONVERT(is_beam, BEAM)
-    CONVERT(is_laissez_vib_segment, LAISSEZ_VIB_SEGMENT)
     CONVERT(is_laissez_vib, LAISSEZ_VIB)
-    CONVERT(is_partial_tie_segment, PARTIAL_TIE_SEGMENT)
     CONVERT(is_partial_tie, PARTIAL_TIE)
     CONVERT(is_spacer, SPACER)
     CONVERT(is_ambitus, AMBITUS)
@@ -789,11 +778,7 @@ public:
     CONVERT(is_parenthesis, PARENTHESIS)
     CONVERT(is_tapping_text, TAPPING_TEXT)
     CONVERT(is_hammer_on_pull_off, HAMMER_ON_PULL_OFF)
-    CONVERT(is_hammer_on_pull_off_segment, HAMMER_ON_PULL_OFF_SEGMENT)
-    CONVERT(is_hammer_on_pull_off_text, HAMMER_ON_PULL_OFF_TEXT)
     CONVERT(is_tapping, TAPPING)
-    CONVERT(is_tapping_half_slur, TAPPING_HALF_SLUR)
-    CONVERT(is_tapping_half_slur_segment, TAPPING_HALF_SLUR_SEGMENT)
 #undef CONVERT
 
     bool is_engraving_item() const noexcept { return element_type_traits(type_).is_engraving_item; }
@@ -805,8 +790,6 @@ public:
     bool is_duration_element() const { return is_chord_rest() || is_tuplet(); }
 
     bool is_slur_tie() const { return is_slur() || is_tie(); }
-
-    bool is_slur_tie_segment() const { return is_slur_segment() || is_tie_segment(); }
 
     bool is_s_line_segment() const;
 
@@ -824,28 +807,16 @@ public:
                is_rasgueado_segment() || is_harmonic_mark_segment() || is_pedal_segment() || is_volta_segment() || is_note_line_segment();
     }
 
-    bool is_slur() const {
-        return type() == ElementType::SLUR || type() == ElementType::HAMMER_ON_PULL_OFF || type() == ElementType::TAPPING_HALF_SLUR;
-    }
-
-    bool is_slur_segment() const {
-        return type() == ElementType::SLUR_SEGMENT || type() == ElementType::HAMMER_ON_PULL_OFF_SEGMENT ||
-               type() == ElementType::TAPPING_HALF_SLUR_SEGMENT;
-    }
+    bool is_slur() const { return type() == ElementType::SLUR || type() == ElementType::HAMMER_ON_PULL_OFF; }
 
     bool is_line_segment() const {
         return is_glissando_segment() || is_lyrics_line_segment() || is_text_line_base_segment() || is_trill_segment() ||
                is_vibrato_segment() || is_guitar_bend_segment() || is_guitar_bend_hold_segment();
     }
 
-    bool is_tie_segment() const {
-        return type() == ElementType::TIE_SEGMENT || type() == ElementType::LAISSEZ_VIB_SEGMENT ||
-               type() == ElementType::PARTIAL_TIE_SEGMENT;
-    }
-
     bool is_tie() const { return type() == ElementType::TIE || type() == ElementType::LAISSEZ_VIB || type() == ElementType::PARTIAL_TIE; }
 
-    bool is_spanner_segment() const { return is_line_segment() || is_text_line_base_segment() || is_slur_segment() || is_tie_segment(); }
+    bool is_spanner_segment() const { return is_line_segment() || is_text_line_base_segment(); }
 
     bool is_b_symbol() const { return is_image() || is_symbol(); }
 
@@ -984,13 +955,8 @@ CONVERT(Beam, to_beam, is_beam)
 CONVERT(SLine, to_s_line, is_s_line)
 CONVERT(LineSegment, to_line_segment, is_line_segment)
 CONVERT(Slur, to_slur, is_slur)
-CONVERT(SlurSegment, to_slur_segment, is_slur_segment)
 CONVERT(Tie, to_tie, is_tie)
-CONVERT(TieSegment, to_tie_segment, is_tie_segment)
 CONVERT(SlurTie, to_slur_tie, is_slur_tie)
-CONVERT(SlurTieSegment, to_slur_tie_segment, is_slur_tie_segment)
-CONVERT(LaissezVibSegment, to_laissez_vib_segment, is_laissez_vib_segment)
-CONVERT(PartialTieSegment, to_partial_tie_segment, is_partial_tie_segment)
 CONVERT(Spacer, to_spacer, is_spacer)
 CONVERT(Ambitus, to_ambitus, is_ambitus)
 CONVERT(InstrumentChange, to_instrument_change, is_instrument_change)
@@ -1068,10 +1034,6 @@ CONVERT(PartialLyricsLine, to_partial_lyrics_line, is_partial_lyrics_line)
 CONVERT(PartialLyricsLineSegment, to_partial_lyrics_line_segment, is_partial_lyrics_line_segment)
 CONVERT(Parenthesis, to_parenthesis, is_parenthesis)
 CONVERT(HammerOnPullOff, to_hammer_on_pull_off, is_hammer_on_pull_off)
-CONVERT(HammerOnPullOffSegment, to_hammer_on_pull_off_segment, is_hammer_on_pull_off_segment)
-CONVERT(HammerOnPullOffText, to_hammer_on_pull_off_text, is_hammer_on_pull_off_text)
 CONVERT(Tapping, to_tapping, is_tapping)
-CONVERT(TappingHalfSlur, to_tapping_half_slur, is_tapping_half_slur)
-CONVERT(TappingHalfSlurSegment, to_tapping_half_slur_segment, is_tapping_half_slur_segment)
 #undef CONVERT
 } // namespace mu::engraving

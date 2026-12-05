@@ -42,58 +42,6 @@ using namespace mu::engraving;
 using namespace muse::draw;
 
 namespace mu::engraving {
-SlurSegment::SlurSegment(Slur *sp, ElementType type) : SlurTieSegment(type, sp) {}
-
-SlurSegment::SlurSegment(const SlurSegment &ss) : SlurSegment(ElementType::SLUR_SEGMENT, ss) {}
-
-SlurSegment::SlurSegment(ElementType type, const SlurSegment &ss) : SlurTieSegment(type, ss) {}
-
-//---------------------------------------------------------
-//   searchCR
-//---------------------------------------------------------
-
-static ChordRest *search_cr(Segment *segment, track_idx_t start_track, track_idx_t end_track) {
-    for (Segment *s = segment; s; s = s->next(SegmentType::CHORD_REST)) { // restrict search to measure
-        if (start_track > end_track) {
-            for (int t = static_cast<int>(start_track) - 1; t >= static_cast<int>(end_track); --t) {
-                if (s->element(t)) {
-                    return to_chord_rest(s->element(t));
-                }
-            }
-        } else {
-            for (track_idx_t t = start_track; t < end_track; ++t) {
-                if (s->element(t)) {
-                    return to_chord_rest(s->element(t));
-                }
-            }
-        }
-    }
-    return 0;
-}
-
-//---------------------------------------------------------
-//   isEdited
-//---------------------------------------------------------
-
-bool SlurSegment::is_edited() const {
-    for (int i = 0; i < int(Grip::GRIPS); ++i) {
-        if (!ups_[i].off.is_null()) {
-            return true;
-        }
-    }
-    return false;
-}
-
-bool SlurSegment::is_end_points_edited() const { return !(ups_[int(Grip::START)].off.is_null() && ups_[int(Grip::END)].off.is_null()); }
-
-double SlurSegment::end_width_impl() const { return style().style_absolute(Sid::SLUR_END_WIDTH); }
-
-double SlurSegment::mid_width_impl() const { return style().style_absolute(Sid::SLUR_MID_WIDTH); }
-
-double SlurSegment::dotted_width_impl() const { return style().style_absolute(Sid::SLUR_DOTTED_WIDTH); }
-
-Color SlurSegment::cur_color_impl() const { return get_property(Pid::COLOR).value<Color>(); }
-
 Slur::Slur(const Slur &s) : Slur(ElementType::SLUR, s) {}
 
 Slur::Slur(ElementType type, const Slur &s) : SlurTie(type, s) {
@@ -164,8 +112,7 @@ void Slur::set_outgoing(bool outgoing) {
 PartialSpannerDirection Slur::calc_incoming_direction(bool incoming) {
     PartialSpannerDirection dir = PartialSpannerDirection::INCOMING;
     if (incoming) {
-        SlurSegment *first_seg = nsegments() > 0 ? front_segment() : nullptr;
-        if (first_seg) {
+        if (SlurTieSegmentData *first_seg = front_slur_segment()) {
             first_seg->set_slur_offset(Grip::START, PointF(0, 0));
         }
         dir = partial_spanner_direction_value == PartialSpannerDirection::OUTGOING ? PartialSpannerDirection::BOTH :
@@ -180,8 +127,7 @@ PartialSpannerDirection Slur::calc_incoming_direction(bool incoming) {
 PartialSpannerDirection Slur::calc_outgoing_direction(bool outgoing) {
     PartialSpannerDirection dir = PartialSpannerDirection::OUTGOING;
     if (outgoing) {
-        SlurSegment *last_seg = nsegments() > 0 ? back_segment() : nullptr;
-        if (last_seg) {
+        if (SlurTieSegmentData *last_seg = back_slur_segment()) {
             last_seg->set_slur_offset(Grip::END, PointF(0, 0));
         }
         dir = partial_spanner_direction_value == PartialSpannerDirection::INCOMING ? PartialSpannerDirection::BOTH :
@@ -245,8 +191,13 @@ void Slur::change_start_end_elements(ChordRest *scr, ChordRest *ecr) {
 
 void Slur::set_track_impl(track_idx_t n) {
     EngravingItem::set_track_impl(n);
-    for (SpannerSegment *ss : spanner_segments()) {
-        ss->set_track(n);
+    if (is_layout_data_current()) {
+        for (SlurTieSegmentData &ss : mutldata()->slur_segments) {
+            ss.track = n;
+            for (HopoTextData &ht : ss.hopo_texts) {
+                ht.text.track = n;
+            }
+        }
     }
 }
 

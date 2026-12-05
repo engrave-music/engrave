@@ -9,7 +9,6 @@ bool source_object(const EngravingObject &item) {
     for (const EngravingObject *node = &item; node; node = node->ownership_parent()) {
         switch (node->type()) {
             case ElementType::GUITAR_BEND_HOLD:
-            case ElementType::TAPPING_HALF_SLUR:
             case ElementType::SYSTEM:
             case ElementType::PAGE:
             case ElementType::BRACKET_ITEM:

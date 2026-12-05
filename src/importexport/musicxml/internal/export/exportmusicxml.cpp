@@ -740,15 +740,15 @@ static loia::String slur_tie_bezier(const SlurTie *st, const bool start, bool ex
 
     loia::String attribute_string;
     const int spatium = st->spatium();
-    if (!st->spanner_segments().empty()) {
+    if (!st->slur_segments().empty()) {
         if (start) {
-            const SlurTieSegment *front = to_slur_tie_segment(st->front_segment());
+            const SlurTieSegmentData *front = st->front_slur_segment();
             const PointF start_p = front->ups(Grip::START).pos();
             const PointF bezier_p = front->ups(Grip::BEZIER1).pos();
             attribute_string += muse::text_ops::arg(" bezier-x=\"%1\"", 10 * (bezier_p.x() - start_p.x()) / spatium);
             attribute_string += muse::text_ops::arg(" bezier-y=\"%1\"", -10 * (bezier_p.y() - start_p.y()) / spatium);
         } else {
-            const SlurTieSegment *back = to_slur_tie_segment(st->back_segment());
+            const SlurTieSegmentData *back = st->back_slur_segment();
             const PointF end_p = back->ups(Grip::END).pos();
             const PointF bezier_p = back->ups(Grip::BEZIER2).pos();
             attribute_string += muse::text_ops::arg(" bezier-x=\"%1\"", 10 * (bezier_p.x() - end_p.x()) / spatium);
@@ -844,10 +844,10 @@ void SlurHandler::do_slurs(const ChordRest *chord_rest, Notations &notations, Xm
             if (sp->generated() || !sp->is_slur()) {
                 continue;
             }
-            if (sp->is_hammer_on_pull_off() && !sp->spanner_segments().empty()) {
-                const HammerOnPullOffSegment *hopo_seg = to_hammer_on_pull_off_segment(sp->spanner_segments().front());
-                if (!hopo_seg->hopo_text().empty()) {
-                    tag_name = hopo_seg->hopo_text().front()->is_hammer_on() ? "hammer-on" : "pull-off";
+            if (sp->is_hammer_on_pull_off() && !to_hammer_on_pull_off(sp)->slur_segments().empty()) {
+                const SlurTieSegmentData *hopo_seg = to_hammer_on_pull_off(sp)->front_slur_segment();
+                if (!hopo_seg->hopo_texts.empty()) {
+                    tag_name = hopo_seg->hopo_texts.front().is_hammer_on ? "hammer-on" : "pull-off";
                 }
             }
             if (chord_rest == sp->start_element() || chord_rest == sp->end_element()) {

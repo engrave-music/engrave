@@ -1707,13 +1707,11 @@ void Segment::create_shape(staff_idx_t staff_idx) {
 }
 
 void Segment::add_articulations_to_shape(const Chord *chord, Shape &shape) {
-    auto add_tapping_half_slur_to_shape = [&](TappingHalfSlur *slur) {
-        IF_ASSERT_FAILED(!slur->segments_empty()) { return; }
-        TappingHalfSlurSegment *slur_seg = to_tapping_half_slur_segment(slur->front_segment());
-        Shape slur_seg_shape = slur_seg->shape();
+    auto add_tapping_half_slur_to_shape = [&](const TappingHalfSlurData &slur) {
+        Shape slur_seg_shape = slur.seg.shape;
         // Semi-hack: we don't know the exact position at this stage, but we know that it
         // must end approx on the center of the notehead
-        Note *note = slur->up() ? chord->up_note() : chord->down_note();
+        Note *note = slur.up ? chord->up_note() : chord->down_note();
         double approx_pos_x = chord->x() + note->x() + 0.5 * note->head_width() - slur_seg_shape.right();
         slur_seg_shape.translate_x(approx_pos_x);
         shape.add(slur_seg_shape);
@@ -1725,11 +1723,11 @@ void Segment::add_articulations_to_shape(const Chord *chord, Shape &shape) {
         }
         art->append_shape(shape, art->pos() + chord->pos());
         if (art->is_tapping()) {
-            if (TappingHalfSlur *half_slur = to_tapping(art)->half_slur_above()) {
-                add_tapping_half_slur_to_shape(half_slur);
+            if (const TappingHalfSlurData *half_slur = to_tapping(art)->half_slur_above()) {
+                add_tapping_half_slur_to_shape(*half_slur);
             }
-            if (TappingHalfSlur *half_slur = to_tapping(art)->half_slur_below()) {
-                add_tapping_half_slur_to_shape(half_slur);
+            if (const TappingHalfSlurData *half_slur = to_tapping(art)->half_slur_below()) {
+                add_tapping_half_slur_to_shape(*half_slur);
             }
         }
     }

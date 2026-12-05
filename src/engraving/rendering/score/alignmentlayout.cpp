@@ -54,41 +54,73 @@ void AlignmentLayout::align_items_group(const loia::Vec<EngravingItem *> &elemen
     }
 }
 
-void AlignmentLayout::align_hopo_letters(const HammerOnPullOff *hopo, const System *system) {
+void AlignmentLayout::align_hopo_letters(HammerOnPullOff *hopo, const System *system) {
     IF_ASSERT_FAILED(!hopo->segments_empty()) { return; }
 
-    loia::Vec<EngravingItem *> items_to_align;
-    for (SpannerSegment *seg : hopo->spanner_segments()) {
-        if (seg->system() == system) {
-            HammerOnPullOffSegment *hopo_segment = to_hammer_on_pull_off_segment(seg);
-            for (HammerOnPullOffText *hopo_text : hopo_segment->hopo_text()) {
-                items_to_align.push_back(hopo_text);
-            }
+    SlurTieSegmentData *hopo_segment = nullptr;
+    for (SlurTieSegmentData &seg : hopo->mutldata()->slur_segments) {
+        if (seg.system == system) {
+            hopo_segment = &seg;
             break;
         }
     }
 
-    if (items_to_align.empty()) {
+    if (!hopo_segment || hopo_segment->hopo_texts.empty()) {
         return;
     }
 
-    bool above = is_above(items_to_align.front());
-    for (EngravingItem *item : items_to_align) {
-        if (is_above(item) != above) {
+    const bool above = hopo_segment->hopo_texts.front().text.place_above();
+    for (const HopoTextData &ht : hopo_segment->hopo_texts) {
+        if (ht.text.place_above() != above) {
             return; // Don't try to align items split above/below
         }
     }
 
+    loia::Vec<EngravingItem *> tappings_to_align;
     ChordRest *scr = to_chord_rest(hopo->start_element());
     if (scr && scr->is_chord()) {
         for (Articulation *art : to_chord(scr)->articulations()) {
             if (art->is_tapping() && to_tapping(art)->text() && is_above(art) == above) {
-                items_to_align.push_back(art);
+                tappings_to_align.push_back(art);
             }
         }
     }
 
-    align_items_group(items_to_align, system);
+    double outermost_y = hopo_segment->hopo_texts.front().text.pos.y();
+    for (const HopoTextData &ht : hopo_segment->hopo_texts) {
+        const double cur_y = ht.text.pos.y();
+        outermost_y = above ? std::min(outermost_y, cur_y) : std::max(outermost_y, cur_y);
+    }
+    for (const EngravingItem *art : tappings_to_align) {
+        const double cur_y = y_optical_center(art);
+        outermost_y = above ? std::min(outermost_y, cur_y) : std::max(outermost_y, cur_y);
+    }
+
+    Skyline &skyline = system->staff(hopo->staff_idx())->skyline();
+    SkylineLine &skyline_line = above ? skyline.north() : skyline.south();
+
+    for (HopoTextData &ht : hopo_segment->hopo_texts) {
+        const double y_diff = outermost_y - ht.text.pos.y();
+        if (muse::real_is_null(y_diff)) {
+            continue;
+        }
+        const Shape old_shape = ht.text.shape.translated(ht.text.pos);
+        ht.text.pos.ry() += y_diff;
+        for (ShapeElement &shape_el : skyline_line.elements()) {
+            if (shape_el.item() == hopo && shape_el.type() == ElementType::HAMMER_ON_PULL_OFF_TEXT) {
+                for (const ShapeElement &old_el : old_shape.elements()) {
+                    if (static_cast<const RectF &>(shape_el) == static_cast<const RectF &>(old_el)) {
+                        shape_el.translate(0.0, y_diff);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    for (EngravingItem *art : tappings_to_align) {
+        move_item_to_y(art, outermost_y, system);
+    }
 }
 
 void AlignmentLayout::align_items_with_their_snapping_chain(const loia::Vec<EngravingItem *> &elements, const System *system) {

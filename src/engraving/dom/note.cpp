@@ -1588,11 +1588,16 @@ void Note::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 
 void Note::set_track_impl(track_idx_t val) {
     EngravingItem::set_track_impl(val);
+    const auto update_tie_tracks = [val](Tie *tie) {
+        if (tie->is_layout_data_current()) {
+            for (SlurTieSegmentData &seg : tie->mutldata()->slur_segments) {
+                seg.track = val;
+            }
+        }
+    };
     if (tie_for_non_partial()) {
         tie_for_->set_track(val);
-        for (SpannerSegment *seg : tie_for_->spanner_segments()) {
-            seg->set_track(val);
-        }
+        update_tie_tracks(tie_for_);
     }
     if (tie_back_non_partial()) {
         tie_back_->set_track2(val);
@@ -1600,16 +1605,12 @@ void Note::set_track_impl(track_idx_t val) {
     if (laissez_vib() || outgoing_partial_tie()) {
         tie_for_->set_track(val);
         tie_for_->set_track2(val);
-        for (SpannerSegment *seg : tie_for_->spanner_segments()) {
-            seg->set_track(val);
-        }
+        update_tie_tracks(tie_for_);
     }
     if (incoming_partial_tie()) {
         tie_back_->set_track(val);
         tie_back_->set_track2(val);
-        for (SpannerSegment *seg : tie_back_->spanner_segments()) {
-            seg->set_track(val);
-        }
+        update_tie_tracks(tie_back_);
     }
     for (Spanner *s : spanner_for_) {
         s->set_track(val);

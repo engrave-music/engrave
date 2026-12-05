@@ -40,6 +40,7 @@
 #include "part.h"
 #include "score.h"
 #include "segment.h"
+#include "slurtie.h"
 #include "spacer.h"
 #include "spanner.h"
 #include "staff.h"
@@ -115,6 +116,15 @@ System::~System() {
             ss->set_system(nullptr);
         }
     }
+    for (const SpannerSegmentRef &ref : segment_refs_) {
+        if (ref.spanner && ref.spanner->is_slur_tie() && ref.spanner->has_layout_data()) {
+            auto &segs = static_cast<SlurTie *>(ref.spanner)->mutldata()->slur_segments;
+            if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
+                segs[ref.seg_idx].system = nullptr;
+            }
+        }
+    }
+    segment_refs_.clear();
     for (MeasureBase *mb : measures()) {
         if (mb->system() == this) {
             mb->set_system(nullptr);
@@ -190,7 +200,41 @@ void System::clear() {
         }
     }
     spanner_segments_.clear();
+    for (const SpannerSegmentRef &ref : segment_refs_) {
+        if (ref.spanner && ref.spanner->is_slur_tie() && ref.spanner->has_layout_data()) {
+            auto &segs = static_cast<SlurTie *>(ref.spanner)->mutldata()->slur_segments;
+            if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
+                segs[ref.seg_idx].system = nullptr;
+            }
+        }
+    }
+    segment_refs_.clear();
     // _systemDividers are reused
+}
+
+void System::add_segment_ref(Spanner *spanner, uint32_t seg_idx) {
+    const SpannerSegmentRef ref{spanner, seg_idx};
+    if (!muse::contains(segment_refs_, ref)) {
+        segment_refs_.push_back(ref);
+    }
+}
+
+void System::remove_segment_ref(Spanner *spanner, uint32_t seg_idx) noexcept {
+    const SpannerSegmentRef target{spanner, seg_idx};
+    segment_refs_.erase_if([target](const SpannerSegmentRef &ref) noexcept { return ref == target; });
+}
+
+void System::remove_spanner_refs(Spanner *spanner) noexcept {
+    segment_refs_.erase_if([spanner](const SpannerSegmentRef &ref) noexcept { return ref.spanner == spanner; });
+}
+
+void System::remap_segment_ref(Spanner *spanner, uint32_t old_idx, uint32_t new_idx) noexcept {
+    for (SpannerSegmentRef &ref : segment_refs_) {
+        if (ref.spanner == spanner && ref.seg_idx == old_idx) {
+            ref.seg_idx = new_idx;
+            return;
+        }
+    }
 }
 
 void System::append_measure(MeasureBase *mb) {

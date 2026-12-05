@@ -1253,7 +1253,7 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
 
     collect_spanners_to_layout(elements_to_layout, ctx);
 
-    process_lines(system, ctx, elements_to_layout.slurs);
+    process_slurs(system, ctx, elements_to_layout.slurs);
 
     for (Spanner *sp : elements_to_layout.slurs) {
         Slur *slur = to_slur(sp);
@@ -1758,8 +1758,15 @@ void SystemLayout::layout_note_anchored_spanners(System *system, Chord *chord) {
     // Add all spanners attached to notes, otherwise these will be removed if outside of the layout range
     for (Note *note : chord->notes()) {
         for (Spanner *spanner : note->spanner_for()) {
-            for (SpannerSegment *spanner_seg : spanner->spanner_segments()) {
-                spanner_seg->move_to_system(system);
+            if (spanner->is_slur_tie()) {
+                SlurTie *st = to_slur_tie(spanner);
+                for (uint32_t i = 0; i < static_cast<uint32_t>(st->slur_segments().size()); ++i) {
+                    st->move_segment_to_system(i, system);
+                }
+            } else {
+                for (SpannerSegment *spanner_seg : spanner->spanner_segments()) {
+                    spanner_seg->move_to_system(system);
+                }
             }
         }
     }
@@ -1783,6 +1790,41 @@ void SystemLayout::do_layout_note_spanners_linear(System *system, LayoutContext 
                 }
                 layout_ties(c, system, start, ctx);
                 layout_note_anchored_spanners(system, c);
+            }
+        }
+    }
+}
+
+void SystemLayout::process_slurs(System *system, LayoutContext &ctx, const loia::Vec<Spanner *> &slurs) {
+    struct SlurSegEntry {
+        Slur *slur = nullptr;
+        uint32_t seg_idx = 0;
+    };
+
+    loia::Vec<SlurSegEntry> segments;
+    for (Spanner *sp : slurs) {
+        Slur *slur = to_slur(sp);
+        uint32_t seg_idx = SlurTieLayout::layout_system(slur, system, ctx);
+        SlurTieSegmentData *ss = slur->slur_segment_at(seg_idx);
+        if (ss && ss->autoplace) {
+            segments.push_back({slur, seg_idx});
+        }
+    }
+
+    if (!segments.empty()) {
+        SlurTieLayout::adjust_overlapping_slurs(system->segment_refs(), &ctx);
+    }
+
+    for (const SlurSegEntry &entry : segments) {
+        SlurTieSegmentData *ss = entry.slur->slur_segment_at(entry.seg_idx);
+        if (ss && ss->add_to_skyline()) {
+            staff_idx_t stf_idx = ss->v_staff_idx();
+            if (stf_idx == muse::nidx) {
+                continue;
+            }
+            system->staff(stf_idx)->skyline().add(ss->shape.translated(ss->effective_pos()));
+            if (entry.slur->is_hammer_on_pull_off()) {
+                TLayout::layout_hammer_on_pull_off_segment(to_hammer_on_pull_off(entry.slur), *ss, ctx);
             }
         }
     }
@@ -1817,10 +1859,6 @@ void SystemLayout::process_lines(System *system, LayoutContext &ctx, const loia:
                 ss->mutldata()->set_pos_y(default_y);
             }
         }
-    }
-
-    if (segments.size() > 0 && segments.front()->is_slur_segment()) {
-        SlurTieLayout::adjust_overlapping_slurs(system->spanner_segments(), &ctx);
     }
 
     //
@@ -1863,9 +1901,6 @@ void SystemLayout::process_lines(System *system, LayoutContext &ctx, const loia:
                 continue;
             }
             system->staff(stf_idx)->skyline().add(ss->shape().translate(ss->pos()));
-            if (ss->is_hammer_on_pull_off_segment()) {
-                TLayout::layout_hammer_on_pull_off_segment(to_hammer_on_pull_off_segment(ss), ctx);
-            }
         }
     }
 }
@@ -1875,34 +1910,34 @@ void SystemLayout::layout_ties(Chord *ch, System *system, const Fraction &stick,
     if (!staff->show()) {
         return;
     }
-    loia::Vec<TieSegment *> stacked_forward_ties;
-    loia::Vec<TieSegment *> stacked_backward_ties;
+    loia::Vec<SlurTieLayout::TieSegRef> stacked_forward_ties;
+    loia::Vec<SlurTieLayout::TieSegRef> stacked_backward_ties;
     for (Note *note : ch->notes()) {
         Tie *t = note->tie_for();
         if (t && !t->is_laissez_vib()) {
-            TieSegment *ts = SlurTieLayout::layout_tie_for(t, system);
+            SlurTieSegmentData *ts = SlurTieLayout::layout_tie_for(t, system);
             if (ts && ts->add_to_skyline()) {
-                staff->skyline().add(ts->shape().translate(ts->pos()));
-                stacked_forward_ties.push_back(ts);
+                staff->skyline().add(ts->shape.translated(ts->effective_pos()));
+                stacked_forward_ties.push_back({t, ts});
             }
         }
         t = note->tie_back();
         if (t) {
             if (note->incoming_partial_tie() || (t->start_note() && t->start_note()->tick() < stick)) {
                 // A shared tie is created when its end note becomes available.
-                if (t->is_layout_copy() && t->start_note() && (t->segments_empty() || !t->segment_at(0)->system())) {
+                if (t->is_layout_copy() && t->start_note() && (t->segments_empty() || !t->slur_segment_at(0)->system)) {
                     auto *start_system = t->start_note()->chord()->measure()->system();
                     if (start_system && start_system != system) {
                         auto *start = SlurTieLayout::layout_tie_for(t, start_system);
                         if (start && start->add_to_skyline()) {
-                            start_system->staff(start->staff_idx())->skyline().add(start->shape().translate(start->pos()));
+                            start_system->staff(start->staff_idx())->skyline().add(start->shape.translated(start->effective_pos()));
                         }
                     }
                 }
-                TieSegment *ts = SlurTieLayout::layout_tie_back(t, system, ctx);
+                SlurTieSegmentData *ts = SlurTieLayout::layout_tie_back(t, system, ctx);
                 if (ts && ts->add_to_skyline()) {
-                    staff->skyline().add(ts->shape().translate(ts->pos()));
-                    stacked_backward_ties.push_back(ts);
+                    staff->skyline().add(ts->shape.translated(ts->effective_pos()));
+                    stacked_backward_ties.push_back({t, ts});
                 }
             }
         }
@@ -2455,13 +2490,15 @@ void SystemLayout::update_skyline_for_element(EngravingItem *element, const Syst
     SkylineLine &skyline_line = item_is_placed_above(element) ? skyline.north() : skyline.south();
     for (ShapeElement &shape_el : skyline_line.elements()) {
         const EngravingItem *item_in_skyline = shape_el.item();
+        bool from_line_text = false;
         if (item_in_skyline && item_in_skyline->is_text()) {
             const EngravingItem *owner = item_in_skyline->ownership_parent_item();
             if (owner && owner->is_s_line_segment()) {
                 item_in_skyline = owner;
+                from_line_text = true;
             }
         }
-        if (item_in_skyline == element) {
+        if (item_in_skyline == element && (from_line_text || shape_el.type() == element->type())) {
             shape_el.translate(0.0, y_move);
         }
     }

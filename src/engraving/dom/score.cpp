@@ -620,9 +620,11 @@ void Score::add_element(EngravingItem *element) {
         case ElementType::PARTIAL_LYRICSLINE: {
             Spanner *spanner = to_spanner(element);
             add_spanner(spanner);
-            for (SpannerSegment *ss : spanner->spanner_segments()) {
-                if (ss->system()) {
-                    ss->system()->add(ss);
+            if (!spanner->is_slur_tie()) {
+                for (SpannerSegment *ss : spanner->spanner_segments()) {
+                    if (ss->system()) {
+                        ss->system()->add(ss);
+                    }
                 }
             }
         } break;
@@ -1291,8 +1293,16 @@ void Score::insert_staff(Staff *staff, staff_idx_t ridx) {
                 t = ntracks() - 1;
             }
             s->set_track(t);
-            for (SpannerSegment *ss : s->spanner_segments()) {
-                ss->set_track(t);
+            if (s->is_slur_tie()) {
+                if (s->is_layout_data_current()) {
+                    for (SlurTieSegmentData &ss : static_cast<SlurTie *>(s)->mutldata()->slur_segments) {
+                        ss.track = t;
+                    }
+                }
+            } else {
+                for (SpannerSegment *ss : s->spanner_segments()) {
+                    ss->set_track(t);
+                }
             }
             if (s->track2() != muse::nidx) {
                 t = s->track2() + ::mu::engraving::voices;
@@ -1367,8 +1377,16 @@ void Score::remove_staff(Staff *staff) {
         if (s->staff_idx() > idx) {
             track_idx_t t = s->track() >= ::mu::engraving::voices ? s->track() - ::mu::engraving::voices : 0;
             s->set_track(t);
-            for (SpannerSegment *ss : s->spanner_segments()) {
-                ss->set_track(t);
+            if (s->is_slur_tie()) {
+                if (s->is_layout_data_current()) {
+                    for (SlurTieSegmentData &ss : static_cast<SlurTie *>(s)->mutldata()->slur_segments) {
+                        ss.track = t;
+                    }
+                }
+            } else {
+                for (SpannerSegment *ss : s->spanner_segments()) {
+                    ss->set_track(t);
+                }
             }
             if (s->track2() != muse::nidx) {
                 t = s->track2() - ::mu::engraving::voices;

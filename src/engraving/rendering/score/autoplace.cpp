@@ -82,14 +82,46 @@ void Autoplace::autoplace_spanner_segment(const SpannerSegment *item, EngravingI
     do_autoplace_element(item, ldata, system, above, /* add = */ false, /* minSkylineHorizontalClearance = */ 0.0, spatium);
 }
 
+void Autoplace::autoplace_spanner_segment(const Spanner *spanner, const System *system, ElementType seg_type, const Shape &shape,
+                                          Spatium min_distance, bool autoplace, PointF &pos) {
+    if (!spanner || spanner->anchor() == Spanner::Anchor::NOTE) {
+        return;
+    }
+    IF_ASSERT_FAILED(system) { return; }
+    if (!autoplace || !spanner->style().style_b(Sid::AUTOPLACE_ENABLED)) {
+        return;
+    }
+
+    const staff_idx_t staff_idx = spanner->effective_staff_idx();
+    if (staff_idx == muse::nidx) {
+        return;
+    }
+
+    const double mag = !spanner->system_flag() && spanner->staff() ? spanner->staff()->staff_mag(spanner->tick()) : 1.0;
+    const double spatium = spanner->style().spatium() * mag;
+    const double min_dist = min_distance.to_absolute(spatium);
+    const bool above = spanner->place_above();
+
+    SysStaff *sys_staff = system->staff(staff_idx);
+    SkylineLine &staff_skyline = above ? sys_staff->skyline().north() : sys_staff->skyline().south();
+    Shape translated = shape.translated(pos);
+    const double yd = distance_to_move_item(spanner, seg_type, staff_skyline, translated, above, 0.0, min_dist);
+    pos.ry() += yd;
+}
+
 double Autoplace::distance_to_move_item(const EngravingItem *item, const SkylineLine &staff_skyline, const Shape &shape, bool above,
                                         double min_skyline_horizontal_clearance, double min_distance) {
-    const SkylineLine filtered_skyline = staff_skyline.get_filtered_copy([item](const ShapeElement &shape_el) {
+    return distance_to_move_item(item, item->type(), staff_skyline, shape, above, min_skyline_horizontal_clearance, min_distance);
+}
+
+double Autoplace::distance_to_move_item(const EngravingItem *item, ElementType item_type, const SkylineLine &staff_skyline,
+                                        const Shape &shape, bool above, double min_skyline_horizontal_clearance, double min_distance) {
+    const SkylineLine filtered_skyline = staff_skyline.get_filtered_copy([item, item_type](const ShapeElement &shape_el) {
         const EngravingItem *skyline_item = shape_el.item();
         if (!skyline_item) {
             return false;
         }
-        return items_should_ignore_each_other(item, skyline_item);
+        return items_should_ignore_each_other(item, item_type, skyline_item, shape_el.type());
     });
 
     if (filtered_skyline.elements().empty()) {
@@ -150,17 +182,19 @@ void Autoplace::do_autoplace_element(const EngravingItem *item, EngravingItem::L
 }
 
 bool Autoplace::items_should_ignore_each_other(const EngravingItem *item_to_autoplace, const EngravingItem *item_in_skyline) {
-    if (item_to_autoplace == item_in_skyline) {
+    return items_should_ignore_each_other(item_to_autoplace, item_to_autoplace->type(), item_in_skyline, item_in_skyline->type());
+}
+
+bool Autoplace::items_should_ignore_each_other(const EngravingItem *item_to_autoplace, ElementType type1,
+                                               const EngravingItem *item_in_skyline, ElementType type2) {
+    if (item_to_autoplace == item_in_skyline && type1 == type2) {
         return true;
     }
 
     const EngravingItem *skyline_item_owner = item_in_skyline->ownership_parent_item();
-    if (item_in_skyline->is_text() && skyline_item_owner && skyline_item_owner->is_s_line_segment()) {
-        return items_should_ignore_each_other(item_to_autoplace, skyline_item_owner);
+    if (type2 == ElementType::TEXT && skyline_item_owner && skyline_item_owner->is_s_line_segment()) {
+        return items_should_ignore_each_other(item_to_autoplace, type1, skyline_item_owner, skyline_item_owner->type());
     }
-
-    ElementType type1 = item_to_autoplace->type();
-    ElementType type2 = item_in_skyline->type();
 
     if (type1 == ElementType::TIMESIG) {
         return type2 != ElementType::KEYSIG;
@@ -178,7 +212,8 @@ bool Autoplace::items_should_ignore_each_other(const EngravingItem *item_to_auto
         return true;
     }
 
-    if (item_to_autoplace->is_lyrics_line_segment() && item_in_skyline->is_lyrics_line_segment()) {
+    if ((type1 == ElementType::LYRICSLINE_SEGMENT || type1 == ElementType::PARTIAL_LYRICSLINE_SEGMENT) &&
+        (type2 == ElementType::LYRICSLINE_SEGMENT || type2 == ElementType::PARTIAL_LYRICSLINE_SEGMENT)) {
         const LyricsLineSegment *a = to_lyrics_line_segment(item_to_autoplace);
         const LyricsLineSegment *b = to_lyrics_line_segment(item_in_skyline);
         return a->verse() == b->verse() && a->lyrics_place_above() == b->lyrics_place_above();
@@ -190,7 +225,8 @@ bool Autoplace::items_should_ignore_each_other(const EngravingItem *item_to_auto
             constexpr ElementType entries[] = {ElementType::DYNAMIC, ElementType::EXPRESSION, ElementType::STICKING};
             return loia::FlatSet<ElementType>::from_span(entries);
         }();
-        return !item_to_autoplace->is_text_base() || muse::contains(text_based_types_which_ignore_each_other, type1);
+        const bool is_text1 = type1 == item_to_autoplace->type() && item_to_autoplace->is_text_base();
+        return !is_text1 || muse::contains(text_based_types_which_ignore_each_other, type1);
     }
 
     if ((type1 == ElementType::DYNAMIC || type1 == ElementType::EXPRESSION) &&
@@ -211,7 +247,10 @@ bool Autoplace::items_should_ignore_each_other(const EngravingItem *item_to_auto
         return true;
     }
 
-    if (item_to_autoplace->is_articulation_or_fermata() && item_in_skyline->is_articulation_or_fermata()) {
+    const auto is_artic_or_fermata_type = [](ElementType t) noexcept {
+        return t == ElementType::ARTICULATION || t == ElementType::ORNAMENT || t == ElementType::TAPPING || t == ElementType::FERMATA;
+    };
+    if (is_artic_or_fermata_type(type1) && is_artic_or_fermata_type(type2)) {
         // Ignore fermatas and articulations on other segments
         return item_to_autoplace->find_ancestor(ElementType::SEGMENT) != item_in_skyline->find_ancestor(ElementType::SEGMENT);
     }
