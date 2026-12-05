@@ -425,7 +425,7 @@ void System::remove(EngravingItem *el) {
     el->removed();
 }
 
-void System::change(EngravingItem *o, EngravingItem *n) {
+void System::change_impl(EngravingItem *o, EngravingItem *n) {
     remove(o);
     add(n);
 }

@@ -29,16 +29,34 @@
 #include "dynamic.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/rendering/score/scorerenderer.h"
+#include "glissando.h"
+#include "gradualtempochange.h"
+#include "guitarbend.h"
+#include "hairpin.h"
+#include "harmonicmark.h"
+#include "letring.h"
 #include "log.h"
+#include "lyrics.h"
 #include "measure.h"
 #include "note.h"
+#include "noteline.h"
+#include "ottava.h"
 #include "page.h"
+#include "palmmute.h"
 #include "part.h"
+#include "pedal.h"
+#include "pickscrape.h"
+#include "rasgueado.h"
 #include "score.h"
 #include "segment.h"
 #include "staff.h"
 #include "system.h"
+#include "textline.h"
+#include "trill.h"
 #include "utils.h"
+#include "vibrato.h"
+#include "volta.h"
+#include "whammybar.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -77,9 +95,9 @@ Spatium LineSegment::line_width() const {
     return line()->line_width();
 }
 
-double LineSegment::absolute_from_spatium(const Spatium &sp) const {
+double LineSegment::absolute_from_spatium_impl(const Spatium &sp) const {
     if (!line()) {
-        return EngravingItem::absolute_from_spatium(sp);
+        return EngravingItem::absolute_from_spatium_impl(sp);
     }
 
     return line()->absolute_from_spatium(sp);
@@ -103,7 +121,46 @@ SLine::SLine(ElementType type, const SLine &s) : Spanner(type, s) {
     dash_gap_len_ = s.dash_gap_len_;
 }
 
+LineSegment *SLine::create_line_segment() {
+    switch (type()) {
+        case ElementType::GLISSANDO: return static_cast<Glissando *>(this)->create_line_segment_impl();
+        case ElementType::GRADUAL_TEMPO_CHANGE: return static_cast<GradualTempoChange *>(this)->create_line_segment_impl();
+        case ElementType::GUITAR_BEND: return static_cast<GuitarBend *>(this)->create_line_segment_impl();
+        case ElementType::GUITAR_BEND_HOLD: return static_cast<GuitarBendHold *>(this)->create_line_segment_impl();
+        case ElementType::HAIRPIN: return static_cast<Hairpin *>(this)->create_line_segment_impl();
+        case ElementType::HARMONIC_MARK: return static_cast<HarmonicMark *>(this)->create_line_segment_impl();
+        case ElementType::LET_RING: return static_cast<LetRing *>(this)->create_line_segment_impl();
+        case ElementType::LYRICSLINE: return static_cast<LyricsLine *>(this)->create_line_segment_impl();
+        case ElementType::PARTIAL_LYRICSLINE: return static_cast<PartialLyricsLine *>(this)->create_line_segment_impl();
+        case ElementType::NOTELINE: return static_cast<NoteLine *>(this)->create_line_segment_impl();
+        case ElementType::OTTAVA: return static_cast<Ottava *>(this)->create_line_segment_impl();
+        case ElementType::PALM_MUTE: return static_cast<PalmMute *>(this)->create_line_segment_impl();
+        case ElementType::PEDAL: return static_cast<Pedal *>(this)->create_line_segment_impl();
+        case ElementType::PICK_SCRAPE: return static_cast<PickScrape *>(this)->create_line_segment_impl();
+        case ElementType::RASGUEADO: return static_cast<Rasgueado *>(this)->create_line_segment_impl();
+        case ElementType::TEXTLINE: return static_cast<TextLine *>(this)->create_line_segment_impl();
+        case ElementType::TRILL: return static_cast<Trill *>(this)->create_line_segment_impl();
+        case ElementType::VIBRATO: return static_cast<Vibrato *>(this)->create_line_segment_impl();
+        case ElementType::VOLTA: return static_cast<Volta *>(this)->create_line_segment_impl();
+        case ElementType::WHAMMY_BAR: return static_cast<WhammyBar *>(this)->create_line_segment_impl();
+        default: ASSERT_X("SLine::create_line_segment(): unexpected type"); return nullptr;
+    }
+}
+
 PointF SLine::line_pos(Grip grip, System **system) const {
+    switch (type()) {
+        case ElementType::HAIRPIN: return static_cast<const Hairpin *>(this)->line_pos_impl(grip, system);
+        case ElementType::GRADUAL_TEMPO_CHANGE: return static_cast<const GradualTempoChange *>(this)->line_pos_impl(grip, system);
+        case ElementType::VOLTA: return static_cast<const Volta *>(this)->line_pos_impl(grip, system);
+        case ElementType::VIBRATO: return static_cast<const Vibrato *>(this)->line_pos_impl(grip, system);
+        case ElementType::PEDAL: return static_cast<const Pedal *>(this)->line_pos_impl(grip, system);
+        case ElementType::OTTAVA: return static_cast<const Ottava *>(this)->line_pos_impl(grip, system);
+        case ElementType::TRILL: return static_cast<const Trill *>(this)->line_pos_impl(grip, system);
+        default: return line_pos_impl(grip, system);
+    }
+}
+
+PointF SLine::line_pos_impl(Grip grip, System **system) const {
     bool start = grip == Grip::START;
     bool mm_rest = style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS);
 

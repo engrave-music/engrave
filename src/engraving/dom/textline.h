@@ -64,7 +64,7 @@ public:
 
     void init_style();
 
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
     static const ElementStyle &style_for_system(bool system);
 
     PropertyValue property_default_impl(Pid) const;

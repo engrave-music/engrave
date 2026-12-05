@@ -164,7 +164,7 @@ PropertyValue TimeSig::property_default_impl(Pid id) const {
     }
 }
 
-PointF TimeSig::staff_offset() const {
+PointF TimeSig::staff_offset_impl() const {
     const Segment *seg = segment();
     const Measure *meas = seg ? seg->measure() : nullptr;
     const Fraction ts_tick = meas ? meas->tick() : tick();
@@ -173,8 +173,8 @@ PointF TimeSig::staff_offset() const {
     return PointF(0.0, y_offset);
 }
 
-void TimeSig::init_element_style(const ElementStyle *element_stype) {
-    EngravingItem::init_element_style(element_stype);
+void TimeSig::init_element_style_impl(const ElementStyle *element_stype) {
+    EngravingObject::init_element_style_impl(element_stype);
 
     scale_ = property_default(Pid::SCALE).value<ScaleF>();
 }
@@ -257,4 +257,6 @@ void TimeSig::removed() {
 }
 } // namespace mu::engraving
 
-bool TimeSig::system_flag() const { return style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>() != TimeSigPlacement::NORMAL; }
+bool TimeSig::system_flag_impl() const {
+    return style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>() != TimeSigPlacement::NORMAL;
+}

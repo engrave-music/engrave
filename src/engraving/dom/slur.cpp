@@ -87,11 +87,11 @@ bool SlurSegment::is_edited() const {
 
 bool SlurSegment::is_end_points_edited() const { return !(ups_[int(Grip::START)].off.is_null() && ups_[int(Grip::END)].off.is_null()); }
 
-double SlurSegment::end_width() const { return style().style_absolute(Sid::SLUR_END_WIDTH); }
+double SlurSegment::end_width_impl() const { return style().style_absolute(Sid::SLUR_END_WIDTH); }
 
-double SlurSegment::mid_width() const { return style().style_absolute(Sid::SLUR_MID_WIDTH); }
+double SlurSegment::mid_width_impl() const { return style().style_absolute(Sid::SLUR_MID_WIDTH); }
 
-double SlurSegment::dotted_width() const { return style().style_absolute(Sid::SLUR_DOTTED_WIDTH); }
+double SlurSegment::dotted_width_impl() const { return style().style_absolute(Sid::SLUR_DOTTED_WIDTH); }
 
 Color SlurSegment::cur_color() const { return get_property(Pid::COLOR).value<Color>(); }
 
@@ -108,7 +108,7 @@ Slur::Slur(ElementType type, const Slur &s) : SlurTie(type, s) {
 
 Slur::Slur(DummyParentOr<EngravingItem> parent, ElementType type) : SlurTie(type, parent) {}
 
-double Slur::scaling_factor() const {
+double Slur::scaling_factor_impl() const {
     Chord *start_c = start_element() && start_element()->is_chord() ? to_chord(start_element()) : nullptr;
     Chord *end_c = end_element() && end_element()->is_chord() ? to_chord(end_element()) : nullptr;
 

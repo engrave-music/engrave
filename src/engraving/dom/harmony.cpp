@@ -638,7 +638,7 @@ NoteCaseType Harmony::bass_render_case() const {
 //   endEdit
 //---------------------------------------------------------
 
-bool Harmony::is_playable() const { return !is_in_fret_box(); }
+bool Harmony::is_playable_impl() const { return !is_in_fret_box(); }
 
 //---------------------------------------------------------
 //   setHarmony

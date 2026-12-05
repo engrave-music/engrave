@@ -2327,7 +2327,7 @@ bool Note::has_slide_to_note() const { return slide_to_type_ != SlideType::UNDEF
 
 bool Note::has_slide_from_note() const { return slide_from_type_ != SlideType::UNDEFINED; }
 
-void Note::set_parentheses_mode(const ParenthesesMode &v, bool add_to_linked, bool generated) {
+void Note::set_parentheses_mode_impl(const ParenthesesMode &v, bool add_to_linked, bool generated) {
     IF_ASSERT_FAILED(v == ParenthesesMode::BOTH || v == ParenthesesMode::NONE) {
         LOGE() << "Notes cannot set left & right parens individually";
         return;

@@ -67,7 +67,7 @@ GuitarBend::~GuitarBend() = default;
 
 GuitarBend::LayoutData::~LayoutData() { delete hold_line; }
 
-LineSegment *GuitarBend::create_line_segment() {
+LineSegment *GuitarBend::create_line_segment_impl() {
     GuitarBendSegment *seg = new GuitarBendSegment(this);
     seg->set_track(track());
     seg->EngravingItem::set_color(line_color());
@@ -892,7 +892,7 @@ GuitarBendHold::GuitarBendHold(GuitarBend *parent) : SLine(ElementType::GUITAR_B
 
 GuitarBendHold::GuitarBendHold(const GuitarBendHold &h) : SLine(h) {}
 
-LineSegment *GuitarBendHold::create_line_segment() {
+LineSegment *GuitarBendHold::create_line_segment_impl() {
     GuitarBendHoldSegment *seg = new GuitarBendHoldSegment(this);
     seg->set_track(track());
     seg->EngravingItem::set_color(line_color());

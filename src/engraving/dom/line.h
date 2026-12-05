@@ -56,7 +56,7 @@ public:
 
     Spatium line_width() const;
 
-    double absolute_from_spatium(const Spatium &sp) const override;
+    double absolute_from_spatium_impl(const Spatium &sp) const;
 
 protected:
     LineSegment(ElementType type, const LineSegment &);
@@ -75,7 +75,7 @@ protected:
 
 public:
 
-    virtual LineSegment *create_line_segment() = 0;
+    LineSegment *create_line_segment();
     void set_len(double l);
 
     bool diagonal() const { return diagonal_; }
@@ -118,7 +118,8 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
 
-    virtual PointF line_pos(Grip grip, System **system) const;
+    PointF line_pos(Grip grip, System **system) const;
+    PointF line_pos_impl(Grip grip, System **system) const;
 
     void move_start(Fraction tick_diff);
     void move_end(Fraction tick_diff);

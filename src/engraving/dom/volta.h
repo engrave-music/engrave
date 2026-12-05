@@ -64,7 +64,7 @@ public:
 
     Volta(DummyParentOr<EngravingItem> parent);
 
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
 
     void set_channel() const;
 
@@ -88,7 +88,7 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
 
-    PointF line_pos(Grip grip, System **system) const override;
+    PointF line_pos_impl(Grip grip, System **system) const;
 
 private:
     loia::Vec<int> endings_;

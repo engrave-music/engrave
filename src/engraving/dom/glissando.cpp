@@ -121,7 +121,7 @@ Glissando::Glissando(const Glissando &g) : SLine(g) {
 //   createLineSegment
 //---------------------------------------------------------
 
-LineSegment *Glissando::create_line_segment() {
+LineSegment *Glissando::create_line_segment_impl() {
     GlissandoSegment *seg = new GlissandoSegment(this);
     seg->set_track(track());
     seg->set_color(color());

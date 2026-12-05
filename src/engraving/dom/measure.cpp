@@ -1029,7 +1029,7 @@ void Measure::remove(EngravingItem *e) {
     e->removed();
 }
 
-void Measure::change(EngravingItem *o, EngravingItem *n) {
+void Measure::change_impl(EngravingItem *o, EngravingItem *n) {
     if (o->is_tuplet()) {
         Tuplet *t = to_tuplet(n);
         for (DurationElement *e : t->elements()) {

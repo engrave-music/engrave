@@ -442,7 +442,7 @@ public:
 
     SlideType slide_from_type() const { return slide_from_type_; }
 
-    void set_parentheses_mode(const ParenthesesMode &v, bool add_to_linked = true, bool generated = false) override;
+    void set_parentheses_mode_impl(const ParenthesesMode &v, bool add_to_linked = true, bool generated = false);
 
     const NoteParenthesisInfo *parenthesis_info() const;
 

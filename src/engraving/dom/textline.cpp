@@ -192,7 +192,7 @@ void TextLineSegment::init_style() {
 //   createLineSegment
 //---------------------------------------------------------
 
-LineSegment *TextLine::create_line_segment() {
+LineSegment *TextLine::create_line_segment_impl() {
     TextLineSegment *seg = new TextLineSegment(this, system_flag());
     seg->set_track(track());
     // note-anchored line segments are relative to system not to staff

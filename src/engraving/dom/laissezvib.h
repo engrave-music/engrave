@@ -60,10 +60,10 @@ public:
 
     SymId sym_id() const;
 
-    SlurTieSegment *new_slur_tie_segment() override;
+    SlurTieSegment *new_slur_tie_segment_impl();
 
-    void set_end_note(Note *note) override;
-    void set_end_element(EngravingItem *) override;
+    void set_end_note_impl(Note *note);
+    void set_end_element_impl(EngravingItem *);
 
     LaissezVibSegment *front_segment() { return to_laissez_vib_segment(Spanner::front_segment()); }
 

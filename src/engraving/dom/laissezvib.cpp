@@ -63,15 +63,15 @@ bool LaissezVib::set_property_impl(Pid property_id, const PropertyValue &v) {
 
 SymId LaissezVib::sym_id() const { return up() ? SymId::ARTIC_LAISSEZ_VIBRER_ABOVE : SymId::ARTIC_LAISSEZ_VIBRER_BELOW; }
 
-SlurTieSegment *LaissezVib::new_slur_tie_segment() {
+SlurTieSegment *LaissezVib::new_slur_tie_segment_impl() {
     LaissezVibSegment *seg = new LaissezVibSegment(this);
     seg->set_track(track());
     return seg;
 }
 
-void LaissezVib::set_end_note(Note *note) { set_end_element(note); }
+void LaissezVib::set_end_note_impl(Note *note) { set_end_element(note); }
 
-void LaissezVib::set_end_element([[maybe_unused]] EngravingItem *e) { ASSERT_X("Laissez vibrer ties do not have an end note"); }
+void LaissezVib::set_end_element_impl([[maybe_unused]] EngravingItem *e) { ASSERT_X("Laissez vibrer ties do not have an end note"); }
 
 LaissezVibSegment::LaissezVibSegment(LaissezVib *sp) : TieSegment(ElementType::LAISSEZ_VIB_SEGMENT, sp) {}
 

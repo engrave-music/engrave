@@ -270,9 +270,9 @@ bool Clef::is_header() const {
 
 bool Clef::is_mid_measure_clef() const { return segment() && segment()->rtick().is_not_zero(); }
 
-void Clef::manage_exclusion_from_parts(bool exclude) {
+void Clef::manage_exclusion_from_parts_impl(bool exclude) {
     if (exclude) {
-        EngravingItem::manage_exclusion_from_parts(exclude);
+        EngravingItem::manage_exclusion_from_parts_impl(exclude);
     } else {
         Measure *measure = find_measure();
         // change_clef finds the destination through the measure at the anchor's tick. A clef closing a

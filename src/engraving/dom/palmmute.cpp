@@ -93,7 +93,7 @@ PalmMute::PalmMute(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(Elem
 
 static const ElementStyle palm_mute_segment_style = ElementStyle::of(StyledProperty{Sid::PALM_MUTE_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
-LineSegment *PalmMute::create_line_segment() {
+LineSegment *PalmMute::create_line_segment_impl() {
     PalmMuteSegment *pms = new PalmMuteSegment(this);
     pms->set_track(track());
     pms->init_element_style(&::mu::engraving::palm_mute_segment_style);

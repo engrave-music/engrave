@@ -59,7 +59,7 @@ LyricsLine::LyricsLine(ElementType type, const LyricsLine &g) : SLine(type, g) {
 //   createLineSegment
 //---------------------------------------------------------
 
-LineSegment *LyricsLine::create_line_segment() {
+LineSegment *LyricsLine::create_line_segment_impl() {
     LyricsLineSegment *seg = new LyricsLineSegment(this);
     seg->set_track(track());
     seg->set_color(color());
@@ -71,11 +71,26 @@ LineSegment *LyricsLine::create_line_segment() {
 //    same as Spanner::removeUnmanaged(), but in addition, remove from hosting Lyrics
 //---------------------------------------------------------
 
-void LyricsLine::remove_unmanaged() {
-    Spanner::remove_unmanaged();
+void LyricsLine::remove_unmanaged_impl() {
+    Spanner::remove_unmanaged_impl();
     if (lyrics()) {
         lyrics()->remove(this);
     }
+}
+
+Lyrics *LyricsLine::lyrics() const {
+    if (is_partial_lyrics_line()) {
+        return static_cast<const PartialLyricsLine *>(this)->lyrics_impl();
+    }
+    return to_lyrics(ownership_parent());
+}
+
+bool LyricsLine::is_end_melisma() const {
+    if (is_partial_lyrics_line()) {
+        return static_cast<const PartialLyricsLine *>(this)->is_end_melisma_impl();
+    }
+    Lyrics *l = to_lyrics(ownership_parent());
+    return l && l->ticks().is_not_zero();
 }
 
 //---------------------------------------------------------
@@ -117,9 +132,9 @@ Sid LyricsLine::get_property_style_impl(Pid property_id) const {
     return SLine::get_property_style_impl(property_id);
 }
 
-void LyricsLine::do_compute_end_element() {
+void LyricsLine::do_compute_end_element_impl() {
     if (!is_end_melisma()) {
-        Spanner::do_compute_end_element();
+        Spanner::do_compute_end_element_impl();
         return;
     }
 
@@ -142,7 +157,45 @@ LyricsLineSegment::LyricsLineSegment(const LyricsLineSegment &s) : LyricsLineSeg
 
 LyricsLineSegment::LyricsLineSegment(ElementType type, const LyricsLineSegment &s) : LineSegment(type, s) {}
 
+Lyrics *LyricsLineSegment::lyrics() const {
+    if (is_partial_lyrics_line_segment()) {
+        return static_cast<const PartialLyricsLineSegment *>(this)->lyrics_impl();
+    }
+    return lyrics_line()->lyrics();
+}
+
+int LyricsLineSegment::verse() const {
+    if (is_partial_lyrics_line_segment()) {
+        return static_cast<const PartialLyricsLineSegment *>(this)->verse_impl();
+    }
+    return lyrics()->verse();
+}
+
+bool LyricsLineSegment::lyrics_place_above() const {
+    if (is_partial_lyrics_line_segment()) {
+        return static_cast<const PartialLyricsLineSegment *>(this)->lyrics_place_above_impl();
+    }
+    return lyrics()->place_above();
+}
+
+bool LyricsLineSegment::lyrics_add_to_skyline() const {
+    if (is_partial_lyrics_line_segment()) {
+        return static_cast<const PartialLyricsLineSegment *>(this)->lyrics_add_to_skyline_impl();
+    }
+    return lyrics()->add_to_skyline();
+}
+
+double LyricsLineSegment::line_spacing() const {
+    if (is_partial_lyrics_line_segment()) {
+        return static_cast<const PartialLyricsLineSegment *>(this)->line_spacing_impl();
+    }
+    return lyrics()->line_spacing();
+}
+
 double LyricsLineSegment::base_line_shift() const {
+    if (is_partial_lyrics_line_segment()) {
+        return static_cast<const PartialLyricsLineSegment *>(this)->base_line_shift_impl();
+    }
     if (lyrics_line()->is_end_melisma()) {
         return -0.5 * absolute_from_spatium(line_width());
     }
@@ -200,7 +253,7 @@ PartialLyricsLine::PartialLyricsLine(const PartialLyricsLine &other) : LyricsLin
     center_between_staves_ = other.center_between_staves_;
 }
 
-LineSegment *PartialLyricsLine::create_line_segment() {
+LineSegment *PartialLyricsLine::create_line_segment_impl() {
     PartialLyricsLineSegment *seg = new PartialLyricsLineSegment(this);
     seg->set_track(track());
     seg->set_color(color());
@@ -270,8 +323,8 @@ void PartialLyricsLine::change_property(Pid id, const PropertyValue &v, Property
     LyricsLine::change_property(id, v, ps);
 }
 
-void PartialLyricsLine::do_compute_end_element() {
-    LyricsLine::do_compute_end_element();
+void PartialLyricsLine::do_compute_end_element_impl() {
+    LyricsLine::do_compute_end_element_impl();
 
     if (start_element() && end_element() && start_element()->tick() > end_element()->tick()) {
         set_end_element(start_element());
@@ -294,7 +347,7 @@ PartialLyricsLineSegment::PartialLyricsLineSegment(PartialLyricsLine *line)
 PartialLyricsLineSegment::PartialLyricsLineSegment(const PartialLyricsLineSegment &s)
     : LyricsLineSegment(ElementType::PARTIAL_LYRICSLINE_SEGMENT, s) {}
 
-double PartialLyricsLineSegment::line_spacing() const {
+double PartialLyricsLineSegment::line_spacing_impl() const {
     const Lyrics *lyrics = lyrics_line()->find_adjacent_lyrics_or_default();
 
     if (!lyrics) {
@@ -304,7 +357,7 @@ double PartialLyricsLineSegment::line_spacing() const {
     return lyrics->line_spacing();
 }
 
-double PartialLyricsLineSegment::base_line_shift() const {
+double PartialLyricsLineSegment::base_line_shift_impl() const {
     if (lyrics_line()->is_end_melisma()) {
         return -0.5 * absolute_from_spatium(line_width());
     }

@@ -109,7 +109,7 @@ GradualTempoChange::GradualTempoChange(DummyParentOr<EngravingItem> parent)
     reset_property(Pid::END_TEXT);
 }
 
-LineSegment *GradualTempoChange::create_line_segment() {
+LineSegment *GradualTempoChange::create_line_segment_impl() {
     GradualTempoChangeSegment *line_segment = new GradualTempoChangeSegment(this);
     line_segment->set_track(track());
     return line_segment;
@@ -238,9 +238,9 @@ bool GradualTempoChange::adjust_for_rehearsal_mark(bool start) const {
     return same_side && collision;
 }
 
-PointF GradualTempoChange::line_pos(Grip grip, System **system) const {
+PointF GradualTempoChange::line_pos_impl(Grip grip, System **system) const {
     bool start = grip == Grip::START;
-    PointF default_pos = TextLineBase::line_pos(grip, system);
+    PointF default_pos = SLine::line_pos_impl(grip, system);
     if (!adjust_for_rehearsal_mark(start)) {
         return default_pos;
     }

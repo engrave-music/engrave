@@ -108,7 +108,7 @@ Pedal::Pedal(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::PE
 
 static const ElementStyle pedal_segment_style = ElementStyle::of(StyledProperty{Sid::PEDAL_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
-LineSegment *Pedal::create_line_segment() {
+LineSegment *Pedal::create_line_segment_impl() {
     PedalSegment *p = new PedalSegment(this);
     p->set_track(track());
     p->init_element_style(&::mu::engraving::pedal_segment_style);
@@ -202,7 +202,7 @@ bool Pedal::connect45_hook_to_next() const {
 //    return System() coordinates
 //---------------------------------------------------------
 
-PointF Pedal::line_pos(Grip grip, System **sys) const {
+PointF Pedal::line_pos_impl(Grip grip, System **sys) const {
     bool start = grip == Grip::START;
 
     if (start) {

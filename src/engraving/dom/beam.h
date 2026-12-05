@@ -91,7 +91,7 @@ public:
     void add(EngravingItem *) override;
     void remove(EngravingItem *) override;
 
-    void move(const PointF &) override;
+    void move_impl(const PointF &);
 
     void set_direction_impl(DirectionV d);
     loia::Vec<ChordRest *> source_elements() const;

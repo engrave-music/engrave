@@ -148,7 +148,7 @@ public:
 
     EngravingItem *layout_parent() const override;
 
-    void set_pos(double x, double y) override;
+    void set_pos_impl(double x, double y);
 
     Segment *appended_segment() const { return appended_segment_value; }
 

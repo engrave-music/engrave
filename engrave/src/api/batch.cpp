@@ -1159,12 +1159,12 @@ void EditDeltaLog::rollback(MasterScore &master) {
                     text->set_property_flags(mu::engraving::Pid::FRAME_FG_COLOR, entry.old_frame_color_flags);
                     if (is_text_or_format) {
                         // Clear xml_text before restoring base_format_ so set_output_format updates base_format_ directly
-                        // without rewriting markup, then bypass MMRestRange::set_xml_text via TextBase::set_xml_text.
-                        text->TextBase::set_xml_text(loia::String());
+                        // without rewriting markup, then bypass MMRestRange::set_xml_text via set_xml_text_impl.
+                        text->set_xml_text_impl(loia::String());
                         text->set_family(entry.old_font_family);
                         text->set_size(entry.old_font_size);
                         text->set_font_style(entry.old_font_style);
-                        text->TextBase::set_xml_text(entry.old_xml_text);
+                        text->set_xml_text_impl(entry.old_xml_text);
                         text->set_property_flags(mu::engraving::Pid::TEXT, entry.old_text_flags);
                     }
                     text->set_generated(entry.old_generated);

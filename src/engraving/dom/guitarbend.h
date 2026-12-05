@@ -65,7 +65,7 @@ public:
     GuitarBend(const GuitarBend &);
     ~GuitarBend() override;
 
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
 
     Note *start_note() const;
     Note *start_note_of_chain() const;
@@ -252,7 +252,7 @@ public:
     GuitarBendHold(GuitarBend *parent);
     GuitarBendHold(const GuitarBendHold &);
 
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
 
     PropertyValue property_default_impl(Pid id) const;
 

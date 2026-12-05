@@ -104,7 +104,7 @@ public:
     TappingHalfSlur(EngravingItem *parent);
     TappingHalfSlur(const TappingHalfSlur &);
 
-    TappingHalfSlurSegment *new_slur_tie_segment() override { return new TappingHalfSlurSegment(this); }
+    TappingHalfSlurSegment *new_slur_tie_segment_impl() { return new TappingHalfSlurSegment(this); }
 
     Tapping *tapping() const { return to_tapping(ownership_parent()); }
 

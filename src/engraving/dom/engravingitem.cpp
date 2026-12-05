@@ -33,11 +33,15 @@
 
 #include "../editing/addremoveelement.h"
 #include "../editing/mutationsession.h"
+#include "beam.h"
+#include "box.h"
 #include "chord.h"
+#include "chordrest.h"
 #include "clef.h"
 #include "clonedispatch.h"
 #include "containers.h"
 #include "dummyparent.h"
+#include "dynamic.h"
 #include "elementtypetraits.h"
 #include "engraving/internal/engravingconfiguration.h"
 #include "engraving/internal/engravingfont.h"
@@ -48,22 +52,32 @@
 #include "factory.h"
 #include "global/types/text_ops.h"
 #include "hairpin.h"
+#include "harmony.h"
+#include "instrchange.h"
+#include "instrumentname.h"
+#include "keysig.h"
+#include "line.h"
 #include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
 #include "measure.h"
+#include "measurebase.h"
+#include "measurenumber.h"
+#include "measurerepeat.h"
 #include "mscore.h"
 #include "note.h"
 #include "page.h"
 #include "parenthesis.h"
 #include "part.h"
 #include "rendering/score/autoplace.h"
+#include "rest.h"
 #include "rootitem.h"
 #include "rw/xmlreader.h"
 #include "score.h"
 #include "segment.h"
 #include "shape.h"
 #include "sig.h"
+#include "slurtie.h"
 #include "spanner.h"
 #include "staff.h"
 #include "stafflines.h"
@@ -72,6 +86,8 @@
 #include "system.h"
 #include "text.h"
 #include "textbase.h"
+#include "timesig.h"
+#include "tuplet.h"
 #define LOG_PROP() \
     if (0) LOGD()
 
@@ -384,7 +400,7 @@ double EngravingItem::spatium() const {
 
 double EngravingItem::default_spatium() const { return style().default_spatium(); }
 
-bool EngravingItem::offset_is_spatium_dependent() const { return size_is_spatium_dependent() || (flags_ & ElementFlag::ON_STAFF); }
+bool EngravingItem::offset_is_spatium_dependent_impl() const { return size_is_spatium_dependent() || (flags_ & ElementFlag::ON_STAFF); }
 
 Sid EngravingItem::default_pos_sid() const {
     const ElementType t = type();
@@ -431,6 +447,16 @@ bool EngravingItem::has_voice_assignment_properties() const {
 }
 
 PointF EngravingItem::default_pos() const {
+    if (is_spanner_segment()) {
+        return static_cast<const SpannerSegment *>(this)->default_pos_impl();
+    }
+    if (element_type_traits(type()).is_text_base) {
+        return static_cast<const TextBase *>(this)->default_pos_impl();
+    }
+    return default_pos_impl();
+}
+
+PointF EngravingItem::default_pos_impl() const {
     Sid style_id = default_pos_sid();
 
     if (style_id == Sid::NOSTYLE) {
@@ -445,6 +471,69 @@ PointF EngravingItem::default_pos() const {
     }
 
     return offset_pos;
+}
+
+bool EngravingItem::place_multiple() const {
+    if (is_instrument_change()) {
+        return to_instrument_change(this)->place_multiple_impl();
+    }
+    if (is_measure_repeat()) {
+        return to_measure_repeat(this)->place_multiple_impl();
+    }
+    return true;
+}
+
+void EngravingItem::set_offset(const PointF &o) {
+    if (is_rest_family()) {
+        static_cast<Rest *>(this)->set_offset_impl(o);
+        return;
+    }
+    set_offset_impl(o);
+}
+
+double EngravingItem::absolute_from_spatium(const Spatium &sp) const {
+    if (is_box()) {
+        return static_cast<const Box *>(this)->absolute_from_spatium_impl(sp);
+    }
+    if (is_line_segment()) {
+        return static_cast<const LineSegment *>(this)->absolute_from_spatium_impl(sp);
+    }
+    return absolute_from_spatium_impl(sp);
+}
+
+bool EngravingItem::system_flag() const {
+    if (is_time_sig()) {
+        return to_time_sig(this)->system_flag_impl();
+    }
+    return system_flag_impl();
+}
+
+void EngravingItem::set_autoplace(bool v) {
+    if (is_spanner()) {
+        static_cast<Spanner *>(this)->set_autoplace_impl(v);
+        return;
+    }
+    set_autoplace_impl(v);
+}
+
+void EngravingItem::set_pos(double x, double y) {
+    if (is_grace_notes_group()) {
+        to_grace_notes_group(this)->set_pos_impl(x, y);
+        return;
+    }
+    set_pos_impl(x, y);
+}
+
+void EngravingItem::move(const PointF &s) {
+    if (is_beam()) {
+        to_beam(this)->move_impl(s);
+        return;
+    }
+    if (is_slur_tie_segment()) {
+        static_cast<SlurTieSegment *>(this)->move_impl(s);
+        return;
+    }
+    move_impl(s);
 }
 
 PlacementV EngravingItem::placement() const {
@@ -492,6 +581,18 @@ void EngravingItem::reset() {
 }
 
 void EngravingItem::change(EngravingItem *o, EngravingItem *n) {
+    if (is_measure()) {
+        to_measure(this)->change_impl(o, n);
+        return;
+    }
+    if (is_system()) {
+        to_system(this)->change_impl(o, n);
+        return;
+    }
+    change_impl(o, n);
+}
+
+void EngravingItem::change_impl(EngravingItem *o, EngravingItem *n) {
     remove(o);
     add(n);
 }
@@ -545,7 +646,17 @@ void EngravingItem::set_track(track_idx_t val) {
 
 int EngravingItem::z() const { return z_ == -1 ? default_z(type()) : z_; }
 
-void EngravingItem::set_z(int val) { z_ = val; }
+void EngravingItem::set_z(int val) {
+    if (is_spanner()) {
+        static_cast<Spanner *>(this)->set_z_impl(val);
+        return;
+    }
+    if (is_spanner_segment()) {
+        static_cast<SpannerSegment *>(this)->set_z_impl(val);
+        return;
+    }
+    set_z_impl(val);
+}
 
 staff_idx_t EngravingItem::staff_idx() const { return track2staff(track_); }
 
@@ -555,6 +666,13 @@ void EngravingItem::set_staff_idx(staff_idx_t val) {
 }
 
 staff_idx_t EngravingItem::effective_staff_idx() const {
+    if (is_instrument_name()) {
+        return to_instrument_name(this)->effective_staff_idx_impl();
+    }
+    return effective_staff_idx_impl();
+}
+
+staff_idx_t EngravingItem::effective_staff_idx_impl() const {
     if (!system_flag()) {
         return v_staff_idx();
     }
@@ -867,6 +985,14 @@ void ElementList::replace(EngravingItem *o, EngravingItem *n) {
 }
 
 void EngravingItem::dump() const {
+    if (is_tuplet()) {
+        to_tuplet(this)->dump_impl();
+        return;
+    }
+    dump_impl();
+}
+
+void EngravingItem::dump_impl() const {
     const LayoutData *ldata = this->ldata();
     LOGD("---EngravingItem: %s, pos(%4.2f,%4.2f)"
          "\n   bbox(%g,%g,%g,%g)"
@@ -1014,6 +1140,18 @@ bool EngravingItem::set_property_impl(Pid property_id, const PropertyValue &v) {
 }
 
 void EngravingItem::manage_exclusion_from_parts(bool exclude) {
+    if (is_box()) {
+        static_cast<Box *>(this)->manage_exclusion_from_parts_impl(exclude);
+        return;
+    }
+    if (is_clef()) {
+        to_clef(this)->manage_exclusion_from_parts_impl(exclude);
+        return;
+    }
+    manage_exclusion_from_parts_impl(exclude);
+}
+
+void EngravingItem::manage_exclusion_from_parts_impl(bool exclude) {
     if (exclude) {
         const auto links = link_list();
         for (EngravingObject *linked_object : links) {
@@ -1083,6 +1221,16 @@ void EngravingItem::disconnect_shared_tree(EngravingItem *item) {
 }
 
 bool EngravingItem::is_before(const EngravingItem *item) const {
+    if (is_chord_rest()) {
+        return static_cast<const ChordRest *>(this)->is_before_impl(item);
+    }
+    if (is_measure_base()) {
+        return static_cast<const MeasureBase *>(this)->is_before_impl(item);
+    }
+    return is_before_impl(item);
+}
+
+bool EngravingItem::is_before_impl(const EngravingItem *item) const {
     if (!item) {
         return false;
     }
@@ -1206,6 +1354,13 @@ void EngravingItem::check_voice_assignment_compatible_with_track() {
 }
 
 bool EngravingItem::element_applies_to_track(const track_idx_t ref_track) const {
+    if (is_spanner()) {
+        return static_cast<const Spanner *>(this)->element_applies_to_track_impl(ref_track);
+    }
+    return element_applies_to_track_impl(ref_track);
+}
+
+bool EngravingItem::element_applies_to_track_impl(const track_idx_t ref_track) const {
     if (!has_voice_assignment_properties()) {
         return ref_track == track();
     }
@@ -1501,6 +1656,13 @@ bool EngravingItem::is_printable() const {
 }
 
 bool EngravingItem::is_playable() const {
+    if (is_harmony()) {
+        return to_harmony(this)->is_playable_impl();
+    }
+    return is_playable_impl();
+}
+
+bool EngravingItem::is_playable_impl() const {
     switch (type()) {
         case ElementType::NOTE:
         case ElementType::CHORD: return true;
@@ -1510,6 +1672,13 @@ bool EngravingItem::is_playable() const {
 }
 
 bool EngravingItem::is_system_object_below_bottom_staff() const {
+    if (is_measure_number()) {
+        return to_measure_number(this)->is_system_object_below_bottom_staff_impl();
+    }
+    return is_system_object_below_bottom_staff_impl();
+}
+
+bool EngravingItem::is_system_object_below_bottom_staff_impl() const {
     return system_flag() && staff() && staff()->has_system_objects_below_bottom_staff();
 }
 
@@ -1588,6 +1757,13 @@ RectF EngravingItem::sym_bbox(SymId id) const { return score()->engraving_font()
 RectF EngravingItem::sym_bbox(const SymIdList &symbols) const { return score()->engraving_font()->bbox(symbols, mag_s()); }
 
 Shape EngravingItem::sym_shape_with_cutouts(SymId id) const {
+    if (is_dynamic()) {
+        return to_dynamic(this)->sym_shape_with_cutouts_impl(id);
+    }
+    return sym_shape_with_cutouts_impl(id);
+}
+
+Shape EngravingItem::sym_shape_with_cutouts_impl(SymId id) const {
     Shape shape = score()->engraving_font()->shape_with_cutouts(id, mag_s());
     for (ShapeElement &element : shape.elements()) {
         element.set_item(this);
@@ -1657,6 +1833,14 @@ void EngravingItem::trigger_layout_to_end() const {
 double EngravingItem::style_p(Sid idx) const { return style().style_absolute(idx); }
 
 void EngravingItem::set_parentheses_mode(const ParenthesesMode &v, bool add_to_linked, bool generated) {
+    if (is_note()) {
+        to_note(this)->set_parentheses_mode_impl(v, add_to_linked, generated);
+        return;
+    }
+    set_parentheses_mode_impl(v, add_to_linked, generated);
+}
+
+void EngravingItem::set_parentheses_mode_impl(const ParenthesesMode &v, bool add_to_linked, bool generated) {
     set_has_left_parenthesis(v & ParenthesesMode::LEFT, add_to_linked, generated);
     set_has_right_parenthesis(v & ParenthesesMode::RIGHT, add_to_linked, generated);
 }
@@ -1770,6 +1954,13 @@ EngravingItem::BarBeat EngravingItem::barbeat() const {
 }
 
 EngravingItem *EngravingItem::find_linked_in_score(const Score *score) const {
+    if (is_staff()) {
+        return to_staff(this)->find_linked_in_score_impl(score);
+    }
+    return find_linked_in_score_impl(score);
+}
+
+EngravingItem *EngravingItem::find_linked_in_score_impl(const Score *score) const {
     if (!score || !staff() || !links() || links()->empty()) {
         return nullptr;
     }
@@ -1784,7 +1975,7 @@ EngravingItem *EngravingItem::find_linked_in_score(const Score *score) const {
         return nullptr;
     }
 
-    Staff *linked_staff_in_score = staff()->find_linked_in_score(score);
+    Staff *linked_staff_in_score = staff()->find_linked_in_score_impl(score);
 
     if (!linked_staff_in_score) {
         return nullptr;
@@ -1817,6 +2008,16 @@ void EngravingItem::set_visible(bool f) {
 }
 
 bool EngravingItem::is_property_linked_to_master(Pid id) const {
+    if (is_spanner_segment()) {
+        return static_cast<const SpannerSegment *>(this)->is_property_linked_to_master_impl(id);
+    }
+    if (element_type_traits(type()).is_text_base) {
+        return static_cast<const TextBase *>(this)->is_property_linked_to_master_impl(id);
+    }
+    return is_property_linked_to_master_impl(id);
+}
+
+bool EngravingItem::is_property_linked_to_master_impl(Pid id) const {
     if (property_group(id) == PropertyGroup::POSITION) {
         return is_position_linked_to_master();
     }
@@ -1829,6 +2030,13 @@ bool EngravingItem::is_property_linked_to_master(Pid id) const {
 }
 
 bool EngravingItem::is_unlinked_from_master() const {
+    if (element_type_traits(type()).is_text_base) {
+        return static_cast<const TextBase *>(this)->is_unlinked_from_master_impl();
+    }
+    return is_unlinked_from_master_impl();
+}
+
+bool EngravingItem::is_unlinked_from_master_impl() const {
     return !(get_property(Pid::POSITION_LINKED_TO_MASTER).to_bool() && get_property(Pid::APPEARANCE_LINKED_TO_MASTER).to_bool());
 }
 
@@ -2134,6 +2342,16 @@ double EngravingItem::mag() const {
 }
 
 PointF EngravingItem::staff_offset() const {
+    if (is_key_sig()) {
+        return to_key_sig(this)->staff_offset_impl();
+    }
+    if (is_time_sig()) {
+        return to_time_sig(this)->staff_offset_impl();
+    }
+    return staff_offset_impl();
+}
+
+PointF EngravingItem::staff_offset_impl() const {
     const StaffType *st = staff_type();
     const double y_offset = st ? st->yoffset().val() * spatium() : 0.0;
     return PointF(0.0, y_offset);

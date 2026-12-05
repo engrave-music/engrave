@@ -49,7 +49,7 @@ public:
 
     ~NoteLine() {}
 
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
 
     PropertyValue property_default_impl(Pid) const;
     PropertyValue get_property_impl(Pid) const;

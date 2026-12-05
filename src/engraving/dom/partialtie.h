@@ -54,18 +54,18 @@ public:
     PropertyValue property_default_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
 
-    SlurTieSegment *new_slur_tie_segment() override;
+    SlurTieSegment *new_slur_tie_segment_impl();
 
     Note *note() const { return is_outgoing() ? start_note() : end_note(); }
 
-    void set_start_note(Note *note) override;
-    void set_end_note(Note *note) override;
+    void set_start_note_impl(Note *note);
+    void set_end_note_impl(Note *note);
 
-    TieJumpPointList *tie_jump_points() override;
-    const TieJumpPointList *tie_jump_points() const override;
-    bool all_jump_points_inactive() const override;
+    TieJumpPointList *tie_jump_points_impl();
+    const TieJumpPointList *tie_jump_points_impl() const;
+    bool all_jump_points_inactive_impl() const;
 
-    Note *start_note() const override;
+    Note *start_note_impl() const;
 
     PartialTieSegment *front_segment() { return to_partial_tie_segment(Spanner::front_segment()); }
 

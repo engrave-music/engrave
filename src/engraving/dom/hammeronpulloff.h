@@ -110,7 +110,7 @@ private:
     DECLARE_CLASSOF(ElementType::HAMMER_ON_PULL_OFF)
 
 public:
-    SlurTieSegment *new_slur_tie_segment() override { return new HammerOnPullOffSegment(this); }
+    SlurTieSegment *new_slur_tie_segment_impl() { return new HammerOnPullOffSegment(this); }
 
     friend struct Factory;
 

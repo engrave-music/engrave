@@ -286,8 +286,8 @@ void Tuplet::reset() {
     EngravingItem::reset();
 }
 
-void Tuplet::dump() const {
-    EngravingItem::dump();
+void Tuplet::dump_impl() const {
+    EngravingItem::dump_impl();
     LOGD() << "ratio: " << ratio_.to_string();
 }
 

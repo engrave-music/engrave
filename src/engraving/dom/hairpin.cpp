@@ -82,7 +82,7 @@ HairpinSegment::HairpinSegment(Hairpin *sp) : TextLineBaseSegment(ElementType::H
     end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
 }
 
-void HairpinSegment::set_property_flags(Pid id, PropertyFlags f) {
+void HairpinSegment::set_property_flags_impl(Pid id, PropertyFlags f) {
     int i = get_property_flags_idx(id);
     if (i == -1) {
         // Can happen (for example when edit-dragging the aperture) that we're editing
@@ -393,7 +393,7 @@ void Hairpin::set_hairpin_type(HairpinType val) {
 
 static const ElementStyle hairpin_segment_style = ElementStyle::of(StyledProperty{Sid::HAIRPIN_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
-LineSegment *Hairpin::create_line_segment() {
+LineSegment *Hairpin::create_line_segment_impl() {
     HairpinSegment *h = new HairpinSegment(this);
     h->set_track(track());
     h->init_element_style(&::mu::engraving::hairpin_segment_style);
@@ -516,7 +516,7 @@ PropertyValue Hairpin::property_default_impl(Pid id) const {
     }
 }
 
-PointF Hairpin::line_pos(Grip grip, System **system) const {
+PointF Hairpin::line_pos_impl(Grip grip, System **system) const {
     bool start = grip == Grip::START;
 
     Segment *segment = start ? start_segment() : end_segment();

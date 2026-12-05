@@ -36,10 +36,12 @@
 #include "engraving/internal/engravingfont.h"
 #include "engraving/rendering/score/scorerenderer.h"
 #include "engraving/style/styletypes.h"
+#include "harmony.h"
 #include "harppedaldiagram.h"
 #include "instrumentname.h"
 #include "log.h"
 #include "measure.h"
+#include "mmrestrange.h"
 #include "mscore.h"
 #include "ownedptr.h"
 #include "rendering/score/textlayout.h"
@@ -721,22 +723,53 @@ double TextBase::line_height() const { return font_metrics().height(); }
 
 double TextBase::base_line() const { return font_metrics().ascent(); }
 
-FontStyle TextBase::font_style() const { return base_format_.style(); }
+FontStyle TextBase::font_style() const {
+    if (is_harmony()) {
+        return static_cast<const Harmony *>(this)->font_style_impl();
+    }
+    return base_format_.style();
+}
 
-loia::String TextBase::family() const { return base_format_.font_family(); }
+loia::String TextBase::family() const {
+    if (is_harmony()) {
+        return static_cast<const Harmony *>(this)->family_impl();
+    }
+    return base_format_.font_family();
+}
 
-double TextBase::size() const { return base_format_.font_size(); }
+double TextBase::size() const {
+    if (is_harmony()) {
+        return static_cast<const Harmony *>(this)->size_impl();
+    }
+    return base_format_.font_size();
+}
 
 void TextBase::set_font_style(const FontStyle &val) {
+    if (is_harmony()) {
+        static_cast<Harmony *>(this)->set_font_style_impl(val);
+        return;
+    }
     set_format(FormatId::BOLD, val & FontStyle::BOLD);
     set_format(FormatId::ITALIC, val & FontStyle::ITALIC);
     set_format(FormatId::UNDERLINE, val & FontStyle::UNDERLINE);
     set_format(FormatId::STRIKE, val & FontStyle::STRIKE);
 }
 
-void TextBase::set_family(const loia::String &val) { set_format(FormatId::FONT_FAMILY, val); }
+void TextBase::set_family(const loia::String &val) {
+    if (is_harmony()) {
+        static_cast<Harmony *>(this)->set_family_impl(val);
+        return;
+    }
+    set_format(FormatId::FONT_FAMILY, val);
+}
 
-void TextBase::set_size(const double &val) { set_format(FormatId::FONT_SIZE, val); }
+void TextBase::set_size(const double &val) {
+    if (is_harmony()) {
+        static_cast<Harmony *>(this)->set_size_impl(val);
+        return;
+    }
+    set_format(FormatId::FONT_SIZE, val);
+}
 
 void TextBase::set_output_format(FormatId id, const FormatValue &value) {
     if (!xml_text().empty()) {
@@ -946,6 +979,14 @@ void TextBase::gen_text() {
 }
 
 void TextBase::set_xml_text(const loia::String &s) {
+    if (is_mm_rest_range()) {
+        static_cast<MMRestRange *>(this)->set_xml_text_impl(s);
+        return;
+    }
+    set_xml_text_impl(s);
+}
+
+void TextBase::set_xml_text_impl(const loia::String &s) {
     text_ = s;
     text_invalid_ = false;
     mutldata()->blocks.clear();
@@ -1097,21 +1138,21 @@ Font TextBase::font() const {
 
 FontMetrics TextBase::font_metrics() const { return FontMetrics(font()); }
 
-bool TextBase::is_property_linked_to_master(Pid id) const {
+bool TextBase::is_property_linked_to_master_impl(Pid id) const {
     if (property_group(id) == PropertyGroup::TEXT) {
         return is_text_linked_to_master();
     }
 
-    return EngravingItem::is_property_linked_to_master(id);
+    return EngravingItem::is_property_linked_to_master_impl(id);
 }
 
-bool TextBase::is_unlinked_from_master() const {
+bool TextBase::is_unlinked_from_master_impl() const {
     EngravingItem *parent = ownership_parent_item();
     if (parent && parent->is_unlinked_from_master()) {
         return true;
     }
 
-    return !get_property(Pid::TEXT_LINKED_TO_MASTER).to_bool() || EngravingItem::is_unlinked_from_master();
+    return !get_property(Pid::TEXT_LINKED_TO_MASTER).to_bool() || EngravingItem::is_unlinked_from_master_impl();
 }
 
 PropertyValue TextBase::get_property_impl(Pid property_id) const {
@@ -1238,7 +1279,7 @@ PropertyValue TextBase::property_default_with_style(Pid id, Sid sid) const {
     return text_base_property_default(*this, id, [sid](Pid) { return sid; });
 }
 
-int TextBase::get_property_flags_idx(Pid id) const {
+int TextBase::get_property_flags_idx_impl(Pid id) const {
     int i = 0;
     for (const StyledProperty &p : *styled_properties()) {
         if (p.pid == id) {
@@ -1266,12 +1307,12 @@ bool TextBase::position_relative_to_notehead_rest() const {
     return element_type_traits(t).position_relative_to_notehead_rest;
 }
 
-PointF TextBase::default_pos() const {
+PointF TextBase::default_pos_impl() const {
     if (parent()->is_text_line_base_segment()) {
         return PointF();
     }
 
-    return EngravingItem::default_pos();
+    return EngravingItem::default_pos_impl();
 }
 
 Sid TextBase::get_property_style_impl(Pid id) const {
@@ -1321,7 +1362,7 @@ void TextBase::init_text_element_style_with(const ElementStyle *ss, bool (*sette
     }
 }
 
-void TextBase::init_element_style(const ElementStyle *ss) {
+void TextBase::init_element_style_impl(const ElementStyle *ss) {
     init_text_element_style_with(ss, +[](TextBase &self, Pid pid, const PropertyValue &v) { return self.set_property(pid, v); });
 }
 

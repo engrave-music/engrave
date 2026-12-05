@@ -413,13 +413,14 @@ public:
     virtual void set_visible(bool f);
     bool display_visible() const;
 
-    bool size_is_spatium_dependent() const override { return !flag(ElementFlag::SIZE_SPATIUM_DEPENDENT); }
+    bool size_is_spatium_dependent_impl() const { return !flag(ElementFlag::SIZE_SPATIUM_DEPENDENT); }
 
     void set_size_is_spatium_dependent(bool v) { set_flag(ElementFlag::SIZE_SPATIUM_DEPENDENT, !v); }
 
-    bool offset_is_spatium_dependent() const override;
+    bool offset_is_spatium_dependent_impl() const;
 
-    virtual PointF default_pos() const;
+    PointF default_pos() const;
+    PointF default_pos_impl() const;
     Sid default_pos_sid() const;
 
     virtual PlacementV placement() const;
@@ -430,7 +431,7 @@ public:
 
     bool place_below() const { return placement() == PlacementV::BELOW; }
 
-    virtual bool place_multiple() const { return true; }
+    bool place_multiple() const;
 
     bool generated() const { return flag(ElementFlag::GENERATED); }
 
@@ -452,7 +453,9 @@ public:
 
     const PointF &offset() const { return offset_; }
 
-    virtual void set_offset(const PointF &o) { offset_ = o; }
+    void set_offset(const PointF &o);
+
+    void set_offset_impl(const PointF &o) { offset_ = o; }
 
     void set_offset(double x, double y) { offset_.set_x(x), offset_.set_y(y); }
 
@@ -475,11 +478,14 @@ public:
     virtual void set_track(track_idx_t val);
 
     int z() const;
-    virtual void set_z(int val);
+    void set_z(int val);
+
+    void set_z_impl(int val) { z_ = val; }
 
     staff_idx_t staff_idx() const;
     void set_staff_idx(staff_idx_t val);
-    virtual staff_idx_t effective_staff_idx() const; // for system objects migrating
+    staff_idx_t effective_staff_idx() const; // for system objects migrating
+    staff_idx_t effective_staff_idx_impl() const;
     bool is_top_system_object() const;
     virtual staff_idx_t v_staff_idx() const;
     voice_idx_t voice() const;
@@ -499,13 +505,15 @@ public:
 
     virtual void removed() {}
 
-    virtual void change(EngravingItem *o, EngravingItem *n);
+    void change(EngravingItem *o, EngravingItem *n);
+    void change_impl(EngravingItem *o, EngravingItem *n);
 
     virtual void spatium_changed(double /*oldValue*/, double /*newValue*/);
     virtual void local_spatium_changed(double /*oldValue*/, double /*newValue*/);
 
     // debug functions
-    virtual void dump() const;
+    void dump() const;
+    void dump_impl() const;
 
     virtual void set_color(const Color &c);
     virtual Color color() const;
@@ -521,15 +529,21 @@ public:
     double mag_s() const;
 
     bool is_printable() const;
-    virtual bool is_playable() const;
+    bool is_playable() const;
+    bool is_playable_impl() const;
 
-    virtual double absolute_from_spatium(const Spatium &sp) const { return sp.val() * spatium(); }
+    double absolute_from_spatium(const Spatium &sp) const;
 
-    virtual bool system_flag() const { return flag(ElementFlag::SYSTEM); }
+    double absolute_from_spatium_impl(const Spatium &sp) const { return sp.val() * spatium(); }
+
+    bool system_flag() const;
+
+    bool system_flag_impl() const { return flag(ElementFlag::SYSTEM); }
 
     void set_system_flag(bool v) const { set_flag(ElementFlag::SYSTEM, v); }
 
-    virtual bool is_system_object_below_bottom_staff() const;
+    bool is_system_object_below_bottom_staff() const;
+    bool is_system_object_below_bottom_staff_impl() const;
 
     bool header() const { return flag(ElementFlag::HEADER); }
 
@@ -549,7 +563,9 @@ public:
 
     bool autoplace() const;
 
-    virtual void set_autoplace(bool v) { set_flag(ElementFlag::NO_AUTOPLACE, !v); }
+    void set_autoplace(bool v);
+
+    void set_autoplace_impl(bool v) { set_flag(ElementFlag::NO_AUTOPLACE, !v); }
 
     bool add_to_skyline() const { return !(flags_ & (ElementFlag::INVISIBLE | ElementFlag::NO_AUTOPLACE)) && !ldata()->is_skip_draw(); }
 
@@ -575,7 +591,8 @@ public:
     double sym_width(const SymIdList &) const;
     RectF sym_bbox(SymId id) const;
     RectF sym_bbox(const SymIdList &) const;
-    virtual Shape sym_shape_with_cutouts(SymId id) const;
+    Shape sym_shape_with_cutouts(SymId id) const;
+    Shape sym_shape_with_cutouts_impl(SymId id) const;
 
     PointF sym_smufl_anchor(SymId sym_id, SmuflAnchorId anchor_id) const;
 
@@ -590,7 +607,8 @@ public:
 
     double style_p(Sid idx) const;
 
-    virtual void set_parentheses_mode(const ParenthesesMode &v, bool add_to_linked = true, bool generated = false);
+    void set_parentheses_mode(const ParenthesesMode &v, bool add_to_linked = true, bool generated = false);
+    void set_parentheses_mode_impl(const ParenthesesMode &v, bool add_to_linked = true, bool generated = false);
     ParenthesesMode parentheses_mode() const;
 
     inline Parenthesis *paren(const DirectionH &dir) const { return dir == DirectionH::LEFT ? left_parenthesis_ : right_parenthesis_; }
@@ -611,7 +629,8 @@ public:
 
     BarBeat barbeat() const;
 
-    virtual EngravingItem *find_linked_in_score(const Score *score) const;
+    EngravingItem *find_linked_in_score(const Score *score) const;
+    EngravingItem *find_linked_in_score_impl(const Score *score) const;
     EngravingItem *find_linked_in_staff(const Staff *staff) const;
 
     const LayoutData *ldata() const;
@@ -636,12 +655,15 @@ public:
 
     RectF canvas_bounding_rect(LdAccess mode = LdAccess::CHECK) const { return ldata()->bbox(mode).translated(canvas_pos()); }
 
-    virtual PointF staff_offset() const;
+    PointF staff_offset() const;
+    PointF staff_offset_impl() const;
 
     double staff_offset_y() const { return staff_offset().y(); }
 
-    virtual bool is_property_linked_to_master(Pid id) const;
-    virtual bool is_unlinked_from_master() const;
+    bool is_property_linked_to_master(Pid id) const;
+    bool is_property_linked_to_master_impl(Pid id) const;
+    bool is_unlinked_from_master() const;
+    bool is_unlinked_from_master_impl() const;
     void unlink_property_from_master(Pid id);
     void relink_properties_to_master(PropertyGroup prop_group);
     void relink_property_to_master(Pid property_id);
@@ -649,7 +671,8 @@ public:
 
     bool can_be_excluded_from_other_parts() const;
 
-    virtual void manage_exclusion_from_parts(bool exclude);
+    void manage_exclusion_from_parts(bool exclude);
+    void manage_exclusion_from_parts_impl(bool exclude);
 
     EngravingItem *shared_item() const;
     const loia::Vec<EngravingItem *> &origin_items() const;
@@ -658,7 +681,8 @@ public:
     static void disconnect_all_origin_items(EngravingItem *shared_item);
     static void disconnect_shared_tree(EngravingItem *item);
 
-    virtual bool is_before(const EngravingItem *item) const;
+    bool is_before(const EngravingItem *item) const;
+    bool is_before_impl(const EngravingItem *item) const;
 
     /** The staff this item would be centered against if it were centered between staves, or
      * nullptr if there is none. `system` limits the search to the staves visible on that
@@ -686,11 +710,15 @@ public:
 
     double y() const { return ldata()->pos().y() + offset_.y(); }
 
-    virtual void set_pos(double x, double y) { mutldata()->set_pos(x, y); }
+    void set_pos(double x, double y);
 
-    virtual void set_pos(const PointF &p) { mutldata()->set_pos(p.x(), p.y()); }
+    void set_pos_impl(double x, double y) { mutldata()->set_pos(x, y); }
 
-    virtual void move(const PointF &s) { mutldata()->move(s); }
+    void set_pos(const PointF &p) { set_pos(p.x(), p.y()); }
+
+    void move(const PointF &s);
+
+    void move_impl(const PointF &s) { mutldata()->move(s); }
 
     bool allow_time_anchor() const;
 
@@ -699,7 +727,8 @@ public:
     bool applies_to_all_voices_in_instrument() const;
     void set_initial_track_and_voice_assignment(track_idx_t track, bool cur_voice_only_override);
     void check_voice_assignment_compatible_with_track();
-    virtual bool element_applies_to_track(const track_idx_t ref_track) const;
+    bool element_applies_to_track(const track_idx_t ref_track) const;
+    bool element_applies_to_track_impl(const track_idx_t ref_track) const;
     void set_placement_based_on_voice_assignment(DirectionV styled_direction);
     PlacementV placement_based_on_voice_assignment(DirectionV styled_direction) const;
     PlacementV directed_placement() const;

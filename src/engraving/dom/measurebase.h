@@ -166,7 +166,8 @@ public:
     int index() const;
     int measure_index() const;
 
-    bool is_before(const EngravingItem *other) const override;
+    using EngravingItem::is_before;
+    bool is_before_impl(const EngravingItem *other) const;
     bool is_before(const MeasureBase *other) const;
 
     bool is_before_or_equal(const MeasureBase *other) const { return other == this || is_before(other); }

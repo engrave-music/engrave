@@ -55,7 +55,7 @@ private:
 public:
     LetRing(DummyParentOr<EngravingItem> parent);
 
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
 
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid) const;

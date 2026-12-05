@@ -546,13 +546,13 @@ int MeasureBase::measure_index() const {
     return -1;
 }
 
-bool MeasureBase::is_before(const EngravingItem *other) const {
+bool MeasureBase::is_before_impl(const EngravingItem *other) const {
     if (other->is_measure_base()) {
         const MeasureBase *other_mb = to_measure_base(other);
         return is_before(other_mb);
     }
 
-    return EngravingItem::is_before(other);
+    return EngravingItem::is_before_impl(other);
 }
 
 bool MeasureBase::is_before(const MeasureBase *other) const {

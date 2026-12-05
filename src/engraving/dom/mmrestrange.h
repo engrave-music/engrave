@@ -43,6 +43,6 @@ public:
     PropertyValue get_property_impl(Pid id) const;
     bool set_property_impl(Pid id, const PropertyValue &val);
 
-    void set_xml_text(const loia::String &) override;
+    void set_xml_text_impl(const loia::String &);
 };
 } // namespace mu::engraving

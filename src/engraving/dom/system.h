@@ -112,7 +112,7 @@ public:
 
     void add(EngravingItem *) override;
     void remove(EngravingItem *) override;
-    void change(EngravingItem *o, EngravingItem *n) override;
+    void change_impl(EngravingItem *o, EngravingItem *n);
 
     void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
 

@@ -39,7 +39,7 @@ public:
     Box(const Box &);
 
     void add(EngravingItem *e) override;
-    double absolute_from_spatium(const Spatium &val) const override;
+    double absolute_from_spatium_impl(const Spatium &val) const;
 
     RectF content_rect() const;
 
@@ -89,7 +89,7 @@ public:
     // TODO: add a grip for moving the entire box
     // overridden in descendants
 
-    void manage_exclusion_from_parts(bool exclude) override;
+    void manage_exclusion_from_parts_impl(bool exclude);
 
 protected:
     Box(ElementType type, const Box &);

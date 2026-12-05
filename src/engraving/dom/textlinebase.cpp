@@ -399,7 +399,7 @@ PropertyValue TextLineBase::property_default_impl(Pid property_id) const {
     }
 }
 
-PropertyFlags TextLineBase::property_flags(Pid id) const {
+PropertyFlags TextLineBase::property_flags_impl(Pid id) const {
     switch (id) {
         case Pid::ALIGN: return property_flags(Pid::BEGIN_TEXT_ALIGN);
         case Pid::POSITION: return property_flags(Pid::BEGIN_TEXT_POSITION);
@@ -409,11 +409,11 @@ PropertyFlags TextLineBase::property_flags(Pid id) const {
         case Pid::MUSICAL_SYMBOLS_SCALE: return property_flags(Pid::BEGIN_TEXT_MUSICAL_SYMBOLS_SCALE);
         case Pid::MUSIC_SYMBOL_SIZE: return property_flags(Pid::BEGIN_TEXT_MUSIC_SYMBOLS_SIZE);
 
-        default: return SLine::property_flags(id);
+        default: return EngravingObject::property_flags_impl(id);
     }
 }
 
-void TextLineBase::set_property_flags(Pid id, PropertyFlags f) {
+void TextLineBase::set_property_flags_impl(Pid id, PropertyFlags f) {
     switch (id) {
         case Pid::ALIGN: {
             set_property_flags(Pid::BEGIN_TEXT_ALIGN, f);
@@ -458,7 +458,7 @@ void TextLineBase::set_property_flags(Pid id, PropertyFlags f) {
             break;
         }
 
-        default: SLine::set_property_flags(id, f);
+        default: EngravingObject::set_property_flags_impl(id, f);
     }
 }
 } // namespace mu::engraving

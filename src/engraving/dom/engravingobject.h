@@ -491,13 +491,14 @@ struct EngravingObject {
 
     virtual void reset_property(Pid id);
 
-    virtual bool size_is_spatium_dependent() const { return true; }
+    bool size_is_spatium_dependent() const;
 
-    virtual bool offset_is_spatium_dependent() const { return true; }
+    bool offset_is_spatium_dependent() const;
 
     virtual void reset(); // reset all properties & position to default
 
-    virtual void init_element_style(const ElementStyle *);
+    void init_element_style(const ElementStyle *);
+    void init_element_style_impl(const ElementStyle *);
 
     const ElementStyle *styled_properties() const { return element_style_ ? element_style_ : &empty_style(); }
 
@@ -505,11 +506,16 @@ struct EngravingObject {
 
     void set_property_flags_at(loia::usize index, PropertyFlags flags) noexcept { property_flags_.set(index, flags); }
 
-    virtual PropertyFlags property_flags(Pid) const;
+    PropertyFlags property_flags(Pid) const;
+    PropertyFlags property_flags_impl(Pid) const;
     bool is_styled(Pid pid) const;
     PropertyValue style_value(Pid, Sid) const;
 
-    virtual void set_property_flags(Pid, PropertyFlags);
+    void set_property_flags(Pid, PropertyFlags);
+    void set_property_flags_impl(Pid, PropertyFlags);
+
+    int get_property_flags_idx(Pid id) const;
+    int get_property_flags_idx_impl(Pid id) const;
 
     Sid get_property_style(Pid id) const;
 
@@ -545,7 +551,7 @@ protected:
         if (EngravingObject *e = static_cast<const Self *>(this)->Self::property_delegate_impl(id)) {
             return e->property_flags(id);
         }
-        const int i = get_property_flags_idx(id);
+        const int i = static_cast<const Self *>(this)->Self::get_property_flags_idx_impl(id);
         if (i == -1) {
             return PropertyFlags::NOSTYLE;
         }
@@ -558,7 +564,7 @@ protected:
             e->set_property_flags(id, f);
             return;
         }
-        const int i = get_property_flags_idx(id);
+        const int i = static_cast<const Self *>(this)->Self::get_property_flags_idx_impl(id);
         if (i == -1) {
             return;
         }
@@ -600,8 +606,6 @@ protected:
         }
     }
 
-    virtual int get_property_flags_idx(Pid id) const;
-
     void attach_tuplet_to_measure();
     void detach_from_parent_list();
 
@@ -642,7 +646,9 @@ private:
 
 public:
 
-    virtual SmallLinkList link_list_for_property_propagation() const { return link_list(); }
+    SmallLinkList link_list_for_property_propagation() const;
+
+    SmallLinkList link_list_for_property_propagation_impl() const { return link_list(); }
 
     //---------------------------------------------------
     // check type

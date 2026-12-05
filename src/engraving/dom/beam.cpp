@@ -241,8 +241,8 @@ const BeamSegment *Beam::top_level_segment_for_element(const ChordRest *element)
 //   move
 //---------------------------------------------------------
 
-void Beam::move(const PointF &offset) {
-    EngravingItem::move(offset);
+void Beam::move_impl(const PointF &offset) {
+    EngravingItem::move_impl(offset);
     for (BeamSegment *bs : beam_segments()) {
         bs->line.translate(offset);
     }

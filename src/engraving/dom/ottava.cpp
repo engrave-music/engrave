@@ -165,7 +165,7 @@ int Ottava::pitch_shift() const { return ::mu::engraving::ottava_default[int(ott
 
 static const ElementStyle ottava_segment_style = ElementStyle::of(StyledProperty{Sid::OTTAVA_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
-LineSegment *Ottava::create_line_segment() {
+LineSegment *Ottava::create_line_segment_impl() {
     OttavaSegment *os = new OttavaSegment(this);
     os->set_track(track());
     os->init_element_style(&::ottava_segment_style);
@@ -240,14 +240,14 @@ PropertyValue Ottava::property_default_impl(Pid pid) const {
 
 const char *Ottava::ottava_type_name(OttavaType type) { return ::mu::engraving::ottava_default[int(type)].name; }
 
-PointF Ottava::line_pos(Grip grip, System **system) const {
+PointF Ottava::line_pos_impl(Grip grip, System **system) const {
     if (grip == Grip::START) {
-        return TextLineBase::line_pos(grip, system);
+        return SLine::line_pos_impl(grip, system);
     }
 
     bool extend_to_end_of_duration = false; // TODO: style
     if (extend_to_end_of_duration) {
-        return SLine::line_pos(grip, system);
+        return SLine::line_pos_impl(grip, system);
     }
 
     ChordRest *end_cr = end_element() && end_element()->is_chord_rest() ? to_chord_rest(end_element()) : nullptr;
@@ -273,6 +273,6 @@ PointF Ottava::line_pos(Grip grip, System **system) const {
     return PointF(x, 0.0);
 }
 
-void Ottava::do_compute_end_element() {
+void Ottava::do_compute_end_element_impl() {
     set_end_element(score()->find_chord_rest_ending_before_tick_in_staff(tick2(), track2staff(track())));
 }

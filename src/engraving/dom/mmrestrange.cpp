@@ -75,12 +75,12 @@ bool MMRestRange::set_property_impl(Pid id, const PropertyValue &val) {
 ///   This is reimplemented from TextBase::setXmlText to take care of the brackets
 //---------------------------------------------------------
 
-void MMRestRange::set_xml_text(const loia::String &s) {
+void MMRestRange::set_xml_text_impl(const loia::String &s) {
     switch (bracket_type()) {
-        case MMRestRangeBracketType::BRACKETS: TextBase::set_xml_text("[" + s + "]"); break;
-        case MMRestRangeBracketType::PARENTHESES: TextBase::set_xml_text("(" + s + ")"); break;
+        case MMRestRangeBracketType::BRACKETS: TextBase::set_xml_text_impl("[" + s + "]"); break;
+        case MMRestRangeBracketType::PARENTHESES: TextBase::set_xml_text_impl("(" + s + ")"); break;
         case MMRestRangeBracketType::NONE:
-        default: TextBase::set_xml_text(s); break;
+        default: TextBase::set_xml_text_impl(s); break;
     }
 }
 } // namespace mu::engraving

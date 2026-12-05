@@ -61,7 +61,7 @@ public:
 
     bool set_property_impl(Pid property_id, const PropertyValue &);
 
-    staff_idx_t effective_staff_idx() const override;
+    staff_idx_t effective_staff_idx_impl() const;
 
     struct LayoutData : public TextBase::LayoutData {
     public:

@@ -26,6 +26,8 @@
 #include "anchors.h"
 #include "chord.h"
 #include "chordrest.h"
+#include "chordtextlinebase.h"
+#include "laissezvib.h"
 #include "line.h"
 #include "location.h"
 #include "log.h"
@@ -33,6 +35,7 @@
 #include "masterscore.h"
 #include "measure.h"
 #include "note.h"
+#include "ottava.h"
 #include "part.h"
 #include "rendering/score/layoutdatastore.h"
 #include "score.h"
@@ -40,6 +43,7 @@
 #include "slurtie.h"
 #include "staff.h"
 #include "system.h"
+#include "trill.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -86,8 +90,8 @@ void SpannerSegment::move_to_system(System *s) {
         auto *owner = spanner();
         EngravingItem::set_visible(owner->visible());
         EngravingItem::set_color(owner->get_property(Pid::COLOR).value<Color>());
-        EngravingItem::set_z(owner->z());
-        EngravingItem::set_autoplace(owner->autoplace());
+        EngravingItem::set_z_impl(owner->z());
+        EngravingItem::set_autoplace_impl(owner->autoplace());
         set_track(owner->track());
         set_system_flag(owner->system_flag());
         apply_authored_overrides(*this);
@@ -158,7 +162,7 @@ PropertyValue SpannerSegment::property_default_impl(Pid pid) const {
     }
 }
 
-PointF SpannerSegment::default_pos() const { return spanner() ? spanner()->default_pos() : PointF(); }
+PointF SpannerSegment::default_pos_impl() const { return spanner() ? spanner()->default_pos() : PointF(); }
 
 Sid SpannerSegment::get_property_style_impl(Pid pid) const {
     if (EngravingObject *e = const_cast<SpannerSegment *>(this)->property_delegate(pid)) {
@@ -206,11 +210,11 @@ void SpannerSegment::set_color(const Color &col) {
     EngravingItem::set_color(col);
 }
 
-void SpannerSegment::set_z(int val) {
+void SpannerSegment::set_z_impl(int val) {
     if (Spanner *sp = spanner()) {
         sp->set_z(val);
     }
-    EngravingItem::set_z(val);
+    EngravingItem::set_z_impl(val);
 }
 
 void SpannerSegment::trigger_layout() const {
@@ -219,10 +223,10 @@ void SpannerSegment::trigger_layout() const {
     }
 }
 
-SmallLinkList SpannerSegment::link_list_for_property_propagation() const { return {const_cast<SpannerSegment *>(this)}; }
+SmallLinkList SpannerSegment::link_list_for_property_propagation_impl() const { return {const_cast<SpannerSegment *>(this)}; }
 
-bool SpannerSegment::is_property_linked_to_master(Pid id) const {
-    bool linked_for_spanner_segment = EngravingItem::is_property_linked_to_master(id);
+bool SpannerSegment::is_property_linked_to_master_impl(Pid id) const {
+    bool linked_for_spanner_segment = EngravingItem::is_property_linked_to_master_impl(id);
     if (!linked_for_spanner_segment) {
         return false;
     }
@@ -268,7 +272,7 @@ void Spanner::add(EngravingItem *e) {
     ls->set_spanner(this);
     ls->set_track(track());
     //      ls->setAutoplace(autoplace());
-    ls->EngravingItem::set_z(z());
+    ls->EngravingItem::set_z_impl(z());
     ls->EngravingItem::set_visible(visible());
     mutldata()->segments.push_back(ls);
     e->added();
@@ -297,6 +301,14 @@ void Spanner::removed() {
 //    (not implemented yet).
 
 void Spanner::remove_unmanaged() {
+    if (is_lyrics_line()) {
+        static_cast<LyricsLine *>(this)->remove_unmanaged_impl();
+        return;
+    }
+    remove_unmanaged_impl();
+}
+
+void Spanner::remove_unmanaged_impl() {
     for (SpannerSegment *ss : spanner_segments()) {
         if (ss->system()) {
             ss->move_to_system(nullptr);
@@ -450,6 +462,14 @@ PropertyValue Spanner::property_default_impl(Pid property_id) const {
 }
 
 void Spanner::compute_start_element() {
+    if (is_trill()) {
+        to_trill(this)->compute_start_element_impl();
+        return;
+    }
+    compute_start_element_impl();
+}
+
+void Spanner::compute_start_element_impl() {
     EngravingItem *old_start_element = start_element_;
 
     do_compute_start_element();
@@ -515,6 +535,22 @@ void Spanner::compute_end_element() {
 }
 
 void Spanner::do_compute_end_element() {
+    switch (type()) {
+        case ElementType::HARMONIC_MARK:
+        case ElementType::LET_RING:
+        case ElementType::PALM_MUTE:
+        case ElementType::PICK_SCRAPE:
+        case ElementType::RASGUEADO:
+        case ElementType::WHAMMY_BAR: static_cast<ChordTextLineBase *>(this)->do_compute_end_element_impl(); return;
+        case ElementType::LYRICSLINE: static_cast<LyricsLine *>(this)->do_compute_end_element_impl(); return;
+        case ElementType::PARTIAL_LYRICSLINE: static_cast<PartialLyricsLine *>(this)->do_compute_end_element_impl(); return;
+        case ElementType::OTTAVA: static_cast<Ottava *>(this)->do_compute_end_element_impl(); return;
+        case ElementType::TRILL: static_cast<Trill *>(this)->do_compute_end_element_impl(); return;
+        default: do_compute_end_element_impl(); return;
+    }
+}
+
+void Spanner::do_compute_end_element_impl() {
     switch (anchor()) {
         case Anchor::SEGMENT: {
             Segment *end_seg = end_segment();
@@ -811,7 +847,7 @@ Segment *Spanner::end_segment() const {
     return end_seg;
 }
 
-bool Spanner::element_applies_to_track(const track_idx_t ref_track) const {
+bool Spanner::element_applies_to_track_impl(const track_idx_t ref_track) const {
     if (!has_voice_assignment_properties()) {
         return ref_track == track() || ref_track == track2();
     }
@@ -852,11 +888,11 @@ void Spanner::set_visible(bool f) {
     EngravingItem::set_visible(f);
 }
 
-void Spanner::set_autoplace(bool f) {
+void Spanner::set_autoplace_impl(bool f) {
     for (SpannerSegment *ss : spanner_segments()) {
-        ss->EngravingItem::set_autoplace(f);
+        ss->EngravingItem::set_autoplace_impl(f);
     }
-    EngravingItem::set_autoplace(f);
+    EngravingItem::set_autoplace_impl(f);
 }
 
 void Spanner::set_color(const Color &col) {
@@ -866,11 +902,11 @@ void Spanner::set_color(const Color &col) {
     EngravingItem::set_color(col);
 }
 
-void Spanner::set_z(int val) {
+void Spanner::set_z_impl(int val) {
     for (SpannerSegment *ss : spanner_segments()) {
-        ss->EngravingItem::set_z(val);
+        ss->EngravingItem::set_z_impl(val);
     }
-    EngravingItem::set_z(val);
+    EngravingItem::set_z_impl(val);
 }
 
 void Spanner::set_start_element(EngravingItem *e) {
@@ -883,6 +919,14 @@ void Spanner::set_start_element(EngravingItem *e) {
 }
 
 void Spanner::set_end_element(EngravingItem *e) {
+    if (is_laissez_vib()) {
+        static_cast<LaissezVib *>(this)->set_end_element_impl(e);
+        return;
+    }
+    set_end_element_impl(e);
+}
+
+void Spanner::set_end_element_impl(EngravingItem *e) {
 #ifndef NDEBUG
     if (anchor() == Anchor::NOTE) {
         assert(!e || e->is_note());

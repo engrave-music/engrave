@@ -385,7 +385,7 @@ public:
     RealizedHarmony &realized_harmony();
     const RealizedHarmony &get_realized_harmony() const;
 
-    bool is_playable() const override;
+    bool is_playable_impl() const;
 
     bool is_realizable() const;
     bool is_in_fret_box() const;
@@ -451,17 +451,17 @@ public:
     NoteCaseType root_render_case(HarmonyInfo *info) const;
     NoteCaseType bass_render_case() const;
 
-    FontStyle font_style() const override { return font_style_; }
+    FontStyle font_style_impl() const { return font_style_; }
 
-    loia::String family() const override { return font_family_; }
+    loia::String family_impl() const { return font_family_; }
 
-    double size() const override { return font_size_; }
+    double size_impl() const { return font_size_; }
 
-    void set_font_style(const FontStyle &val) override { font_style_ = val; }
+    void set_font_style_impl(const FontStyle &val) { font_style_ = val; }
 
-    void set_family(const loia::String &val) override { font_family_ = val; }
+    void set_family_impl(const loia::String &val) { font_family_ = val; }
 
-    void set_size(const double &val) override { font_size_ = val; }
+    void set_size_impl(const double &val) { font_size_ = val; }
 
     struct LayoutData : public TextBase::LayoutData {
         ld_field<double> harmony_height = {"[Harmony] harmonyHeight", 0.0}; // used for calculating the height is frame while editing.

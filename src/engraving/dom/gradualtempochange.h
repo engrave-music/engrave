@@ -38,7 +38,7 @@ private:
 public:
     GradualTempoChange(DummyParentOr<EngravingItem> parent);
 
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
 
     GradualTempoChangeType tempo_change_type() const;
     ChangeMethod easing_method() const;
@@ -56,7 +56,7 @@ public:
     void set_snap_to_item_after(bool v) { snap_to_item_after_ = v; }
 
     bool adjust_for_rehearsal_mark(bool start) const;
-    PointF line_pos(Grip grip, System **system) const override;
+    PointF line_pos_impl(Grip grip, System **system) const;
 
 private:
     GradualTempoChangeType tempo_change_type_ = GradualTempoChangeType::UNDEFINED;

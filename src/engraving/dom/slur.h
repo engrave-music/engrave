@@ -47,9 +47,9 @@ public:
 
     Slur *slur() const { return to_slur(spanner()); }
 
-    double end_width() const override;
-    double mid_width() const override;
-    double dotted_width() const override;
+    double end_width_impl() const;
+    double mid_width_impl() const;
+    double dotted_width_impl() const;
 
     Color cur_color() const override;
 
@@ -109,9 +109,9 @@ public:
 
     StemFloated &stem_floated() { return stem_floated_; }
 
-    SlurTieSegment *new_slur_tie_segment() override { return new SlurSegment(this); }
+    SlurTieSegment *new_slur_tie_segment_impl() { return new SlurSegment(this); }
 
-    double scaling_factor() const override;
+    double scaling_factor_impl() const;
 
     void change_incoming(bool incoming);
     void change_outgoing(bool outgoing);

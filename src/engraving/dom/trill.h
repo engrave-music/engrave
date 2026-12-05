@@ -79,14 +79,14 @@ public:
 
     EngravingItem *linked_clone() override;
 
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
     void remove(EngravingItem *) override;
 
     void set_track(track_idx_t n) override;
     void set_score(Score *s) override;
-    void compute_start_element() override;
+    void compute_start_element_impl();
     static PointF trill_line_pos(const SLine *line, Grip grip, System **system);
-    PointF line_pos(Grip grip, System **system) const override;
+    PointF line_pos_impl(Grip grip, System **system) const;
 
     void set_trill_type(TrillType tt);
 
@@ -116,8 +116,7 @@ public:
 
     PlacementV placement() const override;
 
-protected:
-    void do_compute_end_element() override;
+    void do_compute_end_element_impl();
 
 private:
     TrillType trill_type_ = TrillType::TRILL_LINE;

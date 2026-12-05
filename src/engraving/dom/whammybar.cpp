@@ -81,7 +81,7 @@ static const ElementStyle whammy_bar_segment_style = ElementStyle::of(StyledProp
 //   createLineSegment
 //---------------------------------------------------------
 
-LineSegment *WhammyBar::create_line_segment() {
+LineSegment *WhammyBar::create_line_segment_impl() {
     WhammyBarSegment *wb = new WhammyBarSegment(this);
     wb->set_track(track());
     wb->init_element_style(&::mu::engraving::whammy_bar_segment_style);

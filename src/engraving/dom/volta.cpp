@@ -126,7 +126,7 @@ loia::String Volta::text() const { return begin_text(); }
 
 static const ElementStyle volta_segment_style = ElementStyle::of(StyledProperty{Sid::VOLTA_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
-LineSegment *Volta::create_line_segment() {
+LineSegment *Volta::create_line_segment_impl() {
     VoltaSegment *vs = new VoltaSegment(this);
     vs->set_track(track());
     vs->init_element_style(&::mu::engraving::volta_segment_style);
@@ -256,7 +256,7 @@ void Volta::set_channel() const {
     }
 }
 
-PointF Volta::line_pos(Grip grip, System **system) const {
+PointF Volta::line_pos_impl(Grip grip, System **system) const {
     bool start = grip == Grip::START;
 
     Segment *segment = score()->find_rendered_left_segment(

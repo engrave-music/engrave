@@ -182,7 +182,7 @@ public:
 
     void remove_markings(bool keep_tremolo = false);
 
-    bool is_before(const EngravingItem *) const override;
+    bool is_before_impl(const EngravingItem *) const;
 
     double intrinsic_mag() const;
 

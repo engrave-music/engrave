@@ -1934,8 +1934,8 @@ GraceNotesGroup::GraceNotesGroup(DummyParentOr<Chord> c) : EngravingItem(Element
 
 EngravingItem *GraceNotesGroup::layout_parent() const { return parent_value; }
 
-void GraceNotesGroup::set_pos(double x, double y) {
-    EngravingItem::set_pos(x, y);
+void GraceNotesGroup::set_pos_impl(double x, double y) {
+    EngravingItem::set_pos_impl(x, y);
     for (Chord *chord : *this) {
         chord->mutldata()->move(PointF(x, y));
     }

@@ -100,7 +100,7 @@ void Staff::trigger_layout() const { score()->set_layout_all(idx(), this); }
 
 void Staff::trigger_layout(const Fraction &tick) { score()->set_layout(tick, idx()); }
 
-Staff *Staff::find_linked_in_score(const Score *score) const {
+Staff *Staff::find_linked_in_score_impl(const Score *score) const {
     for (Staff *staff : score->staves()) {
         if (staff->id() == id()) {
             return staff;

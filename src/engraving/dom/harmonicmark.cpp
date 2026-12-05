@@ -89,7 +89,7 @@ static const ElementStyle harmonic_mark_segment_style = ElementStyle::of(StyledP
 //   createLineSegment
 //---------------------------------------------------------
 
-LineSegment *HarmonicMark::create_line_segment() {
+LineSegment *HarmonicMark::create_line_segment_impl() {
     HarmonicMarkSegment *hm = new HarmonicMarkSegment(this);
     hm->set_track(track());
     hm->init_element_style(&::mu::engraving::harmonic_mark_segment_style);

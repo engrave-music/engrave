@@ -38,7 +38,7 @@ public:
     MeasureNumber(DummyParentOr<Measure> parent, TextStyleType tid = TextStyleType::MEASURE_NUMBER);
     MeasureNumber(const MeasureNumber &other);
 
-    bool is_system_object_below_bottom_staff() const override;
+    bool is_system_object_below_bottom_staff_impl() const;
 };
 } // namespace mu::engraving
 

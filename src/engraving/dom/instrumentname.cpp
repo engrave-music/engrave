@@ -103,7 +103,7 @@ bool InstrumentName::set_property_impl(Pid id, const PropertyValue &v) {
     return rv;
 }
 
-mu::engraving::staff_idx_t mu::engraving::InstrumentName::effective_staff_idx() const {
+mu::engraving::staff_idx_t mu::engraving::InstrumentName::effective_staff_idx_impl() const {
     if (sys_staff_->show() || instrument_name_role_ == InstrumentNameRole::STAFF) {
         return staff_idx();
     } else if (instrument_name_role_ == InstrumentNameRole::PART) {

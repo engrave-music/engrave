@@ -55,8 +55,8 @@ MeasureNumber::MeasureNumber(const MeasureNumber &other) : MeasureNumberBase(oth
     init_element_style(&::mu::engraving::measure_number_style);
 }
 
-bool MeasureNumber::is_system_object_below_bottom_staff() const {
+bool MeasureNumber::is_system_object_below_bottom_staff_impl() const {
     return style().style_v(Sid::MEASURE_NUMBER_PLACEMENT_MODE).value<MeasureNumberPlacement>() == MeasureNumberPlacement::BELOW_SYSTEM ||
-           EngravingItem::is_system_object_below_bottom_staff();
+           EngravingItem::is_system_object_below_bottom_staff_impl();
 }
 } // namespace mu::engraving

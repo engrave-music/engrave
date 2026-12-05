@@ -103,12 +103,12 @@ void KeySig::change_key_sig_event(const KeySigEvent &t) {
     set_key_sig_event(t);
 }
 
-PointF KeySig::staff_offset() const {
+PointF KeySig::staff_offset_impl() const {
     const Segment *seg = segment();
     const Measure *meas = seg ? seg->measure() : nullptr;
     if (meas && meas->end_tick() == tick()) {
         // Courtesy key sig should be adjusted by the following staffType's offset
-        return EngravingItem::staff_offset();
+        return EngravingItem::staff_offset_impl();
     }
     return PointF(0.0, 0.0);
 }

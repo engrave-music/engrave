@@ -195,8 +195,8 @@ void Trill::set_score(Score *s) {
     }
 }
 
-void Trill::compute_start_element() {
-    Spanner::compute_start_element();
+void Trill::compute_start_element_impl() {
+    Spanner::compute_start_element_impl();
     if (start_element() && start_element()->is_chord() && ornament_) {
         ornament_->set_ownership_parent(start_element());
 
@@ -301,7 +301,7 @@ PointF Trill::trill_line_pos(const SLine *line, Grip grip, System **system) {
     return PointF(x, 0.0);
 }
 
-PointF Trill::line_pos(Grip grip, System **system) const { return trill_line_pos(this, grip, system); }
+PointF Trill::line_pos_impl(Grip grip, System **system) const { return trill_line_pos(this, grip, system); }
 
 void Trill::set_trill_type(TrillType tt) {
     trill_type_ = tt;
@@ -319,7 +319,7 @@ void Trill::set_trill_type(TrillType tt) {
 
 static const ElementStyle trill_segment_style = ElementStyle::of(StyledProperty{Sid::TRILL_MIN_DISTANCE, Pid::MIN_DISTANCE});
 
-LineSegment *Trill::create_line_segment() {
+LineSegment *Trill::create_line_segment_impl() {
     TrillSegment *seg = new TrillSegment(this);
     seg->set_track(track());
     seg->EngravingItem::set_color(line_color());
@@ -372,7 +372,7 @@ PropertyValue Trill::property_default_impl(Pid property_id) const {
     }
 }
 
-void Trill::do_compute_end_element() {
+void Trill::do_compute_end_element_impl() {
     set_end_element(score()->find_chord_rest_ending_before_tick_in_staff_and_voice(tick2(), track2staff(track2()), voice()));
 }
 

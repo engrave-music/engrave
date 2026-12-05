@@ -64,7 +64,7 @@ public:
     bool set_property_impl(Pid, const PropertyValue &);
     PropertyValue get_property_impl(Pid) const;
 
-    bool place_multiple() const override { return num_measures() == 1; } // prevent overlapping additions with range selection
+    bool place_multiple_impl() const { return num_measures() == 1; } // prevent overlapping additions with range selection
 
     RectF number_rect_impl() const;
 

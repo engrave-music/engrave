@@ -91,7 +91,7 @@ public:
 
     void set_jianpu_tonic_mode(KeyMode v) { sig_.set_jianpu_tonic_mode(v); }
 
-    PointF staff_offset() const override;
+    PointF staff_offset_impl() const;
 
     bool hide_naturals() const { return hide_naturals_; }
 

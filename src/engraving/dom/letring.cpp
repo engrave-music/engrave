@@ -80,7 +80,7 @@ static const ElementStyle let_ring_segment_style = ElementStyle::of(StyledProper
 //   createLineSegment
 //---------------------------------------------------------
 
-LineSegment *LetRing::create_line_segment() {
+LineSegment *LetRing::create_line_segment_impl() {
     LetRingSegment *lr = new LetRingSegment(this);
     lr->set_track(track());
     lr->init_element_style(&::mu::engraving::let_ring_segment_style);

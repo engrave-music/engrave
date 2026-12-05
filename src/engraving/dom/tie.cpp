@@ -28,6 +28,7 @@
 #include "engraving/rendering/score/scorerenderer.h"
 #include "factory.h"
 #include "hook.h"
+#include "laissezvib.h"
 #include "ledgerline.h"
 #include "log.h"
 #include "masterscore.h"
@@ -87,11 +88,11 @@ double TieSegment::min_shoulder_height() const { return style().style_absolute(S
 
 double TieSegment::max_shoulder_height() const { return style().style_absolute(Sid::TIE_MAX_SHOULDER_HEIGHT); }
 
-double TieSegment::end_width() const { return style().style_absolute(Sid::TIE_END_WIDTH); }
+double TieSegment::end_width_impl() const { return style().style_absolute(Sid::TIE_END_WIDTH); }
 
-double TieSegment::mid_width() const { return style().style_absolute(Sid::TIE_MID_WIDTH); }
+double TieSegment::mid_width_impl() const { return style().style_absolute(Sid::TIE_MID_WIDTH); }
 
-double TieSegment::dotted_width() const { return style().style_absolute(Sid::TIE_DOTTED_WIDTH); }
+double TieSegment::dotted_width_impl() const { return style().style_absolute(Sid::TIE_DOTTED_WIDTH); }
 
 //---------------------------------------------------------
 //   Tie
@@ -212,6 +213,13 @@ void Tie::remove_ties_from_jump_points() {
 }
 
 bool Tie::all_jump_points_inactive() const {
+    if (is_partial_tie()) {
+        return static_cast<const PartialTie *>(this)->all_jump_points_inactive_impl();
+    }
+    return all_jump_points_inactive_impl();
+}
+
+bool Tie::all_jump_points_inactive_impl() const {
     if (end_note()) {
         return false;
     }
@@ -228,9 +236,23 @@ bool Tie::all_jump_points_inactive() const {
     return true;
 }
 
-TieJumpPointList *Tie::tie_jump_points() { return start_note() ? start_note()->tie_jump_points() : nullptr; }
+TieJumpPointList *Tie::tie_jump_points() {
+    if (is_partial_tie()) {
+        return static_cast<PartialTie *>(this)->tie_jump_points_impl();
+    }
+    return tie_jump_points_impl();
+}
 
-const TieJumpPointList *Tie::tie_jump_points() const { return start_note() ? start_note()->tie_jump_points() : nullptr; }
+TieJumpPointList *Tie::tie_jump_points_impl() { return start_note() ? start_note()->tie_jump_points() : nullptr; }
+
+const TieJumpPointList *Tie::tie_jump_points() const {
+    if (is_partial_tie()) {
+        return static_cast<const PartialTie *>(this)->tie_jump_points_impl();
+    }
+    return tie_jump_points_impl();
+}
+
+const TieJumpPointList *Tie::tie_jump_points_impl() const { return start_note() ? start_note()->tie_jump_points() : nullptr; }
 
 Tie::Tie(EngravingObject *parent) : SlurTie(ElementType::TIE, parent) {}
 
@@ -266,7 +288,7 @@ bool Tie::set_property_impl(Pid property_id, const PropertyValue &v) {
     return true;
 }
 
-double Tie::scaling_factor() const {
+double Tie::scaling_factor_impl() const {
     const bool has_both_notes = start_note() && end_note();
 
     const Note *primary_note = start_note() ? start_note() : end_note();
@@ -288,13 +310,40 @@ double Tie::scaling_factor() const {
 }
 
 void Tie::set_start_note(Note *note) {
+    if (is_partial_tie()) {
+        static_cast<PartialTie *>(this)->set_start_note_impl(note);
+        return;
+    }
+    set_start_note_impl(note);
+}
+
+void Tie::set_start_note_impl(Note *note) {
     set_start_element(note);
     set_ownership_parent(note);
 }
 
 Note *Tie::start_note() const {
+    if (is_partial_tie()) {
+        return static_cast<const PartialTie *>(this)->start_note_impl();
+    }
+    return start_note_impl();
+}
+
+Note *Tie::start_note_impl() const {
     assert(!start_element() || start_element()->is_note());
     return to_note(start_element());
+}
+
+void Tie::set_end_note(Note *note) {
+    if (is_partial_tie()) {
+        static_cast<PartialTie *>(this)->set_end_note_impl(note);
+        return;
+    }
+    if (is_laissez_vib()) {
+        static_cast<LaissezVib *>(this)->set_end_note_impl(note);
+        return;
+    }
+    set_end_note_impl(note);
 }
 
 Note *Tie::end_note() const { return to_note(end_element()); }

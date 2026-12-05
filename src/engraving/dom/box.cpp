@@ -77,7 +77,7 @@ void Box::add(EngravingItem *e) {
     MeasureBase::add(e);
 }
 
-double Box::absolute_from_spatium(const Spatium &val) const {
+double Box::absolute_from_spatium_impl(const Spatium &val) const {
     const double sp = size_is_spatium_dependent() ? spatium() : style().default_spatium();
     return val.val() * sp;
 }
@@ -164,7 +164,7 @@ HBox::HBox(Score *parent) : Box(ElementType::HBOX, parent) {
     reset_property(Pid::BOX_WIDTH);
 }
 
-void Box::manage_exclusion_from_parts(bool exclude) {
+void Box::manage_exclusion_from_parts_impl(bool exclude) {
     // manage Layout Breaks - remove old ones first
     LayoutBreak *section_break = section_break_element();
     if (section_break) {

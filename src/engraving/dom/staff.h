@@ -270,7 +270,9 @@ public:
     void trigger_layout() const override;
     void trigger_layout(const Fraction &tick);
 
-    Staff *find_linked_in_score(const Score *score) const override;
+    Staff *find_linked_in_score_impl(const Score *score) const;
+
+    Staff *find_linked_in_score(const Score *score) const { return find_linked_in_score_impl(score); }
 
     track_idx_t get_linked_track_in_staff(const Staff *linked_staff, const track_idx_t strack) const;
     bool track_has_links_in_voice_zero(track_idx_t track);

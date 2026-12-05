@@ -114,7 +114,7 @@ static const ElementStyle vibrato_segment_style = ElementStyle::of(StyledPropert
 //   createLineSegment
 //---------------------------------------------------------
 
-LineSegment *Vibrato::create_line_segment() {
+LineSegment *Vibrato::create_line_segment_impl() {
     VibratoSegment *seg = new VibratoSegment(this);
     seg->set_track(track());
     seg->EngravingItem::set_color(line_color());
@@ -122,7 +122,7 @@ LineSegment *Vibrato::create_line_segment() {
     return seg;
 }
 
-PointF Vibrato::line_pos(Grip grip, System **system) const { return Trill::trill_line_pos(this, grip, system); }
+PointF Vibrato::line_pos_impl(Grip grip, System **system) const { return Trill::trill_line_pos(this, grip, system); }
 
 //---------------------------------------------------------
 //   getProperty

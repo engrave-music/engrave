@@ -98,7 +98,7 @@ NoteLine::NoteLine(EngravingObject *parent) : TextLineBase(ElementType::NOTELINE
 
 NoteLine::NoteLine(const NoteLine &nl) : TextLineBase(nl), line_end_placement_(nl.line_end_placement_) {}
 
-LineSegment *NoteLine::create_line_segment() {
+LineSegment *NoteLine::create_line_segment_impl() {
     NoteLineSegment *seg = new NoteLineSegment(this);
     seg->set_track(track());
     return seg;

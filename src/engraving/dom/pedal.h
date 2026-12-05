@@ -58,16 +58,14 @@ private:
 
     Sid get_property_style_impl(Pid) const;
 
-protected:
-    PointF line_pos(Grip, System **) const override;
-
 public:
     static const loia::String pedal_symbol;
     static const loia::String star_symbol;
 
     Pedal(DummyParentOr<EngravingItem> parent);
 
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
+    PointF line_pos_impl(Grip, System **) const;
     PropertyValue property_default_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
 

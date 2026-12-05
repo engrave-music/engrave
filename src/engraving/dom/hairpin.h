@@ -58,6 +58,7 @@ public:
     void set_circled_tip(const PointF &p) { circled_tip_ = p; }
 
     EngravingObject *property_delegate_impl(Pid) const;
+    void set_property_flags_impl(Pid id, PropertyFlags f);
 
     EngravingItem *find_element_to_snap_before(bool ignore_invisible = true) const;
     EngravingItem *find_element_to_snap_after(bool ignore_invisible = true, bool require_playable = false) const;
@@ -69,8 +70,6 @@ private:
     TextBase *find_end_dynamic_or_expression(bool ignore_invisible = true, bool require_playable = false) const;
 
     Sid get_property_style_impl(Pid) const;
-
-    void set_property_flags(Pid id, PropertyFlags f) override;
 
     bool draw_circled_tip_ = false;
     PointF circled_tip_;
@@ -112,7 +111,7 @@ public:
 
     void set_hairpin_type(HairpinType val);
 
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
 
     bool hairpin_circled_tip() const { return hairpin_circled_tip_; }
 
@@ -148,7 +147,7 @@ public:
 
     bool is_line_type() const { return hairpin_type_ == HairpinType::CRESC_LINE || hairpin_type_ == HairpinType::DIM_LINE; }
 
-    PointF line_pos(Grip grip, System **system) const override;
+    PointF line_pos_impl(Grip grip, System **system) const;
 
     void reset() override;
 

@@ -471,7 +471,7 @@ bool TRead::read_item_properties(EngravingItem *item, XmlReader &e, ReadContext 
     } else if (tag == "z") {
         const auto z = PropertyValue(e.read_int());
         if (read_child_owner(*item, ctx) && read_child_key(*item, ctx).role != AuthoredChildRole::NONE)
-            item->EngravingItem::set_z(z.to_int());
+            item->set_z_impl(z.to_int());
         else
             item->set_z(z.to_int());
         read_child_property(*item, Pid::Z, z, PropertyFlags::NOSTYLE, ctx);

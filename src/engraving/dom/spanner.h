@@ -119,7 +119,7 @@ public:
     void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
     using EngravingObject::change_property;
 
-    PointF default_pos() const override;
+    PointF default_pos_impl() const;
 
     Sid get_property_style_impl(Pid id) const;
     void reset_property(Pid id) override;
@@ -128,14 +128,14 @@ public:
 
     void set_visible(bool f) override;
     void set_color(const Color &col) override;
-    void set_z(int val) override;
+    void set_z_impl(int val);
 
     bool collect_for_drawing() const override;
 
     void trigger_layout() const override;
 
-    SmallLinkList link_list_for_property_propagation() const override;
-    bool is_property_linked_to_master(Pid id) const override;
+    SmallLinkList link_list_for_property_propagation_impl() const;
+    bool is_property_linked_to_master_impl(Pid id) const;
 
     bool is_user_modified() const override;
 
@@ -233,15 +233,18 @@ public:
     void scan_elements(loia::FnRef<void(EngravingItem *)>) override {}
 
     bool remove_spanner_back();
-    virtual void remove_unmanaged();
+    void remove_unmanaged();
+    void remove_unmanaged_impl();
     void insert_time_unmanaged(const Fraction &tick, const Fraction &len);
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
     PropertyValue property_default_impl(Pid property_id) const;
 
-    virtual void compute_start_element();
+    void compute_start_element();
+    void compute_start_element_impl();
     void compute_end_element();
+    void do_compute_end_element_impl();
 
     static Note *end_element_from_spanner(Spanner *sp, EngravingItem *new_start);
     static Note *start_element_from_spanner(Spanner *sp, EngravingItem *new_end);
@@ -258,7 +261,8 @@ public:
     Measure *find_end_measure() const;
 
     void set_start_element(EngravingItem *e);
-    virtual void set_end_element(EngravingItem *e);
+    void set_end_element(EngravingItem *e);
+    void set_end_element_impl(EngravingItem *e);
 
     ChordRest *start_cr();
     ChordRest *end_cr();
@@ -275,12 +279,12 @@ public:
     Segment *start_segment() const;
     Segment *end_segment() const;
 
-    bool element_applies_to_track(const track_idx_t ref_track) const override;
+    bool element_applies_to_track_impl(const track_idx_t ref_track) const;
 
     void set_visible(bool f) override;
-    void set_autoplace(bool f) override;
+    void set_autoplace_impl(bool f);
     void set_color(const Color &col) override;
-    void set_z(int val) override;
+    void set_z_impl(int val);
 
     using EngravingObject::change_property;
 
@@ -295,7 +299,7 @@ protected:
     Spanner(ElementType type, const Spanner &);
 
     void do_compute_start_element();
-    virtual void do_compute_end_element();
+    void do_compute_end_element();
 
     bool is_in_spanner_map() const { return element_type_traits(type()).is_in_spanner_map; }
 

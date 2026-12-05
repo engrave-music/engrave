@@ -87,7 +87,7 @@ public:
     EngravingObject *property_delegate_impl(Pid) const;
     void reset() override;
     void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
-    void move(const PointF &s) override;
+    void move_impl(const PointF &s);
 
     void set_slur_offset(Grip i, const PointF &val) { ups_[int(i)].off = val; }
 
@@ -97,9 +97,9 @@ public:
 
     bool is_user_modified() const override;
 
-    virtual double end_width() const = 0;
-    virtual double mid_width() const = 0;
-    virtual double dotted_width() const = 0;
+    double end_width() const;
+    double mid_width() const;
+    double dotted_width() const;
 
     struct LayoutData : public SpannerSegment::LayoutData {
         ld_field<muse::draw::PainterPath> path = "path";
@@ -157,7 +157,7 @@ public:
 
     void set_mask_slur_tie(AutoOnOff val) { mask_slur_tie_ = val; }
 
-    virtual SlurTieSegment *new_slur_tie_segment() = 0;
+    SlurTieSegment *new_slur_tie_segment();
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -165,7 +165,7 @@ public:
 
     void fixup_segments(unsigned nsegs);
 
-    virtual double scaling_factor() const = 0;
+    double scaling_factor() const;
 
 protected:
 

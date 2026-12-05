@@ -120,7 +120,7 @@ public:
 
     static const loia::Vec<Dyn> &dynamic_list() { return ::mu::engraving::Dynamic::dyn_list; }
 
-    bool size_is_spatium_dependent() const override { return true; }
+    bool size_is_spatium_dependent_impl() const { return true; }
 
     Hairpin *left_hairpin() const { return left_hairpin_; }
 
@@ -139,7 +139,7 @@ public:
 
     void find_adjacent_hairpins();
 
-    Shape sym_shape_with_cutouts(SymId id) const override;
+    Shape sym_shape_with_cutouts_impl(SymId id) const;
 
     static Dyn dyn_info(DynamicType type);
 

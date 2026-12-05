@@ -50,7 +50,7 @@ public:
 
     void set_ownership_parent(DummyParentOr<Segment> parent);
 
-    bool system_flag() const override;
+    bool system_flag_impl() const;
 
     loia::String ssig() const;
     void set_s_sig(const loia::String &);
@@ -111,9 +111,9 @@ public:
 
     bool is_local() const { return stretch_ != Fraction(1, 1); }
 
-    PointF staff_offset() const override;
+    PointF staff_offset_impl() const;
 
-    void init_element_style(const ElementStyle *) override;
+    void init_element_style_impl(const ElementStyle *);
     void style_changed() override;
     Sid get_property_style_impl(Pid id) const;
 

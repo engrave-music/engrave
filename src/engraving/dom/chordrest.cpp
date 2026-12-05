@@ -446,7 +446,7 @@ void ChordRest::remove_markings(bool keep_tremolo) {
     lyrics().clear();
 }
 
-bool ChordRest::is_before(const EngravingItem *o) const {
+bool ChordRest::is_before_impl(const EngravingItem *o) const {
     if (!o || this == o) {
         return false;
     }
@@ -459,7 +459,7 @@ bool ChordRest::is_before(const EngravingItem *o) const {
     }
 
     if (!other_cr) {
-        return EngravingItem::is_before(o);
+        return EngravingItem::is_before_impl(o);
     }
 
     Fraction this_tick = tick();

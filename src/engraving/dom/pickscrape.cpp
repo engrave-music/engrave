@@ -79,7 +79,7 @@ static const ElementStyle pick_scrape_segment_style = ElementStyle::of(StyledPro
 //   createLineSegment
 //---------------------------------------------------------
 
-LineSegment *PickScrape::create_line_segment() {
+LineSegment *PickScrape::create_line_segment_impl() {
     PickScrapeSegment *wb = new PickScrapeSegment(this);
     wb->set_track(track());
     wb->init_element_style(&::mu::engraving::pick_scrape_segment_style);

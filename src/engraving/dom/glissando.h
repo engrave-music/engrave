@@ -85,7 +85,7 @@ public:
     void set_is_harp_gliss(loia::Optional<bool> v) { is_harp_gliss_ = v; }
 
     // overridden inherited methods
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
 
     // property/style methods
     Sid get_property_style_impl(Pid id) const;

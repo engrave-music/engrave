@@ -136,6 +136,8 @@ public:
     SymId get_symbol(DurationType type, int line, int lines) const;
     double sym_width_no_ledger_lines(LayoutData *ldata) const;
 
+    void set_offset_impl(const PointF &o);
+
 protected:
     friend struct CloneDispatch;
     friend struct PropertyDispatch;
@@ -152,8 +154,6 @@ private:
     friend struct Factory;
     Rest(DummyParentOr<Segment> parent);
     Rest(DummyParentOr<Segment> parent, const TDuration &);
-
-    void set_offset(const PointF &o) override;
 
     // values calculated by layout:
 

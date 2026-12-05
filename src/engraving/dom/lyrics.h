@@ -138,16 +138,17 @@ public:
     LyricsLine(DummyParentOr<EngravingItem> parent);
     LyricsLine(const LyricsLine &);
 
-    LineSegment *create_line_segment() override;
-    void remove_unmanaged() override;
+    LineSegment *create_line_segment_impl();
+    void remove_unmanaged_impl();
+    void do_compute_end_element_impl();
 
-    virtual Lyrics *lyrics() const { return to_lyrics(ownership_parent()); }
+    Lyrics *lyrics() const;
 
     Lyrics *next_lyrics() const { return next_lyrics_; }
 
     void set_next_lyrics(Lyrics *l) { next_lyrics_ = l; }
 
-    virtual bool is_end_melisma() const { return lyrics() && lyrics()->ticks().is_not_zero(); }
+    bool is_end_melisma() const;
 
     bool is_dash() const { return !is_end_melisma(); }
 
@@ -160,8 +161,6 @@ protected:
     LyricsLine(ElementType type, const LyricsLine &);
 
     Lyrics *next_lyrics_ = nullptr;
-
-    void do_compute_end_element() override;
 };
 
 //---------------------------------------------------------
@@ -179,17 +178,17 @@ public:
 
     LyricsLine *lyrics_line() const { return to_lyrics_line(spanner()); }
 
-    virtual Lyrics *lyrics() const { return lyrics_line()->lyrics(); }
+    Lyrics *lyrics() const;
 
-    virtual double base_line_shift() const;
+    double base_line_shift() const;
 
-    virtual int verse() const { return lyrics()->verse(); }
+    int verse() const;
 
-    virtual bool lyrics_place_above() const { return lyrics()->place_above(); }
+    bool lyrics_place_above() const;
 
-    virtual bool lyrics_add_to_skyline() const { return lyrics()->add_to_skyline(); }
+    bool lyrics_add_to_skyline() const;
 
-    virtual double line_spacing() const { return lyrics()->line_spacing(); }
+    double line_spacing() const;
 
     Color color() const override { return lyrics()->color(); }
 
@@ -223,13 +222,14 @@ public:
     PartialLyricsLine(DummyParentOr<EngravingItem> parent);
     PartialLyricsLine(const PartialLyricsLine &);
 
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
+    void do_compute_end_element_impl();
 
-    Lyrics *lyrics() const override { return nullptr; }
+    Lyrics *lyrics_impl() const { return nullptr; }
 
     void set_is_end_melisma(bool val) { is_end_melisma_ = val; }
 
-    bool is_end_melisma() const override { return is_end_melisma_; }
+    bool is_end_melisma_impl() const { return is_end_melisma_; }
 
     void set_verse(int val) { verse_ = val; }
 
@@ -249,9 +249,6 @@ public:
     Lyrics *find_lyrics_in_previous_repeat_seg() const;
     Lyrics *find_adjacent_lyrics_or_default() const;
 
-protected:
-    void do_compute_end_element() override;
-
 private:
     bool is_end_melisma_ = false;
     int verse_ = 0;
@@ -268,19 +265,19 @@ public:
 
     PartialLyricsLine *lyrics_line() const { return to_partial_lyrics_line(spanner()); }
 
-    Lyrics *lyrics() const override { return nullptr; }
+    Lyrics *lyrics_impl() const { return nullptr; }
 
-    int verse() const override { return lyrics_line()->verse(); }
+    int verse_impl() const { return lyrics_line()->verse(); }
 
-    double line_spacing() const override;
+    double line_spacing_impl() const;
 
-    bool lyrics_place_above() const override { return lyrics_line()->place_above(); } // Delegate?
+    bool lyrics_place_above_impl() const { return lyrics_line()->place_above(); } // Delegate?
 
-    bool lyrics_add_to_skyline() const override { return lyrics_line()->add_to_skyline(); }
+    bool lyrics_add_to_skyline_impl() const { return lyrics_line()->add_to_skyline(); }
 
     Color color() const override { return lyrics_line()->color(); }
 
-    double base_line_shift() const override;
+    double base_line_shift_impl() const;
 
     EngravingObject *property_delegate_impl(Pid) const;
 };

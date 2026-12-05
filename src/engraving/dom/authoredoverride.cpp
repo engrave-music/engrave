@@ -466,10 +466,10 @@ void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue
                 item.EngravingItem::set_color(value.value<Color>());
             break;
         case Pid::VISIBLE: item.EngravingItem::set_visible(value.to_bool()); break;
-        case Pid::Z: item.EngravingItem::set_z(value.to_int()); break;
+        case Pid::Z: item.set_z_impl(value.to_int()); break;
         case Pid::OFFSET: item.set_offset(value.value<PointF>()); break;
         case Pid::MIN_DISTANCE: item.set_min_distance(value.value<Spatium>()); break;
-        case Pid::AUTOPLACE: item.EngravingItem::set_autoplace(value.to_bool()); break;
+        case Pid::AUTOPLACE: item.set_autoplace_impl(value.to_bool()); break;
         case Pid::PLACEMENT: item.set_placement(value.value<PlacementV>()); break;
         case Pid::SIZE_SPATIUM_DEPENDENT: item.set_size_is_spatium_dependent(value.to_bool()); break;
         case Pid::POSITION_LINKED_TO_MASTER: item.set_position_linked_to_master(value.to_bool()); break;
@@ -627,7 +627,7 @@ void apply_authored_overrides(EngravingItem &item) {
     for (const auto &property : *item.styled_properties())
         set_child_output_property(item, property.pid, output_default(item, property.pid), PropertyFlags::STYLED);
     if (!item.is_text_base()) item.set_size_is_spatium_dependent(true);
-    item.EngravingItem::set_z(item.is_spanner_segment() ? item.ownership_parent_item()->z() : default_z(item.type()));
+    item.set_z_impl(item.is_spanner_segment() ? item.ownership_parent_item()->z() : default_z(item.type()));
     if (item.is_hook())
         for (auto pid : {Pid::SYMBOLS_SIZE, Pid::SYMBOL_ANGLE, Pid::SCORE_FONT})
             set_child_output_property(item, pid, output_default(item, pid), default_flags(item, pid));

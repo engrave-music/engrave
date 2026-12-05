@@ -30,10 +30,13 @@
 #include "chord.h"
 #include "chordline.h"
 #include "dummyparent.h"
+#include "dynamic.h"
 #include "editing/mutationsession.h"
 #include "engraving/infrastructure/domchildren.h"
 #include "engraving/style/styletypes.h"
+#include "engravingitem.h"
 #include "global/containers.h"
+#include "hairpin.h"
 #include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
@@ -42,8 +45,12 @@
 #include "propertydispatch.h"
 #include "score.h"
 #include "sharedpart.h"
+#include "spanner.h"
 #include "staff.h"
 #include "style/textstyle.h"
+#include "textbase.h"
+#include "textlinebase.h"
+#include "timesig.h"
 #include "tremolotwochord.h"
 #include "tuplet.h"
 #include "types/typesconv.h"
@@ -366,11 +373,36 @@ PropertyValue EngravingObject::property_default_from_style(Pid pid, Sid sid) con
 
 PropertyValue EngravingObject::property_default_impl(Pid pid) const { return property_default_from_style(pid, get_property_style(pid)); }
 
-//---------------------------------------------------------
-//   initElementStyle
-//---------------------------------------------------------
+bool EngravingObject::size_is_spatium_dependent() const {
+    if (is_dynamic()) {
+        return static_cast<const Dynamic *>(this)->size_is_spatium_dependent_impl();
+    }
+    if (is_engraving_item()) {
+        return static_cast<const EngravingItem *>(this)->size_is_spatium_dependent_impl();
+    }
+    return true;
+}
+
+bool EngravingObject::offset_is_spatium_dependent() const {
+    if (is_engraving_item()) {
+        return static_cast<const EngravingItem *>(this)->offset_is_spatium_dependent_impl();
+    }
+    return true;
+}
 
 void EngravingObject::init_element_style(const ElementStyle *ss) {
+    if (element_type_traits(type()).is_text_base) {
+        static_cast<TextBase *>(this)->init_element_style_impl(ss);
+        return;
+    }
+    if (is_time_sig()) {
+        to_time_sig(this)->init_element_style_impl(ss);
+        return;
+    }
+    init_element_style_impl(ss);
+}
+
+void EngravingObject::init_element_style_impl(const ElementStyle *ss) {
     reset_property_flags_storage(ss, ss ? ss->size() : 0, PropertyFlags::STYLED);
     for (const StyledProperty &spp : *styled_properties()) {
         set_property(spp.pid, style_value(spp.pid, get_property_style(spp.pid)));
@@ -673,11 +705,21 @@ SmallLinkList EngravingObject::link_list() const {
     return {const_cast<EngravingObject *>(this)};
 }
 
-//---------------------------------------------------------
-//   getPropertyFlagsIdx
-//---------------------------------------------------------
+SmallLinkList EngravingObject::link_list_for_property_propagation() const {
+    if (is_spanner_segment()) {
+        return to_spanner_segment(this)->link_list_for_property_propagation_impl();
+    }
+    return link_list_for_property_propagation_impl();
+}
 
 int EngravingObject::get_property_flags_idx(Pid id) const {
+    if (element_type_traits(type()).is_text_base) {
+        return static_cast<const TextBase *>(this)->get_property_flags_idx_impl(id);
+    }
+    return get_property_flags_idx_impl(id);
+}
+
+int EngravingObject::get_property_flags_idx_impl(Pid id) const {
     int i = 0;
     for (const StyledProperty &p : *styled_properties()) {
         if (p.pid == id) {
@@ -688,11 +730,14 @@ int EngravingObject::get_property_flags_idx(Pid id) const {
     return -1;
 }
 
-//---------------------------------------------------------
-//   propertyFlags
-//---------------------------------------------------------
-
 PropertyFlags EngravingObject::property_flags(Pid id) const {
+    if (is_text_line_base()) {
+        return to_text_line_base(this)->property_flags_impl(id);
+    }
+    return property_flags_impl(id);
+}
+
+PropertyFlags EngravingObject::property_flags_impl(Pid id) const {
     if (EngravingObject *e = property_delegate(id)) {
         return e->property_flags(id);
     }
@@ -704,11 +749,19 @@ PropertyFlags EngravingObject::property_flags(Pid id) const {
     return property_flags_at(static_cast<loia::usize>(i));
 }
 
-//---------------------------------------------------------
-//   setPropertyFlags
-//---------------------------------------------------------
-
 void EngravingObject::set_property_flags(Pid id, PropertyFlags f) {
+    if (is_hairpin_segment()) {
+        to_hairpin_segment(this)->set_property_flags_impl(id, f);
+        return;
+    }
+    if (is_text_line_base()) {
+        to_text_line_base(this)->set_property_flags_impl(id, f);
+        return;
+    }
+    set_property_flags_impl(id, f);
+}
+
+void EngravingObject::set_property_flags_impl(Pid id, PropertyFlags f) {
     if (EngravingObject *e = property_delegate(id)) {
         e->set_property_flags(id, f);
         return;

@@ -69,7 +69,7 @@ Rest::Rest(ElementType type, const Rest &r, bool link) : ChordRest(type, r, link
     clone_authored_overrides(authored_overrides, r.authored_overrides, *master_score()->eid_register());
     if (link) {
         mutate_link_objects(this, const_cast<Rest *>(&r));
-        EngravingItem::set_autoplace(true);
+        EngravingItem::set_autoplace_impl(true);
     }
     gap_ = r.gap_;
 
@@ -89,7 +89,7 @@ Rest::~Rest() { delete dead_slapped_; }
 //    - half rests and whole rests outside the staff are
 //      replaced by special symbols with ledger lines
 
-void Rest::set_offset(const PointF &o) {
+void Rest::set_offset_impl(const PointF &o) {
     double spatium_value = spatium();
     int line = lrint(o.y() / spatium_value);
 
@@ -108,7 +108,7 @@ void Rest::set_offset(const PointF &o) {
         ldata->sym = SymId::REST_HALF;
     }
 
-    EngravingItem::set_offset(o);
+    EngravingItem::set_offset_impl(o);
 }
 
 SymId Rest::get_symbol(DurationType type, int line, int lines) const {

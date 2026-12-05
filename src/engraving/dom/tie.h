@@ -60,9 +60,9 @@ public:
 
     double min_shoulder_height() const;
     double max_shoulder_height() const;
-    double end_width() const override;
-    double mid_width() const override;
-    double dotted_width() const override;
+    double end_width_impl() const;
+    double mid_width_impl() const;
+    double dotted_width_impl() const;
 
     struct LayoutData : public SlurTieSegment::LayoutData {
         bool all_jump_points_inactive = false;
@@ -93,11 +93,15 @@ public:
 
     ~Tie() override = default;
 
-    virtual Note *start_note() const;
-    virtual void set_start_note(Note *note);
+    Note *start_note() const;
+    Note *start_note_impl() const;
+    void set_start_note(Note *note);
+    void set_start_note_impl(Note *note);
     Note *end_note() const;
 
-    virtual void set_end_note(Note *note) { set_end_element((EngravingItem *) note); }
+    void set_end_note(Note *note);
+
+    void set_end_note_impl(Note *note) { set_end_element((EngravingItem *) note); }
 
     bool is_inside() const { return is_inside_; }
 
@@ -123,9 +127,9 @@ public:
 
     const TieSegment *segment_at(int n) const { return to_tie_segment(Spanner::segment_at(n)); }
 
-    SlurTieSegment *new_slur_tie_segment() override { return new TieSegment(this); }
+    SlurTieSegment *new_slur_tie_segment_impl() { return new TieSegment(this); }
 
-    double scaling_factor() const override;
+    double scaling_factor_impl() const;
 
     const TiePlacement &tie_placement() const { return tie_placement_; }
 
@@ -135,9 +139,12 @@ public:
     void update_possible_jump_points();
     void add_ties_to_jump_points();
     void remove_ties_from_jump_points();
-    virtual bool all_jump_points_inactive() const;
-    virtual TieJumpPointList *tie_jump_points();
-    virtual const TieJumpPointList *tie_jump_points() const;
+    bool all_jump_points_inactive() const;
+    bool all_jump_points_inactive_impl() const;
+    TieJumpPointList *tie_jump_points();
+    TieJumpPointList *tie_jump_points_impl();
+    const TieJumpPointList *tie_jump_points() const;
+    const TieJumpPointList *tie_jump_points_impl() const;
 
     // Incoming ties after repeats
     void set_jump_point(TieJumpPoint *jump_point) { jump_point_ = jump_point; }

@@ -387,7 +387,7 @@ void Dynamic::find_adjacent_hairpins() {
     }
 }
 
-Shape Dynamic::sym_shape_with_cutouts(SymId id) const {
+Shape Dynamic::sym_shape_with_cutouts_impl(SymId id) const {
     Staff *stf = staff();
     double staff_mag = stf ? stf->staff_mag(tick()) : 1.0;
     Shape shape = score()->engraving_font()->shape_with_cutouts(id, mag_s() * staff_mag * symbol_scale());

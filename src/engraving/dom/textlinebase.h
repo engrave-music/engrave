@@ -146,8 +146,8 @@ public:
     PropertyValue get_property_impl(Pid id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
-    PropertyFlags property_flags(Pid) const override;
-    void set_property_flags(Pid, PropertyFlags) override;
+    PropertyFlags property_flags_impl(Pid) const;
+    void set_property_flags_impl(Pid, PropertyFlags);
 
     static const loia::Array<Pid, 45> &text_line_base_property_ids();
 

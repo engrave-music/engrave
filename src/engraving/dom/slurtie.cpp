@@ -24,11 +24,17 @@
 
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/rendering/score/scorerenderer.h"
+#include "hammeronpulloff.h"
+#include "laissezvib.h"
 #include "log.h"
 #include "note.h"
 #include "page.h"
+#include "partialtie.h"
 #include "score.h"
+#include "slur.h"
 #include "system.h"
+#include "tapping.h"
+#include "tie.h"
 
 using namespace mu;
 using namespace muse::draw;
@@ -46,11 +52,26 @@ SlurTieSegment::SlurTieSegment(ElementType type, const SlurTieSegment &b) : Span
     }
 }
 
-void SlurTieSegment::move(const PointF &s) {
-    EngravingItem::move(s);
+void SlurTieSegment::move_impl(const PointF &s) {
+    EngravingItem::move_impl(s);
     for (int k = 0; k < int(Grip::GRIPS); ++k) {
         ups_[k].p += s;
     }
+}
+
+double SlurTieSegment::end_width() const {
+    return is_slur_segment() ? static_cast<const SlurSegment *>(this)->end_width_impl() :
+                               static_cast<const TieSegment *>(this)->end_width_impl();
+}
+
+double SlurTieSegment::mid_width() const {
+    return is_slur_segment() ? static_cast<const SlurSegment *>(this)->mid_width_impl() :
+                               static_cast<const TieSegment *>(this)->mid_width_impl();
+}
+
+double SlurTieSegment::dotted_width() const {
+    return is_slur_segment() ? static_cast<const SlurSegment *>(this)->dotted_width_impl() :
+                               static_cast<const TieSegment *>(this)->dotted_width_impl();
 }
 
 void SlurTieSegment::spatium_changed(double old_value, double new_value) {
@@ -190,6 +211,25 @@ PropertyValue SlurTie::property_default_impl(Pid id) const {
 
 void SlurTie::fixup_segments(unsigned nsegs) {
     Spanner::fixup_segments(nsegs, [this]() { return new_slur_tie_segment(); });
+}
+
+SlurTieSegment *SlurTie::new_slur_tie_segment() {
+    switch (type()) {
+        case ElementType::SLUR: return static_cast<Slur *>(this)->new_slur_tie_segment_impl();
+        case ElementType::HAMMER_ON_PULL_OFF: return static_cast<HammerOnPullOff *>(this)->new_slur_tie_segment_impl();
+        case ElementType::TAPPING_HALF_SLUR: return static_cast<TappingHalfSlur *>(this)->new_slur_tie_segment_impl();
+        case ElementType::TIE: return static_cast<Tie *>(this)->new_slur_tie_segment_impl();
+        case ElementType::LAISSEZ_VIB: return static_cast<LaissezVib *>(this)->new_slur_tie_segment_impl();
+        case ElementType::PARTIAL_TIE: return static_cast<PartialTie *>(this)->new_slur_tie_segment_impl();
+        default: UNREACHABLE; return nullptr;
+    }
+}
+
+double SlurTie::scaling_factor() const {
+    if (is_slur()) {
+        return static_cast<const Slur *>(this)->scaling_factor_impl();
+    }
+    return static_cast<const Tie *>(this)->scaling_factor_impl();
 }
 
 void SlurTie::reset() {

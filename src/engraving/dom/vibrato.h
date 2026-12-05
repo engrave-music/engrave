@@ -66,8 +66,8 @@ public:
     Vibrato(DummyParentOr<EngravingItem> parent);
     ~Vibrato();
 
-    LineSegment *create_line_segment() override;
-    PointF line_pos(Grip grip, System **system) const override;
+    LineSegment *create_line_segment_impl();
+    PointF line_pos_impl(Grip grip, System **system) const;
 
     void set_vibrato_type(VibratoType tt) { vibrato_type_ = tt; }
 

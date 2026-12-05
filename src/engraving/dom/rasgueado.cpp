@@ -79,7 +79,7 @@ static const ElementStyle rasgueado_segment_style = ElementStyle::of(StyledPrope
 //   createLineSegment
 //---------------------------------------------------------
 
-LineSegment *Rasgueado::create_line_segment() {
+LineSegment *Rasgueado::create_line_segment_impl() {
     RasgueadoSegment *wb = new RasgueadoSegment(this);
     wb->set_track(track());
     wb->init_element_style(&::mu::engraving::rasgueado_segment_style);

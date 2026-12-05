@@ -55,9 +55,7 @@ private:
 public:
     PalmMute(DummyParentOr<EngravingItem> parent);
 
-    //      virtual void write(XmlWriter& xml) const override;
-
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
     PropertyValue property_default_impl(Pid property_id) const;
 
     void set_channel();

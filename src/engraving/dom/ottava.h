@@ -83,7 +83,7 @@ public:
 
     void set_placement(PlacementV);
 
-    LineSegment *create_line_segment() override;
+    LineSegment *create_line_segment_impl();
     int pitch_shift() const;
 
     PropertyValue get_property_impl(Pid property_id) const;
@@ -92,10 +92,9 @@ public:
 
     static const char *ottava_type_name(OttavaType type);
 
-    PointF line_pos(Grip grip, System **system) const override;
+    PointF line_pos_impl(Grip grip, System **system) const;
 
-protected:
-    void do_compute_end_element() override;
+    void do_compute_end_element_impl();
 
 private:
 

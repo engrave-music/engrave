@@ -117,7 +117,7 @@ public:
 
     void set_base_len(const TDuration &d) { base_len_ = d; }
 
-    void dump() const override;
+    void dump_impl() const;
 
     void set_direction(DirectionV d) { direction_ = d; }
 

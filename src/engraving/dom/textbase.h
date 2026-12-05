@@ -208,7 +208,8 @@ public:
 
     void set_plain_text(const loia::String &t) { set_xml_text(plain_to_xml_text(t)); }
 
-    virtual void set_xml_text(const loia::String &);
+    void set_xml_text(const loia::String &);
+    void set_xml_text_impl(const loia::String &);
 
     void set_xml_text(const char *str) { set_xml_text(muse::text_ops::from_utf8(str)); }
 
@@ -225,15 +226,15 @@ public:
 
     void clear() { set_xml_text(loia::String()); }
 
-    virtual FontStyle font_style() const;
-    virtual loia::String family() const;
-    virtual double size() const;
+    FontStyle font_style() const;
+    loia::String family() const;
+    double size() const;
 
     void set_output_format(FormatId id, const FormatValue &value);
 
-    virtual void set_font_style(const FontStyle &val);
-    virtual void set_family(const loia::String &val);
-    virtual void set_size(const double &val);
+    void set_font_style(const FontStyle &val);
+    void set_family(const loia::String &val);
+    void set_size(const double &val);
 
     bool anchor_to_end_of_previous() const { return anchor_to_end_of_previous_; }
 
@@ -254,14 +255,15 @@ public:
     muse::draw::Font font() const;
     muse::draw::FontMetrics font_metrics() const;
 
-    bool is_property_linked_to_master(Pid id) const override;
-    bool is_unlinked_from_master() const override;
+    bool is_property_linked_to_master_impl(Pid id) const;
+    bool is_unlinked_from_master_impl() const;
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
     PropertyValue property_default_impl(Pid id) const;
     PropertyValue property_default_with_style(Pid id, Sid sid) const;
     void change_property(Pid id, const PropertyValue &v, PropertyFlags ps) override;
     Sid get_property_style_impl(Pid) const;
+    int get_property_flags_idx_impl(Pid id) const;
     void style_changed() override;
 
     // helper functions
@@ -277,7 +279,7 @@ public:
 
     void init_text_style_type(TextStyleType id);
     void init_text_style_type(TextStyleType id, bool preserve_different);
-    void init_element_style(const ElementStyle *) override;
+    void init_element_style_impl(const ElementStyle *);
 
     static const loia::String undefined_font_family;
     static const double undefined_font_size;
@@ -392,7 +394,7 @@ public:
 
     void set_text_angle(double v) { text_angle_ = v; }
 
-    PointF default_pos() const override;
+    PointF default_pos_impl() const;
 
 protected:
     TextBase(const ElementType &type, EngravingObject *parent = 0, TextStyleType tid = TextStyleType::DEFAULT,
@@ -426,7 +428,6 @@ private:
     void init_text_element_style_with(const ElementStyle *ss, bool (*setter)(TextBase &, Pid, const PropertyValue &));
     loia::String gen_text(const LayoutData *ldata, bool source_only = false) const;
 
-    int get_property_flags_idx(Pid id) const override;
     loia::String strip_text(bool, bool, bool) const;
 
     void init_base_format();

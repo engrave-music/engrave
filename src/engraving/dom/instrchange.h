@@ -60,7 +60,7 @@ public:
 
     PropertyValue property_default_impl(Pid) const;
 
-    bool place_multiple() const override { return false; }
+    bool place_multiple_impl() const { return false; }
 
 private:
 

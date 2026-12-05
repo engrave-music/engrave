@@ -149,7 +149,7 @@ public:
 
     bool is_mid_measure_clef() const;
 
-    void manage_exclusion_from_parts(bool exclude) override;
+    void manage_exclusion_from_parts_impl(bool exclude);
 
     struct LayoutData : public EngravingItem::LayoutData {
         SymId sym_id = SymId::NO_SYM;
