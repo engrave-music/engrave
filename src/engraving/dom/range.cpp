@@ -896,45 +896,47 @@ void ScoreRange::backup_note_spanners(const Fraction &stick, const Fraction &eti
     const loia::Vec<staff_idx_t> unique_staves = score->unique_staves();
     loia::HashSet<const EngravingObject *> seen;
     auto collect_from_chord = [&](const Chord *chord) {
-        for (Note *note : chord->notes()) {
-            for (const auto *list : {&note->spanner_for(), &note->spanner_back()}) {
-                for (Spanner *sp : *list) {
-                    if (!is_note_anchored_line(sp) || seen.contains(sp)) {
+        const auto collect_list = [&](const auto &list) {
+            for (Spanner *sp : list) {
+                if (!is_note_anchored_line(sp) || seen.contains(sp)) {
+                    continue;
+                }
+                NoteSpannerBackup group;
+                for (EngravingObject *link_obj : sp->link_list()) {
+                    seen.insert(link_obj);
+                    if (!link_obj || !link_obj->is_engraving_item() || !to_engraving_item(link_obj)->is_spanner()) {
                         continue;
                     }
-                    NoteSpannerBackup group;
-                    for (EngravingObject *link_obj : sp->link_list()) {
-                        seen.insert(link_obj);
-                        if (!link_obj || !link_obj->is_engraving_item() || !to_engraving_item(link_obj)->is_spanner()) {
-                            continue;
-                        }
-                        Spanner *copy_sp = to_spanner(link_obj);
-                        if (!is_note_anchored_line(copy_sp)) {
-                            continue;
-                        }
-                        EngravingItem *start_el = copy_sp->start_element();
-                        EngravingItem *end_el = copy_sp->end_element();
-                        if (!start_el || !start_el->is_note() || !end_el || !end_el->is_note()) {
-                            continue;
-                        }
-                        Note *start_note = to_note(start_el);
-                        Note *end_note = to_note(end_el);
-                        NoteSpannerCopy copy;
-                        if (!make_note_endpoint_ref(start_note, copy.start) || !make_note_endpoint_ref(end_note, copy.end)) {
-                            continue;
-                        }
-                        copy.spanner = clone_note_spanner(*copy_sp);
-                        copy.spanner->move_to_dummy();
-                        copy.spanner->set_start_element(nullptr);
-                        copy.spanner->set_end_element(nullptr);
-                        copy.single_note = (start_note == end_note);
-                        group.copies.push_back(copy);
+                    Spanner *copy_sp = to_spanner(link_obj);
+                    if (!is_note_anchored_line(copy_sp)) {
+                        continue;
                     }
-                    if (!group.copies.empty()) {
-                        note_spanners_.push_back(std::move(group));
+                    EngravingItem *start_el = copy_sp->start_element();
+                    EngravingItem *end_el = copy_sp->end_element();
+                    if (!start_el || !start_el->is_note() || !end_el || !end_el->is_note()) {
+                        continue;
                     }
+                    Note *start_note = to_note(start_el);
+                    Note *end_note = to_note(end_el);
+                    NoteSpannerCopy copy;
+                    if (!make_note_endpoint_ref(start_note, copy.start) || !make_note_endpoint_ref(end_note, copy.end)) {
+                        continue;
+                    }
+                    copy.spanner = clone_note_spanner(*copy_sp);
+                    copy.spanner->move_to_dummy();
+                    copy.spanner->set_start_element(nullptr);
+                    copy.spanner->set_end_element(nullptr);
+                    copy.single_note = (start_note == end_note);
+                    group.copies.push_back(copy);
+                }
+                if (!group.copies.empty()) {
+                    note_spanners_.push_back(std::move(group));
                 }
             }
+        };
+        for (Note *note : chord->notes()) {
+            collect_list(note->spanner_for());
+            collect_list(note->spanner_back());
         }
     };
 

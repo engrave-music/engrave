@@ -24,6 +24,7 @@
 
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/small_vec.h>
 #include <loia/string.h>
 #include <loia/vec.h>
 
@@ -308,9 +309,12 @@ public:
     GuitarBend *dive_for() const;
     GuitarBend *dive_back() const;
 
-    Tie *tie_for() const { return tie_for_; }
+    Tie *tie_for() const;
+    Tie *tie_back() const;
 
-    Tie *tie_back() const { return tie_back_; }
+    TieId tie_for_id() const noexcept { return tie_for_; }
+
+    TieId tie_back_id() const noexcept { return tie_back_; }
 
     Tie *tie_for_non_partial() const;
     Tie *tie_back_non_partial() const;
@@ -401,18 +405,15 @@ public:
 
     void set_play_events(const NoteEventList &l) { play_events_ = l; }
 
-    const loia::Vec<Spanner *> &spanner_for() const { return spanner_for_; }
+    loia::SmallVec<Spanner *, 4> spanner_for() const;
+    loia::SmallVec<Spanner *, 4> spanner_back() const;
 
-    const loia::Vec<Spanner *> &spanner_back() const { return spanner_back_; }
+    const loia::Vec<SpannerId> &spanner_for_ids() const noexcept { return spanner_for_; }
 
-    void add_spanner_back(Spanner *e) {
-        if (!muse::contains(spanner_back_, e)) {
-            spanner_back_.push_back(e);
-        }
-    }
+    const loia::Vec<SpannerId> &spanner_back_ids() const noexcept { return spanner_back_; }
 
-    bool remove_spanner_back(Spanner *e) { return muse::remove(spanner_back_, e); }
-
+    void add_spanner_back(Spanner *e);
+    bool remove_spanner_back(Spanner *e);
     void add_spanner_for(Spanner *e);
     bool remove_spanner_for(Spanner *e);
 
@@ -604,8 +605,8 @@ private:
 
     Accidental *accidental_ = nullptr;
 
-    Tie *tie_for_ = nullptr;
-    Tie *tie_back_ = nullptr;
+    TieId tie_for_{};
+    TieId tie_back_{};
 
     bool harmonic_ = false;
 
@@ -613,8 +614,8 @@ private:
 
     ElementList el_; // fingering, other text, symbols or images
     NoteEventList play_events_;
-    loia::Vec<Spanner *> spanner_for_;
-    loia::Vec<Spanner *> spanner_back_;
+    loia::Vec<SpannerId> spanner_for_;
+    loia::Vec<SpannerId> spanner_back_;
 
     TieJumpPointList jump_points_{this};
 };

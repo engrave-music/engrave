@@ -201,7 +201,7 @@ struct DomAccessor {
     void change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff, bool change_links_parents = true);
 
     void add_unmanaged_spanner(Spanner *s);
-    const loia::Vec<Spanner *> &unmanaged_spanners() const;
+    loia::Vec<Spanner *> unmanaged_spanners() const;
 
 private:
     LayoutContext *get_score_ = nullptr;

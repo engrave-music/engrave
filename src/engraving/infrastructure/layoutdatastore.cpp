@@ -449,7 +449,8 @@ void LayoutDataStore::retire_spanner_refs(const Spanner &spanner) {
             retire_measure_borrowers(*m);
         }
     }
-    const auto is_retired = [&](const Spanner *s) { return s == &spanner; };
+    const SpannerId retired_id{spanner.dom_id()};
+    const auto is_retired = [retired_id](SpannerId id) noexcept { return id == retired_id; };
     records_->pool<Chord::LayoutData>().for_each_live(
         [&](EngravingItem &owner, Chord::LayoutData &) { to_chord(&owner)->remove_spanner_borrowers(is_retired); });
     for_each_score_chord(score_, [&](Chord &chord) {
@@ -580,7 +581,12 @@ void LayoutDataStore::retire_shared_auxiliary_output() {
         [](EngravingItem &owner, Segment::LayoutData &) { to_segment(&owner)->clear_shapes(); });
     // A range pass can retain display chords/notes after their shared spanners are retired.
     if (!retired.empty()) {
-        const auto is_retired = [&](Spanner *span) { return retired.contains(span); };
+        loia::HashSet<SpannerId> retired_ids;
+        retired_ids.reserve(shared_spanners.size());
+        for (const Spanner *sp : shared_spanners) {
+            if (sp && !sp->dom_id().is_null()) retired_ids.insert(SpannerId{sp->dom_id()});
+        }
+        const auto is_retired = [&retired_ids](SpannerId id) noexcept { return retired_ids.contains(id); };
         records_->pool<Chord::LayoutData>().for_each_live(
             [&](EngravingItem &owner, Chord::LayoutData &) { to_chord(&owner)->remove_spanner_borrowers(is_retired); });
         for_each_score_chord(score_, [&](Chord &chord) {

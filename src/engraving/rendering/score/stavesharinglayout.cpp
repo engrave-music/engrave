@@ -879,8 +879,8 @@ bool StaveSharingLayout::check_note_spanners_for_unison(const Note *note1, const
         return false;
     }
 
-    const loia::Vec<Spanner *> &spanner_back1 = note1->spanner_back();
-    const loia::Vec<Spanner *> &spanner_back2 = note2->spanner_back();
+    const auto spanner_back1 = note1->spanner_back();
+    const auto spanner_back2 = note2->spanner_back();
     if (spanner_back1.size() != spanner_back2.size()) {
         return false;
     }
@@ -897,8 +897,8 @@ bool StaveSharingLayout::check_note_spanners_for_unison(const Note *note1, const
         }
     }
 
-    const loia::Vec<Spanner *> &spanner_for1 = note1->spanner_for();
-    const loia::Vec<Spanner *> &spanner_for2 = note2->spanner_for();
+    const auto spanner_for1 = note1->spanner_for();
+    const auto spanner_for2 = note2->spanner_for();
     if (spanner_for1.size() != spanner_for2.size()) {
         return false;
     }
@@ -1481,12 +1481,11 @@ void StaveSharingLayout::make_shared_ties_and_note_spanners(Note *origin_note, N
         connect_output(shared_tie_for, tie_for);
     }
 
-    const loia::Vec<Spanner *> &origin_spanner_back = origin_note->spanner_back();
-    const loia::Vec<Spanner *> &shared_spanner_back = shared_note->spanner_back();
+    const auto origin_spanner_back = origin_note->spanner_back();
 
     for (Spanner *spanner : origin_spanner_back) {
         Spanner *shared_spanner = nullptr;
-        for (Spanner *sp : shared_spanner_back) {
+        for (Spanner *sp : shared_note->spanner_back()) {
             if (sp && sp->type() == spanner->type()) {
                 shared_spanner = sp;
                 break;
@@ -1969,7 +1968,7 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
                             remove_shared_output(tie_back);
                         }
 
-                        for (Spanner *sp : loia::Vec<Spanner *>(note->spanner_back())) {
+                        for (Spanner *sp : note->spanner_back()) {
                             if (sp->origin_items().empty()) {
                                 remove_shared_output(sp);
                             }
@@ -1979,7 +1978,7 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
                             remove_shared_output(tie_for);
                         }
 
-                        for (Spanner *sp : loia::Vec<Spanner *>(note->spanner_for())) {
+                        for (Spanner *sp : note->spanner_for()) {
                             if (!sp->end_element() && sp->origin_items().empty()) {
                                 remove_shared_output(sp);
                             }

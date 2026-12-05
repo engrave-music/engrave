@@ -23,7 +23,10 @@ LinkGroupPool::LinkGroupPool(const DomPoolStore *dom_pool) : dom_pool_(dom_pool)
 
 LinkGroupPool::~LinkGroupPool() noexcept { assert(live_group_count_ == 0); }
 
-EngravingObject *LinkGroupPool::resolve(DomId id) const noexcept { return dom_pool_ ? dom_pool_->get_object(id) : nullptr; }
+EngravingObject *LinkGroupPool::resolve(DomId id) const noexcept {
+    assert(id.is_null() || !id.is_layout_pool());
+    return dom_pool_ ? dom_pool_->get_object(id) : nullptr;
+}
 
 uint32_t LinkGroupPool::allocate_group() {
     uint32_t gid = free_head_;
@@ -53,6 +56,7 @@ void LinkGroupPool::free_group(uint32_t group_id) noexcept {
 
 uint32_t LinkGroupPool::create_group(DomId first, DomId second) {
     assert(!first.is_null() && !second.is_null() && first != second);
+    assert(!first.is_layout_pool() && !second.is_layout_pool());
     const uint32_t gid = allocate_group();
     auto &m = groups_[gid].members;
     m.push_back(first);
@@ -62,7 +66,7 @@ uint32_t LinkGroupPool::create_group(DomId first, DomId second) {
 
 void LinkGroupPool::add_member(uint32_t group_id, DomId member) {
     assert(group_id != 0 && group_id < groups_.size());
-    assert(!member.is_null());
+    assert(!member.is_null() && !member.is_layout_pool());
     assert(!contains(group_id, member));
     groups_[group_id].members.push_back(member);
 }

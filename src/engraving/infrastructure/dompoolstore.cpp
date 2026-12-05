@@ -106,12 +106,14 @@ constinit const loia::Array<GetObjectFn, 256> g_get_object_table = make_get_tabl
 
 } // namespace
 
-DomPoolStore::DomPoolStore(DomPoolKind kind) : pools_(loia::make_box<Pools>()), pool_kind_(kind) {}
+DomPoolStore::DomPoolStore(DomPoolKind kind) : pools_(loia::make_box<Pools>(kind == DomPoolKind::LayoutPool)), pool_kind_(kind) {
+    assert(kind == DomPoolKind::AuthoredPool || kind == DomPoolKind::LayoutPool);
+}
 
 DomPoolStore::~DomPoolStore() noexcept = default;
 
 EngravingObject *DomPoolStore::get_object(DomId id) const noexcept {
-    if (id.is_null()) return nullptr;
+    if (id.is_null() || id.is_layout_pool() != is_layout_pool()) return nullptr;
     return g_get_object_table[static_cast<unsigned char>(id.type())](*pools_, id);
 }
 
@@ -131,6 +133,7 @@ void DomPoolStore::release_all_empty_chunks() noexcept {
 
 template <typename T>
 T *DomPoolStore::get_concrete(DomId id) const noexcept {
+    if (id.is_null() || id.is_layout_pool() != is_layout_pool()) return nullptr;
     return pools_->typed<T>().get(id);
 }
 

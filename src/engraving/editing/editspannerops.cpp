@@ -467,9 +467,13 @@ void Score::remove_stale_tie_jump_points(bool undo) {
     }
 
     // Copy, invalid slurs could be removed
-    auto spanner_map = spanner();
-    for (auto &interval : spanner_map) {
-        Spanner *sp = interval.second;
+    loia::Vec<SpannerId> spanner_ids;
+    spanner_ids.reserve(spanner_.size());
+    for (const auto &[_, id] : spanner_.id_map()) {
+        spanner_ids.push_back(id);
+    }
+    for (SpannerId id : spanner_ids) {
+        Spanner *sp = resolve(id);
         if (!sp || !sp->is_slur()) {
             continue;
         }

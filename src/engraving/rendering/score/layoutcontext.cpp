@@ -350,11 +350,8 @@ void DomAccessor::add_unmanaged_spanner(Spanner *s) {
     score()->add_unmanaged_spanner(s);
 }
 
-const loia::Vec<Spanner *> &DomAccessor::unmanaged_spanners() const {
-    IF_ASSERT_FAILED(score()) {
-        static const loia::Vec<Spanner *> dummy;
-        return dummy;
-    }
+loia::Vec<Spanner *> DomAccessor::unmanaged_spanners() const {
+    IF_ASSERT_FAILED(score()) { return {}; }
     return score()->unmanaged_spanners();
 }
 

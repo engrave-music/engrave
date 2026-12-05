@@ -187,6 +187,11 @@ Score::Score(const EngravingServices &services, bool is_master, MasterScore *mas
     renderer()->create_layout_data_store(*this);
 }
 
+void Score::bind_layout_data_store(rendering::score::LayoutDataStore *store) {
+    layout_data_store_ = store;
+    layout_dom_pool_ = store ? &store->dom_pool() : nullptr;
+}
+
 const loia::Vec<Page *> &Score::pages() const {
     static const loia::Vec<Page *> empty;
     return layout_data_store_ ? layout_data_store_->score_output().pages : empty;
@@ -1958,13 +1963,30 @@ void Score::on_time_inserted(const Fraction &tick, const Fraction &len, const lo
     }
 }
 
+loia::Vec<Spanner *> Score::unmanaged_spanners() const {
+    loia::Vec<Spanner *> result;
+    result.reserve(unmanaged_spanner_.size());
+    for (SpannerId id : unmanaged_spanner_) {
+        if (Spanner *sp = resolve(id)) {
+            result.push_back(sp);
+        }
+    }
+    return result;
+}
+
 void Score::add_unmanaged_spanner(Spanner *s) {
-    if (!muse::contains(unmanaged_spanner_, s)) {
-        unmanaged_spanner_.push_back(s);
+    if (!s) return;
+    assert(!s->dom_id().is_null());
+    const SpannerId id{s->dom_id()};
+    if (!muse::contains(unmanaged_spanner_, id)) {
+        unmanaged_spanner_.push_back(id);
     }
 }
 
-void Score::remove_unmanaged_spanner(Spanner *s) { muse::remove(unmanaged_spanner_, s); }
+void Score::remove_unmanaged_spanner(Spanner *s) {
+    if (!s || s->dom_id().is_null()) return;
+    muse::remove(unmanaged_spanner_, SpannerId{s->dom_id()});
+}
 
 loia::Vec<staff_idx_t> Score::unique_staves() const {
     loia::Vec<staff_idx_t> sl;

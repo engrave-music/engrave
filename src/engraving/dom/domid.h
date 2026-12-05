@@ -38,6 +38,8 @@ enum class DomPoolKind : uint8_t {
 };
 
 struct DomId {
+    static constexpr uint32_t layout_pool_bit = 0x80000000u;
+    static constexpr uint32_t slot_mask = 0x7FFFFFFFu;
     static constexpr uint32_t gen_mask = 0x00FFFFFFu;
     static constexpr uint32_t max_generation = 0x00FFFFFFu;
     static constexpr uint32_t type_shift = 24u;
@@ -45,24 +47,26 @@ struct DomId {
     uint32_t slot = 0;
     uint32_t gen_type = 0;
 
-    constexpr bool is_null() const noexcept { return slot == 0; }
+    constexpr bool is_null() const noexcept { return (slot & slot_mask) == 0; }
 
-    explicit constexpr operator bool() const noexcept { return slot != 0; }
+    explicit constexpr operator bool() const noexcept { return !is_null(); }
+
+    constexpr bool is_layout_pool() const noexcept { return (slot & layout_pool_bit) != 0; }
 
     constexpr uint32_t index() const noexcept {
-        assert(slot != 0);
-        return slot - 1u;
+        assert(!is_null());
+        return (slot & slot_mask) - 1u;
     }
 
     constexpr uint32_t generation() const noexcept { return gen_type & gen_mask; }
 
     constexpr ElementType type() const noexcept { return static_cast<ElementType>(gen_type >> type_shift); }
 
-    static constexpr DomId make(uint32_t slot1, uint32_t gen, ElementType type) noexcept {
-        assert(slot1 != 0);
+    static constexpr DomId make(uint32_t slot1, uint32_t gen, ElementType type, bool layout_pool = false) noexcept {
+        assert(slot1 != 0 && (slot1 & layout_pool_bit) == 0);
         assert(gen >= 1u && gen <= max_generation);
         return DomId{
-            slot1,
+            slot1 | (layout_pool ? layout_pool_bit : 0u),
             (static_cast<uint32_t>(static_cast<unsigned char>(type)) << type_shift) | (gen & gen_mask),
         };
     }
@@ -91,6 +95,8 @@ struct DomHandle {
     }
 
     constexpr bool is_null() const noexcept { return id.is_null(); }
+
+    constexpr bool is_layout_pool() const noexcept { return id.is_layout_pool(); }
 
     explicit constexpr operator bool() const noexcept { return static_cast<bool>(id); }
 

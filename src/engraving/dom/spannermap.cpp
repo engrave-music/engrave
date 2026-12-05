@@ -22,28 +22,49 @@
 
 #include "spannermap.h"
 
+#include <cassert>
+
 #include <loia/btree.h>
+#include <loia/utility.h>
 
 #include "log.h"
 #include "part.h"
+#include "score.h"
 #include "spanner.h"
 
 using namespace mu;
 
 namespace mu::engraving {
+
+Spanner *SpannerMap::resolve_spanner(const Score *score, SpannerId id) noexcept { return score ? score->resolve(id) : nullptr; }
+
+void SpannerMap::populate_results() const {
+    results_.clear();
+    results_.reserve(id_results_.size());
+    for (const IdInterval &iv : id_results_) {
+        if (Spanner *sp = resolve_spanner(score_, iv.value)) {
+            Interval resolved;
+            resolved.start = iv.start;
+            resolved.stop = iv.stop;
+            resolved.value = sp;
+            results_.push_back(resolved);
+        }
+    }
+}
+
 //---------------------------------------------------------
 //   update
 //   updates the internal lookup tree, not the map itself
 //---------------------------------------------------------
 
 void SpannerMap::update() const {
-    IntervalList regular_intervals;
-    IntervalList collision_free_intervals;
+    IdIntervalList regular_intervals;
+    IdIntervalList collision_free_intervals;
 
     collect_intervals(regular_intervals, collision_free_intervals);
 
-    index_.build(std::move(regular_intervals));
-    collision_free_index_.build(std::move(collision_free_intervals));
+    index_.build(loia::move(regular_intervals));
+    collision_free_index_.build(loia::move(collision_free_intervals));
     dirty_ = false;
 }
 
@@ -57,11 +78,12 @@ const SpannerMap::IntervalList &SpannerMap::find_contained(int start, int stop, 
     }
 
     if (exclude_collisions) {
-        collision_free_index_.find_contained(start, stop, results_);
+        collision_free_index_.find_contained(start, stop, id_results_);
     } else {
-        index_.find_contained(start, stop, results_);
+        index_.find_contained(start, stop, id_results_);
     }
 
+    populate_results();
     return results_;
 }
 
@@ -75,16 +97,17 @@ const SpannerMap::IntervalList &SpannerMap::find_overlapping(int start, int stop
     }
 
     if (exclude_collisions) {
-        collision_free_index_.find_overlapping(start, stop, results_);
+        collision_free_index_.find_overlapping(start, stop, id_results_);
     } else {
-        index_.find_overlapping(start, stop, results_);
+        index_.find_overlapping(start, stop, id_results_);
     }
 
+    populate_results();
     return results_;
 }
 
-void SpannerMap::collect_intervals(IntervalList &regular_intervals, IntervalList &collision_free_intervals) const {
-    using IntervalsByType = loia::BTreeMap<ElementType, IntervalList>;
+void SpannerMap::collect_intervals(IdIntervalList &regular_intervals, IdIntervalList &collision_free_intervals) const {
+    using IntervalsByType = loia::BTreeMap<ElementType, IdIntervalList>;
     using IntervalsByPart = loia::BTreeMap<ID, IntervalsByType>;
 
     IntervalsByPart intervals_by_part;
@@ -94,27 +117,31 @@ void SpannerMap::collect_intervals(IntervalList &regular_intervals, IntervalList
     //!     with each other.
     constexpr int colliding_spanners_padding = 1;
 
-    for (const auto &pair : *this) {
-        Spanner *spanner = pair.second;
+    for (const auto &pair : map_) {
+        Spanner *spanner = resolve_spanner(score_, pair.second);
+        if (!spanner) {
+            continue;
+        }
 
         int new_spanner_start_tick = spanner->tick().ticks();
         int new_spanner_end_tick = spanner->tick2().ticks();
 
         IntervalsByType &intervals_by_type = intervals_by_part[spanner->part()->id()];
-        IntervalList &interval_list = intervals_by_type[spanner->type()];
+        IdIntervalList &interval_list = intervals_by_type[spanner->type()];
 
         if (!interval_list.empty()) {
             auto &last_interval = interval_list.back();
             if (last_interval.stop >= new_spanner_start_tick) {
-                if (!last_interval.value->is_linked(spanner)) {
+                Spanner *last_spanner = resolve_spanner(score_, last_interval.value);
+                if (!last_spanner || !last_spanner->is_linked(spanner)) {
                     last_interval.stop = new_spanner_start_tick - colliding_spanners_padding;
                 }
             }
         }
 
-        interval_list.emplace_back(new_spanner_start_tick, new_spanner_end_tick, spanner);
+        interval_list.emplace_back(new_spanner_start_tick, new_spanner_end_tick, pair.second);
 
-        regular_intervals.emplace_back(new_spanner_start_tick, new_spanner_end_tick, spanner);
+        regular_intervals.emplace_back(new_spanner_start_tick, new_spanner_end_tick, pair.second);
     }
 
     for (const auto &pair : intervals_by_part) {
@@ -129,7 +156,12 @@ void SpannerMap::collect_intervals(IntervalList &regular_intervals, IntervalList
 //---------------------------------------------------------
 
 void SpannerMap::add_spanner(Spanner *s) {
-    emplace(s->tick().ticks(), s);
+    assert(s != nullptr && !s->dom_id().is_null());
+    if (!score_) {
+        score_ = s->score();
+    }
+    map_.emplace(s->tick().ticks(), SpannerId{s->dom_id()});
+    results_.clear();
     dirty_ = true;
 }
 
@@ -138,9 +170,14 @@ void SpannerMap::add_spanner(Spanner *s) {
 //---------------------------------------------------------
 
 bool SpannerMap::remove_spanner(Spanner *s) {
-    for (auto i = begin(); i != end(); ++i) {
-        if (i->second == s) {
-            erase(i);
+    if (!s || s->dom_id().is_null()) {
+        return false;
+    }
+    const SpannerId target{s->dom_id()};
+    for (auto i = map_.begin(); i != map_.end(); ++i) {
+        if (i->second == target) {
+            map_.erase(i);
+            results_.clear();
             dirty_ = true;
             return true;
         }
@@ -156,8 +193,9 @@ bool SpannerMap::remove_spanner(Spanner *s) {
 
 void SpannerMap::dump() const {
     LOGD("SpannerMap::dump");
-    for (auto i = begin(); i != end(); ++i) {
-        LOGD("   %5d: %s %p", i->first, i->second->type_name(), i->second);
+    for (auto i = map_.cbegin(); i != map_.cend(); ++i) {
+        Spanner *sp = resolve_spanner(score_, i->second);
+        LOGD("   %5d: %s %p", i->first, sp ? sp->type_name() : "<dead>", sp);
     }
 }
 

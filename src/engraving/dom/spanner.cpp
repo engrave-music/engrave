@@ -302,7 +302,7 @@ void Spanner::compute_start_element() {
 }
 
 void Spanner::compute_start_element_impl() {
-    EngravingItem *old_start_element = start_element_;
+    EngravingItem *old_start_element = start_element();
 
     do_compute_start_element();
 
@@ -310,7 +310,8 @@ void Spanner::compute_start_element_impl() {
         to_chord(old_start_element)->remove_starting_spanner(this);
     }
 
-    Chord *start_chord = start_element_ && start_element_->is_chord() ? to_chord(start_element_) : nullptr;
+    EngravingItem *new_start_element = start_element();
+    Chord *start_chord = new_start_element && new_start_element->is_chord() ? to_chord(new_start_element) : nullptr;
     if (start_chord) {
         start_chord->add_starting_spanner(this);
     }
@@ -324,19 +325,19 @@ void Spanner::do_compute_start_element() {
                 return;
             }
             if (system_flag()) {
-                start_element_ = start_segment();
+                set_start_element(start_seg);
             } else {
                 EngravingItem *start_el =
                     score()->normalize_state.running ? start_seg->element(track()) : start_seg->effective_element(track());
                 if (start_el) {
-                    start_element_ = start_el;
+                    set_start_element(start_el);
                 } else {
                     if (score()->normalize_state.running)
-                        start_element_ = start_seg->first_element(track2staff(track()));
+                        set_start_element(start_seg->first_element(track2staff(track())));
                     else
                         for (auto voice = track_zero_voice(track()); voice < track_zero_voice(track()) + voices; ++voice) {
                             if (auto *item = start_seg->effective_element(voice)) {
-                                start_element_ = item;
+                                set_start_element(item);
                                 break;
                             }
                         }
@@ -344,15 +345,15 @@ void Spanner::do_compute_start_element() {
             }
         } break;
 
-        case Anchor::MEASURE: start_element_ = score()->tick2measure(tick()); break;
+        case Anchor::MEASURE: set_start_element(score()->tick2measure(tick())); break;
 
-        case Anchor::CHORDREST: start_element_ = start_cr(); break;
+        case Anchor::CHORDREST: set_start_element(start_cr()); break;
         case Anchor::NOTE: break;
     }
 }
 
 void Spanner::compute_end_element() {
-    EngravingItem *old_end_element = end_element_;
+    EngravingItem *old_end_element = end_element();
 
     do_compute_end_element();
 
@@ -360,7 +361,8 @@ void Spanner::compute_end_element() {
         to_chord(old_end_element)->remove_ending_spanner(this);
     }
 
-    Chord *end_chord = end_element_ && end_element_->is_chord() ? to_chord(end_element_) : nullptr;
+    EngravingItem *new_end_element = end_element();
+    Chord *end_chord = new_end_element && new_end_element->is_chord() ? to_chord(new_end_element) : nullptr;
     if (end_chord) {
         end_chord->add_ending_spanner(this);
     }
@@ -390,20 +392,20 @@ void Spanner::do_compute_end_element_impl() {
                 return;
             }
             if (system_flag()) {
-                end_element_ = end_seg;
+                set_end_element_impl(end_seg);
             } else {
                 track_idx_t track_idx = effective_track2();
                 EngravingItem *end_el =
                     score()->normalize_state.running ? end_seg->element(track_idx) : end_seg->effective_element(track_idx);
                 if (end_el) {
-                    end_element_ = end_el;
+                    set_end_element_impl(end_el);
                 } else {
                     if (score()->normalize_state.running)
-                        end_element_ = end_seg->first_element(track2staff(track_idx));
+                        set_end_element_impl(end_seg->first_element(track2staff(track_idx)));
                     else
                         for (auto voice = track_zero_voice(track_idx); voice < track_zero_voice(track_idx) + voices; ++voice) {
                             if (auto *item = end_seg->effective_element(voice)) {
-                                end_element_ = item;
+                                set_end_element_impl(item);
                                 break;
                             }
                         }
@@ -411,10 +413,10 @@ void Spanner::do_compute_end_element_impl() {
             }
         } break;
 
-        case Anchor::MEASURE: end_element_ = score()->tick2measure(tick2() - Fraction(1, 1920)); break;
+        case Anchor::MEASURE: set_end_element_impl(score()->tick2measure(tick2() - Fraction(1, 1920))); break;
 
         case Anchor::NOTE: break;
-        case Anchor::CHORDREST: end_element_ = end_cr(); break;
+        case Anchor::CHORDREST: set_end_element_impl(end_cr()); break;
     }
 }
 
@@ -525,12 +527,14 @@ Chord *Spanner::start_chord() {
     if (anchor() != Anchor::CHORDREST) {
         return nullptr;
     }
-    if (!start_element_) {
-        start_element_ = find_start_chord();
+    EngravingItem *se = start_element();
+    if (!se) {
+        se = find_start_chord();
+        set_start_element(se);
     }
 
-    if (start_element_ && start_element_->is_chord()) {
-        return to_chord(start_element_);
+    if (se && se->is_chord()) {
+        return to_chord(se);
     }
 
     return nullptr;
@@ -540,12 +544,14 @@ Chord *Spanner::end_chord() {
     if (anchor() != Anchor::CHORDREST) {
         return nullptr;
     }
-    if (!end_element_ && type() == ElementType::SLUR) {
-        end_element_ = find_end_chord();
+    EngravingItem *ee = end_element();
+    if (!ee && type() == ElementType::SLUR) {
+        ee = find_end_chord();
+        set_end_element_impl(ee);
     }
 
-    if (end_element_ && end_element_->is_chord()) {
-        return to_chord(end_element_);
+    if (ee && ee->is_chord()) {
+        return to_chord(ee);
     }
 
     return nullptr;
@@ -553,20 +559,24 @@ Chord *Spanner::end_chord() {
 
 ChordRest *Spanner::start_cr() {
     assert(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
-    if (!start_element_ || start_element_->score() != score()) {
+    EngravingItem *se = start_element();
+    if (!se || se->score() != score()) {
         // TODO: This is a bit weird and prevents this method from being const...
-        start_element_ = find_start_cr();
+        se = find_start_cr();
+        set_start_element(se);
     }
-    return (start_element_ && start_element_->is_chord_rest()) ? to_chord_rest(start_element_) : nullptr;
+    return (se && se->is_chord_rest()) ? to_chord_rest(se) : nullptr;
 }
 
 ChordRest *Spanner::end_cr() {
     assert(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
-    if ((!end_element_ || end_element_->score() != score())) {
+    EngravingItem *ee = end_element();
+    if ((!ee || ee->score() != score())) {
         // TODO: This is a bit weird and prevents this method from being const...
-        end_element_ = find_end_cr();
+        ee = find_end_cr();
+        set_end_element_impl(ee);
     }
-    return (end_element_ && end_element_->is_chord_rest()) ? to_chord_rest(end_element_) : nullptr;
+    return (ee && ee->is_chord_rest()) ? to_chord_rest(ee) : nullptr;
 }
 
 Chord *Spanner::find_start_chord() const {
@@ -690,27 +700,33 @@ bool Spanner::element_applies_to_track_impl(const track_idx_t ref_track) const {
            EngravingItem::element_applies_to_track(track2(), ref_track, voice_assignment, part());
 }
 
-Measure *Spanner::start_measure() const { return to_measure(start_element_); }
+EngravingItem *Spanner::start_element() const { return resolve(start_element_); }
+
+EngravingItem *Spanner::end_element() const { return resolve(end_element_); }
+
+Measure *Spanner::start_measure() const { return to_measure(start_element()); }
 
 Measure *Spanner::end_measure() const {
     assert(anchor() == Spanner::Anchor::MEASURE);
-    return to_measure(end_element_);
+    return to_measure(end_element());
 }
 
 Measure *Spanner::find_start_measure() const {
-    if (!start_element_) {
+    EngravingItem *se = start_element();
+    if (!se) {
         return nullptr;
     }
 
-    return to_measure(start_element_->find_ancestor(ElementType::MEASURE));
+    return to_measure(se->find_ancestor(ElementType::MEASURE));
 }
 
 Measure *Spanner::find_end_measure() const {
-    if (!end_element_) {
+    EngravingItem *ee = end_element();
+    if (!ee) {
         return nullptr;
     }
 
-    return to_measure(end_element_->find_ancestor(ElementType::MEASURE));
+    return to_measure(ee->find_ancestor(ElementType::MEASURE));
 }
 
 void Spanner::set_visible_impl(bool f) {
@@ -786,8 +802,9 @@ void Spanner::set_start_element(EngravingItem *e) {
     if (anchor() == Anchor::NOTE) {
         assert(!e || e->is_note());
     }
+    assert(!e || !e->dom_id().is_null());
 #endif
-    start_element_ = e;
+    start_element_ = dom_handle(e);
 }
 
 void Spanner::set_end_element(EngravingItem *e) {
@@ -803,8 +820,9 @@ void Spanner::set_end_element_impl(EngravingItem *e) {
     if (anchor() == Anchor::NOTE) {
         assert(!e || e->is_note());
     }
+    assert(!e || !e->dom_id().is_null());
 #endif
-    end_element_ = e;
+    end_element_ = dom_handle(e);
 }
 
 void Spanner::set_tick(const Fraction &v) {

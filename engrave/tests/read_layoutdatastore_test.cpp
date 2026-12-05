@@ -1058,10 +1058,10 @@ TEST(LayoutDataStore, SpannerDestructionAfterDiscardPrunesChordSpannerSets) {
     auto *slur_with_ldata = attach_slur(chords[0], chords[1]);
     auto *slur_cold = attach_slur(chords[2], chords[3]);
     master.ensure_layout();
-    ASSERT_NE(chords[0]->starting_spanners().find(slur_with_ldata), chords[0]->starting_spanners().end());
-    ASSERT_NE(chords[1]->ending_spanners().find(slur_with_ldata), chords[1]->ending_spanners().end());
-    ASSERT_NE(chords[2]->starting_spanners().find(slur_cold), chords[2]->starting_spanners().end());
-    ASSERT_NE(chords[3]->ending_spanners().find(slur_cold), chords[3]->ending_spanners().end());
+    ASSERT_TRUE(chords[0]->starting_spanner_ids().contains(SpannerId{slur_with_ldata->dom_id()}));
+    ASSERT_TRUE(chords[1]->ending_spanner_ids().contains(SpannerId{slur_with_ldata->dom_id()}));
+    ASSERT_TRUE(chords[2]->starting_spanner_ids().contains(SpannerId{slur_cold->dom_id()}));
+    ASSERT_TRUE(chords[3]->ending_spanner_ids().contains(SpannerId{slur_cold->dom_id()}));
 
     // Discard layout output: pools are drained while source chords still track spanners.
     engrave::DocumentAccess::impl(document).discard_layout_output(master);

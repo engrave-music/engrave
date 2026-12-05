@@ -32,6 +32,7 @@
 #include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/small_vec.h>
 #include <loia/vec.h>
 
 #include "articulation.h"
@@ -535,17 +536,17 @@ public:
 
     Ornament *find_ornament(bool for_playback = false) const;
 
-    const loia::FlatSet<Spanner *> &starting_spanners() const { return starting_spanners_; }
+    loia::SmallVec<Spanner *, 4> starting_spanners() const;
+    loia::SmallVec<Spanner *, 4> ending_spanners() const;
 
-    const loia::FlatSet<Spanner *> &ending_spanners() const { return ending_spanners_; }
+    const loia::FlatSet<SpannerId> &starting_spanner_ids() const noexcept { return starting_spanners_; }
+
+    const loia::FlatSet<SpannerId> &ending_spanner_ids() const noexcept { return ending_spanners_; }
 
     void add_starting_spanner(Spanner *spanner);
-
-    void remove_starting_spanner(Spanner *spanner) { starting_spanners_.erase(spanner); }
-
+    void remove_starting_spanner(Spanner *spanner);
     void add_ending_spanner(Spanner *spanner);
-
-    void remove_ending_spanner(Spanner *spanner) { ending_spanners_.erase(spanner); }
+    void remove_ending_spanner(Spanner *spanner);
 
     void remove_spanner_borrowers(auto is_retired) {
         starting_spanners_.erase_if(is_retired);
@@ -643,8 +644,8 @@ private:
     bool no_stem_ = false;
     PlayEventType play_event_type_ = PlayEventType::AUTO; // play events were modified by user
 
-    loia::FlatSet<Spanner *> starting_spanners_; // spanners starting on this item
-    loia::FlatSet<Spanner *> ending_spanners_;   // spanners ending on this item
+    loia::FlatSet<SpannerId> starting_spanners_; // spanners starting on this item
+    loia::FlatSet<SpannerId> ending_spanners_;   // spanners ending on this item
 
     AutoOnOff combine_voice_ = AutoOnOff::AUTO;
 

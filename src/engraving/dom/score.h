@@ -164,6 +164,7 @@ private:
     LinkGroupPool *link_pool_ = nullptr;
     // Borrowed from Document's output owner, or renderer-owned import scratch.
     rendering::score::LayoutDataStore *layout_data_store_ = nullptr;
+    DomPoolStore *layout_dom_pool_ = nullptr;
     DECLARE_CLASSOF(ElementType::SCORE)
 
 public:
@@ -537,9 +538,24 @@ public:
 
     rendering::score::LayoutDataStore *layout_data_store() const { return layout_data_store_; }
 
-    void bind_layout_data_store(rendering::score::LayoutDataStore *store) { layout_data_store_ = store; }
+    void bind_layout_data_store(rendering::score::LayoutDataStore *store);
 
     DomPoolStore *dom_pool() const noexcept { return dom_pool_; }
+
+    DomPoolStore *layout_dom_pool() const noexcept { return layout_dom_pool_; }
+
+    template <typename T>
+    T *resolve(DomHandle<T> h) const noexcept {
+        if (h.is_null()) return nullptr;
+        const DomPoolStore *pool = h.id.is_layout_pool() ? layout_dom_pool_ : dom_pool_;
+        return pool ? pool->get(h) : nullptr;
+    }
+
+    EngravingObject *resolve_object(DomId id) const noexcept {
+        if (id.is_null()) return nullptr;
+        const DomPoolStore *pool = id.is_layout_pool() ? layout_dom_pool_ : dom_pool_;
+        return pool ? pool->get_object(id) : nullptr;
+    }
 
     LinkGroupPool *link_pool() const noexcept { return link_pool_; }
 
@@ -633,7 +649,7 @@ public:
 
     void append_measures(int num_measures);
 
-    const SpannerMap::Map &spanner() const { return spanner_.map(); }
+    SpannerMap::MapView spanner() const noexcept { return spanner_.map(); }
 
     SpannerMap &spanner_map() { return spanner_; }
 
@@ -645,7 +661,9 @@ public:
     void add_spanner(Spanner *, bool compute_start_end = true);
     void check_spanner(const Fraction &start_tick, const Fraction &last_tick, bool remove_orphans = true);
 
-    const loia::Vec<Spanner *> &unmanaged_spanners() const { return unmanaged_spanner_; }
+    loia::Vec<Spanner *> unmanaged_spanners() const;
+
+    const loia::Vec<SpannerId> &unmanaged_spanner_ids() const noexcept { return unmanaged_spanner_; }
 
     void add_unmanaged_spanner(Spanner *);
     void remove_unmanaged_spanner(Spanner *);
@@ -796,8 +814,8 @@ private:
 
     RangeLocks page_locks_;
 
-    SpannerMap spanner_;
-    loia::Vec<Spanner *> unmanaged_spanner_;
+    SpannerMap spanner_{this};
+    loia::Vec<SpannerId> unmanaged_spanner_;
 
     loia::Vec<loia::Vec<BracketItem *>> brackets_;
 
@@ -866,6 +884,11 @@ static inline Score *to_score(EngravingObject *e) {
 static inline const Score *to_score(const EngravingObject *e) {
     assert(!e || e->is_score());
     return static_cast<const Score *>(e);
+}
+
+template <typename T>
+inline T *EngravingObject::resolve(DomHandle<T> h) const noexcept {
+    return score_ ? score_->resolve(h) : nullptr;
 }
 
 struct ScoreLoad {

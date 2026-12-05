@@ -46,17 +46,29 @@ using namespace mu::engraving;
 //---------------------------------------------------------
 
 TieJumpPoint::TieJumpPoint(Note *note, bool active, int idx, bool following_note)
-    : note_(note), active_(active), following_note_(following_note) {
+    : note_(note ? NoteId{note->dom_id()} : NoteId{}), score_(note ? note->score() : nullptr), active_(active),
+      following_note_(following_note) {
+    assert(!note || !note->dom_id().is_null());
     id_ = "jumpPoint" + muse::text_ops::number(idx);
-    if (active && end_tie()) {
-        end_tie()->set_jump_point(this);
+    if (active && note && note->tie_back()) {
+        note->tie_back()->set_jump_point(this);
     }
 }
 
-Tie *TieJumpPoint::end_tie() const { return note_ ? note_->tie_back() : nullptr; }
+Note *TieJumpPoint::note() const {
+    if (note_.is_null()) return nullptr;
+    Score *sc = jump_point_list_ ? jump_point_list_->owner_score() : score_;
+    return sc ? sc->resolve(note_) : nullptr;
+}
+
+Tie *TieJumpPoint::end_tie() const {
+    Note *n = note();
+    return n ? n->tie_back() : nullptr;
+}
 
 void TieJumpPoint::change_active(bool v) {
-    Score *score = note_ ? note_->score() : nullptr;
+    Note *n = note();
+    Score *score = n ? n->score() : nullptr;
     if (!score || active_ == v) {
         return;
     }
@@ -90,6 +102,8 @@ void TieJumpPointList::clear() {
 }
 
 Tie *TieJumpPointList::start_tie() const { return note_ ? note_->tie_for() : nullptr; }
+
+Score *TieJumpPointList::owner_score() const { return note_ ? note_->score() : nullptr; }
 
 TieJumpPoint *TieJumpPointList::find_jump_point(const loia::String &id) {
     for (TieJumpPoint *jump_point : jump_points_) {

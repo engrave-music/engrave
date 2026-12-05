@@ -131,6 +131,7 @@ struct DestroyDispatch::Impl {
         if constexpr (!loia::is_same_v<T, Score> && !loia::is_same_v<T, MasterScore>) {
             const auto kind = o->pool_kind();
             if (kind != EngravingObject::PoolKind::Heap) {
+                assert(o->dom_id().is_layout_pool() == (kind == EngravingObject::PoolKind::LayoutPool));
                 const uint32_t slot_idx = o->dom_id().index();
                 DomPoolStore *pool = nullptr;
                 if (kind == EngravingObject::PoolKind::AuthoredPool) {

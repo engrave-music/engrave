@@ -110,7 +110,16 @@
 namespace mu::engraving {
 
 struct DomPoolStore::Pools {
-#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) TypedDomPool<Type, ChunkSize> pool_##Tag{ElementType::Tag};
+    explicit Pools(bool layout_pool) noexcept
+        : is_layout_pool(layout_pool)
+#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) , pool_##Tag(ElementType::Tag, layout_pool)
+#include "dompooltypes.inc"
+#undef ENGRAVE_DOM_POOL_TYPE
+    {
+    }
+
+    bool is_layout_pool = false;
+#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) TypedDomPool<Type, ChunkSize> pool_##Tag;
 #include "dompooltypes.inc"
 #undef ENGRAVE_DOM_POOL_TYPE
 
@@ -142,7 +151,8 @@ T *DomPoolStore::alloc_with(ConstructFn &&construct_fn) {
         return construct_fn(mem);
     });
     assert(ptr->dom_id() == id && ptr->pool_kind() == pool_kind_);
-    assert((pool_kind_ == DomPoolKind::LayoutPool) == ptr->is_layout_owned());
+    assert(id.is_layout_pool() == is_layout_pool());
+    assert(is_layout_pool() == ptr->is_layout_owned());
     return ptr;
 }
 
@@ -154,6 +164,9 @@ T *DomPoolStore::alloc(Args &&...args) {
 template <typename T>
 void DomPoolStore::destroy(T *ptr, uint32_t slot_index) noexcept {
     static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");
+    assert(ptr != nullptr);
+    assert(ptr->dom_id().is_layout_pool() == is_layout_pool());
+    assert(ptr->dom_id().index() == slot_index);
     pools_->typed<T>().destroy(ptr, slot_index);
 }
 

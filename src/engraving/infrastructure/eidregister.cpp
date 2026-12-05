@@ -56,12 +56,13 @@ EIDRegister::EIDRegister(const DomPoolStore *dom_pool) : dom_pool_(dom_pool) {
 bool EIDRegister::uses_dom_pool(const EngravingObject *item) const noexcept {
     if (!item || !dom_pool_) return false;
     if (item->pool_kind() != EngravingObject::PoolKind::AuthoredPool || item->dom_id().is_null()) return false;
+    assert(!item->dom_id().is_layout_pool());
     const Score *sc = item->score();
     return sc && sc->dom_pool() == dom_pool_;
 }
 
 const EIDRegister::PoolSlotMeta *EIDRegister::find_pool_meta(DomId id) const noexcept {
-    if (id.is_null() || is_side_id(id)) return nullptr;
+    if (id.is_null() || id.is_layout_pool() || is_side_id(id)) return nullptr;
     const auto type_idx = static_cast<unsigned char>(id.type());
     if (type_idx >= tot_element_types) return nullptr;
     const auto &vec = pool_slots_[type_idx];
@@ -74,7 +75,7 @@ const EIDRegister::PoolSlotMeta *EIDRegister::find_pool_meta(DomId id) const noe
 EIDRegister::PoolSlotMeta *EIDRegister::find_pool_meta_mut(DomId id) noexcept { return const_cast<PoolSlotMeta *>(find_pool_meta(id)); }
 
 const EIDRegister::SideSlot *EIDRegister::find_side_slot(DomId id) const noexcept {
-    if (id.is_null() || !is_side_id(id) || id.slot >= side_slots_.size()) return nullptr;
+    if (id.is_null() || id.is_layout_pool() || !is_side_id(id) || id.slot >= side_slots_.size()) return nullptr;
     const SideSlot &slot = side_slots_[id.slot];
     if (!slot.item || slot.generation != id.generation()) return nullptr;
     const ElementType expected = slot.item->is_score() ? ElementType::SCORE : ElementType::INVALID;
@@ -88,7 +89,7 @@ DomId EIDRegister::allocate_side_slot(EngravingObject *item) {
     if (slot1) {
         free_side_slot_ = side_slots_[slot1].next_free;
     } else {
-        if (side_slots_.size() >= loia::max_value<uint32_t>()) throw std::overflow_error("source handle space exhausted");
+        if (side_slots_.size() >= DomId::slot_mask) throw std::overflow_error("source handle space exhausted");
         slot1 = static_cast<uint32_t>(side_slots_.size());
         side_slots_.emplace_back();
     }
@@ -241,6 +242,7 @@ SourceHandle EIDRegister::enroll(EngravingObject &item) {
     if (const auto handle = handle_of(&item); handle.is_valid()) return handle;
     if (uses_dom_pool(&item)) {
         const DomId id = item.dom_id();
+        assert(!id.is_layout_pool());
         auto &vec = pool_slots_[static_cast<unsigned char>(id.type())];
         const uint32_t idx = id.index();
         if (idx >= vec.size()) vec.resize(idx + 1u, PoolSlotMeta{});

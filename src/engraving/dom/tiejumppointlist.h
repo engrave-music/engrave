@@ -25,8 +25,11 @@
 #include <loia/string.h>
 #include <loia/vec.h>
 
+#include "domid.h"
+
 namespace mu::engraving {
 struct Note;
+struct Score;
 struct Tie;
 struct TieJumpPointList;
 
@@ -37,7 +40,9 @@ struct TieJumpPoint {
 
     TieJumpPoint() {}
 
-    Note *note() const { return note_; }
+    Note *note() const;
+
+    NoteId note_id() const noexcept { return note_; }
 
     Tie *end_tie() const;
 
@@ -57,7 +62,8 @@ struct TieJumpPoint {
     TieJumpPointList *jump_point_list() { return jump_point_list_; }
 
 private:
-    Note *note_ = nullptr;
+    NoteId note_{};
+    Score *score_ = nullptr;
     bool active_ = false;
     loia::String id_;
     TieJumpPointList *jump_point_list_ = nullptr;
@@ -79,6 +85,7 @@ struct TieJumpPointList {
     bool empty() const { return jump_points_.empty(); }
 
     Tie *start_tie() const;
+    Score *owner_score() const;
 
     TieJumpPoint *find_jump_point(const loia::String &id);
     void toggle_jump_point(const loia::String &id);

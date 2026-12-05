@@ -52,6 +52,8 @@ struct DomPoolStore {
 
     DomPoolKind pool_kind() const noexcept { return pool_kind_; }
 
+    bool is_layout_pool() const noexcept { return pool_kind_ == DomPoolKind::LayoutPool; }
+
     template <typename T, typename ConstructFn>
     T *alloc_with(ConstructFn &&construct_fn);
 
@@ -63,7 +65,7 @@ struct DomPoolStore {
 
     template <typename T>
     T *get(DomHandle<T> h) const noexcept {
-        if (h.is_null()) return nullptr;
+        if (h.is_null() || h.id.is_layout_pool() != is_layout_pool()) return nullptr;
         if constexpr (DomPoolTypeTraits<T>::is_leaf) {
             return get_concrete<T>(h.id);
         } else {

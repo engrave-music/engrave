@@ -503,11 +503,13 @@ static void normalize_chord_anchors(Chord &chord) {
         if (auto *tie = note->tie_for()) tie->set_tick(chord.tick());
         // Note-owned lines do not live in Score::spanner_map(). Include incoming
         // lines too: a partial line may have only its end note in this score.
-        for (const auto *lines : {&note->spanner_for(), &note->spanner_back()}) {
-            for (Spanner *spanner : *lines) {
+        const auto normalize_lines = [](const auto &lines) {
+            for (Spanner *spanner : lines) {
                 if (spanner->is_glissando() || spanner->is_guitar_bend() || spanner->is_note_line()) normalize_note_spanner(*spanner);
             }
-        }
+        };
+        normalize_lines(note->spanner_for());
+        normalize_lines(note->spanner_back());
     }
 }
 

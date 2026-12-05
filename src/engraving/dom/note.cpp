@@ -587,48 +587,51 @@ Note::~Note() {
     delete accidental_;
     muse::delete_all(el_);
 
-    if (Tie *tf = tie_for_) {
-        tie_for_ = nullptr;
+    if (Tie *tf = tie_for()) {
+        const TieId tf_id = tie_for_;
+        tie_for_ = {};
         if (tf->parent() == this) {
-            if (Note *en = tf->end_note(); en && en->tie_back_ == tf) {
-                en->tie_back_ = nullptr;
+            if (Note *en = tf->end_note(); en && en->tie_back_ == tf_id) {
+                en->tie_back_ = {};
             }
             delete tf;
-        } else if (tf->start_note() == this) {
+        } else if (tf->start_element_id() == dom_handle<EngravingItem>()) {
             tf->set_start_note(nullptr);
         }
     }
 
-    if (Tie *tb = tie_back_) {
-        tie_back_ = nullptr;
+    if (Tie *tb = tie_back()) {
+        const TieId tb_id = tie_back_;
+        tie_back_ = {};
         if (tb->parent() == this) {
-            if (Note *sn = tb->start_note(); sn && sn->tie_for() == tb) {
+            if (Note *sn = tb->start_note(); sn && sn->tie_for_ == tb_id) {
                 sn->set_tie_for(nullptr);
             }
             delete tb;
-        } else if (tb->end_note() == this) {
+        } else if (tb->end_element_id() == dom_handle<EngravingItem>()) {
             tb->set_end_note(nullptr);
         }
     }
 
-    loia::Vec<Spanner *> outgoing;
+    loia::Vec<SpannerId> outgoing;
     outgoing.swap(spanner_for_);
-    for (Spanner *sp : outgoing) {
+    for (SpannerId sp_id : outgoing) {
+        Spanner *sp = resolve(sp_id);
         if (!sp) {
             continue;
         }
         if (sp->parent() == this) {
             if (EngravingItem *end_el = sp->end_element(); end_el && end_el->is_note()) {
-                muse::remove(to_note(end_el)->spanner_back_, sp);
+                muse::remove(to_note(end_el)->spanner_back_, sp_id);
             }
             delete sp;
-        } else if (sp->start_element() == this) {
+        } else if (sp->start_element_id() == dom_handle<EngravingItem>()) {
             sp->set_start_element(nullptr);
         }
     }
 
-    for (Spanner *sp : spanner_back_) {
-        if (sp && sp->end_element() == this) {
+    for (SpannerId sp_id : spanner_back_) {
+        if (Spanner *sp = resolve(sp_id); sp && sp->end_element_id() == dom_handle<EngravingItem>()) {
             sp->set_end_element(nullptr);
         }
     }
@@ -645,10 +648,10 @@ loia::Vec<Note *> Note::compound_notes() const {
         elements.push_back(note);
     }
 
-    for (Spanner *e : spanner_for_) {
+    for (Spanner *e : spanner_for()) {
         elements.push_back(to_note(e->end_element()));
     }
-    for (Spanner *e : spanner_back_) {
+    for (Spanner *e : spanner_back()) {
         elements.push_back(to_note(e->start_element()));
     }
 
@@ -719,36 +722,40 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
 
     play_events_ = n.play_events_;
 
-    if (n.laissez_vib()) {
-        tie_for_ = Factory::copy_laissez_vib(*to_laissez_vib(n.tie_for_));
-        tie_for_->set_ownership_parent(this);
-        tie_for_->set_start_note(this);
-        tie_for_->set_tick(tick());
+    if (LaissezVib *src_lv = n.laissez_vib()) {
+        Tie *tf = Factory::copy_laissez_vib(*src_lv);
+        tf->set_ownership_parent(this);
+        tf->set_start_note(this);
+        tf->set_tick(tick());
+        tie_for_ = dom_handle(tf);
         if (link) {
-            mutate_link_objects(tie_for_, n.tie_for_);
+            mutate_link_objects(tf, src_lv);
         }
-    } else if (n.outgoing_partial_tie()) {
-        tie_for_ = Factory::copy_partial_tie(*to_partial_tie(n.tie_for_));
-        tie_for_->set_ownership_parent(this);
-        tie_for_->set_start_note(this);
-        tie_for_->set_tick(tick());
+    } else if (PartialTie *src_pt = n.outgoing_partial_tie()) {
+        Tie *tf = Factory::copy_partial_tie(*src_pt);
+        tf->set_ownership_parent(this);
+        tf->set_start_note(this);
+        tf->set_tick(tick());
+        tie_for_ = dom_handle(tf);
         if (link) {
-            mutate_link_objects(tie_for_, n.tie_for_);
+            mutate_link_objects(tf, src_pt);
         }
-    } else if (n.tie_for_) {
-        tie_for_ = Factory::copy_tie(*n.tie_for_);
-        tie_for_->set_start_note(this);
-        tie_for_->set_tick(tick());
-        tie_for_->set_end_note(0);
+    } else if (Tie *src_tf = n.tie_for()) {
+        Tie *tf = Factory::copy_tie(*src_tf);
+        tf->set_start_note(this);
+        tf->set_tick(tick());
+        tf->set_end_note(0);
+        tie_for_ = dom_handle(tf);
     }
 
-    if (n.incoming_partial_tie()) {
-        tie_back_ = Factory::copy_partial_tie(*to_partial_tie(n.tie_back_));
-        tie_back_->set_ownership_parent(this);
-        tie_back_->set_end_note(this);
-        tie_back_->set_tick(tick());
+    if (PartialTie *src_in_pt = n.incoming_partial_tie()) {
+        Tie *tb = Factory::copy_partial_tie(*src_in_pt);
+        tb->set_ownership_parent(this);
+        tb->set_end_note(this);
+        tb->set_tick(tick());
+        tie_back_ = dom_handle(tb);
         if (link) {
-            mutate_link_objects(tie_back_, n.tie_back_);
+            mutate_link_objects(tb, src_in_pt);
         }
     }
 }
@@ -1068,7 +1075,7 @@ int Note::play_ticks() const { return play_ticks_fraction().ticks(); }
 ///   Return total tick len of tied notes
 
 Fraction Note::play_ticks_fraction() const {
-    if (!tie_back_ && !tie_for_ && chord()) {
+    if (!tie_back() && !tie_for() && chord()) {
         return chord()->actual_ticks();
     }
     return last_tied_note()->chord()->end_tick() - first_tied_note()->chord()->tick();
@@ -1080,13 +1087,51 @@ void Note::set_accidental(Accidental *a) {
     source_child_added(*this, a);
 }
 
+loia::SmallVec<Spanner *, 4> Note::spanner_for() const {
+    loia::SmallVec<Spanner *, 4> result;
+    for (SpannerId id : spanner_for_) {
+        if (Spanner *sp = resolve(id)) {
+            result.push_back(sp);
+        }
+    }
+    return result;
+}
+
+loia::SmallVec<Spanner *, 4> Note::spanner_back() const {
+    loia::SmallVec<Spanner *, 4> result;
+    for (SpannerId id : spanner_back_) {
+        if (Spanner *sp = resolve(id)) {
+            result.push_back(sp);
+        }
+    }
+    return result;
+}
+
+void Note::add_spanner_back(Spanner *e) {
+    if (!e) return;
+    assert(!e->dom_id().is_null());
+    const SpannerId id{e->dom_id()};
+    if (!muse::contains(spanner_back_, id)) {
+        spanner_back_.push_back(id);
+    }
+}
+
+bool Note::remove_spanner_back(Spanner *e) {
+    if (!e || e->dom_id().is_null()) return false;
+    return muse::remove(spanner_back_, SpannerId{e->dom_id()});
+}
+
 void Note::add_spanner_for(Spanner *e) {
-    if (!muse::contains(spanner_for_, e)) spanner_for_.push_back(e);
+    if (!e) return;
+    assert(!e->dom_id().is_null());
+    const SpannerId id{e->dom_id()};
+    if (!muse::contains(spanner_for_, id)) spanner_for_.push_back(id);
     if (e->anchor() == Spanner::Anchor::NOTE) source_child_added(*this, e);
 }
 
 bool Note::remove_spanner_for(Spanner *e) {
-    if (!muse::remove(spanner_for_, e)) return false;
+    if (!e || e->dom_id().is_null()) return false;
+    if (!muse::remove(spanner_for_, SpannerId{e->dom_id()})) return false;
     if (e->anchor() == Spanner::Anchor::NOTE) source_child_removed(*this, e);
     return true;
 }
@@ -1245,8 +1290,8 @@ bool Note::is_note_name() const {
 
 void Note::update_fretting_for_ties_and_bends() {
     Note *prev_note = nullptr;
-    if (tie_back_) {
-        prev_note = tie_back_->start_note();
+    if (Tie *tb = tie_back()) {
+        prev_note = tb->start_note();
     } else {
         GuitarBend *bend = bend_back();
         if (bend) {
@@ -1510,10 +1555,11 @@ void Note::update_accidental(AccidentalState *as) {
             return;
         }
         if ((acc_val != abs_line_acc_val) || hidden() || as->tie_context(e_abs_line) || as->force_restate_accidental(e_abs_line)) {
-            as->set_accidental_val(e_abs_line, acc_val, tie_back_ != 0 && accidental_ == 0);
+            Tie *tb = tie_back();
+            as->set_accidental_val(e_abs_line, acc_val, tb != nullptr && accidental_ == 0);
             acci = Accidental::value2subtype(acc_val);
             // if previous tied note has same tpc, don't show accidental
-            if (tie_back_non_partial() && tie_back_->start_note()->tpc1() == tpc1()) {
+            if (tie_back_non_partial() && tb->start_note()->tpc1() == tpc1()) {
                 acci = AccidentalType::NONE;
             } else if (acci == AccidentalType::NONE) {
                 acci = AccidentalType::NATURAL;
@@ -1562,7 +1608,7 @@ void Note::update_accidental(AccidentalState *as) {
         // for now, at least change state to natural, so subsequent notes playback as might be expected
         // this is an incompatible change, but better to break it for 2.0 than wait until later
         AccidentalVal acc_val = Accidental::subtype2value(accidental_->accidental_type());
-        as->set_accidental_val(abs_line, acc_val, tie_back_ != 0 && accidental_ == 0);
+        as->set_accidental_val(abs_line, acc_val, tie_back() != nullptr && accidental_ == 0);
     }
 
     as->set_force_restate_accidental(abs_line, false);
@@ -1577,7 +1623,7 @@ void Note::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     for (EngravingItem *e : el_) {
         e->scan_elements(func);
     }
-    for (Spanner *sp : spanner_for_) {
+    for (Spanner *sp : spanner_for()) {
         sp->scan_elements(func);
     }
 
@@ -1595,27 +1641,29 @@ void Note::set_track_impl(track_idx_t val) {
             }
         }
     };
-    if (tie_for_non_partial()) {
-        tie_for_->set_track(val);
-        update_tie_tracks(tie_for_);
+    if (Tie *tf = tie_for_non_partial()) {
+        tf->set_track(val);
+        update_tie_tracks(tf);
     }
-    if (tie_back_non_partial()) {
-        tie_back_->set_track2(val);
+    if (Tie *tb = tie_back_non_partial()) {
+        tb->set_track2(val);
     }
     if (laissez_vib() || outgoing_partial_tie()) {
-        tie_for_->set_track(val);
-        tie_for_->set_track2(val);
-        update_tie_tracks(tie_for_);
+        if (Tie *tf = tie_for()) {
+            tf->set_track(val);
+            tf->set_track2(val);
+            update_tie_tracks(tf);
+        }
     }
-    if (incoming_partial_tie()) {
-        tie_back_->set_track(val);
-        tie_back_->set_track2(val);
-        update_tie_tracks(tie_back_);
+    if (PartialTie *tb = incoming_partial_tie()) {
+        tb->set_track(val);
+        tb->set_track2(val);
+        update_tie_tracks(tb);
     }
-    for (Spanner *s : spanner_for_) {
+    for (Spanner *s : spanner_for()) {
         s->set_track(val);
     }
-    for (Spanner *s : spanner_back_) {
+    for (Spanner *s : spanner_back()) {
         s->set_track2(val);
     }
     for (EngravingItem *e : el_) {
@@ -1656,8 +1704,12 @@ GuitarBend *Note::bend_for() const {
     /// Returns bend or dive going forward from this note. In the edge case of having both, returns the bend.
     GuitarBend *dive_for = nullptr;
 
-    for (Spanner *sp : spanner_for_) {
-        if (!sp->is_guitar_bend()) {
+    for (SpannerId sp_id : spanner_for_) {
+        if (sp_id.type() != ElementType::GUITAR_BEND) {
+            continue;
+        }
+        Spanner *sp = resolve(sp_id);
+        if (!sp) {
             continue;
         }
 
@@ -1680,8 +1732,12 @@ GuitarBend *Note::bend_back() const {
     /// Returns bend or dive going back from this note. In the edge case of having both, returns the bend.
     GuitarBend *dive_back = nullptr;
 
-    for (Spanner *sp : spanner_back_) {
-        if (!sp->is_guitar_bend()) {
+    for (SpannerId sp_id : spanner_back_) {
+        if (sp_id.type() != ElementType::GUITAR_BEND) {
+            continue;
+        }
+        Spanner *sp = resolve(sp_id);
+        if (!sp) {
             continue;
         }
 
@@ -1701,8 +1757,12 @@ GuitarBend *Note::bend_back() const {
 }
 
 GuitarBend *Note::dive_for() const {
-    for (Spanner *sp : spanner_for_) {
-        if (sp->is_guitar_bend() && to_guitar_bend(sp)->is_dive() && to_guitar_bend(sp)->bend_type() != GuitarBendType::SCOOP) {
+    for (SpannerId sp_id : spanner_for_) {
+        if (sp_id.type() != ElementType::GUITAR_BEND) {
+            continue;
+        }
+        Spanner *sp = resolve(sp_id);
+        if (sp && to_guitar_bend(sp)->is_dive() && to_guitar_bend(sp)->bend_type() != GuitarBendType::SCOOP) {
             return to_guitar_bend(sp);
         }
     }
@@ -1711,8 +1771,12 @@ GuitarBend *Note::dive_for() const {
 }
 
 GuitarBend *Note::dive_back() const {
-    for (Spanner *sp : spanner_back_) {
-        if (sp->is_guitar_bend() && to_guitar_bend(sp)->is_dive() && to_guitar_bend(sp)->bend_type() != GuitarBendType::DIP) {
+    for (SpannerId sp_id : spanner_back_) {
+        if (sp_id.type() != ElementType::GUITAR_BEND) {
+            continue;
+        }
+        Spanner *sp = resolve(sp_id);
+        if (sp && to_guitar_bend(sp)->is_dive() && to_guitar_bend(sp)->bend_type() != GuitarBendType::DIP) {
             return to_guitar_bend(sp);
         }
     }
@@ -1720,66 +1784,73 @@ GuitarBend *Note::dive_back() const {
     return nullptr;
 }
 
+Tie *Note::tie_for() const { return resolve(tie_for_); }
+
+Tie *Note::tie_back() const { return resolve(tie_back_); }
+
 Tie *Note::tie_for_non_partial() const {
-    if (!tie_for_ || tie_for_->type() != ElementType::TIE) {
+    if (tie_for_.is_null() || tie_for_.type() != ElementType::TIE) {
         return nullptr;
     }
 
-    return tie_for_;
+    return resolve(tie_for_);
 }
 
 Tie *Note::tie_back_non_partial() const {
-    if (!tie_back_ || tie_back_->type() != ElementType::TIE) {
+    if (tie_back_.is_null() || tie_back_.type() != ElementType::TIE) {
         return nullptr;
     }
 
-    return tie_back_;
+    return resolve(tie_back_);
 }
 
 LaissezVib *Note::laissez_vib() const {
-    if (!tie_for_ || !tie_for_->is_laissez_vib()) {
+    if (tie_for_.is_null() || tie_for_.type() != ElementType::LAISSEZ_VIB) {
         return nullptr;
     }
 
-    return to_laissez_vib(tie_for_);
+    return to_laissez_vib(resolve(tie_for_));
 }
 
 PartialTie *Note::incoming_partial_tie() const {
-    if (!tie_back_ || !tie_back_->is_partial_tie()) {
+    if (tie_back_.is_null() || tie_back_.type() != ElementType::PARTIAL_TIE) {
         return nullptr;
     }
 
-    return to_partial_tie(tie_back_);
+    return to_partial_tie(resolve(tie_back_));
 }
 
 PartialTie *Note::outgoing_partial_tie() const {
-    if (!tie_for_ || !tie_for_->is_partial_tie()) {
+    if (tie_for_.is_null() || tie_for_.type() != ElementType::PARTIAL_TIE) {
         return nullptr;
     }
 
-    return to_partial_tie(tie_for_);
+    return to_partial_tie(resolve(tie_for_));
 }
 
 void Note::set_tie_for(Tie *t) {
-    if (tie_for_ != t) source_child_removed(*this, tie_for_);
+    assert(!t || !t->dom_id().is_null());
+    Tie *old_tf = tie_for();
+    if (old_tf != t) source_child_removed(*this, old_tf);
     if (!t) {
         jump_points_.clear();
     }
-    tie_for_ = t;
+    tie_for_ = dom_handle(t);
     source_child_added(*this, t);
-    if (source_object(*this) && tie_for_ && !tie_for_->is_laissez_vib()) {
-        tie_for_->update_possible_jump_points();
+    if (source_object(*this) && t && !t->is_laissez_vib()) {
+        t->update_possible_jump_points();
     }
 }
 
 void Note::set_tie_back(Tie *t) {
-    if (tie_back_ != t && tie_back_ && tie_back_->is_partial_tie() && !to_partial_tie(tie_back_)->is_outgoing())
-        source_child_removed(*this, tie_back_);
-    if (tie_back_ && t && tie_back_->jump_point()) {
-        t->set_jump_point(tie_back_->jump_point());
-        tie_back_->set_jump_point(nullptr);
+    assert(!t || !t->dom_id().is_null());
+    Tie *old_tb = tie_back();
+    if (old_tb != t && old_tb && old_tb->is_partial_tie() && !to_partial_tie(old_tb)->is_outgoing()) source_child_removed(*this, old_tb);
+    if (old_tb && t && old_tb->jump_point()) {
+        t->set_jump_point(old_tb->jump_point());
+        old_tb->set_jump_point(nullptr);
     }
-    tie_back_ = t;
+    tie_back_ = dom_handle(t);
     if (t && t->is_partial_tie() && !to_partial_tie(t)->is_outgoing()) source_child_added(*this, t);
 }
 
@@ -2148,9 +2219,10 @@ void Note::set_off_time_offset(int val) {
 }
 
 void Note::set_score_impl(Score *s) {
+    Tie *tf = tie_for();
     EngravingItem::set_score_impl(s);
-    if (tie_for_) {
-        tie_for_->set_score(s);
+    if (tf) {
+        tf->set_score(s);
     }
     if (accidental_) {
         accidental_->set_score(s);
@@ -2302,11 +2374,11 @@ void Note::unlink_tracked_impl() {
     for (EngravingItem *e : el_) {
         e->unlink_tracked();
     }
-    for (Spanner *s : spanner_for_) {
+    for (Spanner *s : spanner_for()) {
         s->unlink_tracked();
     }
-    if (tie_for_) {
-        tie_for_->unlink_tracked();
+    if (Tie *tf = tie_for()) {
+        tf->unlink_tracked();
     }
 }
 

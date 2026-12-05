@@ -1851,8 +1851,11 @@ Ornament *Chord::find_ornament(bool for_playback) const {
             return to_ornament(art);
         }
     }
-    for (Spanner *spanner : starting_spanners_) {
-        if (spanner->is_trill()) {
+    for (SpannerId sp_id : starting_spanners_) {
+        if (sp_id.type() != ElementType::TRILL) {
+            continue;
+        }
+        if (Spanner *spanner = resolve(sp_id)) {
             return to_trill(spanner)->ornament();
         }
     }
@@ -1860,8 +1863,11 @@ Ornament *Chord::find_ornament(bool for_playback) const {
         // TODO: cleanup.
         // We shouldn't do this kind of special cases, and the DOM shouldn't know anything about playback.
         // This should be in a different function that returns the ornament from the Trill ending on this chord. [MS]
-        for (Spanner *spanner : ending_spanners_) {
-            if (spanner->is_trill()) {
+        for (SpannerId sp_id : ending_spanners_) {
+            if (sp_id.type() != ElementType::TRILL) {
+                continue;
+            }
+            if (Spanner *spanner = resolve(sp_id)) {
                 return to_trill(spanner)->ornament();
             }
         }
@@ -1880,9 +1886,47 @@ Note *Chord::first_grace_or_note() {
     return this->notes().back();
 }
 
-void Chord::add_starting_spanner(Spanner *spanner) { starting_spanners_.insert(spanner); }
+loia::SmallVec<Spanner *, 4> Chord::starting_spanners() const {
+    loia::SmallVec<Spanner *, 4> result;
+    for (SpannerId id : starting_spanners_) {
+        if (Spanner *sp = resolve(id)) {
+            result.push_back(sp);
+        }
+    }
+    return result;
+}
 
-void Chord::add_ending_spanner(Spanner *spanner) { ending_spanners_.insert(spanner); }
+loia::SmallVec<Spanner *, 4> Chord::ending_spanners() const {
+    loia::SmallVec<Spanner *, 4> result;
+    for (SpannerId id : ending_spanners_) {
+        if (Spanner *sp = resolve(id)) {
+            result.push_back(sp);
+        }
+    }
+    return result;
+}
+
+void Chord::add_starting_spanner(Spanner *spanner) {
+    if (!spanner) return;
+    assert(!spanner->dom_id().is_null());
+    starting_spanners_.insert(SpannerId{spanner->dom_id()});
+}
+
+void Chord::remove_starting_spanner(Spanner *spanner) {
+    if (!spanner || spanner->dom_id().is_null()) return;
+    starting_spanners_.erase(SpannerId{spanner->dom_id()});
+}
+
+void Chord::add_ending_spanner(Spanner *spanner) {
+    if (!spanner) return;
+    assert(!spanner->dom_id().is_null());
+    ending_spanners_.insert(SpannerId{spanner->dom_id()});
+}
+
+void Chord::remove_ending_spanner(Spanner *spanner) {
+    if (!spanner || spanner->dom_id().is_null()) return;
+    ending_spanners_.erase(SpannerId{spanner->dom_id()});
+}
 
 // GRACE NOTES
 

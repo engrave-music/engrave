@@ -1891,13 +1891,15 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     };
     const auto include_slur_extents = [&ctx, &cr_system_x](Chord *chord, double &top, double &bottom) {
         loia::Vec<Slur *> slurs;
-        for (const auto *spanners : {&chord->starting_spanners(), &chord->ending_spanners()}) {
-            for (Spanner *spanner : *spanners) {
+        const auto collect_slurs = [&slurs](const auto &spanners) {
+            for (Spanner *spanner : spanners) {
                 if (spanner->is_slur() && !muse::contains(slurs, to_slur(spanner))) {
                     slurs.push_back(to_slur(spanner));
                 }
             }
-        }
+        };
+        collect_slurs(chord->starting_spanners());
+        collect_slurs(chord->ending_spanners());
 
         const double sp = chord->spatium();
         for (Slur *slur : slurs) {
@@ -1973,8 +1975,8 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     };
     loia::Vec<SlurTieSegmentData *> shifted_slur_segments;
     const auto shift_chord_slurs = [system, &shifted_slur_segments](Chord *chord, double dy) {
-        for (const auto *spanners : {&chord->starting_spanners(), &chord->ending_spanners()}) {
-            for (Spanner *spanner : *spanners) {
+        const auto shift_list = [system, &shifted_slur_segments, dy](const auto &spanners) {
+            for (Spanner *spanner : spanners) {
                 if (!spanner->is_slur()) {
                     continue;
                 }
@@ -1985,7 +1987,9 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
                     }
                 }
             }
-        }
+        };
+        shift_list(chord->starting_spanners());
+        shift_list(chord->ending_spanners());
     };
     // The system's slur segments were laid out against where the bands last put the digits.
     // A relaid measure's chords start off their bands again, so their slurs move only as far

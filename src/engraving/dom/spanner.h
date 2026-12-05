@@ -138,9 +138,12 @@ public:
     static Note *start_element_from_spanner(Spanner *sp, EngravingItem *new_end);
     void set_note_span(Note *start_note, Note *end_note);
 
-    EngravingItem *start_element() const { return start_element_; }
+    EngravingItem *start_element() const;
+    EngravingItem *end_element() const;
 
-    EngravingItem *end_element() const { return end_element_; }
+    ItemId start_element_id() const noexcept { return start_element_; }
+
+    ItemId end_element_id() const noexcept { return end_element_; }
 
     Measure *start_measure() const;
     Measure *end_measure() const;
@@ -192,8 +195,8 @@ protected:
 private:
     void reset_segment_overrides(PropertyGroup group);
 
-    EngravingItem *start_element_ = nullptr;
-    EngravingItem *end_element_ = nullptr;
+    ItemId start_element_{};
+    ItemId end_element_{};
 
     bool play_spanner_ = true;
 

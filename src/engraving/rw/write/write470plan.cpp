@@ -1186,8 +1186,7 @@ struct ScorePlanner {
                 }
                 const auto *first = to_note(start);
                 if (back && (back != end || (sp.is_tie() ? first->tie_for_non_partial() != &sp :
-                                                           loia::find(first->spanner_for().begin(), first->spanner_for().end(), &sp) ==
-                                                               first->spanner_for().end()))) {
+                                                           !muse::contains(first->spanner_for_ids(), SpannerId{sp.dom_id()})))) {
                     reject(sp, endpoint_detail());
                     return;
                 }

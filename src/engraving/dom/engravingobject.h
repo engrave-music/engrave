@@ -410,6 +410,19 @@ struct EngravingObject {
 
     DomId dom_id() const noexcept { return dom_id_; }
 
+    template <typename T = EngravingObject>
+    DomHandle<T> dom_handle() const noexcept {
+        return DomHandle<T>{dom_id_};
+    }
+
+    template <typename T>
+    static DomHandle<T> dom_handle(const T *obj) noexcept {
+        return obj ? DomHandle<T>{obj->dom_id()} : DomHandle<T>{};
+    }
+
+    template <typename T>
+    T *resolve(DomHandle<T> h) const noexcept;
+
     PoolKind pool_kind() const noexcept { return pool_kind_; }
 
     static bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept;

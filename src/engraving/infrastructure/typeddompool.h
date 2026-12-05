@@ -30,7 +30,8 @@ struct TypedDomPool {
     static_assert(ChunkSize >= 8 && ChunkSize <= 64 && (ChunkSize & (ChunkSize - 1)) == 0,
                   "TypedDomPool ChunkSize must be a power of 2 in [8, 64]");
 
-    explicit TypedDomPool(ElementType type_tag = ElementType::INVALID) noexcept : type_tag_(type_tag) {}
+    explicit TypedDomPool(ElementType type_tag = ElementType::INVALID, bool layout_pool = false) noexcept
+        : type_tag_(type_tag), layout_pool_(layout_pool) {}
 
     TypedDomPool(const TypedDomPool &) = delete;
     TypedDomPool &operator=(const TypedDomPool &) = delete;
@@ -67,7 +68,8 @@ struct TypedDomPool {
             }
         } guard{*this, chunk, local, slot, storage};
 
-        const DomId pre_id = type_tag_ != ElementType::INVALID ? DomId::make(slot + 1u, chunk.gen[local], type_tag_) : DomId{};
+        const DomId pre_id =
+            type_tag_ != ElementType::INVALID ? DomId::make(slot + 1u, chunk.gen[local], type_tag_, layout_pool_) : DomId{};
         T *ptr = [&]() {
             if constexpr (requires { construct_fn(static_cast<void *>(storage.bytes), pre_id); }) {
                 return construct_fn(static_cast<void *>(storage.bytes), pre_id);
@@ -85,7 +87,7 @@ struct TypedDomPool {
                 assert(type_tag_ == ElementType::INVALID || tag == type_tag_);
             }
         }
-        const DomId id = DomId::make(slot + 1u, chunk.gen[local], tag);
+        const DomId id = DomId::make(slot + 1u, chunk.gen[local], tag, layout_pool_);
         chunk.live_mask |= bit(local);
         ++live_count_;
         return {id, ptr};
@@ -97,7 +99,7 @@ struct TypedDomPool {
     }
 
     T *get(DomId id) const noexcept {
-        if (id.is_null()) return nullptr;
+        if (id.is_null() || id.is_layout_pool() != layout_pool_) return nullptr;
         if (type_tag_ != ElementType::INVALID && id.type() != type_tag_) return nullptr;
         const uint32_t idx = id.index();
         if (idx >= next_fresh_) return nullptr;
@@ -148,7 +150,7 @@ struct TypedDomPool {
                         }
                     }
                     const auto slot1 = static_cast<uint32_t>(c * ChunkSize + local + 1u);
-                    fn(DomId::make(slot1, chunk.gen[local], tag), *ptr);
+                    fn(DomId::make(slot1, chunk.gen[local], tag, layout_pool_), *ptr);
                 } else {
                     fn(*ptr);
                 }
@@ -172,7 +174,7 @@ struct TypedDomPool {
                         }
                     }
                     const auto slot1 = static_cast<uint32_t>(c * ChunkSize + local + 1u);
-                    fn(DomId::make(slot1, chunk.gen[local], tag), *ptr);
+                    fn(DomId::make(slot1, chunk.gen[local], tag, layout_pool_), *ptr);
                 } else {
                     fn(*ptr);
                 }
@@ -268,7 +270,7 @@ private:
             free_head_ = chunks_[slot / ChunkSize]->next_free[slot % ChunkSize];
             return slot;
         }
-        if (next_fresh_ == invalid_slot) {
+        if (next_fresh_ >= DomId::slot_mask) {
             throw std::length_error("typed dom pool slot limit");
         }
         if (next_fresh_ / ChunkSize == chunks_.size()) {
@@ -290,6 +292,7 @@ private:
     uint32_t next_fresh_ = 0;
     uint32_t free_head_ = invalid_slot;
     ElementType type_tag_ = ElementType::INVALID;
+    bool layout_pool_ = false;
 };
 
 } // namespace mu::engraving

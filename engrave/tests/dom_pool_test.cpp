@@ -13,6 +13,7 @@
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/factory.h"
+#include "engraving/dom/glissando.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/mmrest.h"
 #include "engraving/dom/note.h"
@@ -675,4 +676,184 @@ TEST(DomPool, LinkGroupPoolCreateAddRemoveMergeMainElementAndZeroLeaks) {
     EXPECT_EQ(pool->live_group_count(), baseline_groups);
 
     // Leaving scope destroys Document / MasterScore, exercising ~LinkGroupPool() live_group_count_ == 0 assertion.
+}
+
+TEST(DomPool, LayoutPoolBitSeparationAndScoreResolveCrossPool) {
+    const DomId authored_slot1 = DomId::make(1u, 1u, ElementType::NOTE, false);
+    const DomId layout_slot1 = DomId::make(1u, 1u, ElementType::NOTE, true);
+    EXPECT_FALSE(authored_slot1.is_null());
+    EXPECT_FALSE(layout_slot1.is_null());
+    EXPECT_FALSE(authored_slot1.is_layout_pool());
+    EXPECT_TRUE(layout_slot1.is_layout_pool());
+    EXPECT_EQ(authored_slot1.index(), 0u);
+    EXPECT_EQ(layout_slot1.index(), 0u);
+    EXPECT_NE(authored_slot1, layout_slot1);
+    EXPECT_NE(authored_slot1.slot, layout_slot1.slot);
+
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.70"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+    <Rest><durationType>half</durationType></Rest>
+  </voice></Measure>
+</Staff></Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &document = **opened;
+    auto &master = master_of(document);
+    auto *lds = master.layout_data_store();
+    ASSERT_NE(lds, nullptr);
+
+    Segment *seg = master.first_measure()->first(SegmentType::CHORD_REST);
+    ASSERT_NE(seg, nullptr);
+    Chord *authored_chord = to_chord(seg->element(0));
+    ASSERT_NE(authored_chord, nullptr);
+    Note *authored_note = authored_chord->up_note();
+    ASSERT_NE(authored_note, nullptr);
+
+    // First Note in AuthoredPool and first Note in LayoutPool both occupy slot index 0,
+    // separated solely by DomId::layout_pool_bit.
+    OwnedPtr<Note> layout_note(authored_note->clone_layout());
+    ASSERT_NE(layout_note.get(), nullptr);
+    EXPECT_FALSE(authored_note->dom_id().is_layout_pool());
+    EXPECT_TRUE(layout_note->dom_id().is_layout_pool());
+    EXPECT_EQ(authored_note->dom_id().index(), 0u);
+    EXPECT_EQ(layout_note->dom_id().index(), 0u);
+    EXPECT_NE(authored_note->dom_id(), layout_note->dom_id());
+
+    const NoteId authored_id = EngravingObject::dom_handle(authored_note);
+    const NoteId layout_id = EngravingObject::dom_handle(layout_note.get());
+    EXPECT_EQ(master.resolve(authored_id), authored_note);
+    EXPECT_EQ(master.resolve(layout_id), layout_note.get());
+    EXPECT_EQ(master.dom_pool()->get(layout_id), nullptr);
+    EXPECT_EQ(lds->dom_pool().get(authored_id), nullptr);
+    EXPECT_EQ(master.resolve(ItemId{authored_id}), authored_note);
+    EXPECT_EQ(master.resolve(ItemId{layout_id}), layout_note.get());
+
+    // A LayoutPool spanner can reference BOTH an AuthoredPool endpoint and a LayoutPool endpoint
+    // on the same Score without slot aliasing.
+    OwnedPtr<Slur> layout_slur([&] {
+        ScopedLayoutAllocation layout_alloc(&master);
+        return Factory::create_slur(master.dummy());
+    }());
+    ASSERT_TRUE(layout_slur->dom_id().is_layout_pool());
+    layout_slur->set_start_element(authored_note);
+    layout_slur->set_end_element(layout_note.get());
+    EXPECT_EQ(layout_slur->start_element(), authored_note);
+    EXPECT_EQ(layout_slur->end_element(), layout_note.get());
+
+    layout_note.reset();
+    EXPECT_EQ(master.resolve(layout_id), nullptr);
+    EXPECT_EQ(layout_slur->end_element(), nullptr);
+    EXPECT_EQ(layout_slur->start_element(), authored_note);
+}
+
+TEST(DomPool, TiesAndSpannersGenerationalSafetyOnDestroyedEndpoints) {
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.70"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+    <Rest><durationType>half</durationType></Rest>
+  </voice></Measure>
+</Staff></Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &document = **opened;
+    auto &master = master_of(document);
+
+    Segment *seg1 = master.first_measure()->first(SegmentType::CHORD_REST);
+    Segment *seg2 = seg1->next(SegmentType::CHORD_REST);
+    ASSERT_TRUE(seg1 && seg2);
+    Chord *c1 = to_chord(seg1->element(0));
+    Chord *c2 = to_chord(seg2->element(0));
+    ASSERT_TRUE(c1 && c2);
+    Note *n1 = c1->up_note();
+    Note *n2 = c2->up_note();
+    ASSERT_TRUE(n1 && n2);
+
+    // 1. Spanner::start_element() / end_element() return nullptr once the endpoint is destroyed,
+    // even if a new object later recycles the exact pool slot with generation + 1.
+    Note *ephemeral_start = n1->clone();
+    ephemeral_start->set_ownership_parent(master.dummy());
+    Note *ephemeral_end = n2->clone();
+    ephemeral_end->set_ownership_parent(master.dummy());
+    const DomId old_start_id = ephemeral_start->dom_id();
+
+    OwnedPtr<Slur> slur(Factory::create_slur(master.dummy()));
+    slur->set_start_element(ephemeral_start);
+    slur->set_end_element(ephemeral_end);
+    ASSERT_EQ(slur->start_element(), ephemeral_start);
+    ASSERT_EQ(slur->end_element(), ephemeral_end);
+
+    delete ephemeral_start;
+    EXPECT_EQ(slur->start_element(), nullptr);
+    EXPECT_EQ(slur->end_element(), ephemeral_end);
+
+    // Reuse the freed Note slot -> stale ItemId must still resolve to nullptr.
+    OwnedPtr<Note> recycled_note(n1->clone());
+    recycled_note->set_ownership_parent(master.dummy());
+    EXPECT_EQ(recycled_note->dom_id().index(), old_start_id.index());
+    EXPECT_EQ(recycled_note->dom_id().generation(), old_start_id.generation() + 1u);
+    EXPECT_EQ(slur->start_element(), nullptr);
+
+    delete ephemeral_end;
+    EXPECT_EQ(slur->end_element(), nullptr);
+
+    // 2. Note::tie_for() / tie_back() / spanner_for() / spanner_back() and TieJumpPoint::note()
+    // reject destroyed targets cleanly without dangling pointers.
+    Tie *tie = Factory::create_tie(master.dummy());
+    tie->set_start_element(n1);
+    tie->set_end_element(n2);
+    n1->set_tie_for(tie);
+    n2->set_tie_back(tie);
+    ASSERT_EQ(n1->tie_for(), tie);
+    ASSERT_EQ(n2->tie_back(), tie);
+
+    delete tie;
+    EXPECT_EQ(n1->tie_for(), nullptr);
+    EXPECT_EQ(n2->tie_back(), nullptr);
+    EXPECT_EQ(n1->tie_for_non_partial(), nullptr);
+    EXPECT_EQ(n2->tie_back_non_partial(), nullptr);
+
+    Glissando *gliss = Factory::create_glissando(master.dummy());
+    gliss->set_start_element(n1);
+    gliss->set_end_element(n2);
+    n1->add_spanner_for(gliss);
+    n2->add_spanner_back(gliss);
+    ASSERT_EQ(n1->spanner_for().size(), 1u);
+    ASSERT_EQ(n2->spanner_back().size(), 1u);
+
+    delete gliss;
+    EXPECT_TRUE(n1->spanner_for().empty());
+    EXPECT_TRUE(n2->spanner_back().empty());
+
+    // 3. Chord::starting_spanners() / ending_spanners() and TieJumpPoint::note() reject destroyed targets.
+    Slur *ephemeral_slur = Factory::create_slur(master.dummy());
+    c1->add_starting_spanner(ephemeral_slur);
+    c2->add_ending_spanner(ephemeral_slur);
+    ASSERT_EQ(c1->starting_spanners().size(), 1u);
+    ASSERT_EQ(c2->ending_spanners().size(), 1u);
+    delete ephemeral_slur;
+    EXPECT_TRUE(c1->starting_spanners().empty());
+    EXPECT_TRUE(c2->ending_spanners().empty());
+
+    Note *jp_target = n2->clone();
+    jp_target->set_ownership_parent(master.dummy());
+    auto *jp = new TieJumpPoint(jp_target, false, 0, true);
+    n1->tie_jump_points()->add(jp);
+    ASSERT_EQ(jp->note(), jp_target);
+    delete jp_target;
+    EXPECT_EQ(jp->note(), nullptr);
+    EXPECT_EQ(jp->end_tie(), nullptr);
+    n1->tie_jump_points()->clear();
 }

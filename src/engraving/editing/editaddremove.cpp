@@ -291,7 +291,7 @@ void Score::remove_staff_tracked(Staff *staff) {
         }
     }
 
-    for (Spanner *spanner : unmanaged_spanner_) {
+    for (Spanner *spanner : unmanaged_spanners()) {
         if (allow_remove_when_removing_staves(spanner, staff_index)) {
             spanners_to_remove.push_back(spanner);
         }
