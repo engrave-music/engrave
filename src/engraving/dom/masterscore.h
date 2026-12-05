@@ -95,13 +95,9 @@ public:
 
     loia::Optional<loia::Arc<EngravingProject>> project() const { return project_.upgrade(); }
 
-    bool is_master() const override { return true; }
-
     EIDRegister *eid_register() { return &eid_register_; }
 
     const EIDRegister *eid_register() const { return &eid_register_; }
-
-    bool read_only() const override { return read_only_; }
 
     void set_read_only(bool ro) { read_only_ = ro; }
 
@@ -120,9 +116,6 @@ public:
         saved_revision_ = saved;
     }
 
-    TimeSigMap *sigmap() const override { return sigmap_; }
-
-    AutomationDataConstPtr automation_data() const override;
     void set_automation_data(AutomationDataPtr data);
     // Source setup outside an edit batch; the host exposes no point-edit operation.
     void apply_automation_points(const AutomationCurveKey &key, AutomationPointEdits &edits);
@@ -154,19 +147,9 @@ public:
 
     const loia::Vec<Excerpt *> &excerpts() const { return excerpts_; }
 
-    void set_update_all() override;
-
     void set_layout_all(staff_idx_t staff = muse::nidx, const EngravingItem *e = nullptr);
     void set_layout(const Fraction &tick, staff_idx_t staff, const EngravingItem *e = nullptr);
     void set_layout(const Fraction &tick1, const Fraction &tick2, staff_idx_t staff1, staff_idx_t staff2, const EngravingItem *e = nullptr);
-
-    CmdState &cmd_state() override { return cmd_state_; }
-
-    const CmdState &cmd_state() const override { return cmd_state_; }
-
-    void add_layout_flags(LayoutFlags val) override;
-
-    void set_instruments_changed(bool val) override { cmd_state_.instruments_changed = val; }
 
     void set_excerpts_changed(bool val) { cmd_state_.excerpts_changed = val; }
 
@@ -232,8 +215,6 @@ public:
     const loia::String &file_path() const;
     void set_file_path(loia::StrView path);
 
-    loia::String name() const override;
-
     EngravingResult<void> sanity_check();
 
 private:
@@ -241,7 +222,10 @@ private:
 
     void update_automation(const ScoreChanges &changes);
 
-    void on_time_inserted(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments) override;
+    AutomationDataConstPtr automation_data_master() const;
+    void add_layout_flags_master(LayoutFlags val);
+    loia::String name_master() const;
+    void on_time_inserted_master(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments);
 
     void reorder_midi_mapping();
     void rebuild_excerpts_midi_mapping();
@@ -251,6 +235,7 @@ private:
     void do_update_midi_mapping(int &maxport, loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from,
                                 Part *part, InstrChannel *channel, bool use_drumset);
 
+    friend struct Score;
     friend struct EngravingProject;
     friend struct MutationSession;
 

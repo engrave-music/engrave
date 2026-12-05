@@ -69,7 +69,7 @@ engraving::PropertyValue Text::property_default_impl(Pid id) const {
 PropertyValue Text::get_property_impl(Pid id) const {
     switch (id) {
         case Pid::VOICE_ASSIGNMENT:
-            if (has_voice_assignment_properties()) {
+            if (has_voice_assignment_properties_impl()) {
                 return ownership_parent()->get_property(id);
             }
         // fallthrough
@@ -83,7 +83,7 @@ loia::String Text::read_xml_text(XmlReader &xml, Score *score) {
     return t.xml_text();
 }
 
-bool Text::has_voice_assignment_properties() const {
+bool Text::has_voice_assignment_properties_impl() const {
     const EngravingItem *parent = ownership_parent_item();
     if (parent && parent->is_text_line_base_segment()) {
         return parent->has_voice_assignment_properties();

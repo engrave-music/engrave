@@ -108,9 +108,6 @@ public:
 
     Tapping *tapping() const { return to_tapping(ownership_parent()); }
 
-protected:
-    bool is_in_spanner_map() const override { return false; }
-
 private:
     bool is_half_slur_above_ = true;
 };

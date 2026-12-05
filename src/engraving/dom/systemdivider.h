@@ -46,8 +46,6 @@ public:
 
     void set_divider_type(SystemDividerType v);
 
-    Segment *segment() const override { return nullptr; }
-
     System *system() const {
         auto *parent = ownership_parent();
         return parent && parent->is_system() ? to_system(parent) : nullptr;

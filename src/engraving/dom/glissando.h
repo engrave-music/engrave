@@ -78,8 +78,6 @@ public:
     Glissando(DummyParentOr<EngravingItem> parent);
     Glissando(const Glissando &);
 
-    Anchor anchor() const override { return Anchor::NOTE; }
-
     static Note *guess_initial_note(Chord *chord);
 
     loia::Optional<bool> is_harp_gliss() const { return is_harp_gliss_; }
@@ -96,9 +94,6 @@ public:
     PropertyValue property_default_impl(Pid) const;
 
     static bool pitch_steps(const Spanner *spanner, loia::Vec<int> &pitch_offsets);
-
-protected:
-    bool is_in_spanner_map() const override { return false; }
 
 private:
 

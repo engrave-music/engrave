@@ -74,10 +74,8 @@ public:
 
     EngravingItem *linked_clone() override { return new Rest(*this, true); }
 
-    Measure *measure() const override { return ownership_parent() ? to_measure(ownership_parent()->ownership_parent()) : 0; }
-
     double mag() const override;
-    double intrinsic_mag() const override;
+    double intrinsic_mag_impl() const;
 
     void scan_elements(loia::FnRef<void(EngravingItem *)> func) override;
     void set_track(track_idx_t val) override;
@@ -103,8 +101,11 @@ public:
 
     DeadSlapped *dead_slapped() const { return dead_slapped_; }
 
-    double right_edge() const override;
+    double up_pos_impl() const;
+    double down_pos_impl() const;
+    double right_edge_impl() const;
     double center_x() const;
+    RectF number_rect() const;
 
     bool align_with_other_rests() const { return align_with_other_rests_; }
 
@@ -146,16 +147,12 @@ protected:
 
     Sid get_property_style_impl(Pid pid) const;
 
-    virtual RectF number_rect() const { return RectF(); } // TODO: add style to show number over 1-measure rests
-
 private:
 
     friend struct Factory;
     Rest(DummyParentOr<Segment> parent);
     Rest(DummyParentOr<Segment> parent, const TDuration &);
 
-    double up_pos() const override;
-    double down_pos() const override;
     void set_offset(const PointF &o) override;
 
     // values calculated by layout:

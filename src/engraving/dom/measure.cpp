@@ -1046,7 +1046,7 @@ void Measure::spatium_changed(double /*oldValue*/, double /*newValue*/) {}
 //    Also adjust endBarLine if measure len has changed. For this
 //    diff == 0 cannot be optimized away
 
-void Measure::move_ticks(const Fraction &diff) {
+void Measure::move_ticks_impl(const Fraction &diff) {
     // This part must be run also for diff = 0
     for (Segment *segment = last(); segment; segment = segment->prev()) {
         if (segment->segment_type() & (SegmentType::END_BAR_LINE | SegmentType::TIME_SIG_ANNOUNCE)) {

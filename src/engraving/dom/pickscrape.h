@@ -55,8 +55,6 @@ private:
 public:
     PickScrape(DummyParentOr<EngravingItem> parent);
 
-    Anchor anchor() const override { return Anchor::SEGMENT; }
-
     LineSegment *create_line_segment() override;
 
     PropertyValue property_default_impl(Pid property_id) const;

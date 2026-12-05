@@ -49,8 +49,6 @@ public:
 
     ~NoteLine() {}
 
-    Anchor anchor() const override { return Anchor::NOTE; }
-
     LineSegment *create_line_segment() override;
 
     PropertyValue property_default_impl(Pid) const;
@@ -64,9 +62,6 @@ public:
     void reset() override;
 
     bool enforce_min_length() const { return line_end_placement_ != NoteLineEndPlacement::LEFT_EDGE; }
-
-protected:
-    bool is_in_spanner_map() const override { return false; }
 
 private:
     NoteLineEndPlacement line_end_placement_ = NoteLineEndPlacement::OFFSET_ENDS;

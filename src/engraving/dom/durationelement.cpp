@@ -22,7 +22,9 @@
 
 #include "durationelement.h"
 
+#include "chordrest.h"
 #include "editing/mutationsession.h"
+#include "measurerepeat.h"
 #include "property.h"
 #include "score.h"
 #include "staff.h"
@@ -60,6 +62,10 @@ DurationElement::~DurationElement() {
         set_tuplet(nullptr);
     }
 }
+
+Beam *DurationElement::beam() const { return is_chord_rest() ? to_chord_rest(this)->beam() : nullptr; }
+
+Fraction DurationElement::measure_repeat_ticks() const { return to_measure_repeat(this)->ticks_impl(); }
 
 //---------------------------------------------------------
 //   topTuplet

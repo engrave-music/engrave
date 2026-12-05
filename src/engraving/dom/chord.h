@@ -140,7 +140,7 @@ struct GraceNotesView {
     }
 };
 
-struct GraceNotesGroup final : loia::Vec<Chord *>, EngravingItem {
+struct GraceNotesGroup final : EngravingItem, loia::Vec<Chord *> {
 public:
     GraceNotesGroup(DummyParentOr<Chord> c);
 
@@ -207,7 +207,7 @@ public:
     void unlink_tracked() override;
 
     void set_score(Score *s) override;
-    double intrinsic_mag() const override;
+    double intrinsic_mag_impl() const;
     double mag() const override;
     double note_head_width() const;
 
@@ -295,7 +295,7 @@ public:
 
     bool slash();
     void set_slash(bool flag, bool stemless);
-    void remove_markings(bool keep_tremolo = false) override;
+    void remove_markings_impl(bool keep_tremolo = false);
 
     const loia::Vec<Chord *> &grace_notes() const { return grace_notes_; }
 
@@ -318,7 +318,7 @@ public:
 
     int up_line() const;
     int down_line() const;
-    double right_edge() const override;
+    double right_edge_impl() const;
 
     bool under_beam() const;
 
@@ -394,9 +394,6 @@ public:
 
     void reset() override;
 
-    Segment *segment() const override;
-    Measure *measure() const override;
-
     void sort_notes();
 
     Chord *next_tied_chord(bool backwards = false, bool same_size = true) const;
@@ -438,8 +435,8 @@ public:
     bool should_have_stem() const;
     bool should_have_hook() const;
 
-    double up_pos() const override;
-    double down_pos() const override;
+    double up_pos_impl() const;
+    double down_pos_impl() const;
 
     struct StartEndSlurs {
         bool start_up = false;

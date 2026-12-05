@@ -417,7 +417,7 @@ Chord::~Chord() {
 
 double Chord::note_head_width() const { return score()->note_head_width() * mag(); }
 
-double Chord::right_edge() const {
+double Chord::right_edge_impl() const {
     double right = 0.0;
     for (Note *n : notes()) {
         right = std::max(right, x() + n->x() + n->bbox_right_pos());
@@ -688,9 +688,9 @@ double Chord::max_head_width() const {
     return hw;
 }
 
-double Chord::up_pos() const { return up_note()->pos().y(); }
+double Chord::up_pos_impl() const { return up_note()->pos().y(); }
 
-double Chord::down_pos() const { return down_note()->pos().y(); }
+double Chord::down_pos_impl() const { return down_note()->pos().y(); }
 
 bool Chord::all_notes_tied_to_next() const {
     Chord *tied_chord = nullptr;
@@ -1542,7 +1542,7 @@ bool Chord::ends_note_anchored_line() const {
 //    - two note tremolos are converted into simple notes
 //    - single note tremolos are optionally retained
 
-void Chord::remove_markings(bool keep_tremolo) {
+void Chord::remove_markings_impl(bool keep_tremolo) {
     if (tremolo_single_chord_ && !keep_tremolo) {
         remove(tremolo_single_chord_);
     }
@@ -1570,13 +1570,12 @@ void Chord::remove_markings(bool keep_tremolo) {
             n->remove(e);
         }
     }
-    ChordRest::remove_markings(keep_tremolo);
 }
 
 //   returns the INTRINSIC mag of the chord (i.e. NOT scaled
 //   by staff size)
 
-double Chord::intrinsic_mag() const {
+double Chord::intrinsic_mag_impl() const {
     double m = 1.0;
     if (is_small()) {
         m *= style().style_d(Sid::SMALL_NOTE_MAG);
@@ -1593,19 +1592,7 @@ double Chord::intrinsic_mag() const {
 
 double Chord::mag() const {
     const Staff *st = staff();
-    return (st ? st->staff_mag(this) : 1.0) * intrinsic_mag();
-}
-
-Segment *Chord::segment() const {
-    EngravingObject *e = ownership_parent();
-    for (; e && !e->is_segment(); e = e->ownership_parent()) {}
-    return to_segment(e);
-}
-
-Measure *Chord::measure() const {
-    EngravingObject *e = ownership_parent();
-    for (; e && !e->is_measure(); e = e->ownership_parent()) {}
-    return to_measure(e);
+    return (st ? st->staff_mag(this) : 1.0) * intrinsic_mag_impl();
 }
 
 void GraceNotesView::Iterator::skip_unmatched() {

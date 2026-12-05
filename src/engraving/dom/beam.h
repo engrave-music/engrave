@@ -93,7 +93,7 @@ public:
 
     void move(const PointF &) override;
 
-    void set_direction(DirectionV d) override;
+    void set_direction_impl(DirectionV d);
     loia::Vec<ChordRest *> source_elements() const;
     loia::Pair<int, int> source_staff_move_bounds() const;
     static bool can_continue_across_measure(const ChordRest *prev, const ChordRest *next);
@@ -152,11 +152,11 @@ public:
 
     void set_full_cross(bool v) { full_cross_ = v; }
 
-    int min_cr_move() const override { return min_cr_move_; }
+    int min_cr_move_impl() const { return min_cr_move_; }
 
     void set_min_move(int val) { min_cr_move_ = val; }
 
-    int max_cr_move() const override { return max_cr_move_; }
+    int max_cr_move_impl() const { return max_cr_move_; }
 
     void set_max_move(int val) { max_cr_move_ = val; }
 
@@ -184,7 +184,7 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(Beam)
 
-    void clear_beam_segments() override;
+    void clear_beam_segments_impl();
 
     const StaffType *tab() const { return tab_; }
 

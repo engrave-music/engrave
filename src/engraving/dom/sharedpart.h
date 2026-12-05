@@ -51,18 +51,17 @@ public:
 
     const loia::Vec<Part *> &origin_parts() const { return origin_parts_; }
 
-    const Part *origin_part(track_idx_t shared_track, const Fraction &tick) const override;
-    using Part::origin_part;
+    const Part *origin_part_impl(track_idx_t shared_track, const Fraction &tick) const;
     Part *origin_part_for_staff(staff_idx_t shared_staff_idx, const Fraction &tick) const;
 
-    loia::String part_name() const override;
+    loia::String part_name_impl() const;
 
     PropertyValue get_property_impl(Pid pid) const;
     PropertyValue property_default_impl(Pid pid) const;
     bool set_property_impl(Pid pid, const PropertyValue &v);
 
     bool enabled() const;
-    bool show() const override;
+    bool show_impl() const;
 
     const SharedTrackMap &track_map_at_tick(const Fraction &tick) const;
     const RenderedStaveSharingState *rendered_state_at_tick(const Fraction &tick) const;

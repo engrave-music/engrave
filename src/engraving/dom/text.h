@@ -47,7 +47,7 @@ public:
 
     void set_layout_to_parent_width(bool v) { layout_to_parent_width_ = v; }
 
-    bool has_voice_assignment_properties() const override;
+    bool has_voice_assignment_properties_impl() const;
     VoiceAssignment voice_assignment() const;
 
     bool collect_for_drawing() const override;

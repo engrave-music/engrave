@@ -89,7 +89,7 @@ Part *SharedPart::mapped_origin_part(track_idx_t shared_track, const Fraction &t
     return origin_staff ? origin_staff->part() : nullptr;
 }
 
-const Part *SharedPart::origin_part(track_idx_t shared_track, const Fraction &tick) const {
+const Part *SharedPart::origin_part_impl(track_idx_t shared_track, const Fraction &tick) const {
     if (shared_track != muse::nidx) {
         if (const Part *p = mapped_origin_part(shared_track, tick)) {
             return p;
@@ -181,7 +181,7 @@ bool SharedPart::is_same_instruments_at_tick(const Fraction &tick) {
 
 void SharedPart::compute_is_same_instruments() { is_same_instruments_ = is_same_instruments_at_tick(Fraction(0, 1)); }
 
-loia::String mu::engraving::SharedPart::part_name() const {
+loia::String SharedPart::part_name_impl() const {
     const Instrument *i = instrument();
     loia::String full_name = plain_part_name(i);
 
@@ -235,5 +235,5 @@ bool SharedPart::set_property_impl(Pid pid, const PropertyValue &v) {
 
 bool SharedPart::enabled() const { return enabled_ && style().style_b(Sid::ENABLE_STAVE_SHARING); }
 
-bool SharedPart::show() const { return show_ && enabled(); }
+bool SharedPart::show_impl() const { return show_ && enabled(); }
 } // namespace mu::engraving

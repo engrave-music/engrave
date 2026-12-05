@@ -34,8 +34,6 @@ struct ChordTextLineBase : TextLineBase {
 public:
     ChordTextLineBase(const ElementType &type, EngravingObject *parent, ElementFlags = ElementFlag::NOTHING);
 
-    Anchor anchor() const override { return Anchor::SEGMENT; }
-
 protected:
     friend struct TextLineBaseSegment;
 

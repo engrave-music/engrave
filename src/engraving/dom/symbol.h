@@ -76,7 +76,7 @@ public:
 
     double base_line() const override { return 0.0; }
 
-    virtual Segment *segment() const { return (Segment *) ownership_parent(); }
+    Segment *segment() const { return is_system_divider() ? nullptr : (Segment *) ownership_parent(); }
 
     void reset() override;
 

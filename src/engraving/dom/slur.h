@@ -69,8 +69,6 @@ public:
     Slur(DummyParentOr<EngravingItem> parent, ElementType type = ElementType::SLUR);
     Slur(const Slur &);
 
-    Anchor anchor() const override { return Anchor::CHORDREST; }
-
     struct StemFloated {
         bool left = false;
         bool right = false;

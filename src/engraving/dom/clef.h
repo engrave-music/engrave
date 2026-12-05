@@ -149,8 +149,6 @@ public:
 
     bool is_mid_measure_clef() const;
 
-    bool can_be_excluded_from_other_parts() const override { return !is_header(); }
-
     void manage_exclusion_from_parts(bool exclude) override;
 
     struct LayoutData : public EngravingItem::LayoutData {

@@ -91,8 +91,6 @@ public:
     Tie(EngravingObject *parent = 0);
     Tie(const Tie &t);
 
-    Anchor anchor() const override { return Anchor::NOTE; }
-
     ~Tie() override = default;
 
     virtual Note *start_note() const;
@@ -155,8 +153,6 @@ public:
 protected:
     Tie(const ElementType &type, EngravingObject *parent = nullptr);
     Tie(ElementType type, const Tie &t);
-
-    bool is_in_spanner_map() const override { return false; }
 
     bool is_inside_ = false;
     TiePlacement tie_placement_ = TiePlacement::AUTO;

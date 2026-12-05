@@ -404,7 +404,7 @@ loia::Pair<int, int> Beam::source_staff_move_bounds() const {
     return bounds.value_or(loia::Pair{0, 0});
 }
 
-void Beam::set_direction(DirectionV d) {
+void Beam::set_direction_impl(DirectionV d) {
     const auto [min_move, max_move] = source_staff_move_bounds();
     if (direction() == d || min_move != max_move) {
         return;
@@ -643,12 +643,12 @@ bool Beam::has_all_rests() {
     return true;
 }
 
-void Beam::clear_beam_segments() {
+void Beam::clear_beam_segments_impl() {
     for (ChordRest *chord_rest : rendered_elements()) {
         chord_rest->set_beamlet(nullptr);
     }
 
-    BeamBase::clear_beam_segments();
+    BeamBase::clear_beam_segments_impl();
 }
 
 //-------------------------------------------------------

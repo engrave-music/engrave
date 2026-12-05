@@ -39,8 +39,6 @@ public:
     bool set_property_impl(Pid id, const PropertyValue &value);
     PropertyValue property_default_impl(Pid id) const;
 
-    bool can_be_excluded_from_other_parts() const override { return false; }
-
     using PresetCodes = loia::Vec<loia::String>;
     using PlayingTechniqueCode = loia::String;
 

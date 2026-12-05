@@ -22,6 +22,7 @@
 #include "beambase.h"
 
 #include "beam.h"
+#include "tremolotwochord.h"
 
 using namespace mu::engraving;
 
@@ -133,7 +134,23 @@ void BeamBase::set_user_modified(bool val) {
     user_modified_[idx] = val;
 }
 
+int BeamBase::max_cr_move() const {
+    return is_beam() ? static_cast<const Beam *>(this)->max_cr_move_impl() : static_cast<const TremoloTwoChord *>(this)->max_cr_move_impl();
+}
+
+int BeamBase::min_cr_move() const {
+    return is_beam() ? static_cast<const Beam *>(this)->min_cr_move_impl() : static_cast<const TremoloTwoChord *>(this)->min_cr_move_impl();
+}
+
+void BeamBase::set_direction(DirectionV v) {
+    is_beam() ? static_cast<Beam *>(this)->set_direction_impl(v) : static_cast<TremoloTwoChord *>(this)->set_direction_impl(v);
+}
+
 void BeamBase::clear_beam_segments() {
+    is_beam() ? static_cast<Beam *>(this)->clear_beam_segments_impl() : static_cast<TremoloTwoChord *>(this)->clear_beam_segments_impl();
+}
+
+void BeamBase::clear_beam_segments_impl() {
     if (!has_layout_data()) return;
     muse::delete_all(mutldata()->beam_segments);
     mutldata()->beam_segments.clear();

@@ -59,8 +59,6 @@ public:
 
     Dynamic *snapped_dynamic() const;
 
-    bool has_voice_assignment_properties() const override { return true; }
-
     void reset() override;
 };
 } // namespace mu::engraving

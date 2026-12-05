@@ -38,8 +38,6 @@ private:
 public:
     GradualTempoChange(DummyParentOr<EngravingItem> parent);
 
-    Anchor anchor() const override { return Anchor::SEGMENT; }
-
     LineSegment *create_line_segment() override;
 
     GradualTempoChangeType tempo_change_type() const;

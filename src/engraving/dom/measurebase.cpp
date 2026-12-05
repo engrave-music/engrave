@@ -50,7 +50,10 @@ void MeasureBase::set_ownership_parent(Score *score) { EngravingItem::set_owners
 void MeasureBase::set_ownership_parent(Box *box) { EngravingItem::set_ownership_parent(box); }
 
 EngravingItem *MeasureBase::layout_parent() const {
-    if (auto *placed = system()) return placed;
+    if (auto *placed = system()) {
+        EngravingItem::notify_layout_parent_observer(this);
+        return placed;
+    }
     // e.g. a horizontal frame nested inside a vertical frame is placed within its parent frame
     return EngravingItem::layout_parent();
 }
@@ -63,7 +66,7 @@ MeasureBase::MeasureBase(ElementType type, const MeasureBase &m) : EngravingItem
     tick_ = m.tick_;
 
     for (EngravingItem *e : m.el_) {
-        add(e->clone());
+        MeasureBase::add(e->clone());
     }
 }
 
@@ -328,6 +331,20 @@ Fraction MeasureBase::tick() const {
 void MeasureBase::set_tick(const Fraction &f) {
     if (tick_ != f) touch_source_subtree(*this);
     tick_ = f;
+}
+
+void MeasureBase::move_ticks(const Fraction &diff) {
+    if (is_measure()) {
+        to_measure(this)->move_ticks_impl(diff);
+        return;
+    }
+    set_tick(tick() + diff);
+}
+
+void MeasureBase::compute_min_width() {
+    if (is_h_box()) {
+        to_h_box(this)->compute_min_width_impl();
+    }
 }
 
 //---------------------------------------------------------

@@ -67,8 +67,6 @@ public:
 
     LineSegment *create_line_segment() override;
 
-    Anchor anchor() const override { return Anchor::NOTE; }
-
     Note *start_note() const;
     Note *start_note_of_chain() const;
 
@@ -171,9 +169,6 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(GuitarBend)
 
-protected:
-    bool is_in_spanner_map() const override { return false; }
-
 private:
     GuitarBendType bend_type_ = GuitarBendType::BEND;
     bool is_invalid_ = false;
@@ -257,8 +252,6 @@ public:
     GuitarBendHold(GuitarBend *parent);
     GuitarBendHold(const GuitarBendHold &);
 
-    Anchor anchor() const override { return Anchor::NOTE; }
-
     LineSegment *create_line_segment() override;
 
     PropertyValue property_default_impl(Pid id) const;
@@ -269,9 +262,6 @@ public:
     GuitarBend *guitar_bend() const { return to_guitar_bend(ownership_parent()); }
 
     double line_width() const;
-
-protected:
-    bool is_in_spanner_map() const override { return false; }
 };
 
 struct GuitarBendHoldSegment final : LineSegment {

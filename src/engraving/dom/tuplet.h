@@ -79,8 +79,6 @@ public:
     void read_number_style(const Text &);
     static void reset_number_property(Text *number);
 
-    Measure *measure() const override { return to_measure(ownership_parent()); }
-
     TupletNumberType number_type() const { return number_type_; }
 
     TupletBracketType bracket_type() const { return bracket_type_; }

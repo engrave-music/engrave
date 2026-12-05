@@ -64,8 +64,6 @@ public:
 
     Volta(DummyParentOr<EngravingItem> parent);
 
-    Anchor anchor() const override { return Anchor::MEASURE; }
-
     LineSegment *create_line_segment() override;
 
     void set_channel() const;

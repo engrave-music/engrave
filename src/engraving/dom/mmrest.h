@@ -44,7 +44,7 @@ public:
     bool set_property_impl(Pid, const PropertyValue &);
     PropertyValue get_property_impl(Pid) const;
 
-    RectF number_rect() const override;
+    RectF number_rect_impl() const;
     PointF number_pos() const;
 
     void set_number_offset(const Spatium y) { number_offset_ = y; }

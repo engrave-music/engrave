@@ -40,8 +40,6 @@ public:
 
     Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    bool can_be_excluded_from_other_parts() const override { return true; }
-
     PropertyValue property_default_with_style(Pid id, Sid sid) const;
 
 protected:

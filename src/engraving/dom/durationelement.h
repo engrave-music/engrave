@@ -42,7 +42,17 @@ struct DurationElement : EngravingItem {
 public:
     ~DurationElement();
 
-    virtual Measure *measure() const { return (Measure *) (ownership_parent()); }
+    Measure *measure() const {
+        if (is_chord()) {
+            EngravingObject *e = ownership_parent();
+            for (; e && !e->is_measure(); e = e->ownership_parent()) {}
+            return to_measure(e);
+        }
+        if (is_rest_family()) {
+            return ownership_parent() ? to_measure(ownership_parent()->ownership_parent()) : nullptr;
+        }
+        return to_measure(ownership_parent());
+    }
 
     void read_add_tuplet(Tuplet *t);
 
@@ -52,7 +62,7 @@ public:
 
     Tuplet *top_tuplet() const;
 
-    virtual Beam *beam() const { return nullptr; }
+    Beam *beam() const;
 
     Fraction actual_ticks_at(const Fraction &tick) const;
     Fraction actual_ticks() const;
@@ -60,7 +70,12 @@ public:
     Fraction end_tick() const { return tick() + actual_ticks(); }
 
     // Length expressed as a fraction of a whole note
-    virtual Fraction ticks() const { return duration_; }
+    Fraction ticks() const {
+        if (is_measure_repeat()) {
+            return measure_repeat_ticks();
+        }
+        return duration_;
+    }
 
     Fraction global_ticks() const;
     float time_stretch_factor() const;
@@ -75,7 +90,11 @@ protected:
     DurationElement(const DurationElement &e, bool link = false);
     DurationElement(ElementType type, const DurationElement &e, bool link = false);
 
+    Fraction raw_ticks() const { return duration_; }
+
 private:
+    Fraction measure_repeat_ticks() const;
+
     Fraction duration_;
     Tuplet *tuplet_ = nullptr;
 };

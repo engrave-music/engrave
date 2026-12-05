@@ -62,8 +62,6 @@ public:
 
     void change_property(Pid id, const PropertyValue &, PropertyFlags ps) override;
 
-    Anchor anchor() const override { return Anchor::SEGMENT; }
-
     void init_style();
 
     LineSegment *create_line_segment() override;

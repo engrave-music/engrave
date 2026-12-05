@@ -49,6 +49,7 @@
 #include "page.h"
 #include "part.h"
 #include "rehearsalmark.h"
+#include "rest.h"
 #include "score.h"
 #include "segment.h"
 #include "slur.h"
@@ -128,6 +129,14 @@ Beam *ChordRest::beam() const {
     if (measure() && measure()->stemless(staff_idx())) return nullptr;
     return is_layout_data_current() ? ldata()->rendered_beam.value_or(beam_) : beam_;
 }
+
+double ChordRest::up_pos() const { return is_chord() ? to_chord(this)->up_pos_impl() : to_rest(this)->up_pos_impl(); }
+
+double ChordRest::down_pos() const { return is_chord() ? to_chord(this)->down_pos_impl() : to_rest(this)->down_pos_impl(); }
+
+double ChordRest::right_edge() const { return is_chord() ? to_chord(this)->right_edge_impl() : to_rest(this)->right_edge_impl(); }
+
+double ChordRest::intrinsic_mag() const { return is_chord() ? to_chord(this)->intrinsic_mag_impl() : to_rest(this)->intrinsic_mag_impl(); }
 
 void ChordRest::set_beam(Beam *b) { beam_ = b; }
 
@@ -427,7 +436,10 @@ int ChordRest::last_verse(PlacementV p) const {
 //    - two note tremolos are converted into simple notes
 //    - single note tremolos are optionally retained
 
-void ChordRest::remove_markings(bool /* keepTremolo */) {
+void ChordRest::remove_markings(bool keep_tremolo) {
+    if (is_chord()) {
+        to_chord(this)->remove_markings_impl(keep_tremolo);
+    }
     muse::delete_all(el());
     clear_els();
     muse::delete_all(lyrics());

@@ -71,8 +71,8 @@ private:
 
 public:
 
-    virtual int max_cr_move() const = 0;
-    virtual int min_cr_move() const = 0;
+    int max_cr_move() const;
+    int min_cr_move() const;
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -96,7 +96,7 @@ public:
 
     void do_set_direction(DirectionV val) { direction_ = val; }
 
-    virtual void set_direction(DirectionV v) = 0;
+    void set_direction(DirectionV v);
 
     inline int direction_idx() const { return (direction_ == DirectionV::AUTO || direction_ == DirectionV::DOWN) ? 0 : 1; }
 
@@ -104,7 +104,8 @@ public:
 
     loia::Vec<BeamSegment *> &beam_segments() { return mutldata()->beam_segments; }
 
-    virtual void clear_beam_segments();
+    void clear_beam_segments();
+    void clear_beam_segments_impl();
 
     const PointF &start_anchor() const { return start_anchor_; }
 

@@ -86,7 +86,8 @@ double LineSegment::absolute_from_spatium(const Spatium &sp) const {
 }
 
 SLine::SLine(const ElementType &type, EngravingObject *parent, ElementFlags f) : Spanner(type, parent, f) {
-    set_track(0);
+    // Direct assignment avoids dispatching into unconstructed derived classes (e.g. Trill::ornament_).
+    track_ = 0;
     line_color_ = configuration()->default_color();
     line_width_ = 0.15_sp;
 }

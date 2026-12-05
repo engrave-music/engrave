@@ -129,7 +129,7 @@ public:
 
     void insert_staff(Staff *, staff_idx_t idx);
     void remove_staff(Staff *);
-    virtual bool show() const;
+    bool show() const;
     bool layout_show() const;
 
     void set_show(bool val) { show_ = val; }
@@ -166,7 +166,7 @@ public:
     HarpPedalDiagram *prev_harp_diagram(const Fraction &) const;
     Fraction current_harp_diagram_tick(const Fraction &) const;
 
-    virtual loia::String part_name() const;
+    loia::String part_name() const;
 
     bool is_visible() const;
 
@@ -198,7 +198,7 @@ public:
 
     void set_prefer_sharp_flat(PreferSharpFlat v) { prefer_sharp_flat_ = v; }
 
-    virtual const Part *origin_part(track_idx_t track, const Fraction &tick) const;
+    const Part *origin_part(track_idx_t track, const Fraction &tick) const;
     Part *origin_part(track_idx_t track, const Fraction &tick);
 
     SharedPart *shared_part() const { return shared_part_; }

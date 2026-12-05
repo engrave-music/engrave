@@ -175,9 +175,9 @@ public:
     virtual ~Score();
     Score *clone();
 
-    virtual bool is_master() const { return false; }
+    bool is_master() const { return is_master_; }
 
-    virtual bool read_only() const;
+    bool read_only() const;
 
     static void on_element_destruction(EngravingItem *se);
     // Whether the score has not started destructing: code that reaches a score
@@ -306,14 +306,14 @@ public:
 
     void update();
 
-    virtual void set_update_all();
+    void set_update_all();
     void set_layout_all(staff_idx_t staff = muse::nidx, const EngravingItem *e = nullptr);
     void set_layout(const Fraction &tick, staff_idx_t staff, const EngravingItem *e = nullptr);
     void set_layout(const Fraction &tick1, const Fraction &tick2, staff_idx_t staff1, staff_idx_t staff2, const EngravingItem *e = nullptr);
-    virtual CmdState &cmd_state();
-    virtual const CmdState &cmd_state() const;
-    virtual void add_layout_flags(LayoutFlags);
-    virtual void set_instruments_changed(bool);
+    CmdState &cmd_state();
+    const CmdState &cmd_state() const;
+    void add_layout_flags(LayoutFlags);
+    void set_instruments_changed(bool);
 
     const loia::Vec<Part *> &parts() const;
     size_t visible_part_count() const;
@@ -425,7 +425,7 @@ public:
 
     void cmd_concert_pitch_changed(bool);
 
-    virtual TimeSigMap *sigmap() const;
+    TimeSigMap *sigmap() const;
 
     BeatsPerSecond tempo(const Fraction &tick) const;
     BeatsPerSecond multiplied_tempo(const Fraction &tick) const;
@@ -680,7 +680,7 @@ public:
 
     /// For MasterScores: returns the filename without extension
     /// For Scores: returns the excerpt name
-    virtual loia::String name() const;
+    loia::String name() const;
 
     void for_all_lyrics(loia::FnRef<void(Lyrics *)> f);
 
@@ -707,7 +707,7 @@ public:
     const SystemDivider *system_divider(size_t system_idx, SystemDividerType type) const;
     void add_system_divider(size_t system_idx, OwnedPtr<SystemDivider> divider);
 
-    virtual AutomationDataConstPtr automation_data() const;
+    AutomationDataConstPtr automation_data() const;
 
     friend struct Chord;
 
@@ -718,10 +718,10 @@ public:
     size_t bracket_levels(staff_idx_t staff_idx) const;
 
 protected:
-    virtual void on_time_inserted(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments);
+    void on_time_inserted(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments);
 
     friend struct MasterScore;
-    explicit Score(const EngravingServices &services);
+    explicit Score(const EngravingServices &services, bool is_master = false);
     Score(MasterScore *, bool force_part_style = true);
     Score(MasterScore *, const MStyle &);
 
@@ -758,6 +758,7 @@ private:
     FBox *find_fret_box() const;
 
     const EngravingServices &services_;
+    const bool is_master_ = false;
     MasterScore *master_score_ = nullptr;
     Excerpt *excerpt_ = nullptr;
 

@@ -60,10 +60,10 @@ bool MMRest::is_old_style() const {
            (number == 1 && style().style_b(Sid::SINGLE_MEASURE_MM_REST_USE_NORMAL_REST));
 }
 
-RectF MMRest::number_rect() const { return sym_bbox(ldata()->number_sym); }
+RectF MMRest::number_rect_impl() const { return sym_bbox(ldata()->number_sym); }
 
 PointF MMRest::number_pos() const {
-    RectF num_b_box = number_rect();
+    RectF num_b_box = number_rect_impl();
     double x = 0.5 * (ldata()->rest_width - num_b_box.width());
     double y = -pos().y() + y_number_pos() - 0.5 * num_b_box.height();
     return PointF(x, y);

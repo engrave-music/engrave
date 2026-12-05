@@ -64,14 +64,15 @@ using namespace mu::engraving;
 //   MasterScore
 //---------------------------------------------------------
 
-MasterScore::MasterScore(const EngravingServices &services, loia::Weak<engraving::EngravingProject> project) : Score(services) {
+MasterScore::MasterScore(const EngravingServices &services, loia::Weak<engraving::EngravingProject> project)
+    : Score(services, /* is_master */ true) {
+    set_master_score(this);
     project_ = loia::move(project);
     mutation_session_ = loia::make_box<MutationSession>(this);
     sigmap_ = new TimeSigMap();
     automation_controller_ = new ScoreAutomationController();
     expanded_repeat_list_ = new RepeatList(this);
     non_expanded_repeat_list_ = new RepeatList(this);
-    set_master_score(this);
 
 #if defined(_WIN32)
     meta_tags().insert({"platform", "Microsoft Windows"});
@@ -118,9 +119,9 @@ const loia::String &MasterScore::file_path() const { return file_path_; }
 
 void MasterScore::set_file_path(loia::StrView path) { file_path_ = path; }
 
-loia::String MasterScore::name() const { return muse::text_ops::from_utf8(loia::path::stem(file_path_)); }
+loia::String MasterScore::name_master() const { return muse::text_ops::from_utf8(loia::path::stem(file_path_)); }
 
-AutomationDataConstPtr MasterScore::automation_data() const { return automation_controller_->automation_data(); }
+AutomationDataConstPtr MasterScore::automation_data_master() const { return automation_controller_->automation_data(); }
 
 void MasterScore::set_automation_data(AutomationDataPtr data) { automation_controller_->set_automation_data(std::move(data)); }
 
@@ -130,7 +131,7 @@ void MasterScore::apply_automation_points(const AutomationCurveKey &key, Automat
     automation_controller_->edit_points(key, edits);
 }
 
-void MasterScore::on_time_inserted(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments) {
+void MasterScore::on_time_inserted_master(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments) {
     update_repeat_list(false);
     automation_controller_->insert_time(tick, len, old_segments);
 }
@@ -313,12 +314,6 @@ void MasterScore::set_loop_boundary_tick(LoopBoundaryType type, Fraction tick) {
 }
 
 //---------------------------------------------------------
-//   setUpdateAll
-//---------------------------------------------------------
-
-void MasterScore::set_update_all() { cmd_state_.set_update_mode(UpdateMode::UPDATE_ALL); }
-
-//---------------------------------------------------------
 //   setLayoutAll
 //---------------------------------------------------------
 
@@ -329,7 +324,7 @@ static void invalidate_source_scores(MasterScore &master) {
     }
 }
 
-void MasterScore::add_layout_flags(LayoutFlags val) {
+void MasterScore::add_layout_flags_master(LayoutFlags val) {
     cmd_state_.layout_flags |= val;
     if (val & LayoutFlag::REBUILD_MIDI_MAPPING) {
         normalize_state.rebuild_midi_mapping = true;

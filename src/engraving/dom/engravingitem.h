@@ -356,6 +356,7 @@ public:
     //! Defaults to the owner; overridden where placement differs from ownership
     //! (e.g. measures are placed on systems, but not owned by them).
     virtual EngravingItem *layout_parent() const;
+    static void notify_layout_parent_observer(const EngravingItem *item) noexcept;
 
     // A display-only clone; it never owns source identity or semantic caches.
     bool is_layout_copy() const { return flag(ElementFlag::LAYOUT_COPY); }
@@ -385,8 +386,6 @@ public:
     //!Note muse::Returns basic representative for the current element.
     //!     For example: notes->chord, chords->beam, etc.
     virtual EngravingItem *element_base() const { return const_cast<EngravingItem *>(this); }
-
-    bool is_engraving_item() const override { return true; }
 
     double spatium() const;
     double default_spatium() const;
@@ -648,7 +647,7 @@ public:
     void relink_property_to_master(Pid property_id);
     PropertyPropagation property_propagation(const EngravingItem *destination_item, Pid property_id) const;
 
-    virtual bool can_be_excluded_from_other_parts() const { return false; }
+    bool can_be_excluded_from_other_parts() const;
 
     virtual void manage_exclusion_from_parts(bool exclude);
 
@@ -695,7 +694,7 @@ public:
 
     bool allow_time_anchor() const;
 
-    virtual bool has_voice_assignment_properties() const { return false; }
+    bool has_voice_assignment_properties() const;
 
     bool applies_to_all_voices_in_instrument() const;
     void set_initial_track_and_voice_assignment(track_idx_t track, bool cur_voice_only_override);
@@ -749,6 +748,19 @@ private:
 };
 
 static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) <= 184);
+
+using LayoutParentObserver = void (*)(const EngravingItem *);
+
+struct ScopedLayoutParentObserver {
+    explicit ScopedLayoutParentObserver(LayoutParentObserver observer, const EngravingItem *target = nullptr) noexcept;
+    ~ScopedLayoutParentObserver() noexcept;
+    ScopedLayoutParentObserver(const ScopedLayoutParentObserver &) = delete;
+    ScopedLayoutParentObserver &operator=(const ScopedLayoutParentObserver &) = delete;
+
+private:
+    LayoutParentObserver previous_observer_ = nullptr;
+    const EngravingItem *previous_target_ = nullptr;
+};
 
 struct ElementList : loia::Vec<EngravingItem *> {
 public:

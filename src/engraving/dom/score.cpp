@@ -166,7 +166,8 @@ static void mark_instruments_as_primary(loia::Vec<Part *> &parts) {
     }
 }
 
-Score::Score(const EngravingServices &services) : EngravingObject(ElementType::SCORE, nullptr), services_(services) {
+Score::Score(const EngravingServices &services, bool is_master)
+    : EngravingObject(ElementType::SCORE, nullptr), services_(services), is_master_(is_master) {
     score_ = this;
     valid_scores_registry().insert(this);
     master_score_ = nullptr;
@@ -202,7 +203,7 @@ loia::Vec<System *> &Score::systems() {
     return layout_data_store_->score_output().systems;
 }
 
-Score::Score(MasterScore *parent, bool force_part_style /* = true */) : Score{parent->services()} {
+Score::Score(MasterScore *parent, bool force_part_style /* = true */) : Score{parent->services(), false} {
     valid_scores_registry().insert(this);
     master_score_ = parent;
 
@@ -509,7 +510,7 @@ void Score::rebuild_time_sig_map(Measure *measure) {
     }
 }
 
-bool Score::read_only() const { return master_score_->read_only(); }
+bool Score::read_only() const { return master_score_->read_only_; }
 
 bool Score::dirty() const { return master_score()->source_revision() != master_score()->saved_revision(); }
 
@@ -1955,7 +1956,11 @@ void Score::insert_time(const Fraction &tick, const Fraction &len, const loia::V
     on_time_inserted(tick, len, old_segments);
 }
 
-void Score::on_time_inserted(const Fraction &, const Fraction &, const loia::Vec<RepeatSegmentInfo> &) {}
+void Score::on_time_inserted(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments) {
+    if (is_master_) {
+        static_cast<MasterScore *>(this)->on_time_inserted_master(tick, len, old_segments);
+    }
+}
 
 void Score::add_unmanaged_spanner(Spanner *s) {
     if (!muse::contains(unmanaged_spanner_, s)) {
@@ -2420,7 +2425,12 @@ void Score::set_style(const MStyle &s, const bool overlap) {
     }
 }
 
-loia::String Score::name() const { return excerpt_ ? excerpt_->name() : loia::String(); }
+loia::String Score::name() const {
+    if (is_master_) {
+        return static_cast<const MasterScore *>(this)->name_master();
+    }
+    return excerpt_ ? excerpt_->name() : loia::String();
+}
 
 //
 //  Return index for the staff in the score.
@@ -2987,7 +2997,7 @@ size_t Score::bracket_levels(staff_idx_t staff_idx) const {
     return columns;
 }
 
-AutomationDataConstPtr Score::automation_data() const { return master_score_->automation_data(); }
+AutomationDataConstPtr Score::automation_data() const { return master_score_->automation_data_master(); }
 
 MutationSession *Score::mutation_session() const { return master_score_->mutation_session(); }
 
@@ -3002,9 +3012,9 @@ loia::Vec<RepeatSegmentInfo> Score::repeat_segment_info_list(bool expand_repeats
 
 const RepeatList &Score::expanded_repeat_list() const { return repeat_list(/*expandRepeats*/ true); }
 
-TimeSigMap *Score::sigmap() const { return master_score_->sigmap(); }
+TimeSigMap *Score::sigmap() const { return master_score_->sigmap_; }
 
-void Score::set_update_all() { master_score_->set_update_all(); }
+void Score::set_update_all() { master_score_->cmd_state_.set_update_mode(UpdateMode::UPDATE_ALL); }
 
 void Score::set_layout_all(staff_idx_t staff, const EngravingItem *e) { master_score_->set_layout_all(staff, e); }
 
@@ -3014,13 +3024,13 @@ void Score::set_layout(const Fraction &tick1, const Fraction &tick2, staff_idx_t
     master_score_->set_layout(tick1, tick2, staff1, staff2, e);
 }
 
-CmdState &Score::cmd_state() { return master_score_->cmd_state(); }
+CmdState &Score::cmd_state() { return master_score_->cmd_state_; }
 
-const CmdState &Score::cmd_state() const { return master_score_->cmd_state(); }
+const CmdState &Score::cmd_state() const { return master_score_->cmd_state_; }
 
-void Score::add_layout_flags(LayoutFlags f) { master_score_->add_layout_flags(f); }
+void Score::add_layout_flags(LayoutFlags f) { master_score_->add_layout_flags_master(f); }
 
-void Score::set_instruments_changed(bool v) { master_score_->set_instruments_changed(v); }
+void Score::set_instruments_changed(bool v) { master_score_->cmd_state_.instruments_changed = v; }
 
 Fraction Score::loop_boundary_tick(LoopBoundaryType type) const { return master_score_->loop_boundary_tick(type); }
 

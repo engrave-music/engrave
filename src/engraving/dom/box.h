@@ -89,8 +89,6 @@ public:
     // TODO: add a grip for moving the entire box
     // overridden in descendants
 
-    bool can_be_excluded_from_other_parts() const override { return true; }
-
     void manage_exclusion_from_parts(bool exclude) override;
 
 protected:
@@ -119,7 +117,7 @@ private:
 public:
     HBox(Score *parent);
 
-    void compute_min_width() override;
+    void compute_min_width_impl();
 
     bool create_system_header() const { return create_system_header_; }
 

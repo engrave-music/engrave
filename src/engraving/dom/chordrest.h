@@ -62,7 +62,14 @@ public:
 
     void unlink_tracked() override;
 
-    virtual Segment *segment() const { return (Segment *) ownership_parent(); }
+    Segment *segment() const {
+        if (is_chord()) {
+            EngravingObject *e = ownership_parent();
+            for (; e && !e->is_segment(); e = e->ownership_parent()) {}
+            return to_segment(e);
+        }
+        return (Segment *) ownership_parent();
+    }
 
     void set_beam_mode(BeamMode m) { beam_mode_ = m; }
 
@@ -73,16 +80,16 @@ public:
 
     BeamSegment *beamlet() const { return is_layout_data_current() ? ldata()->beamlet : nullptr; }
 
-    Beam *beam() const final;
+    Beam *beam() const;
 
     Beam *authored_beam() const { return beam_; }
 
     int beams() const { return duration_type_.hooks(); }
 
-    virtual double up_pos() const = 0;
-    virtual double down_pos() const = 0;
+    double up_pos() const;
+    double down_pos() const;
 
-    virtual double right_edge() const = 0;
+    double right_edge() const;
 
     bool is_small() const { return is_small_; }
 
@@ -173,11 +180,11 @@ public:
 
     bool is_full_measure_rest() const { return duration_type_ == DurationType::V_MEASURE; }
 
-    virtual void remove_markings(bool keep_tremolo = false);
+    void remove_markings(bool keep_tremolo = false);
 
     bool is_before(const EngravingItem *) const override;
 
-    virtual double intrinsic_mag() const = 0;
+    double intrinsic_mag() const;
 
     TabDurationSymbol *tab_dur() const { return has_layout_data() ? ldata()->tab_dur : nullptr; }
 

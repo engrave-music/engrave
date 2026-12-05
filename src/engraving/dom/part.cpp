@@ -153,7 +153,12 @@ const Part *Part::master_part() const {
 
 Part *Part::master_part() { return const_cast<Part *>(const_cast<const Part *>(this)->master_part()); }
 
-const Part *Part::origin_part(track_idx_t, const Fraction &) const { return this; }
+const Part *Part::origin_part(track_idx_t track, const Fraction &tick) const {
+    if (is_shared_part()) {
+        return static_cast<const SharedPart *>(this)->origin_part_impl(track, tick);
+    }
+    return this;
+}
 
 Part *Part::origin_part(track_idx_t track, const Fraction &tick) {
     return const_cast<Part *>(const_cast<const Part *>(this)->origin_part(track, tick));
@@ -254,6 +259,9 @@ void Part::remove_staff(Staff *staff) {
 }
 
 bool Part::show() const {
+    if (is_shared_part()) {
+        return static_cast<const SharedPart *>(this)->show_impl();
+    }
     bool shared_part_enabled = shared_part() && shared_part()->enabled();
     return show_ && !shared_part_enabled;
 }
@@ -756,6 +764,9 @@ loia::String Part::plain_part_name(const Instrument *i) {
 }
 
 loia::String Part::part_name() const {
+    if (is_shared_part()) {
+        return static_cast<const SharedPart *>(this)->part_name_impl();
+    }
     const Instrument *i = instrument();
     loia::String full_name = plain_part_name(i);
 

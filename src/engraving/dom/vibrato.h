@@ -66,8 +66,6 @@ public:
     Vibrato(DummyParentOr<EngravingItem> parent);
     ~Vibrato();
 
-    Anchor anchor() const override { return Anchor::SEGMENT; }
-
     LineSegment *create_line_segment() override;
     PointF line_pos(Grip grip, System **system) const override;
 

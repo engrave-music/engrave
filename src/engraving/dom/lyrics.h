@@ -138,8 +138,6 @@ public:
     LyricsLine(DummyParentOr<EngravingItem> parent);
     LyricsLine(const LyricsLine &);
 
-    Anchor anchor() const override { return Anchor::SEGMENT; }
-
     LineSegment *create_line_segment() override;
     void remove_unmanaged() override;
 
@@ -160,8 +158,6 @@ public:
 protected:
     LyricsLine(const ElementType &type, DummyParentOr<EngravingItem> parent, ElementFlags = ElementFlag::NOTHING);
     LyricsLine(ElementType type, const LyricsLine &);
-
-    bool is_in_spanner_map() const override { return false; }
 
     Lyrics *next_lyrics_ = nullptr;
 
@@ -255,8 +251,6 @@ public:
 
 protected:
     void do_compute_end_element() override;
-
-    bool is_in_spanner_map() const override { return true; }
 
 private:
     bool is_end_melisma_ = false;

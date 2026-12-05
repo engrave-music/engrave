@@ -140,7 +140,7 @@ void TremoloTwoChord::reset() {
 //   setBeamDirection
 //---------------------------------------------------------
 
-void TremoloTwoChord::set_direction(DirectionV d) {
+void TremoloTwoChord::set_direction_impl(DirectionV d) {
     if (direction() == d) {
         return;
     }
@@ -298,7 +298,7 @@ void TremoloTwoChord::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     EngravingItem::scan_elements(func);
 }
 
-void TremoloTwoChord::clear_beam_segments() {
+void TremoloTwoChord::clear_beam_segments_impl() {
     BeamSegment *chord1_segment = chord1_ ? chord1_->beamlet() : nullptr;
     BeamSegment *chord2_segment = chord2_ ? chord2_->beamlet() : nullptr;
 
@@ -312,12 +312,12 @@ void TremoloTwoChord::clear_beam_segments() {
         }
     }
 
-    BeamBase::clear_beam_segments();
+    BeamBase::clear_beam_segments_impl();
 }
 
-int TremoloTwoChord::max_cr_move() const { return std::max(chord1_->staff_move(), chord2_->staff_move()); }
+int TremoloTwoChord::max_cr_move_impl() const { return std::max(chord1_->staff_move(), chord2_->staff_move()); }
 
-int TremoloTwoChord::min_cr_move() const { return std::min(chord1_->staff_move(), chord2_->staff_move()); }
+int TremoloTwoChord::min_cr_move_impl() const { return std::min(chord1_->staff_move(), chord2_->staff_move()); }
 
 // used for palettes
 PainterPath TremoloTwoChord::base_path(double stretch) const {

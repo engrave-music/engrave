@@ -64,7 +64,7 @@ Box::Box(ElementType type, const Box &b)
       left_margin_(b.left_margin_), right_margin_(b.right_margin_), top_margin_(b.top_margin_), bottom_margin_(b.bottom_margin_),
       is_auto_size_enabled_(b.is_auto_size_enabled_) {}
 
-void HBox::compute_min_width() {
+void HBox::compute_min_width_impl() {
     set_width(absolute_from_spatium(box_width() + top_gap() + bottom_gap())); // top/bottom is really left/right
 }
 

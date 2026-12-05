@@ -38,6 +38,7 @@
 #include "masterscore.h"
 #include "measure.h"
 #include "measurerepeat.h"
+#include "mmrest.h"
 #include "note.h"
 #include "score.h"
 #include "segment.h"
@@ -68,13 +69,13 @@ Rest::Rest(ElementType type, const Rest &r, bool link) : ChordRest(type, r, link
     clone_authored_overrides(authored_overrides, r.authored_overrides, *master_score()->eid_register());
     if (link) {
         mutate_link_objects(this, const_cast<Rest *>(&r));
-        set_autoplace(true);
+        EngravingItem::set_autoplace(true);
     }
     gap_ = r.gap_;
 
     if (r.dead_slapped_) {
         DeadSlapped *ndc = Factory::copy_dead_slapped(*r.dead_slapped_);
-        add(ndc);
+        Rest::add(ndc);
         if (link) {
             mutate_link_objects(ndc, r.dead_slapped_);
         }
@@ -182,9 +183,9 @@ bool Rest::is_breve_rest() const {
     return dur_type == DurationType::V_BREVE || (dur_type == DurationType::V_MEASURE && measure() && measure()->ticks() >= Fraction(2, 1));
 }
 
-double Rest::up_pos() const { return sym_bbox(ldata()->sym()).y(); }
+double Rest::up_pos_impl() const { return sym_bbox(ldata()->sym()).y(); }
 
-double Rest::down_pos() const { return sym_bbox(ldata()->sym()).y() + sym_height(ldata()->sym()); }
+double Rest::down_pos_impl() const { return sym_bbox(ldata()->sym()).y() + sym_height(ldata()->sym()); }
 
 void Rest::scan_elements(loia::FnRef<void(EngravingItem *)> func) {
     ChordRest::scan_elements(func);
@@ -209,13 +210,13 @@ void Rest::set_track(track_idx_t val) { ChordRest::set_track(val); }
 
 double Rest::mag() const {
     double m = staff() ? staff()->staff_mag(this) : 1.0;
-    return m * intrinsic_mag();
+    return m * intrinsic_mag_impl();
 }
 
 //   returns the INTRINSIC mag of the rest (i.e. NOT scaled
 //   by staff size)
 
-double Rest::intrinsic_mag() const {
+double Rest::intrinsic_mag_impl() const {
     double m = 1.0;
     if (is_small()) {
         m *= style().style_d(Sid::SMALL_NOTE_MAG);
@@ -223,7 +224,17 @@ double Rest::intrinsic_mag() const {
     return m;
 }
 
-double Rest::right_edge() const { return x() + width(); }
+double Rest::right_edge_impl() const { return x() + width(); }
+
+RectF Rest::number_rect() const {
+    if (is_mm_rest()) {
+        return to_mm_rest(this)->number_rect_impl();
+    }
+    if (is_measure_repeat()) {
+        return to_measure_repeat(this)->number_rect_impl();
+    }
+    return RectF();
+}
 
 double Rest::center_x() const {
     SymId sym = ldata()->sym();

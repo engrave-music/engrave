@@ -307,7 +307,7 @@ public:
     void insert_m_staff(MStaff *staff, staff_idx_t idx);
     void remove_m_staff(MStaff *staff, staff_idx_t idx);
 
-    void move_ticks(const Fraction &diff) override;
+    void move_ticks_impl(const Fraction &diff);
 
     void cmd_remove_staves(staff_idx_t s, staff_idx_t e);
     void cmd_add_staves(staff_idx_t s, staff_idx_t e, bool create_rest);

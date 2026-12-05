@@ -59,8 +59,6 @@ public:
 
     EngravingObject *property_delegate_impl(Pid) const;
 
-    bool has_voice_assignment_properties() const override { return spanner()->has_voice_assignment_properties(); }
-
     EngravingItem *find_element_to_snap_before(bool ignore_invisible = true) const;
     EngravingItem *find_element_to_snap_after(bool ignore_invisible = true, bool require_playable = false) const;
 
@@ -101,8 +99,6 @@ public:
         const auto *ld = ldata();
         return is_layout_data_current() && ld->voice_placement ? *ld->voice_placement : directed_placement();
     }
-
-    Anchor anchor() const override { return Anchor::SEGMENT; }
 
     DynamicType dynamic_type_from() const;
     DynamicType dynamic_type_to() const;
@@ -153,8 +149,6 @@ public:
     bool is_line_type() const { return hairpin_type_ == HairpinType::CRESC_LINE || hairpin_type_ == HairpinType::DIM_LINE; }
 
     PointF line_pos(Grip grip, System **system) const override;
-
-    bool has_voice_assignment_properties() const override { return true; }
 
     void reset() override;
 

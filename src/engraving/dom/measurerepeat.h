@@ -56,9 +56,9 @@ public:
     Measure *first_measure_of_group() const;
     const Measure *referring_measure(const Measure *measure) const;
 
-    Fraction ticks() const override;
+    Fraction ticks_impl() const;
 
-    Fraction actual_ticks() const { return Rest::ticks(); }
+    Fraction actual_ticks() const { return raw_ticks(); }
 
     PropertyValue property_default_impl(Pid) const;
     bool set_property_impl(Pid, const PropertyValue &);
@@ -66,7 +66,7 @@ public:
 
     bool place_multiple() const override { return num_measures() == 1; } // prevent overlapping additions with range selection
 
-    RectF number_rect() const override;
+    RectF number_rect_impl() const;
 
     PointF number_position(const RectF &number_bbox) const;
 

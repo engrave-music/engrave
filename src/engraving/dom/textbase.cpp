@@ -32,6 +32,7 @@
 #include "anchors.h"
 #include "draw/fontmetrics.h"
 #include "editing/mutationsession.h"
+#include "elementtypetraits.h"
 #include "engraving/internal/engravingfont.h"
 #include "engraving/rendering/score/scorerenderer.h"
 #include "engraving/style/styletypes.h"
@@ -1255,31 +1256,14 @@ int TextBase::get_property_flags_idx(Pid id) const {
 }
 
 bool TextBase::position_relative_to_notehead_rest() const {
-    switch (type()) {
-        case ElementType::CAPO:
-        case ElementType::DYNAMIC:
-        case ElementType::EXPRESSION:
-        case ElementType::FIGURED_BASS:
-        case ElementType::HARP_DIAGRAM:
-        case ElementType::INSTRUMENT_CHANGE:
-        case ElementType::LYRICS:
-        case ElementType::PLAYTECH_ANNOTATION:
-        case ElementType::STAFF_TEXT:
-        case ElementType::STAVE_SHARING_LABEL:
-        case ElementType::STICKING:
-        case ElementType::STRING_TUNINGS:
-        case ElementType::SYSTEM_TEXT:
-        case ElementType::TAPPING_TEXT:
-        case ElementType::TEMPO_TEXT:
-        case ElementType::TRIPLET_FEEL: return true;
-
-        case ElementType::HARMONY: return !parent()->is_fret_diagram();
-
-        case ElementType::TEXT:
-            return !(parent()->is_box() || parent()->is_tuplet() || parent()->is_spanner_segment() || parent()->is_bracket());
-
-        default: return false;
+    const ElementType t = type();
+    if (t == ElementType::HARMONY) {
+        return !parent()->is_fret_diagram();
     }
+    if (t == ElementType::TEXT) {
+        return !(parent()->is_box() || parent()->is_tuplet() || parent()->is_spanner_segment() || parent()->is_bracket());
+    }
+    return element_type_traits(t).position_relative_to_notehead_rest;
 }
 
 PointF TextBase::default_pos() const {

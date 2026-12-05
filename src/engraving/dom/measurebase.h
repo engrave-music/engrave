@@ -124,7 +124,7 @@ public:
 
     void cleanup_layout_breaks(bool undo);
 
-    virtual void move_ticks(const Fraction &diff) { set_tick(tick() + diff); }
+    void move_ticks(const Fraction &diff);
 
     void add(EngravingItem *) override;
     void remove(EngravingItem *) override;
@@ -161,7 +161,7 @@ public:
 
     void set_no_break(bool v) { set_flag(ElementFlag::NO_BREAK, v); }
 
-    virtual void compute_min_width() {}
+    void compute_min_width();
 
     int index() const;
     int measure_index() const;

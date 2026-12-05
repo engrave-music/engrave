@@ -61,8 +61,6 @@ public:
     Ottava *ottava() const { return (Ottava *) spanner(); }
 
     EngravingObject *property_delegate_impl(Pid) const;
-
-    bool can_be_excluded_from_other_parts() const override { return true; }
 };
 
 //   @P ottavaType  enum (Ottava.OTTAVA_8VA, .OTTAVA_8VB, .OTTAVA_15MA, .OTTAVA_15MB, .OTTAVA_22MA, .OTTAVA_22MB)
@@ -74,8 +72,6 @@ private:
 public:
     Ottava(DummyParentOr<EngravingItem> parent);
     Ottava(const Ottava &);
-
-    Anchor anchor() const override { return Anchor::SEGMENT; }
 
     void set_ottava_type(OttavaType val);
 

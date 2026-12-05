@@ -98,7 +98,7 @@ PointF MeasureRepeat::number_position(const RectF &number_bbox) const {
     return PointF(x, y);
 }
 
-RectF MeasureRepeat::number_rect() const {
+RectF MeasureRepeat::number_rect_impl() const {
     RectF r = sym_bbox(ldata()->number_sym);
     r.translate(number_position(r));
     return r;
@@ -147,7 +147,7 @@ bool MeasureRepeat::set_property_impl(Pid property_id, const PropertyValue &v) {
 //   ticks
 //---------------------------------------------------------
 
-Fraction MeasureRepeat::ticks() const {
+Fraction MeasureRepeat::ticks_impl() const {
     if (measure()) {
         return measure()->stretched_len(staff());
     }

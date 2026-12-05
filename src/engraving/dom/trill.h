@@ -79,8 +79,6 @@ public:
 
     EngravingItem *linked_clone() override;
 
-    Anchor anchor() const override { return Anchor::SEGMENT; }
-
     LineSegment *create_line_segment() override;
     void remove(EngravingItem *) override;
 

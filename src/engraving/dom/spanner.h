@@ -27,6 +27,7 @@
 
 #include "../types/types.h"
 #include "draw/types/color.h"
+#include "elementtypetraits.h"
 #include "engravingitem.h"
 
 namespace mu::engraving {
@@ -198,7 +199,7 @@ public:
 
     void set_play_spanner(bool p) { play_spanner_ = p; }
 
-    virtual Anchor anchor() const = 0;
+    Anchor anchor() const { return static_cast<Anchor>(element_type_traits(type()).spanner_anchor); }
 
     const loia::Vec<SpannerSegment *> &spanner_segments() const;
 
@@ -296,7 +297,7 @@ protected:
     void do_compute_start_element();
     virtual void do_compute_end_element();
 
-    virtual bool is_in_spanner_map() const { return true; }
+    bool is_in_spanner_map() const { return element_type_traits(type()).is_in_spanner_map; }
 
 private:
     void reset_segment_overrides(PropertyGroup group);

@@ -91,7 +91,7 @@ public:
 
     void set_tremolo_style(TremoloStyle v) { style_ = v; }
 
-    void set_direction(DirectionV v) override;
+    void set_direction_impl(DirectionV v);
 
     void set_beam_fragment(const BeamFragment &bf);
 
@@ -114,10 +114,10 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(TremoloTwoChord)
 
-    void clear_beam_segments() override;
+    void clear_beam_segments_impl();
 
-    int max_cr_move() const override;
-    int min_cr_move() const override;
+    int max_cr_move_impl() const;
+    int min_cr_move_impl() const;
 
     //! NOTE for palettes
     muse::draw::PainterPath base_path(double stretch = 0) const;

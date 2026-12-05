@@ -37,6 +37,7 @@
 #include "../style/styletypes.h"
 #include "../types/propertyvalue.h"
 #include "../types/types.h"
+#include "elementtypetraits.h"
 #include "smalllinklist.h"
 
 namespace mu::engraving {
@@ -792,7 +793,7 @@ public:
     CONVERT(is_jianpu_duration_line, JIANPU_DURATION_LINE)
 #undef CONVERT
 
-    virtual bool is_engraving_item() const { return false; } // overridden in element.h
+    bool is_engraving_item() const noexcept { return element_type_traits(type_).is_engraving_item; }
 
     bool is_rest_family() const { return is_rest() || is_mm_rest() || is_measure_repeat(); }
 

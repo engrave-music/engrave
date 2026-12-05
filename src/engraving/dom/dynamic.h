@@ -120,8 +120,6 @@ public:
 
     static const loia::Vec<Dyn> &dynamic_list() { return ::mu::engraving::Dynamic::dyn_list; }
 
-    bool has_voice_assignment_properties() const override { return true; }
-
     bool size_is_spatium_dependent() const override { return true; }
 
     Hairpin *left_hairpin() const { return left_hairpin_; }

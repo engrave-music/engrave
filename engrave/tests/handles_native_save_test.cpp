@@ -562,20 +562,15 @@ TEST(NativeSave, PropertyUnitsNeverAskForLayoutParent) {
     auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
     ASSERT_TRUE(document);
 
-    struct Probe : Symbol {
-        explicit Probe(Score *score) : Symbol(score) {}
-
-        EngravingItem *layout_parent() const override {
-            ADD_FAILURE() << "native property units read layout";
-            return nullptr;
-        }
-    } probe(&master_of(**document));
-
+    Symbol probe(&master_of(**document));
     probe.set_visible(false);
     muse::io::Buffer buffer;
     buffer.open(muse::io::IODevice::WRITE_ONLY);
     mu::engraving::XmlWriter xml(&buffer);
-    mu::engraving::write::TWrite::write_property(&probe, xml, Pid::VISIBLE);
+    {
+        ScopedLayoutParentObserver guard([](const EngravingItem *) { ADD_FAILURE() << "native property units read layout"; }, &probe);
+        mu::engraving::write::TWrite::write_property(&probe, xml, Pid::VISIBLE);
+    }
     xml.flush();
     EXPECT_NE(std::string(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size()).find("<visible>0</visible>"),
               std::string::npos);
@@ -587,18 +582,7 @@ TEST(NativeSave, ImageSizeInFrameUsesSourceStaffUnits) {
     ASSERT_TRUE(document);
     auto &master = master_of(**document);
 
-    struct Frame : VBox {
-        explicit Frame(Score *score) : VBox(score) {}
-
-        bool guard = false;
-
-        EngravingItem *layout_parent() const override {
-            if (guard) ADD_FAILURE() << "image serialization reads frame layout";
-            return VBox::layout_parent();
-        }
-    };
-
-    auto *frame = new Frame(&master);
+    auto *frame = new VBox(&master);
     auto *image = new Image(frame);
     const std::string svg = R"(<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><rect width="100" height="50"/></svg>)";
     ASSERT_TRUE(image->load_from_data("source.svg", as_bytes(svg)));
@@ -612,15 +596,17 @@ TEST(NativeSave, ImageSizeInFrameUsesSourceStaffUnits) {
         frame->add(image);
     });
     expect_no_layout(master);
-    frame->guard = true;
-    const auto cold = native_captures(**document);
-    frame->guard = false;
+    const auto cold = [&] {
+        ScopedLayoutParentObserver guard([](const EngravingItem *) { ADD_FAILURE() << "image serialization reads frame layout"; }, frame);
+        return native_captures(**document);
+    }();
     expect_no_layout(master);
     EXPECT_NE(cold.begin()->second.find("<size w=\"2\" h=\"1\""), std::string::npos);
     ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
-    frame->guard = true;
-    EXPECT_EQ(cold, native_captures(**document));
-    frame->guard = false;
+    {
+        ScopedLayoutParentObserver guard([](const EngravingItem *) { ADD_FAILURE() << "image serialization reads frame layout"; }, frame);
+        EXPECT_EQ(cold, native_captures(**document));
+    }
 }
 
 TEST(NativeSave, LegacyAndBoundedExportsReopenPinnedLinkedNotesWithoutLayout) {
