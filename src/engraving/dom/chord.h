@@ -42,11 +42,10 @@ namespace mu::engraving {
 struct AccidentalState;
 struct Arpeggio;
 struct Chord;
-struct Hook;
+struct EngravingFont;
 struct Note;
 struct NoteEventList;
 struct Stem;
-struct StemSlash;
 struct TremoloSingleChord;
 struct TremoloTwoChord;
 
@@ -206,6 +205,56 @@ struct ChordLedgerLineData {
     bool visible = true;
 };
 
+struct ChordStemSlashData {
+    LineF line;
+    double stem_width = 0.0;
+    PointF pos;
+    PointF offset;
+    RectF bbox;
+    Color color;
+    int z = 2200;
+    track_idx_t track = muse::nidx;
+    bool visible = true;
+    bool autoplace = true;
+
+    PointF effective_pos() const noexcept { return pos + offset; }
+
+    bool add_to_skyline() const noexcept { return visible && autoplace; }
+};
+
+struct ChordHookData {
+    int hook_type = 0;
+    SymId sym = SymId::NO_SYM;
+    EngravingFont *score_font = nullptr;
+    double symbols_size = 1.0;
+    double sym_angle = 0.0;
+    PointF pos;
+    PointF offset;
+    RectF bbox;
+    Color color;
+    int z = 2800;
+    track_idx_t track = muse::nidx;
+    bool visible = true;
+    bool autoplace = true;
+
+    PointF effective_pos() const noexcept { return pos + offset; }
+
+    double width() const noexcept { return bbox.width(); }
+
+    double height() const noexcept { return bbox.height(); }
+
+    bool add_to_skyline() const noexcept { return visible && autoplace; }
+
+    void set_hook_type(int index, bool straight) {
+        hook_type = index;
+        sym = sym_id_for_index(index, straight);
+    }
+
+    //! @p index: the number of flags (positive: upwards, negative: downwards)
+    //! @p straight: whether to use straight flags
+    static SymId sym_id_for_index(int index, bool straight);
+};
+
 struct Chord final : ChordRest {
 private:
     DECLARE_CLASSOF(ElementType::CHORD)
@@ -236,6 +285,8 @@ public:
     Chord *next() const;
 
     using LedgerLineData = ChordLedgerLineData;
+    using StemSlashData = ChordStemSlashData;
+    using HookData = ChordHookData;
 
     const loia::Vec<LedgerLineData> &ledger_lines() const { return ldata()->ledger_lines; }
 
@@ -302,7 +353,9 @@ public:
     // this chord's notes. Derived on demand so no spanner_back edit can leave it stale.
     bool ends_note_anchored_line() const;
 
-    StemSlash *stem_slash() const { return has_layout_data() ? ldata()->stem_slash : nullptr; }
+    const StemSlashData *stem_slash() const { return has_layout_data() && ldata()->stem_slash ? &*ldata()->stem_slash : nullptr; }
+
+    StemSlashData *mut_stem_slash() { return has_layout_data() && ldata()->stem_slash ? &*mutldata()->stem_slash : nullptr; }
 
     bool show_stem_slash() const { return show_stem_slash_; }
 
@@ -340,7 +393,11 @@ public:
 
     bool under_beam() const;
 
-    Hook *hook() const { return has_layout_data() ? ldata()->hook : nullptr; }
+    const HookData *hook() const { return has_layout_data() && ldata()->hook ? &*ldata()->hook : nullptr; }
+
+    HookData *mut_hook() { return has_layout_data() && ldata()->hook ? &*mutldata()->hook : nullptr; }
+
+    PointF hook_smufl_anchor() const;
 
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
@@ -497,8 +554,8 @@ public:
         loia::Optional<double> jianpu_band_top;
         loia::Vec<ParenthesisGroup> parentheses;
         Stem *stem = nullptr;
-        Hook *hook = nullptr;
-        StemSlash *stem_slash = nullptr;
+        loia::Optional<HookData> hook;
+        loia::Optional<StemSlashData> stem_slash;
         ~LayoutData();
         loia::Vec<LedgerLineData> ledger_lines;
     };

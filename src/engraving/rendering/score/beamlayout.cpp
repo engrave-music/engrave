@@ -37,7 +37,6 @@
 #include "dom/chord.h"
 #include "dom/drumset.h"
 #include "dom/factory.h"
-#include "dom/hook.h"
 #include "dom/measure.h"
 #include "dom/note.h"
 #include "dom/part.h"
@@ -75,16 +74,12 @@ void BeamLayout::detach_beam_for_layout(ChordRest *cr, bool beamed) {
         auto *chord = to_chord(cr);
         if (chord->should_have_hook()) {
             if (!chord->hook()) {
-                auto *hook = new Hook(chord);
-                hook->set_track(chord->track());
-                hook->set_generated(true);
-                chord->mutldata()->hook = hook;
-                set_layout_child_key(*hook, {AuthoredChildRole::HOOK});
-                apply_authored_overrides(*hook);
+                auto &hook = chord->mutldata()->hook.emplace();
+                hook.track = chord->track();
+                apply_hook_overrides(*chord, hook);
             }
         } else if (chord->hook()) {
-            LayoutDataStore::delete_layout_child(chord->hook());
-            chord->mutldata()->hook = nullptr;
+            chord->mutldata()->hook.reset();
         }
         chord->renderer()->layout_stem(chord);
     } else if (cr->is_chord()) {
@@ -732,9 +727,10 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
                         if (ctx.state().prev_measure() && Beam::can_continue_across_measure(prev_cr, cr)) {
                             beam = prev_beam;
                             if (prev_cr->is_chord()) {
-                                if (Hook *hook = to_chord(prev_cr)->hook()) {
-                                    to_chord(prev_cr)->mutldata()->hook = nullptr;
-                                    LayoutDataStore::delete_layout_child(hook);
+                                Chord *prev_chord = to_chord(prev_cr);
+                                if (prev_chord->hook()) {
+                                    prev_chord->mutldata()->hook.reset();
+                                    ChordLayout::refresh_shape(prev_chord);
                                 }
                             }
                             //a1 = beam ? beam->rendered_elements().front() : prevCR;

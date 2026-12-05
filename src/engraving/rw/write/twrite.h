@@ -74,7 +74,6 @@ struct HammerOnPullOff;
 struct Harmony;
 struct HarmonicMark;
 struct HarpPedalDiagram;
-struct Hook;
 
 struct Image;
 struct Instrument;
@@ -132,7 +131,6 @@ struct StaffTextBase;
 struct StaffType;
 struct StaffTypeChange;
 struct Stem;
-struct StemSlash;
 struct Sticking;
 struct StringData;
 struct Symbol;
@@ -214,7 +212,6 @@ struct TWrite {
     static void write(const Harmony *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const HarmonicMark *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const HarpPedalDiagram *item, XmlWriter &xml, WriteContext &ctx);
-    static void write(const Hook *item, XmlWriter &xml, WriteContext &ctx);
 
     static void write(const Image *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const Instrument *item, XmlWriter &xml, WriteContext &ctx, const Part *part, const EngravingObject *owner = nullptr);
@@ -273,7 +270,6 @@ struct TWrite {
     static void write(const StaffType *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const StaffTypeChange *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const Stem *item, XmlWriter &xml, WriteContext &ctx);
-    static void write(const StemSlash *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const Sticking *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const StringData *item, XmlWriter &xml);
     static void write(const StringTunings *item, XmlWriter &xml, WriteContext &ctx);

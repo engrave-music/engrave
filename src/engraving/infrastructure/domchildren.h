@@ -19,7 +19,6 @@
 #include "dom/guitarbend.h"
 #include "dom/hammeronpulloff.h"
 #include "dom/harmony.h"
-#include "dom/hook.h"
 #include "dom/instrumentname.h"
 #include "dom/lyrics.h"
 #include "dom/measure.h"
@@ -43,7 +42,6 @@
 #include "dom/stafflines.h"
 #include "dom/stafftext.h"
 #include "dom/stem.h"
-#include "dom/stemslash.h"
 #include "dom/system.h"
 #include "dom/systemdivider.h"
 #include "dom/tapping.h"
@@ -64,8 +62,6 @@ void for_each_layout_payload_child(const EngravingItem &owner, const EngravingIt
         case ElementType::CHORD: {
             const auto *chord_data = static_cast<const Chord::LayoutData *>(&data);
             visit(chord_data->stem);
-            visit(chord_data->hook);
-            visit(chord_data->stem_slash);
             for (const auto &group : chord_data->parentheses) {
                 visit(group.left);
                 visit(group.right);

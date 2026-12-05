@@ -64,7 +64,6 @@ struct HammerOnPullOffText;
 struct HarpPedalDiagram;
 struct HarmonicMarkSegment;
 struct Harmony;
-struct Hook;
 
 struct Image;
 struct InstrumentChange;
@@ -105,7 +104,6 @@ struct StaffLines;
 struct StaffText;
 struct StaveSharingLabel;
 struct Stem;
-struct StemSlash;
 struct Sticking;
 struct StringTunings;
 
@@ -183,7 +181,6 @@ private:
     static void draw(const HarpPedalDiagram *item, muse::draw::Painter *painter);
     static void draw(const HarmonicMarkSegment *item, muse::draw::Painter *painter);
     static void draw(const Harmony *item, muse::draw::Painter *painter);
-    static void draw(const Hook *item, muse::draw::Painter *painter);
 
     static void draw(const Image *item, muse::draw::Painter *painter);
     static void draw(const InstrumentChange *item, muse::draw::Painter *painter);
@@ -228,7 +225,6 @@ private:
     static void draw(const StaffText *item, muse::draw::Painter *painter);
     static void draw(const StaveSharingLabel *item, muse::draw::Painter *painter);
     static void draw(const Stem *item, muse::draw::Painter *painter);
-    static void draw(const StemSlash *item, muse::draw::Painter *painter);
     static void draw(const Sticking *item, muse::draw::Painter *painter);
     static void draw(const StringTunings *item, muse::draw::Painter *painter);
     static void draw(const Symbol *item, muse::draw::Painter *painter);

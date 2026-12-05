@@ -71,7 +71,6 @@
 #include "dom/harmonicmark.h"
 #include "dom/harmony.h"
 #include "dom/harppedaldiagram.h"
-#include "dom/hook.h"
 #include "dom/image.h"
 #include "dom/imageStore.h"
 #include "dom/instrchange.h"
@@ -122,7 +121,6 @@
 #include "dom/stafftypechange.h"
 #include "dom/stavesharinglabel.h"
 #include "dom/stem.h"
-#include "dom/stemslash.h"
 #include "dom/sticking.h"
 #include "dom/stringdata.h"
 #include "dom/stringtunings.h"
@@ -200,7 +198,6 @@ void TWrite::write_item(const EngravingItem *item, XmlWriter &xml, WriteContext 
         case ElementType::HARMONY: write(item_cast<const Harmony *>(item), xml, ctx); break;
         case ElementType::HARMONIC_MARK: write(item_cast<const HarmonicMark *>(item), xml, ctx); break;
         case ElementType::HARP_DIAGRAM: write(item_cast<const HarpPedalDiagram *>(item), xml, ctx); break;
-        case ElementType::HOOK: write(item_cast<const Hook *>(item), xml, ctx); break;
         case ElementType::IMAGE: write(item_cast<const Image *>(item), xml, ctx); break;
         case ElementType::INSTRUMENT_CHANGE: write(item_cast<const InstrumentChange *>(item), xml, ctx); break;
         case ElementType::JUMP: write(item_cast<const Jump *>(item), xml, ctx); break;
@@ -240,7 +237,6 @@ void TWrite::write_item(const EngravingItem *item, XmlWriter &xml, WriteContext 
         case ElementType::STAVE_SHARING_LABEL: write(item_cast<const StaveSharingLabel *>(item), xml, ctx); break;
         case ElementType::STAFFTYPE_CHANGE: write(item_cast<const StaffTypeChange *>(item), xml, ctx); break;
         case ElementType::STEM: write(item_cast<const Stem *>(item), xml, ctx); break;
-        case ElementType::STEM_SLASH: write(item_cast<const StemSlash *>(item), xml, ctx); break;
         case ElementType::STICKING: write(item_cast<const Sticking *>(item), xml, ctx); break;
         case ElementType::STRING_TUNINGS: write(item_cast<const StringTunings *>(item), xml, ctx); break;
         case ElementType::SYMBOL: write(item_cast<const Symbol *>(item), xml, ctx); break;
@@ -2078,16 +2074,6 @@ void TWrite::write(const HarpPedalDiagram *item, XmlWriter &xml, WriteContext &c
     xml.end_element();
 }
 
-void TWrite::write(const Hook *item, XmlWriter &xml, WriteContext &ctx) {
-    xml.start_element(item);
-    xml.tag("name", SymNames::name_for_sym_id(item->sym()));
-    if (item->score_font()) {
-        xml.tag("font", item->score_font()->name());
-    }
-    write_properties(static_cast<const BSymbol *>(item), xml, ctx);
-    xml.end_element();
-}
-
 void TWrite::write_properties(const BSymbol *item, XmlWriter &xml, WriteContext &ctx) {
     for (const EngravingItem *e : item->leafs()) {
         write_item(e, xml, ctx);
@@ -3226,12 +3212,6 @@ void TWrite::write(const Stem *item, XmlWriter &xml, WriteContext &ctx) {
     write_item_properties(item, xml, ctx);
     write_property(item, xml, Pid::USER_LEN);
     write_property(item, xml, Pid::LINE_WIDTH);
-    xml.end_element();
-}
-
-void TWrite::write(const StemSlash *item, XmlWriter &xml, WriteContext &ctx) {
-    xml.start_element(item);
-    write_item_properties(item, xml, ctx);
     xml.end_element();
 }
 

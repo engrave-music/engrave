@@ -42,7 +42,6 @@
 #include "harmonicmark.h"
 #include "harmony.h"
 #include "harppedaldiagram.h"
-#include "hook.h"
 #include "image.h"
 #include "instrchange.h"
 #include "instrumentname.h"
@@ -88,7 +87,6 @@
 #include "stafftypechange.h"
 #include "stavesharinglabel.h"
 #include "stem.h"
-#include "stemslash.h"
 #include "sticking.h"
 #include "stringtunings.h"
 #include "symbol.h"
@@ -224,13 +222,13 @@ struct MutationDispatch::Impl {
         bind_item<LaissezVibSegment>(result, seen, ElementType::LAISSEZ_VIB_SEGMENT);
         bind_item<PartialTie>(result, seen, ElementType::PARTIAL_TIE);
         bind_item<PartialTieSegment>(result, seen, ElementType::PARTIAL_TIE_SEGMENT);
-        bind_item<StemSlash>(result, seen, ElementType::STEM_SLASH);
+        bind_sentinel(seen, ElementType::STEM_SLASH);
         bind_item<Arpeggio>(result, seen, ElementType::ARPEGGIO);
         bind_item<ChordBracket>(result, seen, ElementType::CHORD_BRACKET);
         bind_item<Accidental>(result, seen, ElementType::ACCIDENTAL);
         bind_sentinel(seen, ElementType::LEDGER_LINE);
         bind_item<Stem>(result, seen, ElementType::STEM);
-        bind_item<Hook>(result, seen, ElementType::HOOK);
+        bind_sentinel(seen, ElementType::HOOK);
         bind_item<Note>(result, seen, ElementType::NOTE);
         bind_item<Clef>(result, seen, ElementType::CLEF);
         bind_item<KeySig>(result, seen, ElementType::KEYSIG);

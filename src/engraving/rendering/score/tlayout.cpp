@@ -62,7 +62,6 @@
 #include "dom/harmonicmark.h"
 #include "dom/harmony.h"
 #include "dom/harppedaldiagram.h"
-#include "dom/hook.h"
 #include "dom/image.h"
 #include "dom/instrchange.h"
 #include "dom/instrumentname.h"
@@ -105,7 +104,6 @@
 #include "dom/stafftype.h"
 #include "dom/stafftypechange.h"
 #include "dom/stem.h"
-#include "dom/stemslash.h"
 #include "dom/sticking.h"
 #include "dom/stringtunings.h"
 #include "dom/symbol.h"
@@ -245,7 +243,6 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
             break;
         case ElementType::HARMONY: layout_harmony(item_cast<Harmony *>(item), static_cast<Harmony::LayoutData *>(ldata), ctx); break;
         case ElementType::HARMONIC_MARK_SEGMENT: layout_harmonic_mark_segment(item_cast<HarmonicMarkSegment *>(item), ctx); break;
-        case ElementType::HOOK: layout_hook(item_cast<const Hook *>(item), static_cast<Hook::LayoutData *>(ldata)); break;
         case ElementType::IMAGE: layout_image(item_cast<const Image *>(item), static_cast<Image::LayoutData *>(ldata)); break;
         case ElementType::INSTRUMENT_CHANGE:
             layout_instrument_change(item_cast<const InstrumentChange *>(item), static_cast<InstrumentChange::LayoutData *>(ldata));
@@ -322,9 +319,6 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
             break;
         case ElementType::SOUND_FLAG: break;
         case ElementType::STEM: layout_stem(item_cast<const Stem *>(item), static_cast<Stem::LayoutData *>(ldata), ctx.conf()); break;
-        case ElementType::STEM_SLASH:
-            layout_stem_slash(item_cast<const StemSlash *>(item), static_cast<StemSlash::LayoutData *>(ldata), ctx.conf());
-            break;
         case ElementType::STICKING: layout_sticking(item_cast<const Sticking *>(item), static_cast<Sticking::LayoutData *>(ldata)); break;
         case ElementType::STRING_TUNINGS: layout_string_tunings(item_cast<StringTunings *>(item), ctx); break;
         case ElementType::SYMBOL: layout_symbol(item_cast<const Symbol *>(item), static_cast<Symbol::LayoutData *>(ldata), ctx); break;
@@ -2991,15 +2985,12 @@ void TLayout::layout_harmony(Harmony *item, Harmony::LayoutData *ldata, const La
     HarmonyLayout::layout_harmony(item, ldata, ctx);
 }
 
-void TLayout::layout_hook(const Hook *item, Hook::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
-
-    if (ldata->is_valid()) {
+void TLayout::layout_hook(const Chord *chord, Chord::HookData &hook) {
+    if (hook.bbox.is_valid()) {
         return;
     }
 
-    ldata->set_bbox(item->sym_bbox(item->sym()));
+    hook.bbox = chord->sym_bbox(hook.sym);
 }
 
 void TLayout::layout_image(const Image *item, Image::LayoutData *ldata) {
@@ -4710,10 +4701,10 @@ void TLayout::layout_stem(const Stem *item, Stem::LayoutData *ldata, const Layou
             ldata->set_pos_y(note->ldata()->pos().y());
         }
 
-        const Hook *hook = item->chord()->hook();
+        const Chord::HookData *hook = item->chord()->hook();
         const Beam *beam = item->chord()->beam();
         if (hook && !beam) {
-            y2 += hook->smufl_anchor().y();
+            y2 += item->chord()->hook_smufl_anchor().y();
         }
 
         if (beam) {
@@ -4732,13 +4723,11 @@ void TLayout::layout_stem(const Stem *item, Stem::LayoutData *ldata, const Layou
     ldata->set_bbox(rect.normalized().adjusted(-line_width_correction, 0, line_width_correction, 0));
 }
 
-void TLayout::layout_stem_slash(const StemSlash *item, StemSlash::LayoutData *ldata, const LayoutConfiguration &conf) {
-    LAYOUT_CALL_ITEM(item);
-    IF_ASSERT_FAILED(item->ownership_parent()) { return; }
+void TLayout::layout_stem_slash(const Chord *c, Chord::StemSlashData &slash, const LayoutConfiguration &conf) {
+    IF_ASSERT_FAILED(c) { return; }
 
-    const Chord *c = item->chord();
     const Stem *stem = c->stem();
-    const Hook *hook = c->hook();
+    const Chord::HookData *hook = c->hook();
     const Beam *beam = c->beam();
 
     LD_CONDITION(stem->ldata()->is_set_pos());
@@ -4771,14 +4760,14 @@ void TLayout::layout_stem_slash(const StemSlash *item, StemSlash::LayoutData *ld
         if (c->beams() >= 2 && !straight && (music_font == "Bravura" || music_font == "Finale Maestro" || music_font == "Gonville")) {
             angle *= angle_increase;
         }
-        end_x = hook->ldata()->bbox().translated(hook->ldata()->pos()).right(); // always ends at the right bbox margin of the hook
+        end_x = hook->bbox.translated(hook->pos).right(); // always ends at the right bbox margin of the hook
         end_y = start_y + up * (end_x - start_x) * tan(angle);
     } else if (beam) {
         PointF p1 = beam->start_anchor();
         PointF p2 = beam->end_anchor();
         double beam_angle = p2.x() > p1.x() ? atan((p2.y() - p1.y()) / (p2.x() - p1.x())) : 0;
         angle += up * beam_angle / 2;
-        double length = 2 * item->spatium();
+        double length = 2 * c->spatium();
         bool obtuse_angle = (c->up() && beam_angle < 0) || (!c->up() && beam_angle > 0);
         if (obtuse_angle) {
             length *= length_increase; // needs to be slightly longer
@@ -4792,12 +4781,12 @@ void TLayout::layout_stem_slash(const StemSlash *item, StemSlash::LayoutData *ld
         end_y = start_y + up * (end_x - start_x) * tan(angle);
     }
 
-    ldata->line = LineF(PointF(start_x, start_y), PointF(end_x, end_y));
-    ldata->stem_width = conf.style_absolute(Sid::STEM_SLASH_THICKNESS) * grace_note_mag;
+    slash.line = LineF(PointF(start_x, start_y), PointF(end_x, end_y));
+    slash.stem_width = conf.style_absolute(Sid::STEM_SLASH_THICKNESS) * grace_note_mag;
 
-    RectF bbox = RectF(ldata->line.p1(), ldata->line.p2()).normalized();
-    bbox = bbox.adjusted(-ldata->stem_width / 2, -ldata->stem_width / 2, ldata->stem_width, ldata->stem_width);
-    ldata->set_bbox(bbox);
+    RectF bbox = RectF(slash.line.p1(), slash.line.p2()).normalized();
+    bbox = bbox.adjusted(-slash.stem_width / 2, -slash.stem_width / 2, slash.stem_width, slash.stem_width);
+    slash.bbox = bbox;
 }
 
 void TLayout::layout_sticking(const Sticking *item, Sticking::LayoutData *ldata) {

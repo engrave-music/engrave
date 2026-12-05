@@ -54,7 +54,6 @@
 #include "dom/harmonicmark.h"
 #include "dom/harmony.h"
 #include "dom/harppedaldiagram.h"
-#include "dom/hook.h"
 #include "dom/image.h"
 #include "dom/instrchange.h"
 #include "dom/instrumentname.h"
@@ -92,7 +91,6 @@
 #include "dom/stafftype.h"
 #include "dom/stavesharinglabel.h"
 #include "dom/stem.h"
-#include "dom/stemslash.h"
 #include "dom/sticking.h"
 #include "dom/stringtunings.h"
 #include "dom/symbol.h"
@@ -180,7 +178,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::HARP_DIAGRAM: draw(item_cast<const HarpPedalDiagram *>(item), painter); break;
         case ElementType::HARMONIC_MARK_SEGMENT: draw(item_cast<const HarmonicMarkSegment *>(item), painter); break;
         case ElementType::HARMONY: draw(item_cast<const Harmony *>(item), painter); break;
-        case ElementType::HOOK: draw(item_cast<const Hook *>(item), painter); break;
 
         case ElementType::IMAGE: draw(item_cast<const Image *>(item), painter); break;
         case ElementType::INSTRUMENT_CHANGE: draw(item_cast<const InstrumentChange *>(item), painter); break;
@@ -224,7 +221,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::STAFF_TEXT: draw(item_cast<const StaffText *>(item), painter); break;
         case ElementType::STAVE_SHARING_LABEL: draw(item_cast<const StaveSharingLabel *>(item), painter); break;
         case ElementType::STEM: draw(item_cast<const Stem *>(item), painter); break;
-        case ElementType::STEM_SLASH: draw(item_cast<const StemSlash *>(item), painter); break;
         case ElementType::STICKING: draw(item_cast<const Sticking *>(item), painter); break;
         case ElementType::STRING_TUNINGS: draw(item_cast<const StringTunings *>(item), painter); break;
         case ElementType::SYMBOL: draw(item_cast<const Symbol *>(item), painter); break;
@@ -272,6 +268,29 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
 
 void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, uint32_t sub_index, Painter *painter) {
     switch (kind) {
+        case ElementType::HOOK: {
+            const Chord *chord = to_chord(owner);
+            if (chord->cross_measure() == CrossMeasure::SECOND) {
+                return;
+            }
+            const Chord::HookData *hook = chord->hook();
+            if (!hook) {
+                return;
+            }
+            painter->set_pen(hook->color);
+            chord->draw_symbol(hook->sym, painter);
+            break;
+        }
+        case ElementType::STEM_SLASH: {
+            const Chord *chord = to_chord(owner);
+            const Chord::StemSlashData *slash = chord->stem_slash();
+            if (!slash) {
+                return;
+            }
+            painter->set_pen(Pen(slash->color, slash->stem_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->draw_line(slash->line);
+            break;
+        }
         case ElementType::JIANPU_OCTAVE_DOT: {
             const Note *note = to_note(owner);
             const auto &dots = note->jianpu_octave_dots();
@@ -1706,16 +1725,6 @@ void TDraw::draw(const Harmony *item, Painter *painter) {
     }
 }
 
-void TDraw::draw(const Hook *item, Painter *painter) {
-    // hide if belonging to the second chord of a cross-measure pair
-    if (item->chord() && item->chord()->cross_measure() == CrossMeasure::SECOND) {
-        return;
-    }
-
-    painter->set_pen(item->cur_color());
-    item->draw_symbol(item->sym(), painter);
-}
-
 void TDraw::draw(const Image *item, Painter *painter) {
     const Image::LayoutData *ldata = item->ldata();
     bool empty_image = false;
@@ -2174,12 +2183,6 @@ void TDraw::draw(const Stem *item, Painter *painter) {
             item->draw_symbol(SymId::AUGMENTATION_DOT, painter, PointF(x, y));
         }
     }
-}
-
-void TDraw::draw(const StemSlash *item, Painter *painter) {
-    const StemSlash::LayoutData *ldata = item->ldata();
-    painter->set_pen(Pen(item->cur_color(), ldata->stem_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
-    painter->draw_line(ldata->line);
 }
 
 void TDraw::draw(const Sticking *item, Painter *painter) { draw_text_base(item, painter); }

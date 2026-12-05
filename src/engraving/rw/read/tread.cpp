@@ -68,7 +68,6 @@
 #include "../../dom/harmonicmark.h"
 #include "../../dom/harmony.h"
 #include "../../dom/harppedaldiagram.h"
-#include "../../dom/hook.h"
 #include "../../dom/image.h"
 #include "../../dom/instrchange.h"
 #include "../../dom/instrument.h"
@@ -120,7 +119,6 @@
 #include "../../dom/stafftypechange.h"
 #include "../../dom/stavesharinglabel.h"
 #include "../../dom/stem.h"
-#include "../../dom/stemslash.h"
 #include "../../dom/sticking.h"
 #include "../../dom/stringtunings.h"
 #include "../../dom/system.h"
@@ -198,7 +196,6 @@ void TRead::read_item(EngravingItem *item, XmlReader &xml, ReadContext &ctx) {
         case ElementType::HARMONY: read(item_cast<Harmony *>(item), xml, ctx); break;
         case ElementType::HARMONIC_MARK: read(item_cast<HarmonicMark *>(item), xml, ctx); break;
         case ElementType::HARP_DIAGRAM: read(item_cast<HarpPedalDiagram *>(item), xml, ctx); break;
-        case ElementType::HOOK: read(item_cast<Hook *>(item), xml, ctx); break;
         case ElementType::IMAGE: read(item_cast<Image *>(item), xml, ctx); break;
         case ElementType::INSTRUMENT_CHANGE: read(item_cast<InstrumentChange *>(item), xml, ctx); break;
         case ElementType::JUMP: read(item_cast<Jump *>(item), xml, ctx); break;
@@ -235,7 +232,6 @@ void TRead::read_item(EngravingItem *item, XmlReader &xml, ReadContext &ctx) {
         case ElementType::STAFF_TEXT: read(item_cast<StaffText *>(item), xml, ctx); break;
         case ElementType::STAFFTYPE_CHANGE: read(item_cast<StaffTypeChange *>(item), xml, ctx); break;
         case ElementType::STEM: read(item_cast<Stem *>(item), xml, ctx); break;
-        case ElementType::STEM_SLASH: read(item_cast<StemSlash *>(item), xml, ctx); break;
         case ElementType::STICKING: read(item_cast<Sticking *>(item), xml, ctx); break;
         case ElementType::STRING_TUNINGS: read(item_cast<StringTunings *>(item), xml, ctx); break;
         case ElementType::SYMBOL: read(item_cast<Symbol *>(item), xml, ctx); break;
@@ -2329,9 +2325,7 @@ bool TRead::read_properties(Chord *ch, XmlReader &e, ReadContext &ctx) {
         TRead::read(s, e, ctx);
         delete s;
     } else if (tag == "Hook") {
-        Hook *hook = new Hook(ch);
-        TRead::read(hook, e, ctx);
-        delete hook;
+        read_authored_hook(ch, e, ctx);
     } else if (tag == "appoggiatura") {
         ch->set_note_type(NoteType::APPOGGIATURA);
         e.read_next();
@@ -2357,9 +2351,7 @@ bool TRead::read_properties(Chord *ch, XmlReader &e, ReadContext &ctx) {
         ch->set_note_type(NoteType::GRACE32_AFTER);
         e.read_next();
     } else if (tag == "StemSlash") {
-        StemSlash *ss = Factory::create_stem_slash(ch);
-        TRead::read(ss, e, ctx);
-        delete ss;
+        read_authored_stem_slash(ch, e, ctx);
     } else if (TRead::read_property(ch, tag, e, ctx, Pid::STEM_DIRECTION)) {
     } else if (tag == "noStem") {
         ch->set_no_stem(e.read_int());
@@ -3010,10 +3002,34 @@ void TRead::read(HarpPedalDiagram *h, XmlReader &xml, ReadContext &ctx) {
     }
 }
 
-void TRead::read(Hook *h, XmlReader &xml, ReadContext &ctx) {
-    begin_child_read(*h, {AuthoredChildRole::HOOK}, ctx);
-    TRead::read(static_cast<Symbol *>(h), xml, ctx);
-    finish_child_read(*h, ctx);
+void TRead::read_authored_hook(Chord *owner, XmlReader &e, ReadContext &ctx) {
+    auto state = begin_authored_child_read(*owner, {AuthoredChildRole::HOOK}, ElementType::HOOK);
+    while (e.read_next_start_element()) {
+        const loia::StrView tag(e.name());
+        if (tag == "name") {
+            loia::String val(e.read_text());
+            SymId sym_id = SymNames::sym_id_by_name(val);
+            if (val != "noSym" && sym_id == SymId::NO_SYM) {
+                LOGD("unknown symbol <%s>, falling back to no symbol", val.c_str());
+            }
+            record_authored_child_property(state, Pid::SYMBOL, PropertyValue::from_value(sym_id), PropertyFlags::NOSTYLE);
+        } else if (tag == "font") {
+            PropertyValue v = read_property_value(Pid::SCORE_FONT, e, ctx);
+            if (!ctx.should_skip_property(Pid::SCORE_FONT)) {
+                record_authored_child_property(state, Pid::SCORE_FONT, v, PropertyFlags::NOSTYLE);
+            }
+        } else if (read_authored_property(state, tag, e, ctx, Pid::SCORE_FONT)) {
+        } else if (read_authored_property(state, tag, e, ctx, Pid::SYMBOLS_SIZE)) {
+        } else if (read_authored_property(state, tag, e, ctx, Pid::SYMBOL_ANGLE)) {
+        } else if (tag == "systemFlag") {
+            (void) e.read_int();
+        } else if (tag == "Symbol" || tag == "FSymbol" || tag == "Image") {
+            e.skip_current_element();
+        } else if (!read_authored_item_property(state, e, ctx)) {
+            e.unknown();
+        }
+    }
+    finish_authored_child_read(state);
 }
 
 void TRead::read(LayoutBreak *b, XmlReader &e, ReadContext &ctx) {
@@ -4457,14 +4473,14 @@ bool TRead::read_properties(Stem *s, XmlReader &e, ReadContext &ctx) {
     return true;
 }
 
-void TRead::read(StemSlash *s, XmlReader &e, ReadContext &ctx) {
-    begin_child_read(*s, {AuthoredChildRole::STEM_SLASH}, ctx);
+void TRead::read_authored_stem_slash(Chord *owner, XmlReader &e, ReadContext &ctx) {
+    auto state = begin_authored_child_read(*owner, {AuthoredChildRole::STEM_SLASH}, ElementType::STEM_SLASH);
     while (e.read_next_start_element()) {
-        if (!read_item_properties(s, e, ctx)) {
+        if (!read_authored_item_property(state, e, ctx)) {
             e.unknown();
         }
     }
-    finish_child_read(*s, ctx);
+    finish_authored_child_read(state);
 }
 
 void TRead::read(StringData *item, XmlReader &e) {

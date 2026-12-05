@@ -57,13 +57,13 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
     bind(result, seen, ElementType::LAISSEZ_VIB_SEGMENT);
     bind(result, seen, ElementType::PARTIAL_TIE, {.is_in_spanner_map = false, .spanner_anchor = anchor_note});
     bind(result, seen, ElementType::PARTIAL_TIE_SEGMENT);
-    bind(result, seen, ElementType::STEM_SLASH);
+    bind(result, seen, ElementType::STEM_SLASH, {.is_engraving_item = false});
     bind(result, seen, ElementType::ARPEGGIO);
     bind(result, seen, ElementType::CHORD_BRACKET);
     bind(result, seen, ElementType::ACCIDENTAL);
     bind(result, seen, ElementType::LEDGER_LINE, {.is_engraving_item = false});
     bind(result, seen, ElementType::STEM);
-    bind(result, seen, ElementType::HOOK);
+    bind(result, seen, ElementType::HOOK, {.is_engraving_item = false});
     bind(result, seen, ElementType::NOTE);
     bind(result, seen, ElementType::CLEF);
     bind(result, seen, ElementType::KEYSIG);

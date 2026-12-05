@@ -39,7 +39,6 @@
 #include "dom/score.h"
 #include "dom/staff.h"
 #include "dom/stem.h"
-#include "dom/stemslash.h"
 #include "dom/system.h"
 #include "dom/tie.h"
 #include "dom/timesig.h"
@@ -1647,7 +1646,7 @@ KerningType HorizontalSpacing::do_compute_kerning_type(const EngravingItem *item
         case ElementType::LYRICS: return compute_lyrics_kerning_type(to_lyrics(item1), item2, type2);
         case ElementType::NOTE: return compute_note_kerning_type(to_note(item1), item2, type2);
         case ElementType::CLEF: return type2 == ElementType::NOTE ? KerningType::KERN_UNTIL_RIGHT_EDGE : KerningType::KERNING;
-        case ElementType::STEM_SLASH: return compute_stem_slash_kerning_type(to_stem_slash(item1), item2);
+        case ElementType::STEM_SLASH: return compute_stem_slash_kerning_type(to_chord(item1), item2);
         case ElementType::PARENTHESIS: return type2 == ElementType::BAR_LINE ? KerningType::NON_KERNING : KerningType::KERNING;
         case ElementType::GUITAR_BEND_SEGMENT:
             return type2 == ElementType::NOTE || type2 == ElementType::REST ? KerningType::NON_KERNING : KerningType::KERNING;
@@ -1693,23 +1692,26 @@ KerningType HorizontalSpacing::compute_note_kerning_type(const Note *note, const
     return KerningType::KERNING;
 }
 
-KerningType HorizontalSpacing::compute_stem_slash_kerning_type(const StemSlash *stem_slash, const EngravingItem *item2) {
-    if (!stem_slash->chord() || !stem_slash->chord()->beam() || !item2->ownership_parent()) {
+KerningType HorizontalSpacing::compute_stem_slash_kerning_type(const Chord *chord, const EngravingItem *item2) {
+    if (!chord || !chord->beam() || !item2) {
         return KerningType::KERNING;
     }
 
-    EngravingObject *next_parent = item2->ownership_parent();
-    Chord *next_chord = nullptr;
-    if (next_parent->is_chord()) {
-        next_chord = to_chord(next_parent);
-    } else if (next_parent->is_note()) {
-        next_chord = to_chord(next_parent->ownership_parent());
+    const Chord *next_chord = nullptr;
+    if (item2->is_chord()) {
+        next_chord = to_chord(item2);
+    } else if (EngravingObject *next_parent = item2->ownership_parent()) {
+        if (next_parent->is_chord()) {
+            next_chord = to_chord(next_parent);
+        } else if (next_parent->is_note()) {
+            next_chord = to_chord(next_parent->ownership_parent());
+        }
     }
     if (!next_chord) {
         return KerningType::KERNING;
     }
 
-    if (next_chord->beam() && next_chord->beam() == stem_slash->chord()->beam()) {
+    if (next_chord->beam() && next_chord->beam() == chord->beam()) {
         // Stem slash is allowed to collide with items from the same grace notes group
         return KerningType::ALLOW_COLLISION;
     }

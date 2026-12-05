@@ -33,7 +33,6 @@
 #include "../dom/score.h"
 #include "../dom/staff.h"
 #include "../dom/stem.h"
-#include "../dom/stemslash.h"
 #include "../dom/system.h"
 #include "../dom/tremolotwochord.h"
 #include "chordlayout.h"
@@ -315,8 +314,8 @@ void BeamTremoloLayout::extend_stem(const BeamBase::LayoutData *ldata, Chord *ch
     }
     TLayout::layout_stem(chord->stem(), chord->stem()->mutldata(), ctx.conf());
 
-    if (chord->stem_slash()) {
-        TLayout::layout_stem_slash(chord->stem_slash(), chord->stem_slash()->mutldata(), ctx.conf());
+    if (Chord::StemSlashData *slash = chord->mut_stem_slash()) {
+        TLayout::layout_stem_slash(chord, *slash, ctx.conf());
     }
 
     ChordLayout::refresh_shape(chord);

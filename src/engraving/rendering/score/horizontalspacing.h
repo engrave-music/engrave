@@ -27,6 +27,7 @@
 
 namespace mu::engraving {
 struct Chord;
+struct Chord;
 struct ChordBracket;
 struct EngravingItem;
 struct Fraction;
@@ -35,7 +36,6 @@ struct Note;
 struct Rest;
 struct Shape;
 struct ShapeElement;
-struct StemSlash;
 struct Segment;
 struct Measure;
 struct System;
@@ -156,7 +156,7 @@ private:
     static KerningType do_compute_kerning_type(const EngravingItem *item1, ElementType type1, const EngravingItem *item2,
                                                ElementType type2);
     static KerningType compute_note_kerning_type(const Note *note, const EngravingItem *item2, ElementType type2);
-    static KerningType compute_stem_slash_kerning_type(const StemSlash *stem_slash, const EngravingItem *item2);
+    static KerningType compute_stem_slash_kerning_type(const Chord *chord, const EngravingItem *item2);
     static KerningType compute_lyrics_kerning_type(const Lyrics *lyrics1, const EngravingItem *item2, ElementType type2);
     static KerningType compute_articulation_and_fermata_kerning(const EngravingItem *item1, ElementType type1, const EngravingItem *item2,
                                                                 ElementType type2);

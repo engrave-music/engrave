@@ -23,7 +23,6 @@
 #include "stemlayout.h"
 
 #include "dom/chord.h"
-#include "dom/hook.h"
 #include "dom/note.h"
 #include "dom/rest.h"
 #include "dom/score.h"
@@ -425,11 +424,10 @@ int StemLayout::calc_min_stem_length(Chord *item, const LayoutContext &ctx) {
         }
         min_stem_length += (out_side_padding + std::max(note_side_padding, outside_staff_offset));
 
-        if (item->hook()) {
+        if (const Chord::HookData *hook = item->hook()) {
             bool straight_flags = style.style_b(Sid::USE_STRAIGHT_NOTE_FLAGS);
-            double smufl_anchor = item->hook()->smufl_anchor().y() * (ldata->up ? 1 : -1);
-            int hook_offset =
-                floor((item->hook()->height() / item->intrinsic_mag() + smufl_anchor) / spatium * 4) - (straight_flags ? 0 : 2);
+            double smufl_anchor = item->hook_smufl_anchor().y() * (ldata->up ? 1 : -1);
+            int hook_offset = floor((hook->height() / item->intrinsic_mag() + smufl_anchor) / spatium * 4) - (straight_flags ? 0 : 2);
             // some fonts have hooks that extend very far down (making the height of the hook very large)
             // so we constrain to a reasonable maximum for hook length
             hook_offset = std::min(hook_offset, 11);

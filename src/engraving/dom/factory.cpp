@@ -97,7 +97,6 @@
 #include "stafftypechange.h"
 #include "stavesharinglabel.h"
 #include "stem.h"
-#include "stemslash.h"
 #include "sticking.h"
 #include "stringtunings.h"
 #include "system.h"
@@ -485,9 +484,6 @@ CREATE_ITEM_IMPL(RehearsalMark, DummyParentOr<Segment>, create_rehearsal_mark)
 
 CREATE_ITEM_IMPL(Stem, DummyParentOr<Chord>, create_stem)
 COPY_ITEM_IMPL(Stem, copy_stem)
-
-CREATE_ITEM_IMPL(StemSlash, DummyParentOr<Chord>, create_stem_slash)
-COPY_ITEM_IMPL(StemSlash, copy_stem_slash)
 
 CREATE_ITEM_IMPL(System, Score *, create_system)
 

@@ -95,7 +95,6 @@ struct HarmonicMark;
 struct HarmonicMarkSegment;
 struct Harmony;
 struct HarpPedalDiagram;
-struct Hook;
 struct Image;
 struct InstrumentChange;
 struct InstrumentName;
@@ -164,7 +163,6 @@ struct StaveSharingLabel;
 struct StaffTextBase;
 struct StaffTypeChange;
 struct Stem;
-struct StemSlash;
 struct Sticking;
 struct StringTunings;
 struct Symbol;
@@ -713,8 +711,6 @@ public:
     CONVERT(is_lyrics, LYRICS)
     CONVERT(is_stem, STEM)
     CONVERT(is_beam, BEAM)
-    CONVERT(is_hook, HOOK)
-    CONVERT(is_stem_slash, STEM_SLASH)
     CONVERT(is_laissez_vib_segment, LAISSEZ_VIB_SEGMENT)
     CONVERT(is_laissez_vib, LAISSEZ_VIB)
     CONVERT(is_partial_tie_segment, PARTIAL_TIE_SEGMENT)
@@ -992,8 +988,6 @@ CONVERT(System, to_system, is_system)
 CONVERT(Lyrics, to_lyrics, is_lyrics)
 CONVERT(Stem, to_stem, is_stem)
 CONVERT(Beam, to_beam, is_beam)
-CONVERT(Hook, to_hook, is_hook)
-CONVERT(StemSlash, to_stem_slash, is_stem_slash)
 CONVERT(SLine, to_s_line, is_s_line)
 CONVERT(LineSegment, to_line_segment, is_line_segment)
 CONVERT(Slur, to_slur, is_slur)

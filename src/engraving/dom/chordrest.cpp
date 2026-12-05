@@ -37,7 +37,6 @@
 #include "figuredbass.h"
 #include "harmony.h"
 #include "harppedaldiagram.h"
-#include "hook.h"
 #include "instrchange.h"
 #include "keysig.h"
 #include "log.h"

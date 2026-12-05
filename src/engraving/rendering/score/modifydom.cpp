@@ -25,7 +25,6 @@
 
 #include "dom/chord.h"
 #include "dom/factory.h"
-#include "dom/hook.h"
 #include "dom/keysig.h"
 #include "dom/measure.h"
 #include "dom/note.h"
@@ -35,7 +34,6 @@
 #include "dom/spannermap.h"
 #include "dom/staff.h"
 #include "dom/stem.h"
-#include "dom/stemslash.h"
 #include "dom/timesig.h"
 #include "dom/trill.h"
 #include "dom/utils.h"
@@ -70,12 +68,14 @@ void ModifyDom::create_stems(const Measure *measure, LayoutContext &ctx) {
 
                 auto create_stems = [](Chord *chord) {
                     if (!chord->should_have_stem()) {
+                        const bool had_artifacts = chord->hook() || chord->stem_slash();
                         LayoutDataStore::delete_layout_child(chord->stem());
-                        LayoutDataStore::delete_layout_child(chord->hook());
-                        LayoutDataStore::delete_layout_child(chord->stem_slash());
                         chord->mutldata()->stem = nullptr;
-                        chord->mutldata()->hook = nullptr;
-                        chord->mutldata()->stem_slash = nullptr;
+                        chord->mutldata()->hook.reset();
+                        chord->mutldata()->stem_slash.reset();
+                        if (had_artifacts) {
+                            ChordLayout::refresh_shape(chord);
+                        }
                         return;
                     }
 

@@ -41,7 +41,6 @@
 #include "engraving/dom/dynamic.h"
 #include "engraving/dom/factory.h"
 #include "engraving/dom/hairpin.h"
-#include "engraving/dom/hook.h"
 #include "engraving/dom/instrtemplate.h"
 #include "engraving/dom/keysig.h"
 #include "engraving/dom/laissezvib.h" // IWYU pragma: keep

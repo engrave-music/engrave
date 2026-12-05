@@ -37,7 +37,6 @@
 #include "global/types/text_ops.h"
 #include "hammeronpulloff.h"
 #include "harppedaldiagram.h"
-#include "hook.h"
 #include "instrchange.h"
 #include "keysig.h"
 #include "log.h"

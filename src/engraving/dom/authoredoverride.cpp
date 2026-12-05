@@ -10,7 +10,6 @@
 #include "engravingitem.h"
 #include "guitarbend.h"
 #include "hammeronpulloff.h"
-#include "hook.h"
 #include "masterscore.h"
 #include "note.h"
 #include "parenthesis.h"
@@ -19,7 +18,6 @@
 #include "spanner.h"
 #include "stafftype.h"
 #include "stem.h"
-#include "stemslash.h"
 #include "style/style.h"
 #include "style/textstyle.h"
 #include "symbol.h"
@@ -83,10 +81,6 @@ AuthoredChildKey inferred_key(const EngravingItem &item) {
     if (parent->is_chord()) {
         const auto *chord = static_cast<const Chord *>(parent);
         if (item.type() == ElementType::STEM && chord->stem() == &item) return {AuthoredChildRole::STEM};
-        if (item.type() == ElementType::HOOK && static_cast<const EngravingObject *>(chord->hook()) == &item)
-            return {AuthoredChildRole::HOOK};
-        if (item.type() == ElementType::STEM_SLASH && static_cast<const EngravingObject *>(chord->stem_slash()) == &item)
-            return {AuthoredChildRole::STEM_SLASH};
     }
     if (item.is_guitar_bend_hold() || item.is_tapping_half_slur()) return item.authored_child;
     if (parent->is_spanner() && item.is_spanner_segment()) {
@@ -441,7 +435,7 @@ void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue
     auto *text = item.is_text_base() ? static_cast<TextBase *>(&item) : nullptr;
     auto *line = item.is_s_line() ? static_cast<SLine *>(&item) : nullptr;
     auto *slur = item.is_slur_tie() ? static_cast<SlurTie *>(&item) : nullptr;
-    auto *symbol = item.is_symbol() || item.is_hook() ? static_cast<Symbol *>(&item) : nullptr;
+    auto *symbol = item.is_symbol() ? static_cast<Symbol *>(&item) : nullptr;
     switch (pid) {
         case Pid::COLOR:
             if (line)
@@ -612,9 +606,6 @@ void apply_authored_overrides(EngravingItem &item) {
         set_child_output_property(item, property.pid, output_default(item, property.pid), PropertyFlags::STYLED);
     if (!item.is_text_base()) item.set_size_is_spatium_dependent(true);
     item.set_z_impl(item.is_spanner_segment() ? item.ownership_parent_item()->z() : default_z(item.type()));
-    if (item.is_hook())
-        for (auto pid : {Pid::SYMBOLS_SIZE, Pid::SYMBOL_ANGLE, Pid::SCORE_FONT})
-            set_child_output_property(item, pid, output_default(item, pid), default_flags(item, pid));
     if (item.is_text_base()) {
         auto &text = static_cast<TextBase &>(item);
         const auto *style_entry = table->find(item.authored_child, Pid::TEXT_STYLE);
@@ -689,6 +680,97 @@ void apply_dot_overrides(const EngravingItem &owner, uint32_t ordinal, NoteDotDa
             case Pid::Z: dot.z = value.to_int(); break;
             case Pid::OFFSET: dot.offset = value.value<PointF>(); break;
             case Pid::AUTOPLACE: dot.autoplace = value.to_bool(); break;
+            default: break;
+        }
+    }
+}
+
+void apply_hook_overrides(const Chord &chord, ChordHookData &hook) {
+    hook.offset = PointF();
+    hook.autoplace = true;
+    hook.z = default_z(ElementType::HOOK);
+    hook.color = chord.configuration()->default_color();
+    hook.visible = true;
+    hook.symbols_size = 1.0;
+    hook.sym_angle = 0.0;
+    hook.score_font = nullptr;
+
+    const AuthoredOverrideTable &table = chord.authored_overrides;
+    const AuthoredChildKey key{AuthoredChildRole::HOOK};
+    for (const auto &entry : table.entries) {
+        if (entry.child != key) continue;
+        PropertyValue value;
+        if (entry.flags == PropertyFlags::STYLED) {
+            switch (entry.pid) {
+                case Pid::COLOR: value = PropertyValue::from_value(chord.configuration()->default_color()); break;
+                case Pid::VISIBLE: value = true; break;
+                case Pid::Z: value = default_z(ElementType::HOOK); break;
+                case Pid::OFFSET: value = PropertyValue::from_value(PointF()); break;
+                case Pid::AUTOPLACE: value = true; break;
+                case Pid::SYMBOL: value = PropertyValue::from_value(SymId::ACCIDENTAL_SHARP); break;
+                case Pid::SYMBOLS_SIZE: value = 1.0; break;
+                case Pid::SYMBOL_ANGLE: value = 0.0; break;
+                case Pid::SCORE_FONT: value = PropertyValue::from_value(loia::String()); break;
+                default: continue;
+            }
+        } else if (entry.unit == AuthoredOverrideUnit::NATIVE) {
+            value = entry.value;
+        } else {
+            const double scale = unit_scale(chord, entry);
+            value = property_type(entry.pid) == PType::POINT ? PropertyValue(entry.value.value<PointF>() * scale) :
+                                                               PropertyValue(entry.value.to_double() * scale);
+        }
+        if (!value.is_valid()) continue;
+        switch (entry.pid) {
+            case Pid::COLOR: hook.color = value.value<Color>(); break;
+            case Pid::VISIBLE: hook.visible = value.to_bool(); break;
+            case Pid::Z: hook.z = value.to_int(); break;
+            case Pid::OFFSET: hook.offset = value.value<PointF>(); break;
+            case Pid::AUTOPLACE: hook.autoplace = value.to_bool(); break;
+            case Pid::SYMBOL: hook.sym = value.value<SymId>(); break;
+            case Pid::SYMBOLS_SIZE: hook.symbols_size = value.to_double(); break;
+            case Pid::SYMBOL_ANGLE: hook.sym_angle = value.to_double(); break;
+            case Pid::SCORE_FONT: hook.score_font = chord.score()->engraving_fonts()->font_by_name(value.value<loia::String>()); break;
+            default: break;
+        }
+    }
+}
+
+void apply_stem_slash_overrides(const Chord &chord, ChordStemSlashData &slash) {
+    slash.offset = PointF();
+    slash.autoplace = true;
+    slash.z = default_z(ElementType::STEM_SLASH);
+    slash.color = chord.configuration()->default_color();
+    slash.visible = true;
+
+    const AuthoredOverrideTable &table = chord.authored_overrides;
+    const AuthoredChildKey key{AuthoredChildRole::STEM_SLASH};
+    for (const auto &entry : table.entries) {
+        if (entry.child != key) continue;
+        PropertyValue value;
+        if (entry.flags == PropertyFlags::STYLED) {
+            switch (entry.pid) {
+                case Pid::COLOR: value = PropertyValue::from_value(chord.configuration()->default_color()); break;
+                case Pid::VISIBLE: value = true; break;
+                case Pid::Z: value = default_z(ElementType::STEM_SLASH); break;
+                case Pid::OFFSET: value = PropertyValue::from_value(PointF()); break;
+                case Pid::AUTOPLACE: value = true; break;
+                default: continue;
+            }
+        } else if (entry.unit == AuthoredOverrideUnit::NATIVE) {
+            value = entry.value;
+        } else {
+            const double scale = unit_scale(chord, entry);
+            value = property_type(entry.pid) == PType::POINT ? PropertyValue(entry.value.value<PointF>() * scale) :
+                                                               PropertyValue(entry.value.to_double() * scale);
+        }
+        if (!value.is_valid()) continue;
+        switch (entry.pid) {
+            case Pid::COLOR: slash.color = value.value<Color>(); break;
+            case Pid::VISIBLE: slash.visible = value.to_bool(); break;
+            case Pid::Z: slash.z = value.to_int(); break;
+            case Pid::OFFSET: slash.offset = value.value<PointF>(); break;
+            case Pid::AUTOPLACE: slash.autoplace = value.to_bool(); break;
             default: break;
         }
     }

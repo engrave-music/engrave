@@ -27,7 +27,6 @@
 #include "engraving/dom/dummyparent.h"
 #include "engraving/rendering/score/scorerenderer.h"
 #include "factory.h"
-#include "hook.h"
 #include "laissezvib.h"
 #include "log.h"
 #include "masterscore.h"

@@ -791,8 +791,6 @@ void Score::delete_item(EngravingItem *el) {
 
         case ElementType::HAMMER_ON_PULL_OFF_TEXT: remove_hopo_text(to_hammer_on_pull_off_text(el)); break;
 
-        case ElementType::STEM_SLASH: // cannot delete this elements
-        case ElementType::HOOK:
         case ElementType::GUITAR_BEND_TEXT:
         case ElementType::GUITAR_BEND_HOLD_SEGMENT: LOGD("cannot remove %s", el->type_name()); break;
 

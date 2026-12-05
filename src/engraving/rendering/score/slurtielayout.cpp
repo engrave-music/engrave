@@ -30,7 +30,6 @@
 #include "dom/clef.h"
 #include "dom/engravingitem.h"
 #include "dom/guitarbend.h"
-#include "dom/hook.h"
 #include "dom/laissezvib.h"
 #include "dom/measure.h"
 #include "dom/note.h"
@@ -539,10 +538,10 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
             // adjust for hook
             double fake_cutout = 0.0;
             if (!ctx.conf().style_b(Sid::USE_STRAIGHT_NOTE_FLAGS)) {
-                Hook *hook = sc->hook();
+                const Chord::HookData *hook = sc->hook();
                 // regular flags
 
-                if (hook && hook->ldata()->bbox().translated(hook->pos()).contains(pt)) {
+                if (hook && hook->bbox.translated(hook->effective_pos()).contains(pt)) {
                     // TODO: in the utopian far future where all hooks have SMuFL cutouts, this fakeCutout business will no
                     // longer be used. for the time being fakeCutout describes a point on the line y=mx+b, out from the top of the stem
                     // where y = yadj, m = fakeCutoutSlope, and x = y/m + fakeCutout
@@ -550,11 +549,11 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
                     pt.rx() = StemLayout::stem_pos_x(sc) - fake_cutout;
                 }
             } else {
-                Hook *hook = sc->hook();
+                const Chord::HookData *hook = sc->hook();
                 // straight flags
-                if (hook && hook->ldata()->bbox().translated(hook->pos()).contains(pt)) {
-                    double hook_width = hook->width() * hook->mag();
-                    pt.rx() = (hook_width * straight_stem_x_offset) + (hook->pos().x() + sc->x());
+                if (hook && hook->bbox.translated(hook->effective_pos()).contains(pt)) {
+                    double hook_width = hook->width() * sc->mag();
+                    pt.rx() = (hook_width * straight_stem_x_offset) + (hook->effective_pos().x() + sc->x());
                     if (item->up()) {
                         pt.ry() = sc->down_note()->pos().y() - stem1->height() - (beam_clearance * spatium_value * .7);
                     } else {

@@ -7586,7 +7586,7 @@ TEST(Read, S17GraceBeamEditsRespectSeparateAuthoredOwnership) {
                     EXPECT_EQ(notes[2]->stem_slash(), nullptr);
                     if (slashed) {
                         ASSERT_NE(notes[0]->stem_slash(), nullptr);
-                        EXPECT_FALSE(notes[0]->stem_slash()->ldata()->bbox().is_empty());
+                        EXPECT_FALSE(notes[0]->stem_slash()->bbox.is_empty());
                     }
                 };
                 if (warm) {
@@ -8633,8 +8633,8 @@ TEST(Read, ChordVisibilityIncludesLayoutChildren) {
     ASSERT_TRUE((*opened)->page_count());
     EXPECT_FALSE(chord->notes().front()->visible());
     EXPECT_FALSE(chord->stem()->visible());
-    EXPECT_FALSE(chord->hook()->visible());
-    EXPECT_FALSE(chord->stem_slash()->visible());
+    EXPECT_FALSE(chord->hook()->visible);
+    EXPECT_FALSE(chord->stem_slash()->visible);
 }
 
 TEST(Read, MusicXmlChordKeepsTheFirstNotesStemColor) {

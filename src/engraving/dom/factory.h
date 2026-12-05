@@ -159,9 +159,6 @@ struct Factory {
     static Stem *create_stem(DummyParentOr<Chord> parent);
     static Stem *copy_stem(const Stem &src);
 
-    static StemSlash *create_stem_slash(DummyParentOr<Chord> parent);
-    static StemSlash *copy_stem_slash(const StemSlash &src);
-
     static System *create_system(Score *parent);
     static SystemText *create_system_text(DummyParentOr<Segment> parent, TextStyleType text_style_type = TextStyleType::SYSTEM,
                                           ElementType type = ElementType::SYSTEM_TEXT);

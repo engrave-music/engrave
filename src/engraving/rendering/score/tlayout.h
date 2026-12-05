@@ -50,7 +50,6 @@
 #include "../../dom/hairpin.h"
 #include "../../dom/harmony.h"
 #include "../../dom/harppedaldiagram.h"
-#include "../../dom/hook.h"
 #include "../../dom/image.h"
 #include "../../dom/instrchange.h"
 #include "../../dom/instrumentname.h"
@@ -76,7 +75,6 @@
 #include "../../dom/stafftypechange.h"
 #include "../../dom/stavesharinglabel.h"
 #include "../../dom/stem.h"
-#include "../../dom/stemslash.h"
 #include "../../dom/sticking.h"
 #include "../../dom/systemdivider.h"
 #include "../../dom/systemtext.h"
@@ -232,7 +230,7 @@ struct TLayout {
     static void layout_harp_pedal_diagram(const HarpPedalDiagram *item, HarpPedalDiagram::LayoutData *ldata);
     static void layout_harmonic_mark_segment(HarmonicMarkSegment *item, LayoutContext &ctx);
     static void layout_harmony(Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);
-    static void layout_hook(const Hook *item, Hook::LayoutData *ldata);
+    static void layout_hook(const Chord *chord, Chord::HookData &hook);
 
     static void layout_image(const Image *item, Image::LayoutData *ldata);
     static void layout_instrument_change(const InstrumentChange *item, InstrumentChange::LayoutData *ldata);
@@ -299,7 +297,7 @@ struct TLayout {
     static void layout_stave_sharing_label(const StaveSharingLabel *item, StaveSharingLabel::LayoutData *ldata);
     static void layout_staff_type_change(const StaffTypeChange *item, StaffTypeChange::LayoutData *ldata, const LayoutConfiguration &conf);
     static void layout_stem(const Stem *item, Stem::LayoutData *ldata, const LayoutConfiguration &conf);
-    static void layout_stem_slash(const StemSlash *item, StemSlash::LayoutData *ldata, const LayoutConfiguration &conf);
+    static void layout_stem_slash(const Chord *chord, Chord::StemSlashData &slash, const LayoutConfiguration &conf);
     static void layout_sticking(const Sticking *item, Sticking::LayoutData *ldata);
     static void layout_string_tunings(StringTunings *item, LayoutContext &ctx);
 

@@ -69,8 +69,6 @@ namespace {
 bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept {
     switch (type) {
         case ElementType::STEM:
-        case ElementType::HOOK:
-        case ElementType::STEM_SLASH:
         case ElementType::GUITAR_BEND_HOLD:
         case ElementType::TAPPING_HALF_SLUR:
         case ElementType::PAGE:

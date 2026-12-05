@@ -86,7 +86,6 @@ struct HammerOnPullOffSegment;
 struct Harmony;
 struct HarmonicMark;
 struct HarpPedalDiagram;
-struct Hook;
 
 struct Instrument;
 struct InstrChannel;
@@ -154,7 +153,6 @@ struct StaffTextBase;
 struct StaffType;
 struct StaffTypeChange;
 struct Stem;
-struct StemSlash;
 struct StringData;
 struct StringTunings;
 struct System;
@@ -246,7 +244,7 @@ struct TRead {
     static void read(Harmony *h, XmlReader &xml, ReadContext &ctx);
     static void read(HarpPedalDiagram *h, XmlReader &xml, ReadContext &ctx);
     static void read(HarmonicMark *h, XmlReader &xml, ReadContext &ctx);
-    static void read(Hook *h, XmlReader &xml, ReadContext &ctx);
+    static void read_authored_hook(Chord *owner, XmlReader &xml, ReadContext &ctx);
 
     static void read(Instrument *item, XmlReader &xml, ReadContext &ctx, Part *part);
     static void read(InstrChannel *item, XmlReader &e, Part *part);
@@ -307,7 +305,7 @@ struct TRead {
     static void read(StaffTypeChange *c, XmlReader &xml, ReadContext &ctx);
     static void read(Sticking *s, XmlReader &xml, ReadContext &ctx);
     static void read(Stem *s, XmlReader &xml, ReadContext &ctx);
-    static void read(StemSlash *s, XmlReader &xml, ReadContext &ctx);
+    static void read_authored_stem_slash(Chord *owner, XmlReader &xml, ReadContext &ctx);
     static void read(StringData *item, XmlReader &xml);
     static void read(StringTunings *s, XmlReader &xml, ReadContext &ctx);
     static void read(System *s, XmlReader &xml, ReadContext &ctx);

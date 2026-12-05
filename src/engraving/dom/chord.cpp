@@ -46,7 +46,6 @@
 #include "engraving/dom/dummyparent.h"
 #include "factory.h"
 #include "guitarbend.h"
-#include "hook.h"
 #include "infrastructure/eidregister.h"
 #include "key.h"
 #include "log.h"
@@ -65,7 +64,6 @@
 #include "staff.h"
 #include "stafftype.h"
 #include "stem.h"
-#include "stemslash.h"
 #include "stringdata.h"
 #include "system.h"
 #include "tie.h"
@@ -734,8 +732,6 @@ bool Chord::all_elements_invisible() const {
 void Chord::process_siblings(loia::FnRef<void(EngravingItem *)> func, bool include_temporary_siblings) const {
     if (include_temporary_siblings) {
         if (stem()) func(stem());
-        if (hook()) func(hook());
-        if (stem_slash()) func(stem_slash());
     }
     if (arpeggio_) {
         func(arpeggio_);
@@ -759,6 +755,10 @@ void Chord::process_siblings(loia::FnRef<void(EngravingItem *)> func, bool inclu
 
 void Chord::set_track_impl(track_idx_t val) {
     ChordRest::set_track_impl(val);
+    if (has_layout_data()) {
+        if (mutldata()->hook) mutldata()->hook->track = val;
+        if (mutldata()->stem_slash) mutldata()->stem_slash->track = val;
+    }
     process_siblings([val](EngravingItem *e) { e->set_track(val); }, true);
 }
 
@@ -806,12 +806,44 @@ Chord *Chord::next() const {
 
 Chord::LayoutData::~LayoutData() {
     delete stem;
-    delete hook;
-    delete stem_slash;
     for (auto &group : parentheses) {
         delete group.left;
         delete group.right;
     }
+}
+
+PointF Chord::hook_smufl_anchor() const {
+    const HookData *h = hook();
+    if (!h) {
+        return PointF();
+    }
+    return sym_smufl_anchor(h->sym, up() ? SmuflAnchorId::STEM_UP_NW : SmuflAnchorId::STEM_DOWN_SW);
+}
+
+SymId ChordHookData::sym_id_for_index(int index, bool straight) {
+    switch (index) {
+        case 0: return SymId::NO_SYM;
+        case 1: return straight ? SymId::FLAG8TH_UP_STRAIGHT : SymId::FLAG8TH_UP;
+        case 2: return straight ? SymId::FLAG16TH_UP_STRAIGHT : SymId::FLAG16TH_UP;
+        case 3: return straight ? SymId::FLAG32ND_UP_STRAIGHT : SymId::FLAG32ND_UP;
+        case 4: return straight ? SymId::FLAG64TH_UP_STRAIGHT : SymId::FLAG64TH_UP;
+        case 5: return straight ? SymId::FLAG128TH_UP_STRAIGHT : SymId::FLAG128TH_UP;
+        case 6: return straight ? SymId::FLAG256TH_UP_STRAIGHT : SymId::FLAG256TH_UP;
+        case 7: return straight ? SymId::FLAG512TH_UP_STRAIGHT : SymId::FLAG512TH_UP;
+        case 8: return straight ? SymId::FLAG1024TH_UP_STRAIGHT : SymId::FLAG1024TH_UP;
+
+        case -1: return straight ? SymId::FLAG8TH_DOWN_STRAIGHT : SymId::FLAG8TH_DOWN;
+        case -2: return straight ? SymId::FLAG16TH_DOWN_STRAIGHT : SymId::FLAG16TH_DOWN;
+        case -3: return straight ? SymId::FLAG32ND_DOWN_STRAIGHT : SymId::FLAG32ND_DOWN;
+        case -4: return straight ? SymId::FLAG64TH_DOWN_STRAIGHT : SymId::FLAG64TH_DOWN;
+        case -5: return straight ? SymId::FLAG128TH_DOWN_STRAIGHT : SymId::FLAG128TH_DOWN;
+        case -6: return straight ? SymId::FLAG256TH_DOWN_STRAIGHT : SymId::FLAG256TH_DOWN;
+        case -7: return straight ? SymId::FLAG512TH_DOWN_STRAIGHT : SymId::FLAG512TH_DOWN;
+        case -8: return straight ? SymId::FLAG1024TH_DOWN_STRAIGHT : SymId::FLAG1024TH_DOWN;
+        default: LOGE() << "No hook/flag for hook index: " << index; break;
+    }
+
+    return SymId::NO_SYM;
 }
 
 void Chord::resize_ledger_lines_to(size_t new_size) { mutldata()->ledger_lines.resize(new_size); }
@@ -975,9 +1007,7 @@ void Chord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
         a->scan_elements(func);
     }
     // BSP insertion order breaks ties in the paint sort; preserve the legacy scan order.
-    if (hook()) func(hook());
     if (stem()) func(stem());
-    if (stem_slash()) func(stem_slash());
     if (arpeggio_) {
         func(arpeggio_);
     }

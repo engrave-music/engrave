@@ -200,7 +200,6 @@ loia::String canonical_subtype(const EngravingItem *item) {
             }
             return {};
         case ElementType::SYMBOL:
-        case ElementType::HOOK:
         case ElementType::NOTEHEAD:
         case ElementType::SYSTEM_DIVIDER: return str(SymNames::name_for_sym_id(static_cast<const Symbol *>(item)->sym()));
         case ElementType::TAPPING: return str(TConv::to_xml(to_tapping(item)->hand()));
