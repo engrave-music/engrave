@@ -98,7 +98,7 @@ void TupletLayout::layout(Tuplet *item, LayoutContext &ctx) {
 }
 
 void TupletLayout::layout_tuplet_and_nested_tuplets(Tuplet *t, LayoutContext &ctx) {
-    const loia::Vec<DurationElement *> elements = t->elements();
+    const auto elements = t->elements();
     for (loia::usize i = elements.size(); i-- > 0;) {
         DurationElement *d = elements[i];
         if (d == t) {
@@ -380,11 +380,12 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
         }
 
         // check for collisions
-        size_t n = item->elements().size();
+        const auto elements = item->elements();
+        size_t n = elements.size();
         if (n >= 3) {
             d = (item->p2().y() - item->p1().y()) / (item->p2().x() - item->p1().x());
             for (size_t i = 1; i < (n - 1); ++i) {
-                const EngravingItem *e = item->elements()[i];
+                const EngravingItem *e = elements[i];
                 if (e->is_chord()) {
                     const Chord *chord = to_chord(e);
                     const Chord::StemData *stem = chord->stem();
@@ -474,11 +475,12 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
         }
 
         // check for collisions
-        size_t n = item->elements().size();
+        const auto elements = item->elements();
+        size_t n = elements.size();
         if (n >= 3) {
             d = (item->p2().y() - item->p1().y()) / (item->p2().x() - item->p1().x());
             for (size_t i = 1; i < (n - 1); ++i) {
-                EngravingItem *e = item->elements()[i];
+                EngravingItem *e = elements[i];
                 if (e->is_chord()) {
                     const Chord *chord = to_chord(e);
                     const Chord::StemData *stem = chord->stem();

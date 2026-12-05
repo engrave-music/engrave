@@ -117,8 +117,9 @@ void EditChord::remove_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, 
     for (auto pair_iterator = notes_by_group.rbegin(); pair_iterator != notes_by_group.rend(); pair_iterator = std::next(pair_iterator)) {
         auto group_notes_pair = *pair_iterator;
         const NoteParenthesisInfo *paren_info = &chord->note_parentheses()[group_notes_pair.first];
-        if (paren_info->notes().size() == group_notes_pair.second.size()) {
-            clear_parenthesis_group(chord, paren_info->notes(), paren_info, add_to_linked);
+        const auto paren_notes = paren_info->notes();
+        if (paren_notes.size() == group_notes_pair.second.size()) {
+            clear_parenthesis_group(chord, loia::Vec<Note *>(paren_notes.begin(), paren_notes.end()), paren_info, add_to_linked);
             continue;
         }
 
@@ -127,7 +128,7 @@ void EditChord::remove_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, 
              note_iterator = std::next(note_iterator)) {
             Note *note = *note_iterator;
             const NoteParenthesisInfo *cur_paren_info = note->parenthesis_info();
-            const loia::Vec<Note *> notes_list = cur_paren_info->notes();
+            const auto notes_list = cur_paren_info->notes();
             auto note_pos = std::find(notes_list.begin(), notes_list.end(), note);
 
             if (note_pos != notes_list.end() && std::next(note_pos) != notes_list.end() && note_pos != notes_list.begin()) {

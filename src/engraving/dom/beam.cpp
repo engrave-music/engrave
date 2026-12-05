@@ -63,10 +63,11 @@ Beam::Beam(Score *parent) : BeamBase(ElementType::BEAM, parent->dummy()) {
 }
 
 System *Beam::system() const {
-    if (rendered_elements().empty()) {
+    const auto members = rendered_elements();
+    if (members.empty()) {
         return nullptr;
     }
-    Measure *measure = rendered_elements().front()->measure();
+    Measure *measure = members.front()->measure();
     return measure ? measure->system() : nullptr;
 }
 
@@ -105,19 +106,69 @@ Beam::Beam(const Beam &b) : BeamBase(b) {
 
 Beam::~Beam() {
     if (auto *store = score()->layout_data_store()) store->retire_beam_borrowers(*this);
-    for (ChordRest *cr : elements_) {
-        if (cr->authored_beam() == this) cr->set_beam(nullptr);
+    const BeamId self_id = dom_handle<Beam>();
+    for (ChordRestId cr_id : elements_) {
+        if (ChordRest *cr = resolve(cr_id)) {
+            if (cr->authored_beam_id() == self_id) cr->set_beam(nullptr);
+        }
     }
 }
 
-const loia::Vec<ChordRest *> &Beam::rendered_elements() const {
-    const auto &members = ldata()->members;
-    return members ? *members : elements_;
+loia::SmallVec<ChordRest *, 8> Beam::elements() const {
+    loia::SmallVec<ChordRest *, 8> result;
+    result.reserve(elements_.size());
+    for (ChordRestId id : elements_) {
+        if (ChordRest *cr = resolve(id)) {
+            result.push_back(cr);
+        }
+    }
+    return result;
+}
+
+void Beam::remove_element_id(ChordRestId id) { muse::remove(elements_, id); }
+
+bool Beam::empty() const {
+    for (ChordRestId id : elements_) {
+        if (resolve(id)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool Beam::contains(const ChordRest *cr) const {
+    if (!cr || cr->dom_id().is_null()) {
+        return false;
+    }
+    const ChordRestId id{cr->dom_id()};
+    return std::find(elements_.begin(), elements_.end(), id) != elements_.end();
+}
+
+loia::SmallVec<ChordRest *, 8> Beam::rendered_elements() const {
+    if (has_layout_data() && ldata()->members) {
+        const auto &members = *ldata()->members;
+        loia::SmallVec<ChordRest *, 8> result;
+        result.reserve(members.size());
+        for (ChordRest *cr : members) {
+            result.push_back(cr);
+        }
+        return result;
+    }
+    return elements();
 }
 
 loia::Vec<ChordRest *> &Beam::rendered_elements() {
     auto *data = mutldata();
-    if (!data->members) data->members = elements_;
+    if (!data->members) {
+        loia::Vec<ChordRest *> resolved;
+        resolved.reserve(elements_.size());
+        for (ChordRestId id : elements_) {
+            if (ChordRest *cr = resolve(id)) {
+                resolved.push_back(cr);
+            }
+        }
+        data->members = loia::move(resolved);
+    }
     return *data->members;
 }
 
@@ -164,24 +215,27 @@ void Beam::remove_impl(EngravingItem *e) {
 //---------------------------------------------------------
 
 void Beam::add_chord_rest(ChordRest *a) {
+    assert(a && !a->dom_id().is_null());
     source_child_added(*score(), this);
     a->set_beam(this);
-    if (!muse::contains(elements_, a)) {
+    const ChordRestId a_id{a->dom_id()};
+    if (!muse::contains(elements_, a_id)) {
         //
         // insert element in same order as it appears
         // in the score
         //
         if (a->segment() && !elements_.empty()) {
             for (size_t i = 0; i < elements_.size(); ++i) {
-                Segment *s = elements_[i]->segment();
-                if ((s->tick() > a->segment()->tick()) ||
-                    ((s->tick() == a->segment()->tick()) && (a->segment()->next(SegmentType::CHORD_REST) == s))) {
-                    elements_.insert(elements_.begin() + i, a);
+                ChordRest *el = resolve(elements_[i]);
+                Segment *s = el ? el->segment() : nullptr;
+                if (s && ((s->tick() > a->segment()->tick()) ||
+                          ((s->tick() == a->segment()->tick()) && (a->segment()->next(SegmentType::CHORD_REST) == s)))) {
+                    elements_.insert(elements_.begin() + i, a_id);
                     return;
                 }
             }
         }
-        elements_.push_back(a);
+        elements_.push_back(a_id);
     }
 }
 
@@ -191,10 +245,11 @@ void Beam::add_chord_rest(ChordRest *a) {
 
 void Beam::remove_chord_rest(ChordRest *a) {
     if (has_layout_data()) remove_rendered(a);
-    if (!muse::remove(elements_, a)) {
+    const ChordRestId a_id = EngravingObject::dom_handle(a);
+    if (!muse::remove(elements_, a_id)) {
         LOGD("Beam::remove(): cannot find ChordRest");
     }
-    a->set_beam(0);
+    a->set_beam(nullptr);
     if (elements_.empty()) source_child_removed(*score(), this);
 }
 
@@ -324,7 +379,7 @@ loia::Vec<ChordRest *> Beam::source_elements() const {
     const auto append = [&](ChordRest *cr) {
         if (!muse::contains(members, cr)) members.push_back(cr);
     };
-    for (auto *anchor : elements_) {
+    for (ChordRest *anchor : elements()) {
         ChordRest *pending = nullptr;
         loia::Vec<ChordRest *> group;
         bool found = false;
@@ -456,9 +511,9 @@ void Beam::reset_impl() {
 //---------------------------------------------------------
 
 void Beam::trigger_layout_impl() const {
-    if (!elements_.empty()) {
-        elements_.front()->trigger_layout();
-        elements_.back()->trigger_layout();
+    if (const auto els = elements(); !els.empty()) {
+        els.front()->trigger_layout();
+        els.back()->trigger_layout();
     }
 }
 
@@ -603,7 +658,7 @@ void Beam::add_skyline(Skyline &sk) {
 //---------------------------------------------------------
 
 Fraction Beam::tick_impl() const {
-    const auto &members = is_layout_copy() ? rendered_elements() : elements_;
+    const auto members = is_layout_copy() ? rendered_elements() : elements();
     return (members.empty() || !members.front()->segment()) ? Fraction(0, 1) : members.front()->segment()->tick();
 }
 
@@ -612,7 +667,7 @@ Fraction Beam::tick_impl() const {
 //---------------------------------------------------------
 
 Fraction Beam::rtick_impl() const {
-    const auto &members = is_layout_copy() ? rendered_elements() : elements_;
+    const auto members = is_layout_copy() ? rendered_elements() : elements();
     return members.empty() ? Fraction(0, 1) : members.front()->segment()->rtick();
 }
 

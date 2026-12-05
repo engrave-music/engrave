@@ -7,8 +7,10 @@
 #include <loia/hash_map.h>
 #include <loia/vec.h>
 
+#include "engraving/dom/arpeggio.h"
 #include "engraving/dom/beam.h"
 #include "engraving/dom/chord.h"
+#include "engraving/dom/chordline.h"
 #include "engraving/dom/domid.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/excerpt.h"
@@ -26,6 +28,8 @@
 #include "engraving/dom/stafftext.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/tie.h"
+#include "engraving/dom/tremolotwochord.h"
+#include "engraving/dom/tuplet.h"
 #include "engraving/infrastructure/dompoolstore.h"
 #include "engraving/infrastructure/eidregister.h"
 #include "engraving/infrastructure/linkgrouppool.h"
@@ -856,4 +860,229 @@ TEST(DomPool, TiesAndSpannersGenerationalSafetyOnDestroyedEndpoints) {
     EXPECT_EQ(jp->note(), nullptr);
     EXPECT_EQ(jp->end_tie(), nullptr);
     n1->tie_jump_points()->clear();
+}
+
+TEST(DomPool, TupletsBeamsAndChordRefsGenerationalSafetyOnDestroyedEndpoints) {
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.70"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>eighth</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>eighth</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+    <Rest><durationType>half</durationType></Rest>
+    <Rest><durationType>quarter</durationType></Rest>
+  </voice></Measure>
+</Staff></Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &document = **opened;
+    auto &master = master_of(document);
+
+    Measure *m1 = master.first_measure();
+    ASSERT_NE(m1, nullptr);
+    Segment *seg1 = m1->first(SegmentType::CHORD_REST);
+    Segment *seg2 = seg1 ? seg1->next(SegmentType::CHORD_REST) : nullptr;
+    ASSERT_TRUE(seg1 && seg2);
+    Chord *c1 = to_chord(seg1->element(0));
+    Chord *c2 = to_chord(seg2->element(0));
+    ASSERT_TRUE(c1 && c2);
+    Note *n1 = c1->up_note();
+    Note *n2 = c2->up_note();
+    ASSERT_TRUE(n1 && n2);
+
+    // 1. DurationElement::tuplet() & Tuplet::elements() across AuthoredPool and LayoutPool,
+    // including destroyed elements and nested tuplets.
+    {
+        Chord *tc1 = c1->clone();
+        tc1->set_ownership_parent(master.dummy());
+        Chord *tc2 = c2->clone();
+        tc2->set_ownership_parent(master.dummy());
+
+        OwnedPtr<Tuplet> outer(Factory::create_tuplet(master.dummy()));
+        Tuplet *inner = Factory::create_tuplet(master.dummy());
+        inner->add(tc1);
+        inner->add(tc2);
+        outer->add(inner);
+        ASSERT_EQ(tc1->tuplet(), inner);
+        ASSERT_EQ(inner->tuplet(), outer.get());
+        ASSERT_EQ(tc1->top_tuplet(), outer.get());
+        ASSERT_EQ(inner->elements().size(), 2u);
+        ASSERT_EQ(outer->elements().size(), 1u);
+
+        // Destroying tc1 without calling inner->remove(tc1) leaves a stale handle in current_elements_
+        // that resolves out cleanly without dangling.
+        const DomId old_tc1_id = tc1->dom_id();
+        delete tc1;
+        ASSERT_EQ(inner->elements().size(), 1u);
+        EXPECT_EQ(inner->elements().front(), tc2);
+
+        // Recycling the freed Chord slot does not resurrect the stale tuplet entry.
+        OwnedPtr<Chord> recycled_chord(c1->clone());
+        recycled_chord->set_ownership_parent(master.dummy());
+        EXPECT_EQ(recycled_chord->dom_id().index(), old_tc1_id.index());
+        EXPECT_EQ(recycled_chord->dom_id().generation(), old_tc1_id.generation() + 1u);
+        ASSERT_EQ(inner->elements().size(), 1u);
+        EXPECT_EQ(inner->elements().front(), tc2);
+
+        // Destroying inner clears tc2->tuplet() and drops inner from outer->elements().
+        delete inner;
+        EXPECT_EQ(tc2->tuplet(), nullptr);
+        EXPECT_TRUE(outer->elements().empty());
+
+        // LayoutPool tuplet can reference an AuthoredPool DurationElement via DomId::layout_pool_bit.
+        OwnedPtr<Tuplet> layout_tuplet([&] {
+            ScopedLayoutAllocation layout_alloc(&master);
+            return Factory::create_tuplet(master.dummy());
+        }());
+        ASSERT_TRUE(layout_tuplet->dom_id().is_layout_pool());
+        layout_tuplet->add(tc2);
+        EXPECT_EQ(tc2->tuplet(), layout_tuplet.get());
+        ASSERT_EQ(layout_tuplet->elements().size(), 1u);
+        EXPECT_EQ(layout_tuplet->elements().front(), tc2);
+
+        layout_tuplet.reset();
+        EXPECT_EQ(tc2->tuplet(), nullptr);
+        delete tc2;
+    }
+
+    // 2. ChordRest::beam() / authored_beam() & Beam::elements() across LayoutPool and AuthoredPool.
+    {
+        Chord *bc1 = c1->clone();
+        bc1->set_ownership_parent(master.dummy());
+        OwnedPtr<Chord> layout_bc2(c2->clone_layout());
+        layout_bc2->set_ownership_parent(master.dummy());
+
+        Beam *layout_beam = [&] {
+            ScopedLayoutAllocation layout_alloc(&master);
+            return Factory::create_beam(&master);
+        }();
+        ASSERT_TRUE(layout_beam->dom_id().is_layout_pool());
+        layout_beam->add(bc1);
+        layout_beam->add(layout_bc2.get());
+        ASSERT_EQ(bc1->authored_beam(), layout_beam);
+        ASSERT_EQ(layout_bc2->authored_beam(), layout_beam);
+        ASSERT_EQ(layout_beam->elements().size(), 2u);
+        EXPECT_EQ(layout_beam->elements()[0], bc1);
+        EXPECT_EQ(layout_beam->elements()[1], layout_bc2.get());
+
+        // Destroying a member removes/invalidates it cleanly from the beam.
+        delete bc1;
+        ASSERT_EQ(layout_beam->elements().size(), 1u);
+        EXPECT_EQ(layout_beam->elements().front(), layout_bc2.get());
+
+        // Destroying the beam clears the surviving chord's beam handle.
+        delete layout_beam;
+        EXPECT_EQ(layout_bc2->authored_beam(), nullptr);
+        EXPECT_EQ(layout_bc2->beam(), nullptr);
+    }
+
+    // 3. Chord::span_arpeggio() resolves to nullptr after the borrowed Arpeggio is destroyed (even after slot reuse).
+    {
+        Arpeggio *arp = Factory::create_arpeggio(master.dummy());
+        const DomId old_arp_id = arp->dom_id();
+        c1->set_span_arpeggio(arp);
+        ASSERT_EQ(c1->span_arpeggio(), arp);
+        delete arp;
+        EXPECT_EQ(c1->span_arpeggio(), nullptr);
+
+        OwnedPtr<Arpeggio> recycled_arp(Factory::create_arpeggio(master.dummy()));
+        EXPECT_EQ(recycled_arp->dom_id().index(), old_arp_id.index());
+        EXPECT_EQ(recycled_arp->dom_id().generation(), old_arp_id.generation() + 1u);
+        EXPECT_EQ(c1->span_arpeggio(), nullptr);
+    }
+
+    // 4. Chord::tremolo_two_chord() & TremoloTwoChord::chord1() / chord2() ownership and generational safety.
+    {
+        Chord *tc1 = c1->clone();
+        tc1->set_ownership_parent(master.dummy());
+        Chord *tc2 = c2->clone();
+        tc2->set_ownership_parent(master.dummy());
+
+        TremoloTwoChord *trem = Factory::create_tremolo_two_chord(tc1);
+        const TremoloTwoChordId trem_id{trem->dom_id()};
+        trem->set_chords(tc1, tc2);
+        tc1->set_tremolo_two_chord(trem, false);
+        tc2->set_tremolo_two_chord(trem, false);
+        ASSERT_EQ(trem->chord1(), tc1);
+        ASSERT_EQ(trem->chord2(), tc2);
+        ASSERT_EQ(tc1->tremolo_two_chord(), trem);
+        ASSERT_EQ(tc2->tremolo_two_chord(), trem);
+
+        // Destroying chord2 clears chord2_ without destroying the chord1-owned TremoloTwoChord.
+        delete tc2;
+        EXPECT_EQ(trem->chord2(), nullptr);
+        EXPECT_EQ(master.resolve(trem_id), trem);
+        EXPECT_EQ(tc1->tremolo_two_chord(), trem);
+
+        // Destroying chord1 deletes the owned TremoloTwoChord cleanly.
+        delete tc1;
+        EXPECT_EQ(master.resolve(trem_id), nullptr);
+
+        // Destroying a standalone TremoloTwoChord clears both chords' handles.
+        OwnedPtr<Chord> tc3(c1->clone());
+        tc3->set_ownership_parent(master.dummy());
+        OwnedPtr<Chord> tc4(c2->clone());
+        tc4->set_ownership_parent(master.dummy());
+        TremoloTwoChord *standalone = Factory::create_tremolo_two_chord(tc3.get());
+        standalone->set_chords(tc3.get(), tc4.get());
+        tc3->set_tremolo_two_chord(standalone, false);
+        tc4->set_tremolo_two_chord(standalone, false);
+        ASSERT_EQ(tc3->tremolo_two_chord(), standalone);
+        ASSERT_EQ(tc4->tremolo_two_chord(), standalone);
+        delete standalone;
+        EXPECT_EQ(tc3->tremolo_two_chord(), nullptr);
+        EXPECT_EQ(tc4->tremolo_two_chord(), nullptr);
+    }
+
+    // 5. ChordLine::note() resolves to nullptr after the referenced Note is destroyed and its slot is recycled.
+    {
+        Note *ephemeral_note = n1->clone();
+        ephemeral_note->set_ownership_parent(master.dummy());
+        const DomId old_note_id = ephemeral_note->dom_id();
+
+        OwnedPtr<ChordLine> cl(Factory::create_chord_line(master.dummy()));
+        cl->set_chord_line_type(ChordLineType::FALL);
+        cl->set_note(ephemeral_note);
+        ASSERT_EQ(cl->note(), ephemeral_note);
+
+        delete ephemeral_note;
+        EXPECT_EQ(cl->note(), nullptr);
+
+        OwnedPtr<Note> recycled(n1->clone());
+        recycled->set_ownership_parent(master.dummy());
+        EXPECT_EQ(recycled->dom_id().index(), old_note_id.index());
+        EXPECT_EQ(recycled->dom_id().generation(), old_note_id.generation() + 1u);
+        EXPECT_EQ(cl->note(), nullptr);
+    }
+
+    // 6. NoteParenthesisInfo::notes() skips destroyed notes without dangling.
+    {
+        Note *pn1 = n1->clone();
+        pn1->set_ownership_parent(master.dummy());
+        Note *pn2 = n2->clone();
+        pn2->set_ownership_parent(master.dummy());
+
+        NoteParenthesisInfo info(loia::Vec<Note *>::of(pn1, pn2));
+        ASSERT_EQ(info.notes().size(), 2u);
+        EXPECT_TRUE(info.contains(pn1));
+        EXPECT_TRUE(info.contains(pn2));
+
+        const DomId old_pn1_id = pn1->dom_id();
+        delete pn1;
+        ASSERT_EQ(info.notes().size(), 1u);
+        EXPECT_EQ(info.notes().front(), pn2);
+
+        OwnedPtr<Note> recycled(n1->clone());
+        recycled->set_ownership_parent(master.dummy());
+        EXPECT_EQ(recycled->dom_id().index(), old_pn1_id.index());
+        EXPECT_EQ(recycled->dom_id().generation(), old_pn1_id.generation() + 1u);
+        ASSERT_EQ(info.notes().size(), 1u);
+        EXPECT_EQ(info.notes().front(), pn2);
+
+        delete pn2;
+        EXPECT_TRUE(info.notes().empty());
+    }
 }

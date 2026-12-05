@@ -54,8 +54,8 @@ TremoloTwoChord::TremoloTwoChord(DummyParentOr<Chord> parent) : BeamBase(Element
 
 TremoloTwoChord::TremoloTwoChord(const TremoloTwoChord &t) : BeamBase(t) {
     set_tremolo_type(t.tremolo_type());
-    chord1_ = t.chord1();
-    chord2_ = t.chord2();
+    chord1_ = t.chord1_;
+    chord2_ = t.chord2_;
     duration_type_ = t.duration_type_;
     clone_authored_overrides(authored_overrides, t.authored_overrides, *master_score()->eid_register());
 }
@@ -65,12 +65,26 @@ TremoloTwoChord::~TremoloTwoChord() {
     //
     // delete all references from chords
     //
-    if (chord1_ && chord1_->tremolo_two_chord() == this) {
-        chord1_->set_tremolo_two_chord(nullptr);
+    const TremoloTwoChordId self_id = dom_handle<TremoloTwoChord>();
+    if (Chord *c1 = resolve(chord1_); c1 && c1->tremolo_two_chord_id() == self_id) {
+        c1->detach_tremolo_two_chord(this);
     }
-    if (chord2_ && chord2_->tremolo_two_chord() == this) {
-        chord2_->set_tremolo_two_chord(nullptr);
+    if (Chord *c2 = resolve(chord2_); c2 && c2->tremolo_two_chord_id() == self_id) {
+        c2->detach_tremolo_two_chord(this);
     }
+}
+
+Chord *TremoloTwoChord::chord1() const { return resolve(chord1_); }
+
+void TremoloTwoChord::set_chord1(Chord *ch) { chord1_ = EngravingObject::dom_handle(ch); }
+
+Chord *TremoloTwoChord::chord2() const { return resolve(chord2_); }
+
+void TremoloTwoChord::set_chord2(Chord *ch) { chord2_ = EngravingObject::dom_handle(ch); }
+
+void TremoloTwoChord::set_chords(Chord *c1, Chord *c2) {
+    chord1_ = EngravingObject::dom_handle(c1);
+    chord2_ = EngravingObject::dom_handle(c2);
 }
 
 //---------------------------------------------------------
@@ -146,11 +160,11 @@ void TremoloTwoChord::set_direction_impl(DirectionV d) {
 
     do_set_direction(d);
 
-    if (chord1_) {
-        chord1_->set_stem_direction(d);
+    if (Chord *c1 = chord1()) {
+        c1->set_stem_direction(d);
     }
-    if (chord2_) {
-        chord2_->set_stem_direction(d);
+    if (Chord *c2 = chord2()) {
+        c2->set_stem_direction(d);
     }
 }
 
@@ -160,8 +174,13 @@ void TremoloTwoChord::set_direction_impl(DirectionV d) {
 //---------------------------------------------------------
 
 bool TremoloTwoChord::cross_staff_beam_between() const {
-    return ((chord1_->staff_move() > chord2_->staff_move()) && chord1_->up() && !chord2_->up()) ||
-           ((chord1_->staff_move() < chord2_->staff_move()) && !chord1_->up() && chord2_->up());
+    const Chord *c1 = chord1();
+    const Chord *c2 = chord2();
+    if (!c1 || !c2) {
+        return false;
+    }
+    return ((c1->staff_move() > c2->staff_move()) && c1->up() && !c2->up()) ||
+           ((c1->staff_move() < c2->staff_move()) && !c1->up() && c2->up());
 }
 
 TDuration TremoloTwoChord::duration_type() const { return duration_type_; }
@@ -220,9 +239,11 @@ PairF TremoloTwoChord::beam_pos() const {
 //---------------------------------------------------------
 
 void TremoloTwoChord::trigger_layout_impl() const {
-    if (chord1_ && chord2_) {
-        to_chord_rest(chord1_)->trigger_layout();
-        to_chord_rest(chord2_)->trigger_layout();
+    Chord *c1 = chord1();
+    Chord *c2 = chord2();
+    if (c1 && c2) {
+        to_chord_rest(c1)->trigger_layout();
+        to_chord_rest(c2)->trigger_layout();
     } else {
         EngravingItem::trigger_layout_impl();
     }
@@ -298,19 +319,27 @@ void TremoloTwoChord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func
 }
 
 void TremoloTwoChord::clear_beam_segments_impl() {
-    if (chord1_ && chord1_->has_layout_data() && chord1_->ldata()->beamlet && chord1_->ldata()->beamlet->beam == this) {
-        chord1_->clear_beamlet();
+    if (Chord *c1 = chord1(); c1 && c1->has_layout_data() && c1->ldata()->beamlet && c1->ldata()->beamlet->beam == this) {
+        c1->clear_beamlet();
     }
-    if (chord2_ && chord2_->has_layout_data() && chord2_->ldata()->beamlet && chord2_->ldata()->beamlet->beam == this) {
-        chord2_->clear_beamlet();
+    if (Chord *c2 = chord2(); c2 && c2->has_layout_data() && c2->ldata()->beamlet && c2->ldata()->beamlet->beam == this) {
+        c2->clear_beamlet();
     }
 
     BeamBase::clear_beam_segments_impl();
 }
 
-int TremoloTwoChord::max_cr_move_impl() const { return std::max(chord1_->staff_move(), chord2_->staff_move()); }
+int TremoloTwoChord::max_cr_move_impl() const {
+    const Chord *c1 = chord1();
+    const Chord *c2 = chord2();
+    return (c1 && c2) ? std::max(c1->staff_move(), c2->staff_move()) : 0;
+}
 
-int TremoloTwoChord::min_cr_move_impl() const { return std::min(chord1_->staff_move(), chord2_->staff_move()); }
+int TremoloTwoChord::min_cr_move_impl() const {
+    const Chord *c1 = chord1();
+    const Chord *c2 = chord2();
+    return (c1 && c2) ? std::min(c1->staff_move(), c2->staff_move()) : 0;
+}
 
 // used for palettes
 PainterPath TremoloTwoChord::base_path(double stretch) const {
@@ -340,8 +369,10 @@ PainterPath TremoloTwoChord::base_path(double stretch) const {
     // other lines
     for (int i = 1; i < lines_; i++) {
         if (trad_alternate) {
-            double stem_width1 = chord1_->stem_line_width_mag() / stretch;
-            double stem_width2 = chord2_->stem_line_width_mag() / stretch;
+            const Chord *c1 = chord1();
+            const Chord *c2 = chord2();
+            double stem_width1 = c1 ? c1->stem_line_width_mag() / stretch : 0.0;
+            double stem_width2 = c2 ? c2->stem_line_width_mag() / stretch : 0.0;
             double inset = stem_gap_sp.to_absolute(spatium()) / stretch;
 
             ppath.add_rect(-w2 + inset + stem_width1, ty, 2.0 * w2 - (inset * 2.) - (stem_width2 + stem_width1), lw);

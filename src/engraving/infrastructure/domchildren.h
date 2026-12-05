@@ -123,7 +123,7 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
             for (auto *art : chord->articulations()) visit(art);
             visit(chord->arpeggio());
             visit(chord->tremolo_single_chord());
-            if (auto *tremolo = chord->tremolo_two_chord(); tremolo && tremolo->chord1() == chord) visit(tremolo);
+            if (auto *tremolo = chord->tremolo_two_chord(); tremolo && tremolo->chord1_id() == chord->dom_handle<Chord>()) visit(tremolo);
             break;
         }
         case ElementType::REST:

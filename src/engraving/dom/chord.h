@@ -177,16 +177,26 @@ struct NoteParenthesisInfo {
     NoteParenthesisInfo &operator=(NoteParenthesisInfo &&) noexcept = default;
     ~NoteParenthesisInfo() noexcept = default;
 
-    bool generated() const { return generated_; }
+    bool generated() const noexcept { return generated_; }
 
-    const loia::Vec<Note *> &notes() const { return notes_; }
+    loia::SmallVec<Note *, 4> notes() const;
+    loia::SmallVec<Note *, 4> notes(const Score *score) const;
+
+    const loia::Vec<NoteId> &note_ids() const noexcept { return notes_; }
+
+    bool contains(const Note *note) const noexcept;
+
+    void set_score(Score *s) noexcept { score_ = s; }
+
+    Score *score() const noexcept { return score_; }
 
     void insert_note(Note *note);
     void remove_note(Note *note);
 
 private:
     bool generated_ = false;
-    loia::Vec<Note *> notes_;
+    Score *score_ = nullptr;
+    loia::Vec<NoteId> notes_;
 };
 
 using NoteParenthesisInfoList = loia::Vec<NoteParenthesisInfo>;
@@ -381,14 +391,19 @@ public:
 
     void set_arpeggio(Arpeggio *a);
 
-    Arpeggio *span_arpeggio() const { return span_arpeggio_; }
+    Arpeggio *span_arpeggio() const;
 
-    void set_span_arpeggio(Arpeggio *a) { span_arpeggio_ = a; }
+    ArpeggioId span_arpeggio_id() const noexcept { return span_arpeggio_; }
+
+    void set_span_arpeggio(Arpeggio *a);
 
     void change_span_arpeggio(Arpeggio *a);
 
     TremoloType tremolo_type() const;
     TremoloTwoChord *tremolo_two_chord() const;
+
+    TremoloTwoChordId tremolo_two_chord_id() const noexcept { return tremolo_two_chord_; }
+
     TremoloSingleChord *tremolo_single_chord() const;
 
     void set_tremolo_two_chord(TremoloTwoChord *tr, bool apply_logic = true);
@@ -612,9 +627,12 @@ private:
 
     friend struct Factory;
     friend struct CloneDispatch;
+    friend struct TremoloTwoChord;
 
     Chord(DummyParentOr<Segment> parent);
     Chord(const Chord &, bool link = false);
+
+    void detach_tremolo_two_chord(TremoloTwoChord *cur);
 
     void process_siblings(loia::FnRef<void(EngravingItem *)> func) const;
 
@@ -628,10 +646,10 @@ private:
     StemOverride stem_override_;
     bool show_stem_slash_ = false;
 
-    Arpeggio *arpeggio_ = nullptr;      // arpeggio which starts on the chord
-    Arpeggio *span_arpeggio_ = nullptr; // arpeggio which spans over this chord
+    Arpeggio *arpeggio_ = nullptr; // arpeggio which starts on the chord
+    ArpeggioId span_arpeggio_{};   // arpeggio which spans over this chord
 
-    TremoloTwoChord *tremolo_two_chord_ = nullptr;
+    TremoloTwoChordId tremolo_two_chord_{};
     TremoloSingleChord *tremolo_single_chord_ = nullptr;
 
     loia::Vec<Chord *> grace_notes_; // storage for all grace notes

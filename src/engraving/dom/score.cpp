@@ -592,9 +592,8 @@ void Score::add_element(EngravingItem *element) {
     switch (et) {
         case ElementType::BEAM: {
             Beam *b = to_beam(element);
-            size_t n = b->elements().size();
-            for (size_t i = 0; i < n; ++i) {
-                b->elements()[i]->set_beam(b);
+            for (ChordRest *cr : b->elements()) {
+                cr->set_beam(b);
             }
             source_child_added(*this, b);
         } break;

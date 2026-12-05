@@ -88,7 +88,9 @@ public:
 
     void set_note(Note *note);
 
-    Note *note() const { return note_; }
+    Note *note() const;
+
+    NoteId note_id() const noexcept { return note_; }
 
     SymId wave_sym() const;
 
@@ -159,6 +161,6 @@ private:
     double length_x_ = 0.0;
     double length_y_ = 0.0;
     bool play_chord_line_ = true;
-    Note *note_ = nullptr;
+    NoteId note_{};
 };
 } // namespace mu::engraving

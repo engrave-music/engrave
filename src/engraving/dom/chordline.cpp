@@ -96,12 +96,14 @@ static Note::SlideType slide_type(ChordLineType type) {
 //---------------------------------------------------------
 
 void ChordLine::set_note(Note *note) {
-    note_ = note;
+    note_ = EngravingObject::dom_handle(note);
 
     if (note) {
         note->attach_slide(slide_type(chord_line_type_));
     }
 }
+
+Note *ChordLine::note() const { return resolve(note_); }
 
 namespace {
 constexpr double chord_line_coordinate_limit = 1000000.0;

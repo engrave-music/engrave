@@ -2674,8 +2674,8 @@ static Measure *find_measure(const Score *score, const Fraction &tick) {
  */
 
 static void remove_beam(Beam *&beam) {
-    for (size_t i = 0; i < beam->elements().size(); ++i) {
-        beam->elements()[i]->set_beam_mode(BeamMode::NONE);
+    for (ChordRest *cr : beam->elements()) {
+        cr->set_beam_mode(BeamMode::NONE);
     }
     delete beam;
     beam = nullptr;

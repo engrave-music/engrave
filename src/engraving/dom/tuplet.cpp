@@ -81,10 +81,32 @@ Tuplet::~Tuplet() {
     being_destructed_ = true;
     detach_from_parent_list();
 
-    for (DurationElement *de : all_elements_) {
-        assert(de->tuplet() == this);
-        de->set_tuplet(nullptr);
+    const TupletId self_id = dom_handle<Tuplet>();
+    for (DurationElementId de_id : all_elements_) {
+        if (DurationElement *de = resolve(de_id)) {
+            assert(de->tuplet_id() == self_id);
+            de->set_tuplet(nullptr);
+        }
     }
+}
+
+loia::SmallVec<DurationElement *, 8> Tuplet::elements() const {
+    loia::SmallVec<DurationElement *, 8> result;
+    result.reserve(current_elements_.size());
+    for (DurationElementId id : current_elements_) {
+        if (DurationElement *de = resolve(id)) {
+            result.push_back(de);
+        }
+    }
+    return result;
+}
+
+bool Tuplet::contains(const DurationElement *el) const {
+    if (!el || el->dom_id().is_null()) {
+        return false;
+    }
+    const DurationElementId id{el->dom_id()};
+    return std::find(current_elements_.begin(), current_elements_.end(), id) != current_elements_.end();
 }
 
 void Tuplet::set_ownership_parent(DummyParentOr<Measure> parent) { EngravingItem::set_ownership_parent(parent); }
@@ -122,7 +144,7 @@ bool Tuplet::calc_has_bracket(const DurationElement *cr1, const DurationElement 
     }
 
     int beam_count = -1;
-    for (DurationElement *e : current_elements_) {
+    for (DurationElement *e : elements()) {
         if (e->is_tuplet() || e->is_rest()) {
             return true;
         } else if (e->is_chord_rest()) {
@@ -179,21 +201,24 @@ void Tuplet::add_impl(EngravingItem *e) {
         case ElementType::TUPLET: {
             DurationElement *de = to_duration_element(e);
             IF_ASSERT_FAILED(!contains(de)) { return; }
+            assert(!de->dom_id().is_null());
             de->set_tuplet(this);
 
+            const DurationElementId de_id{de->dom_id()};
             bool found = false;
             Fraction tick = de->rtick();
             if (tick != Fraction(-1, 1)) {
                 for (unsigned int i = 0; i < current_elements_.size(); ++i) {
-                    if (current_elements_[i]->rtick() > tick) {
-                        current_elements_.insert(current_elements_.begin() + i, de);
+                    DurationElement *cur = resolve(current_elements_[i]);
+                    if (cur && cur->rtick() > tick) {
+                        current_elements_.insert(current_elements_.begin() + i, de_id);
                         found = true;
                         break;
                     }
                 }
             }
             if (!found) {
-                current_elements_.push_back(de);
+                current_elements_.push_back(de_id);
             }
         } break;
 
@@ -213,7 +238,8 @@ void Tuplet::remove_impl(EngravingItem *e) {
         case ElementType::CHORD:
         case ElementType::REST:
         case ElementType::TUPLET: {
-            auto i = std::find(current_elements_.begin(), current_elements_.end(), to_duration_element(e));
+            const DurationElementId de_id = EngravingObject::dom_handle(to_duration_element(e));
+            auto i = std::find(current_elements_.begin(), current_elements_.end(), de_id);
             if (i == current_elements_.end()) {
                 LOGD("Tuplet::remove: cannot find element <%s>", e->type_name());
                 LOGD("  elements %zu", current_elements_.size());
@@ -231,15 +257,16 @@ void Tuplet::remove_impl(EngravingItem *e) {
 
 void Tuplet::add_duration_element(DurationElement *de) {
     assert(!being_destructed_);
-    all_elements_.insert(de);
+    assert(de && !de->dom_id().is_null());
+    all_elements_.insert(DurationElementId{de->dom_id()});
 }
 
 void Tuplet::remove_duration_element(DurationElement *de) {
-    if (being_destructed_) {
+    if (being_destructed_ || !de || de->dom_id().is_null()) {
         return;
     }
 
-    all_elements_.erase(de);
+    all_elements_.erase(DurationElementId{de->dom_id()});
 }
 
 void Tuplet::reset_impl() {
@@ -260,15 +287,20 @@ void Tuplet::set_track_impl(track_idx_t val) {
     EngravingItem::set_track_impl(val);
 }
 
-static bool tick_greater(const DurationElement *a, const DurationElement *b) { return a->tick() < b->tick(); }
-
-void Tuplet::sort_elements() { std::sort(current_elements_.begin(), current_elements_.end(), tick_greater); }
+void Tuplet::sort_elements() {
+    std::sort(current_elements_.begin(), current_elements_.end(), [this](DurationElementId a_id, DurationElementId b_id) noexcept {
+        const DurationElement *a = resolve(a_id);
+        const DurationElement *b = resolve(b_id);
+        if (!a || !b) {
+            return a != nullptr;
+        }
+        return a->tick() < b->tick();
+    });
+}
 
 bool Tuplet::cross() const {
-    for (DurationElement *de : current_elements_) {
-        if (!de) {
-            continue;
-        } else if (de->is_chord_rest()) {
+    for (DurationElement *de : elements()) {
+        if (de->is_chord_rest()) {
             if (to_chord_rest(de)->staff_move()) {
                 return true;
             }
@@ -284,21 +316,19 @@ bool Tuplet::cross() const {
 ///  Staff index for layout based on the first ChordRest
 
 staff_idx_t Tuplet::v_staff_idx_impl() const {
-    if (elements().empty()) {
+    auto els = elements();
+    if (els.empty()) {
         return muse::nidx;
     }
 
-    const DurationElement *cr = elements().front();
-    if (!cr) {
-        return muse::nidx;
-    }
-
+    const DurationElement *cr = els.front();
     while (cr->is_tuplet()) {
         const Tuplet *t = to_tuplet(cr);
-        if (t->elements().empty()) {
+        els = t->elements();
+        if (els.empty()) {
             return muse::nidx;
         }
-        cr = t->elements().front();
+        cr = els.front();
     }
 
     return cr->v_staff_idx();
@@ -309,7 +339,7 @@ staff_idx_t Tuplet::v_staff_idx_impl() const {
 
 Fraction Tuplet::elements_duration() {
     Fraction f;
-    for (DurationElement *el : current_elements_) {
+    for (DurationElement *el : elements()) {
         f += el->ticks();
     }
     return f;
@@ -364,9 +394,9 @@ bool Tuplet::set_property_impl(Pid property_id, const PropertyValue &v) {
         case Pid::TICK: set_tick(v.value<Fraction>()); break;
         default: return DurationElement::set_property_impl(property_id, v);
     }
-    if (!current_elements_.empty()) {
-        current_elements_.front()->trigger_layout();
-        current_elements_.back()->trigger_layout();
+    if (const auto els = elements(); !els.empty()) {
+        els.front()->trigger_layout();
+        els.back()->trigger_layout();
     }
     return true;
 }
@@ -496,7 +526,7 @@ void Tuplet::add_missing_elements() {
     // first, fill in any holes in the middle of the tuplet
     Fraction expected_tick = elements().front()->tick();
 
-    const loia::Vec<DurationElement *> elements_copy = elements(); // mofified during loop
+    const auto elements_copy = elements(); // modified during loop
     for (const DurationElement *de : elements_copy) {
         if (!de) {
             continue;

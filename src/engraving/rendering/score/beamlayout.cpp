@@ -1452,7 +1452,7 @@ void BeamLayout::set_trem_anchors(Beam *item, const LayoutContext &ctx) {
                 trem_up = t->chord1()->staff_move() == item->max_cr_move();
             }
             TremAnchor trem_anchor;
-            trem_anchor.chord1 = c;
+            trem_anchor.chord1 = EngravingObject::dom_handle(c);
             int regular_beams = c->beams(); // non-tremolo strokes
             double scale = t->spatium() * t->mag();
 

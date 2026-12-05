@@ -25,6 +25,7 @@
 #include <loia/btree.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/small_vec.h>
 #include <loia/string.h>
 #include <loia/vec.h>
 
@@ -96,13 +97,13 @@ public:
 
     void set_user_point2(PointF p) { user_p2_ = p; }
 
-    const loia::Vec<DurationElement *> &elements() const { return current_elements_; }
+    loia::SmallVec<DurationElement *, 8> elements() const;
+
+    const loia::Vec<DurationElementId> &element_ids() const noexcept { return current_elements_; }
 
     void clear() { current_elements_.clear(); }
 
-    bool contains(const DurationElement *el) const {
-        return std::find(current_elements_.begin(), current_elements_.end(), el) != current_elements_.end();
-    }
+    bool contains(const DurationElement *el) const;
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
@@ -168,10 +169,10 @@ private:
     Fraction add_missing_element(const Fraction &start_tick, const Fraction &end_tick);
 
     // All DurationElements where `tuplet()` returns this tuplet
-    loia::BTreeSet<DurationElement *> all_elements_;
+    loia::BTreeSet<DurationElementId> all_elements_;
 
     // Those DurationElements that are currently really part of this tuplet
-    loia::Vec<DurationElement *> current_elements_;
+    loia::Vec<DurationElementId> current_elements_;
 
     bool being_destructed_ = false;
 

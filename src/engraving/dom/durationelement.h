@@ -58,7 +58,9 @@ public:
 
     void set_tuplet(Tuplet *t);
 
-    Tuplet *tuplet() const { return tuplet_; }
+    Tuplet *tuplet() const;
+
+    TupletId tuplet_id() const noexcept { return tuplet_; }
 
     Tuplet *top_tuplet() const;
 
@@ -96,7 +98,7 @@ private:
     Fraction measure_repeat_ticks() const;
 
     Fraction duration_;
-    Tuplet *tuplet_ = nullptr;
+    TupletId tuplet_{};
 };
 } // namespace mu::engraving
 

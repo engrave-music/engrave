@@ -3383,12 +3383,13 @@ static int determine_tuplet_normal_ticks(Tuplet const *const t) {
     for (int i = 0; i < t->elements().size(); ++i)
           LOGD("determineTupletNormalTicks t %p i %d ticks %s", t, i, t->elements().at(i)->ticks().print().c_str());
           */
-    for (unsigned int i = 1; i < t->elements().size(); ++i) {
-        if (t->elements()[0]->ticks() != t->elements()[i]->ticks()) {
+    const auto elements = t->elements();
+    for (unsigned int i = 1; i < elements.size(); ++i) {
+        if (elements[0]->ticks() != elements[i]->ticks()) {
             return t->base_len().ticks().ticks();
         }
     }
-    if (t->elements().size() != (unsigned) (t->ratio().numerator())) {
+    if (elements.size() != (unsigned) (t->ratio().numerator())) {
         return t->base_len().ticks().ticks();
     }
     return 0;

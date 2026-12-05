@@ -211,7 +211,7 @@ void Score::cmd_create_tuplet(ChordRest *ocr, Tuplet *tuplet) {
 //    remove tuplet and replace with rest
 
 void Score::cmd_delete_tuplet(Tuplet *tuplet, bool replace_with_rest) {
-    loia::Vec<DurationElement *> elements = tuplet->elements();
+    const auto elements = tuplet->elements();
     for (DurationElement *de : elements) {
         if (de->is_chord_rest()) {
             remove_chord_rest(to_chord_rest(de), true);

@@ -1399,7 +1399,7 @@ void Note::set_visible_impl(bool v) {
         return;
     }
 
-    const loia::Vec<Note *> &notes = note_paren_info->notes();
+    const auto notes = note_paren_info->notes();
     bool visible = false;
     for (const Note *note : notes) {
         if (note->visible()) {

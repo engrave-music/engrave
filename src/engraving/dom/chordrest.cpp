@@ -69,7 +69,6 @@ const loia::Vec<ChordRest::JianpuDurationLineData> &ChordRest::jianpu_duration_l
 
 ChordRest::ChordRest(const ElementType &type, DummyParentOr<Segment> parent) : DurationElement(type, parent) {
     staff_move_ = 0;
-    beam_ = 0;
     beam_mode_ = BeamMode::AUTO;
     is_small_ = false;
     cross_measure_ = CrossMeasure::UNKNOWN;
@@ -80,7 +79,6 @@ ChordRest::ChordRest(const ChordRest &cr, bool link) : ChordRest(cr.type(), cr, 
 ChordRest::ChordRest(ElementType type, const ChordRest &cr, bool link) : DurationElement(type, cr, link) {
     duration_type_ = cr.duration_type_;
     staff_move_ = cr.staff_move_;
-    beam_ = 0;
 
     beam_mode_ = cr.beam_mode_;
     is_small_ = cr.is_small_;
@@ -105,21 +103,25 @@ void ChordRest::unlink_tracked_impl() {
 }
 
 ChordRest::~ChordRest() {
+    Beam *authored = resolve(beam_);
     if (has_layout_data()) {
-        if (auto *b = ldata()->rendered_beam.value_or(beam_)) b->remove_rendered(this);
+        if (auto *b = ldata()->rendered_beam.value_or(authored)) b->remove_rendered(this);
     }
     muse::delete_all(lyrics_);
     muse::delete_all(el_);
 
-    if (beam_) {
-        muse::remove(beam_->elements(), this);
-        beam_ = nullptr;
+    if (authored) {
+        authored->remove_element_id(dom_handle<ChordRest>());
     }
+    beam_ = {};
 }
+
+Beam *ChordRest::authored_beam() const { return resolve(beam_); }
 
 Beam *ChordRest::beam() const {
     if (measure() && measure()->stemless(staff_idx())) return nullptr;
-    return is_layout_data_current() ? ldata()->rendered_beam.value_or(beam_) : beam_;
+    Beam *authored = resolve(beam_);
+    return is_layout_data_current() ? ldata()->rendered_beam.value_or(authored) : authored;
 }
 
 double ChordRest::up_pos() const { return is_chord() ? to_chord(this)->up_pos_impl() : to_rest(this)->up_pos_impl(); }
@@ -130,7 +132,7 @@ double ChordRest::right_edge() const { return is_chord() ? to_chord(this)->right
 
 double ChordRest::intrinsic_mag() const { return is_chord() ? to_chord(this)->intrinsic_mag_impl() : to_rest(this)->intrinsic_mag_impl(); }
 
-void ChordRest::set_beam(Beam *b) { beam_ = b; }
+void ChordRest::set_beam(Beam *b) { beam_ = EngravingObject::dom_handle(b); }
 
 void ChordRest::set_beamlet(loia::Optional<BeamletRef> ref) {
     const bool has_ref = ref && ref->beam;
@@ -199,9 +201,8 @@ void ChordRest::remove_impl(EngravingItem *e) {
 
 void ChordRest::remove_delete_beam(bool /*beamed*/) {
     clear_beamlet();
-    if (beam_) {
-        Beam *b = beam_;
-        beam_->remove(this);
+    if (Beam *b = resolve(beam_)) {
+        b->remove(this);
         if (b->empty()) score()->remove_element_tracked(b);
     }
     // Beam membership may be stale between edits. Stems/hooks are display
@@ -210,7 +211,7 @@ void ChordRest::remove_delete_beam(bool /*beamed*/) {
 }
 
 void ChordRest::replace_beam(Beam *new_beam) {
-    if (beam_ == new_beam) {
+    if (resolve(beam_) == new_beam) {
         return;
     }
     remove_delete_beam(true);
@@ -342,19 +343,32 @@ void ChordRest::set_track_impl(track_idx_t val) {
 }
 
 void ChordRest::set_score_impl(Score *s) {
+    Beam *b = resolve(beam_);
+    Tuplet *t = tuplet();
     EngravingItem::set_score_impl(s);
-    process_siblings([s](EngravingItem *e) { e->set_score(s); });
+    if (b) {
+        b->set_score(s);
+    }
+    for (Lyrics *l : lyrics_) {
+        l->set_score(s);
+    }
+    if (t) {
+        t->set_score(s);
+    }
+    for (EngravingItem *e : el_) {
+        e->set_score(s);
+    }
 }
 
 void ChordRest::process_siblings(loia::FnRef<void(EngravingItem *)> func) {
-    if (beam_) {
-        func(beam_);
+    if (Beam *b = resolve(beam_)) {
+        func(b);
     }
     for (Lyrics *l : lyrics_) {
         func(l);
     }
-    if (tuplet()) {
-        func(tuplet());
+    if (Tuplet *t = tuplet()) {
+        func(t);
     }
     for (EngravingItem *e : el_) {
         func(e);
@@ -364,16 +378,23 @@ void ChordRest::process_siblings(loia::FnRef<void(EngravingItem *)> func) {
 void ChordRest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     auto *b = beam();
     const Beam *view = b;
-    if (view && !view->rendered_elements().empty() && view->rendered_elements().front() == this) {
-        b->scan_elements(func);
+    if (view) {
+        const auto members = view->rendered_elements();
+        if (!members.empty() && members.front() == this) {
+            b->scan_elements(func);
+        }
     }
     for (Lyrics *l : lyrics_) {
         l->scan_elements(func);
     }
     DurationElement *de = this;
-    while (de->tuplet() && de->tuplet()->elements().front() == de) {
-        de->tuplet()->scan_elements(func);
-        de = de->tuplet();
+    while (Tuplet *t = de->tuplet()) {
+        const auto els = t->elements();
+        if (els.empty() || els.front() != de) {
+            break;
+        }
+        t->scan_elements(func);
+        de = t;
     }
 }
 

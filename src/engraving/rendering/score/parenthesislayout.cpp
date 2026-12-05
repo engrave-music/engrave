@@ -506,7 +506,7 @@ void ParenthesisLayout::set_chord_values(const Chord *chord, const NoteParenthes
     data.intrinsic_mag = chord->intrinsic_mag(); // Scaling information not linked to staff size. chord->spatium is NOT scaled by this
 
     Shape notes_shape;
-    const loia::Vec<Note *> &notes = info.notes();
+    const auto notes = info.notes();
 
     assert(!notes.empty());
 

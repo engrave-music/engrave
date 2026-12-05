@@ -61,18 +61,19 @@ public:
 
     double chord_mag() const;
 
-    Chord *chord1() const { return chord1_; }
+    Chord *chord1() const;
 
-    void set_chord1(Chord *ch) { chord1_ = ch; }
+    ChordId chord1_id() const noexcept { return chord1_; }
 
-    Chord *chord2() const { return chord2_; }
+    void set_chord1(Chord *ch);
 
-    void set_chord2(Chord *ch) { chord2_ = ch; }
+    Chord *chord2() const;
 
-    void set_chords(Chord *c1, Chord *c2) {
-        chord1_ = c1;
-        chord2_ = c2;
-    }
+    ChordId chord2_id() const noexcept { return chord2_; }
+
+    void set_chord2(Chord *ch);
+
+    void set_chords(Chord *c1, Chord *c2);
 
     PairF beam_pos() const;
 
@@ -139,8 +140,8 @@ private:
     void set_beam_pos(const PairF &bp);
 
     TremoloType tremolo_type_ = TremoloType::INVALID_TREMOLO;
-    Chord *chord1_ = nullptr;
-    Chord *chord2_ = nullptr;
+    ChordId chord1_{};
+    ChordId chord2_{};
     TDuration duration_type_;
     bool play_tremolo_ = true;
 

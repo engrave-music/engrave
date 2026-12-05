@@ -90,7 +90,9 @@ public:
 
     Beam *beam() const;
 
-    Beam *authored_beam() const { return beam_; }
+    Beam *authored_beam() const;
+
+    BeamId authored_beam_id() const noexcept { return beam_; }
 
     int beams() const { return duration_type_.hooks(); }
 
@@ -260,7 +262,7 @@ protected:
 
     loia::Vec<Lyrics *> lyrics_;
 
-    Beam *beam_ = nullptr;
+    BeamId beam_{};
     BeamMode beam_mode_ = BeamMode::INVALID;
     bool is_small_ = false;
 

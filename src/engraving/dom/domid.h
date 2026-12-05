@@ -12,9 +12,11 @@
 
 namespace mu::engraving {
 
+struct Arpeggio;
 struct Beam;
 struct Chord;
 struct ChordRest;
+struct DurationElement;
 struct EngravingItem;
 struct EngravingObject;
 struct Measure;
@@ -27,6 +29,7 @@ struct Slur;
 struct Spanner;
 struct Staff;
 struct Tie;
+struct TremoloTwoChord;
 struct Tuplet;
 
 static_assert(tot_element_types <= 255, "ElementType must fit in the 8-bit DomId type tag");
@@ -116,12 +119,15 @@ using NoteId = DomHandle<Note>;
 using ChordId = DomHandle<Chord>;
 using RestId = DomHandle<Rest>;
 using ChordRestId = DomHandle<ChordRest>;
+using DurationElementId = DomHandle<DurationElement>;
 using SegmentId = DomHandle<Segment>;
 using MeasureId = DomHandle<Measure>;
 using MeasureBaseId = DomHandle<MeasureBase>;
 using SpannerId = DomHandle<Spanner>;
 using TupletId = DomHandle<Tuplet>;
 using BeamId = DomHandle<Beam>;
+using ArpeggioId = DomHandle<Arpeggio>;
+using TremoloTwoChordId = DomHandle<TremoloTwoChord>;
 using StaffId = DomHandle<Staff>;
 using PartId = DomHandle<Part>;
 using TieId = DomHandle<Tie>;

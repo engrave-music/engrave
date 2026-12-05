@@ -582,12 +582,13 @@ bool BeamTremoloLayout::calculate_anchors(const BeamBase *item, BeamBase::Layout
     if (ldata->beam_type == BeamType::TREMOLO && ldata->beam) {
         // this is a trem inside a beam, and we are currently calculating the anchors of the tremolo.
         // we can do this as long as the beam has been layed out first: it saves trem anchor positions
-        ChordRest *cr1 = ldata->trem->chord1();
-        ChordRest *cr2 = ldata->trem->chord2();
+        Chord *cr1 = ldata->trem->chord1();
+        Chord *cr2 = ldata->trem->chord2();
+        const ChordId cr1_id = EngravingObject::dom_handle(cr1);
         double anchor_x1 = chord_beam_anchor_x(ldata, cr1, ChordBeamAnchorType::MIDDLE);
         double anchor_x2 = chord_beam_anchor_x(ldata, cr2, ChordBeamAnchorType::MIDDLE);
         for (const TremAnchor &t : ldata->beam->trem_anchors()) {
-            if (t.chord1 == cr1) {
+            if (t.chord1 == cr1_id) {
                 ldata->start_anchor = PointF(anchor_x1, t.y1);
                 ldata->end_anchor = PointF(anchor_x2, t.y2);
                 ldata->slope = (t.y2 - t.y1) / (anchor_x2 - anchor_x1);

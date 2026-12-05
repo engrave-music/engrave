@@ -3960,7 +3960,7 @@ void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
 
         for (const NoteParenthesisInfo &existing : ch->note_parentheses()) {
             for (Note *note : notes) {
-                if (muse::contains(existing.notes(), note)) {
+                if (existing.contains(note)) {
                     LOGW() << "Skipping duplicate NoteParenGroup: note already covered by existing group";
                     return;
                 }

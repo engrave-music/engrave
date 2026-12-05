@@ -38,9 +38,7 @@ namespace mu::engraving {
 //   DurationElement
 //---------------------------------------------------------
 
-DurationElement::DurationElement(const ElementType &type, EngravingObject *parent, ElementFlags f) : EngravingItem(type, parent, f) {
-    tuplet_ = 0;
-}
+DurationElement::DurationElement(const ElementType &type, EngravingObject *parent, ElementFlags f) : EngravingItem(type, parent, f) {}
 
 //---------------------------------------------------------
 //   DurationElement
@@ -49,7 +47,6 @@ DurationElement::DurationElement(const ElementType &type, EngravingObject *paren
 DurationElement::DurationElement(const DurationElement &e, bool link) : DurationElement(e.type(), e, link) {}
 
 DurationElement::DurationElement(ElementType type, const DurationElement &e, bool link) : EngravingItem(type, e, link) {
-    tuplet_ = 0; // e._tuplet;
     duration_ = e.duration_;
 }
 
@@ -122,15 +119,17 @@ void DurationElement::read_add_tuplet(Tuplet *t) {
     }
 }
 
+Tuplet *DurationElement::tuplet() const { return resolve(tuplet_); }
+
 void DurationElement::set_tuplet(Tuplet *t) {
-    if (tuplet_) {
-        tuplet_->remove_duration_element(this);
+    if (Tuplet *old = resolve(tuplet_)) {
+        old->remove_duration_element(this);
     }
 
-    tuplet_ = t;
+    tuplet_ = EngravingObject::dom_handle(t);
 
-    if (tuplet_) {
-        tuplet_->add_duration_element(this);
+    if (t) {
+        t->add_duration_element(this);
     }
 }
 

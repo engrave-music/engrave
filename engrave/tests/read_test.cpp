@@ -2608,8 +2608,8 @@ TEST(Read, TupletAddDoesNotDuplicateExistingElement) {
     ASSERT_EQ(outer->elements().size(), 3u);
     ASSERT_EQ(inner->elements().size(), 3u);
 
-    const loia::Vec<DurationElement *> expected_outer = outer->elements();
-    const loia::Vec<DurationElement *> expected_inner = inner->elements();
+    const auto expected_outer = outer->elements();
+    const auto expected_inner = inner->elements();
 #ifdef NDEBUG
     for (DurationElement *el : expected_outer) {
         outer->add(el);

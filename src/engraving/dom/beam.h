@@ -24,6 +24,7 @@
 
 #include <loia/array.h>
 #include <loia/optional.h>
+#include <loia/small_vec.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -40,7 +41,7 @@ struct System;
 enum class SpannerSegmentType : unsigned char;
 
 struct TremAnchor {
-    ChordRest *chord1 = nullptr;
+    ChordId chord1{};
     double y1 = 0.;
     double y2 = 0.;
 };
@@ -73,20 +74,22 @@ public:
     Staff *visual_staff() const;
     double visual_spatium() const;
 
-    const loia::Vec<ChordRest *> &elements() const { return elements_; }
+    loia::SmallVec<ChordRest *, 8> elements() const;
 
-    loia::Vec<ChordRest *> &elements() { return elements_; }
+    const loia::Vec<ChordRestId> &element_ids() const noexcept { return elements_; }
+
+    void remove_element_id(ChordRestId id);
 
     void clear() { elements_.clear(); }
 
-    bool empty() const { return elements_.empty(); }
+    bool empty() const;
 
-    const loia::Vec<ChordRest *> &rendered_elements() const;
+    loia::SmallVec<ChordRest *, 8> rendered_elements() const;
     loia::Vec<ChordRest *> &rendered_elements();
     void add_rendered(ChordRest *cr);
     void remove_rendered(ChordRest *cr);
 
-    bool contains(const ChordRest *cr) const { return std::find(elements_.begin(), elements_.end(), cr) != elements_.end(); }
+    bool contains(const ChordRest *cr) const;
 
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
@@ -215,7 +218,7 @@ private:
     void add_chord_rest(ChordRest *a);
     void remove_chord_rest(ChordRest *a);
 
-    loia::Vec<ChordRest *> elements_; // must be sorted by tick
+    loia::Vec<ChordRestId> elements_; // must be sorted by tick
 
     bool is_grace_ = false;
     bool cross_ = false;
