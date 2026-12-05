@@ -74,6 +74,8 @@ struct MStaff {
 
     Score *score() const noexcept { return score_; }
 
+    void sync_score(Score *score) noexcept { score_ = score; }
+
     void set_score(Score *);
     void set_track(track_idx_t);
 

@@ -28,26 +28,31 @@ from MuseScore core and consumed by `engrave-mcp` as `vendor/engrave`.
     `muse::text_ops` (legacy `muse::String`, `muse::Char`, `UtfCodec`,
     `ByteArray`, all production `std::` containers, and production
     `std::unique_ptr`/`std::shared_ptr`/`std::weak_ptr` are retired in favor of
-    `loia::Box`/`loia::Arc` and transitional `OwnedPtr<T>` for `new`-allocated
-    DOM nodes; UTF-16 stays isolated strictly at Win32 OS and XML/legacy
+    `loia::Box`/`loia::Arc` and `OwnedPtr<T>` for pool-backed DOM nodes via
+    destroying delete; UTF-16 stays isolated strictly at Win32 OS and XML/legacy
     importer ingress seams).
   - Collapse artificial adapter boundaries between `engrave/`, `muse/`, and
     `src/`.
   - `EngravingObject`/`EngravingItem` virtual hierarchies, Phase 6B
-    layout-owned artifact DOM nodes, and the Phase 6C dense score backbone are
-    complete: `!__is_polymorphic(EngravingObject)`
-    (`sizeof(EngravingObject) == 72`, `sizeof(EngravingItem) == 160`,
-    `sizeof(ItemLayoutData) <= 144`) with static `ElementType` dispatch tables
-    (`105` concrete DOM types), C++20 destroying `operator delete` via
-    `DestroyDispatch`, 38 layout-owned artifact DOM classes retired into owner
-    `LayoutData` value structs, 48 B tagged `ShapeElement`, `PaintSortEntry`
-    paint pipeline, `RetireScope`/`shape_borrowers_` deleted, value
-    `Measure::mstaves_`, dense `MeasureBaseList` + 4 B `ticks_`, dense
+    layout-owned artifact DOM nodes, the Phase 6C dense score backbone, and
+    Phase 6D typed generational DOM pools & handles are complete:
+    `!__is_polymorphic(EngravingObject)` (`sizeof(EngravingObject) == 48`,
+    `sizeof(EngravingItem) == 136`, `sizeof(Segment) == 360`,
+    `sizeof(ItemLayoutData) <= 144`, `sizeof(SourceHandle) == 16`,
+    `sizeof(DomId) == 8`) with static `ElementType` dispatch tables (`105`
+    concrete DOM types), C++20 destroying `operator delete` via
+    `DestroyDispatch`, all `105` concrete DOM types allocated in
+    `TypedDomPool<T>` via `DomPoolStore` + `LayoutDomPool`, `EIDRegister` and
+    `LinkGroupPool` unified on 8 B `DomId`, 0 raw stored authored DOM pointers
+    across all `105` concrete DOM classes, 38 layout-owned artifact DOM classes
+    retired into owner `LayoutData` value structs, 48 B tagged `ShapeElement`,
+    `PaintSortEntry` paint pipeline, `RetireScope`/`shape_borrowers_` deleted,
+    value `Measure::mstaves_`, dense `MeasureBaseList` + 4 B `ticks_`, dense
     `SegmentList` + `SegmentKey`, and compact bitmask + `SmallVec`
-    `Segment::elist_` + lazy `pre_appended_items_`. Next milestones: typed
-    generational DOM pools/handles -> pool checkpointing rollback (following the
-    flat `TrackEvents` playback architecture in
-    [docs/playback.md](docs/playback.md)).
+    `Segment::elist_` + lazy `pre_appended_items_`. Next milestone: Phase 6E
+    engine-level `ScoreCheckpoint` rollback retiring `EditDeltaLog` +
+    `RollbackSnapshot` (following the flat `TrackEvents` playback architecture
+    in [docs/playback.md](docs/playback.md)).
 
 ## Build, Toolchain & Validation
 

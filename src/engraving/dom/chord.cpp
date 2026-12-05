@@ -382,7 +382,9 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
                 new_notes.push_back(find_note(note->pitch()));
             }
 
-            note_parens_.push_back(NoteParenthesisInfo(loia::move(new_notes), info.generated()));
+            NoteParenthesisInfo cloned_info(loia::move(new_notes), info.generated());
+            cloned_info.set_score(score());
+            note_parens_.push_back(loia::move(cloned_info));
         }
     }
 }

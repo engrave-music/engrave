@@ -39,6 +39,8 @@ struct TypedDomPool {
     ~TypedDomPool() noexcept {
         assert(live_count_ == 0 && in_flight_count_ == 0);
         for (const auto &chunk : chunks_) {
+            assert((chunk->live_mask & ~chunk->destroying_mask) == 0);
+            assert(chunk->live_mask == 0 && chunk->destroying_mask == 0);
             unpoison(chunk->storage, sizeof(chunk->storage));
         }
     }
@@ -65,7 +67,9 @@ struct TypedDomPool {
                     chunk.live_mask &= ~bit(local);
                     --pool.live_count_;
                     poison(&storage, sizeof(storage));
-                    pool.free_slot(chunk, local, slot);
+                    if (pool.bump_gen(chunk, local)) {
+                        pool.free_slot(chunk, local, slot);
+                    }
                 }
             }
         } guard{*this, chunk, local, slot, storage};
@@ -120,20 +124,24 @@ struct TypedDomPool {
         auto &chunk = *chunks_[slot_index / ChunkSize];
         const loia::usize local = slot_index % ChunkSize;
         assert((chunk.live_mask & bit(local)) != 0);
+        assert((chunk.destroying_mask & bit(local)) == 0);
         assert(ptr == payload(chunk, local));
 
-        chunk.live_mask &= ~bit(local);
-        --live_count_;
+        // Keep live_mask set while ~T() runs so children tearing down inside ~T()
+        // still resolve parent() while the parent's base subobject is alive.
+        chunk.destroying_mask |= bit(local);
         ++in_flight_count_;
         loia::destroy_at(ptr);
         assert(in_flight_count_ > 0);
         --in_flight_count_;
+        chunk.destroying_mask &= ~bit(local);
+        chunk.live_mask &= ~bit(local);
+        --live_count_;
         poison(&chunk.storage[local], sizeof(SlotStorage));
 
         // Saturate at 24-bit max generation: once reached, never recycle this slot.
         // Publish to the free list only after ~T() returns (a dtor may re-enter this pool).
-        if (chunk.gen[local] < DomId::max_generation) {
-            ++chunk.gen[local];
+        if (bump_gen(chunk, local)) {
             free_slot(chunk, local, slot_index);
         }
     }
@@ -144,7 +152,7 @@ struct TypedDomPool {
         if (empty()) return;
         for (loia::usize c = 0; c < chunks_.size(); ++c) {
             auto &chunk = *chunks_[c];
-            for (uint64_t live = chunk.live_mask; live != 0; live &= live - 1) {
+            for (uint64_t live = chunk.live_mask & ~chunk.destroying_mask; live != 0; live &= live - 1) {
                 const loia::usize local = ctz64(live);
                 T *ptr = payload(chunk, local);
                 if constexpr (requires { fn(DomId{}, *ptr); }) {
@@ -168,7 +176,7 @@ struct TypedDomPool {
         if (empty()) return;
         for (loia::usize c = 0; c < chunks_.size(); ++c) {
             const auto &chunk = *chunks_[c];
-            for (uint64_t live = chunk.live_mask; live != 0; live &= live - 1) {
+            for (uint64_t live = chunk.live_mask & ~chunk.destroying_mask; live != 0; live &= live - 1) {
                 const loia::usize local = ctz64(live);
                 const T *ptr = payload(chunk, local);
                 if constexpr (requires { fn(DomId{}, *ptr); }) {
@@ -189,12 +197,16 @@ struct TypedDomPool {
 
     bool release_all_chunks() noexcept {
         if (!empty() || in_flight_count_ != 0) return false;
-        for (const auto &chunk : chunks_) {
-            unpoison(chunk->storage, sizeof(chunk->storage));
+        if (!chunks_.empty()) {
+            for (const auto &chunk : chunks_) {
+                unpoison(chunk->storage, sizeof(chunk->storage));
+            }
+            chunks_.clear();
+            next_fresh_ = 0;
+            free_head_ = invalid_slot;
+            min_gen_ = (max_gen_ < DomId::max_generation) ? (max_gen_ + 1u) : DomId::max_generation;
+            max_gen_ = min_gen_;
         }
-        chunks_.clear();
-        next_fresh_ = 0;
-        free_head_ = invalid_slot;
         return true;
     }
 
@@ -208,6 +220,9 @@ struct TypedDomPool {
         assert(slot_index < next_fresh_);
         assert(gen >= 1u && gen <= DomId::max_generation);
         chunks_[slot_index / ChunkSize]->gen[slot_index % ChunkSize] = gen;
+        if (gen > max_gen_) {
+            max_gen_ = gen;
+        }
     }
 
 private:
@@ -228,14 +243,15 @@ private:
     };
 
     struct Chunk {
-        Chunk() noexcept {
+        explicit Chunk(uint32_t initial_gen) noexcept {
             for (loia::usize i = 0; i < ChunkSize; ++i) {
-                gen[i] = 1u;
+                gen[i] = initial_gen;
                 next_free[i] = invalid_slot;
             }
         }
 
         uint64_t live_mask = 0;
+        uint64_t destroying_mask = 0;
         uint32_t gen[ChunkSize];
         uint32_t next_free[ChunkSize];
         SlotStorage storage[ChunkSize];
@@ -279,11 +295,22 @@ private:
             throw std::length_error("typed dom pool slot limit");
         }
         if (next_fresh_ / ChunkSize == chunks_.size()) {
-            chunks_.push_back(loia::make_box<Chunk>());
+            chunks_.push_back(loia::make_box<Chunk>(min_gen_));
             auto &chunk = *chunks_.back();
             poison(chunk.storage, sizeof(chunk.storage));
         }
         return next_fresh_++;
+    }
+
+    bool bump_gen(Chunk &chunk, loia::usize local) noexcept {
+        if (chunk.gen[local] >= DomId::max_generation) {
+            return false;
+        }
+        ++chunk.gen[local];
+        if (chunk.gen[local] > max_gen_) {
+            max_gen_ = chunk.gen[local];
+        }
+        return true;
     }
 
     void free_slot(Chunk &chunk, loia::usize local, uint32_t slot) noexcept {
@@ -296,6 +323,8 @@ private:
     uint32_t in_flight_count_ = 0;
     uint32_t next_fresh_ = 0;
     uint32_t free_head_ = invalid_slot;
+    uint32_t min_gen_ = 1u;
+    uint32_t max_gen_ = 1u;
     ElementType type_tag_ = ElementType::INVALID;
     bool layout_pool_ = false;
 };

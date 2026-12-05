@@ -27,7 +27,7 @@ void restore_mm_rest_sources(Measure &source, Measure &legacy) {
             first->add(range);
         }
     }
-    const auto items = display->el();
+    const auto items = display->el().to_vec();
     for (EngravingItem *item : items) {
         if (item->generated() || item->is_layout_copy()) continue;
         // Built-in stop/jump markers apply after the last real measure.

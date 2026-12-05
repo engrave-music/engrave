@@ -29,7 +29,10 @@
 #include "engraving/dom/hairpin.h"
 #include "engraving/dom/harmony.h"
 #include "engraving/dom/harppedaldiagram.h"
+#include "engraving/dom/jump.h"
+#include "engraving/dom/layoutbreak.h"
 #include "engraving/dom/lyrics.h"
+#include "engraving/dom/marker.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/measurenumber.h"
 #include "engraving/dom/mmrest.h"
@@ -92,7 +95,8 @@ using ReentrantPool = TypedDomPool<ReentrantPoolItem, 16>;
 struct ReentrantPoolState {
     ReentrantPool *pool = nullptr;
     DomId dying_id{};
-    bool dying_visible_in_dtor = true;
+    bool dying_visible_in_dtor = false;
+    bool dying_in_for_each_live = true;
     bool released_in_dtor = true;
     unsigned destroyed = 0;
     loia::Vec<loia::Pair<DomId, ReentrantPoolItem *>> spawned;
@@ -107,7 +111,11 @@ struct ReentrantPoolItem {
     ~ReentrantPoolItem() noexcept {
         ++state->destroyed;
         if (!spawn_on_dtor) return;
-        state->dying_visible_in_dtor = (state->pool->get(state->dying_id) != nullptr);
+        state->dying_visible_in_dtor = (state->pool->get(state->dying_id) == this);
+        state->dying_in_for_each_live = false;
+        state->pool->for_each_live([&](DomId live_id, ReentrantPoolItem &) {
+            if (live_id == state->dying_id) state->dying_in_for_each_live = true;
+        });
         state->released_in_dtor = state->pool->release_all_chunks();
         for (int i = 0; i < 40; ++i) {
             state->spawned.push_back(state->pool->emplace(state, false));
@@ -242,18 +250,25 @@ TEST(DomPool, TypedDomPoolPointerStabilityReuseGenerationAndSaturation) {
 TEST(DomPool, TypedDomPoolExceptionSafetyAndReentrantDtor) {
     {
         TypedDomPool<ThrowingPoolItem, 8> pool(ElementType::TEXT);
-        EXPECT_THROW(pool.emplace(1u, true), std::runtime_error);
+        DomId failed_pre_id{};
+        EXPECT_THROW(pool.emplace_with([&](void *mem, DomId pre_id) {
+            failed_pre_id = pre_id;
+            return loia::construct_at(reinterpret_cast<ThrowingPoolItem *>(mem), 1u, true);
+        }),
+                     std::runtime_error);
         EXPECT_TRUE(pool.empty());
+        EXPECT_EQ(pool.get(failed_pre_id), nullptr);
         const auto [id0, ptr0] = pool.emplace(10u, false);
         EXPECT_EQ(id0.index(), 0u);
-        EXPECT_EQ(id0.generation(), 1u);
+        EXPECT_EQ(id0.generation(), 2u);
+        EXPECT_EQ(pool.get(failed_pre_id), nullptr);
         EXPECT_EQ(ptr0->value, 10u);
         pool.destroy(ptr0, id0.index());
         EXPECT_THROW(pool.emplace(2u, true), std::runtime_error);
         EXPECT_TRUE(pool.empty());
         const auto [id1, ptr1] = pool.emplace(20u, false);
         EXPECT_EQ(id1.index(), 0u);
-        EXPECT_EQ(id1.generation(), 2u);
+        EXPECT_EQ(id1.generation(), 4u);
         EXPECT_EQ(ptr1, ptr0);
         pool.destroy(ptr1, id1.index());
     }
@@ -266,8 +281,10 @@ TEST(DomPool, TypedDomPoolExceptionSafetyAndReentrantDtor) {
         state.dying_id = id;
         pool.destroy(ptr, id.index());
 
-        EXPECT_FALSE(state.dying_visible_in_dtor);
+        EXPECT_TRUE(state.dying_visible_in_dtor);
+        EXPECT_FALSE(state.dying_in_for_each_live);
         EXPECT_FALSE(state.released_in_dtor);
+        EXPECT_EQ(pool.get(id), nullptr);
         EXPECT_EQ(state.destroyed, 1u);
         ASSERT_EQ(state.spawned.size(), 40u);
         // None of the re-entrant allocations may reuse the still-destroying slot 0.
@@ -1810,4 +1827,354 @@ TEST(DomPool, RhythmParenthesesAndLeafCompositeHandlesTeardownAndGenerations) {
         EXPECT_EQ(master.resolve(orn_id), nullptr);
     }
     EXPECT_EQ(authored->total_live(), live_before_leaves);
+}
+
+TEST(DomPool, ReleaseAllChunksPreservesMonotonicGenerations) {
+    // 1. Direct TypedDomPool: generations continue monotonically across release_all_chunks().
+    {
+        TypedDomPool<PoolItem, 8> pool(ElementType::NOTE);
+        const auto [id_a, ptr_a] = pool.emplace(1u, 1u);
+        EXPECT_EQ(id_a.index(), 0u);
+        EXPECT_EQ(id_a.generation(), 1u);
+        pool.destroy(ptr_a, id_a.index());
+
+        const auto [id_b, ptr_b] = pool.emplace(2u, 2u);
+        EXPECT_EQ(id_b.index(), 0u);
+        EXPECT_EQ(id_b.generation(), 2u);
+        pool.destroy(ptr_b, id_b.index());
+
+        ASSERT_TRUE(pool.release_all_chunks());
+        EXPECT_EQ(pool.chunk_count(), 0u);
+
+        const auto [id_c, ptr_c] = pool.emplace(3u, 3u);
+        EXPECT_EQ(id_c.index(), 0u);
+        EXPECT_GT(id_c.generation(), id_b.generation());
+        EXPECT_EQ(pool.get(id_a), nullptr);
+        EXPECT_EQ(pool.get(id_b), nullptr);
+        EXPECT_EQ(pool.get(id_c), ptr_c);
+
+        pool.destroy(ptr_c, id_c.index());
+        EXPECT_TRUE(pool.release_all_chunks());
+    }
+
+    // 2. Score LayoutDataStore::clear(): handles captured before clear remain invalid after re-layout.
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.70"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    <Rest><durationType>half</durationType></Rest>
+    <Rest><durationType>quarter</durationType></Rest>
+  </voice></Measure>
+</Staff></Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &document = **opened;
+    auto &master = master_of(document);
+
+    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+    auto *lds = master.layout_data_store();
+    ASSERT_NE(lds, nullptr);
+    ASSERT_FALSE(master.pages().empty());
+    ASSERT_FALSE(master.systems().empty());
+
+    const DomHandle<Page> old_page_id{master.pages().front()->dom_id()};
+    const DomHandle<System> old_sys_id{master.systems().front()->dom_id()};
+    ASSERT_EQ(master.resolve(old_page_id), master.pages().front());
+    ASSERT_EQ(master.resolve(old_sys_id), master.systems().front());
+
+    lds->clear();
+    EXPECT_EQ(lds->dom_pool().total_live(), 0u);
+    EXPECT_EQ(master.resolve(old_page_id), nullptr);
+    EXPECT_EQ(master.resolve(old_sys_id), nullptr);
+
+    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+    ASSERT_FALSE(master.pages().empty());
+    ASSERT_FALSE(master.systems().empty());
+    const DomHandle<Page> new_page_id{master.pages().front()->dom_id()};
+    const DomHandle<System> new_sys_id{master.systems().front()->dom_id()};
+    EXPECT_EQ(new_page_id.index(), old_page_id.index());
+    EXPECT_EQ(new_sys_id.index(), old_sys_id.index());
+    EXPECT_GT(new_page_id.generation(), old_page_id.generation());
+    EXPECT_GT(new_sys_id.generation(), old_sys_id.generation());
+    EXPECT_EQ(master.resolve(old_page_id), nullptr);
+    EXPECT_EQ(master.resolve(old_sys_id), nullptr);
+    EXPECT_EQ(lds->dom_pool().get(old_page_id), nullptr);
+    EXPECT_EQ(lds->dom_pool().get(old_sys_id), nullptr);
+    EXPECT_EQ(master.resolve(new_page_id), master.pages().front());
+    EXPECT_EQ(master.resolve(new_sys_id), master.systems().front());
+}
+
+TEST(DomPool, ParentRemainsResolvableDuringTeardownForMeasureRangeInvalidation) {
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.70"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure>
+    <LayoutBreak><subtype>line</subtype></LayoutBreak>
+    <voice>
+      <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <Rest><durationType>half</durationType></Rest>
+      <Rest><durationType>quarter</durationType></Rest>
+    </voice>
+  </Measure>
+  <Measure><voice>
+    <Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+    <Rest><durationType>half</durationType></Rest>
+    <Rest><durationType>quarter</durationType></Rest>
+  </voice></Measure>
+</Staff></Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &document = **opened;
+    auto &master = master_of(document);
+    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+
+    Measure *m1 = master.first_measure();
+    Measure *m2 = m1 ? m1->next_measure() : nullptr;
+    ASSERT_TRUE(m1 && m2);
+    Segment *seg1 = m1->first(SegmentType::CHORD_REST);
+    Segment *seg2 = m2->first(SegmentType::CHORD_REST);
+    ASSERT_TRUE(seg1 && seg2);
+    Chord *c1 = to_chord(seg1->element(0));
+    Chord *c2 = to_chord(seg2->element(0));
+    ASSERT_TRUE(c1 && c2);
+    ASSERT_TRUE(c2->has_layout_data());
+    ASSERT_TRUE(c2->ldata()->is_set_shape());
+    ASSERT_FALSE(seg2->staff_shape(0).empty());
+
+    // Detach c1 from seg1's slot without reparenting to dummy, then delete c1 directly.
+    // While ~Chord() destroys its Note, c1 must remain resolvable so Note's LayoutDataStore::erase
+    // resolves enclosing_measure_by_ownership() == m1 instead of falling back to whole-score invalidation.
+    seg1->set_element(0, nullptr);
+    ASSERT_EQ(c1->ownership_parent(), seg1);
+    delete c1;
+
+    EXPECT_TRUE(c2->ldata()->is_set_shape());
+    EXPECT_FALSE(seg2->staff_shape(0).empty());
+}
+
+TEST(DomPool, RestoreMmRestSourcesMovesAllDisplayMeasureItems) {
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.70"><Score><Division>480</Division>
+<Style><createMultiMeasureRests>1</createMultiMeasureRests></Style>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Rest><durationType>measure</durationType><duration>4/4</duration></Rest>
+  </voice></Measure>
+  <Measure>
+    <multiMeasureRest>2</multiMeasureRest>
+    <Marker><markerType>segno</markerType><label>segno</label></Marker>
+    <Marker><markerType>fine</markerType><label>fine</label></Marker>
+    <Jump><subtype>dc</subtype><jumpTo>start</jumpTo><playUntil>end</playUntil></Jump>
+    <LayoutBreak><subtype>line</subtype></LayoutBreak>
+    <voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice>
+  </Measure>
+  <Measure><voice>
+    <Rest><durationType>measure</durationType><duration>4/4</duration></Rest>
+  </voice></Measure>
+</Staff></Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &master = master_of(**opened);
+
+    Measure *first = master.first_measure();
+    Measure *last = first ? first->next_measure() : nullptr;
+    ASSERT_TRUE(first && last);
+    EXPECT_EQ(first->mm_rest(), nullptr);
+
+    int first_segno = 0;
+    for (EngravingItem *item : first->el()) {
+        if (item->is_marker() && to_marker(item)->marker_type() == MarkerType::SEGNO) ++first_segno;
+    }
+    EXPECT_EQ(first->el().size(), 1u);
+    EXPECT_EQ(first_segno, 1);
+
+    int last_fine = 0;
+    int last_jump = 0;
+    int last_break = 0;
+    for (EngravingItem *item : last->el()) {
+        if (item->is_marker() && to_marker(item)->marker_type() == MarkerType::FINE) ++last_fine;
+        if (item->is_jump()) ++last_jump;
+        if (item->is_layout_break() && to_layout_break(item)->layout_break_type() == LayoutBreakType::LINE) ++last_break;
+    }
+    EXPECT_EQ(last->el().size(), 3u);
+    EXPECT_EQ(last_fine, 1);
+    EXPECT_EQ(last_jump, 1);
+    EXPECT_EQ(last_break, 1);
+}
+
+TEST(DomPool, StaveSharingDisplayLyricsUseLayoutPoolSeparators) {
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="5.00"><Score><Division>480</Division>
+<Style><enableStaveSharing>1</enableStaveSharing></Style>
+<SharedPart><eid>A_A</eid><sharedPartEnabled>1</sharedPartEnabled>
+  <Staff><eid>B_B</eid></Staff><Staff><eid>C_C</eid></Staff>
+  <Instrument id="flute"><trackName>Flute</trackName><instrumentId>wind.flutes.flute</instrumentId></Instrument>
+</SharedPart>
+<Part><eid>D_D</eid><sharedPart>A_A</sharedPart><Staff><eid>E_E</eid></Staff>
+  <Instrument id="flute"><trackName>Flute</trackName><instrumentId>wind.flutes.flute</instrumentId></Instrument>
+</Part>
+<Part><eid>F_F</eid><sharedPart>A_A</sharedPart><Staff><eid>G_G</eid></Staff>
+  <Instrument id="flute"><trackName>Flute</trackName><instrumentId>wind.flutes.flute</instrumentId></Instrument>
+</Part>
+<Part><eid>H_H</eid><Staff><eid>I_I</eid></Staff>
+  <Instrument id="oboe"><trackName>Oboe</trackName><instrumentId>wind.reed.oboe</instrumentId></Instrument>
+</Part>
+<Staff id="1">
+  <Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Rest><durationType>measure</durationType></Rest></voice></Measure>
+  <Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
+</Staff>
+<Staff id="2">
+  <Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Rest><durationType>measure</durationType></Rest></voice></Measure>
+  <Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
+</Staff>
+<Staff id="3">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>half</durationType><Lyrics><syllabic>begin</syllabic><text>hel</text></Lyrics><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>half</durationType><Lyrics><syllabic>end</syllabic><text>lo</text></Lyrics><Note><pitch>74</pitch><tpc>16</tpc></Note></Chord>
+  </voice></Measure>
+  <Measure><voice>
+    <Chord><durationType>half</durationType><Lyrics><ticks_f>1/2</ticks_f><text>ah</text></Lyrics><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>half</durationType><Note><pitch>74</pitch><tpc>16</tpc></Note></Chord>
+  </voice></Measure>
+</Staff>
+<Staff id="4">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>half</durationType><Lyrics><syllabic>begin</syllabic><text>hel</text></Lyrics><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>half</durationType><Lyrics><syllabic>end</syllabic><text>lo</text></Lyrics><Note><pitch>74</pitch><tpc>16</tpc></Note></Chord>
+  </voice></Measure>
+  <Measure><voice>
+    <Chord><durationType>half</durationType><Lyrics><ticks_f>1/2</ticks_f><text>ah</text></Lyrics><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>half</durationType><Note><pitch>74</pitch><tpc>16</tpc></Note></Chord>
+  </voice></Measure>
+</Staff>
+<Staff id="5">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>half</durationType><Lyrics><syllabic>begin</syllabic><text>so</text></Lyrics><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>half</durationType><Lyrics><syllabic>end</syllabic><text>lo</text></Lyrics><Note><pitch>74</pitch><tpc>16</tpc></Note></Chord>
+  </voice></Measure>
+  <Measure><voice>
+    <Chord><durationType>half</durationType><Lyrics><ticks_f>1/2</ticks_f><text>oh</text></Lyrics><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>half</durationType><Note><pitch>74</pitch><tpc>16</tpc></Note></Chord>
+  </voice></Measure>
+</Staff>
+</Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &document = **opened;
+    auto &master = master_of(document);
+    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+
+    int display_separators = 0;
+    int authored_separators = 0;
+    for (Measure *m = master.first_measure(); m; m = m->next_measure()) {
+        for (Segment &seg : m->segments()) {
+            if (!seg.is_chord_rest_type()) continue;
+            if (seg.has_layout_data()) {
+                for (EngravingItem *copy : seg.ldata()->display_copies) {
+                    if (!copy || !copy->is_chord()) continue;
+                    for (Lyrics *lyr : to_chord(copy)->lyrics()) {
+                        EXPECT_TRUE(lyr->is_layout_owned());
+                        if (LyricsLine *sep = lyr->separator()) {
+                            ++display_separators;
+                            EXPECT_TRUE(sep->is_layout_owned());
+                            EXPECT_EQ(sep->pool_kind(), EngravingObject::PoolKind::LayoutPool);
+                            EXPECT_EQ(sep->ownership_parent(), lyr);
+                        }
+                    }
+                }
+            }
+            for (EngravingItem *el : seg.elist()) {
+                if (!el || !el->is_chord()) continue;
+                for (Lyrics *lyr : to_chord(el)->lyrics()) {
+                    EXPECT_FALSE(lyr->is_layout_owned());
+                    if (LyricsLine *sep = lyr->separator()) {
+                        ++authored_separators;
+                        EXPECT_FALSE(sep->is_layout_owned());
+                        EXPECT_EQ(sep->pool_kind(), EngravingObject::PoolKind::AuthoredPool);
+                    }
+                }
+            }
+        }
+    }
+    EXPECT_GE(display_separators, 2);
+    EXPECT_GE(authored_separators, 2);
+
+    auto *lds = master.layout_data_store();
+    ASSERT_NE(lds, nullptr);
+    lds->clear();
+    EXPECT_EQ(lds->dom_pool().total_live(), 0u);
+}
+
+TEST(DomPool, DoSetScoreSyncsMeasureAndChordCachedScorePointers) {
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.70"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Rest><durationType>measure</durationType><duration>4/4</duration></Rest>
+  </voice></Measure>
+</Staff></Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &document = **opened;
+    auto &master = master_of(document);
+    const auto outline = document.outline();
+    ASSERT_TRUE(outline);
+    ASSERT_TRUE(
+        document.edit({loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
+    ASSERT_EQ(master.excerpts().size(), 1u);
+    Score *excerpt = master.excerpts().front()->excerpt_score();
+    ASSERT_NE(excerpt, nullptr);
+    ASSERT_EQ(excerpt->dom_pool(), master.dom_pool());
+
+    OwnedPtr<Measure> m(Factory::create_measure(&master));
+    MeasureNumber *mn = Factory::create_measure_number(m.get());
+    m->set_measure_number(0, mn);
+
+    Segment *seg = m->get_segment(SegmentType::CHORD_REST, Fraction(0, 1));
+    Chord *ch = Factory::create_chord(seg);
+    ch->set_track(0);
+    Note *n = Factory::create_note(ch);
+    n->set_pitch(60);
+    n->set_tpc_from_pitch();
+    ch->add(n);
+    ch->add_note_parenthesis_info(NoteParenthesisInfo(loia::Vec<Note *>::of(n), false));
+    seg->add(ch);
+
+    ASSERT_EQ(m->score(), &master);
+    ASSERT_EQ(m->mstaves()[0].score(), &master);
+    ASSERT_EQ(ch->note_parentheses().front().score(), &master);
+
+    // Reparenting triggers EngravingObject::do_set_score(excerpt) directly (bypassing Measure/Chord::set_score_impl).
+    m->set_ownership_parent(excerpt);
+
+    EXPECT_EQ(m->score(), excerpt);
+    EXPECT_EQ(m->mstaves()[0].score(), excerpt);
+    EXPECT_EQ(m->mstaves()[0].measure_number(), mn);
+    EXPECT_EQ(mn->score(), excerpt);
+    EXPECT_EQ(m->segments().first(), seg);
+    EXPECT_EQ(seg->score(), excerpt);
+    EXPECT_EQ(ch->score(), excerpt);
+    ASSERT_EQ(ch->note_parentheses().size(), 1u);
+    EXPECT_EQ(ch->note_parentheses().front().score(), excerpt);
+    ASSERT_EQ(ch->note_parentheses().front().notes().size(), 1u);
+    EXPECT_EQ(ch->note_parentheses().front().notes().front(), n);
+
+    m.reset();
 }

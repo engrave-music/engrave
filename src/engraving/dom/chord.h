@@ -344,6 +344,10 @@ public:
 
     const NoteParenthesisInfoList &note_parentheses() const { return note_parens_; }
 
+    void sync_note_parentheses_score(Score *s) noexcept {
+        for (auto &info : note_parens_) info.set_score(s);
+    }
+
     const NoteParenthesisInfo *find_note_parenthesis_info(const Note *note) const;
     size_t parenthesis_group_index(const NoteParenthesisInfo *info) const;
     const NoteParenthesisInfo *matching_parenthesis_group(const NoteParenthesisInfo &group) const;

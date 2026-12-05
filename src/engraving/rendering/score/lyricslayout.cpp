@@ -403,7 +403,13 @@ void LyricsLayout::create_or_remove_lyrics_line(Lyrics *item, LayoutContext &ctx
 
     if (is_end_melisma() || item->syllabic() == LyricsSyllabic::BEGIN || item->syllabic() == LyricsSyllabic::MIDDLE) {
         if (!item->separator()) {
-            LyricsLine *separator = Factory::create_lyrics_line(ctx.mut_dom().dummy_parent());
+            LyricsLine *separator = nullptr;
+            if (item->is_layout_owned()) {
+                ScopedLayoutAllocation layout_alloc(ctx.mut_dom().score());
+                separator = Factory::create_lyrics_line(ctx.mut_dom().dummy_parent());
+            } else {
+                separator = Factory::create_lyrics_line(ctx.mut_dom().dummy_parent());
+            }
             separator->set_generated(true);
             separator->set_tick(cr->tick());
             separator->set_visible(item->visible());

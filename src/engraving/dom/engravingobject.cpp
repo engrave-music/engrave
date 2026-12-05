@@ -275,6 +275,13 @@ void EngravingObject::do_set_score(Score *sc) {
         for_each_owned_item_child(*to_engraving_item(this), [&](EngravingItem *ch) {
             if (ch) ch->do_set_score(sc);
         });
+        if (type_ == ElementType::MEASURE) {
+            Measure *m = to_measure(this);
+            for (MStaff &ms : m->mstaves()) ms.sync_score(sc);
+            m->segments_.set_score(sc);
+        } else if (type_ == ElementType::CHORD) {
+            to_chord(this)->sync_note_parentheses_score(sc);
+        }
     } else if (is_part() || is_shared_part()) {
         Part *part = is_shared_part() ? static_cast<Part *>(to_shared_part(this)) : to_part(this);
         const ObjectId self_id = dom_handle();

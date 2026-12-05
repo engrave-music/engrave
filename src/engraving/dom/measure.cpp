@@ -253,6 +253,7 @@ void Measure::set_score_impl(Score *score) {
     Score *old_score = this->score();
     MeasureBase::set_score_impl(score);
     for (MStaff &ms : mstaves_) {
+        if (!ms.score() && old_score) ms.sync_score(old_score);
         ms.set_score(score);
     }
     segments_.set_score(score ? score : old_score);

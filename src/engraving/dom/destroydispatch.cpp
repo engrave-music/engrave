@@ -147,6 +147,7 @@ struct DestroyDispatch::Impl {
                     pool->destroy<T>(p, slot_idx);
                     return;
                 }
+                __builtin_trap();
             }
         }
         p->~T();
