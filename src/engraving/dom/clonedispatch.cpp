@@ -2,10 +2,13 @@
 
 #include "clonedispatch.h"
 
+#include <new>
+
 #include <loia/array.h>
 #include <loia/traits.h>
 #include <loia/types.h>
 
+#include "../infrastructure/dompoolstore_impl.h"
 #include "accidental.h"
 #include "ambitus.h"
 #include "anchors.h"
@@ -116,7 +119,13 @@ struct CloneDispatch::Impl {
         if (idx >= tot_element_types) throw "ElementType out of range in CloneDispatch";
         if (seen[idx]) throw "duplicate ElementType in CloneDispatch";
         seen[idx] = true;
-        table[idx] = +[](const EngravingItem &i) -> EngravingItem * { return new T(static_cast<const T &>(i)); };
+        table[idx] = +[](const EngravingItem &i) -> EngravingItem * {
+            const auto &src = static_cast<const T &>(i);
+            Score *sc = src.score();
+            const bool is_layout =
+                src.is_layout_owned() || EngravingObject::is_layout_owned_at_birth(DomPoolTypeTraits<T>::type, src.parent(), sc);
+            return alloc_dom_with<T>(sc, is_layout, [&](void *mem) { return mem ? ::new (mem) T(src) : new T(src); });
+        };
     }
 
     template <typename T>
@@ -126,7 +135,13 @@ struct CloneDispatch::Impl {
         if (idx >= tot_element_types) throw "ElementType out of range in CloneDispatch";
         if (seen[idx]) throw "duplicate ElementType in CloneDispatch";
         seen[idx] = true;
-        table[idx] = +[](const EngravingItem &i) -> EngravingItem * { return new T(static_cast<const T &>(i), false); };
+        table[idx] = +[](const EngravingItem &i) -> EngravingItem * {
+            const auto &src = static_cast<const T &>(i);
+            Score *sc = src.score();
+            const bool is_layout =
+                src.is_layout_owned() || EngravingObject::is_layout_owned_at_birth(DomPoolTypeTraits<T>::type, src.parent(), sc);
+            return alloc_dom_with<T>(sc, is_layout, [&](void *mem) { return mem ? ::new (mem) T(src, false) : new T(src, false); });
+        };
     }
 
     static constexpr void bind_non_cloneable(loia::Array<Fn, 256> &table, loia::Array<bool, 256> &seen, ElementType type) {

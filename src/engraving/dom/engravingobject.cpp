@@ -63,10 +63,10 @@ using namespace mu::engraving;
 
 namespace mu::engraving {
 static_assert(!__is_polymorphic(EngravingObject));
-static_assert(sizeof(EngravingObject) == 72, "EngravingObject size must not grow");
+// Temporarily 80 B while 24 B source_handle_ remains; 6D.2 removes source_handle_ -> 56 B.
+static_assert(sizeof(EngravingObject) == 80, "EngravingObject size must not grow");
 
-namespace {
-bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept {
+bool EngravingObject::is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept {
     switch (type) {
         case ElementType::PAGE:
         case ElementType::SYSTEM:
@@ -77,7 +77,7 @@ bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent)
     }
 }
 
-bool is_layout_owned_at_birth(ElementType type, const EngravingObject *parent, const Score *sc = nullptr) noexcept {
+bool EngravingObject::is_layout_owned_at_birth(ElementType type, const EngravingObject *parent, const Score *sc) noexcept {
     if (is_inherently_layout_owned(type, parent)) {
         return true;
     }
@@ -91,7 +91,6 @@ bool is_layout_owned_at_birth(ElementType type, const EngravingObject *parent, c
     }
     return sc && sc->is_layout_allocation_active();
 }
-} // namespace
 
 const ElementStyle &EngravingObject::empty_style() {
     static const ElementStyle style;
@@ -216,6 +215,10 @@ void EngravingObject::do_set_score(Score *sc) {
     if (score_ == sc) {
         return;
     }
+
+    // Pool-owned objects cannot migrate across Score (LayoutPool) or MasterScore (AuthoredPool) boundaries.
+    assert(!(pool_kind_ == PoolKind::LayoutPool && score_ != nullptr));
+    assert(!(pool_kind_ == PoolKind::AuthoredPool && score_ != nullptr && (!sc || sc->dom_pool() != score_->dom_pool())));
 
     // Initial parent/score binding also runs in this base constructor, before
     // derived fields exist. Only a subsequent score change can transfer or recurse.

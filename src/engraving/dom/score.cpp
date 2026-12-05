@@ -51,6 +51,7 @@
 #include "editing/mutationsession.h"
 #include "editing/transpose.h"
 #include "engraving/infrastructure/domchildren.h"
+#include "engraving/infrastructure/dompoolstore_impl.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/internal/engravingfont.h"
 #include "engraving/rendering/score/scorerenderer.h"
@@ -165,18 +166,21 @@ static void mark_instruments_as_primary(loia::Vec<Part *> &parts) {
     }
 }
 
-Score::Score(const EngravingServices &services, bool is_master)
-    : EngravingObject(ElementType::SCORE, nullptr), services_(services), is_master_(is_master) {
+Score::Score(const EngravingServices &services, bool is_master, MasterScore *master)
+    : EngravingObject(ElementType::SCORE, nullptr),
+      owned_dom_pool_(is_master ? loia::Optional<loia::Box<DomPoolStore>>(loia::make_box<DomPoolStore>(DomPoolKind::AuthoredPool)) :
+                                  loia::nullopt),
+      dom_pool_(owned_dom_pool_ ? owned_dom_pool_->get() : (master ? master->dom_pool() : nullptr)), services_(services),
+      is_master_(is_master), master_score_(master) {
     score_ = this;
     valid_scores_registry().insert(this);
-    master_score_ = nullptr;
 
     engraving_font_ = engraving_fonts()->font_by_name("Leland");
 
     file_division_ = Constants::division;
     style_ = DefaultStyle::default_style();
 
-    dummy_ = new DummyParent(this);
+    dummy_ = dom_pool_ ? dom_pool_->alloc<DummyParent>(this) : new DummyParent(this);
 
     update_padding_tables();
     renderer()->create_layout_data_store(*this);
@@ -202,9 +206,8 @@ loia::Vec<System *> &Score::systems() {
     return layout_data_store_->score_output().systems;
 }
 
-Score::Score(MasterScore *parent, bool force_part_style /* = true */) : Score{parent->services(), false} {
+Score::Score(MasterScore *parent, bool force_part_style /* = true */) : Score{parent->services(), false, parent} {
     valid_scores_registry().insert(this);
-    master_score_ = parent;
 
     if (DefaultStyle::default_style_for_parts()) {
         style_ = *DefaultStyle::default_style_for_parts();

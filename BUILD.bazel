@@ -550,6 +550,7 @@ cc_binary(
         "engrave/tests/describe_test.cpp",
         "engrave/tests/diagnostics_test.cpp",
         "engrave/tests/digest.cpp",
+        "engrave/tests/dom_pool_test.cpp",
         "engrave/tests/export_midi_test.cpp",
         "engrave/tests/flat_interval_index_test.cpp",
         "engrave/tests/fs_test.cpp",

@@ -38,6 +38,7 @@
 #include "../style/styletypes.h"
 #include "../types/propertyvalue.h"
 #include "../types/types.h"
+#include "domid.h"
 #include "elementtypetraits.h"
 #include "smalllinklist.h"
 
@@ -387,6 +388,8 @@ static_assert(sizeof(PropertyFlagsStorage) == sizeof(void *));
 static_assert(alignof(PropertyFlagsStorage) == alignof(void *));
 
 struct EngravingObject {
+    using PoolKind = DomPoolKind;
+
     EngravingObject(const ElementType &type, EngravingObject *parent);
     EngravingObject(const EngravingObject &se);
     EngravingObject &operator=(const EngravingObject &) = delete;
@@ -404,6 +407,13 @@ struct EngravingObject {
     inline ElementType type() const { return type_; }
 
     bool is_layout_owned() const noexcept { return layout_owned_; }
+
+    DomId dom_id() const noexcept { return dom_id_; }
+
+    PoolKind pool_kind() const noexcept { return pool_kind_; }
+
+    static bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept;
+    static bool is_layout_owned_at_birth(ElementType type, const EngravingObject *parent, const Score *sc = nullptr) noexcept;
 
     inline bool is_type(ElementType t) const { return t == type_; }
 
@@ -590,8 +600,14 @@ protected:
     Score *score_ = nullptr;
 
 private:
+    friend struct DomPoolStore;
     friend struct EIDRegister;
     friend struct Factory;
+
+    void set_pool_identity(DomId id, PoolKind kind) noexcept {
+        dom_id_ = id;
+        pool_kind_ = kind;
+    }
 
     SourceHandle source_handle_;
     static const ElementStyle &empty_style();
@@ -611,8 +627,10 @@ private:
     const ElementType type_ = ElementType::INVALID;
     bool layout_owned_ = false;
     ParentListKind parent_list_kind_ = ParentListKind::NONE;
+    PoolKind pool_kind_ = PoolKind::Heap;
 
     EngravingObject *parent_ = nullptr;
+    DomId dom_id_{};
 
 public:
 

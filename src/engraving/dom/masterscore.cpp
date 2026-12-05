@@ -108,11 +108,12 @@ MasterScore::~MasterScore() {
 
     (*mutation_session_)->cleanup_detached();
     cmd_state_.flush_postponed_deletions();
+    muse::delete_all(excerpts_);
+    excerpts_.clear();
     delete expanded_repeat_list_;
     delete non_expanded_repeat_list_;
     delete sigmap_;
     delete automation_controller_;
-    muse::delete_all(excerpts_);
 }
 
 const loia::String &MasterScore::file_path() const { return file_path_; }
@@ -603,10 +604,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
         if (measure_insert) {
             // if inserting before first measure, always preserve clefs and signatures
             // at the begining of the score (move them back)
-
-            if (measure_insert->has_mm_rest() && score->style().value(Sid::CREATE_MULTI_MEASURE_RESTS).to_bool()) {
-                measure_insert = measure_insert->mm_rest();
-            }
+            // Keep measure_insert on the authored measure; mm_rest() holds layout-owned display copies only.
 
             if (pm && !options.move_signatures_clef && !is_beginning) {
                 Segment *ps = pm->find_segment(SegmentType::CLEF, tick);

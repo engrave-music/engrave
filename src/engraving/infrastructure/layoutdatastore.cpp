@@ -133,7 +133,8 @@ struct SlotDestroyGuard {
 
 struct LayoutDataStore::Records : LayoutDataPools<LayoutDataTypes> {};
 
-LayoutDataStore::LayoutDataStore(Score &score) : records_(loia::make_box<Records>()), score_(&score) {}
+LayoutDataStore::LayoutDataStore(Score &score)
+    : layout_dom_pool_(loia::make_box<DomPoolStore>(DomPoolKind::LayoutPool)), records_(loia::make_box<Records>()), score_(&score) {}
 
 LayoutDataStore::~LayoutDataStore() { detach_score(); }
 
@@ -291,6 +292,7 @@ void LayoutDataStore::drain_records() {
 void LayoutDataStore::detach_score() {
     discard_score_output();
     drain_records();
+    layout_dom_pool_->release_all_empty_chunks();
     if (score_ && score_->layout_data_store() == this) score_->bind_layout_data_store(nullptr);
     score_ = nullptr;
 }
@@ -302,6 +304,7 @@ void LayoutDataStore::clear() {
     }
     discard_score_output();
     drain_records();
+    layout_dom_pool_->release_all_empty_chunks();
 }
 
 static void clear_output_anchors(Score &score, const Measure *measure = nullptr) {

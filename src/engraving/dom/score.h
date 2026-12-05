@@ -42,6 +42,7 @@
 #include "../editing/cmd.h"
 #include "../engravingerrors.h"
 #include "../engravingservices.h"
+#include "../infrastructure/dompoolstore.h"
 #include "../rendering/layoutoptions.h"
 #include "../style/pagestyle.h"
 #include "../style/style.h"
@@ -156,6 +157,9 @@ enum class SystemDividerType : unsigned char;
 
 struct Score : EngravingObject {
 private:
+    // Declared first so dom_pool_ is destroyed last, after all DOM children and layout teardown.
+    loia::Optional<loia::Box<DomPoolStore>> owned_dom_pool_;
+    DomPoolStore *dom_pool_ = nullptr;
     // Borrowed from Document's output owner, or renderer-owned import scratch.
     rendering::score::LayoutDataStore *layout_data_store_ = nullptr;
     DECLARE_CLASSOF(ElementType::SCORE)
@@ -533,6 +537,8 @@ public:
 
     void bind_layout_data_store(rendering::score::LayoutDataStore *store) { layout_data_store_ = store; }
 
+    DomPoolStore *dom_pool() const noexcept { return dom_pool_; }
+
     NormalizeState normalize_state;
     // Installed on the master by Document; excerpts resolve through their master.
     loia::Optional<loia::Box<LayoutBoundaries>> layout_boundaries;
@@ -730,7 +736,7 @@ protected:
     void on_time_inserted(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments);
 
     friend struct MasterScore;
-    explicit Score(const EngravingServices &services, bool is_master = false);
+    explicit Score(const EngravingServices &services, bool is_master = false, MasterScore *master = nullptr);
     Score(MasterScore *, bool force_part_style = true);
     Score(MasterScore *, const MStyle &);
 

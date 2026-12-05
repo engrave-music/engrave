@@ -1,0 +1,141 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+
+#include <loia/array.h>
+#include <loia/traits.h>
+#include <loia/types.h>
+
+#include "dompoolstore_impl.h"
+
+namespace mu::engraving {
+namespace {
+
+using GetObjectFn = EngravingObject *(*)(const DomPoolStore::Pools &, DomId) noexcept;
+
+EngravingObject *null_get(const DomPoolStore::Pools &, DomId) noexcept { return nullptr; }
+
+template <typename T>
+EngravingObject *get_as(const DomPoolStore::Pools &pools, DomId id) noexcept {
+    return pools.typed<T>().get(id);
+}
+
+template <typename T>
+constexpr void bind_pool(loia::Array<GetObjectFn, 256> &table, loia::Array<bool, 256> &seen, ElementType type) {
+    static_assert(loia::is_base_of_v<EngravingObject, T>);
+    static_assert(!__is_polymorphic(T));
+    static_assert(alignof(T) >= 8 && sizeof(T) % 8 == 0);
+    const auto idx = static_cast<unsigned char>(type);
+    if (idx >= tot_element_types) throw "ElementType out of range in DomPoolStore";
+    if (seen[idx]) throw "duplicate ElementType in DomPoolStore";
+    seen[idx] = true;
+    table[idx] = &get_as<T>;
+}
+
+constexpr void bind_sentinel(loia::Array<bool, 256> &seen, ElementType type) {
+    const auto idx = static_cast<unsigned char>(type);
+    if (idx >= tot_element_types) throw "sentinel ElementType out of range in DomPoolStore";
+    if (seen[idx]) throw "duplicate ElementType in DomPoolStore";
+    seen[idx] = true;
+}
+
+constexpr loia::Array<GetObjectFn, 256> make_get_table() {
+    loia::Array<GetObjectFn, 256> result{};
+    result.fill(&null_get);
+    loia::Array<bool, 256> seen{};
+
+    bind_sentinel(seen, ElementType::INVALID);
+    bind_sentinel(seen, ElementType::SCORE);
+    bind_sentinel(seen, ElementType::STAFF_LINES);
+    bind_sentinel(seen, ElementType::SLUR_SEGMENT);
+    bind_sentinel(seen, ElementType::TIE_SEGMENT);
+    bind_sentinel(seen, ElementType::LAISSEZ_VIB_SEGMENT);
+    bind_sentinel(seen, ElementType::PARTIAL_TIE_SEGMENT);
+    bind_sentinel(seen, ElementType::STEM_SLASH);
+    bind_sentinel(seen, ElementType::LEDGER_LINE);
+    bind_sentinel(seen, ElementType::STEM);
+    bind_sentinel(seen, ElementType::HOOK);
+    bind_sentinel(seen, ElementType::VOLTA_SEGMENT);
+    bind_sentinel(seen, ElementType::HAIRPIN_SEGMENT);
+    bind_sentinel(seen, ElementType::OTTAVA_SEGMENT);
+    bind_sentinel(seen, ElementType::TRILL_SEGMENT);
+    bind_sentinel(seen, ElementType::LET_RING_SEGMENT);
+    bind_sentinel(seen, ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT);
+    bind_sentinel(seen, ElementType::VIBRATO_SEGMENT);
+    bind_sentinel(seen, ElementType::PALM_MUTE_SEGMENT);
+    bind_sentinel(seen, ElementType::WHAMMY_BAR_SEGMENT);
+    bind_sentinel(seen, ElementType::RASGUEADO_SEGMENT);
+    bind_sentinel(seen, ElementType::HARMONIC_MARK_SEGMENT);
+    bind_sentinel(seen, ElementType::PICK_SCRAPE_SEGMENT);
+    bind_sentinel(seen, ElementType::TEXTLINE_SEGMENT);
+    bind_sentinel(seen, ElementType::PEDAL_SEGMENT);
+    bind_sentinel(seen, ElementType::LYRICSLINE_SEGMENT);
+    bind_sentinel(seen, ElementType::PARTIAL_LYRICSLINE_SEGMENT);
+    bind_sentinel(seen, ElementType::GLISSANDO_SEGMENT);
+    bind_sentinel(seen, ElementType::NOTELINE_SEGMENT);
+    bind_sentinel(seen, ElementType::NOTEDOT);
+    bind_sentinel(seen, ElementType::TAB_DURATION_SYMBOL);
+    bind_sentinel(seen, ElementType::TEXTLINE_BASE);
+    bind_sentinel(seen, ElementType::BRACKET);
+    bind_sentinel(seen, ElementType::GRACE_NOTES_GROUP);
+    bind_sentinel(seen, ElementType::GUITAR_BEND_SEGMENT);
+    bind_sentinel(seen, ElementType::GUITAR_BEND_HOLD);
+    bind_sentinel(seen, ElementType::GUITAR_BEND_HOLD_SEGMENT);
+    bind_sentinel(seen, ElementType::GUITAR_BEND_TEXT);
+    bind_sentinel(seen, ElementType::HAMMER_ON_PULL_OFF_SEGMENT);
+    bind_sentinel(seen, ElementType::HAMMER_ON_PULL_OFF_TEXT);
+    bind_sentinel(seen, ElementType::TAPPING_HALF_SLUR);
+    bind_sentinel(seen, ElementType::TAPPING_HALF_SLUR_SEGMENT);
+    bind_sentinel(seen, ElementType::JIANPU_OCTAVE_DOT);
+    bind_sentinel(seen, ElementType::JIANPU_DURATION_LINE);
+
+    loia::usize pooled_count = 0;
+#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) \
+    bind_pool<Type>(result, seen, ElementType::Tag);        \
+    ++pooled_count;
+#include "dompooltypes.inc"
+#undef ENGRAVE_DOM_POOL_TYPE
+
+    if (pooled_count != 105) throw "DomPoolStore concrete type count drifted from 105";
+
+    for (loia::usize i = 0; i < tot_element_types; ++i) {
+        if (!seen[i]) throw "missing ElementType in DomPoolStore";
+    }
+    return result;
+}
+
+constinit const loia::Array<GetObjectFn, 256> g_get_object_table = make_get_table();
+
+} // namespace
+
+DomPoolStore::DomPoolStore(DomPoolKind kind) : pools_(loia::make_box<Pools>()), pool_kind_(kind) {}
+
+DomPoolStore::~DomPoolStore() noexcept = default;
+
+EngravingObject *DomPoolStore::get_object(DomId id) const noexcept {
+    if (id.is_null()) return nullptr;
+    return g_get_object_table[static_cast<unsigned char>(id.type())](*pools_, id);
+}
+
+uint64_t DomPoolStore::total_live() const noexcept {
+    uint64_t sum = 0;
+#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) sum += pools_->pool_##Tag.live_count();
+#include "dompooltypes.inc"
+#undef ENGRAVE_DOM_POOL_TYPE
+    return sum;
+}
+
+void DomPoolStore::release_all_empty_chunks() noexcept {
+#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) pools_->pool_##Tag.release_all_chunks();
+#include "dompooltypes.inc"
+#undef ENGRAVE_DOM_POOL_TYPE
+}
+
+template <typename T>
+T *DomPoolStore::get_concrete(DomId id) const noexcept {
+    return pools_->typed<T>().get(id);
+}
+
+#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) template Type *DomPoolStore::get_concrete<Type>(DomId) const noexcept;
+#include "dompooltypes.inc"
+#undef ENGRAVE_DOM_POOL_TYPE
+
+} // namespace mu::engraving

@@ -10,6 +10,7 @@
 #include <loia/unique_fn.h>
 #include <loia/vec.h>
 
+#include "engraving/infrastructure/dompoolstore.h"
 #include "engraving/types/stavesharing.h"
 #include "global/flatmap.h"
 
@@ -47,6 +48,10 @@ struct LayoutDataStore {
     };
 
     Score *score() const { return score_; }
+
+    DomPoolStore &dom_pool() noexcept { return *layout_dom_pool_; }
+
+    const DomPoolStore &dom_pool() const noexcept { return *layout_dom_pool_; }
 
     const ScoreOutput &score_output() const { return output_; }
 
@@ -86,6 +91,8 @@ private:
     void retire_all_shape_borrowers();
 
     struct Records;
+    // Declared first so layout_dom_pool_ outlives output_ and records_.
+    loia::Box<DomPoolStore> layout_dom_pool_;
     loia::Box<Records> records_;
     size_t total_size_ = 0;
     Score *score_;

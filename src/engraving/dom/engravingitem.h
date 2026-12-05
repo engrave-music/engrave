@@ -854,7 +854,8 @@ private:
 };
 
 static_assert(!__is_polymorphic(EngravingItem));
-static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) <= 160);
+// Temporarily 168 B while 24 B source_handle_ remains; 6D.2 removes source_handle_ -> 144 B.
+static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) <= 168);
 
 using LayoutParentObserver = void (*)(const EngravingItem *);
 

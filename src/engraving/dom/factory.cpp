@@ -22,6 +22,10 @@
 
 #include "factory.h"
 
+#include <cassert>
+#include <new>
+
+#include "../infrastructure/dompoolstore_impl.h"
 #include "accidental.h"
 #include "ambitus.h"
 #include "anchors.h"
@@ -121,6 +125,26 @@
 using namespace mu;
 using namespace mu::engraving;
 
+template <typename T, typename Parent, typename... Args>
+T *Factory::alloc_for_parent(Parent &&parent, Args &&...args) {
+    EngravingObject *parent_obj = parent;
+    Score *sc = parent_obj ? parent_obj->score() : nullptr;
+    const bool is_layout = EngravingObject::is_layout_owned_at_birth(DomPoolTypeTraits<T>::type, parent_obj, sc);
+    return alloc_dom_with<T>(sc, is_layout, [&](void *mem) {
+        return mem ? ::new (mem) T(loia::forward<Parent>(parent), loia::forward<Args>(args)...) :
+                     new T(loia::forward<Parent>(parent), loia::forward<Args>(args)...);
+    });
+}
+
+template <typename T, typename... Args>
+T *Factory::alloc_copy(const T &src, Args &&...args) {
+    Score *sc = src.score();
+    const bool is_layout = src.is_layout_owned() || EngravingObject::is_layout_owned_at_birth(DomPoolTypeTraits<T>::type, src.parent(), sc);
+    return alloc_dom_with<T>(sc, is_layout, [&](void *mem) {
+        return mem ? ::new (mem) T(src, loia::forward<Args>(args)...) : new T(src, loia::forward<Args>(args)...);
+    });
+}
+
 EngravingItem *Factory::create_item(ElementType type, DummyParentOr<EngravingItem> parent) {
     EngravingItem *item = do_create_item(type, parent);
 
@@ -143,99 +167,103 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
     EngravingItem *parent_item = parent.as<EngravingItem>();
 
     switch (type) {
-        case ElementType::VOLTA: return new Volta(parent);
-        case ElementType::OTTAVA: return new Ottava(parent);
-        case ElementType::TEXTLINE: return new TextLine(parent);
-        case ElementType::NOTELINE: return new NoteLine(parent);
-        case ElementType::TRILL: return new Trill(parent);
-        case ElementType::LET_RING: return new LetRing(parent);
-        case ElementType::GRADUAL_TEMPO_CHANGE: return new GradualTempoChange(parent);
-        case ElementType::VIBRATO: return new Vibrato(parent);
-        case ElementType::PALM_MUTE: return new PalmMute(parent);
-        case ElementType::WHAMMY_BAR: return new WhammyBar(parent);
-        case ElementType::RASGUEADO: return new Rasgueado(parent);
-        case ElementType::HARMONIC_MARK: return new HarmonicMark(parent);
-        case ElementType::PICK_SCRAPE: return new PickScrape(parent);
-        case ElementType::PEDAL: return new Pedal(parent);
-        case ElementType::HAIRPIN: return new Hairpin(parent);
-        case ElementType::CLEF: return new Clef(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::KEYSIG: return new KeySig(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::TIMESIG: return new TimeSig(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::BAR_LINE: return new BarLine(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::SYSTEM_DIVIDER: return new SystemDivider(parent_of_type_or_dummy<System>(parent_item, dummy));
-        case ElementType::ARPEGGIO: return new Arpeggio(parent_of_type_or_dummy<Chord>(parent_item, dummy));
-        case ElementType::CHORD_BRACKET: return new ChordBracket(parent_of_type_or_dummy<Chord>(parent_item, dummy));
-        case ElementType::BREATH: return new Breath(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::GLISSANDO: return new Glissando(parent);
-        case ElementType::ARTICULATION: return new Articulation(parent_of_type_or_dummy<ChordRest>(parent_item, dummy));
-        case ElementType::TAPPING: return new Tapping(parent_of_type_or_dummy<ChordRest>(parent_item, dummy));
-        case ElementType::ORNAMENT: return new Ornament(parent_of_type_or_dummy<ChordRest>(parent_item, dummy));
-        case ElementType::FERMATA: return new Fermata(parent);
-        case ElementType::CHORDLINE: return new ChordLine(parent_of_type_or_dummy<Chord>(parent_item, dummy));
-        case ElementType::ACCIDENTAL: return new Accidental(parent);
-        case ElementType::DYNAMIC: return new Dynamic(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::EXPRESSION: return new Expression(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::TEXT: return new Text(parent);
-        case ElementType::MEASURE_NUMBER: return new MeasureNumber(parent_of_type_or_dummy<Measure>(parent_item, dummy));
-        case ElementType::MMREST_RANGE: return new MMRestRange(parent_of_type_or_dummy<Measure>(parent_item, dummy));
-        case ElementType::INSTRUMENT_NAME: return new InstrumentName(parent_of_type_or_dummy<System>(parent_item, dummy));
-        case ElementType::STAFF_TEXT: return new StaffText(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::STAVE_SHARING_LABEL: return new StaveSharingLabel(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::PLAY_COUNT_TEXT: return new PlayCountText(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::PLAYTECH_ANNOTATION: return new PlayTechAnnotation(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::CAPO: return new Capo(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::SYSTEM_TEXT: return new SystemText(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::REHEARSAL_MARK: return new RehearsalMark(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::INSTRUMENT_CHANGE: return new InstrumentChange(parent);
-        case ElementType::SOUND_FLAG: return new SoundFlag(parent);
-        case ElementType::STAFFTYPE_CHANGE: return new StaffTypeChange(parent_of_type_or_dummy<MeasureBase>(parent_item, dummy));
-        case ElementType::NOTEHEAD: return new NoteHead(parent_of_type_or_dummy<Note>(parent_item, dummy));
-        case ElementType::TREMOLO_SINGLECHORD: return new TremoloSingleChord(parent_of_type_or_dummy<Chord>(parent_item, dummy));
-        case ElementType::TREMOLO_TWOCHORD: return new TremoloTwoChord(parent_of_type_or_dummy<Chord>(parent_item, dummy));
-        case ElementType::LAYOUT_BREAK: return new LayoutBreak(parent_of_type_or_dummy<MeasureBase>(parent_item, dummy));
-        case ElementType::MARKER: return new Marker(parent);
-        case ElementType::JUMP: return new Jump(parent_of_type_or_dummy<Measure>(parent_item, dummy));
-        case ElementType::MEASURE_REPEAT: return new MeasureRepeat(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::NOTE: return new Note(parent_of_type_or_dummy<Chord>(parent_item, dummy));
-        case ElementType::SYMBOL: return new Symbol(parent);
-        case ElementType::FSYMBOL: return new FSymbol(parent);
-        case ElementType::CHORD: return new Chord(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::REST: return new Rest(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::MMREST: return new MMRest(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::DEAD_SLAPPED: return new DeadSlapped(to_rest(parent_item));
-        case ElementType::SPACER: return new Spacer(parent_of_type_or_dummy<Measure>(parent_item, dummy));
-        case ElementType::STAFF_STATE: return new StaffState(parent);
-        case ElementType::TEMPO_TEXT: return new TempoText(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::HARMONY: return new Harmony(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::FRET_DIAGRAM: return new FretDiagram(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::HARP_DIAGRAM: return new HarpPedalDiagram(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::BEND: return new Bend(parent_of_type_or_dummy<Note>(parent_item, dummy));
-        case ElementType::GUITAR_BEND: return new GuitarBend(parent_of_type_or_dummy<Note>(parent_item, dummy));
-        case ElementType::TREMOLOBAR: return new TremoloBar(parent);
-        case ElementType::LYRICS: return new Lyrics(parent_of_type_or_dummy<ChordRest>(parent_item, dummy));
-        case ElementType::LYRICSLINE: return new LyricsLine(parent);
-        case ElementType::FIGURED_BASS: return new FiguredBass(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::SLUR: return new Slur(parent);
-        case ElementType::HAMMER_ON_PULL_OFF: return new HammerOnPullOff(parent);
-        case ElementType::TIE: return new Tie(parent);
-        case ElementType::TUPLET: return new Tuplet(parent_of_type_or_dummy<Measure>(parent_item, dummy));
-        case ElementType::FINGERING: return new Fingering(parent_of_type_or_dummy<Note>(parent_item, dummy));
-        case ElementType::HBOX: return new HBox(score);
-        case ElementType::VBOX: return new VBox(score);
-        case ElementType::TBOX: return new TBox(score);
-        case ElementType::FBOX: return new FBox(score);
-        case ElementType::MEASURE: return new Measure(score);
-        case ElementType::IMAGE: return new Image(parent);
-        case ElementType::BAGPIPE_EMBELLISHMENT: return new BagpipeEmbellishment(parent);
-        case ElementType::AMBITUS: return new Ambitus(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::STICKING: return new Sticking(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::TRIPLET_FEEL: return new TripletFeel(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::STRING_TUNINGS: return new StringTunings(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::TIME_TICK_ANCHOR: return new TimeTickAnchor(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::LAISSEZ_VIB: return new LaissezVib(parent_of_type_or_dummy<Note>(parent_item, dummy));
-        case ElementType::PARTIAL_TIE: return new PartialTie(parent_of_type_or_dummy<Note>(parent_item, dummy));
-        case ElementType::PARTIAL_LYRICSLINE: return new PartialLyricsLine(parent);
-        case ElementType::PARENTHESIS: return new Parenthesis(parent);
+        case ElementType::VOLTA: return alloc_for_parent<Volta>(parent);
+        case ElementType::OTTAVA: return alloc_for_parent<Ottava>(parent);
+        case ElementType::TEXTLINE: return alloc_for_parent<TextLine>(parent);
+        case ElementType::NOTELINE: return alloc_for_parent<NoteLine>(parent);
+        case ElementType::TRILL: return alloc_for_parent<Trill>(parent);
+        case ElementType::LET_RING: return alloc_for_parent<LetRing>(parent);
+        case ElementType::GRADUAL_TEMPO_CHANGE: return alloc_for_parent<GradualTempoChange>(parent);
+        case ElementType::VIBRATO: return alloc_for_parent<Vibrato>(parent);
+        case ElementType::PALM_MUTE: return alloc_for_parent<PalmMute>(parent);
+        case ElementType::WHAMMY_BAR: return alloc_for_parent<WhammyBar>(parent);
+        case ElementType::RASGUEADO: return alloc_for_parent<Rasgueado>(parent);
+        case ElementType::HARMONIC_MARK: return alloc_for_parent<HarmonicMark>(parent);
+        case ElementType::PICK_SCRAPE: return alloc_for_parent<PickScrape>(parent);
+        case ElementType::PEDAL: return alloc_for_parent<Pedal>(parent);
+        case ElementType::HAIRPIN: return alloc_for_parent<Hairpin>(parent);
+        case ElementType::CLEF: return alloc_for_parent<Clef>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::KEYSIG: return alloc_for_parent<KeySig>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::TIMESIG: return alloc_for_parent<TimeSig>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::BAR_LINE: return alloc_for_parent<BarLine>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::SYSTEM_DIVIDER: return alloc_for_parent<SystemDivider>(parent_of_type_or_dummy<System>(parent_item, dummy));
+        case ElementType::ARPEGGIO: return alloc_for_parent<Arpeggio>(parent_of_type_or_dummy<Chord>(parent_item, dummy));
+        case ElementType::CHORD_BRACKET: return alloc_for_parent<ChordBracket>(parent_of_type_or_dummy<Chord>(parent_item, dummy));
+        case ElementType::BREATH: return alloc_for_parent<Breath>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::GLISSANDO: return alloc_for_parent<Glissando>(parent);
+        case ElementType::ARTICULATION: return alloc_for_parent<Articulation>(parent_of_type_or_dummy<ChordRest>(parent_item, dummy));
+        case ElementType::TAPPING: return alloc_for_parent<Tapping>(parent_of_type_or_dummy<ChordRest>(parent_item, dummy));
+        case ElementType::ORNAMENT: return alloc_for_parent<Ornament>(parent_of_type_or_dummy<ChordRest>(parent_item, dummy));
+        case ElementType::FERMATA: return alloc_for_parent<Fermata>(parent);
+        case ElementType::CHORDLINE: return alloc_for_parent<ChordLine>(parent_of_type_or_dummy<Chord>(parent_item, dummy));
+        case ElementType::ACCIDENTAL: return alloc_for_parent<Accidental>(parent);
+        case ElementType::DYNAMIC: return alloc_for_parent<Dynamic>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::EXPRESSION: return alloc_for_parent<Expression>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::TEXT: return alloc_for_parent<Text>(parent);
+        case ElementType::MEASURE_NUMBER: return alloc_for_parent<MeasureNumber>(parent_of_type_or_dummy<Measure>(parent_item, dummy));
+        case ElementType::MMREST_RANGE: return alloc_for_parent<MMRestRange>(parent_of_type_or_dummy<Measure>(parent_item, dummy));
+        case ElementType::INSTRUMENT_NAME: return alloc_for_parent<InstrumentName>(parent_of_type_or_dummy<System>(parent_item, dummy));
+        case ElementType::STAFF_TEXT: return alloc_for_parent<StaffText>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::STAVE_SHARING_LABEL:
+            return alloc_for_parent<StaveSharingLabel>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::PLAY_COUNT_TEXT: return alloc_for_parent<PlayCountText>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::PLAYTECH_ANNOTATION:
+            return alloc_for_parent<PlayTechAnnotation>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::CAPO: return alloc_for_parent<Capo>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::SYSTEM_TEXT: return alloc_for_parent<SystemText>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::REHEARSAL_MARK: return alloc_for_parent<RehearsalMark>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::INSTRUMENT_CHANGE: return alloc_for_parent<InstrumentChange>(parent);
+        case ElementType::SOUND_FLAG: return alloc_for_parent<SoundFlag>(parent);
+        case ElementType::STAFFTYPE_CHANGE:
+            return alloc_for_parent<StaffTypeChange>(parent_of_type_or_dummy<MeasureBase>(parent_item, dummy));
+        case ElementType::NOTEHEAD: return alloc_for_parent<NoteHead>(parent_of_type_or_dummy<Note>(parent_item, dummy));
+        case ElementType::TREMOLO_SINGLECHORD:
+            return alloc_for_parent<TremoloSingleChord>(parent_of_type_or_dummy<Chord>(parent_item, dummy));
+        case ElementType::TREMOLO_TWOCHORD: return alloc_for_parent<TremoloTwoChord>(parent_of_type_or_dummy<Chord>(parent_item, dummy));
+        case ElementType::LAYOUT_BREAK: return alloc_for_parent<LayoutBreak>(parent_of_type_or_dummy<MeasureBase>(parent_item, dummy));
+        case ElementType::MARKER: return alloc_for_parent<Marker>(parent);
+        case ElementType::JUMP: return alloc_for_parent<Jump>(parent_of_type_or_dummy<Measure>(parent_item, dummy));
+        case ElementType::MEASURE_REPEAT: return alloc_for_parent<MeasureRepeat>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::NOTE: return alloc_for_parent<Note>(parent_of_type_or_dummy<Chord>(parent_item, dummy));
+        case ElementType::SYMBOL: return alloc_for_parent<Symbol>(parent);
+        case ElementType::FSYMBOL: return alloc_for_parent<FSymbol>(parent);
+        case ElementType::CHORD: return alloc_for_parent<Chord>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::REST: return alloc_for_parent<Rest>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::MMREST: return alloc_for_parent<MMRest>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::DEAD_SLAPPED: return alloc_for_parent<DeadSlapped>(to_rest(parent_item));
+        case ElementType::SPACER: return alloc_for_parent<Spacer>(parent_of_type_or_dummy<Measure>(parent_item, dummy));
+        case ElementType::STAFF_STATE: return alloc_for_parent<StaffState>(parent);
+        case ElementType::TEMPO_TEXT: return alloc_for_parent<TempoText>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::HARMONY: return alloc_for_parent<Harmony>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::FRET_DIAGRAM: return alloc_for_parent<FretDiagram>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::HARP_DIAGRAM: return alloc_for_parent<HarpPedalDiagram>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::BEND: return alloc_for_parent<Bend>(parent_of_type_or_dummy<Note>(parent_item, dummy));
+        case ElementType::GUITAR_BEND: return alloc_for_parent<GuitarBend>(parent_of_type_or_dummy<Note>(parent_item, dummy));
+        case ElementType::TREMOLOBAR: return alloc_for_parent<TremoloBar>(parent);
+        case ElementType::LYRICS: return alloc_for_parent<Lyrics>(parent_of_type_or_dummy<ChordRest>(parent_item, dummy));
+        case ElementType::LYRICSLINE: return alloc_for_parent<LyricsLine>(parent);
+        case ElementType::FIGURED_BASS: return alloc_for_parent<FiguredBass>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::SLUR: return alloc_for_parent<Slur>(parent);
+        case ElementType::HAMMER_ON_PULL_OFF: return alloc_for_parent<HammerOnPullOff>(parent);
+        case ElementType::TIE: return alloc_for_parent<Tie>(parent);
+        case ElementType::TUPLET: return alloc_for_parent<Tuplet>(parent_of_type_or_dummy<Measure>(parent_item, dummy));
+        case ElementType::FINGERING: return alloc_for_parent<Fingering>(parent_of_type_or_dummy<Note>(parent_item, dummy));
+        case ElementType::HBOX: return alloc_for_parent<HBox>(score);
+        case ElementType::VBOX: return alloc_for_parent<VBox>(score);
+        case ElementType::TBOX: return alloc_for_parent<TBox>(score);
+        case ElementType::FBOX: return alloc_for_parent<FBox>(score);
+        case ElementType::MEASURE: return alloc_for_parent<Measure>(score);
+        case ElementType::IMAGE: return alloc_for_parent<Image>(parent);
+        case ElementType::BAGPIPE_EMBELLISHMENT: return alloc_for_parent<BagpipeEmbellishment>(parent);
+        case ElementType::AMBITUS: return alloc_for_parent<Ambitus>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::STICKING: return alloc_for_parent<Sticking>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::TRIPLET_FEEL: return alloc_for_parent<TripletFeel>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::STRING_TUNINGS: return alloc_for_parent<StringTunings>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::TIME_TICK_ANCHOR: return alloc_for_parent<TimeTickAnchor>(parent_of_type_or_dummy<Segment>(parent_item, dummy));
+        case ElementType::LAISSEZ_VIB: return alloc_for_parent<LaissezVib>(parent_of_type_or_dummy<Note>(parent_item, dummy));
+        case ElementType::PARTIAL_TIE: return alloc_for_parent<PartialTie>(parent_of_type_or_dummy<Note>(parent_item, dummy));
+        case ElementType::PARTIAL_LYRICSLINE: return alloc_for_parent<PartialLyricsLine>(parent);
+        case ElementType::PARENTHESIS: return alloc_for_parent<Parenthesis>(parent);
 
         case ElementType::JIANPU_DURATION_LINE:
         case ElementType::JIANPU_OCTAVE_DOT:
@@ -310,16 +338,10 @@ EngravingItem *Factory::create_item_by_name(loia::StrView name, DummyParentOr<En
 }
 
 #define CREATE_ITEM_IMPL(T, P, create_name) \
-    T *Factory::create_name(P parent) {     \
-        T *e = new T(parent);               \
-        return e;                           \
-    }
+    T *Factory::create_name(P parent) { return alloc_for_parent<T>(parent); }
 
-#define COPY_ITEM_IMPL(T, copy_name)      \
-    T *Factory::copy_name(const T &src) { \
-        T *copy = new T(src);             \
-        return copy;                      \
-    }
+#define COPY_ITEM_IMPL(T, copy_name) \
+    T *Factory::copy_name(const T &src) { return alloc_copy<T>(src); }
 
 CREATE_ITEM_IMPL(Accidental, DummyParentOr<EngravingItem>, create_accidental)
 
@@ -342,25 +364,17 @@ CREATE_ITEM_IMPL(Beam, Score *, create_beam)
 
 CREATE_ITEM_IMPL(Bend, DummyParentOr<Note>, create_bend)
 
-BracketItem *Factory::create_bracket_item(DummyParentOr<EngravingItem> parent) {
-    BracketItem *bi = new BracketItem(parent);
-    return bi;
-}
+BracketItem *Factory::create_bracket_item(DummyParentOr<EngravingItem> parent) { return alloc_for_parent<BracketItem>(parent); }
 
 BracketItem *Factory::create_bracket_item(DummyParentOr<EngravingItem> parent, BracketType bracket_type, size_t span) {
-    BracketItem *bi = new BracketItem(parent, bracket_type, span);
-    return bi;
+    return alloc_for_parent<BracketItem>(parent, bracket_type, span);
 }
 
 CREATE_ITEM_IMPL(Breath, DummyParentOr<Segment>, create_breath)
 
 CREATE_ITEM_IMPL(Chord, DummyParentOr<Segment>, create_chord)
 
-Chord *Factory::copy_chord(const Chord &src, bool link) {
-    Chord *copy = new Chord(src, link);
-
-    return copy;
-}
+Chord *Factory::copy_chord(const Chord &src, bool link) { return alloc_copy<Chord>(src, link); }
 
 CREATE_ITEM_IMPL(ChordLine, DummyParentOr<Chord>, create_chord_line)
 COPY_ITEM_IMPL(ChordLine, copy_chord_line)
@@ -375,7 +389,9 @@ CREATE_ITEM_IMPL(Fermata, DummyParentOr<Segment>, create_fermata)
 
 CREATE_ITEM_IMPL(FiguredBass, DummyParentOr<Segment>, create_figured_bass)
 
-FiguredBassItem *Factory::create_figured_bass_item(FiguredBass *parent, int line) { return new FiguredBassItem(parent, line); }
+FiguredBassItem *Factory::create_figured_bass_item(FiguredBass *parent, int line) {
+    return alloc_for_parent<FiguredBassItem>(parent, line);
+}
 
 CREATE_ITEM_IMPL(FretDiagram, DummyParentOr<Segment>, create_fret_diagram)
 COPY_ITEM_IMPL(FretDiagram, copy_fret_diagram)
@@ -412,11 +428,7 @@ COPY_ITEM_IMPL(StringTunings, copy_string_tunings)
 
 CREATE_ITEM_IMPL(Note, DummyParentOr<Chord>, create_note)
 
-Note *Factory::copy_note(const Note &src, bool link) {
-    Note *copy = new Note(src, link);
-
-    return copy;
-}
+Note *Factory::copy_note(const Note &src, bool link) { return alloc_copy<Note>(src, link); }
 
 CREATE_ITEM_IMPL(NoteLine, DummyParentOr<Note>, create_note_line)
 
@@ -433,24 +445,14 @@ COPY_ITEM_IMPL(PartialLyricsLine, copy_partial_lyrics_line)
 
 CREATE_ITEM_IMPL(Rest, DummyParentOr<Segment>, create_rest)
 
-Rest *Factory::create_rest(DummyParentOr<Segment> parent, const TDuration &t) {
-    Rest *r = new Rest(parent, t);
+Rest *Factory::create_rest(DummyParentOr<Segment> parent, const TDuration &t) { return alloc_for_parent<Rest>(parent, t); }
 
-    return r;
-}
-
-Rest *Factory::copy_rest(const Rest &src, bool link) {
-    Rest *copy = new Rest(src, link);
-
-    return copy;
-}
+Rest *Factory::copy_rest(const Rest &src, bool link) { return alloc_copy<Rest>(src, link); }
 
 CREATE_ITEM_IMPL(Segment, DummyParentOr<Measure>, create_segment)
 
 Segment *Factory::create_segment(DummyParentOr<Measure> parent, SegmentType type, const Fraction &t) {
-    Segment *s = new Segment(parent, type, t);
-
-    return s;
+    return alloc_for_parent<Segment>(parent, type, t);
 }
 
 CREATE_ITEM_IMPL(Slur, DummyParentOr<EngravingItem>, create_slur)
@@ -458,7 +460,7 @@ CREATE_ITEM_IMPL(Slur, DummyParentOr<EngravingItem>, create_slur)
 CREATE_ITEM_IMPL(Spacer, DummyParentOr<Measure>, create_spacer)
 
 Staff *Factory::create_staff(Part *parent) {
-    Staff *staff = new Staff(parent);
+    Staff *staff = alloc_for_parent<Staff>(parent);
     staff->set_part(parent);
     return staff;
 }
@@ -468,14 +470,11 @@ CREATE_ITEM_IMPL(StaffState, DummyParentOr<EngravingItem>, create_staff_state)
 CREATE_ITEM_IMPL(StaffTypeChange, DummyParentOr<MeasureBase>, create_staff_type_change)
 
 StaffText *Factory::create_staff_text(DummyParentOr<Segment> parent, TextStyleType text_style_type) {
-    StaffText *staff_text = new StaffText(parent, text_style_type);
-
-    return staff_text;
+    return alloc_for_parent<StaffText>(parent, text_style_type);
 }
 
 StaveSharingLabel *Factory::create_stave_sharing_label(DummyParentOr<Segment> parent, TextStyleType text_style_type) {
-    StaveSharingLabel *stave_sharing_label = new StaveSharingLabel(parent, text_style_type);
-    return stave_sharing_label;
+    return alloc_for_parent<StaveSharingLabel>(parent, text_style_type);
 }
 
 CREATE_ITEM_IMPL(SoundFlag, DummyParentOr<EngravingItem>, create_sound_flag)
@@ -489,9 +488,8 @@ CREATE_ITEM_IMPL(SystemDivider, DummyParentOr<System>, create_system_divider)
 CREATE_ITEM_IMPL(InstrumentName, DummyParentOr<System>, create_instrument_name)
 
 SystemText *Factory::create_system_text(DummyParentOr<Segment> parent, TextStyleType text_style_type, ElementType type) {
-    SystemText *system_text = new SystemText(parent, text_style_type, type);
-
-    return system_text;
+    assert(type == ElementType::SYSTEM_TEXT);
+    return alloc_for_parent<SystemText>(parent, text_style_type, type);
 }
 
 CREATE_ITEM_IMPL(TappingText, Tapping *, create_tapping_text)
@@ -499,9 +497,12 @@ CREATE_ITEM_IMPL(TappingText, Tapping *, create_tapping_text)
 CREATE_ITEM_IMPL(InstrumentChange, DummyParentOr<Segment>, create_instrument_change)
 
 InstrumentChange *Factory::create_instrument_change(DummyParentOr<Segment> parent, const Instrument &instrument) {
-    InstrumentChange *instrument_change = new InstrumentChange(instrument, parent);
-
-    return instrument_change;
+    EngravingObject *parent_obj = parent;
+    Score *sc = parent_obj ? parent_obj->score() : nullptr;
+    const bool is_layout = EngravingObject::is_layout_owned_at_birth(ElementType::INSTRUMENT_CHANGE, parent_obj, sc);
+    return alloc_dom_with<InstrumentChange>(sc, is_layout, [&](void *mem) {
+        return mem ? ::new (mem) InstrumentChange(instrument, parent) : new InstrumentChange(instrument, parent);
+    });
 }
 
 CREATE_ITEM_IMPL(Sticking, DummyParentOr<Segment>, create_sticking)
@@ -509,20 +510,14 @@ CREATE_ITEM_IMPL(Sticking, DummyParentOr<Segment>, create_sticking)
 CREATE_ITEM_IMPL(Fingering, DummyParentOr<Note>, create_fingering)
 
 Fingering *Factory::create_fingering(DummyParentOr<Note> parent, TextStyleType text_style_type) {
-    Fingering *fingering = new Fingering(parent, text_style_type);
-
-    return fingering;
+    return alloc_for_parent<Fingering>(parent, text_style_type);
 }
 
 CREATE_ITEM_IMPL(Harmony, DummyParentOr<EngravingItem>, create_harmony)
 
 CREATE_ITEM_IMPL(TempoText, DummyParentOr<Segment>, create_tempo_text)
 
-Text *Factory::create_text(DummyParentOr<EngravingItem> parent, TextStyleType tid) {
-    Text *t = new Text(parent, tid);
-
-    return t;
-}
+Text *Factory::create_text(DummyParentOr<EngravingItem> parent, TextStyleType tid) { return alloc_for_parent<Text>(parent, tid); }
 
 COPY_ITEM_IMPL(Text, copy_text)
 
@@ -530,9 +525,9 @@ CREATE_ITEM_IMPL(Tie, DummyParentOr<EngravingItem>, create_tie)
 
 Tie *Factory::copy_tie(const Tie &src) {
     if (src.is_laissez_vib()) {
-        return new LaissezVib(*to_laissez_vib(&src));
+        return alloc_copy<LaissezVib>(*to_laissez_vib(&src));
     }
-    return new Tie(src);
+    return alloc_copy<Tie>(src);
 }
 
 CREATE_ITEM_IMPL(TimeSig, DummyParentOr<Segment>, create_time_sig)
@@ -562,9 +557,7 @@ CREATE_ITEM_IMPL(Jump, DummyParentOr<Measure>, create_jump)
 CREATE_ITEM_IMPL(Trill, DummyParentOr<EngravingItem>, create_trill)
 
 TripletFeel *Factory::create_triplet_feel(DummyParentOr<Segment> parent, TripletFeelType type) {
-    TripletFeel *t = new TripletFeel(parent, type);
-
-    return t;
+    return alloc_for_parent<TripletFeel>(parent, type);
 }
 
 CREATE_ITEM_IMPL(Vibrato, DummyParentOr<EngravingItem>, create_vibrato)
@@ -577,11 +570,7 @@ CREATE_ITEM_IMPL(LetRing, DummyParentOr<EngravingItem>, create_let_ring)
 
 CREATE_ITEM_IMPL(Marker, DummyParentOr<EngravingItem>, create_marker)
 
-Marker *Factory::create_marker(DummyParentOr<EngravingItem> parent, TextStyleType tid) {
-    Marker *m = new Marker(parent, tid);
-
-    return m;
-}
+Marker *Factory::create_marker(DummyParentOr<EngravingItem> parent, TextStyleType tid) { return alloc_for_parent<Marker>(parent, tid); }
 
 CREATE_ITEM_IMPL(GradualTempoChange, DummyParentOr<EngravingItem>, create_gradual_tempo_change)
 
@@ -603,12 +592,12 @@ CREATE_ITEM_IMPL(Dynamic, DummyParentOr<Segment>, create_dynamic)
 
 CREATE_ITEM_IMPL(MMRest, DummyParentOr<Segment>, create_mm_rest)
 
-MMRest *Factory::copy_mm_rest(const MMRest &src, bool link) { return new MMRest(src, link); }
+MMRest *Factory::copy_mm_rest(const MMRest &src, bool link) { return alloc_copy<MMRest>(src, link); }
 
 CREATE_ITEM_IMPL(VBox, Score *, create_v_box)
 
 VBox *Factory::create_title_v_box(Score *parent) {
-    VBox *b = new VBox(parent);
+    VBox *b = alloc_for_parent<VBox>(parent);
     b->set_size_is_spatium_dependent(false);
     b->set_tick(Fraction(0, 1));
 
@@ -621,11 +610,7 @@ CREATE_ITEM_IMPL(TBox, Score *, create_t_box)
 
 CREATE_ITEM_IMPL(FBox, Score *, create_f_box)
 
-Image *Factory::create_image(DummyParentOr<EngravingItem> parent) {
-    Image *image = new Image(parent);
-
-    return image;
-}
+Image *Factory::create_image(DummyParentOr<EngravingItem> parent) { return alloc_for_parent<Image>(parent); }
 
 CREATE_ITEM_IMPL(Symbol, DummyParentOr<EngravingItem>, create_symbol)
 CREATE_ITEM_IMPL(FSymbol, DummyParentOr<EngravingItem>, create_f_symbol)
@@ -634,9 +619,7 @@ CREATE_ITEM_IMPL(PlayCountText, DummyParentOr<Segment>, create_play_count_text)
 
 PlayTechAnnotation *Factory::create_play_tech_annotation(DummyParentOr<Segment> parent, PlayingTechniqueType technique_type,
                                                          TextStyleType style_type) {
-    PlayTechAnnotation *annotation = new PlayTechAnnotation(parent, technique_type, style_type);
-
-    return annotation;
+    return alloc_for_parent<PlayTechAnnotation>(parent, technique_type, style_type);
 }
 
 CREATE_ITEM_IMPL(Capo, DummyParentOr<Segment>, create_capo)

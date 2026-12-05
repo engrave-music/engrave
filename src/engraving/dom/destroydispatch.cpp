@@ -9,6 +9,7 @@
 #include <loia/traits.h>
 #include <loia/types.h>
 
+#include "../infrastructure/dompoolstore_impl.h"
 #include "accidental.h"
 #include "ambitus.h"
 #include "anchors.h"
@@ -127,6 +128,26 @@ struct DestroyDispatch::Impl {
         static_assert(!__is_polymorphic(T));
         static_assert(alignof(T) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
         auto *p = static_cast<T *>(o);
+        if constexpr (!loia::is_same_v<T, Score> && !loia::is_same_v<T, MasterScore>) {
+            const auto kind = o->pool_kind();
+            if (kind != EngravingObject::PoolKind::Heap) {
+                const uint32_t slot_idx = o->dom_id().index();
+                DomPoolStore *pool = nullptr;
+                if (kind == EngravingObject::PoolKind::AuthoredPool) {
+                    Score *sc = o->score();
+                    pool = sc ? sc->dom_pool() : nullptr;
+                } else {
+                    Score *sc = o->score();
+                    auto *lds = sc ? sc->layout_data_store() : nullptr;
+                    pool = lds ? &lds->dom_pool() : nullptr;
+                }
+                assert(pool != nullptr);
+                if (pool) {
+                    pool->destroy<T>(p, slot_idx);
+                    return;
+                }
+            }
+        }
         p->~T();
         ::operator delete(p, sizeof(T));
     }

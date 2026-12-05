@@ -284,5 +284,11 @@ struct Factory {
 
 private:
     static EngravingItem *do_create_item(ElementType type, DummyParentOr<EngravingItem> parent);
+
+    template <typename T, typename Parent, typename... Args>
+    static T *alloc_for_parent(Parent &&parent, Args &&...args);
+
+    template <typename T, typename... Args>
+    static T *alloc_copy(const T &src, Args &&...args);
 };
 } // namespace mu::engraving
