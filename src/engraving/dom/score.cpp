@@ -264,11 +264,8 @@ Score::~Score() {
     }
 
     if (layout_data_store_) renderer()->release_layout_data_store(*this);
-    for (MeasureBase *m = measures_.first(); m;) {
-        MeasureBase *nm = m->next();
-        delete m;
-        m = nm;
-    }
+    auto owned = measures_.take_all();
+    muse::delete_all(owned);
 
     spanner_.clear();
 
@@ -412,10 +409,7 @@ void Score::on_element_destruction(EngravingItem *e) {
     score->cmd_state().unset_element(e);
 }
 
-void Score::add_measure(MeasureBase *m, MeasureBase *pos) {
-    m->set_next(pos);
-    measures_.add(m);
-}
+void Score::add_measure(MeasureBase *m, MeasureBase *pos) { measures_.insert_before(pos, m); }
 
 //    update:
 //      - measure ticks
@@ -576,7 +570,7 @@ void Score::add_element(EngravingItem *element) {
     ElementType et = element->type();
     if (et == ElementType::MEASURE || (et == ElementType::HBOX && !(parent && parent->is_v_box())) || et == ElementType::VBOX ||
         et == ElementType::TBOX || et == ElementType::FBOX) {
-        measures()->add(to_measure_base(element));
+        measures()->append(to_measure_base(element));
         element->trigger_layout();
         return;
     }
@@ -864,14 +858,8 @@ MeasureBase *Score::first_mm() const {
 }
 
 MeasureBase *Score::measure(int idx) const {
-    MeasureBase *mb = measures_.first();
-    for (int i = 0; i < idx; ++i) {
-        mb = mb->next();
-        if (mb == 0) {
-            return 0;
-        }
-    }
-    return mb;
+    if (idx < 0) return nullptr;
+    return measures_.at(static_cast<size_t>(idx));
 }
 
 //    Returns a measure containing chords and/or rests

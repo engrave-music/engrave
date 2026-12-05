@@ -566,13 +566,11 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
         if (actual_before_measure) {
             actual_before_measure = actual_before_measure->top(); // don't try to insert in front of nested frame
         }
-        new_measure->set_next(actual_before_measure);
-        new_measure->set_prev(actual_before_measure ? actual_before_measure->prev() : score->last());
-
         new_measure->set_timesig(current_time_sig);
         new_measure->set_ticks(current_time_sig);
 
-        mutate_measures(new_measure, new_measure, true, options.move_staff_type_changes);
+        MeasureBase *inserted[] = {new_measure};
+        mutate_insert_measures(score, actual_before_measure, inserted, options.move_staff_type_changes);
 
         ticks = new_measure->ticks();
         Measure *measure_insert = nullptr; // insert before

@@ -476,6 +476,8 @@ public:
 
     MeasureBaseList *measures() { return &measures_; }
 
+    const MeasureBaseList *measures() const { return &measures_; }
+
     bool check_has_measures() const;
     MeasureBase *first() const;
     MeasureBase *first_mm() const;

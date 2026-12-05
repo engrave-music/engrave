@@ -63,9 +63,6 @@ void StaffRead::read_staff(Score *score, XmlReader &e, ReadContext &ctx) {
                 measure->check_measure(staff);
                 if (!measure->is_mm_rest()) {
                     score->measures()->append(measure);
-                    if (ctx.is_legacy_format() && m && ctx.legacy_mmrests.contains(m)) {
-                        ctx.legacy_mmrests.at(m)->set_next(measure);
-                    }
                     score->check_spanner(ctx.tick(), ctx.tick() + measure->ticks(), /*removeOrphans*/ false);
                     ctx.set_last_measure(measure);
                     ctx.set_tick(measure->tick() + measure->ticks());
@@ -78,7 +75,6 @@ void StaffRead::read_staff(Score *score, XmlReader &e, ReadContext &ctx) {
                         ctx.legacy_mmrests.emplace(m1, OwnedPtr<Measure>(measure));
                         measure->mutldata()->mm_rest_first = m1;
                         measure->set_tick(m1->tick());
-                        measure->set_prev(m1->prev());
                     }
                 }
             } else if (tag == "HBox" || tag == "VBox" || tag == "TBox" || tag == "FBox") {

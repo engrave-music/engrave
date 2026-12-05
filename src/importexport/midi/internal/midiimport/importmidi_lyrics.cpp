@@ -163,8 +163,7 @@ void add_title_to_score(Score *score, const loia::String &string, int text_count
     if (!measure->is_v_box()) {
         measure = mu::engraving::Factory::create_v_box(score);
         measure->set_tick(Fraction(0, 1));
-        measure->set_next(score->first());
-        score->measures()->add(measure);
+        score->measures()->push_front(measure);
     }
     measure->add(text);
 }

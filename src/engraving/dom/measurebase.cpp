@@ -22,6 +22,10 @@
 
 #include "measurebase.h"
 
+#include <algorithm>
+
+#include <loia/utility.h>
+
 #include "../editing/editpagelocks.h"
 #include "../editing/editsystemlocks.h"
 #include "box.h"
@@ -60,8 +64,6 @@ EngravingItem *MeasureBase::layout_parent_impl() const {
 MeasureBase::MeasureBase(const MeasureBase &m) : MeasureBase(m.type(), m) {}
 
 MeasureBase::MeasureBase(ElementType type, const MeasureBase &m) : EngravingItem(type, m) {
-    next_ = m.next_;
-    prev_ = m.prev_;
     tick_ = m.tick_;
 
     // Attach cloned children directly without dispatching trigger_layout() before
@@ -216,13 +218,46 @@ void MeasureBase::remove_impl(EngravingItem *el) {
 //   nextMeasure
 //---------------------------------------------------------
 
-Measure *MeasureBase::next_measure() const {
-    MeasureBase *m = next_;
-    for (;;) {
-        if (m == 0 || m->is_measure()) {
-            break;
+MeasureBase *MeasureBase::next() const {
+    if (list_index_ != invalid_list_index) {
+        const Score *s = score();
+        if (!s) return nullptr;
+        const auto &items = s->measures()->items();
+        const uint32_t next_idx = list_index_ + 1;
+        if (next_idx < items.size() && items[list_index_] == this) {
+            return items[next_idx];
         }
-        m = m->next_;
+        return nullptr;
+    }
+    if (is_measure() && to_measure(this)->is_mm_rest()) {
+        Measure *l = to_measure(this)->mm_rest_last();
+        if (!l) return nullptr;
+        return score()->layout_options().is_show_v_box ? l->next() : l->next_measure();
+    }
+    return nullptr;
+}
+
+MeasureBase *MeasureBase::prev() const {
+    if (list_index_ != invalid_list_index) {
+        const Score *s = score();
+        if (!s) return nullptr;
+        const auto &items = s->measures()->items();
+        if (list_index_ > 0 && list_index_ < items.size() && items[list_index_] == this) {
+            return items[list_index_ - 1];
+        }
+        return nullptr;
+    }
+    if (is_measure() && to_measure(this)->is_mm_rest()) {
+        Measure *f = to_measure(this)->mm_rest_first();
+        return f ? f->prev() : nullptr;
+    }
+    return nullptr;
+}
+
+Measure *MeasureBase::next_measure() const {
+    MeasureBase *m = next();
+    while (m && !m->is_measure()) {
+        m = m->next();
     }
     return to_measure(m);
 }
@@ -339,6 +374,12 @@ Fraction MeasureBase::tick_impl() const {
 void MeasureBase::set_tick(const Fraction &f) {
     if (tick_ != f) touch_source_subtree(*this);
     tick_ = f;
+    if (list_index_ != invalid_list_index && score()) {
+        MeasureBaseList *ml = score()->measures();
+        if (list_index_ < ml->items().size() && ml->items()[list_index_] == this) {
+            ml->sync_tick(list_index_, tick_.ticks());
+        }
+    }
 }
 
 void MeasureBase::move_ticks(const Fraction &diff) {
@@ -491,10 +532,11 @@ void MeasureBase::cleanup_layout_breaks(bool undo) {
 //---------------------------------------------------------
 
 MeasureBase *MeasureBase::next_mm() const {
-    if (next_ && next_->is_measure() && style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) && to_measure(next_)->has_mm_rest()) {
-        return to_measure(next_)->mm_rest();
+    MeasureBase *n = next();
+    if (n && n->is_measure() && style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) && to_measure(n)->has_mm_rest()) {
+        return to_measure(n)->mm_rest();
     }
-    return next_;
+    return n;
 }
 
 //---------------------------------------------------------
@@ -502,10 +544,11 @@ MeasureBase *MeasureBase::next_mm() const {
 //---------------------------------------------------------
 
 MeasureBase *MeasureBase::prev_mm() const {
-    if (prev_ && prev_->is_measure() && style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS)) {
-        return const_cast<Measure *>(to_measure(prev_)->covering_mm_rest_or_this());
+    MeasureBase *p = prev();
+    if (p && p->is_measure() && style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS)) {
+        return const_cast<Measure *>(to_measure(p)->covering_mm_rest_or_this());
     }
-    return prev_;
+    return p;
 }
 
 //---------------------------------------------------------
@@ -513,18 +556,17 @@ MeasureBase *MeasureBase::prev_mm() const {
 //---------------------------------------------------------
 
 int MeasureBase::index() const {
-    int idx = 0;
-    MeasureBase *m = score()->first();
-    Measure *mm_rest_first = nullptr;
+    const MeasureBase *target = this;
     if (is_measure() && to_measure(this)->is_mm_rest()) {
-        mm_rest_first = to_measure(this)->mm_rest_first();
+        target = to_measure(this)->mm_rest_first();
+        if (!target) return -1;
     }
-    while (m) {
-        if (m == this || m == mm_rest_first) {
-            return idx;
-        }
-        m = m->next();
-        ++idx;
+    if (target->list_index_ == invalid_list_index) return -1;
+    const Score *s = score();
+    if (!s) return -1;
+    const auto &items = s->measures()->items();
+    if (target->list_index_ < items.size() && items[target->list_index_] == target) {
+        return static_cast<int>(target->list_index_);
     }
     return -1;
 }
@@ -573,19 +615,22 @@ bool MeasureBase::is_before(const MeasureBase *other) const {
         return tick_ < other_tick;
     }
 
-    if (this->is_measure() && other->is_measure()) {
-        // (this == other) has already been excluded, so this is only
-        // possible if one is the overlying mmRest starting on the other.
-        // Let's set by convention that the mmRest isBefore the underlying measure.
-        return to_measure(this)->is_mm_rest();
+    const bool this_is_mm_rest = is_measure() && to_measure(this)->is_mm_rest();
+    const bool other_is_mm_rest = other->is_measure() && to_measure(other)->is_mm_rest();
+    const MeasureBase *this_base = this_is_mm_rest ? to_measure(this)->mm_rest_first() : this;
+    const MeasureBase *other_base = other_is_mm_rest ? to_measure(other)->mm_rest_first() : other;
+
+    if (this_base && other_base && this_base->score() == other_base->score() && this_base->list_index_ != invalid_list_index &&
+        other_base->list_index_ != invalid_list_index) {
+        if (this_base->list_index_ != other_base->list_index_) {
+            return this_base->list_index_ < other_base->list_index_;
+        }
+        // By convention an MMRest precedes the underlying measure it starts on.
+        return this_is_mm_rest;
     }
 
-    bool other_is_mm_rest = other->is_measure() && to_measure(other)->is_mm_rest();
-    for (const MeasureBase *mb = other_is_mm_rest ? next_mm() : next(); mb && mb->tick() == tick_;
-         mb = other_is_mm_rest ? mb->next_mm() : mb->next()) {
-        if (mb == other) {
-            return true;
-        }
+    if (this->is_measure() && other->is_measure()) {
+        return this_is_mm_rest;
     }
 
     return false;
@@ -646,88 +691,6 @@ LayoutBreak *MeasureBase::section_break_element() const {
     return nullptr;
 }
 
-//---------------------------------------------------------
-//   MeasureBaseList
-//---------------------------------------------------------
-
-MeasureBaseList::MeasureBaseList(Score *owner) : owner_(owner) {
-    first_ = nullptr;
-    last_ = nullptr;
-    size_ = 0;
-}
-
-void MeasureBaseList::clear() {
-    if (owner_) source_collection_cleared(*owner_, SourceCollection::MEASURES);
-    first_ = nullptr;
-    last_ = nullptr;
-    size_ = 0;
-    tick_index_.clear();
-}
-
-//---------------------------------------------------------
-//   push_back
-//---------------------------------------------------------
-
-void MeasureBaseList::push_back(MeasureBase *m) {
-    ++size_;
-    if (last_) {
-        last_->set_next(m);
-        m->set_prev(last_);
-        m->set_next(0);
-    } else {
-        first_ = m;
-        m->set_prev(0);
-        m->set_next(0);
-    }
-    last_ = m;
-    if (owner_) source_child_added(*owner_, m);
-}
-
-//---------------------------------------------------------
-//   push_front
-//---------------------------------------------------------
-
-void MeasureBaseList::push_front(MeasureBase *m) {
-    ++size_;
-    if (first_) {
-        first_->set_prev(m);
-        m->set_next(first_);
-        m->set_prev(0);
-    } else {
-        last_ = m;
-        m->set_prev(0);
-        m->set_next(0);
-    }
-    first_ = m;
-    if (owner_) source_child_added(*owner_, m);
-}
-
-//---------------------------------------------------------
-//   add
-//    insert m before m->next()
-//---------------------------------------------------------
-
-void MeasureBaseList::add(MeasureBase *m) {
-    MeasureBase *el = m->next();
-    if (el == 0) {
-        append(m);
-        return;
-    }
-    if (el == first_) {
-        push_front(m);
-        return;
-    }
-    ++size_;
-    m->set_prev(el->prev());
-    el->prev()->set_next(m);
-    el->set_prev(m);
-    if (owner_) source_child_added(*owner_, m);
-}
-
-//---------------------------------------------------------
-//   remove
-//---------------------------------------------------------
-
 // Detached measures remain alive until batch cleanup. Their display overlays are no
 // longer geometry for source items that survived elsewhere in the score.
 static void clear_measure_layout_copies(MeasureBase *base) {
@@ -737,153 +700,141 @@ static void clear_measure_layout_copies(MeasureBase *base) {
     }
 }
 
-void MeasureBaseList::remove(MeasureBase *m) {
-    if (owner_) source_child_removed(*owner_, m);
-    clear_measure_layout_copies(m);
-    --size_;
-    if (m->prev()) {
-        m->prev()->set_next(m->next());
-    } else {
-        first_ = m->next();
-    }
-    if (m->next()) {
-        m->next()->set_prev(m->prev());
-    } else {
-        last_ = m->prev();
+MeasureBaseList::MeasureBaseList(Score *owner) : owner_(owner) {}
+
+void MeasureBaseList::reindex_from(size_t start_idx) {
+    for (size_t i = start_idx; i < items_.size(); ++i) {
+        items_[i]->list_index_ = static_cast<uint32_t>(i);
     }
 }
 
-//---------------------------------------------------------
-//   insert
-//---------------------------------------------------------
-
-void MeasureBaseList::insert(MeasureBase *fm, MeasureBase *lm) {
-    for (MeasureBase *m = fm;; m = m->next()) {
-        if (owner_) source_child_added(*owner_, m);
-        if (m == lm) break;
+void MeasureBaseList::clear() {
+    if (owner_) source_collection_cleared(*owner_, SourceCollection::MEASURES);
+    for (MeasureBase *m : items_) {
+        m->list_index_ = MeasureBase::invalid_list_index;
     }
-    for (MeasureBase *m = fm; m != lm; m = m->next()) {
-        ++size_;
-    }
-    ++size_;
-    MeasureBase *pm = fm->prev();
-    if (pm) {
-        pm->set_next(fm);
-    } else {
-        first_ = fm;
-    }
-    MeasureBase *nm = lm->next();
-    if (nm) {
-        nm->set_prev(lm);
-    } else {
-        last_ = lm;
-    }
+    items_.clear();
+    ticks_.clear();
 }
 
-//---------------------------------------------------------
-//   remove
-//---------------------------------------------------------
-
-void MeasureBaseList::remove(MeasureBase *fm, MeasureBase *lm) {
-    for (MeasureBase *measure = fm;; measure = measure->next()) {
-        if (owner_) source_child_removed(*owner_, measure);
-        clear_measure_layout_copies(measure);
-        if (measure == lm) break;
+loia::Vec<MeasureBase *> MeasureBaseList::take_all() {
+    for (MeasureBase *m : items_) {
+        m->list_index_ = MeasureBase::invalid_list_index;
     }
-    for (MeasureBase *m = fm; m != lm; m = m->next()) {
-        --size_;
-    }
-    --size_;
-    MeasureBase *pm = fm->prev();
-    MeasureBase *nm = lm->next();
-    if (pm) {
-        pm->set_next(nm);
-    } else {
-        first_ = nm;
-    }
-    if (nm) {
-        nm->set_prev(pm);
-    } else {
-        last_ = pm;
-    }
+    ticks_.clear();
+    loia::Vec<MeasureBase *> taken = loia::move(items_);
+    items_.clear();
+    return taken;
 }
 
-//---------------------------------------------------------
-//   change
-//---------------------------------------------------------
-
-void MeasureBaseList::change(MeasureBase *ob, MeasureBase *nb) {
-    if (owner_) source_child_removed(*owner_, ob);
-    if (owner_) source_child_added(*owner_, nb);
-    clear_measure_layout_copies(ob);
-    nb->set_prev(ob->prev());
-    nb->set_next(ob->next());
-    if (ob->prev()) {
-        ob->prev()->set_next(nb);
-    }
-    if (ob->next()) {
-        ob->next()->set_prev(nb);
-    }
-    if (ob == last_) {
-        last_ = nb;
-    }
-    if (ob == first_) {
-        first_ = nb;
-    }
-    if (nb->is_box()) {
-        nb->set_system(ob->system());
-    }
-    for (EngravingItem *e : nb->el()) {
-        e->set_ownership_parent(nb);
-    }
+void MeasureBaseList::push_front(MeasureBase *m) {
+    assert(m && m->list_index_ == MeasureBase::invalid_list_index);
+    items_.insert(items_.begin(), m);
+    ticks_.insert(ticks_.begin(), m->tick().ticks());
+    reindex_from(0);
+    if (owner_) source_child_added(*owner_, m);
 }
-
-//---------------------------------------------------------
-//   append
-//    append measure to the end of the list and update
-//    tick index
-//---------------------------------------------------------
 
 void MeasureBaseList::append(MeasureBase *m) {
-    assert(!m->next());
-    assert(!m->prev() || m->prev() == last_);
+    assert(m && m->list_index_ == MeasureBase::invalid_list_index);
+    const uint32_t idx = static_cast<uint32_t>(items_.size());
+    items_.push_back(m);
+    ticks_.push_back(m->tick().ticks());
+    m->list_index_ = idx;
+    if (owner_) source_child_added(*owner_, m);
+}
 
-    push_back(m);
-    tick_index_.emplace(m->tick().ticks(), m);
+void MeasureBaseList::insert_before(MeasureBase *before, MeasureBase *m) {
+    assert(m && m->list_index_ == MeasureBase::invalid_list_index);
+    if (!before) {
+        append(m);
+        return;
+    }
+    assert(before->list_index_ < items_.size() && items_[before->list_index_] == before);
+    const size_t idx = before->list_index_;
+    items_.insert(items_.begin() + idx, m);
+    ticks_.insert(ticks_.begin() + idx, m->tick().ticks());
+    reindex_from(idx);
+    if (owner_) source_child_added(*owner_, m);
+}
+
+void MeasureBaseList::insert_before(MeasureBase *before, loia::Span<MeasureBase *const> chain) {
+    if (chain.empty()) return;
+    const size_t idx = before ? static_cast<size_t>(before->list_index_) : items_.size();
+    assert(!before || (idx < items_.size() && items_[idx] == before));
+    const size_t count = chain.size();
+    const size_t old_size = items_.size();
+    items_.resize(old_size + count);
+    ticks_.resize(old_size + count);
+    for (size_t i = old_size; i > idx; --i) {
+        items_[i + count - 1] = items_[i - 1];
+        ticks_[i + count - 1] = ticks_[i - 1];
+    }
+    for (size_t i = 0; i < count; ++i) {
+        MeasureBase *m = chain[i];
+        assert(m && m->list_index_ == MeasureBase::invalid_list_index);
+        items_[idx + i] = m;
+        ticks_[idx + i] = m->tick().ticks();
+    }
+    reindex_from(idx);
+    if (owner_) {
+        for (MeasureBase *m : chain) {
+            source_child_added(*owner_, m);
+        }
+    }
+}
+
+void MeasureBaseList::remove(MeasureBase *m) {
+    assert(m && m->list_index_ < items_.size() && items_[m->list_index_] == m);
+    if (owner_) source_child_removed(*owner_, m);
+    clear_measure_layout_copies(m);
+    const size_t idx = m->list_index_;
+    m->list_index_ = MeasureBase::invalid_list_index;
+    items_.erase(items_.begin() + idx);
+    ticks_.erase(ticks_.begin() + idx);
+    reindex_from(idx);
+}
+
+void MeasureBaseList::remove(MeasureBase *fm, MeasureBase *lm) {
+    assert(fm && lm);
+    assert(fm->list_index_ < items_.size() && items_[fm->list_index_] == fm);
+    assert(lm->list_index_ < items_.size() && items_[lm->list_index_] == lm);
+    assert(fm->list_index_ <= lm->list_index_);
+    const size_t first_idx = fm->list_index_;
+    const size_t last_idx = lm->list_index_;
+    for (size_t i = first_idx; i <= last_idx; ++i) {
+        MeasureBase *measure = items_[i];
+        if (owner_) source_child_removed(*owner_, measure);
+        clear_measure_layout_copies(measure);
+        measure->list_index_ = MeasureBase::invalid_list_index;
+    }
+    items_.erase(items_.begin() + first_idx, items_.begin() + last_idx + 1);
+    ticks_.erase(ticks_.begin() + first_idx, ticks_.begin() + last_idx + 1);
+    reindex_from(first_idx);
+}
+
+void MeasureBaseList::sync_tick(uint32_t idx, int tick) {
+    if (idx < ticks_.size()) {
+        ticks_[idx] = tick;
+    }
 }
 
 Measure *MeasureBaseList::measure_by_tick(int tick) const {
-    if (empty() || tick > last_->end_tick().ticks()) {
+    if (empty() || tick > items_.back()->end_tick().ticks()) {
         return nullptr;
     }
 
-    auto it = tick_index_.upper_bound(tick);
-
-    if (it == tick_index_.begin()) {
-        MeasureBase *mb = it->second;
-
-        if (mb->is_measure()) {
-            return to_measure(mb);
-        }
-        return nullptr;
+    auto it = std::upper_bound(ticks_.begin(), ticks_.end(), tick);
+    const size_t pos = static_cast<size_t>(it - ticks_.begin());
+    if (pos == 0) {
+        return items_[0]->is_measure() ? to_measure(items_[0]) : nullptr;
     }
 
-    --it;
-    for (;; --it) {
-        if (it == tick_index_.begin()) {
-            MeasureBase *mb = it->second;
-
-            if (mb->is_measure()) {
-                return to_measure(mb);
-            }
-            return nullptr;
-        }
-
-        MeasureBase *mb = it->second;
+    for (size_t j = pos; j-- > 0;) {
+        MeasureBase *mb = items_[j];
         if (!mb) {
             break;
         }
-
         if (mb->is_measure()) {
             return to_measure(mb);
         }
@@ -893,33 +844,18 @@ Measure *MeasureBaseList::measure_by_tick(int tick) const {
 }
 
 MeasureBase *MeasureBaseList::first_measure_base_at_tick(int tick) const {
-    if (empty() || tick > last_->end_tick().ticks()) {
+    if (empty() || tick > items_.back()->end_tick().ticks()) {
         return nullptr;
     }
 
-    auto it = tick_index_.upper_bound(tick);
-
-    if (it != tick_index_.begin()) {
-        --it;
-    }
-    return it->second;
-}
-
-loia::Vec<MeasureBase *> MeasureBaseList::measure_bases_at_tick(int tick) const {
-    loia::Vec<MeasureBase *> result;
-    if (empty() || tick > last_->end_tick().ticks()) {
-        return result;
-    }
-
-    result = muse::values(tick_index_, tick);
-
-    return result;
+    auto it = std::upper_bound(ticks_.begin(), ticks_.end(), tick);
+    const size_t pos = static_cast<size_t>(it - ticks_.begin());
+    return items_[pos > 0 ? pos - 1 : 0];
 }
 
 void MeasureBaseList::update_tick_index() {
-    tick_index_.clear();
-
-    for (MeasureBase *mb = first_; mb; mb = mb->next()) {
-        tick_index_.emplace(mb->tick().ticks(), mb);
+    ticks_.resize(items_.size());
+    for (size_t i = 0; i < items_.size(); ++i) {
+        ticks_[i] = items_[i]->tick().ticks();
     }
 }

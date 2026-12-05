@@ -73,7 +73,8 @@ void mutate_shared_origin(SharedPart *shared, Part *origin, bool connecting);
 void mutate_stave_sharing_state(SharedPart &part, const Fraction &tick, const AuthoredStaveSharingState *state);
 void mutate_excerpt_membership(Excerpt *excerpt, bool adding);
 void mutate_insert_time(Score &score, Fraction tick, Fraction length, bool unmanaged = false);
-void mutate_measures(MeasureBase *first, MeasureBase *last, bool adding, bool move_staff_type_changes = true);
+void mutate_insert_measures(Score *score, MeasureBase *before, loia::Span<MeasureBase *const> chain, bool move_staff_type_changes = true);
+void mutate_remove_measures(MeasureBase *first, MeasureBase *last, bool move_staff_type_changes = true);
 void mutate_measure_repeat_count(Measure *measure, int count, staff_idx_t staff);
 
 struct MutationSession {

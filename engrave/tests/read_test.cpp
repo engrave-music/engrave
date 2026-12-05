@@ -1387,7 +1387,8 @@ TEST(Read, ScoreRangeWriteDiscardsCrossBoundaryNoteLinesWithDisposedStart) {
         replacement->set_timesig(Fraction(4, 4));
         replacement->set_ticks(Fraction(4, 4));
         replacement->set_tick(Fraction(0, 1));
-        mutate_measures(replacement, replacement, true);
+        MeasureBase *inserted[] = {replacement};
+        mutate_insert_measures(&master, nullptr, inserted);
         ASSERT_TRUE(range.write(&master, Fraction(0, 1)));
         cmd.commit();
     }

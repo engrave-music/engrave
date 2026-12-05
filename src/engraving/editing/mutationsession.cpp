@@ -151,20 +151,23 @@ void mutate_insert_time(Score &score, Fraction tick, Fraction length, bool unman
     apply_time_insertion(score, tick, length, unmanaged);
 }
 
-void mutate_measures(MeasureBase *first, MeasureBase *last, bool adding, bool move_staff_type_changes) {
+void mutate_insert_measures(Score *score, MeasureBase *before, loia::Span<MeasureBase *const> chain, bool move_staff_type_changes) {
+    if (chain.empty()) return;
+    note_change(chain.front());
+    if (chain.size() > 1) note_change(chain.back());
+
+    insert_measure_chain(score, before, chain, move_staff_type_changes);
+}
+
+void mutate_remove_measures(MeasureBase *first, MeasureBase *last, bool move_staff_type_changes) {
     note_change(first);
     note_change(last);
-    if (!adding) {
-        for (auto *item = first; item; item = item->next()) {
-            defer_root(*item, item->master_score()->eid_register()->enroll(*item));
-            if (item == last) break;
-        }
+    for (auto *item = first; item; item = item->next()) {
+        defer_root(*item, item->master_score()->eid_register()->enroll(*item));
+        if (item == last) break;
     }
 
-    if (adding)
-        insert_measure_chain(first, last, move_staff_type_changes);
-    else
-        remove_measure_chain(first, last, move_staff_type_changes);
+    remove_measure_chain(first, last, move_staff_type_changes);
 }
 
 void mutate_measure_repeat_count(Measure *measure, int count, staff_idx_t staff) {

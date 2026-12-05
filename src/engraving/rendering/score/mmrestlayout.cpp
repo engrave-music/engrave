@@ -173,6 +173,7 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
     mmr_measure->set_mm_rest_count(num_measures_in_mm_rest);
     mmr_measure->set_measure_number(first_measure->measure_number());
 
+    mmr_measure->mutldata()->mm_rest_first = first_measure;
     mmr_measure->mutldata()->mm_rest_last = last_measure;
 
     mmr_measure->set_repeat_start(first_measure->repeat_start() || last_measure->repeat_start());
@@ -195,10 +196,6 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
     }
 
     populate_display_copies(first_measure, last_measure, mmr_measure, ctx);
-
-    MeasureBase *nm = ctx.conf().is_show_v_box() ? last_measure->next() : last_measure->next_measure();
-    apply_change_mmrest_next(mmr_measure, nm);
-    apply_change_mmrest_prev(mmr_measure, first_measure->prev());
 }
 
 void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last_measure, Measure *mmr_measure, LayoutContext &ctx) {

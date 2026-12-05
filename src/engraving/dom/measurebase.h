@@ -28,8 +28,8 @@
  Definition of MeasureBase class.
 */
 
-#include <loia/btree.h>
 #include <loia/fn.h>
+#include <loia/span.h>
 #include <loia/vec.h>
 
 #include "engravingitem.h"
@@ -88,17 +88,17 @@ public:
 
     void set_score_impl(Score *s);
 
-    MeasureBase *next() const { return next_; }
+    static constexpr uint32_t invalid_list_index = ~uint32_t{0};
+
+    uint32_t list_index() const noexcept { return list_index_; }
+
+    MeasureBase *next() const;
 
     MeasureBase *next_mm() const;
 
-    void set_next(MeasureBase *e) { next_ = e; }
-
-    MeasureBase *prev() const { return prev_; }
+    MeasureBase *prev() const;
 
     MeasureBase *prev_mm() const;
-
-    void set_prev(MeasureBase *e) { prev_ = e; }
 
     MeasureBase *top() const;
 
@@ -200,8 +200,9 @@ protected:
     ElementList el_; // Measure(/tick) relative -elements: with defined start time
                      // but outside the staff
 private:
-    MeasureBase *next_ = nullptr;
-    MeasureBase *prev_ = nullptr;
+    friend struct MeasureBaseList;
+
+    uint32_t list_index_ = invalid_list_index;
 
     Fraction tick_ = Fraction(0, 1);
 };
@@ -209,42 +210,39 @@ private:
 struct MeasureBaseList {
     explicit MeasureBaseList(Score *owner = nullptr);
 
-    MeasureBase *first() const { return first_; }
+    MeasureBase *first() const { return items_.empty() ? nullptr : items_.front(); }
 
-    MeasureBase *last() const { return last_; }
+    MeasureBase *last() const { return items_.empty() ? nullptr : items_.back(); }
+
+    const loia::Vec<MeasureBase *> &items() const noexcept { return items_; }
+
+    MeasureBase *at(size_t idx) const noexcept { return idx < items_.size() ? items_[idx] : nullptr; }
 
     void clear();
-    void add(MeasureBase *);
-    void remove(MeasureBase *);
-    void insert(MeasureBase *, MeasureBase *);
-    void remove(MeasureBase *, MeasureBase *);
-    void change(MeasureBase *o, MeasureBase *n);
+    loia::Vec<MeasureBase *> take_all();
+    void push_front(MeasureBase *m);
+    void append(MeasureBase *m);
+    void insert_before(MeasureBase *before, MeasureBase *m);
+    void insert_before(MeasureBase *before, loia::Span<MeasureBase *const> chain);
+    void remove(MeasureBase *m);
+    void remove(MeasureBase *fm, MeasureBase *lm);
 
-    int size() const { return size_; }
+    int size() const { return static_cast<int>(items_.size()); }
 
-    bool empty() const { return size_ == 0; }
+    bool empty() const { return items_.empty(); }
 
-    void append(MeasureBase *);
-
+    void sync_tick(uint32_t idx, int tick);
     void update_tick_index();
 
     Measure *measure_by_tick(int tick) const;
     MeasureBase *first_measure_base_at_tick(int tick) const;
-    loia::Vec<MeasureBase *> measure_bases_at_tick(int tick) const;
 
 private:
-    void push_back(MeasureBase *m);
-    void push_front(MeasureBase *m);
+    void reindex_from(size_t start_idx);
 
     Score *owner_ = nullptr;
-    int size_ = 0;
-    MeasureBase *first_ = nullptr;
-    MeasureBase *last_ = nullptr;
-
-    // At a tick there can be any number of MeasureBases
-    // There can only be one Measure
-    // There can be any number of Boxes
-    loia::BTreeMultiMap<int, MeasureBase *> tick_index_;
+    loia::Vec<MeasureBase *> items_;
+    loia::Vec<int> ticks_;
 };
 } // namespace mu::engraving
 #endif

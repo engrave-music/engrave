@@ -308,7 +308,6 @@ void ReadContext::set_mm_rest_end_measures() {
         }
         Measure *last = to_measure(linked_element);
         mmrest->mutldata()->mm_rest_last = last;
-        mmrest->set_next(last->next());
     }
 }
 

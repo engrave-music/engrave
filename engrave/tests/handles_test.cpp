@@ -994,10 +994,11 @@ TEST(Handles, SourceSubtreeRemovalAndReinsertionPreserveHandles) {
         ASSERT_TRUE(handles[i].is_valid());
         ASSERT_EQ(registry.live_item(handles[i]), objects[i]);
     }
+    MeasureBase *next_mb = measure->next();
     master.measures()->remove(measure);
     for (auto handle : handles) EXPECT_EQ(registry.live_item(handle), nullptr);
     EXPECT_EQ(measure->ownership_parent(), &master);
-    master.measures()->add(measure);
+    master.measures()->insert_before(next_mb, measure);
     for (std::size_t i = 0; i != objects.size(); ++i) {
         EXPECT_EQ(registry.handle_of(objects[i]), handles[i]);
         EXPECT_EQ(registry.live_item(handles[i]), objects[i]);

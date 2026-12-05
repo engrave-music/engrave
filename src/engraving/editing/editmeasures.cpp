@@ -53,11 +53,10 @@ using namespace mu::engraving;
 
 //    remember clefs at the end of previous measure
 
-static loia::Vec<Clef *> get_courtesy_clefs(Measure *m) {
-    Score *score = m->score();
+static loia::Vec<Clef *> get_courtesy_clefs(Score *score, MeasureBase *prev_mb) {
     loia::Vec<Clef *> start_clefs;
-    if (m->prev() && m->prev()->is_measure()) {
-        Measure *prev_measure = to_measure(m->prev());
+    if (prev_mb && prev_mb->is_measure()) {
+        Measure *prev_measure = to_measure(prev_mb);
         const Segment *clef_seg = prev_measure->find_segment_r(SegmentType::CLEF | SegmentType::HEADER_CLEF, prev_measure->ticks());
         if (clef_seg) {
             for (size_t st = 0; st < score->nstaves(); ++st) {
@@ -71,13 +70,15 @@ static loia::Vec<Clef *> get_courtesy_clefs(Measure *m) {
     return start_clefs;
 }
 
-void mu::engraving::insert_measure_chain(MeasureBase *fm, MeasureBase *lm, bool move_stc_value) {
-    Score *score = fm->score();
+void mu::engraving::insert_measure_chain(Score *score, MeasureBase *before, loia::Span<MeasureBase *const> chain, bool move_stc_value) {
+    if (chain.empty()) return;
+    MeasureBase *fm = chain.front();
+    MeasureBase *lm = chain.back();
+    if (!score) score = fm->score();
 
     loia::Vec<Clef *> clefs;
     loia::Vec<Clef *> prev_measure_clefs;
     loia::Vec<KeySig *> keys;
-    Segment *fs = nullptr;
     Segment *ls = nullptr;
     loia::Vec<RepeatSegmentInfo> old_segments;
     if (fm->is_measure()) {
@@ -86,36 +87,42 @@ void mu::engraving::insert_measure_chain(MeasureBase *fm, MeasureBase *lm, bool 
         old_segments = score->repeat_segment_info_list(/*expandRepeats*/ true);
 
         score->invalidate_repeat_list();
-        fs = to_measure(fm)->first();
-        ls = to_measure(lm)->last();
-        for (Segment *s = fs; s && s != ls; s = s->next1()) {
-            if (!(s->segment_type() & (SegmentType::CLEF | SegmentType::HEADER_CLEF | SegmentType::KEY_SIG))) {
-                continue;
-            }
-            for (track_idx_t track = 0; track < score->ntracks(); track += ::mu::engraving::voices) {
-                EngravingItem *e = s->element(track);
-                if (!e || e->generated()) {
+        ls = lm->is_measure() ? to_measure(lm)->last() : nullptr;
+        for (MeasureBase *mb : chain) {
+            if (!mb->is_measure()) continue;
+            for (Segment *s = to_measure(mb)->first(); s && s != ls; s = s->next()) {
+                if (!(s->segment_type() & (SegmentType::CLEF | SegmentType::HEADER_CLEF | SegmentType::KEY_SIG))) {
                     continue;
                 }
-                if (e->is_clef()) {
-                    clefs.push_back(to_clef(e));
-                } else if (e->is_key_sig()) {
-                    keys.push_back(to_key_sig(e));
+                for (track_idx_t track = 0; track < score->ntracks(); track += ::mu::engraving::voices) {
+                    EngravingItem *e = s->element(track);
+                    if (!e || e->generated()) {
+                        continue;
+                    }
+                    if (e->is_clef()) {
+                        clefs.push_back(to_clef(e));
+                    } else if (e->is_key_sig()) {
+                        keys.push_back(to_key_sig(e));
+                    }
                 }
             }
         }
-        prev_measure_clefs = get_courtesy_clefs(to_measure(fm));
+        MeasureBase *prev_mb = before ? before->prev() : score->last();
+        prev_measure_clefs = get_courtesy_clefs(score, prev_mb);
     }
-    score->measures()->insert(fm, lm);
+    score->measures()->insert_before(before, chain);
 
     if (fm->is_measure()) {
         score->update_ticks_and_time_sig_map();
         score->insert_time(fm->tick(), lm->end_tick() - fm->tick(), old_segments);
 
-        for (Segment *s = fs; s && s != ls; s = s->next1()) {
-            for (EngravingItem *e : s->annotations()) {
-                if (e->is_instrument_change()) {
-                    e->part()->set_instrument_at(*to_instrument_change(e)->instrument(), s->tick());
+        for (MeasureBase *mb : chain) {
+            if (!mb->is_measure()) continue;
+            for (Segment *s = to_measure(mb)->first(); s && s != ls; s = s->next()) {
+                for (EngravingItem *e : s->annotations()) {
+                    if (e->is_instrument_change()) {
+                        e->part()->set_instrument_at(*to_instrument_change(e)->instrument(), s->tick());
+                    }
                 }
             }
         }
@@ -287,6 +294,7 @@ void mu::engraving::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool 
         }
     }
 
+    MeasureBase *prev_mb = fm->prev();
     score->measures()->remove(fm, lm);
 
     if (fm->is_measure()) {
@@ -310,7 +318,7 @@ void mu::engraving::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool 
         }
 
         // remember clefs at the end of previous measure
-        const auto clefs = get_courtesy_clefs(to_measure(fm));
+        const auto clefs = get_courtesy_clefs(score, prev_mb);
 
         score->insert_time(tick1, -(tick2 - tick1), old_segments);
 
@@ -342,16 +350,4 @@ void mu::engraving::apply_change_mmrest(Measure *m, Measure *mmrest) { m->set_mm
 
 void mu::engraving::apply_measure_repeat_count(Measure *measure, int count, staff_idx_t staff) {
     measure->set_measure_repeat_count(count, staff);
-}
-
-void mu::engraving::apply_change_mmrest_next(Measure *mmrest, MeasureBase *next) {
-    assert(mmrest->is_mm_rest());
-
-    mmrest->set_next(next);
-}
-
-void mu::engraving::apply_change_mmrest_prev(Measure *mmrest, MeasureBase *prev) {
-    assert(mmrest->is_mm_rest());
-
-    mmrest->set_prev(prev);
 }

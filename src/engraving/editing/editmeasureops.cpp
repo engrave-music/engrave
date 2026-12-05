@@ -266,15 +266,14 @@ MeasureBase *Score::insert_box(MeasureBase *box, MeasureBase *before_measure, co
     }
 
     box->set_tick(tick);
-    box->set_next(before_measure);
-    box->set_prev(before_measure ? before_measure->prev() : last());
     box->set_size_is_spatium_dependent(!is_title_frame);
 
     if (type == ElementType::FBOX) {
         to_f_box(box)->init();
     }
 
-    mutate_measures(box, box, true);
+    MeasureBase *inserted[] = {box};
+    mutate_insert_measures(this, before_measure, inserted);
 
     if (options.clone_box_to_all_parts) {
         box->manage_exclusion_from_parts(/*exclude =*/false);
@@ -837,7 +836,7 @@ void Score::remove_measures(Measure *m1, Measure *m2, bool preserve_ties, bool m
     EditSystemLocks::remove_system_locks_on_remove_measures(this, m1, m2);
     EditPageLocks::remove_page_locks_on_remove_measures(this, m1, m2);
 
-    mutate_measures(m1, m2, false, move_staff_type_changes);
+    mutate_remove_measures(m1, m2, move_staff_type_changes);
 }
 
 void Score::change_measure_repeat_count(Measure *m, int new_count, staff_idx_t staff_idx) {

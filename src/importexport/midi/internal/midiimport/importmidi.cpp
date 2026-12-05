@@ -348,7 +348,6 @@ void MTrack::process_meta(int tick, const MidiEvent &mm) {
             if (!measure->is_v_box()) {
                 measure = Factory::create_v_box(cs);
                 measure->set_tick(Fraction(0, 1));
-                measure->set_next(cs->first());
                 cs->measures()->append(measure);
             }
             measure->add(text);

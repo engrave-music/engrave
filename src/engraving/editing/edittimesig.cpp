@@ -257,32 +257,21 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *start_measure, Measure
                 apply_change_start_end_spanner(i.value, i.value->start_element(), nullptr);
             }
         }
+        MeasureBase *after = m2->next();
         s->remove_measures(m1, m2, true);
 
-        Measure *new_first_measure = nullptr;
-        Measure *new_last_measure = nullptr;
+        loia::Vec<MeasureBase *> new_chain;
+        new_chain.reserve(static_cast<size_t>(new_measures));
         Fraction tick = start_measure->tick();
         for (int i = 0; i < new_measures; ++i) {
             Measure *m = Factory::create_measure(s);
-            m->set_prev(new_last_measure);
-            if (new_last_measure) {
-                new_last_measure->set_next(m);
-            }
             m->set_timesig(new_time_sig);
             m->set_ticks(new_time_sig);
             m->set_tick(tick);
             tick += m->ticks();
-            new_last_measure = m;
-            if (new_first_measure == 0) {
-                new_first_measure = m;
-            }
+            new_chain.push_back(m);
         }
-        //
-        // insert new calculated measures
-        //
-        new_first_measure->set_prev(m1->prev());
-        new_last_measure->set_next(m2->next());
-        mutate_measures(new_first_measure, new_last_measure, true);
+        mutate_insert_measures(s, after, new_chain);
         for (const auto &[part, states] : preserved_states) {
             for (const auto &[state_tick, state] : states) mutate_stave_sharing_state(*part, state_tick, &state);
         }
