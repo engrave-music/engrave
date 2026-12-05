@@ -27,6 +27,7 @@
 #include "chord.h"
 #include "chordrest.h"
 #include "chordtextlinebase.h"
+#include "guitarbend.h"
 #include "laissezvib.h"
 #include "line.h"
 #include "location.h"
@@ -306,7 +307,7 @@ void Spanner::remove_impl(EngravingItem *e) {
     if (has_layout_data()) muse::remove(mutldata()->segments, ss);
 }
 
-void Spanner::removed_impl() {
+void Spanner::detach_all_segments() {
     if (is_slur_tie()) {
         if (has_layout_data()) {
             auto *st = static_cast<SlurTie *>(this);
@@ -317,10 +318,28 @@ void Spanner::removed_impl() {
         }
         return;
     }
+    if (has_value_line_segments()) {
+        if (has_layout_data()) {
+            auto *line = static_cast<SLine *>(this);
+            const size_t n = line->value_line_segment_count();
+            for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
+                line->move_value_line_segment_to_system(i, nullptr);
+            }
+            if (is_guitar_bend()) {
+                static_cast<GuitarBend *>(this)->detach_hold_segments();
+            }
+        }
+        return;
+    }
+    if (!has_layout_data()) return;
     for (SpannerSegment *seg : ldata()->segments) {
-        seg->move_to_system(nullptr);
+        if (seg->system()) {
+            seg->move_to_system(nullptr);
+        }
     }
 }
+
+void Spanner::removed_impl() { detach_all_segments(); }
 
 //
 //    Remove the Spanner and its segments from objects which may know about them
@@ -339,23 +358,7 @@ void Spanner::remove_unmanaged() {
 }
 
 void Spanner::remove_unmanaged_impl() {
-    if (is_slur_tie()) {
-        if (has_layout_data()) {
-            auto *st = static_cast<SlurTie *>(this);
-            const size_t n = st->mutldata()->slur_segments.size();
-            for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
-                if (st->mutldata()->slur_segments[i].system) {
-                    st->move_segment_to_system(i, nullptr);
-                }
-            }
-        }
-    } else {
-        for (SpannerSegment *ss : spanner_segments()) {
-            if (ss->system()) {
-                ss->move_to_system(nullptr);
-            }
-        }
-    }
+    detach_all_segments();
     score()->remove_unmanaged_spanner(this);
 }
 
@@ -1093,6 +1096,9 @@ size_t Spanner::nsegments() const {
     if (is_slur_tie()) {
         return static_cast<const SlurTie *>(this)->slur_segments().size();
     }
+    if (has_value_line_segments()) {
+        return static_cast<const SLine *>(this)->value_line_segment_count();
+    }
     return spanner_segments().size();
 }
 
@@ -1146,6 +1152,13 @@ void Spanner::erase_spanner_segments() {
         static_cast<SlurTie *>(this)->erase_slur_segments();
         return;
     }
+    if (has_value_line_segments()) {
+        static_cast<SLine *>(this)->erase_value_line_segments();
+        if (is_guitar_bend()) {
+            static_cast<GuitarBend *>(this)->erase_hold_segments();
+        }
+        return;
+    }
     if (!has_layout_data()) return;
     auto &segments = mutldata()->segments;
     for (auto *segment : segments) {
@@ -1159,6 +1172,10 @@ void Spanner::erase_spanner_segments() {
 void Spanner::erase_detached_segments() {
     if (is_slur_tie()) {
         static_cast<SlurTie *>(this)->erase_detached_slur_segments();
+        return;
+    }
+    if (has_value_line_segments()) {
+        static_cast<SLine *>(this)->erase_detached_value_line_segments();
         return;
     }
     if (!has_layout_data()) return;

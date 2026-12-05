@@ -22,12 +22,17 @@
 
 #include "line.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include "anchors.h"
+#include "authoredoverride.h"
 #include "barline.h"
 #include "chord.h"
 #include "containers.h"
 #include "dynamic.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
+#include "engraving/internal/engravingfont.h"
 #include "engraving/rendering/score/scorerenderer.h"
 #include "glissando.h"
 #include "gradualtempochange.h"
@@ -62,6 +67,89 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
+double LineSegmentDataBase::mag_s(const Score *score) const noexcept {
+    return score ? mag * (score->style().spatium() / score->style().default_spatium()) : mag;
+}
+
+PointF LineSegmentDataBase::page_pos() const {
+    PointF p = effective_pos();
+    if (!system) {
+        return p;
+    }
+    if (on_staff) {
+        p.rx() += system->page_x();
+        const staff_idx_t idx = staff_idx();
+        if (idx != muse::nidx && idx < system->staves().size()) {
+            p.ry() += system->staff_ypage(idx);
+        }
+    } else if (system->page()) {
+        p += system->page_pos();
+    }
+    return p;
+}
+
+void fill_symbol_line(SymbolLineSegmentData &seg, const Score *score, SymId start, SymId fill) {
+    const double w = seg.pos2().x();
+    const double mag = seg.mag_s(score);
+    const EngravingFontPtr f = score->engraving_font();
+
+    seg.symbols.clear();
+    seg.symbols.push_back(start);
+    const double w1 = f->advance(start, mag);
+    const double w2 = f->advance(fill, mag);
+    const int n = lrint((w - w1) / w2);
+    for (int i = 0; i < n; ++i) {
+        seg.symbols.push_back(fill);
+    }
+    seg.bbox = f->bbox(seg.symbols, mag);
+}
+
+void fill_symbol_line(SymbolLineSegmentData &seg, const Score *score, SymId start, SymId fill, SymId end) {
+    const double w = seg.pos2().x();
+    const double mag = seg.mag_s(score);
+    const EngravingFontPtr f = score->engraving_font();
+
+    seg.symbols.clear();
+    seg.symbols.push_back(start);
+    const double w1 = f->advance(start, mag);
+    const double w2 = f->advance(fill, mag);
+    const double w3 = f->advance(end, mag);
+    const int n = lrint((w - w1 - w3) / w2);
+    for (int i = 0; i < n; ++i) {
+        seg.symbols.push_back(fill);
+    }
+    seg.symbols.push_back(end);
+    seg.bbox = f->bbox(seg.symbols, mag);
+}
+
+namespace {
+template <typename Fn>
+decltype(auto) visit_value_line_segments(SLine *line, Fn &&fn) {
+    switch (line->type()) {
+        case ElementType::LYRICSLINE:
+        case ElementType::PARTIAL_LYRICSLINE: return fn(static_cast<LyricsLine *>(line)->mutldata()->segments);
+        case ElementType::TRILL: return fn(static_cast<Trill *>(line)->mutldata()->segments);
+        case ElementType::VIBRATO: return fn(static_cast<Vibrato *>(line)->mutldata()->segments);
+        case ElementType::GLISSANDO: return fn(static_cast<Glissando *>(line)->mutldata()->segments);
+        case ElementType::GUITAR_BEND: return fn(static_cast<GuitarBend *>(line)->mutldata()->bend_segments);
+        default: ASSERT_X("SLine::visit_value_line_segments: unexpected type"); std::abort();
+    }
+}
+
+template <typename Fn>
+decltype(auto) visit_value_line_segments_const(const SLine *line, Fn &&fn) {
+    switch (line->type()) {
+        case ElementType::LYRICSLINE:
+        case ElementType::PARTIAL_LYRICSLINE: return fn(static_cast<const LyricsLine *>(line)->lyrics_segments());
+        case ElementType::TRILL: return fn(static_cast<const Trill *>(line)->trill_segments());
+        case ElementType::VIBRATO: return fn(static_cast<const Vibrato *>(line)->vibrato_segments());
+        case ElementType::GLISSANDO: return fn(static_cast<const Glissando *>(line)->glissando_segments());
+        case ElementType::GUITAR_BEND: return fn(static_cast<const GuitarBend *>(line)->bend_segments());
+        default: ASSERT_X("SLine::visit_value_line_segments_const: unexpected type"); std::abort();
+    }
+}
+} // namespace
+
 LineSegment::LineSegment(const ElementType &type, SLine *sp, ElementFlags f) : SpannerSegment(type, sp, f) {}
 
 LineSegment::LineSegment(const LineSegment &s) : LineSegment(s.type(), s) {}
@@ -123,15 +211,10 @@ SLine::SLine(ElementType type, const SLine &s) : Spanner(type, s) {
 
 LineSegment *SLine::create_line_segment() {
     switch (type()) {
-        case ElementType::GLISSANDO: return static_cast<Glissando *>(this)->create_line_segment_impl();
         case ElementType::GRADUAL_TEMPO_CHANGE: return static_cast<GradualTempoChange *>(this)->create_line_segment_impl();
-        case ElementType::GUITAR_BEND: return static_cast<GuitarBend *>(this)->create_line_segment_impl();
-        case ElementType::GUITAR_BEND_HOLD: return static_cast<GuitarBendHold *>(this)->create_line_segment_impl();
         case ElementType::HAIRPIN: return static_cast<Hairpin *>(this)->create_line_segment_impl();
         case ElementType::HARMONIC_MARK: return static_cast<HarmonicMark *>(this)->create_line_segment_impl();
         case ElementType::LET_RING: return static_cast<LetRing *>(this)->create_line_segment_impl();
-        case ElementType::LYRICSLINE: return static_cast<LyricsLine *>(this)->create_line_segment_impl();
-        case ElementType::PARTIAL_LYRICSLINE: return static_cast<PartialLyricsLine *>(this)->create_line_segment_impl();
         case ElementType::NOTELINE: return static_cast<NoteLine *>(this)->create_line_segment_impl();
         case ElementType::OTTAVA: return static_cast<Ottava *>(this)->create_line_segment_impl();
         case ElementType::PALM_MUTE: return static_cast<PalmMute *>(this)->create_line_segment_impl();
@@ -139,12 +222,176 @@ LineSegment *SLine::create_line_segment() {
         case ElementType::PICK_SCRAPE: return static_cast<PickScrape *>(this)->create_line_segment_impl();
         case ElementType::RASGUEADO: return static_cast<Rasgueado *>(this)->create_line_segment_impl();
         case ElementType::TEXTLINE: return static_cast<TextLine *>(this)->create_line_segment_impl();
-        case ElementType::TRILL: return static_cast<Trill *>(this)->create_line_segment_impl();
-        case ElementType::VIBRATO: return static_cast<Vibrato *>(this)->create_line_segment_impl();
         case ElementType::VOLTA: return static_cast<Volta *>(this)->create_line_segment_impl();
         case ElementType::WHAMMY_BAR: return static_cast<WhammyBar *>(this)->create_line_segment_impl();
         default: ASSERT_X("SLine::create_line_segment(): unexpected type"); return nullptr;
     }
+}
+
+size_t SLine::value_line_segment_count() const {
+    if (!has_value_line_segments() || !is_layout_data_current()) return 0;
+    return visit_value_line_segments_const(this, [](const auto &segs) { return segs.size(); });
+}
+
+LineSegmentDataBase *SLine::value_line_segment_at(size_t idx) {
+    if (!has_value_line_segments() || !is_layout_data_current()) return nullptr;
+    return visit_value_line_segments(this, [idx](auto &segs) -> LineSegmentDataBase * { return idx < segs.size() ? &segs[idx] : nullptr; });
+}
+
+const LineSegmentDataBase *SLine::value_line_segment_at(size_t idx) const {
+    if (!has_value_line_segments() || !is_layout_data_current()) return nullptr;
+    return visit_value_line_segments_const(
+        this, [idx](const auto &segs) -> const LineSegmentDataBase * { return idx < segs.size() ? &segs[idx] : nullptr; });
+}
+
+LineSegmentDataBase *SLine::front_value_line_segment() { return value_line_segment_at(0); }
+
+const LineSegmentDataBase *SLine::front_value_line_segment() const { return value_line_segment_at(0); }
+
+LineSegmentDataBase *SLine::back_value_line_segment() {
+    const size_t n = value_line_segment_count();
+    return n > 0 ? value_line_segment_at(n - 1) : nullptr;
+}
+
+const LineSegmentDataBase *SLine::back_value_line_segment() const {
+    const size_t n = value_line_segment_count();
+    return n > 0 ? value_line_segment_at(n - 1) : nullptr;
+}
+
+void SLine::move_value_line_segment_to_system(uint32_t seg_idx, System *s) {
+    if (!has_value_line_segments()) return;
+    const ElementType seg_type = spanner_segment_type(type());
+    visit_value_line_segments(this, [&](auto &segs) {
+        IF_ASSERT_FAILED(seg_idx < segs.size()) { return; }
+        auto &seg = segs[seg_idx];
+        if (s) {
+            seg.authored_ordinal = seg_idx;
+            if (is_guitar_bend()) {
+                apply_guitar_bend_segment_overrides(*static_cast<GuitarBend *>(this), {AuthoredChildRole::SPANNER_SEGMENT, seg_idx},
+                                                    *reinterpret_cast<GuitarBendSegmentData *>(&seg));
+            } else {
+                apply_line_segment_overrides(*this, {AuthoredChildRole::SPANNER_SEGMENT, seg_idx}, seg);
+            }
+        }
+        if (seg.system == s) {
+            return;
+        }
+        if (seg.system) {
+            seg.system->remove_segment_ref(this, seg_idx, seg_type);
+        }
+        seg.system = s;
+        if (s) {
+            s->add_segment_ref(this, seg_idx, seg_type);
+        }
+    });
+}
+
+uint32_t SLine::get_next_value_line_segment(System *system) {
+    uint32_t found = UINT32_MAX;
+    visit_value_line_segments(this, [&](auto &segs) {
+        uint32_t detached = UINT32_MAX;
+        for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+            if (segs[i].system == system) {
+                found = i;
+                break;
+            }
+            if (detached == UINT32_MAX && !segs[i].system) {
+                detached = i;
+            }
+        }
+        if (found == UINT32_MAX) {
+            found = detached;
+        }
+        if (found == UINT32_MAX) {
+            found = static_cast<uint32_t>(segs.size());
+            segs.emplace_back();
+        }
+    });
+    move_value_line_segment_to_system(found, system);
+    return found;
+}
+
+void SLine::fixup_value_line_segments(uint32_t target_number) {
+    if (!has_value_line_segments()) return;
+    const ElementType seg_type = spanner_segment_type(type());
+    visit_value_line_segments(this, [&](auto &segs) {
+        while (segs.size() > target_number) {
+            const uint32_t idx = static_cast<uint32_t>(segs.size() - 1);
+            if (segs.back().system) {
+                segs.back().system->remove_segment_ref(this, idx, seg_type);
+                segs.back().system = nullptr;
+            }
+            segs.pop_back();
+        }
+        while (segs.size() < target_number) {
+            segs.emplace_back();
+        }
+        for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+            segs[i].authored_ordinal = i;
+            if (is_guitar_bend()) {
+                apply_guitar_bend_segment_overrides(*static_cast<GuitarBend *>(this), {AuthoredChildRole::SPANNER_SEGMENT, i},
+                                                    *reinterpret_cast<GuitarBendSegmentData *>(&segs[i]));
+            } else {
+                apply_line_segment_overrides(*this, {AuthoredChildRole::SPANNER_SEGMENT, i}, segs[i]);
+            }
+        }
+    });
+}
+
+void SLine::erase_value_line_segments() {
+    if (!has_value_line_segments() || !has_layout_data()) return;
+    const ElementType seg_type = spanner_segment_type(type());
+    visit_value_line_segments(this, [&](auto &segs) {
+        for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+            if (segs[i].system) {
+                segs[i].system->remove_segment_ref(this, i, seg_type);
+                segs[i].system = nullptr;
+            }
+        }
+        segs.clear();
+    });
+}
+
+void SLine::erase_detached_value_line_segments() {
+    if (!has_value_line_segments() || !has_layout_data()) return;
+    const ElementType seg_type = spanner_segment_type(type());
+    visit_value_line_segments(this, [&](auto &segs) {
+        uint32_t write = 0;
+        for (uint32_t read = 0; read < static_cast<uint32_t>(segs.size()); ++read) {
+            if (!segs[read].system) {
+                continue;
+            }
+            if (write != read) {
+                segs[write] = loia::move(segs[read]);
+                segs[write].authored_ordinal = write;
+                segs[write].system->remap_segment_ref(this, read, write, seg_type);
+            }
+            ++write;
+        }
+        segs.resize(write);
+    });
+}
+
+void SLine::sort_value_line_segments_by_system() {
+    if (!has_value_line_segments() || !has_layout_data()) return;
+    const ElementType seg_type = spanner_segment_type(type());
+    visit_value_line_segments(this, [&](auto &segs) {
+        for (const auto &seg : segs) {
+            if (seg.system) {
+                seg.system->remove_spanner_refs(this, seg_type);
+            }
+        }
+        std::ranges::stable_sort(segs, {}, [](const auto &seg) {
+            const auto *system = seg.system;
+            return system ? system->first_measure()->tick() : Fraction::max();
+        });
+        for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+            segs[i].authored_ordinal = i;
+            if (segs[i].system) {
+                segs[i].system->add_segment_ref(this, i, seg_type);
+            }
+        }
+    });
 }
 
 PointF SLine::line_pos(Grip grip, System **system) const {
@@ -217,6 +464,16 @@ PointF SLine::line_pos_impl(Grip grip, System **system) const {
 //    used to create an element suitable for palette
 
 void SLine::set_len(double l) {
+    if (has_value_line_segments()) {
+        if (value_line_segment_count() == 0) {
+            fixup_value_line_segments(1);
+        }
+        if (LineSegmentDataBase *s = front_value_line_segment()) {
+            s->pos = PointF();
+            s->p2 = PointF(l, 0);
+        }
+        return;
+    }
     if (spanner_segments().empty()) {
         add(create_line_segment());
     }

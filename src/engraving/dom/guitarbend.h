@@ -26,12 +26,15 @@
 #include <loia/optional.h>
 #include <loia/string.h>
 
+#include "draw/types/painterpath.h"
 #include "engravingitem.h"
 #include "line.h"
 #include "property.h"
-#include "textbase.h"
+#include "valuetext.h"
 
 namespace mu::engraving {
+struct Note;
+
 enum class GuitarBendType : unsigned char {
     BEND,
     PRE_BEND,
@@ -50,6 +53,22 @@ enum class GuitarBendShowHoldLine : unsigned char {
     HIDE,
 };
 
+struct GuitarBendSegmentData : LineSegmentDataBase {
+    PointF vertex_point;
+    PointF vertex_point_off;
+    muse::draw::PainterPath path;
+    PolygonF arrow;
+    loia::Optional<ValueTextData> bend_text;
+};
+
+struct GuitarBendHoldSegmentData : LineSegmentDataBase {
+    static constexpr uint32_t no_bend_segment = ~uint32_t{0};
+    SymIdList sym_ids;
+    double dash_length = 3.0;
+    uint32_t start_bend_seg_idx = no_bend_segment;
+    uint32_t end_bend_seg_idx = no_bend_segment;
+};
+
 struct GuitarBend final : SLine {
 private:
     DECLARE_CLASSOF(ElementType::GUITAR_BEND)
@@ -64,8 +83,6 @@ public:
     GuitarBend(EngravingObject *parent);
     GuitarBend(const GuitarBend &);
     ~GuitarBend();
-
-    LineSegment *create_line_segment_impl();
 
     Note *start_note() const;
     Note *start_note_of_chain() const;
@@ -107,9 +124,32 @@ public:
 
     void update_hold_line();
 
-    GuitarBendHold *hold_line() const { return ldata()->hold_line; }
+    bool has_hold_line() const { return is_layout_data_current() && ldata()->has_hold_line; }
 
     double line_width() const;
+    double hold_line_width() const;
+
+    const loia::Vec<GuitarBendSegmentData> &bend_segments() const;
+    GuitarBendSegmentData *bend_segment_at(size_t idx);
+    const GuitarBendSegmentData *bend_segment_at(size_t idx) const;
+    GuitarBendSegmentData *front_bend_segment();
+    const GuitarBendSegmentData *front_bend_segment() const;
+    GuitarBendSegmentData *back_bend_segment();
+    const GuitarBendSegmentData *back_bend_segment() const;
+
+    const loia::Vec<GuitarBendHoldSegmentData> &hold_segments() const;
+    GuitarBendHoldSegmentData *hold_segment_at(size_t idx);
+    const GuitarBendHoldSegmentData *hold_segment_at(size_t idx) const;
+    GuitarBendHoldSegmentData *front_hold_segment();
+    const GuitarBendHoldSegmentData *front_hold_segment() const;
+    GuitarBendHoldSegmentData *back_hold_segment();
+    const GuitarBendHoldSegmentData *back_hold_segment() const;
+
+    void move_hold_segment_to_system(uint32_t seg_idx, System *s);
+    void fixup_hold_segments(uint32_t target_number);
+    void erase_hold_segments();
+    void detach_hold_segments();
+    bool hold_either_end_visible() const;
 
     DirectionV dive_tab_pos() const { return dive_tab_pos_; }
 
@@ -135,8 +175,24 @@ public:
 
     struct LayoutData : public SLine::LayoutData {
     public:
-        GuitarBendHold *hold_line = nullptr;
-        ~LayoutData();
+        loia::Vec<GuitarBendSegmentData> bend_segments;
+
+        bool has_hold_line = false;
+        Fraction hold_tick = Fraction(-1, 1);
+        Fraction hold_ticks = Fraction(0, 1);
+        Note *hold_start_note = nullptr;
+        Note *hold_end_note = nullptr;
+        Color hold_color;
+        Spatium hold_line_width = 0.15_sp;
+        LineType hold_line_style = LineType::DASHED;
+        double hold_dash_line_len = 5.0;
+        double hold_dash_gap_len = 5.0;
+        bool hold_visible = true;
+        bool hold_autoplace = true;
+        int hold_z = -1;
+        loia::Vec<GuitarBendHoldSegmentData> hold_segments;
+
+        ~LayoutData() noexcept;
 
         bool up() const { return up_; }
 
@@ -177,138 +233,5 @@ private:
     VibratoType dip_vibrato_type_ = VibratoType::NONE;
     bool is_slack_ = false;
     loia::Optional<float> target_time_factor_;
-};
-
-struct GuitarBendText; // forward decl
-
-struct GuitarBendSegment final : LineSegment {
-private:
-    DECLARE_CLASSOF(ElementType::GUITAR_BEND_SEGMENT)
-
-public:
-    GuitarBendSegment(GuitarBend *sp);
-    GuitarBendSegment(const GuitarBendSegment &);
-    ~GuitarBendSegment();
-
-    GuitarBend *guitar_bend() const { return to_guitar_bend(spanner()); }
-
-    PropertyValue get_property_impl(Pid id) const;
-    bool set_property_impl(Pid property_id, const PropertyValue &v);
-    PropertyValue property_default_impl(Pid id) const;
-    EngravingObject *property_delegate_impl(Pid id) const;
-
-    PointF vertex_point_off() const { return vertex_point_off_; }
-
-    void set_vertex_point_off(PointF p) { vertex_point_off_ = p; }
-
-    void reset_impl();
-
-    double line_width() const;
-
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
-
-    GuitarBendText *bend_text() const { return text_; }
-
-    void set_bend_text(GuitarBendText *t);
-
-    bool is_user_modified_impl() const;
-
-    Color cur_color_impl() const { return guitar_bend()->cur_color(); }
-
-    struct LayoutData : public LineSegment::LayoutData {
-    public:
-        const PointF &vertex_point() const { return vertex_point_; }
-
-        void set_vertex_point(PointF p) { vertex_point_ = p; }
-
-        const PainterPath &path() const { return path_; }
-
-        void set_path(const PainterPath &path) { path_ = path; }
-
-        const PolygonF &arrow() const { return arrow_; }
-
-        PolygonF &arrow() { return arrow_; }
-
-        void set_arrow(const PolygonF &a) { arrow_ = a; }
-
-    private:
-        PointF vertex_point_ = PointF(); // Coordinates relative to pos()
-        PainterPath path_ = PainterPath();
-        PolygonF arrow_ = PolygonF();
-    };
-    DECLARE_LAYOUTDATA_METHODS(GuitarBendSegment)
-
-private:
-
-    PointF vertex_point_off_ = PointF();
-    GuitarBendText *text_ = nullptr;
-};
-
-struct GuitarBendHold final : SLine {
-private:
-    DECLARE_CLASSOF(ElementType::GUITAR_BEND_HOLD)
-
-public:
-    GuitarBendHold(GuitarBend *parent);
-    GuitarBendHold(const GuitarBendHold &);
-
-    LineSegment *create_line_segment_impl();
-
-    PropertyValue property_default_impl(Pid id) const;
-
-    Note *start_note() const;
-    Note *end_note() const;
-
-    GuitarBend *guitar_bend() const { return to_guitar_bend(ownership_parent()); }
-
-    double line_width() const;
-};
-
-struct GuitarBendHoldSegment final : LineSegment {
-private:
-    DECLARE_CLASSOF(ElementType::GUITAR_BEND_HOLD_SEGMENT)
-
-public:
-    GuitarBendHoldSegment(GuitarBendHold *sp);
-
-    GuitarBendHold *guitar_bend_hold() const { return to_guitar_bend_hold(spanner()); }
-
-    GuitarBendSegment *start_bend_seg() const { return start_bend_seg_; }
-
-    GuitarBendSegment *end_bend_seg() const { return end_bend_seg_; }
-
-    void set_start_bend_seg(GuitarBendSegment *s) { start_bend_seg_ = s; }
-
-    void set_end_bend_seg(GuitarBendSegment *s) { end_bend_seg_ = s; }
-
-    double dash_length() const { return dash_length_; }
-
-    double line_width() const { return guitar_bend_hold()->line_width(); }
-
-    struct LayoutData : LineSegment::LayoutData {
-    public:
-        const SymIdList &sym_ids() const { return sym_ids_; }
-
-        void set_sym_ids(const SymIdList &v) { sym_ids_ = v; }
-
-    private:
-        SymIdList sym_ids_;
-    };
-    DECLARE_LAYOUTDATA_METHODS(GuitarBendHoldSegment)
-
-private:
-
-    double dash_length_ = 3.0;
-
-    GuitarBendSegment *start_bend_seg_ = nullptr;
-    GuitarBendSegment *end_bend_seg_ = nullptr;
-};
-
-struct GuitarBendText final : TextBase {
-private:
-    DECLARE_CLASSOF(ElementType::GUITAR_BEND_TEXT)
-
-public:
-    GuitarBendText(GuitarBendSegment *parent);
 };
 } // namespace mu::engraving

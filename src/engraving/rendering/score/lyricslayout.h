@@ -33,25 +33,30 @@ struct Score;
 struct System;
 struct Lyrics;
 struct LyricsLine;
-struct LyricsLineSegment;
+struct LyricsLineSegmentData;
 struct SkylineLine;
 } // namespace mu::engraving
 
 namespace mu::engraving::rendering::score {
 struct LyricsLayout {
 private:
+    struct LyricsLineRef {
+        LyricsLine *line = nullptr;
+        uint32_t seg_idx = 0;
+    };
+
     struct LyricsVerse {
     private:
         loia::Vec<Lyrics *> lyrics_;
-        loia::Vec<LyricsLineSegment *> lines_;
+        loia::Vec<LyricsLineRef> lines_;
     public:
         void add_lyrics(Lyrics *l) { lyrics_.push_back(l); }
 
-        void add_line(LyricsLineSegment *lls) { lines_.push_back(lls); }
+        void add_line(LyricsLine *line, uint32_t seg_idx) { lines_.push_back({line, seg_idx}); }
 
         const loia::Vec<Lyrics *> &lyrics() const { return lyrics_; }
 
-        const loia::Vec<LyricsLineSegment *> &lines() const { return lines_; }
+        const loia::Vec<LyricsLineRef> &lines() const { return lines_; }
     };
 
     using LyricsVersesMap = loia::BTreeMap<int, LyricsVerse>;
@@ -61,15 +66,15 @@ public:
 
     static void layout(Lyrics *item, LayoutContext &ctx);
     static void layout(LyricsLine *item);
-    static void layout(LyricsLineSegment *item, LayoutContext &ctx);
+    static void layout(LyricsLine *line, LyricsLineSegmentData &seg, LayoutContext &ctx);
 
     static void compute_vertical_positions(System *system, LayoutContext &ctx);
 
 private:
     static void create_or_remove_lyrics_line(Lyrics *item, LayoutContext &ctx);
 
-    static void layout_melisma_line(LyricsLineSegment *item);
-    static void layout_dashes(LyricsLineSegment *item);
+    static void layout_melisma_line(LyricsLine *line, LyricsLineSegmentData &seg);
+    static void layout_dashes(LyricsLine *line, LyricsLineSegmentData &seg);
 
     static Lyrics *find_next_lyrics(const ChordRest *end_chord_rest, int verse_number,
                                     loia::Optional<PlacementV> placement = loia::nullopt);
@@ -90,9 +95,9 @@ private:
     static void add_to_skyline(System *system, staff_idx_t staff_idx, LayoutContext &ctx, const LyricsVersesMap &lyrics_verses_above,
                                const LyricsVersesMap &lyrics_verses_below);
 
-    static double lyrics_line_start_x(const LyricsLineSegment *item);
-    static double lyrics_line_end_x(const LyricsLineSegment *item, const Lyrics *end_lyrics = nullptr);
-    static void adjust_lyrics_line_y_offset(LyricsLineSegment *item, const Lyrics *end_lyrics = nullptr);
+    static double lyrics_line_start_x(const LyricsLine *line, const LyricsLineSegmentData &seg);
+    static double lyrics_line_end_x(const LyricsLine *line, const LyricsLineSegmentData &seg, const Lyrics *end_lyrics = nullptr);
+    static void adjust_lyrics_line_y_offset(const LyricsLine *line, LyricsLineSegmentData &seg, const Lyrics *end_lyrics = nullptr);
 };
 } // namespace mu::engraving::rendering::score
 #endif // MU_ENGRAVING_LYRICSLAYOUT_DEV_H

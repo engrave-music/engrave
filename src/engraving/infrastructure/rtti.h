@@ -42,7 +42,6 @@ struct Articulation;
 struct BeamBase;
 struct ChordRest;
 struct LyricsLine;
-struct LyricsLineSegment;
 struct MeasureBase;
 struct Part;
 struct Rest;
@@ -90,7 +89,6 @@ constexpr bool is_s_line_concrete_type(Tag type) noexcept {
         case Tag::GLISSANDO:
         case Tag::VIBRATO:
         case Tag::GUITAR_BEND:
-        case Tag::GUITAR_BEND_HOLD:
         case Tag::LYRICSLINE:
         case Tag::PARTIAL_LYRICSLINE: return true;
         default: return is_text_line_base_concrete_type(type);
@@ -125,7 +123,6 @@ constexpr bool is_text_base_concrete_type(Tag type) noexcept {
         case Tag::MMREST_RANGE:
         case Tag::STICKING:
         case Tag::HARP_DIAGRAM:
-        case Tag::GUITAR_BEND_TEXT:
         case Tag::TAPPING_TEXT: return true;
         default: return false;
     }
@@ -148,8 +145,6 @@ bool item_type_allows(const From *item) noexcept {
         return type == Tag::CHORD || type == Tag::REST || type == Tag::MMREST || type == Tag::MEASURE_REPEAT;
     } else if constexpr (loia::is_same_v<T, LyricsLine>) {
         return type == Tag::LYRICSLINE || type == Tag::PARTIAL_LYRICSLINE;
-    } else if constexpr (loia::is_same_v<T, LyricsLineSegment>) {
-        return type == Tag::LYRICSLINE_SEGMENT || type == Tag::PARTIAL_LYRICSLINE_SEGMENT;
     } else if constexpr (loia::is_same_v<T, MeasureBase>) {
         return type == Tag::MEASURE || type == Tag::HBOX || type == Tag::VBOX || type == Tag::TBOX || type == Tag::FBOX;
     } else if constexpr (loia::is_same_v<T, Part>) {

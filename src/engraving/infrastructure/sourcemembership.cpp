@@ -8,14 +8,12 @@ bool source_object(const EngravingObject &item) {
     // Output remains outside membership even when it is parented to source.
     for (const EngravingObject *node = &item; node; node = node->ownership_parent()) {
         switch (node->type()) {
-            case ElementType::GUITAR_BEND_HOLD:
             case ElementType::SYSTEM:
             case ElementType::PAGE:
             case ElementType::BRACKET_ITEM:
             case ElementType::INSTRUMENT_NAME:
             case ElementType::MMREST_RANGE:
             case ElementType::MEASURE_NUMBER:
-            case ElementType::GUITAR_BEND_TEXT:
             case ElementType::FIGURED_BASS_ITEM:
             case ElementType::PARENTHESIS:
             case ElementType::ROOT_ITEM:

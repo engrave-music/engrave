@@ -32,29 +32,8 @@
 #include "property.h"
 
 namespace mu::engraving {
-struct Glissando;
 struct Note;
 enum class GlissandoType : unsigned char;
-
-//---------------------------------------------------------
-//   @@ GlissandoSegment
-//---------------------------------------------------------
-
-struct GlissandoSegment final : LineSegment {
-private:
-    DECLARE_CLASSOF(ElementType::GLISSANDO_SEGMENT)
-
-public:
-    GlissandoSegment(Glissando *sp);
-
-    Glissando *glissando() const { return to_glissando(spanner()); }
-
-    EngravingObject *property_delegate_impl(Pid) const;
-};
-
-//---------------------------------------------------------
-//   Glissando
-//---------------------------------------------------------
 
 struct Glissando final : SLine {
 private:
@@ -72,6 +51,12 @@ private:
     M_PROPERTY(int, ease_out, set_ease_out)
 
 public:
+    struct LayoutData : public SLine::LayoutData {
+        loia::Vec<LineSegmentDataBase> segments;
+        ~LayoutData() noexcept;
+    };
+    DECLARE_LAYOUTDATA_METHODS(Glissando)
+
     static constexpr double gliss_palette_width = 4.0;
     static constexpr double gliss_palette_height = 4.0;
 
@@ -84,8 +69,9 @@ public:
 
     void set_is_harp_gliss(loia::Optional<bool> v) { is_harp_gliss_ = v; }
 
-    // overridden inherited methods
-    LineSegment *create_line_segment_impl();
+    const loia::Vec<LineSegmentDataBase> &glissando_segments() const;
+    LineSegmentDataBase *glissando_segment_at(size_t idx);
+    const LineSegmentDataBase *glissando_segment_at(size_t idx) const;
 
     // property/style methods
     Sid get_property_style_impl(Pid id) const;

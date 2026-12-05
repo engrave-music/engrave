@@ -25,6 +25,7 @@
 #include "dom/figuredbass.h"
 #include "dom/fingering.h"
 #include "dom/fret.h"
+#include "dom/glissando.h"
 #include "dom/guitarbend.h"
 #include "dom/hairpin.h"
 #include "dom/harmony.h"
@@ -50,7 +51,9 @@
 #include "dom/timesig.h"
 #include "dom/tremolobar.h"
 #include "dom/tremolotwochord.h"
+#include "dom/trill.h"
 #include "dom/tuplet.h"
+#include "dom/vibrato.h"
 
 namespace mu::engraving::rendering::score {
 template <typename Item, std::size_t ChunkSize, ElementType... Types>
@@ -103,10 +106,9 @@ using LayoutDataTypes = LayoutDataDispatch<
     LayoutDataBinding<Beam, 64, ElementType::BEAM>, LayoutDataBinding<TremoloTwoChord, 16, ElementType::TREMOLO_TWOCHORD>,
     LayoutDataBinding<Bend, 16, ElementType::BEND>, LayoutDataBinding<Dynamic, 16, ElementType::DYNAMIC>,
     LayoutDataBinding<Expression, 16, ElementType::EXPRESSION>,
-    LayoutDataBinding<TextBase, 64, ElementType::CAPO, ElementType::GUITAR_BEND_TEXT, ElementType::HARP_DIAGRAM,
-                      ElementType::INSTRUMENT_CHANGE, ElementType::JUMP, ElementType::LYRICS, ElementType::MARKER,
-                      ElementType::MEASURE_NUMBER, ElementType::MMREST_RANGE, ElementType::PLAY_COUNT_TEXT,
-                      ElementType::PLAYTECH_ANNOTATION, ElementType::REHEARSAL_MARK, ElementType::STAFF_TEXT,
+    LayoutDataBinding<TextBase, 64, ElementType::CAPO, ElementType::HARP_DIAGRAM, ElementType::INSTRUMENT_CHANGE, ElementType::JUMP,
+                      ElementType::LYRICS, ElementType::MARKER, ElementType::MEASURE_NUMBER, ElementType::MMREST_RANGE,
+                      ElementType::PLAY_COUNT_TEXT, ElementType::PLAYTECH_ANNOTATION, ElementType::REHEARSAL_MARK, ElementType::STAFF_TEXT,
                       ElementType::STAVE_SHARING_LABEL, ElementType::STICKING, ElementType::STRING_TUNINGS, ElementType::SYSTEM_TEXT,
                       ElementType::TAPPING_TEXT, ElementType::TEMPO_TEXT, ElementType::TEXT, ElementType::TRIPLET_FEEL>,
     LayoutDataBinding<Chord, 64, ElementType::CHORD>, LayoutDataBinding<ChordLine, 16, ElementType::CHORDLINE>,
@@ -116,22 +118,21 @@ using LayoutDataTypes = LayoutDataDispatch<
     LayoutDataBinding<SlurTie, 16, ElementType::SLUR, ElementType::TIE, ElementType::PARTIAL_TIE, ElementType::LAISSEZ_VIB,
                       ElementType::HAMMER_ON_PULL_OFF>,
     LayoutDataBinding<Fermata, 16, ElementType::FERMATA>,
-    LayoutDataBinding<Spanner, 16, ElementType::VOLTA, ElementType::OTTAVA, ElementType::TRILL, ElementType::LET_RING,
-                      ElementType::GRADUAL_TEMPO_CHANGE, ElementType::VIBRATO, ElementType::PALM_MUTE, ElementType::WHAMMY_BAR,
-                      ElementType::RASGUEADO, ElementType::HARMONIC_MARK, ElementType::PICK_SCRAPE, ElementType::TEXTLINE,
-                      ElementType::PEDAL, ElementType::LYRICSLINE, ElementType::PARTIAL_LYRICSLINE, ElementType::GLISSANDO,
-                      ElementType::NOTELINE, ElementType::GUITAR_BEND_HOLD, ElementType::TEXTLINE_BASE>,
+    LayoutDataBinding<Spanner, 16, ElementType::VOLTA, ElementType::OTTAVA, ElementType::LET_RING, ElementType::GRADUAL_TEMPO_CHANGE,
+                      ElementType::PALM_MUTE, ElementType::WHAMMY_BAR, ElementType::RASGUEADO, ElementType::HARMONIC_MARK,
+                      ElementType::PICK_SCRAPE, ElementType::TEXTLINE, ElementType::PEDAL, ElementType::NOTELINE,
+                      ElementType::TEXTLINE_BASE>,
+    LayoutDataBinding<Glissando, 16, ElementType::GLISSANDO>, LayoutDataBinding<Trill, 16, ElementType::TRILL>,
+    LayoutDataBinding<Vibrato, 16, ElementType::VIBRATO>,
+    LayoutDataBinding<LyricsLine, 16, ElementType::LYRICSLINE, ElementType::PARTIAL_LYRICSLINE>,
     LayoutDataBinding<Hairpin, 16, ElementType::HAIRPIN>, LayoutDataBinding<FretDiagram, 16, ElementType::FRET_DIAGRAM>,
     LayoutDataBinding<TextLineBaseSegment, 16, ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT, ElementType::HAIRPIN_SEGMENT,
                       ElementType::HARMONIC_MARK_SEGMENT, ElementType::LET_RING_SEGMENT, ElementType::NOTELINE_SEGMENT,
                       ElementType::OTTAVA_SEGMENT, ElementType::PALM_MUTE_SEGMENT, ElementType::PEDAL_SEGMENT,
                       ElementType::PICK_SCRAPE_SEGMENT, ElementType::RASGUEADO_SEGMENT, ElementType::TEXTLINE_SEGMENT,
                       ElementType::VOLTA_SEGMENT, ElementType::WHAMMY_BAR_SEGMENT>,
-    LayoutDataBinding<GuitarBend, 16, ElementType::GUITAR_BEND>, LayoutDataBinding<GuitarBendSegment, 16, ElementType::GUITAR_BEND_SEGMENT>,
-    LayoutDataBinding<GuitarBendHoldSegment, 16, ElementType::GUITAR_BEND_HOLD_SEGMENT>,
-    LayoutDataBinding<Harmony, 16, ElementType::HARMONY>, LayoutDataBinding<InstrumentName, 16, ElementType::INSTRUMENT_NAME>,
-    LayoutDataBinding<KeySig, 16, ElementType::KEYSIG>,
-    LayoutDataBinding<LyricsLineSegment, 16, ElementType::LYRICSLINE_SEGMENT, ElementType::PARTIAL_LYRICSLINE_SEGMENT>,
+    LayoutDataBinding<GuitarBend, 16, ElementType::GUITAR_BEND>, LayoutDataBinding<Harmony, 16, ElementType::HARMONY>,
+    LayoutDataBinding<InstrumentName, 16, ElementType::INSTRUMENT_NAME>, LayoutDataBinding<KeySig, 16, ElementType::KEYSIG>,
     LayoutDataBinding<MeasureBase, 16, ElementType::HBOX, ElementType::VBOX, ElementType::TBOX, ElementType::FBOX>,
     LayoutDataBinding<Segment, 64, ElementType::SEGMENT>, LayoutDataBinding<Measure, 64, ElementType::MEASURE>,
     LayoutDataBinding<MeasureRepeat, 16, ElementType::MEASURE_REPEAT>, LayoutDataBinding<MMRest, 16, ElementType::MMREST>,

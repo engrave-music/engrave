@@ -22,15 +22,72 @@
 
 #pragma once
 
+#include <cstdint>
+
+#include "../infrastructure/shape.h"
 #include "draw/types/color.h"
+#include "mscore.h"
 #include "spanner.h"
 
 namespace mu::engraving {
 struct SLine;
 struct System;
 
-///    Virtual base class for segmented lines segments
-///    (OttavaSegment, HairpinSegment, TrillSegment...)
+struct LineSegmentDataBase {
+    System *system = nullptr;
+    SpannerSegmentType segment_type = SpannerSegmentType::SINGLE;
+    uint32_t authored_ordinal = 0;
+    PointF pos;
+    PointF offset;
+    PointF p2;
+    PointF offset2;
+    Shape shape;
+    RectF bbox;
+    double mag = 1.0;
+    Color color;
+    Spatium min_distance = 0.5_sp;
+    PlacementV placement = PlacementV::ABOVE;
+    track_idx_t track = muse::nidx;
+    int z = 0;
+    bool visible = true;
+    bool autoplace = true;
+    bool skip_draw = false;
+    bool system_flag = false;
+    bool size_spatium_dependent = true;
+    bool on_staff = true;
+
+    PointF pos2() const noexcept { return p2 + offset2; }
+
+    PointF effective_pos() const noexcept { return pos + offset; }
+
+    staff_idx_t staff_idx() const noexcept { return track2staff(track); }
+
+    bool is_single_type() const noexcept { return segment_type == SpannerSegmentType::SINGLE; }
+
+    bool is_begin_type() const noexcept { return segment_type == SpannerSegmentType::BEGIN; }
+
+    bool is_single_begin_type() const noexcept { return is_single_type() || is_begin_type(); }
+
+    bool is_single_end_type() const noexcept { return is_single_type() || is_end_type(); }
+
+    bool is_middle_type() const noexcept { return segment_type == SpannerSegmentType::MIDDLE; }
+
+    bool is_end_type() const noexcept { return segment_type == SpannerSegmentType::END; }
+
+    bool add_to_skyline() const noexcept { return visible && autoplace && !skip_draw; }
+
+    double mag_s(const Score *score) const noexcept;
+    PointF page_pos() const;
+};
+
+struct SymbolLineSegmentData : LineSegmentDataBase {
+    SymIdList symbols;
+};
+
+void fill_symbol_line(SymbolLineSegmentData &seg, const Score *score, SymId start, SymId fill);
+void fill_symbol_line(SymbolLineSegmentData &seg, const Score *score, SymId start, SymId fill, SymId end);
+
+///    Base class for segmented line segments (OttavaSegment, HairpinSegment, ...)
 ///
 ///    This class describes one segment of an segmented
 ///    line object. Line objects can span multiple staves.
@@ -113,6 +170,20 @@ public:
     LineSegment *segment_at(int n) { return to_line_segment(Spanner::segment_at(n)); }
 
     const LineSegment *segment_at(int n) const { return to_line_segment(Spanner::segment_at(n)); }
+
+    size_t value_line_segment_count() const;
+    LineSegmentDataBase *value_line_segment_at(size_t idx);
+    const LineSegmentDataBase *value_line_segment_at(size_t idx) const;
+    LineSegmentDataBase *front_value_line_segment();
+    const LineSegmentDataBase *front_value_line_segment() const;
+    LineSegmentDataBase *back_value_line_segment();
+    const LineSegmentDataBase *back_value_line_segment() const;
+    void move_value_line_segment_to_system(uint32_t seg_idx, System *s);
+    uint32_t get_next_value_line_segment(System *system);
+    void fixup_value_line_segments(uint32_t target_number);
+    void erase_value_line_segments();
+    void erase_detached_value_line_segments();
+    void sort_value_line_segments_by_system();
 
     PropertyValue get_property_impl(Pid id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

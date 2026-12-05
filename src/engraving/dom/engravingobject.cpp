@@ -818,9 +818,8 @@ EID EngravingObject::assign_new_eid() const { return master_score()->eid_registe
 //---------------------------------------------------------
 
 bool EngravingObject::is_s_line_segment() const {
-    return is_hairpin_segment() || is_ottava_segment() || is_pedal_segment() || is_trill_segment() || is_volta_segment() ||
-           is_text_line_segment() || is_glissando_segment() || is_let_ring_segment() || is_vibrato_segment() || is_palm_mute_segment() ||
-           is_gradual_tempo_change_segment() || is_whammy_bar_segment();
+    return is_hairpin_segment() || is_ottava_segment() || is_pedal_segment() || is_volta_segment() || is_text_line_segment() ||
+           is_let_ring_segment() || is_palm_mute_segment() || is_gradual_tempo_change_segment() || is_whammy_bar_segment();
 }
 
 //---------------------------------------------------------

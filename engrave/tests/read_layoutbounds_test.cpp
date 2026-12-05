@@ -80,12 +80,6 @@ TEST(LayoutBounds, CompositeShapeReadsConsumePreparedOutputOnly) {
     probe(*mm_rest);
     std::unique_ptr<Tuplet> tuplet(Factory::create_tuplet(master.dummy()));
     probe(*tuplet);
-    std::unique_ptr<GuitarBend> bend(Factory::create_guitar_bend(master.dummy()));
-    std::unique_ptr<LineSegment> bend_segment(bend->create_line_segment());
-    probe(*bend_segment);
-    std::unique_ptr<Trill> trill(Factory::create_trill(master.dummy()));
-    std::unique_ptr<LineSegment> trill_segment(trill->create_line_segment());
-    probe(*trill_segment);
     std::unique_ptr<Hairpin> hairpin(Factory::create_hairpin(master.dummy()));
     std::unique_ptr<LineSegment> hairpin_segment(hairpin->create_line_segment());
     probe(*hairpin_segment);
@@ -122,29 +116,6 @@ TEST(LayoutBounds, PublishedShapesDoNotInvokeLayoutOrChangePayloads) {
         EXPECT_EQ(store.size(), size);
         EXPECT_EQ(document.revision(), revision);
         EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, layouts);
-    }
-}
-
-TEST(LayoutBounds, CompletionSkipsDetachedTrillAfterOutputReset) {
-    using namespace mu::engraving;
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &document = **opened;
-    auto &master = master_of(document);
-    std::unique_ptr<Trill> trill(Factory::create_trill(master.dummy()));
-    std::unique_ptr<LineSegment> segment(trill->create_line_segment());
-    const Shape prepared(muse::RectF(1.25, 2.5, 3.75, 4.5), segment.get());
-    auto *payload = segment->mutldata();
-    payload->set_shape(prepared);
-    segment->set_spanner(nullptr);
-    ASSERT_EQ(segment->ownership_parent(), nullptr);
-    for (int i = 0; i < 2; ++i) {
-        master.invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
-        ASSERT_TRUE(document.page_count());
-        EXPECT_EQ(segment->ldata(), payload);
-        // The full reset pass clears scratch too; completion must leave this
-        // detached payload empty instead of consulting its missing spanner.
-        EXPECT_TRUE(segment->shape().empty());
     }
 }
 

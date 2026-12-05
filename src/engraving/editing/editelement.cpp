@@ -391,8 +391,7 @@ void Score::delete_item(EngravingItem *el) {
             case ElementType::KEYSIG:
             case ElementType::MEASURE_NUMBER:
             case ElementType::HAMMER_ON_PULL_OFF_TEXT:
-            case ElementType::PLAY_COUNT_TEXT:
-            case ElementType::LYRICSLINE_SEGMENT: break;
+            case ElementType::PLAY_COUNT_TEXT: break;
             // All other types cannot be removed if generated
             default: return;
         }
@@ -727,28 +726,15 @@ void Score::delete_item(EngravingItem *el) {
                 case MeasureNumberMode::HIDE: break;
             }
         } break;
-        case ElementType::LYRICSLINE_SEGMENT: {
-            el = to_lyrics_line_segment(el)->lyrics_line();
-            Lyrics *lyrics = to_lyrics_line(el)->lyrics();
-            remove_element_linked(el);
-            lyrics->reset_property_linked(Pid::LYRIC_TICKS);
-            lyrics->reset_property_linked(Pid::SYLLABIC);
-
-            break;
-        }
         case ElementType::OTTAVA_SEGMENT:
         case ElementType::HAIRPIN_SEGMENT:
-        case ElementType::TRILL_SEGMENT:
-        case ElementType::VIBRATO_SEGMENT:
         case ElementType::TEXTLINE_SEGMENT:
         case ElementType::VOLTA_SEGMENT:
         case ElementType::SLUR_SEGMENT:
         case ElementType::TIE_SEGMENT:
         case ElementType::LAISSEZ_VIB_SEGMENT:
         case ElementType::PARTIAL_TIE_SEGMENT:
-        case ElementType::PARTIAL_LYRICSLINE_SEGMENT:
         case ElementType::PEDAL_SEGMENT:
-        case ElementType::GLISSANDO_SEGMENT:
         case ElementType::NOTELINE_SEGMENT:
         case ElementType::LET_RING_SEGMENT:
         case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT:
@@ -756,8 +742,7 @@ void Score::delete_item(EngravingItem *el) {
         case ElementType::WHAMMY_BAR_SEGMENT:
         case ElementType::RASGUEADO_SEGMENT:
         case ElementType::HARMONIC_MARK_SEGMENT:
-        case ElementType::PICK_SCRAPE_SEGMENT:
-        case ElementType::GUITAR_BEND_SEGMENT: {
+        case ElementType::PICK_SCRAPE_SEGMENT: {
             el = to_spanner_segment(el)->spanner();
             if (el->is_tie()) {
                 Tie *tie = to_tie(el);
@@ -769,17 +754,7 @@ void Score::delete_item(EngravingItem *el) {
                 }
             }
             remove_element_linked(el);
-
-            if (el->is_guitar_bend()) {
-                GuitarBend *bend = to_guitar_bend(el);
-                if (bend->bend_type() == GuitarBendType::PRE_BEND || bend->bend_type() == GuitarBendType::PRE_DIVE) {
-                    delete_item(bend->start_note());
-                }
-            }
         } break;
-
-        case ElementType::GUITAR_BEND_TEXT:
-        case ElementType::GUITAR_BEND_HOLD_SEGMENT: LOGD("cannot remove %s", el->type_name()); break;
 
         case ElementType::TEXT:
             if ((el->ownership_parent() && el->ownership_parent()->is_t_box()) || el->is_t_box()) {

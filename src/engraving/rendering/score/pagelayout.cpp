@@ -501,7 +501,8 @@ void PageLayout::repair_shared_spanners(Score &score) {
     bool refit = false;
     for (auto *span : store.score_output().shared_spanners) {
         // Note-anchored copies are laid out with their notes, outside the system spanner pass.
-        if (span->anchor() == Spanner::Anchor::NOTE || (!span->is_slur() && !span->is_s_line())) continue;
+        if (span->anchor() == Spanner::Anchor::NOTE || (!span->is_slur() && !span->is_s_line() && !span->has_value_line_segments()))
+            continue;
         if (span->is_ottava() && span->staff()->staff_type()->is_tab_staff()) continue;
 
         if (span->is_slur()) {
@@ -549,6 +550,47 @@ void PageLayout::repair_shared_spanners(Score &score) {
                     segments[i].system->add_segment_ref(slur, i);
                 }
             }
+            continue;
+        }
+
+        if (span->has_value_line_segments()) {
+            SLine *line = static_cast<SLine *>(span);
+            loia::Vec<System *> covered;
+            bool stale = false;
+            Fraction end = line->tick2();
+            for (auto *system : systems) {
+                const auto *first = system->first_measure();
+                if (!first) continue;
+                if (first->tick() > end) break;
+                if (line->tick() >= system->end_tick() || end == first->tick() || !system->staff(line->staff_idx())->show()) {
+                    continue;
+                }
+                const LineSegmentDataBase *segment = nullptr;
+                const size_t n = line->value_line_segment_count();
+                for (size_t i = 0; i < n; ++i) {
+                    const LineSegmentDataBase *cand = line->value_line_segment_at(i);
+                    if (cand && cand->system == system) {
+                        segment = cand;
+                        break;
+                    }
+                }
+                stale |= !segment || segment->authored_ordinal != covered.size();
+                covered.push_back(system);
+            }
+            const size_t n = line->value_line_segment_count();
+            for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
+                const LineSegmentDataBase *seg = line->value_line_segment_at(i);
+                if (!seg || !seg->system || std::ranges::contains(covered, seg->system)) continue;
+                line->move_value_line_segment_to_system(i, nullptr);
+                stale = true;
+            }
+            if (!stale) continue;
+            refit = true;
+
+            for (auto *system : covered) {
+                line->get_next_value_line_segment(system);
+            }
+            line->sort_value_line_segments_by_system();
             continue;
         }
 

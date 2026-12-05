@@ -300,7 +300,7 @@ TEST(ValueCodec, RejectsWhatDoesNotFitTheType) {
 
 TEST(Describe, ListsEveryImplementedTypeWithSortedProps) {
     const auto types = g_engine->describe();
-    EXPECT_EQ(types.size(), 127u) << "the TConv element types that a class declares";
+    EXPECT_EQ(types.size(), 118u) << "the TConv element types that a class declares";
     loia::HashSet<std::string> names;
     for (const auto &type : types) {
         EXPECT_TRUE(names.insert(std::string(type.type.data(), type.type.size())).second) << "duplicate type " << type.type.c_str();
@@ -436,7 +436,7 @@ TEST(Corpus, EveryPropertyOfEveryCorpusTypeReads) {
     for (const auto &name : skipped) std::printf("  skipped type: %s\n", name.c_str());
     for (const auto &name : without_value) std::printf("  no value: %s\n", name.c_str());
     EXPECT_GT(checked, 1000);
-    EXPECT_GT(with_corpus, 60);
+    EXPECT_GT(with_corpus, 50);
     EXPECT_LT(without_value.size(), 10u) << "the table should not claim properties that answer nothing";
 }
 

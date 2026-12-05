@@ -22,7 +22,7 @@ double ValueTextData::resolved_spatium(const EngravingItem *ctx_owner) const {
     if (!ctx_owner) {
         return 1.0;
     }
-    if (ctx_owner->system_flag()) {
+    if (ctx_owner->system_flag() || (track == muse::nidx && element_type == ElementType::GUITAR_BEND_TEXT)) {
         return ctx_owner->style().spatium();
     }
     const Score *sc = ctx_owner->score();

@@ -1402,10 +1402,10 @@ void SlurTieLayout::avoid_pre_bends_on_tab(const Chord *sc, const Chord *ec, Slu
     }
 
     if (bend_on_start) {
-        sp->p1.rx() = std::max(sp->p1.x(), bend_on_start->front_segment()->pos().x() + 0.33 * sc->spatium());
+        sp->p1.rx() = std::max(sp->p1.x(), bend_on_start->front_bend_segment()->effective_pos().x() + 0.33 * sc->spatium());
     }
     if (bend_on_end) {
-        sp->p2.rx() = std::min(sp->p2.x(), bend_on_end->front_segment()->pos().x() - 0.33 * ec->spatium());
+        sp->p2.rx() = std::min(sp->p2.x(), bend_on_end->front_bend_segment()->effective_pos().x() - 0.33 * ec->spatium());
     }
 }
 

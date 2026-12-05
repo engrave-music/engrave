@@ -26,10 +26,15 @@
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
 
+#include "dom/accidental.h"
 #include "dom/chord.h"
 #include "dom/chordrest.h"
 #include "dom/engravingitem.h"
+#include "dom/glissando.h"
+#include "dom/guitarbend.h"
 #include "dom/hammeronpulloff.h"
+#include "dom/line.h"
+#include "dom/lyrics.h"
 #include "dom/measure.h"
 #include "dom/note.h"
 #include "dom/page.h"
@@ -39,6 +44,8 @@
 #include "dom/staff.h"
 #include "dom/system.h"
 #include "dom/tapping.h"
+#include "dom/trill.h"
+#include "dom/vibrato.h"
 #include "draw/painter.h"
 #include "log.h"
 #include "tdraw.h"
@@ -416,28 +423,23 @@ void append_system_dividers(const System *system, const RectF &rect, loia::Vec<P
     }
 }
 
-void append_spanner_segment_refs(const System *system, const RectF &rect, loia::Vec<PaintSortEntry> &entries) {
+void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &rect, loia::Vec<PaintSortEntry> &entries,
+                                      loia::HashSet<const EngravingItem *> &seen);
+
+void append_spanner_segment_refs(const System *system, const RectF &rect, loia::Vec<PaintSortEntry> &entries,
+                                 loia::HashSet<const EngravingItem *> &seen) {
     const Score *score = system->score();
     if (!score) {
         return;
     }
-    for (const System::SpannerSegmentRef &ref : system->segment_refs()) {
-        if (!ref.spanner || !ref.spanner->is_slur_tie()) {
-            continue;
-        }
-        const SlurTie *slur_tie = to_slur_tie(ref.spanner);
-        const SlurTieSegmentData *seg = slur_tie->slur_segment_at(ref.seg_idx);
-        if (!seg || seg->system != system) {
-            continue;
-        }
-        staff_idx_t staff_idx = slur_tie->staff_idx();
+    const auto spanner_visible_on_system = [&](const Spanner *spanner, staff_idx_t staff_idx, bool sys_flag) {
         if (staff_idx == muse::nidx) {
             staff_idx = 0;
         }
         bool v = true;
-        if (slur_tie->anchor() == Spanner::Anchor::SEGMENT || slur_tie->anchor() == Spanner::Anchor::CHORDREST) {
-            const EngravingItem *se = slur_tie->start_element();
-            const EngravingItem *ee = slur_tie->end_element();
+        if (spanner->anchor() == Spanner::Anchor::SEGMENT || spanner->anchor() == Spanner::Anchor::CHORDREST) {
+            const EngravingItem *se = spanner->start_element();
+            const EngravingItem *ee = spanner->end_element();
             bool v1 = true;
             if (se && se->is_chord_rest()) {
                 const ChordRest *cr = to_chord_rest(se);
@@ -450,46 +452,160 @@ void append_spanner_segment_refs(const System *system, const RectF &rect, loia::
             }
             v = v1 || v2;
         }
-        if (!((score->staff(staff_idx)->layout_show() && system->staff(staff_idx)->show() && v) || slur_tie->system_flag())) {
+        return (score->staff(staff_idx)->layout_show() && system->staff(staff_idx)->show() && v) || sys_flag;
+    };
+
+    for (const System::SpannerSegmentRef &ref : system->segment_refs()) {
+        if (!ref.spanner) {
+            continue;
+        }
+        if (ref.spanner->is_slur_tie()) {
+            const SlurTie *slur_tie = to_slur_tie(ref.spanner);
+            const SlurTieSegmentData *seg = slur_tie->slur_segment_at(ref.seg_idx);
+            if (!seg || seg->system != system) {
+                continue;
+            }
+            if (!spanner_visible_on_system(slur_tie, slur_tie->staff_idx(), slur_tie->system_flag())) {
+                continue;
+            }
+
+            const PointF seg_page_pos = seg->page_pos();
+            if (slur_tie->is_hammer_on_pull_off()) {
+                for (uint32_t text_idx = 0; text_idx < static_cast<uint32_t>(seg->hopo_texts.size()); ++text_idx) {
+                    const HopoTextData &ht = seg->hopo_texts[text_idx];
+                    if (!ht.text.visible) {
+                        continue;
+                    }
+                    const PointF ht_page_pos = seg_page_pos + ht.text.effective_pos();
+                    if (!ht.text.bbox.translated(ht_page_pos).intersects(rect)) {
+                        continue;
+                    }
+                    entries.push_back(PaintSortEntry{
+                        .item = slur_tie,
+                        .kind = ElementType::HAMMER_ON_PULL_OFF_TEXT,
+                        .sub_index = (ref.seg_idx << 16) | text_idx,
+                        .z = ht.text.z,
+                        .track = ht.text.track,
+                        .page_pos = ht_page_pos,
+                    });
+                }
+            }
+
+            if (!seg->visible || seg->skip_draw || !(slur_tie->either_end_visible() || slur_tie->system_flag())) {
+                continue;
+            }
+            if (!seg->bbox().translated(seg_page_pos).intersects(rect)) {
+                continue;
+            }
+            entries.push_back(PaintSortEntry{
+                .item = slur_tie,
+                .kind = spanner_segment_type(slur_tie->type()),
+                .sub_index = ref.seg_idx,
+                .z = seg->z,
+                .track = seg->track,
+                .page_pos = seg_page_pos,
+            });
+            continue;
+        }
+
+        if (ref.seg_type == ElementType::GUITAR_BEND_HOLD_SEGMENT && ref.spanner->is_guitar_bend()) {
+            const GuitarBend *bend = to_guitar_bend(ref.spanner);
+            const GuitarBendHoldSegmentData *seg = bend->hold_segment_at(ref.seg_idx);
+            if (!seg || seg->system != system) {
+                continue;
+            }
+            staff_idx_t staff_idx = seg->staff_idx();
+            if (staff_idx == muse::nidx) {
+                staff_idx = 0;
+            }
+            if (!((score->staff(staff_idx)->layout_show() && system->staff(staff_idx)->show()) || seg->system_flag)) {
+                continue;
+            }
+            if (!seg->visible || seg->skip_draw || !(bend->hold_either_end_visible() || seg->system_flag)) {
+                continue;
+            }
+            const PointF seg_page_pos = seg->page_pos();
+            if (!seg->bbox.translated(seg_page_pos).intersects(rect)) {
+                continue;
+            }
+            entries.push_back(PaintSortEntry{
+                .item = bend,
+                .kind = ElementType::GUITAR_BEND_HOLD_SEGMENT,
+                .sub_index = ref.seg_idx,
+                .z = seg->z,
+                .track = seg->track,
+                .page_pos = seg_page_pos,
+            });
+            continue;
+        }
+
+        if (!ref.spanner->has_value_line_segments()) {
+            continue;
+        }
+        const SLine *line = static_cast<const SLine *>(ref.spanner);
+        const LineSegmentDataBase *seg = line->value_line_segment_at(ref.seg_idx);
+        if (!seg || seg->system != system) {
+            continue;
+        }
+        if (!spanner_visible_on_system(line, seg->staff_idx(), seg->system_flag)) {
             continue;
         }
 
         const PointF seg_page_pos = seg->page_pos();
-        if (slur_tie->is_hammer_on_pull_off()) {
-            for (uint32_t text_idx = 0; text_idx < static_cast<uint32_t>(seg->hopo_texts.size()); ++text_idx) {
-                const HopoTextData &ht = seg->hopo_texts[text_idx];
-                if (!ht.text.visible) {
-                    continue;
+        if (line->is_guitar_bend()) {
+            const GuitarBendSegmentData *bseg = static_cast<const GuitarBendSegmentData *>(seg);
+            if (bseg->bend_text && bseg->bend_text->visible && !bseg->bend_text->blocks.empty()) {
+                const ValueTextData &bt = *bseg->bend_text;
+                const PointF bt_page_pos = seg_page_pos + bt.effective_pos();
+                if (bt.bbox.translated(bt_page_pos).intersects(rect)) {
+                    entries.push_back(PaintSortEntry{
+                        .item = line,
+                        .kind = ElementType::GUITAR_BEND_TEXT,
+                        .sub_index = ref.seg_idx,
+                        .z = bt.z,
+                        .track = bt.track,
+                        .page_pos = bt_page_pos,
+                    });
                 }
-                const PointF ht_page_pos = seg_page_pos + ht.text.effective_pos();
-                if (!ht.text.bbox.translated(ht_page_pos).intersects(rect)) {
-                    continue;
-                }
-                entries.push_back(PaintSortEntry{
-                    .item = slur_tie,
-                    .kind = ElementType::HAMMER_ON_PULL_OFF_TEXT,
-                    .sub_index = (ref.seg_idx << 16) | text_idx,
-                    .z = ht.text.z,
-                    .track = ht.text.track,
-                    .page_pos = ht_page_pos,
-                });
             }
         }
 
-        if (!seg->visible || seg->skip_draw || !(slur_tie->either_end_visible() || slur_tie->system_flag())) {
-            continue;
+        if (seg->visible && !seg->skip_draw && (line->either_end_visible() || seg->system_flag) &&
+            seg->bbox.translated(seg_page_pos).intersects(rect)) {
+            entries.push_back(PaintSortEntry{
+                .item = line,
+                .kind = spanner_segment_type(line->type()),
+                .sub_index = ref.seg_idx,
+                .z = seg->z,
+                .track = seg->track,
+                .page_pos = seg_page_pos,
+            });
         }
-        if (!seg->bbox().translated(seg_page_pos).intersects(rect)) {
-            continue;
+
+        if (line->is_trill() && seg->is_single_begin_type()) {
+            const Trill *trill = to_trill(line);
+            if (Accidental *a = trill->accidental(); a && seen.insert(a).second) {
+                const PointF a_page_pos = seg_page_pos + a->pos();
+                if (a->collect_for_drawing() && a->ldata()->bbox().translated(a_page_pos).intersects(rect) && a->display_visible() &&
+                    !a->ldata()->is_skip_draw()) {
+                    entries.push_back(PaintSortEntry{
+                        .item = a,
+                        .kind = a->type(),
+                        .sub_index = 0,
+                        .z = a->z(),
+                        .track = a->track(),
+                        .page_pos = a_page_pos,
+                    });
+                }
+            }
+            if (Chord *cue = trill->cue_note_chord()) {
+                cue->scan_elements([&](EngravingItem *child) {
+                    if (seen.insert(child).second) {
+                        append_item_and_layout_artifacts(child, rect, entries, seen);
+                    }
+                });
+            }
         }
-        entries.push_back(PaintSortEntry{
-            .item = slur_tie,
-            .kind = spanner_segment_type(slur_tie->type()),
-            .sub_index = ref.seg_idx,
-            .z = seg->z,
-            .track = seg->track,
-            .page_pos = seg_page_pos,
-        });
     }
 }
 
@@ -621,6 +737,7 @@ loia::Vec<PaintSortEntry> Paint::collect_paint_entries(Page *page, const RectF &
     if (!page) {
         return entries;
     }
+    loia::HashSet<const EngravingItem *> seen;
     for (System *s : page->systems()) {
         for (MeasureBase *mb : s->measures()) {
             if (mb->is_measure()) {
@@ -630,10 +747,9 @@ loia::Vec<PaintSortEntry> Paint::collect_paint_entries(Page *page, const RectF &
         if (!s->vbox()) {
             append_brackets(s, rect, entries);
             append_system_dividers(s, rect, entries);
-            append_spanner_segment_refs(s, rect, entries);
+            append_spanner_segment_refs(s, rect, entries, seen);
         }
     }
-    loia::HashSet<const EngravingItem *> seen;
     page->scan_elements([&](EngravingItem *item) {
         if (!seen.insert(item).second) {
             return;

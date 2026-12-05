@@ -27,8 +27,8 @@
 
 namespace mu::engraving {
 struct GuitarBend;
-struct GuitarBendSegment;
-struct LineSegment;
+struct GuitarBendSegmentData;
+struct LineSegmentDataBase;
 struct Note;
 } // namespace mu::engraving
 
@@ -37,19 +37,25 @@ struct GuitarDiveLayout {
     friend struct GuitarBendLayout;
 
     static void update_dive_sequences(const loia::Vec<mu::engraving::GuitarBend *> &bends, const LayoutContext &ctx);
-    static void layout_dive_tab_staff(GuitarBendSegment *item, LayoutContext &);
+    static void layout_dive_tab_staff(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx);
 
 private:
-    static PointF compute_start_pos_on_staff(GuitarBendSegment *item, LayoutContext &ctx);
-    static PointF compute_end_pos_on_staff(GuitarBendSegment *item, LayoutContext &ctx);
+    struct PrevSegmentRef {
+        const LineSegmentDataBase *seg = nullptr;
+        bool is_hold = false;
+    };
 
-    static PointF compute_start_pos_above_staff(GuitarBendSegment *item, LayoutContext &ctx);
-    static PointF compute_end_pos_above_staff(GuitarBendSegment *item, LayoutContext &);
+    static PointF compute_start_pos_on_staff(const GuitarBend *bend, const GuitarBendSegmentData &seg, LayoutContext &ctx);
+    static PointF compute_end_pos_on_staff(const GuitarBend *bend, const GuitarBendSegmentData &seg, LayoutContext &ctx);
 
-    static LineSegment *find_prev_hold_or_bend_segment(GuitarBendSegment *item, bool exclude_full_release_dive = false);
+    static PointF compute_start_pos_above_staff(const GuitarBend *bend, const GuitarBendSegmentData &seg, LayoutContext &ctx);
+    static PointF compute_end_pos_above_staff(const GuitarBend *bend, const GuitarBendSegmentData &seg, LayoutContext &);
 
-    static void layout_dip(GuitarBendSegment *item, LayoutContext &ctx);
-    static void layout_scoop(GuitarBendSegment *item);
+    static PrevSegmentRef find_prev_hold_or_bend_segment(const GuitarBend *bend, const GuitarBendSegmentData &seg,
+                                                         bool exclude_full_release_dive = false);
+
+    static void layout_dip(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx);
+    static void layout_scoop(GuitarBend *bend, GuitarBendSegmentData &seg);
 
     static RectF get_note_and_parentheses_shape(const Note *note);
 };

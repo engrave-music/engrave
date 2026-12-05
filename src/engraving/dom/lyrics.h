@@ -128,15 +128,24 @@ private:
 ///   \cond PLUGIN_API \private \endcond
 //---------------------------------------------------------
 
+struct LyricsLineSegmentData : LineSegmentDataBase {
+    loia::Vec<LineF> dashes;
+};
+
 struct LyricsLine : SLine {
 private:
     DECLARE_CLASSOF(ElementType::LYRICSLINE)
 
 public:
+    struct LayoutData : public SLine::LayoutData {
+        loia::Vec<LyricsLineSegmentData> segments;
+        ~LayoutData() noexcept;
+    };
+    DECLARE_LAYOUTDATA_METHODS(LyricsLine)
+
     LyricsLine(DummyParentOr<EngravingItem> parent);
     LyricsLine(const LyricsLine &);
 
-    LineSegment *create_line_segment_impl();
     void remove_unmanaged_impl();
     void do_compute_end_element_impl();
 
@@ -150,6 +159,16 @@ public:
 
     bool is_dash() const { return !is_end_melisma(); }
 
+    int verse() const;
+    bool lyrics_place_above() const;
+    bool lyrics_add_to_skyline() const;
+    double line_spacing() const;
+    double base_line_shift() const;
+
+    const loia::Vec<LyricsLineSegmentData> &lyrics_segments() const;
+    LyricsLineSegmentData *lyrics_segment_at(size_t idx);
+    const LyricsLineSegmentData *lyrics_segment_at(size_t idx) const;
+
     bool set_property_impl(Pid property_id, const PropertyValue &v);
     PropertyValue property_default_impl(Pid id) const;
     Sid get_property_style_impl(Pid) const;
@@ -161,57 +180,6 @@ protected:
     Lyrics *next_lyrics_ = nullptr;
 };
 
-//---------------------------------------------------------
-//   LyricsLineSegment
-///   \cond PLUGIN_API \private \endcond
-//---------------------------------------------------------
-
-struct LyricsLineSegment : LineSegment {
-private:
-    DECLARE_CLASSOF(ElementType::LYRICSLINE_SEGMENT)
-
-public:
-    LyricsLineSegment(LyricsLine *);
-    LyricsLineSegment(const LyricsLineSegment &);
-
-    LyricsLine *lyrics_line() const { return to_lyrics_line(spanner()); }
-
-    Lyrics *lyrics() const;
-
-    double base_line_shift() const;
-
-    int verse() const;
-
-    bool lyrics_place_above() const;
-
-    bool lyrics_add_to_skyline() const;
-
-    double line_spacing() const;
-
-    Color color_impl() const { return lyrics()->color(); }
-
-    PropertyValue get_property_impl(Pid property_id) const;
-    bool set_property_impl(Pid property_id, const PropertyValue &);
-    PropertyValue property_default_impl(Pid property_id) const;
-    EngravingObject *property_delegate_impl(Pid property_id) const;
-
-    struct LayoutData : public LineSegment::LayoutData {
-    public:
-        const loia::Vec<LineF> &dashes() const { return dashes_; }
-
-        void clear_dashes() { dashes_.clear(); }
-
-        void add_dash(const LineF &dash) { dashes_.push_back(dash); }
-    private:
-        loia::Vec<LineF> dashes_;
-    };
-    DECLARE_LAYOUTDATA_METHODS(LyricsLineSegment)
-
-protected:
-    LyricsLineSegment(const ElementType &type, LyricsLine *sp, ElementFlags f = ElementFlag::NOTHING);
-    LyricsLineSegment(ElementType type, const LyricsLineSegment &);
-};
-
 struct PartialLyricsLine final : LyricsLine {
 private:
     DECLARE_CLASSOF(ElementType::PARTIAL_LYRICSLINE)
@@ -220,7 +188,6 @@ public:
     PartialLyricsLine(DummyParentOr<EngravingItem> parent);
     PartialLyricsLine(const PartialLyricsLine &);
 
-    LineSegment *create_line_segment_impl();
     void do_compute_end_element_impl();
 
     Lyrics *lyrics_impl() const { return nullptr; }
@@ -251,32 +218,5 @@ private:
     bool is_end_melisma_ = false;
     int verse_ = 0;
     AutoOnOff center_between_staves_ = AutoOnOff::AUTO;
-};
-
-struct PartialLyricsLineSegment final : LyricsLineSegment {
-private:
-    DECLARE_CLASSOF(ElementType::PARTIAL_LYRICSLINE_SEGMENT)
-
-public:
-    PartialLyricsLineSegment(PartialLyricsLine *);
-    PartialLyricsLineSegment(const PartialLyricsLineSegment &);
-
-    PartialLyricsLine *lyrics_line() const { return to_partial_lyrics_line(spanner()); }
-
-    Lyrics *lyrics_impl() const { return nullptr; }
-
-    int verse_impl() const { return lyrics_line()->verse(); }
-
-    double line_spacing_impl() const;
-
-    bool lyrics_place_above_impl() const { return lyrics_line()->place_above(); } // Delegate?
-
-    bool lyrics_add_to_skyline_impl() const { return lyrics_line()->add_to_skyline(); }
-
-    Color color_impl() const { return lyrics_line()->color(); }
-
-    double base_line_shift_impl() const;
-
-    EngravingObject *property_delegate_impl(Pid) const;
 };
 } // namespace mu::engraving

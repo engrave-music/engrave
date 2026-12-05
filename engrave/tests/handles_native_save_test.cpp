@@ -428,7 +428,7 @@ TEST(NativeSave, NestedSpannersAndStemlessBeamSurviveColdSaveAndDiscard) {
         auto bend = engrave::resolve(master, *engrave::element_id_from_string("H_H"));
         auto tapping = engrave::resolve(master, *engrave::element_id_from_string("T_T"));
         ASSERT_TRUE(bend && tapping);
-        EXPECT_EQ(to_guitar_bend(bend->object)->hold_line(), nullptr);
+        EXPECT_FALSE(to_guitar_bend(bend->object)->has_hold_line());
         EXPECT_EQ(to_tapping(tapping->object)->half_slur_above(), nullptr);
         EXPECT_EQ(to_tapping(tapping->object)->half_slur_below(), nullptr);
         expect_no_layout(master);
@@ -443,10 +443,10 @@ TEST(NativeSave, NestedSpannersAndStemlessBeamSurviveColdSaveAndDiscard) {
         }
         ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
         EXPECT_EQ(cold, native_captures(**document));
-        const auto *hold = to_guitar_bend(bend->object)->hold_line();
-        ASSERT_NE(hold, nullptr);
-        EXPECT_EQ(hold->get_property(Pid::COLOR).value<muse::draw::Color>(), muse::draw::Color(100, 50, 25));
-        EXPECT_DOUBLE_EQ(hold->get_property(Pid::LINE_WIDTH).value<Spatium>().val(), 0.35);
+        const auto *bend_ldata = to_guitar_bend(bend->object)->ldata();
+        ASSERT_TRUE(bend_ldata && bend_ldata->has_hold_line);
+        EXPECT_EQ(bend_ldata->hold_color, muse::draw::Color(100, 50, 25));
+        EXPECT_DOUBLE_EQ(bend_ldata->hold_line_width.val(), 0.35);
         const auto *half = to_tapping(tapping->object)->half_slur_above();
         ASSERT_NE(half, nullptr);
         EXPECT_EQ(half->seg.color, muse::draw::Color(20, 40, 160));

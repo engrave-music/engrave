@@ -253,10 +253,23 @@ public:
 
     size_t nsegments() const;
 
+    bool has_value_line_segments() const noexcept {
+        switch (type()) {
+            case ElementType::LYRICSLINE:
+            case ElementType::PARTIAL_LYRICSLINE:
+            case ElementType::TRILL:
+            case ElementType::VIBRATO:
+            case ElementType::GLISSANDO:
+            case ElementType::GUITAR_BEND: return true;
+            default: return false;
+        }
+    }
+
     bool segments_empty() const { return nsegments() == 0; }
 
     void erase_spanner_segments();
     void erase_detached_segments();
+    void detach_all_segments();
     bool either_end_visible() const;
 
     void trigger_layout_impl() const;

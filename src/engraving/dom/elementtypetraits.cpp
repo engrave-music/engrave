@@ -149,7 +149,7 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
           .spanner_anchor = anchor_segment,
           .default_pos_above = Sid::TRILL_POS_ABOVE,
           .default_pos_below = Sid::TRILL_POS_BELOW});
-    bind(result, seen, ElementType::TRILL_SEGMENT, {.allow_time_anchor = true});
+    bind(result, seen, ElementType::TRILL_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::LET_RING,
          {.allow_time_anchor = true,
           .spanner_anchor = anchor_segment,
@@ -167,7 +167,7 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
           .spanner_anchor = anchor_segment,
           .default_pos_above = Sid::VIBRATO_POS_ABOVE,
           .default_pos_below = Sid::VIBRATO_POS_BELOW});
-    bind(result, seen, ElementType::VIBRATO_SEGMENT, {.allow_time_anchor = true});
+    bind(result, seen, ElementType::VIBRATO_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::PALM_MUTE,
          {.allow_time_anchor = true,
           .spanner_anchor = anchor_segment,
@@ -211,12 +211,12 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
           .default_pos_below = Sid::PEDAL_POS_BELOW});
     bind(result, seen, ElementType::PEDAL_SEGMENT, {.allow_time_anchor = true});
     bind(result, seen, ElementType::LYRICSLINE, {.allow_time_anchor = true, .is_in_spanner_map = false, .spanner_anchor = anchor_segment});
-    bind(result, seen, ElementType::LYRICSLINE_SEGMENT);
+    bind(result, seen, ElementType::LYRICSLINE_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::PARTIAL_LYRICSLINE,
          {.allow_time_anchor = true, .is_in_spanner_map = true, .spanner_anchor = anchor_segment});
-    bind(result, seen, ElementType::PARTIAL_LYRICSLINE_SEGMENT);
+    bind(result, seen, ElementType::PARTIAL_LYRICSLINE_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::GLISSANDO, {.is_in_spanner_map = false, .spanner_anchor = anchor_note});
-    bind(result, seen, ElementType::GLISSANDO_SEGMENT);
+    bind(result, seen, ElementType::GLISSANDO_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::NOTELINE, {.is_in_spanner_map = false, .spanner_anchor = anchor_note});
     bind(result, seen, ElementType::NOTELINE_SEGMENT);
     bind(result, seen, ElementType::SPACER);
@@ -242,10 +242,10 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
          {.is_text_base = true, .allow_time_anchor = true, .position_relative_to_notehead_rest = true});
     bind(result, seen, ElementType::GRACE_NOTES_GROUP, {.is_engraving_item = false});
     bind(result, seen, ElementType::GUITAR_BEND, {.is_in_spanner_map = false, .spanner_anchor = anchor_note});
-    bind(result, seen, ElementType::GUITAR_BEND_SEGMENT);
-    bind(result, seen, ElementType::GUITAR_BEND_HOLD, {.is_in_spanner_map = false, .spanner_anchor = anchor_note});
-    bind(result, seen, ElementType::GUITAR_BEND_HOLD_SEGMENT);
-    bind(result, seen, ElementType::GUITAR_BEND_TEXT, {.is_text_base = true, .allow_time_anchor = true});
+    bind(result, seen, ElementType::GUITAR_BEND_SEGMENT, {.is_engraving_item = false});
+    bind(result, seen, ElementType::GUITAR_BEND_HOLD, {.is_engraving_item = false});
+    bind(result, seen, ElementType::GUITAR_BEND_HOLD_SEGMENT, {.is_engraving_item = false});
+    bind(result, seen, ElementType::GUITAR_BEND_TEXT, {.is_engraving_item = false});
     bind(result, seen, ElementType::TREMOLO_TWOCHORD);
     bind(result, seen, ElementType::TREMOLO_SINGLECHORD);
     bind(result, seen, ElementType::TIME_TICK_ANCHOR);

@@ -163,11 +163,7 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::FRET_DIAGRAM: draw(item_cast<const FretDiagram *>(item), painter); break;
         case ElementType::FSYMBOL: draw(item_cast<const FSymbol *>(item), painter); break;
 
-        case ElementType::GLISSANDO_SEGMENT: draw(item_cast<const GlissandoSegment *>(item), painter); break;
         case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT: draw(item_cast<const GradualTempoChangeSegment *>(item), painter); break;
-        case ElementType::GUITAR_BEND_SEGMENT: draw(item_cast<const GuitarBendSegment *>(item), painter); break;
-        case ElementType::GUITAR_BEND_HOLD_SEGMENT: draw(item_cast<const GuitarBendHoldSegment *>(item), painter); break;
-        case ElementType::GUITAR_BEND_TEXT: draw_text_base(to_text_base(item), painter); break;
 
         case ElementType::HAIRPIN_SEGMENT: draw(item_cast<const HairpinSegment *>(item), painter); break;
         case ElementType::HARP_DIAGRAM: draw(item_cast<const HarpPedalDiagram *>(item), painter); break;
@@ -183,8 +179,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::KEYSIG: draw(item_cast<const KeySig *>(item), painter); break;
         case ElementType::LET_RING_SEGMENT: draw(item_cast<const LetRingSegment *>(item), painter); break;
         case ElementType::LYRICS: draw(item_cast<const Lyrics *>(item), painter); break;
-        case ElementType::LYRICSLINE_SEGMENT: draw(item_cast<const LyricsLineSegment *>(item), painter); break;
-        case ElementType::PARTIAL_LYRICSLINE_SEGMENT: draw(item_cast<const LyricsLineSegment *>(item), painter); break;
 
         case ElementType::MARKER: draw(item_cast<const Marker *>(item), painter); break;
         case ElementType::MEASURE_NUMBER: draw(item_cast<const MeasureNumber *>(item), painter); break;
@@ -225,11 +219,9 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::TREMOLO_SINGLECHORD: draw(item_cast<const TremoloSingleChord *>(item), painter); break;
         case ElementType::TREMOLO_TWOCHORD: draw(item_cast<const TremoloTwoChord *>(item), painter); break;
         case ElementType::TREMOLOBAR: draw(item_cast<const TremoloBar *>(item), painter); break;
-        case ElementType::TRILL_SEGMENT: draw(item_cast<const TrillSegment *>(item), painter); break;
         case ElementType::TRIPLET_FEEL: draw(item_cast<const TripletFeel *>(item), painter); break;
         case ElementType::TUPLET: draw(item_cast<const Tuplet *>(item), painter); break;
 
-        case ElementType::VIBRATO_SEGMENT: draw(item_cast<const VibratoSegment *>(item), painter); break;
         case ElementType::VOLTA_SEGMENT: draw(item_cast<const VoltaSegment *>(item), painter); break;
 
         case ElementType::WHAMMY_BAR_SEGMENT: draw(item_cast<const WhammyBarSegment *>(item), painter); break;
@@ -302,6 +294,26 @@ void draw_slur_tie_segment_path(const EngravingItem *owner, bool is_slur, SlurSt
     painter->draw_path(seg.path);
 
     painter->restore();
+}
+
+static void set_dash_and_gap_len(const SLine *line, double &dash, double &gap, Pen &pen) {
+    static constexpr double dotted_dash_len = 0.01;
+    static constexpr double dotted_gap_len = 1.99;
+    switch (line->line_style()) {
+        case LineType::SOLID: break;
+        case LineType::DASHED: dash = line->dash_line_len(), gap = line->dash_gap_len(); break;
+        case LineType::DOTTED:
+            dash = dotted_dash_len, gap = dotted_gap_len;
+            pen.set_cap_style(PenCapStyle::ROUND_CAP); // round dots
+            break;
+    }
+}
+
+static loia::Vec<double> distributed_dash_pattern(double dash, double gap, double line_length) {
+    int num_pairs = std::max(1.0, line_length / (dash + gap));
+    double new_gap = (line_length - dash * (num_pairs + 1)) / num_pairs;
+
+    return loia::Vec<double>::of(dash, new_gap);
 }
 } // namespace
 
@@ -665,6 +677,195 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
             const SlurTieSegmentData *seg = hopo->slur_segment_at(seg_idx);
             if (seg && text_idx < seg->hopo_texts.size()) {
                 draw_value_text(hopo, seg->hopo_texts[text_idx].text, painter);
+            }
+            break;
+        }
+        case ElementType::LYRICSLINE_SEGMENT:
+        case ElementType::PARTIAL_LYRICSLINE_SEGMENT: {
+            const LyricsLine *line = to_lyrics_line(owner);
+            const LyricsLineSegmentData *seg = line->lyrics_segment_at(sub_index);
+            if (!seg) {
+                return;
+            }
+            Pen pen(seg->color);
+            pen.set_width_f(line->absolute_from_spatium(line->line_width()));
+            pen.set_cap_style(PenCapStyle::FLAT_CAP);
+            painter->set_pen(pen);
+            for (const LineF &dash : seg->dashes) {
+                painter->draw_line(dash);
+            }
+            break;
+        }
+        case ElementType::TRILL_SEGMENT: {
+            const Trill *trill = to_trill(owner);
+            const SymbolLineSegmentData *seg = trill->trill_segment_at(sub_index);
+            if (!seg) {
+                return;
+            }
+            painter->set_pen(trill->cur_color());
+            trill->score()->engraving_font()->draw(seg->symbols, painter, seg->mag_s(trill->score()), PointF());
+            break;
+        }
+        case ElementType::VIBRATO_SEGMENT: {
+            const Vibrato *vibrato = to_vibrato(owner);
+            const SymbolLineSegmentData *seg = vibrato->vibrato_segment_at(sub_index);
+            if (!seg) {
+                return;
+            }
+            painter->set_pen(vibrato->cur_color());
+            vibrato->score()->engraving_font()->draw(seg->symbols, painter, seg->mag_s(vibrato->score()), PointF());
+            break;
+        }
+        case ElementType::GLISSANDO_SEGMENT: {
+            const Glissando *glissando = to_glissando(owner);
+            const LineSegmentDataBase *seg = glissando->glissando_segment_at(sub_index);
+            if (!seg || seg->pos2().x() <= 0) {
+                return;
+            }
+
+            painter->save();
+            const double spatium_value = glissando->spatium();
+            const double mag_s = seg->mag_s(glissando->score());
+
+            Pen pen(glissando->line_color());
+            pen.set_width_f(glissando->absolute_from_spatium(glissando->line_width()));
+            pen.set_cap_style(PenCapStyle::FLAT_CAP);
+            painter->set_pen(pen);
+
+            const double w = seg->pos2().x();
+            const double h = seg->pos2().y();
+            const double l = sqrt(w * w + h * h);
+            const double wi = asin(-h / l) * 180.0 / M_PI;
+            painter->rotate(-wi);
+
+            if (glissando->glissando_type() == GlissandoType::STRAIGHT) {
+                if (glissando->line_style() != LineType::SOLID) {
+                    const double line_width = glissando->absolute_from_spatium(glissando->line_width());
+                    double dash = 0;
+                    double gap = 0;
+                    set_dash_and_gap_len(glissando, dash, gap, pen);
+                    pen.set_dash_pattern(distributed_dash_pattern(dash, gap, l / line_width));
+                    painter->set_pen(pen);
+                }
+                painter->draw_line(LineF(0.0, 0.0, l, 0.0));
+            } else if (glissando->glissando_type() == GlissandoType::WAVY) {
+                const EngravingFontPtr font = glissando->score()->engraving_font();
+                const RectF b = font->bbox(SymId::WIGGLE_GLISSANDO, mag_s);
+                const double a = font->advance(SymId::WIGGLE_GLISSANDO, mag_s);
+                const int n = static_cast<int>(l / a);
+                const double x = (l - n * a) * 0.5;
+                SymIdList ids;
+                for (int i = 0; i < n; ++i) {
+                    ids.push_back(SymId::WIGGLE_GLISSANDO);
+                }
+                font->draw(ids, painter, mag_s, PointF(x, -(b.y() + b.height() * 0.5)));
+            }
+
+            if (glissando->show_text()) {
+                Font f(glissando->font_face(), Font::Type::UNKNOWN);
+                f.set_point_size_f(glissando->font_size() * spatium_value / glissando->default_spatium());
+                f.set_bold(glissando->font_style() & FontStyle::BOLD);
+                f.set_italic(glissando->font_style() & FontStyle::ITALIC);
+                f.set_underline(glissando->font_style() & FontStyle::UNDERLINE);
+                f.set_strike(glissando->font_style() & FontStyle::STRIKE);
+                FontMetrics fm(f);
+                RectF r = fm.bounding_rect(glissando->text());
+
+                if (r.width() < l) {
+                    const double x = (l - r.width()) * 0.5;
+                    double y_offset = r.height() + r.y();
+                    y_offset += spatium_value * (glissando->glissando_type() == GlissandoType::WAVY ? 0.4 : 0.1);
+                    painter->set_font(f);
+                    painter->draw_text(PointF(x, -y_offset), glissando->text());
+                }
+            }
+            painter->restore();
+            break;
+        }
+        case ElementType::GUITAR_BEND_SEGMENT: {
+            const GuitarBend *bend = to_guitar_bend(owner);
+            const GuitarBendSegmentData *seg = bend->bend_segment_at(sub_index);
+            if (!seg) {
+                return;
+            }
+
+            const bool tab_staff = bend->staff()->is_tab_staff(bend->tick());
+            Pen pen(bend->cur_color());
+            if (bend->bend_type() == GuitarBendType::SCOOP) {
+                painter->set_pen(pen);
+                bend->draw_symbol(SymId::GUITAR_VIBRATO_BAR_SCOOP, painter);
+                return;
+            }
+
+            pen.set_width_f(bend->line_width());
+            pen.set_cap_style(PenCapStyle::FLAT_CAP);
+            pen.set_join_style(bend->bend_type() == GuitarBendType::DIP ? PenJoinStyle::BEVEL_JOIN : PenJoinStyle::MITER_JOIN);
+            pen.set_color(bend->cur_color());
+            if (tab_staff && bend->bend_type() == GuitarBendType::PRE_DIVE) {
+                const PainterPath &path = seg->path;
+                if (path.element_count() > 1) {
+                    const double line_length = std::abs(path.element_at(1).y);
+                    pen.set_dash_pattern(distributed_dash_pattern(3, 3, line_length / pen.width_f()));
+                } else {
+                    pen.set_dash_pattern({3, 3});
+                }
+            }
+            painter->set_pen(pen);
+
+            Brush brush;
+            brush.set_style(BrushStyle::NO_BRUSH);
+            painter->set_brush(brush);
+
+            painter->draw_path(seg->path);
+
+            if (tab_staff) {
+                brush.set_style(BrushStyle::SOLID_PATTERN);
+                brush.set_color(bend->cur_color());
+                painter->set_brush(brush);
+                painter->set_no_pen();
+                painter->draw_polygon(seg->arrow);
+            }
+            break;
+        }
+        case ElementType::GUITAR_BEND_HOLD_SEGMENT: {
+            const GuitarBend *bend = to_guitar_bend(owner);
+            const GuitarBendHoldSegmentData *seg = bend->hold_segment_at(sub_index);
+            if (!seg) {
+                return;
+            }
+            Pen pen(seg->color);
+            if (!seg->sym_ids.empty()) {
+                painter->set_pen(pen);
+                bend->draw_symbols(seg->sym_ids, painter);
+                return;
+            }
+
+            pen.set_width_f(bend->hold_line_width());
+            pen.set_cap_style(PenCapStyle::FLAT_CAP);
+
+            switch (bend->ldata()->hold_line_style) {
+                case LineType::DASHED: {
+                    const double dash = seg->dash_length;
+                    pen.set_dash_pattern(distributed_dash_pattern(dash, dash, seg->pos2().x() / pen.width_f()));
+                    break;
+                }
+                case LineType::DOTTED:
+                    pen.set_cap_style(PenCapStyle::ROUND_CAP);
+                    pen.set_dash_pattern({0.01, 1.99});
+                    break;
+                default: break;
+            }
+
+            pen.set_join_style(PenJoinStyle::MITER_JOIN);
+            painter->set_pen(pen);
+            painter->draw_line(PointF(), seg->pos2());
+            break;
+        }
+        case ElementType::GUITAR_BEND_TEXT: {
+            const GuitarBend *bend = to_guitar_bend(owner);
+            const GuitarBendSegmentData *seg = bend->bend_segment_at(sub_index);
+            if (seg && seg->bend_text) {
+                draw_value_text(bend, *seg->bend_text, painter);
             }
             break;
         }
@@ -1511,170 +1712,6 @@ void TDraw::draw(const FretDiagram *item, Painter *painter) {
     }
 }
 
-static void set_dash_and_gap_len(const SLine *line, double &dash, double &gap, Pen &pen) {
-    static constexpr double dotted_dash_len = 0.01;
-    static constexpr double dotted_gap_len = 1.99;
-    switch (line->line_style()) {
-        case LineType::SOLID: break;
-        case LineType::DASHED: dash = line->dash_line_len(), gap = line->dash_gap_len(); break;
-        case LineType::DOTTED:
-            dash = dotted_dash_len, gap = dotted_gap_len;
-            pen.set_cap_style(PenCapStyle::ROUND_CAP); // round dots
-            break;
-    }
-}
-
-static loia::Vec<double> distributed_dash_pattern(double dash, double gap, double line_length) {
-    int num_pairs = std::max(1.0, line_length / (dash + gap));
-    double new_gap = (line_length - dash * (num_pairs + 1)) / num_pairs;
-
-    return loia::Vec<double>::of(dash, new_gap);
-}
-
-void TDraw::draw(const GlissandoSegment *item, Painter *painter) {
-
-    if (item->pos2().x() <= 0) {
-        return;
-    }
-
-    painter->save();
-    double spatium_value = item->spatium();
-    const Glissando *glissando = item->glissando();
-
-    Pen pen(item->get_property(Pid::COLOR).value<Color>());
-    pen.set_width_f(item->absolute_from_spatium(item->line_width()));
-    pen.set_cap_style(PenCapStyle::FLAT_CAP);
-    painter->set_pen(pen);
-
-    // rotate painter so that the line become horizontal
-    double w = item->pos2().x();
-    double h = item->pos2().y();
-    double l = sqrt(w * w + h * h);
-    double wi = asin(-h / l) * 180.0 / M_PI;
-    painter->rotate(-wi);
-
-    if (glissando->glissando_type() == GlissandoType::STRAIGHT) {
-        const bool is_non_solid = glissando->line_style() != LineType::SOLID;
-        if (is_non_solid) {
-            double line_width = glissando->absolute_from_spatium(glissando->line_width());
-            double dash = 0;
-            double gap = 0;
-            set_dash_and_gap_len(glissando, dash, gap, pen);
-            pen.set_dash_pattern(distributed_dash_pattern(dash, gap, l / line_width));
-            painter->set_pen(pen);
-        }
-
-        painter->draw_line(LineF(0.0, 0.0, l, 0.0));
-    } else if (glissando->glissando_type() == GlissandoType::WAVY) {
-        RectF b = item->sym_bbox(SymId::WIGGLE_GLISSANDO);
-        double a = item->sym_advance(SymId::WIGGLE_GLISSANDO);
-        int n = static_cast<int>(l / a); // always round down (truncate) to avoid overlap
-        double x = (l - n * a) * 0.5;    // centre line in available space
-        SymIdList ids;
-        for (int i = 0; i < n; ++i) {
-            ids.push_back(SymId::WIGGLE_GLISSANDO);
-        }
-
-        item->score()->engraving_font()->draw(ids, painter, item->mag_s(), PointF(x, -(b.y() + b.height() * 0.5)));
-    }
-
-    if (glissando->show_text()) {
-        Font f(glissando->font_face(), Font::Type::UNKNOWN);
-        f.set_point_size_f(glissando->font_size() * spatium_value / item->default_spatium());
-        f.set_bold(glissando->font_style() & FontStyle::BOLD);
-        f.set_italic(glissando->font_style() & FontStyle::ITALIC);
-        f.set_underline(glissando->font_style() & FontStyle::UNDERLINE);
-        f.set_strike(glissando->font_style() & FontStyle::STRIKE);
-        FontMetrics fm(f);
-        RectF r = fm.bounding_rect(glissando->text());
-
-        // if text longer than available space, skip it
-        if (r.width() < l) {
-            double x = (l - r.width()) * 0.5;
-            double y_offset = r.height() + r.y(); // find text descender height
-            // raise text slightly above line and slightly more with WAVY than with STRAIGHT
-            y_offset += spatium_value * (glissando->glissando_type() == GlissandoType::WAVY ? 0.4 : 0.1);
-
-            painter->set_font(f);
-            painter->draw_text(PointF(x, -y_offset), glissando->text());
-        }
-    }
-    painter->restore();
-}
-
-void TDraw::draw(const GuitarBendSegment *item, Painter *painter) {
-
-    bool tab_staff = item->staff()->is_tab_staff(item->tick());
-    GuitarBend *bend = item->guitar_bend();
-
-    Pen pen(item->cur_color());
-    if (bend->bend_type() == GuitarBendType::SCOOP) {
-        painter->set_pen(pen);
-        item->draw_symbol(SymId::GUITAR_VIBRATO_BAR_SCOOP, painter);
-        return;
-    }
-
-    pen.set_width_f(item->line_width());
-    pen.set_cap_style(PenCapStyle::FLAT_CAP);
-    pen.set_join_style(bend->bend_type() == GuitarBendType::DIP ? PenJoinStyle::BEVEL_JOIN : PenJoinStyle::MITER_JOIN);
-    pen.set_color(item->cur_color());
-    if (tab_staff && bend->bend_type() == GuitarBendType::PRE_DIVE) {
-        const PainterPath &path = item->ldata()->path();
-        if (path.element_count() > 1) {
-            double line_length = std::abs(item->ldata()->path().element_at(1).y);
-            pen.set_dash_pattern(distributed_dash_pattern(3, 3, line_length / pen.width_f()));
-        } else {
-            pen.set_dash_pattern({3, 3});
-        }
-    }
-    painter->set_pen(pen);
-
-    Brush brush;
-    brush.set_style(BrushStyle::NO_BRUSH);
-    painter->set_brush(brush);
-
-    painter->draw_path(item->ldata()->path());
-
-    if (tab_staff) {
-        brush.set_style(BrushStyle::SOLID_PATTERN);
-        brush.set_color(item->cur_color());
-        painter->set_brush(brush);
-        painter->set_no_pen();
-        painter->draw_polygon(item->ldata()->arrow());
-    }
-}
-
-void TDraw::draw(const GuitarBendHoldSegment *item, Painter *painter) {
-
-    Pen pen(item->cur_color());
-    if (!item->ldata()->sym_ids().empty()) {
-        painter->set_pen(pen);
-        item->draw_symbols(item->ldata()->sym_ids(), painter);
-        return;
-    }
-
-    pen.set_width_f(item->line_width());
-    pen.set_cap_style(PenCapStyle::FLAT_CAP);
-
-    switch (item->get_property(Pid::LINE_STYLE).value<LineType>()) {
-        case LineType::DASHED: {
-            double dash = item->dash_length();
-            pen.set_dash_pattern(distributed_dash_pattern(dash, dash, item->pos2().x() / pen.width_f()));
-            break;
-        }
-        case LineType::DOTTED:
-            pen.set_cap_style(PenCapStyle::ROUND_CAP); // True dots
-            pen.set_dash_pattern({0.01, 1.99});
-            break;
-        default: break;
-    }
-
-    pen.set_join_style(PenJoinStyle::MITER_JOIN);
-    painter->set_pen(pen);
-
-    painter->draw_line(PointF(), item->pos2());
-}
-
 void TDraw::draw_text_base(const TextBase *item, Painter *painter) {
 
     painter->save();
@@ -2060,17 +2097,6 @@ void TDraw::draw(const LetRingSegment *item, Painter *painter) { draw_text_line_
 
 void TDraw::draw(const Lyrics *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const LyricsLineSegment *item, Painter *painter) {
-
-    Pen pen(item->cur_color());
-    pen.set_width_f(item->absolute_from_spatium(item->line_width()));
-    pen.set_cap_style(PenCapStyle::FLAT_CAP);
-    painter->set_pen(pen);
-    for (const LineF &dash : item->ldata()->dashes()) {
-        painter->draw_line(dash);
-    }
-}
-
 void TDraw::draw(const Marker *item, Painter *painter) { draw_text_base(item, painter); }
 
 void TDraw::draw(const MeasureNumber *item, Painter *painter) { draw_text_base(item, painter); }
@@ -2449,11 +2475,6 @@ void TDraw::draw(const TremoloBar *item, Painter *painter) {
     painter->draw_polyline(ldata->polygon);
 }
 
-void TDraw::draw(const TrillSegment *item, Painter *painter) {
-    painter->set_pen(item->spanner()->cur_color());
-    item->draw_symbols(item->symbols(), painter);
-}
-
 void TDraw::draw(const TripletFeel *item, Painter *painter) { draw_text_base(item, painter); }
 
 void TDraw::draw(const Tuplet *item, Painter *painter) {
@@ -2484,11 +2505,6 @@ void TDraw::draw(const Tuplet *item, Painter *painter) {
             painter->draw_polyline(item->ldata()->bracket_r, 3);
         }
     }
-}
-
-void TDraw::draw(const VibratoSegment *item, Painter *painter) {
-    painter->set_pen(item->spanner()->cur_color());
-    item->draw_symbols(item->symbols(), painter);
 }
 
 void TDraw::draw(const VoltaSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }

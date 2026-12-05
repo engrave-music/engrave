@@ -54,7 +54,6 @@ struct FiguredBass;
 struct Fingering;
 struct FretDiagram;
 
-struct GlissandoSegment;
 struct GradualTempoChangeSegment;
 
 struct HairpinSegment;
@@ -71,7 +70,6 @@ struct KeySig;
 
 struct LetRingSegment;
 struct Lyrics;
-struct LyricsLineSegment;
 
 struct Marker;
 struct MeasureNumber;
@@ -120,12 +118,10 @@ struct TimeSig;
 struct TremoloSingleChord;
 struct TremoloTwoChord;
 struct TremoloBar;
-struct TrillSegment;
 struct TripletFeel;
 struct Tuplet;
 
 struct ValueTextData;
-struct VibratoSegment;
 struct VoltaSegment;
 
 struct WhammyBarSegment;
@@ -165,10 +161,7 @@ private:
     static void draw(const Fingering *item, muse::draw::Painter *painter);
     static void draw(const FretDiagram *item, muse::draw::Painter *painter);
 
-    static void draw(const GlissandoSegment *item, muse::draw::Painter *painter);
     static void draw(const GradualTempoChangeSegment *item, muse::draw::Painter *painter);
-    static void draw(const GuitarBendSegment *item, muse::draw::Painter *painter);
-    static void draw(const GuitarBendHoldSegment *item, muse::draw::Painter *painter);
 
     static void draw(const HairpinSegment *item, muse::draw::Painter *painter);
     static void draw(const HarpPedalDiagram *item, muse::draw::Painter *painter);
@@ -185,7 +178,6 @@ private:
 
     static void draw(const LetRingSegment *item, muse::draw::Painter *painter);
     static void draw(const Lyrics *item, muse::draw::Painter *painter);
-    static void draw(const LyricsLineSegment *item, muse::draw::Painter *painter);
 
     static void draw(const Marker *item, muse::draw::Painter *painter);
     static void draw(const MeasureNumber *item, muse::draw::Painter *painter);
@@ -228,11 +220,9 @@ private:
     static void draw(const TremoloSingleChord *item, muse::draw::Painter *painter);
     static void draw(const TremoloTwoChord *item, muse::draw::Painter *painter);
     static void draw(const TremoloBar *item, muse::draw::Painter *painter);
-    static void draw(const TrillSegment *item, muse::draw::Painter *painter);
     static void draw(const TripletFeel *item, muse::draw::Painter *painter);
     static void draw(const Tuplet *item, muse::draw::Painter *painter);
 
-    static void draw(const VibratoSegment *item, muse::draw::Painter *painter);
     static void draw(const VoltaSegment *item, muse::draw::Painter *painter);
 
     static void draw(const WhammyBarSegment *item, muse::draw::Painter *painter);

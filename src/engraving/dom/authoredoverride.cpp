@@ -10,6 +10,8 @@
 #include "engravingitem.h"
 #include "guitarbend.h"
 #include "hammeronpulloff.h"
+#include "line.h"
+#include "lyrics.h"
 #include "masterscore.h"
 #include "note.h"
 #include "parenthesis.h"
@@ -78,7 +80,6 @@ bool number_style_property(Pid pid) {
 AuthoredChildKey inferred_key(const EngravingItem &item) {
     auto *parent = item.ownership_parent();
     if (!parent) return {};
-    if (item.is_guitar_bend_hold()) return item.authored_child;
     if (parent->is_spanner() && item.is_spanner_segment()) {
         const auto &segments = static_cast<const Spanner *>(parent)->spanner_segments();
         for (size_t i = 0; i < segments.size(); ++i)
@@ -87,12 +88,6 @@ AuthoredChildKey inferred_key(const EngravingItem &item) {
                 return nested_spanner_role(key.role) ? AuthoredChildKey{key.role, static_cast<uint32_t>(i), 0, 1} :
                                                        AuthoredChildKey{AuthoredChildRole::SPANNER_SEGMENT, static_cast<uint32_t>(i)};
             }
-    }
-    if (parent->is_spanner_segment() && item.is_text_base()) {
-        const auto &segment = static_cast<const SpannerSegment &>(*parent);
-        const auto key = segment.authored_child.role == AuthoredChildRole::NONE ? inferred_key(segment) : segment.authored_child;
-        if (parent->is_guitar_bend_segment() && static_cast<const GuitarBendSegment *>(parent)->bend_text() == &item)
-            return {AuthoredChildRole::SEGMENT_TEXT, key.ordinal};
     }
     if (parent->is_tuplet() && static_cast<const Tuplet *>(parent)->number() == &item) return {AuthoredChildRole::TUPLET_NUMBER};
 
@@ -428,9 +423,6 @@ void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue
             break;
         case Pid::OFFSET2:
             if (item.is_spanner_segment()) static_cast<SpannerSegment &>(item).set_user_off2(value.value<PointF>());
-            break;
-        case Pid::BEND_VERTEX_OFF:
-            if (item.is_guitar_bend_segment()) static_cast<GuitarBendSegment &>(item).set_vertex_point_off(value.value<PointF>());
             break;
         case Pid::LINE_WIDTH:
             if (line)
@@ -839,8 +831,7 @@ void apply_value_text_overrides(const EngravingItem &owner, AuthoredChildKey key
             case Pid::SIZE_SPATIUM_DEPENDENT: text.size_spatium_dependent = val.to_bool(); break;
             case Pid::FONT_STYLE: text.font_style = FontStyle(val.to_int()); break;
             case Pid::COLOR: text.color = val.value<Color>(); break;
-            case Pid::ALIGN:
-            case Pid::BEGIN_TEXT_ALIGN: text.align = val.value<Align>(); break;
+            case Pid::ALIGN: text.align = val.value<Align>(); break;
             case Pid::POSITION: text.position = val.value<AlignH>(); break;
             case Pid::FRAME_TYPE: text.frame_type = FrameType(val.to_int()); break;
             case Pid::FRAME_PADDING: text.frame_padding = val.value<Spatium>(); break;
@@ -1026,6 +1017,162 @@ void apply_tapping_half_slur_overrides(const Tapping &tapping, AuthoredChildRole
 
     const AuthoredChildKey seg_key{role, 0, 0, 1};
     apply_slur_tie_segment_entries(tapping, &table, seg_key, slur.color, slur.visible, slur.z, slur.autoplace, slur.seg);
+}
+
+namespace {
+void apply_line_segment_entries(const SLine &owner, const AuthoredOverrideTable *table, AuthoredChildKey key, ElementType seg_type,
+                                const Color &default_color, bool default_visible, int default_z_val, bool default_autoplace,
+                                Sid min_dist_sid, bool on_staff, LineSegmentDataBase &seg) {
+    const Spatium default_min_dist = min_dist_sid != Sid::NOSTYLE ? owner.style().style_s(min_dist_sid) : 0.5_sp;
+    seg.offset = PointF();
+    seg.offset2 = PointF();
+    seg.track = owner.track();
+    seg.system_flag = owner.system_flag();
+    seg.color = default_color;
+    seg.visible = default_visible;
+    seg.z = default_z_val;
+    seg.autoplace = default_autoplace;
+    seg.min_distance = default_min_dist;
+    seg.placement = PlacementV::ABOVE;
+    seg.size_spatium_dependent = true;
+    seg.on_staff = on_staff;
+
+    if (!table) return;
+    for (const auto &entry : table->entries) {
+        if (entry.child != key) continue;
+        PropertyValue value;
+        if (entry.flags == PropertyFlags::STYLED) {
+            switch (entry.pid) {
+                case Pid::COLOR: value = PropertyValue::from_value(owner.configuration()->default_color()); break;
+                case Pid::VISIBLE: value = true; break;
+                case Pid::Z: value = default_z(seg_type); break;
+                case Pid::OFFSET:
+                case Pid::OFFSET2: value = PropertyValue::from_value(PointF()); break;
+                case Pid::MIN_DISTANCE: value = default_min_dist; break;
+                case Pid::AUTOPLACE: value = true; break;
+                case Pid::PLACEMENT: value = PlacementV::ABOVE; break;
+                case Pid::SIZE_SPATIUM_DEPENDENT: value = true; break;
+                default: continue;
+            }
+        } else if (entry.unit == AuthoredOverrideUnit::NATIVE) {
+            value = entry.value;
+        } else {
+            const double scale = unit_scale(owner, entry);
+            value = property_type(entry.pid) == PType::POINT ? PropertyValue(entry.value.value<PointF>() * scale) :
+                                                               PropertyValue(entry.value.to_double() * scale);
+        }
+        if (!value.is_valid()) continue;
+        switch (entry.pid) {
+            case Pid::COLOR: seg.color = value.value<Color>(); break;
+            case Pid::VISIBLE: seg.visible = value.to_bool(); break;
+            case Pid::Z: seg.z = value.to_int(); break;
+            case Pid::OFFSET: seg.offset = value.value<PointF>(); break;
+            case Pid::OFFSET2: seg.offset2 = value.value<PointF>(); break;
+            case Pid::MIN_DISTANCE: seg.min_distance = value.value<Spatium>(); break;
+            case Pid::AUTOPLACE: seg.autoplace = value.to_bool(); break;
+            case Pid::PLACEMENT: seg.placement = value.value<PlacementV>(); break;
+            case Pid::SIZE_SPATIUM_DEPENDENT: seg.size_spatium_dependent = value.to_bool(); break;
+            default: break;
+        }
+    }
+}
+} // namespace
+
+void apply_line_segment_overrides(const SLine &owner, AuthoredChildKey key, LineSegmentDataBase &seg) {
+    const ElementType seg_type = spanner_segment_type(owner.type());
+    Color def_color = owner.get_property(Pid::COLOR).value<Color>();
+    if (owner.is_lyrics_line()) {
+        if (owner.is_partial_lyrics_line()) {
+            def_color = owner.color();
+        } else if (const Lyrics *lyr = to_lyrics_line(&owner)->lyrics()) {
+            def_color = lyr->color();
+        }
+    }
+    const Sid min_dist_sid = seg_type == ElementType::PARTIAL_LYRICSLINE_SEGMENT ?
+                                 Sid::LYRICS_MIN_TOP_DISTANCE :
+                                 spanner_segment_min_distance_sid(seg_type, owner.system_flag());
+    apply_line_segment_entries(owner, authored_override_table(&owner), key, seg_type, def_color, owner.visible(), owner.z(),
+                               owner.autoplace(), min_dist_sid, !owner.is_glissando(), seg);
+}
+
+void apply_guitar_bend_segment_overrides(const GuitarBend &owner, AuthoredChildKey key, GuitarBendSegmentData &seg) {
+    apply_line_segment_overrides(owner, key, seg);
+    seg.vertex_point_off = PointF();
+
+    const AuthoredOverrideTable *table = authored_override_table(&owner);
+    if (!table) return;
+    if (const auto *entry = table->find(key, Pid::BEND_VERTEX_OFF)) {
+        if (entry->flags == PropertyFlags::STYLED) {
+            seg.vertex_point_off = PointF();
+        } else if (entry->value.is_valid()) {
+            seg.vertex_point_off = entry->unit == AuthoredOverrideUnit::NATIVE ? entry->value.value<PointF>() :
+                                                                                 entry->value.value<PointF>() * unit_scale(owner, *entry);
+        }
+    }
+}
+
+void apply_guitar_bend_hold_overrides(const GuitarBend &bend) {
+    GuitarBend::LayoutData *ldata = const_cast<GuitarBend &>(bend).mutldata();
+    ldata->hold_color = bend.configuration()->default_color();
+    ldata->hold_line_width = 0.15_sp;
+    ldata->hold_line_style = LineType::DASHED;
+    ldata->hold_dash_line_len = 5.0;
+    ldata->hold_dash_gap_len = 5.0;
+    ldata->hold_visible = true;
+    ldata->hold_autoplace = true;
+    ldata->hold_z = default_z(ElementType::GUITAR_BEND_HOLD);
+
+    const AuthoredOverrideTable &table = bend.authored_overrides;
+    const AuthoredChildKey parent_key{AuthoredChildRole::HOLD_LINE, 0, 0, 0};
+    for (const auto &entry : table.entries) {
+        if (entry.child != parent_key) continue;
+        PropertyValue value;
+        if (entry.flags == PropertyFlags::STYLED) {
+            switch (entry.pid) {
+                case Pid::COLOR: value = PropertyValue::from_value(bend.configuration()->default_color()); break;
+                case Pid::VISIBLE: value = true; break;
+                case Pid::Z: value = default_z(ElementType::GUITAR_BEND_HOLD); break;
+                case Pid::AUTOPLACE: value = true; break;
+                case Pid::LINE_STYLE: value = LineType::DASHED; break;
+                case Pid::LINE_WIDTH:
+                    value = Spatium::from_absolute(
+                        bend.style().style_absolute(bend.is_dive() ? Sid::GUITAR_DIVE_LINE_WIDTH_TAB : Sid::GUITAR_BEND_LINE_WIDTH_TAB),
+                        bend.spatium());
+                    break;
+                case Pid::DASH_LINE_LEN:
+                case Pid::DASH_GAP_LEN: value = 5.0; break;
+                default: continue;
+            }
+        } else if (entry.unit == AuthoredOverrideUnit::NATIVE) {
+            value = entry.value;
+        } else {
+            const double scale = unit_scale(bend, entry);
+            value = property_type(entry.pid) == PType::POINT ? PropertyValue(entry.value.value<PointF>() * scale) :
+                                                               PropertyValue(entry.value.to_double() * scale);
+        }
+        if (!value.is_valid()) continue;
+        switch (entry.pid) {
+            case Pid::COLOR: ldata->hold_color = value.value<Color>(); break;
+            case Pid::VISIBLE: ldata->hold_visible = value.to_bool(); break;
+            case Pid::Z: ldata->hold_z = value.to_int(); break;
+            case Pid::AUTOPLACE: ldata->hold_autoplace = value.to_bool(); break;
+            case Pid::LINE_STYLE: ldata->hold_line_style = value.value<LineType>(); break;
+            case Pid::LINE_WIDTH:
+                ldata->hold_line_width =
+                    value.type() == PType::SPATIUM ? value.value<Spatium>() : Spatium::from_absolute(value.to_double(), bend.spatium());
+                break;
+            case Pid::DASH_LINE_LEN: ldata->hold_dash_line_len = value.to_double(); break;
+            case Pid::DASH_GAP_LEN: ldata->hold_dash_gap_len = value.to_double(); break;
+            default: break;
+        }
+    }
+}
+
+void apply_guitar_bend_hold_segment_overrides(const GuitarBend &bend, uint32_t seg_idx, GuitarBendHoldSegmentData &seg) {
+    const GuitarBend::LayoutData *ldata = bend.ldata();
+    const AuthoredChildKey key{AuthoredChildRole::HOLD_LINE, seg_idx, 0, 1};
+    apply_line_segment_entries(bend, authored_override_table(&bend), key, ElementType::GUITAR_BEND_HOLD_SEGMENT, ldata->hold_color,
+                               ldata->hold_visible, ldata->hold_z, ldata->hold_autoplace, Sid::NOSTYLE, true, seg);
 }
 
 void clone_authored_overrides(AuthoredOverrideTable &destination, const AuthoredOverrideTable &source, EIDRegister &registry) {

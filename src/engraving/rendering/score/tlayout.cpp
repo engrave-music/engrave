@@ -218,14 +218,11 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
             layout_fret_diagram(item_cast<const FretDiagram *>(item), static_cast<FretDiagram::LayoutData *>(ldata), ctx);
             break;
         case ElementType::GLISSANDO: layout_glissando(item_cast<Glissando *>(item), ctx); break;
-        case ElementType::GLISSANDO_SEGMENT: layout_glissando_segment(item_cast<GlissandoSegment *>(item), ctx); break;
         case ElementType::GRADUAL_TEMPO_CHANGE: layout_gradual_tempo_change(item_cast<GradualTempoChange *>(item), ctx); break;
         case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT:
             layout_gradual_tempo_change_segment(item_cast<GradualTempoChangeSegment *>(item), ctx);
             break;
         case ElementType::GUITAR_BEND: layout_guitar_bend(item_cast<GuitarBend *>(item), ctx); break;
-        case ElementType::GUITAR_BEND_SEGMENT: layout_guitar_bend_segment(item_cast<GuitarBendSegment *>(item), ctx); break;
-        case ElementType::GUITAR_BEND_HOLD_SEGMENT: GuitarBendLayout::layout_hold_line(item_cast<GuitarBendHoldSegment *>(item)); break;
         case ElementType::HAIRPIN: layout_hairpin(item_cast<Hairpin *>(item), ctx); break;
         case ElementType::HAIRPIN_SEGMENT: layout_hairpin_segment(item_cast<HairpinSegment *>(item), ctx); break;
         case ElementType::HAMMER_ON_PULL_OFF: layout_hammer_on_pull_off(item_cast<HammerOnPullOff *>(item), ctx); break;
@@ -250,8 +247,6 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
         case ElementType::LET_RING: layout_let_ring(item_cast<LetRing *>(item), ctx); break;
         case ElementType::LET_RING_SEGMENT: layout_let_ring_segment(item_cast<LetRingSegment *>(item), ctx); break;
         case ElementType::LYRICS: layout_lyrics(item_cast<Lyrics *>(item), ctx); break;
-        case ElementType::LYRICSLINE_SEGMENT: layout_lyrics_line_segment(item_cast<LyricsLineSegment *>(item), ctx); break;
-        case ElementType::PARTIAL_LYRICSLINE_SEGMENT: layout_lyrics_line_segment(item_cast<LyricsLineSegment *>(item), ctx); break;
         case ElementType::MARKER: layout_marker(item_cast<Marker *>(item), static_cast<Marker::LayoutData *>(ldata), ctx); break;
         case ElementType::MEASURE_NUMBER:
             layout_measure_number(item_cast<MeasureNumber *>(item), static_cast<MeasureNumber::LayoutData *>(ldata), ctx);
@@ -335,13 +330,11 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
             layout_tremolo_bar(item_cast<const TremoloBar *>(item), static_cast<TremoloBar::LayoutData *>(ldata));
             break;
         case ElementType::TRILL: layout_trill(item_cast<Trill *>(item), ctx); break;
-        case ElementType::TRILL_SEGMENT: layout_trill_segment(item_cast<TrillSegment *>(item), ctx); break;
         case ElementType::TRIPLET_FEEL:
             layout_triplet_feel(item_cast<const TripletFeel *>(item), static_cast<TripletFeel::LayoutData *>(ldata));
             break;
         case ElementType::TUPLET: layout_tuplet(item_cast<Tuplet *>(item), ctx); break;
         case ElementType::VIBRATO: layout_vibrato(item_cast<Vibrato *>(item), ctx); break;
-        case ElementType::VIBRATO_SEGMENT: layout_vibrato_segment(item_cast<VibratoSegment *>(item), ctx); break;
         case ElementType::VOLTA: layout_volta(item_cast<Volta *>(item), ctx); break;
         case ElementType::VOLTA_SEGMENT: layout_volta_segment(item_cast<VoltaSegment *>(item), ctx); break;
         case ElementType::WHAMMY_BAR: layout_line(item_cast<WhammyBar *>(item), ctx); break;
@@ -2388,35 +2381,35 @@ void TLayout::layout_fret_diagram(const FretDiagram *item, FretDiagram::LayoutDa
 void TLayout::layout_glissando(Glissando *item, LayoutContext &ctx) {
     LAYOUT_CALL_ITEM(item);
 
-    TLayout::layout_line(const_cast<Glissando *>(item), ctx);
+    TLayout::layout_value_line(item, ctx);
 
-    if (item->spanner_segments().empty()) {
+    if (item->glissando_segments().empty()) {
         LOGD("no segments");
         return;
     }
     Glissando::LayoutData *ldata = item->mutldata();
     ldata->set_pos(0.0, 0.0);
 
-    layout_note_anchored_line(item, ldata, ctx);
+    layout_note_anchored_value_line(item, ctx);
 
     ChordLayout::add_line_attach_points(item);
 }
 
-void TLayout::layout_glissando_segment(GlissandoSegment *item, LayoutContext &) {
-    LAYOUT_CALL_ITEM(item);
-
-    GlissandoSegment::LayoutData *ldata = item->mutldata();
-    if (item->pos2().x() <= 0) {
-        ldata->set_bbox(RectF());
+void TLayout::layout_glissando_segment(const Glissando *gliss, LineSegmentDataBase &seg) {
+    if (seg.pos2().x() <= 0) {
+        seg.bbox = RectF();
+        seg.shape.clear();
         return;
     }
 
-    if (item->staff()) {
-        ldata->set_mag(item->staff()->staff_mag(item->tick()));
+    if (gliss->staff()) {
+        seg.mag = gliss->staff()->staff_mag(gliss->tick());
     }
-    RectF r = RectF(0.0, 0.0, item->pos2().x(), item->pos2().y()).normalized();
-    double lw = item->absolute_from_spatium(item->line_width()) * .5;
-    item->setbbox(r.adjusted(-lw, -lw, lw, lw));
+    RectF r = RectF(0.0, 0.0, seg.pos2().x(), seg.pos2().y()).normalized();
+    double lw = gliss->absolute_from_spatium(gliss->line_width()) * .5;
+    seg.bbox = r.adjusted(-lw, -lw, lw, lw);
+    seg.shape.clear();
+    seg.shape.add(seg.bbox, gliss, ElementType::GLISSANDO_SEGMENT, false, seg.visible);
 }
 
 void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx) {
@@ -2616,41 +2609,39 @@ void TLayout::layout_guitar_bend(GuitarBend *item, LayoutContext &ctx, System *s
     GuitarBendLayout::update_segments_and_layout(item, ctx, system);
 
     item->update_hold_line();
-    if (item->hold_line()) {
-        GuitarBendLayout::update_segments_and_layout(item->hold_line(), ctx, system);
+    if (item->has_hold_line()) {
+        GuitarBendLayout::update_hold_segments_and_layout(item, ctx, system);
     }
 }
 
-void TLayout::layout_guitar_bend_segment(GuitarBendSegment *item, LayoutContext &ctx) {
+void TLayout::layout_guitar_bend_segment(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx) {
+    seg.bend_text.emplace();
+    seg.bend_text->element_type = ElementType::GUITAR_BEND_TEXT;
+    seg.bend_text->text_style_type = TextStyleType::BEND;
+    seg.bend_text->track = muse::nidx;
+    apply_value_text_overrides(*bend, {AuthoredChildRole::SEGMENT_TEXT, seg.authored_ordinal}, *seg.bend_text);
 
-    LAYOUT_CALL_ITEM(item);
-    set_layout_child_key(*item->bend_text(), {AuthoredChildRole::SEGMENT_TEXT, item->authored_child.ordinal});
-
-    bool tab_staff = item->staff_type()->is_tab_staff();
+    bool tab_staff = bend->staff_type()->is_tab_staff();
     if (tab_staff) {
-        GuitarBendLayout::layout_tab_staff(item, ctx);
+        GuitarBendLayout::layout_tab_staff(bend, seg, ctx);
     } else {
-        GuitarBendLayout::layout_standard_staff(item, ctx);
+        GuitarBendLayout::layout_standard_staff(bend, seg, ctx);
     }
 
-    fill_guitar_bend_segment_shape(item, item->mutldata());
-    SysStaff *staff = item->system()->staff(item->staff_idx());
+    fill_guitar_bend_segment_shape(bend, seg);
+    SysStaff *staff = seg.system->staff(seg.staff_idx());
     Skyline &skyline = staff->skyline();
-    SkylineLine &skyline_line = tab_staff ? skyline.north() : (item->guitar_bend()->ldata()->up() ? skyline.north() : skyline.south());
-    skyline_line.add(item->shape().translate(item->pos()));
-    // Retain the legacy post-skyline completion as well: it incorporates the
-    // text bounds into the bend's first collision rectangle for later consumers.
-    fill_guitar_bend_segment_shape(item, item->mutldata());
+    SkylineLine &skyline_line = tab_staff ? skyline.north() : (bend->ldata()->up() ? skyline.north() : skyline.south());
+    skyline_line.add(seg.shape.translated(seg.effective_pos()));
 }
 
-void TLayout::fill_guitar_bend_segment_shape(const GuitarBendSegment *item, GuitarBendSegment::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
+void TLayout::fill_guitar_bend_segment_shape(const GuitarBend *bend, GuitarBendSegmentData &seg) {
     Shape shape;
-    shape.add(ldata->bbox(), item);
-    if (!item->bend_text()->empty()) {
-        shape.add(item->bend_text()->shape().translate(item->bend_text()->pos()));
+    shape.add(seg.bbox, bend, ElementType::GUITAR_BEND_SEGMENT, false, seg.visible);
+    if (seg.bend_text && !seg.bend_text->empty()) {
+        shape.add(seg.bend_text->shape.translated(seg.bend_text->effective_pos()));
     }
-    ldata->set_shape(shape);
+    seg.shape = std::move(shape);
 }
 
 void TLayout::layout_hairpin_segment(HairpinSegment *item, LayoutContext &ctx) {
@@ -3417,14 +3408,31 @@ void TLayout::layout_lyrics(Lyrics *item, LayoutContext &ctx) {
     LyricsLayout::layout(item, ctx);
 }
 
+void TLayout::layout_value_line_segment(SLine *line, LineSegmentDataBase &seg, LayoutContext &ctx) {
+    switch (line->type()) {
+        case ElementType::LYRICSLINE:
+        case ElementType::PARTIAL_LYRICSLINE:
+            layout_lyrics_line_segment(static_cast<LyricsLine *>(line), static_cast<LyricsLineSegmentData &>(seg), ctx);
+            break;
+        case ElementType::TRILL: layout_trill_segment(static_cast<Trill *>(line), static_cast<SymbolLineSegmentData &>(seg), ctx); break;
+        case ElementType::VIBRATO:
+            layout_vibrato_segment(static_cast<Vibrato *>(line), static_cast<SymbolLineSegmentData &>(seg), ctx);
+            break;
+        case ElementType::GLISSANDO: layout_glissando_segment(static_cast<Glissando *>(line), seg); break;
+        case ElementType::GUITAR_BEND:
+            layout_guitar_bend_segment(static_cast<GuitarBend *>(line), static_cast<GuitarBendSegmentData &>(seg), ctx);
+            break;
+        default: DO_ASSERT(false); break;
+    }
+}
+
 void TLayout::layout_lyrics_line(LyricsLine *item) {
     LAYOUT_CALL_ITEM(item);
     LyricsLayout::layout(item);
 }
 
-void TLayout::layout_lyrics_line_segment(LyricsLineSegment *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    LyricsLayout::layout(item, ctx);
+void TLayout::layout_lyrics_line_segment(LyricsLine *line, LyricsLineSegmentData &seg, LayoutContext &ctx) {
+    LyricsLayout::layout(line, seg, ctx);
 }
 
 void TLayout::layout_marker(Marker *item, Marker::LayoutData *ldata, LayoutContext &ctx) {
@@ -3823,19 +3831,19 @@ void TLayout::fill_note_shape(const Note *item, Note::LayoutData *ldata) {
     Part *part = item->part();
     if (part && part->instrument()->has_strings()) {
         GuitarBend *bend = item->bend_for();
-        if (bend && bend->add_to_skyline() && bend->bend_type() == GuitarBendType::SLIGHT_BEND && !bend->segments_empty()) {
-            GuitarBendSegment *bend_seg = to_guitar_bend_segment(bend->front_segment());
+        if (bend && bend->add_to_skyline() && bend->bend_type() == GuitarBendType::SLIGHT_BEND && !bend->bend_segments().empty()) {
+            const GuitarBendSegmentData *bend_seg = bend->front_bend_segment();
             // Semi-hack: the relative position of note and bend
             // isn't fully known yet, so we use an approximation
             double sp = item->spatium();
             PointF approx_rel_pos(note_b_box.width() + 0.25 * sp, -0.25 * sp);
-            shape.add(bend_seg->shape().translate(approx_rel_pos));
+            shape.add(bend_seg->shape.translated(approx_rel_pos));
         }
         GuitarBend *bend_back = item->bend_back();
-        if (bend_back && bend_back->bend_type() == GuitarBendType::SCOOP && !bend_back->segments_empty() &&
+        if (bend_back && bend_back->bend_type() == GuitarBendType::SCOOP && !bend_back->bend_segments().empty() &&
             item->find_ancestor(ElementType::SYSTEM)) {
-            GuitarBendSegment *seg = to_guitar_bend_segment(bend_back->front_segment());
-            shape.add(seg->shape().translated(seg->pos() - item->system_pos()));
+            const GuitarBendSegmentData *seg = bend_back->front_bend_segment();
+            shape.add(seg->shape.translated(seg->effective_pos() - item->system_pos()));
         }
     }
 
@@ -4195,6 +4203,202 @@ void TLayout::check_rehearsal_mark_vs_big_time_sig(const RehearsalMark *item, Te
 
 void TLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const LayoutContext &ctx) {
     RestLayout::layout_rest(item, ldata, ctx);
+}
+
+void TLayout::layout_value_line(SLine *item, LayoutContext &ctx) {
+    LAYOUT_CALL_ITEM(item);
+    item->compute_start_element();
+    item->compute_end_element();
+
+    System *s1 = nullptr;
+    System *s2 = nullptr;
+    PointF p1(item->line_pos(Grip::START, &s1));
+    PointF p2(item->line_pos(Grip::END, &s2));
+
+    const loia::Vec<System *> &systems = ctx.dom().systems();
+    system_idx_t sys_idx1 = muse::index_of(systems, s1);
+    system_idx_t sys_idx2 = muse::index_of(systems, s2);
+    uint32_t segments_needed = 0;
+
+    if (sys_idx1 == muse::nidx || sys_idx2 == muse::nidx) {
+        return;
+    }
+
+    for (system_idx_t i = sys_idx1; i <= sys_idx2; ++i) {
+        if (systems[i]->vbox()) {
+            continue;
+        }
+        ++segments_needed;
+    }
+
+    const uint32_t seg_count = static_cast<uint32_t>(item->value_line_segment_count());
+    if (segments_needed != seg_count) {
+        item->fixup_value_line_segments(segments_needed);
+    }
+
+    uint32_t seg_idx = 0;
+    for (system_idx_t i = sys_idx1; i <= sys_idx2; ++i) {
+        System *system = systems[i];
+        if (system->vbox()) {
+            continue;
+        }
+        item->move_value_line_segment_to_system(seg_idx, system);
+        LineSegmentDataBase *line_segm = item->value_line_segment_at(seg_idx);
+        if (segments_needed > seg_count && seg_idx >= seg_count &&
+            !item->authored_overrides.find({AuthoredChildRole::SPANNER_SEGMENT, seg_idx}, Pid::OFFSET)) {
+            if (seg_count > 0) {
+                line_segm->offset = PointF(0, item->value_line_segment_at(seg_idx - 1)->offset.y());
+            } else {
+                line_segm->offset = PointF(0, item->offset().y());
+            }
+        }
+        line_segm->track = item->track();
+
+        if (sys_idx1 == sys_idx2) {
+            line_segm->segment_type = SpannerSegmentType::SINGLE;
+            double len = p2.x() - p1.x();
+            line_segm->pos = p1;
+            line_segm->p2 = PointF(len, p2.y() - p1.y());
+        } else if (i == sys_idx1) {
+            line_segm->segment_type = SpannerSegmentType::BEGIN;
+            line_segm->pos = p1;
+            double x2 = system->ending_x_for_open_ended_lines();
+            line_segm->p2 = PointF(x2 - p1.x(), 0.0);
+        } else if (i > 0 && i != sys_idx2) {
+            line_segm->segment_type = SpannerSegmentType::MIDDLE;
+            double x1 = system->first_note_rest_segment_x(true);
+            double x2 = system->ending_x_for_open_ended_lines();
+            line_segm->pos = PointF(x1, p1.y());
+            line_segm->p2 = PointF(x2 - x1, 0.0);
+        } else if (i == sys_idx2) {
+            double min_len = 0.0;
+            double x1 = system->first_note_rest_segment_x(true);
+            double len = std::max(min_len, p2.x() - x1);
+            line_segm->segment_type = SpannerSegmentType::END;
+            line_segm->pos = PointF(p2.x() - len, p2.y());
+            line_segm->p2 = PointF(len, 0.0);
+        }
+        layout_value_line_segment(item, *line_segm, ctx);
+        ++seg_idx;
+    }
+}
+
+void TLayout::layout_note_anchored_value_line(Glissando *item, LayoutContext &ctx) {
+    Glissando::LayoutData *ldata = item->mutldata();
+    double spatium_value = item->spatium();
+    Note *start_anchor = to_note(item->start_element());
+    Note *end_anchor = to_note(item->end_element());
+    Chord *start_chord = start_anchor->chord();
+    Chord *end_chord = end_anchor->chord();
+    auto &segments = ldata->segments;
+    LineSegmentDataBase *start_seg = &segments.front();
+    LineSegmentDataBase *end_seg = &segments.back();
+
+    PointF start_offset = (start_chord->staff()->is_tab_staff(start_chord->tick())) ? PointF(start_anchor->ldata()->bbox().right(), 0.0) :
+                                                                                      PointF(start_anchor->head_width() * 0.5, 0.0);
+    PointF end_offset = PointF(end_anchor->head_width() * 0.5, 0.0);
+
+    double start_tune = start_anchor->tuning();
+    double end_tune = end_anchor->tuning();
+    AccidentalType start_acc = start_anchor->accidental_type();
+    AccidentalType end_acc = end_anchor->accidental_type();
+    if (muse::real_is_null(start_tune) && Accidental::is_microtonal(start_acc)) {
+        start_tune = Accidental::subtype2cent_offset(start_acc);
+    }
+    if (muse::real_is_null(end_tune) && Accidental::is_microtonal(end_acc)) {
+        end_tune = Accidental::subtype2cent_offset(end_acc);
+    }
+
+    int up_down = (0 < (end_anchor->ppitch() - start_anchor->ppitch())) - ((end_anchor->ppitch() - start_anchor->ppitch()) < 0);
+    if (up_down == 0) {
+        up_down = (0 < (end_tune - start_tune)) - ((end_tune - start_tune) < 0);
+    }
+
+    if (start_chord->staff()->is_tab_staff(start_chord->tick())) {
+        double y_off = start_chord->staff()->line_distance(start_chord->tick()) * 0.4 * spatium_value;
+        start_offset.ry() += y_off * up_down;
+        end_offset.ry() -= y_off * up_down;
+    } else {
+        if (start_anchor->line() == end_anchor->line()) {
+            start_offset.ry() += spatium_value * 0.25 * up_down;
+            end_offset.ry() -= spatium_value * 0.25 * up_down;
+        }
+    }
+
+    start_seg->pos = start_seg->pos + start_offset;
+    start_seg->p2 = start_seg->p2 - start_offset;
+    end_seg->p2 = end_seg->p2 + end_offset;
+
+    double x_tot = 0.0;
+    for (const LineSegmentDataBase &segm : segments) {
+        x_tot += segm.p2.x();
+    }
+    double start_y = start_seg->pos.y();
+    double y_tot = end_seg->pos.y() + end_seg->p2.y() - start_y;
+    y_tot -= y_staff_difference(end_seg->system, start_seg->system, track2staff(item->track2()));
+    double ratio = muse::divide(y_tot, x_tot, 1.0);
+    double x_curr = 0.0;
+    double y_curr;
+    for (size_t i = 0; i + 1 < segments.size(); ++i) {
+        LineSegmentDataBase *segm = &segments[i];
+        x_curr += segm->p2.x();
+        y_curr = start_y + ratio * x_curr;
+        segm->p2.ry() = y_curr - segm->pos.y();
+        LineSegmentDataBase *next_seg = &segments[i + 1];
+        y_curr += y_staff_difference(next_seg->system, segm->system, track2staff(item->track2()));
+        next_seg->p2.ry() += next_seg->pos.y() - y_curr;
+        next_seg->pos.set_y(y_curr);
+    }
+
+    start_offset *= -1.0;
+    end_offset *= -1.0;
+    Shape start_cr_shape = start_chord->shape();
+    start_cr_shape.remove_if([](ShapeElement &s) {
+        const ElementType type = s.type();
+        return type == ElementType::LYRICS || (!s.item() && type == ElementType::INVALID);
+    });
+
+    double start_y_above = start_anchor->ldata()->pos().y() + start_anchor->ldata()->bbox().top_right().y();
+    double start_y_below = start_y_above + start_anchor->ldata()->bbox().height();
+    start_offset.rx() += start_cr_shape.right_most_edge_at_height(start_y_above, start_y_below) - start_anchor->pos().x();
+    if (!end_chord->staff()->is_tab_staff(end_chord->tick())) {
+        double end_y_above = end_anchor->ldata()->pos().y() + end_anchor->ldata()->bbox().top_left().y();
+        double end_y_below = end_y_above + end_anchor->ldata()->bbox().height();
+        double note_middle = end_y_above + end_anchor->ldata()->bbox().height() / 2;
+        if (up_down != 0) {
+            int ll_width = ctx.conf().style_s(Sid::LEDGER_LINE_WIDTH).val() * spatium_value;
+            end_y_above = up_down == 1 ? note_middle - ll_width : end_y_above;
+            end_y_below = up_down == 1 ? end_y_below : note_middle + ll_width;
+        }
+        end_offset.rx() -= end_anchor->pos().x() - end_chord->shape().left_most_edge_at_height(end_y_above, end_y_below);
+    }
+
+    const double line_note_dist = 0.25 * item->spatium();
+    start_offset.rx() += line_note_dist;
+    end_offset.rx() -= line_note_dist;
+
+    start_offset.ry() = start_seg->p2.y() * muse::divide(start_offset.x(), start_seg->p2.x(), 1.0);
+    start_seg->pos = start_seg->pos + start_offset;
+    start_seg->p2 = start_seg->p2 - start_offset;
+    end_offset.ry() = end_seg->p2.y() * muse::divide(end_offset.x(), end_seg->p2.x(), 1.0);
+    end_seg->p2 = end_seg->p2 + end_offset;
+
+    for (LineSegmentDataBase &segm : segments) {
+        layout_glissando_segment(item, segm);
+    }
+
+    PointF end_anchor_page_pos = end_anchor->page_pos();
+    PointF end_system_page_pos;
+    IF_ASSERT_FAILED(end_chord->segment()->system()) { end_system_page_pos = end_seg->effective_pos(); }
+    else {
+        end_system_page_pos = end_chord->segment()->system()->page_pos();
+    }
+
+    PointF end_anchor_syst_pos = end_anchor_page_pos - end_system_page_pos;
+    RectF r = RectF(end_anchor_syst_pos - end_seg->effective_pos(), end_anchor_syst_pos - end_seg->effective_pos() - end_seg->pos2())
+                  .normalized();
+    double lw = item->absolute_from_spatium(item->line_width()) * .5;
+    ldata->set_bbox(r.adjusted(-lw, -lw, lw, lw));
 }
 
 void TLayout::layout_line(SLine *item, LayoutContext &ctx) {
@@ -5715,90 +5919,90 @@ void TLayout::layout_tremolo_bar(const TremoloBar *item, TremoloBar::LayoutData 
     ldata->set_bbox(ldata->polygon.bounding_rect().adjusted(-w, -w, w, w));
 }
 
-void TLayout::layout_trill_segment(TrillSegment *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    TrillSegment::LayoutData *ldata = item->mutldata();
-    Trill *trill = item->trill();
+void TLayout::layout_trill_segment(Trill *trill, SymbolLineSegmentData &seg, LayoutContext &ctx) {
     EngravingItem *start_item = trill->start_element();
     Chord *start_chord = start_item && start_item->is_chord() ? to_chord(start_item) : nullptr;
     if (start_chord) {
         // Semi-hack: spanners don't have staffMove property, so we change
         // the staffIdx itself to follow cross-staff chords if needed
-        item->set_staff_idx(start_chord->v_staff_idx());
+        seg.track = staff2track(start_chord->v_staff_idx(), track2voice(seg.track));
     }
 
-    if (item->staff()) {
-        ldata->set_mag(item->staff()->staff_mag(item->tick()));
+    const Score *score = trill->score();
+    const Staff *st = score && seg.staff_idx() != muse::nidx ? score->staff(seg.staff_idx()) : trill->staff();
+    if (st) {
+        seg.mag = st->staff_mag(trill->tick());
     }
-    if (item->spanner()->place_below()) {
-        ldata->set_pos_y(item->staff() ? item->staff()->staff_height(item->tick()) : 0.0);
+    if (trill->place_below()) {
+        seg.pos.set_y(st ? st->staff_height(trill->tick()) : 0.0);
     }
-    const double y_off = item->staff_offset_y();
-    ldata->move_y(y_off);
+    const double seg_spatium = !seg.system_flag && st ? st->spatium(trill->tick()) : trill->style().spatium();
+    const StaffType *stt = st ? st->staff_type(trill->tick()) : nullptr;
+    const double y_off = stt ? stt->yoffset().val() * seg_spatium : 0.0;
+    seg.pos.ry() += y_off;
 
-    PointF default_pos = item->default_pos();
-    ldata->move(default_pos);
+    PointF default_pos = trill->default_pos();
+    seg.pos += default_pos;
 
     bool accidental_goes_below = trill->trill_type() == TrillType::DOWNPRALL_LINE;
     Ornament *ornament = trill->ornament();
     if (ornament) {
-        if (item->is_single_begin_type()) {
+        if (seg.is_single_begin_type()) {
             TLayout::layout_ornament(ornament, ornament->mutldata(), ctx.conf());
         }
     }
 
-    if (item->is_single_type() || item->is_begin_type()) {
+    if (seg.is_single_type() || seg.is_begin_type()) {
         switch (trill->trill_type()) {
-            case TrillType::TRILL_LINE: item->symbol_line(SymId::ORNAMENT_TRILL, SymId::WIGGLE_TRILL); break;
-            case TrillType::PRALLPRALL_LINE: item->symbol_line(SymId::WIGGLE_TRILL, SymId::WIGGLE_TRILL); break;
+            case TrillType::TRILL_LINE: fill_symbol_line(seg, score, SymId::ORNAMENT_TRILL, SymId::WIGGLE_TRILL); break;
+            case TrillType::PRALLPRALL_LINE: fill_symbol_line(seg, score, SymId::WIGGLE_TRILL, SymId::WIGGLE_TRILL); break;
             case TrillType::UPPRALL_LINE:
-                item->symbol_line(SymId::ORNAMENT_BOTTOM_LEFT_CONCAVE_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
-                                  SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END);
+                fill_symbol_line(seg, score, SymId::ORNAMENT_BOTTOM_LEFT_CONCAVE_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
+                                 SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END);
                 break;
             case TrillType::DOWNPRALL_LINE:
-                item->symbol_line(SymId::ORNAMENT_LEFT_VERTICAL_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
-                                  SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END);
+                fill_symbol_line(seg, score, SymId::ORNAMENT_LEFT_VERTICAL_STROKE, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
+                                 SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END);
                 break;
         }
         Accidental *a = trill->accidental();
         if (a) {
-            double vert_margin = 0.35 * item->spatium();
-            RectF box = item->sym_bbox(item->symbols().front());
-            double x = 0;
-            double y = 0;
-            x = 0.5 * (box.width() - a->width());
+            double vert_margin = 0.35 * seg_spatium;
+            RectF box = score->engraving_font()->bbox(seg.symbols.front(), seg.mag_s(score));
+            double x = 0.5 * (box.width() - a->width());
             double min_vert_dist =
                 accidental_goes_below ? Shape(box).min_vertical_distance(a->shape()) : a->shape().min_vertical_distance(Shape(box));
-            y = (accidental_goes_below ? min_vert_dist + vert_margin : -min_vert_dist - vert_margin) + y_off;
-            a->set_pos(x, y);
-            a->set_ownership_parent(item);
+            double y = (accidental_goes_below ? min_vert_dist + vert_margin : -min_vert_dist - vert_margin) + y_off;
+            a->mutldata()->set_pos(x, y);
         }
     } else {
         switch (trill->trill_type()) {
             case TrillType::TRILL_LINE:
-            case TrillType::PRALLPRALL_LINE: item->symbol_line(SymId::WIGGLE_TRILL, SymId::WIGGLE_TRILL); break;
+            case TrillType::PRALLPRALL_LINE: fill_symbol_line(seg, score, SymId::WIGGLE_TRILL, SymId::WIGGLE_TRILL); break;
             case TrillType::UPPRALL_LINE:
             case TrillType::DOWNPRALL_LINE:
-                item->symbol_line(SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
-                                  SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END);
+                fill_symbol_line(seg, score, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END, SymId::ORNAMENT_ZIG_ZAG_LINE_NO_RIGHT_END,
+                                 SymId::ORNAMENT_ZIG_ZAG_LINE_WITH_RIGHT_END);
                 break;
         }
     }
 
-    fill_trill_segment_shape(item, ldata, ctx.conf());
-    Autoplace::autoplace_spanner_segment(item, ldata);
+    fill_trill_segment_shape(trill, seg, ctx.conf());
+    Autoplace::autoplace_spanner_segment(trill, seg.system, ElementType::TRILL_SEGMENT, seg.shape, seg.min_distance, seg.autoplace, seg.pos,
+                                         seg.staff_idx());
 }
 
-void TLayout::fill_trill_segment_shape(const TrillSegment *item, TrillSegment::LayoutData *ldata, const LayoutConfiguration &conf) {
-    LAYOUT_CALL_ITEM(item);
+void TLayout::fill_trill_segment_shape(const Trill *trill, SymbolLineSegmentData &seg, const LayoutConfiguration &conf) {
     const EngravingFont *font = conf.engraving_font();
-    Shape s = font->shape(item->symbols(), item->mag_s());
-    Accidental *accidental = item->trill()->accidental();
-    if (accidental && accidental->visible() && item->is_single_begin_type()) {
-        s.add(accidental->shape().translate(accidental->pos()));
+    Shape s = font->shape(seg.symbols, seg.mag_s(trill->score()));
+    Accidental *accidental = trill->accidental();
+    if (accidental && accidental->visible() && seg.is_single_begin_type()) {
+        for (const ShapeElement &el : accidental->shape().translated(accidental->pos()).elements()) {
+            s.add(el, trill, ElementType::TRILL_SEGMENT, el.ignore_for_layout(), true);
+        }
     }
 
-    ldata->set_shape(s);
+    seg.shape = std::move(s);
 }
 
 void TLayout::layout_triplet_feel(const TripletFeel *item, TripletFeel::LayoutData *ldata) {
@@ -5808,7 +6012,7 @@ void TLayout::layout_triplet_feel(const TripletFeel *item, TripletFeel::LayoutDa
 
 void TLayout::layout_trill(Trill *item, LayoutContext &ctx) {
     LAYOUT_CALL_ITEM(item);
-    layout_line(static_cast<SLine *>(item), ctx);
+    layout_value_line(item, ctx);
 }
 
 void TLayout::layout_tuplet(Tuplet *item, LayoutContext &ctx) {
@@ -5827,12 +6031,6 @@ void TLayout::complete_item_shape(EngravingItem &item, EngravingItem::LayoutData
         case ElementType::REST:
         case ElementType::MEASURE_REPEAT:
         case ElementType::MMREST: ChordLayout::fill_shape(to_chord_rest(&item), static_cast<ChordRest::LayoutData *>(&data), conf); break;
-        case ElementType::GUITAR_BEND_SEGMENT:
-            fill_guitar_bend_segment_shape(to_guitar_bend_segment(&item), static_cast<GuitarBendSegment::LayoutData *>(&data));
-            break;
-        case ElementType::TRILL_SEGMENT:
-            fill_trill_segment_shape(to_trill_segment(&item), static_cast<TrillSegment::LayoutData *>(&data), conf);
-            break;
         case ElementType::TUPLET: fill_tuplet_shape(to_tuplet(&item), static_cast<Tuplet::LayoutData *>(&data)); break;
         default: break;
     }
@@ -5876,39 +6074,41 @@ void TLayout::fill_tuplet_shape(const Tuplet *item, Tuplet::LayoutData *ldata) {
     ldata->set_shape(s);
 }
 
-void TLayout::layout_vibrato_segment(VibratoSegment *item, LayoutContext &) {
-    LAYOUT_CALL_ITEM(item);
-    VibratoSegment::LayoutData *ldata = item->mutldata();
-    if (item->staff()) {
-        ldata->set_mag(item->staff()->staff_mag(item->tick()));
+void TLayout::layout_vibrato_segment(Vibrato *vibrato, SymbolLineSegmentData &seg, LayoutContext &) {
+    const Score *score = vibrato->score();
+    if (vibrato->staff()) {
+        seg.mag = vibrato->staff()->staff_mag(vibrato->tick());
     }
-    if (item->spanner()->place_below()) {
-        ldata->set_pos_y(item->staff() ? item->staff()->staff_height(item->tick()) : 0.0);
+    if (vibrato->place_below()) {
+        seg.pos.set_y(vibrato->staff() ? vibrato->staff()->staff_height(vibrato->tick()) : 0.0);
     }
 
-    PointF default_pos = item->default_pos();
-    ldata->move(default_pos);
+    seg.pos += vibrato->default_pos();
+    seg.pos.ry() += vibrato->staff_offset_y();
 
-    ldata->move_y(item->staff_offset_y());
-
-    switch (item->vibrato()->vibrato_type()) {
-        case VibratoType::GUITAR_VIBRATO: item->symbol_line(SymId::GUITAR_VIBRATO_STROKE, SymId::GUITAR_VIBRATO_STROKE); break;
+    switch (vibrato->vibrato_type()) {
+        case VibratoType::GUITAR_VIBRATO: fill_symbol_line(seg, score, SymId::GUITAR_VIBRATO_STROKE, SymId::GUITAR_VIBRATO_STROKE); break;
         case VibratoType::GUITAR_VIBRATO_WIDE:
-            item->symbol_line(SymId::GUITAR_WIDE_VIBRATO_STROKE, SymId::GUITAR_WIDE_VIBRATO_STROKE);
+            fill_symbol_line(seg, score, SymId::GUITAR_WIDE_VIBRATO_STROKE, SymId::GUITAR_WIDE_VIBRATO_STROKE);
             break;
-        case VibratoType::VIBRATO_SAWTOOTH: item->symbol_line(SymId::WIGGLE_SAWTOOTH, SymId::WIGGLE_SAWTOOTH); break;
-        case VibratoType::VIBRATO_SAWTOOTH_WIDE: item->symbol_line(SymId::WIGGLE_SAWTOOTH_WIDE, SymId::WIGGLE_SAWTOOTH_WIDE); break;
+        case VibratoType::VIBRATO_SAWTOOTH: fill_symbol_line(seg, score, SymId::WIGGLE_SAWTOOTH, SymId::WIGGLE_SAWTOOTH); break;
+        case VibratoType::VIBRATO_SAWTOOTH_WIDE:
+            fill_symbol_line(seg, score, SymId::WIGGLE_SAWTOOTH_WIDE, SymId::WIGGLE_SAWTOOTH_WIDE);
+            break;
         default: break;
     }
 
-    Autoplace::autoplace_spanner_segment(item, ldata);
+    seg.shape.clear();
+    seg.shape.add(seg.bbox, vibrato, ElementType::VIBRATO_SEGMENT, false, seg.visible);
+    Autoplace::autoplace_spanner_segment(vibrato, seg.system, ElementType::VIBRATO_SEGMENT, seg.shape, seg.min_distance, seg.autoplace,
+                                         seg.pos);
 }
 
 void TLayout::layout_vibrato(Vibrato *item, LayoutContext &ctx) {
     LAYOUT_CALL_ITEM(item);
-    layout_line(static_cast<SLine *>(item), ctx);
+    layout_value_line(item, ctx);
 
-    if (item->spanner_segments().empty()) {
+    if (item->vibrato_segments().empty()) {
         LOGD("Vibrato: no segments");
         return;
     }
@@ -5949,7 +6149,7 @@ void TLayout::layout_whammy_bar_segment(WhammyBarSegment *item, LayoutContext &c
     Autoplace::autoplace_spanner_segment(item, ldata);
 }
 
-using LayoutSystemTypes = rtti::TypeList<LyricsLine, Volta>;
+using LayoutSystemTypes = rtti::TypeList<Volta>;
 
 struct LayoutSystemVisitor : rtti::Visitor<LayoutSystemVisitor> {
     template <typename T>
@@ -6127,23 +6327,89 @@ double TLayout::volta_mid_end_segment_start_x(Volta *volta, System *system, Layo
     return key_sig->x() + key_sym.x_pos.val() + x_cutout + ref_seg->x() + first_measure->x();
 }
 
-SpannerSegment *TLayout::layout_system(LyricsLine *line, System *system, LayoutContext &ctx) {
+uint32_t TLayout::layout_system_value_s_line(SLine *line, System *system, LayoutContext &ctx) {
+    LAYOUT_CALL_ITEM(line);
+    Fraction stick = system->first_measure()->tick();
+    Fraction etick = system->last_measure()->end_tick();
+
+    const uint32_t seg_idx = line->get_next_value_line_segment(system);
+    LineSegmentDataBase *line_segm = line->value_line_segment_at(seg_idx);
+
+    SpannerSegmentType sst;
+    if (line->tick() >= stick) {
+        line->compute_start_element();
+        if (!line->is_layout_copy()) line->compute_end_element();
+        if (line->tick2() <= etick) {
+            sst = SpannerSegmentType::SINGLE;
+        } else {
+            sst = SpannerSegmentType::BEGIN;
+        }
+    } else if (line->tick() < stick && line->tick2() > etick) {
+        sst = SpannerSegmentType::MIDDLE;
+    } else {
+        sst = SpannerSegmentType::END;
+    }
+    if (line->is_layout_copy() && line->tick2() >= stick && line->tick2() <= etick) {
+        line->compute_end_element();
+    }
+    line_segm->segment_type = sst;
+    line_segm->placement = line->placement();
+
+    switch (sst) {
+        case SpannerSegmentType::SINGLE: {
+            System *s = nullptr;
+            PointF p1 = line->line_pos(Grip::START, &s);
+            PointF p2 = line->line_pos(Grip::END, &s);
+            double len = p2.x() - p1.x();
+            line_segm->pos = p1;
+            line_segm->p2 = PointF(len, p2.y() - p1.y());
+        } break;
+        case SpannerSegmentType::BEGIN: {
+            System *s = nullptr;
+            PointF p1 = line->line_pos(Grip::START, &s);
+            line_segm->pos = p1;
+            double x2 = system->ending_x_for_open_ended_lines();
+            line_segm->p2 = PointF(x2 - p1.x(), 0.0);
+        } break;
+        case SpannerSegmentType::MIDDLE: {
+            double x1 = system->first_note_rest_segment_x(true);
+            double x2 = system->ending_x_for_open_ended_lines();
+            System *s = nullptr;
+            PointF p1 = line->line_pos(Grip::START, &s);
+            line_segm->pos = PointF(x1, p1.y());
+            line_segm->p2 = PointF(x2 - x1, 0.0);
+        } break;
+        case SpannerSegmentType::END: {
+            System *s = nullptr;
+            PointF p2 = line->line_pos(Grip::END, &s);
+            double x1 = system->first_note_rest_segment_x(true);
+            double len = p2.x() - x1;
+            line_segm->pos = PointF(p2.x() - len, p2.y());
+            line_segm->p2 = PointF(len, 0.0);
+        } break;
+    }
+
+    layout_value_line_segment(line, *line_segm, ctx);
+    return seg_idx;
+}
+
+uint32_t TLayout::layout_system_lyrics_line(LyricsLine *line, System *system, LayoutContext &ctx) {
     LAYOUT_CALL_ITEM(line);
     if (!line->is_partial_lyrics_line() && !line->lyrics()) {
-        return nullptr;
+        return UINT32_MAX;
     }
 
     Fraction stick = system->first_measure()->tick();
     Fraction etick = system->last_measure()->end_tick();
 
-    LyricsLineSegment *line_segm =
-        to_lyrics_line_segment(TLayout::get_next_layout_system_segment(line, system, [line]() { return line->create_line_segment(); }));
+    const uint32_t seg_idx = line->get_next_value_line_segment(system);
+    LyricsLineSegmentData *line_segm = line->lyrics_segment_at(seg_idx);
 
     SpannerSegmentType sst;
     if (line->tick() >= stick) {
         TLayout::layout_lyrics_line(line);
         if (line->ticks().is_zero() && line->is_end_melisma()) {
-            return nullptr;
+            return UINT32_MAX;
         }
         line->compute_start_element();
         line->compute_end_element();
@@ -6153,15 +6419,15 @@ SpannerSegment *TLayout::layout_system(LyricsLine *line, System *system, LayoutC
     } else {
         sst = SpannerSegmentType::END;
     }
-    line_segm->set_spanner_segment_type(sst);
+    line_segm->segment_type = sst;
 
-    TLayout::layout_lyrics_line_segment(line_segm, ctx);
+    TLayout::layout_lyrics_line_segment(line, *line_segm, ctx);
     if (!line->is_partial_lyrics_line() && !line->lyrics()) {
         // this line could have been removed in the process of laying out surrounding lyrics
-        return nullptr;
+        return UINT32_MAX;
     }
 
-    return line_segm;
+    return seg_idx;
 }
 
 SpannerSegment *TLayout::layout_system(Volta *line, System *system, LayoutContext &ctx) {

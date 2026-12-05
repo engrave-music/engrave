@@ -33,6 +33,8 @@
 #include "chordrest.h"
 #include "engraving/dom/dummyparent.h"
 #include "factory.h"
+#include "guitarbend.h"
+#include "line.h"
 #include "log.h"
 #include "measure.h"
 #include "mscore.h"
@@ -117,10 +119,22 @@ System::~System() {
         }
     }
     for (const SpannerSegmentRef &ref : segment_refs_) {
-        if (ref.spanner && ref.spanner->is_slur_tie() && ref.spanner->has_layout_data()) {
+        if (!ref.spanner || !ref.spanner->has_layout_data()) {
+            continue;
+        }
+        if (ref.spanner->is_slur_tie()) {
             auto &segs = static_cast<SlurTie *>(ref.spanner)->mutldata()->slur_segments;
             if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
                 segs[ref.seg_idx].system = nullptr;
+            }
+        } else if (ref.seg_type == ElementType::GUITAR_BEND_HOLD_SEGMENT && ref.spanner->is_guitar_bend()) {
+            auto &segs = static_cast<GuitarBend *>(ref.spanner)->mutldata()->hold_segments;
+            if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
+                segs[ref.seg_idx].system = nullptr;
+            }
+        } else if (ref.spanner->has_value_line_segments()) {
+            if (auto *seg = static_cast<SLine *>(ref.spanner)->value_line_segment_at(ref.seg_idx); seg && seg->system == this) {
+                seg->system = nullptr;
             }
         }
     }
@@ -201,10 +215,22 @@ void System::clear() {
     }
     spanner_segments_.clear();
     for (const SpannerSegmentRef &ref : segment_refs_) {
-        if (ref.spanner && ref.spanner->is_slur_tie() && ref.spanner->has_layout_data()) {
+        if (!ref.spanner || !ref.spanner->has_layout_data()) {
+            continue;
+        }
+        if (ref.spanner->is_slur_tie()) {
             auto &segs = static_cast<SlurTie *>(ref.spanner)->mutldata()->slur_segments;
             if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
                 segs[ref.seg_idx].system = nullptr;
+            }
+        } else if (ref.seg_type == ElementType::GUITAR_BEND_HOLD_SEGMENT && ref.spanner->is_guitar_bend()) {
+            auto &segs = static_cast<GuitarBend *>(ref.spanner)->mutldata()->hold_segments;
+            if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
+                segs[ref.seg_idx].system = nullptr;
+            }
+        } else if (ref.spanner->has_value_line_segments()) {
+            if (auto *seg = static_cast<SLine *>(ref.spanner)->value_line_segment_at(ref.seg_idx); seg && seg->system == this) {
+                seg->system = nullptr;
             }
         }
     }
@@ -212,15 +238,21 @@ void System::clear() {
     // _systemDividers are reused
 }
 
-void System::add_segment_ref(Spanner *spanner, uint32_t seg_idx) {
-    const SpannerSegmentRef ref{spanner, seg_idx};
+void System::add_segment_ref(Spanner *spanner, uint32_t seg_idx, ElementType seg_type) {
+    if (seg_type == ElementType::INVALID && spanner) {
+        seg_type = spanner_segment_type(spanner->type());
+    }
+    const SpannerSegmentRef ref{spanner, seg_idx, seg_type};
     if (!muse::contains(segment_refs_, ref)) {
         segment_refs_.push_back(ref);
     }
 }
 
-void System::remove_segment_ref(Spanner *spanner, uint32_t seg_idx) noexcept {
-    const SpannerSegmentRef target{spanner, seg_idx};
+void System::remove_segment_ref(Spanner *spanner, uint32_t seg_idx, ElementType seg_type) noexcept {
+    if (seg_type == ElementType::INVALID && spanner) {
+        seg_type = spanner_segment_type(spanner->type());
+    }
+    const SpannerSegmentRef target{spanner, seg_idx, seg_type};
     segment_refs_.erase_if([target](const SpannerSegmentRef &ref) noexcept { return ref == target; });
 }
 
@@ -228,9 +260,17 @@ void System::remove_spanner_refs(Spanner *spanner) noexcept {
     segment_refs_.erase_if([spanner](const SpannerSegmentRef &ref) noexcept { return ref.spanner == spanner; });
 }
 
-void System::remap_segment_ref(Spanner *spanner, uint32_t old_idx, uint32_t new_idx) noexcept {
+void System::remove_spanner_refs(Spanner *spanner, ElementType seg_type) noexcept {
+    segment_refs_.erase_if(
+        [spanner, seg_type](const SpannerSegmentRef &ref) noexcept { return ref.spanner == spanner && ref.seg_type == seg_type; });
+}
+
+void System::remap_segment_ref(Spanner *spanner, uint32_t old_idx, uint32_t new_idx, ElementType seg_type) noexcept {
+    if (seg_type == ElementType::INVALID && spanner) {
+        seg_type = spanner_segment_type(spanner->type());
+    }
     for (SpannerSegmentRef &ref : segment_refs_) {
-        if (ref.spanner == spanner && ref.seg_idx == old_idx) {
+        if (ref.spanner == spanner && ref.seg_idx == old_idx && ref.seg_type == seg_type) {
             ref.seg_idx = new_idx;
             return;
         }

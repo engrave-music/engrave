@@ -2279,9 +2279,7 @@ LdAccess ItemLayoutData::shape_access() const {
             case ElementType::REST:
             case ElementType::MEASURE_REPEAT:
             case ElementType::MMREST:
-            case ElementType::GUITAR_BEND_SEGMENT:
             case ElementType::HAIRPIN_SEGMENT:
-            case ElementType::TRILL_SEGMENT:
             case ElementType::TUPLET: return LdAccess::CHECK;
             default: break;
         }

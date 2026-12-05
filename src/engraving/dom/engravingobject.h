@@ -76,14 +76,9 @@ struct FiguredBassItem;
 struct Fingering;
 struct FretDiagram;
 struct Glissando;
-struct GlissandoSegment;
 struct GradualTempoChange;
 struct GradualTempoChangeSegment;
 struct GuitarBend;
-struct GuitarBendSegment;
-struct GuitarBendHold;
-struct GuitarBendHoldSegment;
-struct GuitarBendText;
 struct HBox;
 struct Hairpin;
 struct HairpinSegment;
@@ -104,7 +99,6 @@ struct LetRingSegment;
 struct LineSegment;
 struct Lyrics;
 struct LyricsLine;
-struct LyricsLineSegment;
 struct MMRest;
 struct MMRestRange;
 struct Marker;
@@ -127,7 +121,6 @@ struct PalmMuteSegment;
 struct Parenthesis;
 struct Part;
 struct PartialLyricsLine;
-struct PartialLyricsLineSegment;
 struct PartialTie;
 struct Pedal;
 struct PedalSegment;
@@ -175,12 +168,10 @@ struct TimeSig;
 struct TimeTickAnchor;
 struct TremoloBar;
 struct Trill;
-struct TrillSegment;
 struct TripletFeel;
 struct Tuplet;
 struct VBox;
 struct Vibrato;
-struct VibratoSegment;
 struct Volta;
 struct VoltaSegment;
 struct WhammyBar;
@@ -680,12 +671,7 @@ public:
     CONVERT(is_t_box, TBOX)
     CONVERT(is_f_box, FBOX)
     CONVERT(is_glissando, GLISSANDO)
-    CONVERT(is_glissando_segment, GLISSANDO_SEGMENT)
     CONVERT(is_guitar_bend, GUITAR_BEND)
-    CONVERT(is_guitar_bend_segment, GUITAR_BEND_SEGMENT)
-    CONVERT(is_guitar_bend_hold, GUITAR_BEND_HOLD)
-    CONVERT(is_guitar_bend_hold_segment, GUITAR_BEND_HOLD_SEGMENT)
-    CONVERT(is_guitar_bend_text, GUITAR_BEND_TEXT)
     CONVERT(is_system_divider, SYSTEM_DIVIDER)
     CONVERT(is_rehearsal_mark, REHEARSAL_MARK)
     CONVERT(is_triplet_feel, TRIPLET_FEEL)
@@ -723,7 +709,6 @@ public:
     CONVERT(is_note_line, NOTELINE)
     CONVERT(is_note_line_segment, NOTELINE_SEGMENT)
     CONVERT(is_trill, TRILL)
-    CONVERT(is_trill_segment, TRILL_SEGMENT)
     CONVERT(is_let_ring, LET_RING)
     CONVERT(is_let_ring_segment, LET_RING_SEGMENT)
     CONVERT(is_gradual_tempo_change, GRADUAL_TEMPO_CHANGE)
@@ -739,13 +724,11 @@ public:
     CONVERT(is_harmonic_mark_segment, HARMONIC_MARK_SEGMENT)
     CONVERT(is_pick_scrape, PICK_SCRAPE)
     CONVERT(is_pick_scrape_segment, PICK_SCRAPE_SEGMENT)
-    CONVERT(is_vibrato_segment, VIBRATO_SEGMENT)
     CONVERT(is_symbol, SYMBOL)
     CONVERT(is_f_symbol, FSYMBOL)
     CONVERT(is_fingering, FINGERING)
     CONVERT(is_note_head, NOTEHEAD)
     CONVERT(is_partial_lyrics_line, PARTIAL_LYRICSLINE)
-    CONVERT(is_partial_lyrics_line_segment, PARTIAL_LYRICSLINE_SEGMENT)
     CONVERT(is_figured_bass, FIGURED_BASS)
     CONVERT(is_figured_bass_item, FIGURED_BASS_ITEM)
     CONVERT(is_staff_state, STAFF_STATE)
@@ -809,10 +792,7 @@ public:
 
     bool is_slur() const { return type() == ElementType::SLUR || type() == ElementType::HAMMER_ON_PULL_OFF; }
 
-    bool is_line_segment() const {
-        return is_glissando_segment() || is_lyrics_line_segment() || is_text_line_base_segment() || is_trill_segment() ||
-               is_vibrato_segment() || is_guitar_bend_segment() || is_guitar_bend_hold_segment();
-    }
+    bool is_line_segment() const { return is_text_line_base_segment(); }
 
     bool is_tie() const { return type() == ElementType::TIE || type() == ElementType::LAISSEZ_VIB || type() == ElementType::PARTIAL_TIE; }
 
@@ -827,13 +807,7 @@ public:
 
     bool is_lyrics_line() const { return type() == ElementType::LYRICSLINE || type() == ElementType::PARTIAL_LYRICSLINE; }
 
-    bool is_lyrics_line_segment() const {
-        return type() == ElementType::LYRICSLINE_SEGMENT || type() == ElementType::PARTIAL_LYRICSLINE_SEGMENT;
-    }
-
-    bool is_s_line() const {
-        return is_text_line_base() || is_trill() || is_glissando() || is_vibrato() || is_guitar_bend() || is_guitar_bend_hold();
-    }
+    bool is_s_line() const { return is_text_line_base() || is_trill() || is_glissando() || is_vibrato() || is_guitar_bend(); }
 
     bool is_spanner() const { return is_slur() || is_tie() || is_lyrics_line() || is_s_line(); }
 
@@ -925,12 +899,7 @@ CONVERT(FBox, to_f_box, is_f_box)
 CONVERT(Spanner, to_spanner, is_spanner)
 CONVERT(SpannerSegment, to_spanner_segment, is_spanner_segment)
 CONVERT(Glissando, to_glissando, is_glissando)
-CONVERT(GlissandoSegment, to_glissando_segment, is_glissando_segment)
 CONVERT(GuitarBend, to_guitar_bend, is_guitar_bend)
-CONVERT(GuitarBendSegment, to_guitar_bend_segment, is_guitar_bend_segment)
-CONVERT(GuitarBendHold, to_guitar_bend_hold, is_guitar_bend_hold)
-CONVERT(GuitarBendHoldSegment, to_guitar_bend_hold_segment, is_guitar_bend_hold_segment)
-CONVERT(GuitarBendText, to_guitar_bend_text, is_guitar_bend_text)
 CONVERT(SystemDivider, to_system_divider, is_system_divider)
 CONVERT(RehearsalMark, to_rehearsal_mark, is_rehearsal_mark)
 CONVERT(Bend, to_bend, is_bend)
@@ -984,13 +953,11 @@ CONVERT(VoltaSegment, to_volta_segment, is_volta_segment)
 CONVERT(NoteLine, to_note_line, is_note_line)
 CONVERT(NoteLineSegment, to_note_line_segment, is_note_line_segment)
 CONVERT(Trill, to_trill, is_trill)
-CONVERT(TrillSegment, to_trill_segment, is_trill_segment)
 CONVERT(LetRing, to_let_ring, is_let_ring)
 CONVERT(LetRingSegment, to_let_ring_segment, is_let_ring_segment)
 CONVERT(GradualTempoChange, to_gradual_tempo_change, is_gradual_tempo_change)
 CONVERT(GradualTempoChangeSegment, to_gradual_tempo_change_segment, is_gradual_tempo_change_segment)
 CONVERT(Vibrato, to_vibrato, is_vibrato)
-CONVERT(VibratoSegment, to_vibrato_segment, is_vibrato_segment)
 CONVERT(PalmMute, to_palm_mute, is_palm_mute)
 CONVERT(PalmMuteSegment, to_palm_mute_segment, is_palm_mute_segment)
 CONVERT(WhammyBar, to_whammy_bar, is_whammy_bar)
@@ -1007,7 +974,6 @@ CONVERT(BSymbol, to_b_symbol, is_b_symbol)
 CONVERT(Fingering, to_fingering, is_fingering)
 CONVERT(NoteHead, to_note_head, is_note_head)
 CONVERT(LyricsLine, to_lyrics_line, is_lyrics_line)
-CONVERT(LyricsLineSegment, to_lyrics_line_segment, is_lyrics_line_segment)
 CONVERT(FiguredBass, to_figured_bass, is_figured_bass)
 CONVERT(FiguredBassItem, to_figured_bass_item, is_figured_bass_item)
 CONVERT(StaffState, to_staff_state, is_staff_state)
@@ -1031,7 +997,6 @@ CONVERT(TimeTickAnchor, to_time_tick_anchor, is_time_tick_anchor)
 CONVERT(LaissezVib, to_laissez_vib, is_laissez_vib)
 CONVERT(PartialTie, to_partial_tie, is_partial_tie)
 CONVERT(PartialLyricsLine, to_partial_lyrics_line, is_partial_lyrics_line)
-CONVERT(PartialLyricsLineSegment, to_partial_lyrics_line_segment, is_partial_lyrics_line_segment)
 CONVERT(Parenthesis, to_parenthesis, is_parenthesis)
 CONVERT(HammerOnPullOff, to_hammer_on_pull_off, is_hammer_on_pull_off)
 CONVERT(Tapping, to_tapping, is_tapping)

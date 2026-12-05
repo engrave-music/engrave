@@ -62,36 +62,33 @@ static const ElementStyle glissando_element_style =
                      StyledProperty{Sid::GLISSANDO_DASH_LINE_LEN, Pid::DASH_LINE_LEN},
                      StyledProperty{Sid::GLISSANDO_DASH_GAP_LEN, Pid::DASH_GAP_LEN}, StyledProperty{Sid::GLISSANDO_TYPE, Pid::GLISS_TYPE});
 
-//=========================================================
-//   GlissandoSegment
-//=========================================================
-
-GlissandoSegment::GlissandoSegment(Glissando *sp) : LineSegment(ElementType::GLISSANDO_SEGMENT, sp, ElementFlag::NOTHING) {}
-
-//---------------------------------------------------------
-//   propertyDelegate
-//---------------------------------------------------------
-
-EngravingObject *GlissandoSegment::property_delegate_impl(Pid pid) const {
-    switch (pid) {
-        case Pid::GLISS_TYPE:
-        case Pid::GLISS_TEXT:
-        case Pid::GLISS_SHOW_TEXT:
-        case Pid::GLISS_STYLE:
-        case Pid::GLISS_SHIFT:
-        case Pid::GLISS_EASEIN:
-        case Pid::GLISS_EASEOUT:
-        case Pid::FONT_FACE:
-        case Pid::FONT_SIZE:
-        case Pid::FONT_STYLE:
-        case Pid::LINE_WIDTH: return glissando();
-        default: return LineSegment::property_delegate_impl(pid);
+Glissando::LayoutData::~LayoutData() noexcept {
+    if (!segments.empty() && item_) {
+        Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
+        for (LineSegmentDataBase &seg : segments) {
+            if (seg.system) {
+                seg.system->remove_spanner_refs(owner);
+                seg.system = nullptr;
+            }
+        }
     }
 }
 
-//=========================================================
-//   Glissando
-//=========================================================
+const loia::Vec<LineSegmentDataBase> &Glissando::glissando_segments() const {
+    static const loia::Vec<LineSegmentDataBase> empty;
+    return is_layout_data_current() ? ldata()->segments : empty;
+}
+
+LineSegmentDataBase *Glissando::glissando_segment_at(size_t idx) {
+    if (!is_layout_data_current()) return nullptr;
+    auto &segs = mutldata()->segments;
+    return idx < segs.size() ? &segs[idx] : nullptr;
+}
+
+const LineSegmentDataBase *Glissando::glissando_segment_at(size_t idx) const {
+    const auto &segs = glissando_segments();
+    return idx < segs.size() ? &segs[idx] : nullptr;
+}
 
 Glissando::Glissando(DummyParentOr<EngravingItem> parent) : SLine(ElementType::GLISSANDO, parent, ElementFlag::NOTHING) {
     init_element_style(&::mu::engraving::glissando_element_style);
@@ -115,17 +112,6 @@ Glissando::Glissando(const Glissando &g) : SLine(g) {
     show_text_value = g.show_text_value;
     font_style_value = g.font_style_value;
     is_harp_gliss_ = g.is_harp_gliss_;
-}
-
-//---------------------------------------------------------
-//   createLineSegment
-//---------------------------------------------------------
-
-LineSegment *Glissando::create_line_segment_impl() {
-    GlissandoSegment *seg = new GlissandoSegment(this);
-    seg->set_track(track());
-    seg->set_color(color());
-    return seg;
 }
 
 Sid Glissando::get_property_style_impl(Pid id) const {

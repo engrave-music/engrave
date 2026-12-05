@@ -6169,20 +6169,16 @@ TEST(Read, SegmentColorCreationAndReusePreserveSourceAndDrawAuthoredColor) {
     ASSERT_TRUE(resolved);
     auto *bend = to_guitar_bend(resolved->object);
     EXPECT_EQ(bend->color(), muse::draw::Color(0, 0, 0));
-    std::unique_ptr<SpannerSegment> carrier(bend->create_line_segment());
-    EXPECT_EQ(bend->color(), muse::draw::Color(0, 0, 0));
-    carrier.reset();
     ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
-    ASSERT_NE(bend->front_segment(), nullptr);
-    auto *segment = bend->front_segment();
-    EXPECT_EQ(segment->color(), muse::draw::Color(153, 51, 17));
+    ASSERT_NE(bend->front_bend_segment(), nullptr);
+    EXPECT_EQ(bend->front_bend_segment()->color, muse::draw::Color(153, 51, 17));
     EXPECT_EQ(bend->color(), muse::draw::Color(0, 0, 0));
     bend->set_property(Pid::COLOR, muse::draw::Color(17, 51, 153));
     const auto authored_raw_color = bend->color();
     const auto rendered = document.render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(rendered);
-    EXPECT_EQ(bend->front_segment(), segment);
-    EXPECT_EQ(segment->color(), muse::draw::Color(17, 51, 153));
+    ASSERT_NE(bend->front_bend_segment(), nullptr);
+    EXPECT_EQ(bend->front_bend_segment()->color, muse::draw::Color(17, 51, 153));
     EXPECT_EQ(bend->color(), authored_raw_color);
     const auto &bytes = rendered->pages.front();
     const std::string svg(reinterpret_cast<const char *>(bytes.data()), bytes.size());
@@ -6440,15 +6436,20 @@ TEST(Read, PartSpannerRelinkClearsLocalPiecesWithoutCopyingMasterOverrides) {
                     }
                     part->ensure_layout();
                     if (!bend) EXPECT_EQ(piece_owner->nsegments(), 1u);
-                    ASSERT_NE(piece_owner->front_segment(), nullptr);
                     if (bend) {
-                        const auto offset = to_guitar_bend_segment(piece_owner->front_segment())->bend_text()->offset();
+                        const auto *bseg = to_guitar_bend(piece_owner)->front_bend_segment();
+                        ASSERT_NE(bseg, nullptr);
+                        ASSERT_TRUE(bseg->bend_text.has_value());
+                        const auto offset = bseg->bend_text->offset;
                         EXPECT_NEAR(offset.x() / ::mu::engraving::dpmm, overrides && !position ? 0.5 : 0.0, 1e-6);
                         EXPECT_NEAR(offset.y() / ::mu::engraving::dpmm, overrides && !position ? -0.25 : 0.0, 1e-6);
-                    } else if (position)
-                        EXPECT_EQ(piece_owner->front_segment()->offset(), PointF());
-                    else
-                        EXPECT_EQ(piece_owner->front_segment()->color(), muse::draw::Color(0, 0, 0));
+                    } else {
+                        ASSERT_NE(piece_owner->front_segment(), nullptr);
+                        if (position)
+                            EXPECT_EQ(piece_owner->front_segment()->offset(), PointF());
+                        else
+                            EXPECT_EQ(piece_owner->front_segment()->color(), muse::draw::Color(0, 0, 0));
+                    }
                 }
             }
         }
@@ -9610,10 +9611,11 @@ TEST(Read, SegmentTextUsesTheAuthoredTextStyleDefaultsAfterRecreation) {
     EXPECT_EQ(restored->authored_overrides.find(text, Pid::FONT_SIZE), nullptr);
     for (int pass = 0; pass != 2; ++pass) {
         ASSERT_TRUE((*reopened)->render({.format = engrave::RenderFormat::SVG}));
-        ASSERT_NE(restored->front_segment(), nullptr);
-        const auto *label = to_guitar_bend_segment(restored->front_segment())->bend_text();
-        EXPECT_EQ(label->text_style_type(), TextStyleType::TITLE);
-        EXPECT_DOUBLE_EQ(label->size(), 23.0);
+        const auto *bseg = restored->front_bend_segment();
+        ASSERT_NE(bseg, nullptr);
+        ASSERT_TRUE(bseg->bend_text.has_value());
+        EXPECT_EQ(bseg->bend_text->text_style_type, TextStyleType::TITLE);
+        EXPECT_DOUBLE_EQ(bseg->bend_text->font_size, 23.0);
         engrave::DocumentAccess::impl(**reopened).discard_layout_output(copy);
     }
 }

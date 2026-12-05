@@ -26,48 +26,25 @@
 #include "line.h"
 
 namespace mu::engraving {
-struct Vibrato;
-
-//---------------------------------------------------------
-//   @@ VibratoSegment
-//---------------------------------------------------------
-
-struct VibratoSegment final : LineSegment {
-private:
-    DECLARE_CLASSOF(ElementType::VIBRATO_SEGMENT)
-
-public:
-    VibratoSegment(Vibrato *sp);
-
-    Vibrato *vibrato() const { return to_vibrato(spanner()); }
-
-    EngravingObject *property_delegate_impl(Pid) const;
-
-    const SymIdList &symbols() const { return symbols_; }
-
-    void set_symbols(const SymIdList &s) { symbols_ = s; }
-
-    void symbol_line(SymId start, SymId fill);
-    void symbol_line(SymId start, SymId fill, SymId end);
-
-private:
-    SymIdList symbols_;
-};
-
-//---------------------------------------------------------
-//   Vibrato
-//---------------------------------------------------------
-
 struct Vibrato final : SLine {
 private:
     DECLARE_CLASSOF(ElementType::VIBRATO)
 
 public:
+    struct LayoutData : public SLine::LayoutData {
+        loia::Vec<SymbolLineSegmentData> segments;
+        ~LayoutData() noexcept;
+    };
+    DECLARE_LAYOUTDATA_METHODS(Vibrato)
+
     Vibrato(DummyParentOr<EngravingItem> parent);
     ~Vibrato();
 
-    LineSegment *create_line_segment_impl();
     PointF line_pos_impl(Grip grip, System **system) const;
+
+    const loia::Vec<SymbolLineSegmentData> &vibrato_segments() const;
+    SymbolLineSegmentData *vibrato_segment_at(size_t idx);
+    const SymbolLineSegmentData *vibrato_segment_at(size_t idx) const;
 
     void set_vibrato_type(VibratoType tt) { vibrato_type_ = tt; }
 

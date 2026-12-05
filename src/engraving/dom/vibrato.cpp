@@ -34,72 +34,35 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-VibratoSegment::VibratoSegment(Vibrato *sp) : LineSegment(ElementType::VIBRATO_SEGMENT, sp, ElementFlag::ON_STAFF) {}
-
-//---------------------------------------------------------
-//   symbolLine
-//---------------------------------------------------------
-
-void VibratoSegment::symbol_line(SymId start, SymId fill) {
-    double x1 = 0;
-    double x2 = pos2().x();
-    double w = x2 - x1;
-    double mag = mag_s();
-    EngravingFontPtr f = score()->engraving_font();
-
-    symbols_.clear();
-    symbols_.push_back(start);
-    double w1 = f->advance(start, mag);
-    double w2 = f->advance(fill, mag);
-    int n = lrint((w - w1) / w2);
-    for (int i = 0; i < n; ++i) {
-        symbols_.push_back(fill);
-    }
-    RectF r(f->bbox(symbols_, mag));
-    setbbox(r);
-}
-
-void VibratoSegment::symbol_line(SymId start, SymId fill, SymId end) {
-    double x1 = 0;
-    double x2 = pos2().x();
-    double w = x2 - x1;
-    double mag = mag_s();
-    EngravingFontPtr f = score()->engraving_font();
-
-    symbols_.clear();
-    symbols_.push_back(start);
-    double w1 = f->bbox(start, mag).width();
-    double w2 = f->width(fill, mag);
-    double w3 = f->width(end, mag);
-    int n = lrint((w - w1 - w3) / w2);
-    for (int i = 0; i < n; ++i) {
-        symbols_.push_back(fill);
-    }
-    symbols_.push_back(end);
-    RectF r(f->bbox(symbols_, mag));
-    setbbox(r);
-}
-
-//---------------------------------------------------------
-//   propertyDelegate
-//---------------------------------------------------------
-
-EngravingObject *VibratoSegment::property_delegate_impl(Pid pid) const {
-    if (pid == Pid::VIBRATO_TYPE || pid == Pid::PLACEMENT) {
-        return spanner();
-    }
-    return LineSegment::property_delegate_impl(pid);
-}
-
-//---------------------------------------------------------
-//   vibratoStyle
-//---------------------------------------------------------
-
 static const ElementStyle vibrato_style = ElementStyle::of(StyledProperty{Sid::VIBRATO_PLACEMENT, Pid::PLACEMENT});
 
-//---------------------------------------------------------
-//   Vibrato
-//---------------------------------------------------------
+Vibrato::LayoutData::~LayoutData() noexcept {
+    if (!segments.empty() && item_) {
+        Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
+        for (SymbolLineSegmentData &seg : segments) {
+            if (seg.system) {
+                seg.system->remove_spanner_refs(owner);
+                seg.system = nullptr;
+            }
+        }
+    }
+}
+
+const loia::Vec<SymbolLineSegmentData> &Vibrato::vibrato_segments() const {
+    static const loia::Vec<SymbolLineSegmentData> empty;
+    return is_layout_data_current() ? ldata()->segments : empty;
+}
+
+SymbolLineSegmentData *Vibrato::vibrato_segment_at(size_t idx) {
+    if (!is_layout_data_current()) return nullptr;
+    auto &segs = mutldata()->segments;
+    return idx < segs.size() ? &segs[idx] : nullptr;
+}
+
+const SymbolLineSegmentData *Vibrato::vibrato_segment_at(size_t idx) const {
+    const auto &segs = vibrato_segments();
+    return idx < segs.size() ? &segs[idx] : nullptr;
+}
 
 Vibrato::Vibrato(DummyParentOr<EngravingItem> parent) : SLine(ElementType::VIBRATO, parent) {
     init_element_style(&::mu::engraving::vibrato_style);
@@ -107,20 +70,6 @@ Vibrato::Vibrato(DummyParentOr<EngravingItem> parent) : SLine(ElementType::VIBRA
 }
 
 Vibrato::~Vibrato() {}
-
-static const ElementStyle vibrato_segment_style = ElementStyle::of(StyledProperty{Sid::VIBRATO_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
-//---------------------------------------------------------
-//   createLineSegment
-//---------------------------------------------------------
-
-LineSegment *Vibrato::create_line_segment_impl() {
-    VibratoSegment *seg = new VibratoSegment(this);
-    seg->set_track(track());
-    seg->EngravingItem::set_color_impl(line_color());
-    seg->init_element_style(&::mu::engraving::vibrato_segment_style);
-    return seg;
-}
 
 PointF Vibrato::line_pos_impl(Grip grip, System **system) const { return Trill::trill_line_pos(this, grip, system); }
 

@@ -177,6 +177,8 @@ private:
         Shape shape; // x relative to the system, y relative to the upper staff of the item's gap
         bool is_lyrics = false;
         bool on_upper_gap_staff = false; // whether the item hangs below the upper staff of its gap or sits above the lower one
+        static constexpr uint32_t no_segment = ~uint32_t{0};
+        uint32_t seg_idx = no_segment;
     };
 
     // The space between two vertically adjacent visible staves
@@ -192,7 +194,7 @@ private:
     static bool element_should_be_centered_between_staves(const EngravingItem *item, const System *system, bool place_above);
     static bool mm_rest_should_be_centered_between_staves(const MMRest *mm_rest, const System *system);
     static bool whammy_bar_should_be_centered_between_staves(const WhammyBarSegment *wbar, const System *system);
-    static bool element_has_another_stacked_outside(const EngravingItem *element, const Shape &element_shape,
+    static bool element_has_another_stacked_outside(const EngravingItem *element, ElementType element_type, const Shape &element_shape,
                                                     const SkylineLine &skyline_line);
     static bool shapes_stack_vertically(const Shape &shape1, const Shape &shape2, double min_horizontal_clearance);
     static void collect_centerable_items(const System *system, loia::Vec<Gap> &gaps, loia::Vec<MMRest *> &mm_rests_to_center);

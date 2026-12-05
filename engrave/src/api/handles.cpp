@@ -217,14 +217,12 @@ IdClass id_class(const EngravingObject &object) {
         // Layout builds these from what is written (a chord builds its stem, a system its
         // brackets), so an id on one is not in the file and does not survive the next layout
         // pass.  RootItem and DummyParent belong to the score itself.
-        case ElementType::GUITAR_BEND_HOLD:
         case ElementType::SYSTEM:
         case ElementType::PAGE:
         case ElementType::BRACKET_ITEM:
         case ElementType::INSTRUMENT_NAME:
         case ElementType::MMREST_RANGE:
         case ElementType::MEASURE_NUMBER:
-        case ElementType::GUITAR_BEND_TEXT:
         case ElementType::FIGURED_BASS_ITEM:
         case ElementType::PARENTHESIS:
         case ElementType::ROOT_ITEM:

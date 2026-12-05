@@ -174,6 +174,66 @@ loia::Vec<Pid> spanner_segment_pids(mu::engraving::ElementType segment_type) {
             for (const Pid pid : k_pids) out.push_back(pid);
             return out;
         }
+        case ElementType::GLISSANDO_SEGMENT:
+        case ElementType::GUITAR_BEND_HOLD_SEGMENT:
+        case ElementType::LYRICSLINE_SEGMENT:
+        case ElementType::PARTIAL_LYRICSLINE_SEGMENT:
+        case ElementType::TRILL_SEGMENT:
+        case ElementType::VIBRATO_SEGMENT: {
+            constexpr Pid k_pids[] = {
+                Pid::APPEARANCE_LINKED_TO_MASTER,
+                Pid::AUTOPLACE,
+                Pid::COLOR,
+                Pid::EXCLUDE_FROM_OTHER_PARTS,
+                Pid::EXCLUDE_VERTICAL_ALIGN,
+                Pid::GENERATED,
+                Pid::HAS_PARENTHESES,
+                Pid::MIN_DISTANCE,
+                Pid::OFFSET,
+                Pid::OFFSET2,
+                Pid::PLACEMENT,
+                Pid::POSITION_LINKED_TO_MASTER,
+                Pid::SIZE_SPATIUM_DEPENDENT,
+                Pid::SYSTEM_FLAG,
+                Pid::TICK,
+                Pid::TRACK,
+                Pid::VISIBLE,
+                Pid::VOICE,
+                Pid::Z,
+            };
+            loia::Vec<Pid> out;
+            out.reserve(std::size(k_pids));
+            for (const Pid pid : k_pids) out.push_back(pid);
+            return out;
+        }
+        case ElementType::GUITAR_BEND_SEGMENT: {
+            constexpr Pid k_pids[] = {
+                Pid::APPEARANCE_LINKED_TO_MASTER,
+                Pid::AUTOPLACE,
+                Pid::BEND_VERTEX_OFF,
+                Pid::COLOR,
+                Pid::EXCLUDE_FROM_OTHER_PARTS,
+                Pid::EXCLUDE_VERTICAL_ALIGN,
+                Pid::GENERATED,
+                Pid::HAS_PARENTHESES,
+                Pid::MIN_DISTANCE,
+                Pid::OFFSET,
+                Pid::OFFSET2,
+                Pid::PLACEMENT,
+                Pid::POSITION_LINKED_TO_MASTER,
+                Pid::SIZE_SPATIUM_DEPENDENT,
+                Pid::SYSTEM_FLAG,
+                Pid::TICK,
+                Pid::TRACK,
+                Pid::VISIBLE,
+                Pid::VOICE,
+                Pid::Z,
+            };
+            loia::Vec<Pid> out;
+            out.reserve(std::size(k_pids));
+            for (const Pid pid : k_pids) out.push_back(pid);
+            return out;
+        }
         default: return api::pids_of(mu::engraving::TConv::to_xml(segment_type));
     }
 }

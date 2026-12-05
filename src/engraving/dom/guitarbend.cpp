@@ -27,16 +27,19 @@
 #include "../editing/noteinput.h"
 #include "../editing/transpose.h"
 #include "accidental.h"
+#include "authoredoverride.h"
 #include "chord.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/style/styletypes.h"
 #include "global/types/text_ops.h"
 #include "log.h"
+#include "measure.h"
 #include "note.h"
 #include "part.h"
 #include "rest.h"
 #include "score.h"
 #include "staff.h"
+#include "system.h"
 #include "tie.h"
 #include "utils.h"
 #include "whammybar.h"
@@ -65,14 +68,158 @@ GuitarBend::GuitarBend(const GuitarBend &g) : SLine(g) {
 
 GuitarBend::~GuitarBend() = default;
 
-GuitarBend::LayoutData::~LayoutData() { delete hold_line; }
-
-LineSegment *GuitarBend::create_line_segment_impl() {
-    GuitarBendSegment *seg = new GuitarBendSegment(this);
-    seg->set_track(track());
-    seg->EngravingItem::set_color_impl(line_color());
-    return seg;
+GuitarBend::LayoutData::~LayoutData() noexcept {
+    if (item_) {
+        Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
+        for (GuitarBendSegmentData &seg : bend_segments) {
+            if (seg.system) {
+                seg.system->remove_spanner_refs(owner);
+                seg.system = nullptr;
+            }
+        }
+        for (GuitarBendHoldSegmentData &seg : hold_segments) {
+            if (seg.system) {
+                seg.system->remove_spanner_refs(owner);
+                seg.system = nullptr;
+            }
+        }
+    }
 }
+
+const loia::Vec<GuitarBendSegmentData> &GuitarBend::bend_segments() const {
+    static const loia::Vec<GuitarBendSegmentData> empty;
+    return is_layout_data_current() ? ldata()->bend_segments : empty;
+}
+
+GuitarBendSegmentData *GuitarBend::bend_segment_at(size_t idx) {
+    if (!is_layout_data_current()) return nullptr;
+    auto &segs = mutldata()->bend_segments;
+    return idx < segs.size() ? &segs[idx] : nullptr;
+}
+
+const GuitarBendSegmentData *GuitarBend::bend_segment_at(size_t idx) const {
+    const auto &segs = bend_segments();
+    return idx < segs.size() ? &segs[idx] : nullptr;
+}
+
+GuitarBendSegmentData *GuitarBend::front_bend_segment() { return bend_segment_at(0); }
+
+const GuitarBendSegmentData *GuitarBend::front_bend_segment() const { return bend_segment_at(0); }
+
+GuitarBendSegmentData *GuitarBend::back_bend_segment() {
+    if (!is_layout_data_current()) return nullptr;
+    auto &segs = mutldata()->bend_segments;
+    return segs.empty() ? nullptr : &segs.back();
+}
+
+const GuitarBendSegmentData *GuitarBend::back_bend_segment() const {
+    const auto &segs = bend_segments();
+    return segs.empty() ? nullptr : &segs.back();
+}
+
+const loia::Vec<GuitarBendHoldSegmentData> &GuitarBend::hold_segments() const {
+    static const loia::Vec<GuitarBendHoldSegmentData> empty;
+    return is_layout_data_current() ? ldata()->hold_segments : empty;
+}
+
+GuitarBendHoldSegmentData *GuitarBend::hold_segment_at(size_t idx) {
+    if (!is_layout_data_current()) return nullptr;
+    auto &segs = mutldata()->hold_segments;
+    return idx < segs.size() ? &segs[idx] : nullptr;
+}
+
+const GuitarBendHoldSegmentData *GuitarBend::hold_segment_at(size_t idx) const {
+    const auto &segs = hold_segments();
+    return idx < segs.size() ? &segs[idx] : nullptr;
+}
+
+GuitarBendHoldSegmentData *GuitarBend::front_hold_segment() { return hold_segment_at(0); }
+
+const GuitarBendHoldSegmentData *GuitarBend::front_hold_segment() const { return hold_segment_at(0); }
+
+GuitarBendHoldSegmentData *GuitarBend::back_hold_segment() {
+    if (!is_layout_data_current()) return nullptr;
+    auto &segs = mutldata()->hold_segments;
+    return segs.empty() ? nullptr : &segs.back();
+}
+
+const GuitarBendHoldSegmentData *GuitarBend::back_hold_segment() const {
+    const auto &segs = hold_segments();
+    return segs.empty() ? nullptr : &segs.back();
+}
+
+void GuitarBend::move_hold_segment_to_system(uint32_t seg_idx, System *s) {
+    auto &segs = mutldata()->hold_segments;
+    IF_ASSERT_FAILED(seg_idx < segs.size()) { return; }
+    GuitarBendHoldSegmentData &seg = segs[seg_idx];
+    if (s) {
+        seg.authored_ordinal = seg_idx;
+        apply_guitar_bend_hold_segment_overrides(*this, seg_idx, seg);
+    }
+    if (seg.system == s) {
+        return;
+    }
+    if (seg.system) {
+        seg.system->remove_segment_ref(this, seg_idx, ElementType::GUITAR_BEND_HOLD_SEGMENT);
+    }
+    seg.system = s;
+    if (s) {
+        s->add_segment_ref(this, seg_idx, ElementType::GUITAR_BEND_HOLD_SEGMENT);
+    }
+}
+
+void GuitarBend::fixup_hold_segments(uint32_t target_number) {
+    auto &segs = mutldata()->hold_segments;
+    while (segs.size() > target_number) {
+        const uint32_t idx = static_cast<uint32_t>(segs.size() - 1);
+        if (segs.back().system) {
+            segs.back().system->remove_segment_ref(this, idx, ElementType::GUITAR_BEND_HOLD_SEGMENT);
+            segs.back().system = nullptr;
+        }
+        segs.pop_back();
+    }
+    while (segs.size() < target_number) {
+        segs.emplace_back();
+    }
+    for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+        segs[i].authored_ordinal = i;
+        apply_guitar_bend_hold_segment_overrides(*this, i, segs[i]);
+    }
+}
+
+void GuitarBend::erase_hold_segments() {
+    if (!has_layout_data()) return;
+    auto &segs = mutldata()->hold_segments;
+    for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+        if (segs[i].system) {
+            segs[i].system->remove_segment_ref(this, i, ElementType::GUITAR_BEND_HOLD_SEGMENT);
+            segs[i].system = nullptr;
+        }
+    }
+    segs.clear();
+}
+
+void GuitarBend::detach_hold_segments() {
+    if (!has_layout_data()) return;
+    auto &segs = mutldata()->hold_segments;
+    for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+        move_hold_segment_to_system(i, nullptr);
+    }
+}
+
+bool GuitarBend::hold_either_end_visible() const {
+    if (!score()->staff(staff_idx())->layout_show()) {
+        return false;
+    }
+    const auto is_visible_note = [](const Note *n) {
+        if (!n) return true;
+        const Chord *c = n->chord();
+        return !c || !c->measure() || c->measure()->visible(c->staff_idx());
+    };
+    return is_visible_note(ldata()->hold_start_note) || is_visible_note(ldata()->hold_end_note);
+}
+
+double GuitarBend::hold_line_width() const { return ldata()->hold_line_width.to_absolute(spatium()); }
 
 Note *GuitarBend::start_note() const {
     EngravingItem *start_el = start_element();
@@ -473,7 +620,7 @@ void GuitarBend::compute_bend_text() {
 
     if (bend_type() == GuitarBendType::PRE_DIVE || bend_type() == GuitarBendType::PRE_BEND) {
         GuitarBend *prev_bend = find_preceding_bend();
-        if (prev_bend && prev_bend->hold_line()) {
+        if (prev_bend && prev_bend->has_hold_line()) {
             mutldata()->set_bend_digit("");
             return;
         }
@@ -663,7 +810,7 @@ WhammyBar *GuitarBend::find_overlapping_whammy_bar(Fraction start_tick, Fraction
 }
 
 void GuitarBend::update_hold_line() {
-    auto *&hold_line = mutldata()->hold_line;
+    LayoutData *data = mutldata();
     Note *start_of_hold = nullptr;
     Note *end_of_hold = nullptr;
 
@@ -711,13 +858,12 @@ void GuitarBend::update_hold_line() {
     }
 
     if (!needs_hold_line) {
-        if (hold_line) {
-            if (!hold_line->segments_empty()) {
-                hold_line->erase_spanner_segments();
-            }
-            delete hold_line;
-            hold_line = nullptr;
-        }
+        erase_hold_segments();
+        data->has_hold_line = false;
+        data->hold_start_note = nullptr;
+        data->hold_end_note = nullptr;
+        data->hold_tick = Fraction(-1, 1);
+        data->hold_ticks = Fraction(0, 1);
         return;
     }
 
@@ -733,19 +879,12 @@ void GuitarBend::update_hold_line() {
         }
     }
 
-    if (!hold_line) {
-        hold_line = new GuitarBendHold(this);
-    }
-
-    hold_line->set_start_element(start_of_hold);
-    hold_line->set_end_element(end_of_hold);
-    hold_line->set_tick(start_of_hold->tick());
-    hold_line->set_tick2(end_of_hold->tick());
-    hold_line->set_track(track());
-    hold_line->set_track2(track());
-    hold_line->set_generated(true);
-    hold_line->set_ownership_parent(this);
-    set_layout_child_key(*hold_line, {AuthoredChildRole::HOLD_LINE});
+    data->has_hold_line = true;
+    data->hold_start_note = start_of_hold;
+    data->hold_end_note = end_of_hold;
+    data->hold_tick = start_of_hold->tick();
+    data->hold_ticks = end_of_hold->tick() - start_of_hold->tick();
+    apply_guitar_bend_hold_overrides(*this);
 }
 
 double GuitarBend::line_width() const {
@@ -756,83 +895,6 @@ double GuitarBend::line_width() const {
 
     return (staff_type() && staff_type()->is_tab_staff()) ? style().style_absolute(Sid::GUITAR_BEND_LINE_WIDTH_TAB) :
                                                             style().style_absolute(Sid::GUITAR_BEND_LINE_WIDTH);
-}
-
-/****************************************
- *              GuitarBendSegment
- * **************************************/
-
-GuitarBendSegment::GuitarBendSegment(GuitarBend *sp) : LineSegment(ElementType::GUITAR_BEND_SEGMENT, sp, ElementFlag::NOTHING) {
-    text_ = new GuitarBendText(this);
-    set_flag(ElementFlag::ON_STAFF, true);
-}
-
-GuitarBendSegment::GuitarBendSegment(const GuitarBendSegment &s) : LineSegment(s) {
-    vertex_point_off_ = s.vertex_point_off_;
-    text_ = new GuitarBendText(this);
-}
-
-GuitarBendSegment::~GuitarBendSegment() { delete text_; }
-
-void GuitarBendSegment::set_bend_text(GuitarBendText *t) {
-    if (text_ == t) {
-        return;
-    }
-    delete text_;
-    text_ = t;
-}
-
-PropertyValue GuitarBendSegment::get_property_impl(Pid id) const {
-    switch (id) {
-        case Pid::BEND_VERTEX_OFF: return vertex_point_off();
-        default: return LineSegment::get_property_impl(id);
-    }
-}
-
-bool GuitarBendSegment::set_property_impl(Pid property_id, const PropertyValue &v) {
-    switch (property_id) {
-        case Pid::BEND_VERTEX_OFF: set_vertex_point_off(v.value<PointF>()); break;
-        default: return LineSegment::set_property_impl(property_id, v);
-    }
-    trigger_layout();
-    return true;
-}
-
-PropertyValue GuitarBendSegment::property_default_impl(Pid id) const {
-    switch (id) {
-        case Pid::BEND_VERTEX_OFF: return PointF();
-        default: return LineSegment::property_default_impl(id);
-    }
-}
-
-EngravingObject *GuitarBendSegment::property_delegate_impl(Pid id) const {
-    switch (id) {
-        case Pid::DIRECTION:
-        case Pid::BEND_SHOW_HOLD_LINE:
-        case Pid::POSITION_LINKED_TO_MASTER:
-        case Pid::APPEARANCE_LINKED_TO_MASTER:
-        case Pid::GUITAR_DIVE_TAB_POS:
-        case Pid::VIBRATO_LINE_TYPE: return guitar_bend();
-        default: return LineSegment::property_delegate_impl(id);
-    }
-}
-
-void GuitarBendSegment::reset_impl() {
-    reset_property_linked(Pid::DIRECTION);
-    reset_property_linked(Pid::BEND_VERTEX_OFF);
-    LineSegment::reset_impl();
-}
-
-double GuitarBendSegment::line_width() const { return guitar_bend()->line_width(); }
-
-void GuitarBendSegment::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
-    func(text_);
-    LineSegment::scan_elements_impl(func);
-}
-
-bool GuitarBendSegment::is_user_modified_impl() const {
-    bool modified = !vertex_point_off().is_null() || (text_ && text_->is_user_modified());
-    return modified || LineSegment::is_user_modified_impl();
 }
 
 void GuitarBend::adapt_bends_from_tab_to_standard_staff(const Staff *staff) {
@@ -888,66 +950,5 @@ void GuitarBend::set_target_time_factor(float f) {
     IF_ASSERT_FAILED(muse::real_is_equal_or_less(f, end_time_factor())) { return; }
 
     target_time_factor_ = f;
-}
-
-/****************************************
- *            GuitarBendHold
- * **************************************/
-
-GuitarBendHold::GuitarBendHold(GuitarBend *parent) : SLine(ElementType::GUITAR_BEND_HOLD, parent, ElementFlag::NOTHING) {
-    reset_property(Pid::LINE_STYLE);
-}
-
-GuitarBendHold::GuitarBendHold(const GuitarBendHold &h) : SLine(h) {}
-
-LineSegment *GuitarBendHold::create_line_segment_impl() {
-    GuitarBendHoldSegment *seg = new GuitarBendHoldSegment(this);
-    seg->set_track(track());
-    seg->EngravingItem::set_color_impl(line_color());
-    return seg;
-}
-
-PropertyValue GuitarBendHold::property_default_impl(Pid id) const {
-    switch (id) {
-        case Pid::LINE_STYLE: return LineType::DASHED;
-        case Pid::LINE_WIDTH:
-            return Spatium::from_absolute(
-                style().style_absolute(guitar_bend()->is_dive() ? Sid::GUITAR_DIVE_LINE_WIDTH_TAB : Sid::GUITAR_BEND_LINE_WIDTH_TAB),
-                spatium());
-        default: return SLine::property_default_impl(id);
-    }
-}
-
-Note *GuitarBendHold::start_note() const {
-    EngravingItem *start_el = start_element();
-    assert(start_el && start_el->is_note());
-    return to_note(start_el);
-}
-
-Note *GuitarBendHold::end_note() const {
-    EngravingItem *end_el = end_element();
-    assert(end_el && end_el->is_note());
-    return to_note(end_el);
-}
-
-double GuitarBendHold::line_width() const { return SLine::line_width().to_absolute(spatium()); }
-
-/****************************************
- *         GuitarBendHoldSegment
- * **************************************/
-
-GuitarBendHoldSegment::GuitarBendHoldSegment(GuitarBendHold *sp)
-    : LineSegment(ElementType::GUITAR_BEND_HOLD_SEGMENT, sp, ElementFlag::ON_STAFF) {
-    set_flag(ElementFlag::ON_STAFF, true);
-}
-
-/****************************************
- *         GuitarBendText
- * **************************************/
-
-static const ElementStyle guitar_bend_style{};
-
-GuitarBendText::GuitarBendText(GuitarBendSegment *parent) : TextBase(ElementType::GUITAR_BEND_TEXT, parent, TextStyleType::BEND) {
-    init_element_style(&::mu::engraving::guitar_bend_style);
 }
 } // namespace mu::engraving

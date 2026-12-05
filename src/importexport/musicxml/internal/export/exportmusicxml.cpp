@@ -542,7 +542,21 @@ loia::String ExportMusicXml::positioning_attributes(const EngravingItem *source,
 
     const SLine *span = el->is_s_line() ? to_s_line(el) : nullptr;
 
-    if (span && !span->segments_empty()) {
+    if (span && span->has_value_line_segments()) {
+        if (span->value_line_segment_count() > 0) {
+            if (is_span_start) {
+                const LineSegmentDataBase *seg = span->front_value_line_segment();
+                rel.set_x(seg->offset.x());
+                def.set_y(seg->pos.y());
+            } else {
+                const LineSegmentDataBase *seg = span->back_value_line_segment();
+                rel.set_x(seg->offset.x() + seg->offset2.x());
+            }
+        } else {
+            def = el->ldata()->pos();
+            rel = el->offset();
+        }
+    } else if (span && !span->segments_empty()) {
         if (is_span_start) {
             const LineSegment *seg = span->front_segment();
             const PointF offset = seg->offset();

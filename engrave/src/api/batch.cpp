@@ -161,7 +161,6 @@ bool is_delta_eligible_text_type(mu::engraving::ElementType type) {
         case ElementType::INSTRUMENT_NAME:
         case ElementType::PLAY_COUNT_TEXT:
         case ElementType::TRIPLET_FEEL:
-        case ElementType::GUITAR_BEND_TEXT:
         case ElementType::TAPPING_TEXT:
         case ElementType::STAVE_SHARING_LABEL: return true;
         default: return false;

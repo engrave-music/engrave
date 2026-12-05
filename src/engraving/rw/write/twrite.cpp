@@ -720,19 +720,20 @@ void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &x
         const auto key = carrier.child;
         if (key.role != role || (nested_spanner_role(role) && key.subordinal != 1)) continue;
         if (ctx.is_470() && !slur) {
-            const Spanner *line = nullptr;
-            if (role == AuthoredChildRole::HOLD_LINE && owner->is_guitar_bend()) {
-                line = to_guitar_bend(owner)->hold_line();
-            } else if (owner->is_spanner()) {
-                line = to_spanner(owner);
-            }
-            const auto segments = line ? loia::Span<SpannerSegment *const>(line->spanner_segments()) : loia::Span<SpannerSegment *const>{};
+            auto segment_subtype = [&](uint32_t idx) -> SpannerSegmentType {
+                if (role == AuthoredChildRole::HOLD_LINE && owner->is_guitar_bend()) {
+                    if (const auto *seg = to_guitar_bend(owner)->hold_segment_at(idx)) return seg->segment_type;
+                } else if (owner->is_spanner() && to_spanner(owner)->has_value_line_segments()) {
+                    if (const auto *seg = static_cast<const SLine *>(owner)->value_line_segment_at(idx)) return seg->segment_type;
+                } else if (owner->is_spanner()) {
+                    const auto &segs = to_spanner(owner)->spanner_segments();
+                    if (idx < segs.size()) return segs[idx]->spanner_segment_type();
+                }
+                return idx == 0 ? SpannerSegmentType::BEGIN : SpannerSegmentType::MIDDLE;
+            };
             for (; next < key.ordinal; ++next) {
-                const auto subtype = (!segments.empty() && next < segments.size()) ? segments[next]->spanner_segment_type() :
-                                     next == 0                                     ? SpannerSegmentType::BEGIN :
-                                                                                     SpannerSegmentType::MIDDLE;
                 xml.start_element("Segment");
-                xml.tag("subtype", static_cast<int>(subtype));
+                xml.tag("subtype", static_cast<int>(segment_subtype(next)));
                 xml.end_element();
             }
             xml.start_element("Segment");
@@ -1842,10 +1843,7 @@ void TWrite::write_properties(const Spanner *item, XmlWriter &xml, WriteContext 
             xml.tag_fraction("startTick", item->tick(),
                              /* default = */ Fraction(-1, 0)); // Need to be able to write start of score, so a different default is needed
             xml.tag_fraction("ticks", item->ticks());
-        } else if (!item->is_guitar_bend_hold()) {
-            /* GuitarBendHold lines are regenerated during layout by GuitarBend::updateHoldLine(),
-             * which recomputes their endpoints, so there is no point in serializing them */
-
+        } else {
             const bool is_partial_tie_or_lv = item->is_partial_tie() || item->is_laissez_vib();
             const bool has_start_end_elements = item->start_element() && item->end_element();
             IF_ASSERT_FAILED(is_partial_tie_or_lv || has_start_end_elements) {

@@ -25,10 +25,9 @@
 
 namespace mu::engraving {
 struct GuitarBend;
-struct GuitarBendSegment;
-struct GuitarBendHoldSegment;
+struct GuitarBendSegmentData;
+struct GuitarBendHoldSegmentData;
 struct Note;
-struct SLine;
 struct System;
 } // namespace mu::engraving
 
@@ -36,28 +35,31 @@ namespace mu::engraving::rendering::score {
 struct GuitarBendLayout {
     /* If system is different from nullptr, only the segment belonging to it is laid out.
      * Otherwise, all segments which have a system are laid out. */
-    static void update_segments_and_layout(SLine *item, LayoutContext &ctx, System *system = nullptr);
+    static void update_segments_and_layout(GuitarBend *item, LayoutContext &ctx, System *system = nullptr);
+    static void update_hold_segments_and_layout(GuitarBend *item, LayoutContext &ctx, System *system = nullptr);
 
-    static void layout_standard_staff(GuitarBendSegment *item, LayoutContext &ctx);
-    static void layout_tab_staff(GuitarBendSegment *item, LayoutContext &);
-    static void layout_hold_line(GuitarBendHoldSegment *item);
+    static void layout_standard_staff(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx);
+    static void layout_tab_staff(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx);
+    static void layout_hold_line(GuitarBend *bend, GuitarBendHoldSegmentData &seg);
 
 private:
     // Standard staff layout
-    static void layout_angular_bend(GuitarBendSegment *item, LayoutContext &ctx);
+    static void layout_angular_bend(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx);
     static void compute_up(GuitarBend *item);
     static void compute_is_inside(GuitarBend *item);
-    static void avoid_bad_staff_line_intersection(GuitarBendSegment *item, PointF &point);
-    static void adjust_x(GuitarBendSegment *item, PointF &start_pos, PointF &end_pos, const Note *start_note, const Note *end_note);
-    static void layout_slight_bend(GuitarBendSegment *item, LayoutContext &);
+    static void avoid_bad_staff_line_intersection(const GuitarBend *bend, const GuitarBendSegmentData &seg, PointF &point);
+    static void adjust_x(GuitarBend *bend, const GuitarBendSegmentData &seg, PointF &start_pos, PointF &end_pos, const Note *start_note,
+                         const Note *end_note);
+    static void layout_slight_bend(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &);
 
     // TAB layout
-    static void layout_bend_tab_staff(GuitarBendSegment *item, LayoutContext &);
-    static PointF compute_start_pos(GuitarBendSegment *item, Note *start_note, double dist_above_tab, double vertical_pad,
-                                    double arrow_height);
-    static PointF compute_end_pos(GuitarBendSegment *item, Note *end_note, double dist_above_tab, double vertical_pad, double arrow_height,
-                                  double arrow_width, const PointF &start_pos, const PointF &prev_end_point);
-    static void check_conflict_with_other_bends(GuitarBendSegment *item);
+    static void layout_bend_tab_staff(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx);
+    static PointF compute_start_pos(const GuitarBend *bend, const GuitarBendSegmentData &seg, Note *start_note, double dist_above_tab,
+                                    double vertical_pad, double arrow_height);
+    static PointF compute_end_pos(const GuitarBend *bend, const GuitarBendSegmentData &seg, Note *end_note, double dist_above_tab,
+                                  double vertical_pad, double arrow_height, double arrow_width, const PointF &start_pos,
+                                  const PointF &prev_end_point);
+    static void check_conflict_with_other_bends(GuitarBend *bend, GuitarBendSegmentData &seg);
     static bool start_on_end_note(GuitarBend *bend);
 };
 } // namespace mu::engraving::rendering::score

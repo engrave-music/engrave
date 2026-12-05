@@ -203,41 +203,40 @@ void LyricsLayout::layout(LyricsLine *item) {
     }
 }
 
-void LyricsLayout::layout(LyricsLineSegment *item, [[maybe_unused]] LayoutContext &ctx) {
+void LyricsLayout::layout(LyricsLine *line, LyricsLineSegmentData &seg, [[maybe_unused]] LayoutContext &ctx) {
+    assert(line->is_partial_lyrics_line() || line->lyrics());
 
-    assert(item->is_partial_lyrics_line_segment() || item->lyrics());
+    seg.dashes.clear();
 
-    LyricsLineSegment::LayoutData *ldata = item->mutldata();
-    ldata->clear_dashes();
-
-    if (item->lyrics_line()->is_end_melisma()) {
-        layout_melisma_line(item);
+    if (line->is_end_melisma()) {
+        layout_melisma_line(line, seg);
     } else {
-        layout_dashes(item);
+        layout_dashes(line, seg);
     }
 
-    double half_line_width = item->absolute_from_spatium(item->line_width());
-    RectF rect(PointF(), item->pos2());
+    const double half_line_width = line->absolute_from_spatium(line->line_width());
+    RectF rect(PointF(), seg.pos2());
     rect.adjust(0.0, -half_line_width, 0.0, half_line_width);
 
-    ldata->set_shape(Shape(rect, item));
+    seg.bbox = rect;
+    seg.shape.clear();
+    seg.shape.add(rect, line, spanner_segment_type(line->type()), false, seg.visible);
 }
 
-void LyricsLayout::layout_melisma_line(LyricsLineSegment *item) {
-    const bool is_partial_lyrics_line = item->is_partial_lyrics_line_segment();
-    LyricsLine *lyrics_line = item->lyrics_line();
+void LyricsLayout::layout_melisma_line(LyricsLine *lyrics_line, LyricsLineSegmentData &seg) {
+    const bool is_partial_lyrics_line = lyrics_line->is_partial_lyrics_line();
     Lyrics *start_lyrics = lyrics_line->lyrics();
 
-    System *system = item->system();
+    System *system = seg.system;
     if (!system) {
         return;
     }
-    const MStyle &style = item->style();
+    const MStyle &style = lyrics_line->style();
 
-    double start_x = lyrics_line_start_x(item);
-    double end_x = lyrics_line_end_x(item);
+    double start_x = lyrics_line_start_x(lyrics_line, seg);
+    double end_x = lyrics_line_end_x(lyrics_line, seg);
 
-    double tolerance = 0.05 * item->spatium();
+    double tolerance = 0.05 * lyrics_line->spatium();
     if (end_x - start_x < style.style_absolute(Sid::LYRICS_MELISMA_MIN_LENGTH) - tolerance) {
         const Fraction ticks = is_partial_lyrics_line ? lyrics_line->ticks() : start_lyrics->ticks();
         if (style.style_b(Sid::LYRICS_MELISMA_FORCE) || ticks == Lyrics::temp_melisma_ticks) {
@@ -247,24 +246,23 @@ void LyricsLayout::layout_melisma_line(LyricsLineSegment *item) {
         }
     }
 
-    adjust_lyrics_line_y_offset(item);
+    adjust_lyrics_line_y_offset(lyrics_line, seg);
 
-    item->mutldata()->set_pos_x(start_x);
-    item->set_pos2(PointF(end_x - start_x, 0.0));
+    seg.pos.set_x(start_x);
+    seg.p2 = PointF(end_x - start_x, 0.0);
 
-    item->mutldata()->add_dash(LineF(PointF(), item->pos2()));
+    seg.dashes.push_back(LineF(PointF(), seg.pos2()));
 }
 
-void LyricsLayout::layout_dashes(LyricsLineSegment *item) {
-    const bool is_partial_lyrics_line = item->is_partial_lyrics_line_segment();
-    LyricsLine *lyrics_line = item->lyrics_line();
+void LyricsLayout::layout_dashes(LyricsLine *lyrics_line, LyricsLineSegmentData &seg) {
+    const bool is_partial_lyrics_line = lyrics_line->is_partial_lyrics_line();
 
     ChordRest *end_cr =
         lyrics_line->end_element() && lyrics_line->end_element()->is_chord_rest() ? to_chord_rest(lyrics_line->end_element()) : nullptr;
     Lyrics *end_lyrics = nullptr;
     if (end_cr) {
         for (Lyrics *lyr : end_cr->lyrics()) {
-            if (lyr->verse() == item->verse()) {
+            if (lyr->verse() == lyrics_line->verse()) {
                 end_lyrics = lyr;
                 break;
             }
@@ -281,28 +279,28 @@ void LyricsLayout::layout_dashes(LyricsLineSegment *item) {
         return;
     }
 
-    System *system = item->system();
+    System *system = seg.system;
     if (!system) {
         return;
     }
-    const MStyle &style = item->style();
+    const MStyle &style = lyrics_line->style();
 
-    double start_x = lyrics_line_start_x(item);
+    double start_x = lyrics_line_start_x(lyrics_line, seg);
     double end_x = 0.0;
     if (end_cr) {
-        end_x = lyrics_line_end_x(item, end_lyrics);
+        end_x = lyrics_line_end_x(lyrics_line, seg, end_lyrics);
     } else {
         end_x = start_cr ? start_cr->measure()->ending_x_for_open_ended_lines() : end_x;
     }
 
-    adjust_lyrics_line_y_offset(item, end_lyrics);
+    adjust_lyrics_line_y_offset(lyrics_line, seg, end_lyrics);
 
-    item->mutldata()->set_pos_x(start_x);
-    item->set_pos2(PointF(end_x - start_x, 0.0));
+    seg.pos.set_x(start_x);
+    seg.p2 = PointF(end_x - start_x, 0.0);
 
     bool is_dash_on_first_syllable = lyrics_line->tick2() == system->first_measure()->tick();
-    const double user_start = start_x + item->offset().x();
-    const double user_end = end_x + item->user_off2().x();
+    const double user_start = start_x + seg.offset.x();
+    const double user_end = end_x + seg.offset2.x();
     double cur_length = user_end - user_start;
     double dash_min_length = style.style_absolute(Sid::LYRICS_DASH_MIN_LENGTH);
     bool first_and_last_gap_are_half = style.style_b(Sid::LYRICS_DASH_FIRST_AND_LAST_GAP_ARE_HALF);
@@ -328,20 +326,20 @@ void LyricsLayout::layout_dashes(LyricsLineSegment *item) {
             start_x -= 0.5 * diff;
             end_x += 0.5 * diff;
         }
-        item->mutldata()->set_pos_x(start_x);
-        item->set_pos2(PointF(end_x - start_x, 0.0));
+        seg.pos.set_x(start_x);
+        seg.p2 = PointF(end_x - start_x, 0.0);
         cur_length = end_x - start_x;
     }
 
     double dash_width = std::min(cur_length, style.style_absolute(Sid::LYRICS_DASH_MAX_LENGTH));
 
     LyricsDashSystemStart lyrics_dash_system_start = style.style_v(Sid::LYRICS_DASH_POS_AT_START_OF_SYSTEM).value<LyricsDashSystemStart>();
-    bool dashes_left_aligned = lyrics_dash_system_start != LyricsDashSystemStart::STANDARD && !item->is_single_begin_type();
+    bool dashes_left_aligned = lyrics_dash_system_start != LyricsDashSystemStart::STANDARD && !seg.is_single_begin_type();
     double dash_dist = cur_length / (dashes_left_aligned || first_and_last_gap_are_half ? dash_count : dash_count + 1);
     double x_dash = 0.0;
     if (dashes_left_aligned) {
         for (int i = 0; i < dash_count; ++i) {
-            item->mutldata()->add_dash(LineF(PointF(x_dash, 0.0), PointF(x_dash + dash_width, 0.0)));
+            seg.dashes.push_back(LineF(PointF(x_dash, 0.0), PointF(x_dash + dash_width, 0.0)));
             x_dash += dash_dist;
         }
     } else {
@@ -351,7 +349,7 @@ void LyricsLayout::layout_dashes(LyricsLineSegment *item) {
             } else {
                 x_dash += dash_dist;
             }
-            item->mutldata()->add_dash(LineF(PointF(x_dash - 0.5 * dash_width, 0.0), PointF(x_dash + 0.5 * dash_width, 0.0)));
+            seg.dashes.push_back(LineF(PointF(x_dash - 0.5 * dash_width, 0.0), PointF(x_dash + 0.5 * dash_width, 0.0)));
         }
     }
 }
@@ -480,18 +478,20 @@ void LyricsLayout::collect_lyrics_verses(staff_idx_t staff_idx, System *system, 
         }
     }
 
-    for (SpannerSegment *spanner_segment : system->spanner_segments()) {
-        if (spanner_segment->staff_idx() == staff_idx && spanner_segment->is_lyrics_line_segment()) {
-            if (muse::real_is_null(spanner_segment->pos2().x())) {
-                continue;
-            }
-            LyricsLineSegment *lyrics_line_segment = to_lyrics_line_segment(spanner_segment);
-            int verse = lyrics_line_segment->verse();
-            if (lyrics_line_segment->lyrics_place_above()) {
-                lyrics_verses_above[verse].add_line(lyrics_line_segment);
-            } else {
-                lyrics_verses_below[verse].add_line(lyrics_line_segment);
-            }
+    for (const System::SpannerSegmentRef &ref : system->segment_refs()) {
+        if (!ref.spanner || !ref.spanner->is_lyrics_line()) {
+            continue;
+        }
+        LyricsLine *lyrics_line = to_lyrics_line(ref.spanner);
+        const LyricsLineSegmentData *seg = lyrics_line->lyrics_segment_at(ref.seg_idx);
+        if (!seg || seg->system != system || seg->staff_idx() != staff_idx || muse::real_is_null(seg->pos2().x())) {
+            continue;
+        }
+        int verse = lyrics_line->verse();
+        if (lyrics_line->lyrics_place_above()) {
+            lyrics_verses_above[verse].add_line(lyrics_line, ref.seg_idx);
+        } else {
+            lyrics_verses_below[verse].add_line(lyrics_line, ref.seg_idx);
         }
     }
 }
@@ -511,9 +511,11 @@ void LyricsLayout::set_default_positions(staff_idx_t staff_idx, const LyricsVers
             y += default_pos.y();
             lyrics->set_y_relative_to_staff(y);
         }
-        for (LyricsLineSegment *lyrics_line_segment : lyrics_verse.lines()) {
-            double y = -(max_verse_above - verse) * lyrics_line_segment->line_spacing() * lyrics_line_height_factor;
-            lyrics_line_segment->move(PointF(0.0, y + lyrics_line_segment->base_line_shift()));
+        for (const LyricsLineRef &ref : lyrics_verse.lines()) {
+            double y = -(max_verse_above - verse) * ref.line->line_spacing() * lyrics_line_height_factor;
+            if (LyricsLineSegmentData *seg = ref.line->lyrics_segment_at(ref.seg_idx)) {
+                seg->pos.ry() += y + ref.line->base_line_shift();
+            }
         }
     }
 
@@ -526,9 +528,11 @@ void LyricsLayout::set_default_positions(staff_idx_t staff_idx, const LyricsVers
             y += default_pos.y();
             lyrics->set_y_relative_to_staff(y);
         }
-        for (LyricsLineSegment *lyrics_line_segment : lyrics_verse.lines()) {
-            double y = staff_height + verse * lyrics_line_segment->line_spacing() * lyrics_line_height_factor;
-            lyrics_line_segment->move(PointF(0.0, y + lyrics_line_segment->base_line_shift()));
+        for (const LyricsLineRef &ref : lyrics_verse.lines()) {
+            double y = staff_height + verse * ref.line->line_spacing() * lyrics_line_height_factor;
+            if (LyricsLineSegmentData *seg = ref.line->lyrics_segment_at(ref.seg_idx)) {
+                seg->pos.ry() += y + ref.line->base_line_shift();
+            }
         }
     }
 }
@@ -585,9 +589,11 @@ SkylineLine LyricsLayout::create_skyline_for_verse(int verse, bool north, const 
                 lyrics_skyline.add(lyrics_shape);
             }
         }
-        for (LyricsLineSegment *lyrics_line_seg : lyrics_verse.lines()) {
-            if (lyrics_line_seg->lyrics_add_to_skyline()) {
-                lyrics_skyline.add(lyrics_line_seg->shape().translate(lyrics_line_seg->pos()));
+        for (const LyricsLineRef &ref : lyrics_verse.lines()) {
+            if (ref.line->lyrics_add_to_skyline()) {
+                if (const LyricsLineSegmentData *seg = ref.line->lyrics_segment_at(ref.seg_idx)) {
+                    lyrics_skyline.add(seg->shape.translated(seg->effective_pos()));
+                }
             }
         }
     }
@@ -603,8 +609,10 @@ void LyricsLayout::move_this_verse_and_outer_ones(int verse, int last_verse, boo
             for (Lyrics *lyrics : lyrics_verse.lyrics()) {
                 lyrics->move(PointF(0.0, diff));
             }
-            for (LyricsLineSegment *lyrics_line_seg : lyrics_verse.lines()) {
-                lyrics_line_seg->move(PointF(0.0, diff));
+            for (const LyricsLineRef &ref : lyrics_verse.lines()) {
+                if (LyricsLineSegmentData *seg = ref.line->lyrics_segment_at(ref.seg_idx)) {
+                    seg->pos.ry() += diff;
+                }
             }
         }
     };
@@ -636,10 +644,12 @@ void LyricsLayout::add_to_skyline(System *system, staff_idx_t staff_idx, LayoutC
                 skyline.north().add(lyrics_shape.adjust(0.0, -lyrics_vertical_padding, 0.0, 0.0));
             }
         }
-        for (LyricsLineSegment *lyrics_line_seg : lyrics_verse.lines()) {
-            if (lyrics_line_seg->lyrics_add_to_skyline()) {
-                Shape line_shape = lyrics_line_seg->shape().translate(lyrics_line_seg->pos());
-                skyline.north().add(line_shape.adjust(0.0, -lyrics_vertical_padding, 0.0, 0.0));
+        for (const LyricsLineRef &ref : lyrics_verse.lines()) {
+            if (ref.line->lyrics_add_to_skyline()) {
+                if (const LyricsLineSegmentData *seg = ref.line->lyrics_segment_at(ref.seg_idx)) {
+                    Shape line_shape = seg->shape.translated(seg->effective_pos());
+                    skyline.north().add(line_shape.adjust(0.0, -lyrics_vertical_padding, 0.0, 0.0));
+                }
             }
         }
     }
@@ -652,20 +662,21 @@ void LyricsLayout::add_to_skyline(System *system, staff_idx_t staff_idx, LayoutC
                 skyline.south().add(lyrics_shape.adjust(0.0, 0.0, 0.0, lyrics_vertical_padding));
             }
         }
-        for (LyricsLineSegment *lyrics_line_seg : lyrics_verse.lines()) {
-            if (lyrics_line_seg->lyrics_add_to_skyline()) {
-                Shape line_shape = lyrics_line_seg->shape().translate(lyrics_line_seg->pos());
-                skyline.south().add(line_shape.adjust(0.0, 0.0, 0.0, lyrics_vertical_padding));
+        for (const LyricsLineRef &ref : lyrics_verse.lines()) {
+            if (ref.line->lyrics_add_to_skyline()) {
+                if (const LyricsLineSegmentData *seg = ref.line->lyrics_segment_at(ref.seg_idx)) {
+                    Shape line_shape = seg->shape.translated(seg->effective_pos());
+                    skyline.south().add(line_shape.adjust(0.0, 0.0, 0.0, lyrics_vertical_padding));
+                }
             }
         }
     }
 }
 
-double LyricsLayout::lyrics_line_start_x(const LyricsLineSegment *item) {
-    const System *system = item->system();
-    const LyricsLine *lyrics_line = item->lyrics_line();
+double LyricsLayout::lyrics_line_start_x(const LyricsLine *lyrics_line, const LyricsLineSegmentData &seg) {
+    const System *system = seg.system;
     const Lyrics *start_lyrics = lyrics_line->lyrics();
-    const MStyle &style = item->style();
+    const MStyle &style = lyrics_line->style();
     const bool melisma = lyrics_line->is_end_melisma();
 
     const LyricsDashSystemStart lyrics_dash_system_start =
@@ -673,7 +684,7 @@ double LyricsLayout::lyrics_line_start_x(const LyricsLineSegment *item) {
     const bool leading = melisma || (lyrics_dash_system_start != LyricsDashSystemStart::UNDER_FIRST_NOTE);
 
     // Full melisma or dashes at beginning of system
-    if (!item->is_single_begin_type()) {
+    if (!seg.is_single_begin_type()) {
         return system->first_note_rest_segment_x(leading);
     }
 
@@ -689,32 +700,31 @@ double LyricsLayout::lyrics_line_start_x(const LyricsLineSegment *item) {
     return lyrics_right_edge + pad;
 }
 
-double LyricsLayout::lyrics_line_end_x(const LyricsLineSegment *item, const Lyrics *end_lyrics) {
-    const System *system = item->system();
-    const LyricsLine *lyrics_line = item->lyrics_line();
+double LyricsLayout::lyrics_line_end_x(const LyricsLine *lyrics_line, const LyricsLineSegmentData &seg, const Lyrics *end_lyrics) {
+    const System *system = seg.system;
     const ChordRest *end_chord_rest = to_chord_rest(lyrics_line->end_element());
     if (!end_chord_rest) {
         return system->ending_x_for_open_ended_lines();
     }
     const double system_page_x = system->page_x();
-    const MStyle &style = item->style();
+    const MStyle &style = lyrics_line->style();
     const bool melisma = lyrics_line->is_end_melisma();
     const bool has_following_jump = end_chord_rest->has_following_jump_item();
     const bool has_preceding_jump = end_chord_rest->has_preceding_jump_item();
 
-    if (!melisma && !item->is_partial_lyrics_line_segment() && !end_lyrics && !has_following_jump) {
+    if (!melisma && !lyrics_line->is_partial_lyrics_line() && !end_lyrics && !has_following_jump) {
         return 0.0;
     }
 
     const bool dashes_end_of_system = !melisma && lyrics_line->tick2() == system->end_tick();
 
     // Full melisma or dashes at end of system
-    if (!item->is_single_end_type() || dashes_end_of_system || !lyrics_line->end_element()) {
+    if (!seg.is_single_end_type() || dashes_end_of_system || !lyrics_line->end_element()) {
         return system->ending_x_for_open_ended_lines();
     }
 
     // Partial dashes after a repeat
-    if (!melisma && has_preceding_jump && item->is_partial_lyrics_line_segment()) {
+    if (!melisma && has_preceding_jump && lyrics_line->is_partial_lyrics_line()) {
         if (end_lyrics) {
             const double lyrics_left_edge = end_lyrics->page_x() - system_page_x + end_lyrics->ldata()->bbox().left();
             return lyrics_left_edge - style.style_absolute(Sid::LYRICS_DASH_PAD);
@@ -750,48 +760,46 @@ double LyricsLayout::lyrics_line_end_x(const LyricsLineSegment *item, const Lyri
     return end_chord_rest->page_x() - system_page_x + end_chord_rest->right_edge();
 }
 
-void LyricsLayout::adjust_lyrics_line_y_offset(LyricsLineSegment *item, const Lyrics *end_lyrics) {
-    const LyricsLine *lyrics_line = item->lyrics_line();
+void LyricsLayout::adjust_lyrics_line_y_offset(const LyricsLine *lyrics_line, LyricsLineSegmentData &seg, const Lyrics *end_lyrics) {
     ChordRest *end_chord_rest =
         lyrics_line->end_element() && lyrics_line->end_element()->is_chord_rest() ? to_chord_rest(lyrics_line->end_element()) : nullptr;
     const Lyrics *start_lyrics = lyrics_line->lyrics();
     const bool melisma = lyrics_line->is_end_melisma();
 
-    LyricsLineSegment::LayoutData *ldata = item->mutldata();
-
     // Partial melisma or dashes
     if (lyrics_line->is_partial_lyrics_line()) {
         // A partial lyrics line's placement is independent of the lyrics around it, so only
         // take the Y from a lyric which is on the same side of the staff:
-        Lyrics *next_lyrics = find_next_lyrics(end_chord_rest, item->verse(), lyrics_line->placement());
+        Lyrics *next_lyrics = find_next_lyrics(end_chord_rest, lyrics_line->verse(), lyrics_line->placement());
         if (next_lyrics) {
             PointF next_lyrics_default_pos = next_lyrics->default_pos();
-            ldata->set_pos_y(next_lyrics->offset().y() + next_lyrics_default_pos.y());
+            seg.pos.set_y(next_lyrics->offset().y() + next_lyrics_default_pos.y());
         } else {
             PointF lyrics_offset =
-                item->style_value(Pid::OFFSET, item->place_below() ? Sid::LYRICS_POS_BELOW : Sid::LYRICS_POS_ABOVE).value<PointF>();
-            ldata->set_pos_y(lyrics_offset.y());
+                lyrics_line->style_value(Pid::OFFSET, seg.placement == PlacementV::BELOW ? Sid::LYRICS_POS_BELOW : Sid::LYRICS_POS_ABOVE)
+                    .value<PointF>();
+            seg.pos.set_y(lyrics_offset.y());
         }
         return;
     }
 
-    if (item->is_single_begin_type()) {
+    if (seg.is_single_begin_type()) {
         PointF start_lyrics_default_pos = start_lyrics->default_pos();
-        ldata->set_pos_y(start_lyrics->offset().y() + start_lyrics_default_pos.y());
+        seg.pos.set_y(start_lyrics->offset().y() + start_lyrics_default_pos.y());
         return;
     }
 
     if (melisma || !end_lyrics) {
-        const Lyrics *next_lyrics = find_next_lyrics(end_chord_rest, item->verse());
+        const Lyrics *next_lyrics = find_next_lyrics(end_chord_rest, lyrics_line->verse());
 
         const Lyrics *ref_lyrics = next_lyrics ? next_lyrics : start_lyrics;
         PointF ref_lyrics_default_pos = ref_lyrics->default_pos();
 
-        ldata->set_pos_y(ref_lyrics->offset().y() + ref_lyrics_default_pos.y());
+        seg.pos.set_y(ref_lyrics->offset().y() + ref_lyrics_default_pos.y());
         return;
     }
 
     PointF end_lyrics_default_pos = end_lyrics->default_pos();
 
-    ldata->set_pos_y(end_lyrics->offset().y() + end_lyrics_default_pos.y());
+    seg.pos.set_y(end_lyrics->offset().y() + end_lyrics_default_pos.y());
 }

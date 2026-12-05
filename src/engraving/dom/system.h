@@ -257,6 +257,7 @@ public:
     struct SpannerSegmentRef {
         Spanner *spanner = nullptr;
         uint32_t seg_idx = 0;
+        ElementType seg_type = ElementType::INVALID;
 
         bool operator==(const SpannerSegmentRef &) const noexcept = default;
     };
@@ -271,10 +272,11 @@ public:
         return is_layout_data_current() ? segment_refs_ : empty;
     }
 
-    void add_segment_ref(Spanner *spanner, uint32_t seg_idx);
-    void remove_segment_ref(Spanner *spanner, uint32_t seg_idx) noexcept;
+    void add_segment_ref(Spanner *spanner, uint32_t seg_idx, ElementType seg_type = ElementType::INVALID);
+    void remove_segment_ref(Spanner *spanner, uint32_t seg_idx, ElementType seg_type = ElementType::INVALID) noexcept;
     void remove_spanner_refs(Spanner *spanner) noexcept;
-    void remap_segment_ref(Spanner *spanner, uint32_t old_idx, uint32_t new_idx) noexcept;
+    void remove_spanner_refs(Spanner *spanner, ElementType seg_type) noexcept;
+    void remap_segment_ref(Spanner *spanner, uint32_t old_idx, uint32_t new_idx, ElementType seg_type = ElementType::INVALID) noexcept;
 
     const SystemDividerLayout *system_divider_left() const { return system_divider_left_ ? &*system_divider_left_ : nullptr; }
 

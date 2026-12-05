@@ -28,58 +28,25 @@
 #include "line.h"
 
 namespace mu::engraving {
-struct Trill;
 struct Accidental;
-
-//---------------------------------------------------------
-//   @@ TrillSegment
-//---------------------------------------------------------
-
-struct TrillSegment final : LineSegment {
-private:
-    DECLARE_CLASSOF(ElementType::TRILL_SEGMENT)
-
-public:
-    TrillSegment(Trill *sp);
-
-    Trill *trill() const { return (Trill *) spanner(); }
-
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
-
-    EngravingObject *property_delegate_impl(Pid) const;
-
-    void remove_impl(EngravingItem *);
-
-    const SymIdList &symbols() const { return symbols_; }
-
-    void set_symbols(const SymIdList &s) { symbols_ = s; }
-
-    void symbol_line(SymId start, SymId fill);
-    void symbol_line(SymId start, SymId fill, SymId end);
-
-protected:
-
-private:
-    SymIdList symbols_;
-};
-
-//---------------------------------------------------------
-//   @@ Trill
-//   @P trillType  enum (Trill.DOWNPRALL_LINE, .PRALLPRALL_LINE, .PURE_LINE, .TRILL_LINE, .UPPRALL_LINE)
-//---------------------------------------------------------
 
 struct Trill final : SLine {
 private:
     DECLARE_CLASSOF(ElementType::TRILL)
 
 public:
+    struct LayoutData : public SLine::LayoutData {
+        loia::Vec<SymbolLineSegmentData> segments;
+        ~LayoutData() noexcept;
+    };
+    DECLARE_LAYOUTDATA_METHODS(Trill)
+
     Trill(DummyParentOr<EngravingItem> parent);
     Trill(const Trill &t);
     ~Trill();
 
     EngravingItem *linked_clone_impl();
 
-    LineSegment *create_line_segment_impl();
     void remove_impl(EngravingItem *);
 
     void set_track_impl(track_idx_t n);
@@ -87,6 +54,10 @@ public:
     void compute_start_element_impl();
     static PointF trill_line_pos(const SLine *line, Grip grip, System **system);
     PointF line_pos_impl(Grip grip, System **system) const;
+
+    const loia::Vec<SymbolLineSegmentData> &trill_segments() const;
+    SymbolLineSegmentData *trill_segment_at(size_t idx);
+    const SymbolLineSegmentData *trill_segment_at(size_t idx) const;
 
     void set_trill_type(TrillType tt);
 

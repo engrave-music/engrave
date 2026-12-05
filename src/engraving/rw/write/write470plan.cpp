@@ -727,7 +727,14 @@ struct ScorePlanner {
     void line_segments(const Spanner &sp, AuthoredChildRole role) {
         const auto *table = authored_override_table(&sp);
         if (!table) return;
-        const Spanner *line = role == AuthoredChildRole::HOLD_LINE ? to_guitar_bend(&sp)->hold_line() : &sp;
+        loia::usize seg_count = 0;
+        if (role == AuthoredChildRole::HOLD_LINE && sp.is_guitar_bend()) {
+            seg_count = to_guitar_bend(&sp)->hold_segments().size();
+        } else if (sp.has_value_line_segments()) {
+            seg_count = static_cast<const SLine *>(&sp)->value_line_segment_count();
+        } else {
+            seg_count = sp.spanner_segments().size();
+        }
         const auto detail = [&] { return loia::format("{}/Segment overrides", sp.type_name()); };
         loia::usize next = 0;
         for (const auto &carrier : table->carriers) {
@@ -739,8 +746,8 @@ struct ScorePlanner {
                 return;
             }
             if (key.ordinal > next) {
-                if (line && !line->spanner_segments().empty()) {
-                    if (key.ordinal >= line->spanner_segments().size()) {
+                if (seg_count > 0) {
+                    if (key.ordinal >= seg_count) {
                         reject(sp, detail());
                         return;
                     }

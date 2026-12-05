@@ -97,9 +97,10 @@ struct Beam;
 struct Chord;
 
 struct Glissando;
-struct GlissandoSegment;
 struct GradualTempoChangeSegment;
 struct GradualTempoChange;
+struct GuitarBend;
+struct GuitarBendSegmentData;
 
 struct HairpinSegment;
 struct Hairpin;
@@ -109,9 +110,10 @@ struct HarmonicMarkSegment;
 struct LetRing;
 struct LetRingSegment;
 struct LineSegment;
+struct LineSegmentDataBase;
 struct Lyrics;
 struct LyricsLine;
-struct LyricsLineSegment;
+struct LyricsLineSegmentData;
 
 struct Ottava;
 struct OttavaSegment;
@@ -155,12 +157,10 @@ struct TimeTickAnchor;
 struct TremoloSingleChord;
 struct TremoloTwoChord;
 struct TremoloBar;
-struct TrillSegment;
 struct TripletFeel;
 struct Trill;
 struct Tuplet;
 
-struct VibratoSegment;
 struct Vibrato;
 struct Volta;
 struct VoltaSegment;
@@ -212,14 +212,14 @@ struct TLayout {
     static void layout_fret_diagram(const FretDiagram *item, FretDiagram::LayoutData *ldata, const LayoutContext &ctx);
 
     static void layout_glissando(Glissando *item, LayoutContext &ctx);
-    static void layout_glissando_segment(GlissandoSegment *item, LayoutContext &ctx);
+    static void layout_glissando_segment(const Glissando *gliss, LineSegmentDataBase &seg);
     static void layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx);
     static void layout_grace_notes_group2(GraceNotesGroup *item);
     static void layout_gradual_tempo_change_segment(GradualTempoChangeSegment *item, LayoutContext &ctx);
     static void layout_gradual_tempo_change(GradualTempoChange *item, LayoutContext &ctx);
     static void layout_guitar_bend(GuitarBend *item, LayoutContext &ctx, System *system = nullptr);
-    static void layout_guitar_bend_segment(GuitarBendSegment *item, LayoutContext &ctx);
-    static void fill_guitar_bend_segment_shape(const GuitarBendSegment *item, GuitarBendSegment::LayoutData *ldata);
+    static void layout_guitar_bend_segment(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx);
+    static void fill_guitar_bend_segment_shape(const GuitarBend *bend, GuitarBendSegmentData &seg);
 
     static void layout_hairpin_segment(HairpinSegment *item, LayoutContext &ctx);
     static void layout_hairpin(Hairpin *item, LayoutContext &ctx);
@@ -245,9 +245,10 @@ struct TLayout {
     static void layout_let_ring(LetRing *item, LayoutContext &ctx);
     static void layout_let_ring_segment(LetRingSegment *item, LayoutContext &ctx);
     static void layout_line_segment(LineSegment *item, LayoutContext &ctx); // factory
+    static void layout_value_line_segment(SLine *line, LineSegmentDataBase &seg, LayoutContext &ctx);
     static void layout_lyrics(Lyrics *item, LayoutContext &ctx);
     static void layout_lyrics_line(LyricsLine *item);
-    static void layout_lyrics_line_segment(LyricsLineSegment *item, LayoutContext &ctx);
+    static void layout_lyrics_line_segment(LyricsLine *line, LyricsLineSegmentData &seg, LayoutContext &ctx);
 
     static void layout_marker(Marker *item, Marker::LayoutData *ldata, LayoutContext &ctx);
     static void layout_measure_base(MeasureBase *item, LayoutContext &ctx);                                                  // factory
@@ -262,6 +263,7 @@ struct TLayout {
     static KeySigEvent jianpu_key_sig_event(const Note &note);
     static void fill_note_shape(const Note *item, Note::LayoutData *ldata);
     static void layout_note_anchored_line(SLine *item, SLine::LayoutData *ldata, LayoutContext &ctx);
+    static void layout_note_anchored_value_line(Glissando *item, LayoutContext &ctx);
     static void layout_note_line(NoteLine *item, LayoutContext &ctx);
     static void layout_note_line_segment(NoteLineSegment *item, LayoutContext &ctx);
 
@@ -285,6 +287,7 @@ struct TLayout {
     static void layout_rest(const Rest *item, Rest::LayoutData *ldata, const LayoutContext &ctx);
 
     static void layout_line(SLine *item, LayoutContext &ctx); // base class
+    static void layout_value_line(SLine *item, LayoutContext &ctx);
     static void layout_slur(Slur *item, LayoutContext &ctx);
     static void layout_spacer(Spacer *item, LayoutContext &ctx);
     static void layout_spanner(Spanner *item, LayoutContext &ctx);
@@ -325,14 +328,14 @@ struct TLayout {
     static void layout_tremolo_two(TremoloTwoChord *item, LayoutContext &ctx);
     static void layout_tremolo_bar(const TremoloBar *item, TremoloBar::LayoutData *ldata);
     static void layout_trill(Trill *item, LayoutContext &ctx);
-    static void layout_trill_segment(TrillSegment *item, LayoutContext &ctx);
-    static void fill_trill_segment_shape(const TrillSegment *item, TrillSegment::LayoutData *ldata, const LayoutConfiguration &conf);
+    static void layout_trill_segment(Trill *trill, SymbolLineSegmentData &seg, LayoutContext &ctx);
+    static void fill_trill_segment_shape(const Trill *trill, SymbolLineSegmentData &seg, const LayoutConfiguration &conf);
     static void layout_triplet_feel(const TripletFeel *item, TripletFeel::LayoutData *ldata);
     static void layout_tuplet(Tuplet *item, LayoutContext &ctx);
     static void fill_tuplet_shape(const Tuplet *item, Tuplet::LayoutData *ldata);
 
     static void layout_vibrato(Vibrato *item, LayoutContext &ctx);
-    static void layout_vibrato_segment(VibratoSegment *item, LayoutContext &ctx);
+    static void layout_vibrato_segment(Vibrato *vibrato, SymbolLineSegmentData &seg, LayoutContext &ctx);
     static void layout_volta(Volta *item, LayoutContext &ctx);
     static void layout_volta_segment(VoltaSegment *item, LayoutContext &ctx);
 
@@ -342,7 +345,8 @@ struct TLayout {
 
     // layoutSystem;
     static SpannerSegment *layout_system(Spanner *item, System *system, LayoutContext &ctx); // factory
-    static SpannerSegment *layout_system(LyricsLine *line, System *system, LayoutContext &ctx);
+    static uint32_t layout_system_lyrics_line(LyricsLine *line, System *system, LayoutContext &ctx);
+    static uint32_t layout_system_value_s_line(SLine *line, System *system, LayoutContext &ctx);
     static SpannerSegment *layout_system(Volta *line, System *system, LayoutContext &ctx);
 
 private:

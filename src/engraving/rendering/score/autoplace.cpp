@@ -83,7 +83,7 @@ void Autoplace::autoplace_spanner_segment(const SpannerSegment *item, EngravingI
 }
 
 void Autoplace::autoplace_spanner_segment(const Spanner *spanner, const System *system, ElementType seg_type, const Shape &shape,
-                                          Spatium min_distance, bool autoplace, PointF &pos) {
+                                          Spatium min_distance, bool autoplace, PointF &pos, staff_idx_t staff_idx_override) {
     if (!spanner || spanner->anchor() == Spanner::Anchor::NOTE) {
         return;
     }
@@ -92,12 +92,13 @@ void Autoplace::autoplace_spanner_segment(const Spanner *spanner, const System *
         return;
     }
 
-    const staff_idx_t staff_idx = spanner->effective_staff_idx();
+    const staff_idx_t staff_idx = staff_idx_override != muse::nidx ? staff_idx_override : spanner->effective_staff_idx();
     if (staff_idx == muse::nidx) {
         return;
     }
 
-    const double mag = !spanner->system_flag() && spanner->staff() ? spanner->staff()->staff_mag(spanner->tick()) : 1.0;
+    const Staff *st = spanner->score() ? spanner->score()->staff(staff_idx) : spanner->staff();
+    const double mag = !spanner->system_flag() && st ? st->staff_mag(spanner->tick()) : 1.0;
     const double spatium = spanner->style().spatium() * mag;
     const double min_dist = min_distance.to_absolute(spatium);
     const bool above = spanner->place_above();
@@ -214,8 +215,8 @@ bool Autoplace::items_should_ignore_each_other(const EngravingItem *item_to_auto
 
     if ((type1 == ElementType::LYRICSLINE_SEGMENT || type1 == ElementType::PARTIAL_LYRICSLINE_SEGMENT) &&
         (type2 == ElementType::LYRICSLINE_SEGMENT || type2 == ElementType::PARTIAL_LYRICSLINE_SEGMENT)) {
-        const LyricsLineSegment *a = to_lyrics_line_segment(item_to_autoplace);
-        const LyricsLineSegment *b = to_lyrics_line_segment(item_in_skyline);
+        const LyricsLine *a = to_lyrics_line(item_to_autoplace);
+        const LyricsLine *b = to_lyrics_line(item_in_skyline);
         return a->verse() == b->verse() && a->lyrics_place_above() == b->lyrics_place_above();
     }
 

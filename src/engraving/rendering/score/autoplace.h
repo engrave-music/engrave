@@ -41,7 +41,7 @@ struct Autoplace {
 
     static void autoplace_spanner_segment(const SpannerSegment *item, SpannerSegment::LayoutData *ldata);
     static void autoplace_spanner_segment(const Spanner *spanner, const System *system, ElementType seg_type, const Shape &shape,
-                                          Spatium min_distance, bool autoplace, PointF &pos);
+                                          Spatium min_distance, bool autoplace, PointF &pos, staff_idx_t staff_idx = muse::nidx);
 
     static double distance_to_move_item(const EngravingItem *item, const SkylineLine &staff_skyline, const Shape &shape, bool above,
                                         double min_skyline_horizontal_clearance, double min_distance);

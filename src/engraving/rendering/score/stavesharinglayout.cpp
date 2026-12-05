@@ -1165,14 +1165,7 @@ void StaveSharingLayout::disconnect_all(StaveSharingContext &ctx) {
             spanner->track() < range.end_track) {
             auto &suppressed = output(spanner).score_output().suppressed_shared_spanners;
             if (std::find(suppressed.begin(), suppressed.end(), spanner) == suppressed.end()) suppressed.push_back(spanner);
-            if (spanner->is_slur_tie()) {
-                SlurTie *st = to_slur_tie(spanner);
-                for (uint32_t i = 0; i < static_cast<uint32_t>(st->slur_segments().size()); ++i) {
-                    st->move_segment_to_system(i, nullptr);
-                }
-            } else {
-                for (auto *segment : spanner->spanner_segments()) segment->move_to_system(nullptr);
-            }
+            spanner->detach_all_segments();
         }
         if (spanner->is_layout_copy() && !spanner->system_flag() && spanner->track() >= range.start_track &&
             spanner->track() < range.end_track) {
@@ -2015,14 +2008,7 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
             spanner->track() < range.end_track) {
             auto &suppressed = output(spanner).score_output().suppressed_shared_spanners;
             if (std::find(suppressed.begin(), suppressed.end(), spanner) == suppressed.end()) suppressed.push_back(spanner);
-            if (spanner->is_slur_tie()) {
-                SlurTie *st = to_slur_tie(spanner);
-                for (uint32_t i = 0; i < static_cast<uint32_t>(st->slur_segments().size()); ++i) {
-                    st->move_segment_to_system(i, nullptr);
-                }
-            } else {
-                for (auto *segment : spanner->spanner_segments()) segment->move_to_system(nullptr);
-            }
+            spanner->detach_all_segments();
         }
         if (spanner->is_layout_copy() && !spanner->system_flag() && spanner->track() >= range.start_track &&
             spanner->track() < range.end_track && spanner->origin_items().empty()) {

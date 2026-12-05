@@ -47,96 +47,33 @@ using namespace mu::engraving;
 
 static const ElementStyle trill_style = ElementStyle::of(StyledProperty{Sid::TRILL_PLACEMENT, Pid::PLACEMENT});
 
-TrillSegment::TrillSegment(Trill *sp) : LineSegment(ElementType::TRILL_SEGMENT, sp, ElementFlag::ON_STAFF) {}
-
-//---------------------------------------------------------
-//   remove
-//---------------------------------------------------------
-
-void TrillSegment::remove_impl(EngravingItem *e) {
-    if (trill()->accidental() == e) {
-        // accidental is part of trill
-        trill()->set_accidental(nullptr);
-        e->removed();
-    }
-}
-
-//---------------------------------------------------------
-//   symbolLine
-//---------------------------------------------------------
-
-void TrillSegment::symbol_line(SymId start, SymId fill) {
-    double x1 = 0.0;
-    double x2 = pos2().x();
-    double w = x2 - x1;
-    double mag = mag_s();
-    EngravingFontPtr f = score()->engraving_font();
-
-    symbols_.clear();
-    symbols_.push_back(start);
-    double w1 = f->advance(start, mag);
-    double w2 = f->advance(fill, mag);
-    int n = lrint((w - w1) / w2);
-    for (int i = 0; i < n; ++i) {
-        symbols_.push_back(fill);
-    }
-    RectF r(f->bbox(symbols_, mag));
-    setbbox(r);
-}
-
-void TrillSegment::symbol_line(SymId start, SymId fill, SymId end) {
-    double x1 = 0.0;
-    double x2 = pos2().x();
-    double w = x2 - x1;
-    double mag = mag_s();
-    EngravingFontPtr f = score()->engraving_font();
-
-    symbols_.clear();
-    symbols_.push_back(start);
-    double w1 = f->advance(start, mag);
-    double w2 = f->advance(fill, mag);
-    double w3 = f->advance(end, mag);
-    int n = lrint((w - w1 - w3) / w2);
-    for (int i = 0; i < n; ++i) {
-        symbols_.push_back(fill);
-    }
-    symbols_.push_back(end);
-    RectF r(f->bbox(symbols_, mag));
-    setbbox(r);
-}
-
-//---------------------------------------------------------
-//   scanElements
-//---------------------------------------------------------
-
-void TrillSegment::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
-    func(this);
-    if (is_single_type() || is_begin_type()) {
-        Accidental *a = trill()->accidental();
-        if (a) {
-            func(a);
-        }
-        Chord *cue_note_chord = trill()->cue_note_chord();
-        if (cue_note_chord) {
-            cue_note_chord->scan_elements(func);
+Trill::LayoutData::~LayoutData() noexcept {
+    if (!segments.empty() && item_) {
+        Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
+        for (SymbolLineSegmentData &seg : segments) {
+            if (seg.system) {
+                seg.system->remove_spanner_refs(owner);
+                seg.system = nullptr;
+            }
         }
     }
 }
 
-//---------------------------------------------------------
-//   propertyDelegate
-//---------------------------------------------------------
-
-EngravingObject *TrillSegment::property_delegate_impl(Pid pid) const {
-    if (pid == Pid::TRILL_TYPE || pid == Pid::ORNAMENT_STYLE || pid == Pid::PLACEMENT) {
-        return spanner();
-    }
-    return LineSegment::property_delegate_impl(pid);
+const loia::Vec<SymbolLineSegmentData> &Trill::trill_segments() const {
+    static const loia::Vec<SymbolLineSegmentData> empty;
+    return is_layout_data_current() ? ldata()->segments : empty;
 }
 
-//---------------------------------------------------------
-//   Trill
-//---------------------------------------------------------
+SymbolLineSegmentData *Trill::trill_segment_at(size_t idx) {
+    if (!is_layout_data_current()) return nullptr;
+    auto &segs = mutldata()->segments;
+    return idx < segs.size() ? &segs[idx] : nullptr;
+}
+
+const SymbolLineSegmentData *Trill::trill_segment_at(size_t idx) const {
+    const auto &segs = trill_segments();
+    return idx < segs.size() ? &segs[idx] : nullptr;
+}
 
 Trill::Trill(DummyParentOr<EngravingItem> parent) : SLine(ElementType::TRILL, parent) {
     trill_type_ = TrillType::TRILL_LINE;
@@ -179,8 +116,10 @@ void Trill::remove_impl(EngravingItem *e) {
 void Trill::set_track_impl(track_idx_t n) {
     EngravingItem::set_track_impl(n);
 
-    for (SpannerSegment *ss : spanner_segments()) {
-        ss->set_track(n);
+    if (is_layout_data_current()) {
+        for (SymbolLineSegmentData &seg : mutldata()->segments) {
+            seg.track = n;
+        }
     }
 
     if (ornament_) {
@@ -311,20 +250,6 @@ void Trill::set_trill_type(TrillType tt) {
     }
     ornament_->set_track(track());
     ornament_->set_sym_id(Ornament::from_trill_type(tt));
-}
-
-//---------------------------------------------------------
-//   createLineSegment
-//---------------------------------------------------------
-
-static const ElementStyle trill_segment_style = ElementStyle::of(StyledProperty{Sid::TRILL_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
-LineSegment *Trill::create_line_segment_impl() {
-    TrillSegment *seg = new TrillSegment(this);
-    seg->set_track(track());
-    seg->EngravingItem::set_color_impl(line_color());
-    seg->init_element_style(&::trill_segment_style);
-    return seg;
 }
 
 //---------------------------------------------------------
