@@ -107,6 +107,8 @@ public:
     TimeSig *next_time_sig(const Fraction &) const;
     Fraction current_time_sig_tick(const Fraction &) const;
 
+    const loia::BTreeMap<int, TimeSigId> &time_sig_ids() const noexcept { return timesigs_; }
+
     const Groups &group(const Fraction &) const;
 
     Interval transpose(const Fraction &tick) const;
@@ -307,7 +309,7 @@ private:
     ClefTypeList default_clef_type_;
 
     KeyList keys_;
-    loia::BTreeMap<int, TimeSig *> timesigs_;
+    loia::BTreeMap<int, TimeSigId> timesigs_;
 
     bool bar_line_span_ = false; // true - span barline to next staff
     int bar_line_from_ = 0;      // line of start staff to draw the barline from (0 = staff top line, ...)

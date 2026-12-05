@@ -49,7 +49,9 @@ public:
     void add_origin_part(Part *p, size_t position = muse::nidx);
     void remove_origin_part(Part *p);
 
-    const loia::Vec<Part *> &origin_parts() const { return origin_parts_; }
+    loia::Vec<Part *> origin_parts() const;
+
+    const loia::Vec<PartId> &origin_part_ids() const noexcept { return origin_parts_; }
 
     const Part *origin_part_impl(track_idx_t shared_track, const Fraction &tick) const;
     Part *origin_part_for_staff(staff_idx_t shared_staff_idx, const Fraction &tick) const;
@@ -88,6 +90,6 @@ private:
 
     AuthoredStaveSharingStates authored_states_;
     bool enabled_ = true;
-    loia::Vec<Part *> origin_parts_;
+    loia::Vec<PartId> origin_parts_;
 };
 } // namespace mu::engraving

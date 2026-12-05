@@ -30,6 +30,7 @@
 
 #include "../types/fraction.h"
 #include "../types/types.h"
+#include "domid.h"
 
 namespace mu::engraving {
 struct MasterScore;
@@ -73,11 +74,13 @@ struct Excerpt {
     void set_file_name(const loia::String &file_name);
     void update_file_name(size_t index = muse::nidx);
 
-    loia::Vec<Part *> &parts() { return parts_; }
+    loia::Vec<Part *> parts() const;
 
-    const loia::Vec<Part *> &parts() const { return parts_; }
+    const loia::Vec<PartId> &part_ids() const noexcept { return parts_; }
 
-    void set_parts(const loia::Vec<Part *> &parts) { parts_ = parts; }
+    void set_parts(const loia::Vec<Part *> &parts);
+    void append_part(Part *part);
+    void remove_part(const Part *part);
 
     bool contains_part(const Part *part) const;
 
@@ -119,7 +122,7 @@ private:
     Score *excerpt_score_ = nullptr;
     loia::String name_;
     loia::String file_name_;
-    loia::Vec<Part *> parts_;
+    loia::Vec<PartId> parts_;
     TracksMap tracks_mapping_;
     bool inited_ = false;
     ID initial_part_id_;

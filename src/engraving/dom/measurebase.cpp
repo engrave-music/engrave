@@ -646,8 +646,11 @@ static const MeasureBase *display_lock_endpoint(const MeasureBase *source, bool 
 static const RangeLock *display_lock_at(const RangeLocks &locks, const MeasureBase *base, bool start_only) {
     const auto *display = base->is_measure() ? to_measure(base)->covering_mm_rest_or_this() : base;
     for (const auto &[_, lock] : locks.entries()) {
-        const auto *start = display_lock_endpoint(lock.start_mb(), false);
-        const auto *end = display_lock_endpoint(lock.end_mb(), true);
+        const MeasureBase *lock_start = lock.start_mb();
+        const MeasureBase *lock_end = lock.end_mb();
+        if (!lock_start || !lock_end) continue;
+        const auto *start = display_lock_endpoint(lock_start, false);
+        const auto *end = display_lock_endpoint(lock_end, true);
         // A lock wholly inside one collapsed range has no display boundary.
         if (!start || start->is_after(end) || (start == end && start->is_measure() && to_measure(start)->is_mm_rest())) continue;
         if (start_only ? start == display : start->is_before_or_equal(display) && display->is_before_or_equal(end)) return &lock;

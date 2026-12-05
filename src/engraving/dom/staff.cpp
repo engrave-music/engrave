@@ -216,7 +216,7 @@ bool Staff::should_show_measure_numbers() const {
 
 bool Staff::is_last_of_score() const { return score()->staves().empty() ? false : score()->staves().back() == this; }
 
-bool Staff::is_system_object_staff() const { return score() && muse::contains(score()->system_object_staves(), const_cast<Staff *>(this)); }
+bool Staff::is_system_object_staff() const { return score() && muse::contains(score()->system_object_staff_ids(), dom_handle<Staff>()); }
 
 bool Staff::has_system_objects_below_bottom_staff() const {
     return is_system_object_staff() && is_last_of_score() && style().style_b(Sid::SYSTEM_OBJECTS_BELOW_BOTTOM_STAFF);
@@ -376,8 +376,10 @@ void Staff::dump_keys(const char *title) const {
 
 void Staff::dump_time_sigs(const char *title) const {
     LOGD("size (%zd) staffIdx %zu: %s", timesigs_.size(), idx(), title);
-    for (auto &i : timesigs_) {
-        LOGD("  %d: %d/%d", i.first, i.second->sig().numerator(), i.second->sig().denominator());
+    for (const auto &i : timesigs_) {
+        if (const TimeSig *ts = resolve(i.second)) {
+            LOGD("  %d: %d/%d", i.first, ts->sig().numerator(), ts->sig().denominator());
+        }
     }
 }
 
@@ -445,18 +447,18 @@ TimeSig *Staff::time_sig(const Fraction &tick) const {
         --i;
     }
     if (i == timesigs_.end()) {
-        return 0;
+        return nullptr;
     } else if (tick < Fraction::from_ticks(i->first)) {
-        return 0;
+        return nullptr;
     }
-    return i->second;
+    return resolve(i->second);
 }
 
 //    lookup time signature at tick or after
 
 TimeSig *Staff::next_time_sig(const Fraction &tick) const {
     auto i = timesigs_.lower_bound(tick.ticks());
-    return (i == timesigs_.end()) ? 0 : i->second;
+    return (i == timesigs_.end()) ? nullptr : resolve(i->second);
 }
 
 //
@@ -489,13 +491,13 @@ const Groups &Staff::group(const Fraction &tick) const {
 
 void Staff::add_time_sig(TimeSig *timesig) {
     if (!timesig->is_layout_copy() && timesig->segment()->segment_type() == SegmentType::TIME_SIG)
-        timesigs_[timesig->tick().ticks()] = timesig;
+        timesigs_[timesig->tick().ticks()] = EngravingObject::dom_handle(timesig);
 }
 
 void Staff::remove_time_sig(TimeSig *timesig) {
     if (timesig->is_layout_copy() || timesig->segment()->segment_type() != SegmentType::TIME_SIG) return;
     const auto found = timesigs_.find(timesig->tick().ticks());
-    if (found != timesigs_.end() && found->second == timesig) timesigs_.erase(found);
+    if (found != timesigs_.end() && found->second == EngravingObject::dom_handle(timesig)) timesigs_.erase(found);
 }
 
 void Staff::clear_time_sig() { timesigs_.clear(); }

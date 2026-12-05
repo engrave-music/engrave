@@ -151,9 +151,11 @@ public:
 
     Lyrics *lyrics() const;
 
-    Lyrics *next_lyrics() const { return next_lyrics_; }
+    Lyrics *next_lyrics() const;
 
-    void set_next_lyrics(Lyrics *l) { next_lyrics_ = l; }
+    LyricsId next_lyrics_id() const noexcept { return next_lyrics_; }
+
+    void set_next_lyrics(Lyrics *l);
 
     bool is_end_melisma() const;
 
@@ -177,7 +179,7 @@ protected:
     LyricsLine(const ElementType &type, DummyParentOr<EngravingItem> parent, ElementFlags = ElementFlag::NOTHING);
     LyricsLine(ElementType type, const LyricsLine &);
 
-    Lyrics *next_lyrics_ = nullptr;
+    LyricsId next_lyrics_{};
 };
 
 struct PartialLyricsLine final : LyricsLine {

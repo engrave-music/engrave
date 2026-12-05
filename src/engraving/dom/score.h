@@ -236,7 +236,9 @@ public:
     void add_system_object_staff(Staff *staff, size_t position = muse::nidx);
     void remove_system_object_staff(Staff *staff);
 
-    const loia::Vec<Staff *> &system_object_staves() const { return system_object_staves_; }
+    loia::Vec<Staff *> system_object_staves() const;
+
+    const loia::Vec<StaffId> &system_object_staff_ids() const noexcept { return system_object_staves_; }
 
     const loia::Vec<Staff *> system_object_staves_with_top_staff() const;
 
@@ -809,10 +811,10 @@ private:
     MeasureBaseList measures_{this}; // here are the notes
     loia::Vec<Part *> parts_;
     loia::Vec<Staff *> staves_;
-    loia::Vec<Staff *> system_object_staves_;
-    RangeLocks system_locks_;
+    loia::Vec<StaffId> system_object_staves_;
+    RangeLocks system_locks_{this};
 
-    RangeLocks page_locks_;
+    RangeLocks page_locks_{this};
 
     SpannerMap spanner_{this};
     loia::Vec<SpannerId> unmanaged_spanner_;

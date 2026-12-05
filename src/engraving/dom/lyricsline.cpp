@@ -49,12 +49,15 @@ LyricsLine::LyricsLine(DummyParentOr<EngravingItem> parent) : LyricsLine(Element
 
 LyricsLine::LyricsLine(const ElementType &type, DummyParentOr<EngravingItem> parent, ElementFlags f) : SLine(type, parent, f) {
     set_diagonal(false);
-    next_lyrics_ = 0;
 }
 
 LyricsLine::LyricsLine(const LyricsLine &g) : LyricsLine(ElementType::LYRICSLINE, g) {}
 
-LyricsLine::LyricsLine(ElementType type, const LyricsLine &g) : SLine(type, g) { next_lyrics_ = 0; }
+LyricsLine::LyricsLine(ElementType type, const LyricsLine &g) : SLine(type, g) {}
+
+Lyrics *LyricsLine::next_lyrics() const { return resolve(next_lyrics_); }
+
+void LyricsLine::set_next_lyrics(Lyrics *l) { next_lyrics_ = EngravingObject::dom_handle(l); }
 
 LyricsLine::LayoutData::~LayoutData() noexcept {
     if (!segments.empty() && item_) {

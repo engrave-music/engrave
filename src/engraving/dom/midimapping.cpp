@@ -32,6 +32,10 @@
 using namespace mu;
 
 namespace mu::engraving {
+Part *MidiMapping::part() noexcept { return master_score_ ? master_score_->resolve(part_) : nullptr; }
+
+const Part *MidiMapping::part() const noexcept { return master_score_ ? master_score_->resolve(part_) : nullptr; }
+
 //---------------------------------------------------------
 //   rebuildMidiMapping
 //---------------------------------------------------------
@@ -213,7 +217,7 @@ void MasterScore::remove_deleted_midi_mapping() {
     int mapping_size = int(midi_mapping_.size());
     for (int index = 0; index < mapping_size; index++) {
         Part *part = midi_mapping(index)->part();
-        if (!muse::contains(parts(), part)) {
+        if (!part || !muse::contains(parts(), part)) {
             remove_offset++;
             continue;
         }
@@ -342,7 +346,8 @@ void MasterScore::add_midi_mapping(InstrChannel *channel, Part *part, int midi_p
     }
 
     MidiMapping mm;
-    mm.part_ = part;
+    mm.master_score_ = this;
+    mm.part_ = EngravingObject::dom_handle(part);
     mm.articulation_ = loia::make_box<InstrChannel>(*channel);
     mm.link_ = PartChannelSettingsLink(mm.articulation(), channel, /* excerpt */ false);
 
@@ -378,7 +383,8 @@ void MasterScore::update_midi_mapping(InstrChannel *channel, Part *part, int mid
         mm.port_ = midi_port;
     }
     if (part) {
-        mm.part_ = part->master_part();
+        mm.master_score_ = this;
+        mm.part_ = EngravingObject::dom_handle(part->master_part());
     }
 }
 } // namespace mu::engraving

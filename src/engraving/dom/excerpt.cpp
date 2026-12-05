@@ -153,25 +153,59 @@ void Excerpt::update_file_name(size_t index) {
     }
 }
 
-bool Excerpt::contains_part(const Part *part) const {
-    for (Part *part_value : parts_) {
-        if (part_value == part) {
-            return true;
+loia::Vec<Part *> Excerpt::parts() const {
+    loia::Vec<Part *> result;
+    if (!master_score_) {
+        return result;
+    }
+    result.reserve(parts_.size());
+    for (PartId id : parts_) {
+        if (Part *p = master_score_->resolve(id)) {
+            result.push_back(p);
         }
     }
+    return result;
+}
 
-    return false;
+void Excerpt::set_parts(const loia::Vec<Part *> &parts) {
+    parts_.clear();
+    parts_.reserve(parts.size());
+    for (Part *p : parts) {
+        if (p) {
+            parts_.push_back(EngravingObject::dom_handle(p));
+        }
+    }
+}
+
+void Excerpt::append_part(Part *part) {
+    if (part) {
+        parts_.push_back(EngravingObject::dom_handle(part));
+    }
+}
+
+void Excerpt::remove_part(const Part *part) {
+    if (part) {
+        muse::remove(parts_, EngravingObject::dom_handle(part));
+    }
+}
+
+bool Excerpt::contains_part(const Part *part) const {
+    if (!part) {
+        return false;
+    }
+    return muse::contains(parts_, EngravingObject::dom_handle(part));
 }
 
 void Excerpt::remove_part(const ID &id) {
     size_t index = 0;
-    for (const Part *part : parts()) {
+    const loia::Vec<Part *> resolved_parts = parts();
+    for (const Part *part : resolved_parts) {
         if (part->id() == id) {
             break;
         }
         ++index;
     }
-    if (index >= parts_.size()) {
+    if (index >= resolved_parts.size()) {
         return;
     }
 
@@ -180,7 +214,7 @@ void Excerpt::remove_part(const ID &id) {
 
 size_t Excerpt::nstaves() const {
     size_t n = 0;
-    for (Part *p : parts_) {
+    for (Part *p : parts()) {
         n += p->nstaves();
     }
     return n;
@@ -304,7 +338,7 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
     MasterScore *master_score = excerpt->master_score();
     Score *score = excerpt->excerpt_score();
 
-    loia::Vec<Part *> &parts = excerpt->parts();
+    const loia::Vec<Part *> parts = excerpt->parts();
     loia::Vec<staff_idx_t> src_staves;
 
     score->set_page_number_offset(master_score->page_number_offset());
@@ -558,7 +592,7 @@ void MasterScore::init_parts(Excerpt *excerpt) {
             // same part. To prevent adding the same part several times to the excerpt,
             // add only the part of the first staff pointing to the part.
             if (!(--nstaves)) {
-                excerpt->parts().push_back(linked_master_staff->part());
+                excerpt->append_part(linked_master_staff->part());
                 nstaves = static_cast<int>(linked_master_staff->part()->nstaves());
             }
             break;
@@ -1717,7 +1751,7 @@ loia::Vec<Excerpt *> Excerpt::create_excerpts_from_parts(const loia::Vec<Part *>
 
     for (Part *part : parts) {
         Excerpt *excerpt = new Excerpt(score);
-        excerpt->parts().push_back(part);
+        excerpt->append_part(part);
 
         const TrackRange range = part->track_range();
 

@@ -67,6 +67,8 @@ public:
 
     struct LayoutData : TextBase::LayoutData {
         loia::Optional<PlacementV> voice_placement;
+        HairpinId left_hairpin{};
+        HairpinId right_hairpin{};
     };
     DECLARE_LAYOUTDATA_METHODS(Dynamic)
 
@@ -122,9 +124,13 @@ public:
 
     bool size_is_spatium_dependent_impl() const { return true; }
 
-    Hairpin *left_hairpin() const { return left_hairpin_; }
+    Hairpin *left_hairpin() const;
 
-    Hairpin *right_hairpin() const { return right_hairpin_; }
+    Hairpin *right_hairpin() const;
+
+    HairpinId left_hairpin_id() const;
+
+    HairpinId right_hairpin_id() const;
 
     bool has_left_grip() const;
     bool has_right_grip() const;
@@ -162,8 +168,5 @@ private:
 
     double left_drag_offset_ = 0.0;
     double right_drag_offset_ = 0.0;
-
-    Hairpin *left_hairpin_ = nullptr;
-    Hairpin *right_hairpin_ = nullptr;
 };
 } // namespace mu::engraving

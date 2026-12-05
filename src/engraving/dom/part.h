@@ -147,7 +147,9 @@ public:
     void remove_instrument(Instrument *, const Fraction &);
     const InstrumentList &instruments() const;
 
-    const loia::BTreeMap<int, StringTunings *> &string_tunings() const { return string_tunings_; }
+    loia::BTreeMap<int, StringTunings *> string_tunings() const;
+
+    const loia::BTreeMap<int, StringTuningsId> &string_tuning_ids() const noexcept { return string_tunings_; }
 
     const StringData *string_data(const Fraction &tick, staff_idx_t staff_idx) const;
     void add_string_tunings(StringTunings *string_tunings);
@@ -156,7 +158,9 @@ public:
 
     void insert_time(const Fraction &tick, const Fraction &len);
 
-    const loia::BTreeMap<int, HarpPedalDiagram *> &harp_diagrams() const { return harp_diagrams_; }
+    loia::BTreeMap<int, HarpPedalDiagram *> harp_diagrams() const;
+
+    const loia::BTreeMap<int, HarpPedalDiagramId> &harp_diagram_ids() const noexcept { return harp_diagrams_; }
 
     void add_harp_diagram(HarpPedalDiagram *);
     void remove_harp_diagram(HarpPedalDiagram *);
@@ -201,9 +205,11 @@ public:
     const Part *origin_part(track_idx_t track, const Fraction &tick) const;
     Part *origin_part(track_idx_t track, const Fraction &tick);
 
-    SharedPart *shared_part() const { return shared_part_; }
+    SharedPart *shared_part() const;
 
-    void set_shared_part(SharedPart *p) { shared_part_ = p; }
+    SharedPartId shared_part_id() const noexcept { return shared_part_; }
+
+    void set_shared_part(SharedPart *p);
 
 private:
     friend struct SharedPart;
@@ -226,9 +232,9 @@ private:
 
     PreferSharpFlat prefer_sharp_flat_ = PreferSharpFlat::AUTO;
 
-    loia::BTreeMap<int, HarpPedalDiagram *> harp_diagrams_;
-    loia::BTreeMap<int, StringTunings *> string_tunings_;
+    loia::BTreeMap<int, HarpPedalDiagramId> harp_diagrams_;
+    loia::BTreeMap<int, StringTuningsId> string_tunings_;
 
-    SharedPart *shared_part_ = nullptr;
+    SharedPartId shared_part_{};
 };
 } // namespace mu::engraving

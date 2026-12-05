@@ -46,25 +46,42 @@ loia::String dump(const SharedTrackMap &map) {
 
 SharedPart::SharedPart(Score *score) : Part(score, ElementType::SHARED_PART) {}
 
+loia::Vec<Part *> SharedPart::origin_parts() const {
+    loia::Vec<Part *> result;
+    result.reserve(origin_parts_.size());
+    for (PartId id : origin_parts_) {
+        if (Part *p = resolve(id)) {
+            result.push_back(p);
+        }
+    }
+    return result;
+}
+
 void SharedPart::add_origin_part(Part *p, size_t position) {
-    DO_ASSERT(p->type() == ElementType::PART && !muse::contains(origin_parts_, p));
+    const PartId p_id = EngravingObject::dom_handle(p);
+    DO_ASSERT(p && p->type() == ElementType::PART && !muse::contains(origin_parts_, p_id));
 
     const loia::Vec<Part *> &parts = score()->parts();
     if (position != muse::nidx) {
-        origin_parts_.insert(origin_parts_.begin() + std::min(position, origin_parts_.size()), p);
+        origin_parts_.insert(origin_parts_.begin() + std::min(position, origin_parts_.size()), p_id);
     } else if (muse::contains(parts, p)) {
-        loia::HashMap<Part *, size_t> order;
+        loia::HashMap<PartId, size_t> order;
         for (size_t i = 0; i < parts.size(); ++i) {
-            order[parts[i]] = i;
+            order[EngravingObject::dom_handle(parts[i])] = i;
         }
 
-        auto it = std::lower_bound(origin_parts_.begin(), origin_parts_.end(), p,
-                                   [&order](Part *part1, Part *part2) { return order[part1] < order[part2]; });
+        auto it = std::lower_bound(origin_parts_.begin(), origin_parts_.end(), p_id, [&order](PartId part1, PartId part2) noexcept {
+            const auto it1 = order.find(part1);
+            const auto it2 = order.find(part2);
+            const size_t o1 = it1 != order.end() ? it1->second : muse::nidx;
+            const size_t o2 = it2 != order.end() ? it2->second : muse::nidx;
+            return o1 < o2;
+        });
 
-        origin_parts_.insert(it, p);
+        origin_parts_.insert(it, p_id);
     } else {
         // Can happen while reading files as p has not been added to the score yet
-        origin_parts_.push_back(p);
+        origin_parts_.push_back(p_id);
     }
 
     p->set_shared_part(this);
@@ -73,7 +90,7 @@ void SharedPart::add_origin_part(Part *p, size_t position) {
 }
 
 void SharedPart::remove_origin_part(Part *p) {
-    DO_ASSERT(muse::remove(origin_parts_, p));
+    DO_ASSERT(muse::remove(origin_parts_, EngravingObject::dom_handle(p)));
 
     p->set_shared_part(nullptr);
 
@@ -96,7 +113,8 @@ const Part *SharedPart::origin_part_impl(track_idx_t shared_track, const Fractio
         }
     }
 
-    return origin_parts_.empty() ? this : origin_parts_.front();
+    const loia::Vec<Part *> origins = origin_parts();
+    return origins.empty() ? this : origins.front();
 }
 
 Part *SharedPart::origin_part_for_staff(staff_idx_t shared_staff_idx, const Fraction &tick) const {
@@ -165,12 +183,13 @@ void SharedPart::insert_time_shared(const Fraction &tick, const Fraction &len) {
 }
 
 bool SharedPart::is_same_instruments_at_tick(const Fraction &tick) {
-    if (origin_parts_.empty()) {
+    const loia::Vec<Part *> origins = origin_parts();
+    if (origins.empty()) {
         return false;
     }
 
-    const Instrument *instr = origin_parts_.front()->instrument(tick);
-    for (Part *p : origin_parts_) {
+    const Instrument *instr = origins.front()->instrument(tick);
+    for (Part *p : origins) {
         if (p->instrument(tick)->id() != instr->id()) {
             return false;
         }

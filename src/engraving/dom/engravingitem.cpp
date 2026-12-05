@@ -709,7 +709,7 @@ staff_idx_t EngravingItem::effective_staff_idx_on_system(const System *system) c
         return (cutaway || !staff_visible) && measure_no;
     };
 
-    const loia::Vec<Staff *> &system_object_staves = score_->system_object_staves(); // CAUTION: may not be ordered
+    const loia::Vec<Staff *> system_object_staves = score_->system_object_staves(); // CAUTION: may not be ordered
     if (original_staff_idx > 0) {
         staff_idx_t prev_sys_obj_staff_idx = 0;
         for (Staff *sys_obj_staff : system_object_staves) {

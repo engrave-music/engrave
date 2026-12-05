@@ -57,9 +57,11 @@ struct TimeSigMap;
 struct ScoreAutomationController;
 
 struct MidiMapping {
-    Part *part() { return part_; }
+    Part *part() noexcept;
 
-    const Part *part() const { return part_; }
+    const Part *part() const noexcept;
+
+    PartId part_id() const noexcept { return part_; }
 
     InstrChannel *articulation() { return articulation_ ? articulation_->get() : nullptr; }
 
@@ -74,7 +76,8 @@ private:
     MidiMapping() = default; // should be created only within MasterScore
     friend struct MasterScore;
 
-    Part *part_ = nullptr;
+    const MasterScore *master_score_ = nullptr;
+    PartId part_{};
     loia::Optional<loia::Box<InstrChannel>> articulation_;
     signed char port_ = 0;
     signed char channel_ = 0;

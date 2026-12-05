@@ -361,18 +361,27 @@ Sid Dynamic::get_property_style_impl(Pid pid) const {
 
 } // namespace mu::engraving
 
+Hairpin *Dynamic::left_hairpin() const { return has_layout_data() ? resolve(ldata()->left_hairpin) : nullptr; }
+
+Hairpin *Dynamic::right_hairpin() const { return has_layout_data() ? resolve(ldata()->right_hairpin) : nullptr; }
+
+HairpinId Dynamic::left_hairpin_id() const { return has_layout_data() ? ldata()->left_hairpin : HairpinId{}; }
+
+HairpinId Dynamic::right_hairpin_id() const { return has_layout_data() ? ldata()->right_hairpin : HairpinId{}; }
+
 bool Dynamic::has_left_grip() const {
     if (segment()->tick().is_zero()) {
         return false; // Don't show the left grip for the leftmost dynamic with tick zero
     }
-    return left_hairpin_ == nullptr;
+    return left_hairpin() == nullptr;
 }
 
-bool Dynamic::has_right_grip() const { return right_hairpin_ == nullptr; }
+bool Dynamic::has_right_grip() const { return right_hairpin() == nullptr; }
 
 void Dynamic::find_adjacent_hairpins() {
-    left_hairpin_ = nullptr;
-    right_hairpin_ = nullptr;
+    LayoutData *ld = mutldata();
+    ld->left_hairpin = {};
+    ld->right_hairpin = {};
 
     const Fraction tick = segment()->tick();
     const int int_tick = tick.ticks();
@@ -383,9 +392,9 @@ void Dynamic::find_adjacent_hairpins() {
         if (sp->track() == track() && sp->is_hairpin()) {
             Hairpin *hp = to_hairpin(sp);
             if (hp->tick() == tick) {
-                right_hairpin_ = hp;
+                ld->right_hairpin = EngravingObject::dom_handle(hp);
             } else if (hp->tick2() == tick) {
-                left_hairpin_ = hp;
+                ld->left_hairpin = EngravingObject::dom_handle(hp);
             }
         }
     }

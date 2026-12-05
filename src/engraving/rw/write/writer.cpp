@@ -242,8 +242,9 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
     }
 
     if (!score->system_object_staves_.empty()) {
+        const loia::Vec<Staff *> system_object_staves = score->system_object_staves();
         bool save_sys_obj_staves = false;
-        for (const Staff *s : score->system_object_staves_) {
+        for (const Staff *s : system_object_staves) {
             IF_ASSERT_FAILED(s->idx() != muse::nidx) { continue; }
             save_sys_obj_staves = true;
             break;
@@ -251,7 +252,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
 
         if (save_sys_obj_staves) {
             xml.start_element("SystemObjects");
-            for (const Staff *s : score->system_object_staves_) {
+            for (const Staff *s : system_object_staves) {
                 const staff_idx_t idx = s->idx();
                 IF_ASSERT_FAILED(idx != muse::nidx) { continue; }
 

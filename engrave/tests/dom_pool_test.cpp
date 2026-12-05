@@ -13,21 +13,29 @@
 #include "engraving/dom/chordline.h"
 #include "engraving/dom/domid.h"
 #include "engraving/dom/dummyparent.h"
+#include "engraving/dom/dynamic.h"
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/factory.h"
 #include "engraving/dom/glissando.h"
+#include "engraving/dom/hairpin.h"
+#include "engraving/dom/harppedaldiagram.h"
+#include "engraving/dom/lyrics.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/mmrest.h"
 #include "engraving/dom/note.h"
 #include "engraving/dom/page.h"
 #include "engraving/dom/part.h"
+#include "engraving/dom/rangelock.h"
 #include "engraving/dom/rest.h"
 #include "engraving/dom/segment.h"
+#include "engraving/dom/sharedpart.h"
 #include "engraving/dom/slur.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/stafftext.h"
+#include "engraving/dom/stringtunings.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/tie.h"
+#include "engraving/dom/timesig.h"
 #include "engraving/dom/tremolotwochord.h"
 #include "engraving/dom/tuplet.h"
 #include "engraving/infrastructure/dompoolstore.h"
@@ -1084,5 +1092,280 @@ TEST(DomPool, TupletsBeamsAndChordRefsGenerationalSafetyOnDestroyedEndpoints) {
 
         delete pn2;
         EXPECT_TRUE(info.notes().empty());
+    }
+}
+
+TEST(DomPool, RemainingSemanticCrossRefsGenerationalSafetyOnDestroyedTargets) {
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.70"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    <Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+    <Rest><durationType>half</durationType></Rest>
+  </voice></Measure>
+  <Measure><voice>
+    <Chord><durationType>whole</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+  </voice></Measure>
+</Staff></Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &document = **opened;
+    auto &master = master_of(document);
+
+    Measure *m1 = master.first_measure();
+    Measure *m2 = m1 ? m1->next_measure() : nullptr;
+    ASSERT_TRUE(m1 && m2);
+    Segment *seg1 = m1->first(SegmentType::CHORD_REST);
+    Segment *seg2 = seg1 ? seg1->next(SegmentType::CHORD_REST) : nullptr;
+    ASSERT_TRUE(seg1 && seg2);
+    Chord *c1 = to_chord(seg1->element(0));
+    Chord *c2 = to_chord(seg2->element(0));
+    ASSERT_TRUE(c1 && c2);
+    Part *part = master.parts().front();
+    Staff *staff = master.staff(0);
+    ASSERT_TRUE(part && staff);
+
+    // 1. LyricsLine::next_lyrics() rejects destroyed Lyrics even after slot reuse.
+    {
+        Lyrics *ephemeral_lyrics = Factory::create_lyrics(master.dummy());
+        const DomId old_id = ephemeral_lyrics->dom_id();
+
+        OwnedPtr<LyricsLine> line(Factory::create_lyrics_line(master.dummy()));
+        line->set_next_lyrics(ephemeral_lyrics);
+        ASSERT_EQ(line->next_lyrics(), ephemeral_lyrics);
+
+        delete ephemeral_lyrics;
+        EXPECT_EQ(line->next_lyrics(), nullptr);
+
+        OwnedPtr<Lyrics> recycled(Factory::create_lyrics(master.dummy()));
+        EXPECT_EQ(recycled->dom_id().index(), old_id.index());
+        EXPECT_EQ(recycled->dom_id().generation(), old_id.generation() + 1u);
+        EXPECT_EQ(line->next_lyrics(), nullptr);
+    }
+
+    // 2. Dynamic::{left_hairpin,right_hairpin} live in Dynamic::LayoutData as HairpinId:
+    // cleared on LayoutDataStore::clear() and safe when Hairpin is destroyed.
+    {
+        OwnedPtr<Dynamic> dyn(Factory::create_dynamic(seg2));
+        dyn->set_track(0);
+
+        Hairpin *left_hp = Factory::create_hairpin(master.dummy());
+        left_hp->set_track(0);
+        left_hp->set_tick(seg1->tick());
+        left_hp->set_tick2(seg2->tick());
+        master.add_spanner(left_hp);
+
+        Hairpin *right_hp = Factory::create_hairpin(master.dummy());
+        right_hp->set_track(0);
+        right_hp->set_tick(seg2->tick());
+        right_hp->set_tick2(m2->tick());
+        master.add_spanner(right_hp);
+
+        dyn->find_adjacent_hairpins();
+        ASSERT_EQ(dyn->left_hairpin(), left_hp);
+        ASSERT_EQ(dyn->right_hairpin(), right_hp);
+        EXPECT_FALSE(dyn->has_left_grip());
+        EXPECT_FALSE(dyn->has_right_grip());
+
+        const DomId old_left_id = left_hp->dom_id();
+        master.remove_spanner(left_hp);
+        delete left_hp;
+        EXPECT_EQ(dyn->left_hairpin(), nullptr);
+        EXPECT_TRUE(dyn->has_left_grip());
+        EXPECT_EQ(dyn->right_hairpin(), right_hp);
+
+        OwnedPtr<Hairpin> recycled_hp(Factory::create_hairpin(master.dummy()));
+        EXPECT_EQ(recycled_hp->dom_id().index(), old_left_id.index());
+        EXPECT_EQ(recycled_hp->dom_id().generation(), old_left_id.generation() + 1u);
+        EXPECT_EQ(dyn->left_hairpin(), nullptr);
+
+        master.layout_data_store()->clear();
+        EXPECT_EQ(dyn->right_hairpin(), nullptr);
+
+        master.remove_spanner(right_hp);
+        delete right_hp;
+    }
+
+    // 3. Part::{harp_diagrams,string_tunings,shared_part} & SharedPart::origin_parts().
+    {
+        HarpPedalDiagram *harp = Factory::create_harp_pedal_diagram(seg1);
+        const DomId old_harp_id = harp->dom_id();
+        part->add_harp_diagram(harp);
+        ASSERT_EQ(part->current_harp_diagram(seg1->tick()), harp);
+        ASSERT_EQ(part->harp_diagrams().size(), 1u);
+
+        delete harp;
+        EXPECT_EQ(part->current_harp_diagram(seg1->tick()), nullptr);
+        EXPECT_TRUE(part->harp_diagrams().empty());
+
+        OwnedPtr<HarpPedalDiagram> recycled_harp(Factory::create_harp_pedal_diagram(seg1));
+        EXPECT_EQ(recycled_harp->dom_id().index(), old_harp_id.index());
+        EXPECT_EQ(recycled_harp->dom_id().generation(), old_harp_id.generation() + 1u);
+        EXPECT_EQ(part->current_harp_diagram(seg1->tick()), nullptr);
+        part->clear_harp_diagrams();
+
+        StringTunings *tunings = Factory::create_string_tunings(seg2);
+        const DomId old_tunings_id = tunings->dom_id();
+        part->add_string_tunings(tunings);
+        ASSERT_EQ(part->next_string_tuning(seg1->tick()), tunings);
+        ASSERT_EQ(part->string_tunings().size(), 1u);
+
+        delete tunings;
+        EXPECT_EQ(part->next_string_tuning(seg1->tick()), nullptr);
+        EXPECT_TRUE(part->string_tunings().empty());
+
+        OwnedPtr<StringTunings> recycled_tunings(Factory::create_string_tunings(seg2));
+        EXPECT_EQ(recycled_tunings->dom_id().index(), old_tunings_id.index());
+        EXPECT_EQ(recycled_tunings->dom_id().generation(), old_tunings_id.generation() + 1u);
+        EXPECT_EQ(part->next_string_tuning(seg1->tick()), nullptr);
+
+        Part *ephemeral_origin = Factory::create_part(&master);
+        const DomId old_origin_id = ephemeral_origin->dom_id();
+        SharedPart *shared = Factory::create_shared_part(&master);
+        const DomId old_shared_id = shared->dom_id();
+        shared->add_origin_part(ephemeral_origin);
+        ASSERT_EQ(ephemeral_origin->shared_part(), shared);
+        ASSERT_EQ(shared->origin_parts().size(), 1u);
+        EXPECT_EQ(shared->origin_parts().front(), ephemeral_origin);
+
+        delete ephemeral_origin;
+        EXPECT_TRUE(shared->origin_parts().empty());
+
+        OwnedPtr<Part> recycled_origin(Factory::create_part(&master));
+        EXPECT_EQ(recycled_origin->dom_id().index(), old_origin_id.index());
+        EXPECT_EQ(recycled_origin->dom_id().generation(), old_origin_id.generation() + 1u);
+        EXPECT_TRUE(shared->origin_parts().empty());
+
+        part->set_shared_part(shared);
+        ASSERT_EQ(part->shared_part(), shared);
+        delete shared;
+        EXPECT_EQ(part->shared_part(), nullptr);
+
+        OwnedPtr<SharedPart> recycled_shared(Factory::create_shared_part(&master));
+        EXPECT_EQ(recycled_shared->dom_id().index(), old_shared_id.index());
+        EXPECT_EQ(recycled_shared->dom_id().generation(), old_shared_id.generation() + 1u);
+        EXPECT_EQ(part->shared_part(), nullptr);
+        part->set_shared_part(nullptr);
+    }
+
+    // 4. Staff::timesigs_ rejects destroyed TimeSig even after slot reuse.
+    {
+        Segment *ts_seg = m1->first(SegmentType::TIME_SIG);
+        ASSERT_NE(ts_seg, nullptr);
+        TimeSig *orig_ts = staff->time_sig(Fraction(0, 1));
+        ASSERT_NE(orig_ts, nullptr);
+
+        TimeSig *ephemeral_ts = Factory::create_time_sig(ts_seg);
+        const DomId old_ts_id = ephemeral_ts->dom_id();
+        staff->add_time_sig(ephemeral_ts);
+        ASSERT_EQ(staff->time_sig(Fraction(0, 1)), ephemeral_ts);
+
+        delete ephemeral_ts;
+        EXPECT_EQ(staff->time_sig(Fraction(0, 1)), nullptr);
+        EXPECT_EQ(staff->next_time_sig(Fraction(0, 1)), nullptr);
+
+        OwnedPtr<TimeSig> recycled_ts(Factory::create_time_sig(ts_seg));
+        EXPECT_EQ(recycled_ts->dom_id().index(), old_ts_id.index());
+        EXPECT_EQ(recycled_ts->dom_id().generation(), old_ts_id.generation() + 1u);
+        EXPECT_EQ(staff->time_sig(Fraction(0, 1)), nullptr);
+
+        // Restore original TimeSig entry.
+        staff->add_time_sig(orig_ts);
+        EXPECT_EQ(staff->time_sig(Fraction(0, 1)), orig_ts);
+    }
+
+    // 5. Score::system_object_staves_ skips destroyed Staff even after slot reuse.
+    {
+        Staff *ephemeral_staff = Factory::create_staff(part);
+        const DomId old_staff_id = ephemeral_staff->dom_id();
+        master.add_system_object_staff(ephemeral_staff);
+        ASSERT_EQ(master.system_object_staves().size(), 1u);
+        EXPECT_EQ(master.system_object_staves().front(), ephemeral_staff);
+
+        delete ephemeral_staff;
+        EXPECT_TRUE(master.system_object_staves().empty());
+
+        OwnedPtr<Staff> recycled_staff(Factory::create_staff(part));
+        EXPECT_EQ(recycled_staff->dom_id().index(), old_staff_id.index());
+        EXPECT_EQ(recycled_staff->dom_id().generation(), old_staff_id.generation() + 1u);
+        EXPECT_TRUE(master.system_object_staves().empty());
+        master.clear_system_object_staves();
+    }
+
+    // 6. RangeLock::{start_mb,end_mb} & RangeLocks reject destroyed MeasureBase endpoints.
+    {
+        Measure *ephemeral_m = Factory::create_measure(&master);
+        ephemeral_m->set_tick(m2->end_tick());
+        const DomId old_m_id = ephemeral_m->dom_id();
+
+        RangeLock lock(m2, ephemeral_m);
+        ASSERT_EQ(lock.start_mb(), m2);
+        ASSERT_EQ(lock.end_mb(), ephemeral_m);
+        master.add_system_lock(lock);
+        ASSERT_EQ(master.system_locks()->all_locks().size(), 1u);
+        ASSERT_NE(master.system_locks()->lock_starting_at(m2), nullptr);
+
+        delete ephemeral_m;
+        EXPECT_EQ(lock.end_mb(), nullptr);
+        EXPECT_EQ(lock.start_mb(), m2);
+        EXPECT_FALSE(lock.contains(m2));
+        EXPECT_TRUE(master.system_locks()->all_locks().empty());
+        EXPECT_EQ(master.system_locks()->lock_starting_at(m2), nullptr);
+        EXPECT_EQ(master.system_locks()->lock_containing(m2), nullptr);
+
+        OwnedPtr<Measure> recycled_m(Factory::create_measure(&master));
+        EXPECT_EQ(recycled_m->dom_id().index(), old_m_id.index());
+        EXPECT_EQ(recycled_m->dom_id().generation(), old_m_id.generation() + 1u);
+        EXPECT_EQ(lock.end_mb(), nullptr);
+        master.clear_system_locks();
+    }
+
+    // 7. Excerpt::parts_ skips destroyed Part even after slot reuse.
+    {
+        Part *ephemeral_part = Factory::create_part(&master);
+        const DomId old_part_id = ephemeral_part->dom_id();
+
+        Excerpt excerpt(&master);
+        excerpt.set_parts(loia::Vec<Part *>::of(part, ephemeral_part));
+        ASSERT_EQ(excerpt.parts().size(), 2u);
+        EXPECT_TRUE(excerpt.contains_part(ephemeral_part));
+
+        delete ephemeral_part;
+        ASSERT_EQ(excerpt.parts().size(), 1u);
+        EXPECT_EQ(excerpt.parts().front(), part);
+
+        OwnedPtr<Part> recycled_part(Factory::create_part(&master));
+        EXPECT_EQ(recycled_part->dom_id().index(), old_part_id.index());
+        EXPECT_EQ(recycled_part->dom_id().generation(), old_part_id.generation() + 1u);
+        ASSERT_EQ(excerpt.parts().size(), 1u);
+        EXPECT_EQ(excerpt.parts().front(), part);
+        EXPECT_FALSE(excerpt.contains_part(recycled_part.get()));
+    }
+
+    // 8. MasterScore::midi_mapping_::part_ resolves to nullptr after Part destruction.
+    {
+        Part *ephemeral_part = Factory::create_part(&master);
+        const DomId old_part_id = ephemeral_part->dom_id();
+        InstrChannel *ch = ephemeral_part->instrument()->channel(0);
+        ASSERT_NE(ch, nullptr);
+        const size_t before_count = master.midi_mapping().size();
+        master.add_midi_mapping(ch, ephemeral_part, 0, 1);
+        ASSERT_EQ(master.midi_mapping().size(), before_count + 1u);
+        ASSERT_EQ(master.midi_mapping(static_cast<int>(before_count))->part(), ephemeral_part);
+
+        delete ephemeral_part;
+        EXPECT_EQ(master.midi_mapping(static_cast<int>(before_count))->part(), nullptr);
+
+        OwnedPtr<Part> recycled_part(Factory::create_part(&master));
+        EXPECT_EQ(recycled_part->dom_id().index(), old_part_id.index());
+        EXPECT_EQ(recycled_part->dom_id().generation(), old_part_id.generation() + 1u);
+        EXPECT_EQ(master.midi_mapping(static_cast<int>(before_count))->part(), nullptr);
+
+        master.rebuild_midi_mapping();
+        EXPECT_EQ(master.midi_mapping().size(), before_count);
     }
 }

@@ -143,7 +143,7 @@ bool no_midi = false;
 bool midi_input_trace = false;
 bool midi_output_trace = false;
 
-static void mark_instruments_as_primary(loia::Vec<Part *> &parts) {
+static void mark_instruments_as_primary(const loia::Vec<Part *> &parts) {
 
     loia::HashMap<loia::String /*instrumentId*/, int /*count*/> instrument_count;
 
@@ -337,7 +337,7 @@ Score *Score::clone() {
     TracksMap tracks;
 
     for (Part *part : parts_) {
-        excerpt->parts().push_back(part);
+        excerpt->append_part(part);
 
         const TrackRange range = part->track_range();
         for (track_idx_t track = range.start_track; track < range.end_track; ++track) {
@@ -1209,7 +1209,7 @@ void Score::remove_part(Part *part) {
                 continue;
             }
 
-            muse::remove(excerpt_->parts(), excerpt_part);
+            excerpt_->remove_part(excerpt_part);
             mark_instruments_as_primary(excerpt_->parts());
             break;
         }
@@ -1392,7 +1392,7 @@ void Score::remove_staff(Staff *staff) {
     staff->part()->remove_staff(staff);
 
     if (staff->is_system_object_staff()) {
-        muse::remove(system_object_staves_, staff);
+        muse::remove(system_object_staves_, EngravingObject::dom_handle(staff));
     }
 
     update_staves_number_for_systems();
@@ -1509,8 +1509,20 @@ void Score::cmd_remove_staff(staff_idx_t staff_idx) {
 }
 
 void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
+    {
+        loia::Vec<StaffId> live;
+        live.reserve(system_object_staves_.size());
+        for (StaffId id : system_object_staves_) {
+            if (resolve(id)) {
+                live.push_back(id);
+            }
+        }
+        system_object_staves_ = loia::move(live);
+    }
+
     loia::Vec<staff_idx_t> move_to;
-    for (const Staff *staff : system_object_staves_) {
+    for (const StaffId staff_id : system_object_staves_) {
+        const Staff *staff = resolve(staff_id);
         staff_idx_t old_staff_idx = staff->idx();
         staff_idx_t new_staff_ifx = old_staff_idx < dst.size() ? dst[old_staff_idx] : muse::nidx;
 
@@ -1522,7 +1534,9 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
     }
 
     for (staff_idx_t i = 0; i < system_object_staves_.size(); i++) {
-        if (move_to[i] == system_object_staves_[i]->idx()) {
+        const Staff *sys_staff = resolve(system_object_staves_[i]);
+        const staff_idx_t sys_staff_idx = sys_staff->idx();
+        if (move_to[i] == sys_staff_idx) {
             // this sysobj staff doesn't move
             continue;
         } else {
@@ -1534,7 +1548,7 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
 
                 Measure *m = to_measure(mb);
                 for (EngravingItem *e : m->el()) {
-                    if ((e->is_jump() || e->is_marker()) && e->is_linked() && e->track() == staff2track(system_object_staves_[i]->idx())) {
+                    if ((e->is_jump() || e->is_marker()) && e->is_linked() && e->track() == staff2track(sys_staff_idx)) {
                         if (move_to[i] == muse::nidx) {
                             // delete this clone
                             m->remove(e);
@@ -1552,7 +1566,7 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
                         for (EngravingItem *e : annotations) {
                             if (e->is_rehearsal_mark() || e->is_system_text() || e->is_triplet_feel() || e->is_tempo_text() ||
                                 is_system_text_line(e)) {
-                                if (e->track() == staff2track(system_object_staves_[i]->idx()) && e->is_linked()) {
+                                if (e->track() == staff2track(sys_staff_idx) && e->is_linked()) {
                                     if (move_to[i] == muse::nidx) {
                                         s->remove_annotation(e);
                                         e->unlink();
@@ -1572,7 +1586,7 @@ void Score::sort_system_objects(loia::Vec<staff_idx_t> &dst) {
                 system_object_staves_.erase(system_object_staves_.begin() + i);
                 move_to.erase(move_to.begin() + i);
             } else {
-                system_object_staves_[i] = staves_[move_to[i]];
+                system_object_staves_[i] = EngravingObject::dom_handle(staves_[move_to[i]]);
             }
         }
     }
@@ -2500,11 +2514,25 @@ Part *Score::part_by_id(const ID &part_id) const {
 void Score::clear_system_object_staves() { system_object_staves_.clear(); }
 
 void Score::add_system_object_staff(Staff *staff, size_t position) {
+    if (!staff) {
+        return;
+    }
     position = std::min(position, system_object_staves_.size());
-    system_object_staves_.insert(system_object_staves_.begin() + position, staff);
+    system_object_staves_.insert(system_object_staves_.begin() + position, EngravingObject::dom_handle(staff));
 }
 
-void Score::remove_system_object_staff(Staff *staff) { muse::remove(system_object_staves_, staff); }
+void Score::remove_system_object_staff(Staff *staff) { muse::remove(system_object_staves_, EngravingObject::dom_handle(staff)); }
+
+loia::Vec<Staff *> Score::system_object_staves() const {
+    loia::Vec<Staff *> result;
+    result.reserve(system_object_staves_.size());
+    for (StaffId id : system_object_staves_) {
+        if (Staff *staff = resolve(id)) {
+            result.push_back(staff);
+        }
+    }
+    return result;
+}
 
 const loia::Vec<Staff *> Score::system_object_staves_with_top_staff() const {
     loia::Vec<Staff *> result;

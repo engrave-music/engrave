@@ -151,6 +151,10 @@ const Part *Part::master_part() const {
 
 Part *Part::master_part() { return const_cast<Part *>(const_cast<const Part *>(this)->master_part()); }
 
+SharedPart *Part::shared_part() const { return resolve(shared_part_); }
+
+void Part::set_shared_part(SharedPart *p) { shared_part_ = EngravingObject::dom_handle(p); }
+
 const Part *Part::origin_part(track_idx_t track, const Fraction &tick) const {
     if (is_shared_part()) {
         return static_cast<const SharedPart *>(this)->origin_part_impl(track, tick);
@@ -378,6 +382,16 @@ const Instrument *Part::instrument_by_id(const loia::String &id) const {
 
 const InstrumentList &Part::instruments() const { return instruments_; }
 
+loia::BTreeMap<int, StringTunings *> Part::string_tunings() const {
+    loia::BTreeMap<int, StringTunings *> result;
+    for (const auto &[tick, id] : string_tunings_) {
+        if (StringTunings *st = resolve(id)) {
+            result.emplace(tick, st);
+        }
+    }
+    return result;
+}
+
 const StringData *Part::string_data(const Fraction &tick, staff_idx_t staff_idx) const {
     if (!score()) {
         return nullptr;
@@ -402,7 +416,7 @@ const StringData *Part::string_data(const Fraction &tick, staff_idx_t staff_idx)
     if (reflect_transposition_in_linked_tab) {
         auto it = muse::find_less_or_equal(string_tunings_, tick.ticks());
         if (it != string_tunings_.end()) {
-            string_tunings = it->second;
+            string_tunings = resolve(it->second);
         }
     }
 
@@ -420,21 +434,21 @@ const StringData *Part::string_data(const Fraction &tick, staff_idx_t staff_idx)
 
 void Part::add_string_tunings(StringTunings *string_tunings) {
     DO_ASSERT(!is_shared_part());
-    string_tunings_[string_tunings->segment()->tick().ticks()] = string_tunings;
+    string_tunings_[string_tunings->segment()->tick().ticks()] = EngravingObject::dom_handle(string_tunings);
 }
 
 void Part::remove_string_tunings(StringTunings *string_tunings) {
     int tick = string_tunings->segment()->tick().ticks();
     auto it = string_tunings_.find(tick);
 
-    if (it != string_tunings_.end() && it->second == string_tunings) {
+    if (it != string_tunings_.end() && it->second == EngravingObject::dom_handle(string_tunings)) {
         string_tunings_.erase(it);
     }
 }
 
 StringTunings *Part::next_string_tuning(const Fraction &tick) const {
     auto i = string_tunings_.upper_bound(tick.ticks());
-    return (i == string_tunings_.end()) ? nullptr : i->second;
+    return (i == string_tunings_.end()) ? nullptr : resolve(i->second);
 }
 
 //---------------------------------------------------------
@@ -628,14 +642,24 @@ void Part::insert_time(const Fraction &tick, const Fraction &len) {
     instruments_.erase(first, instruments_.end());
     instruments_.insert(il.begin(), il.end());
 
-    loia::BTreeMap<int, HarpPedalDiagram *> hd2;
+    loia::BTreeMap<int, HarpPedalDiagramId> hd2;
     for (auto h = harp_diagrams_.lower_bound(tick.ticks()); h != harp_diagrams_.end();) {
-        HarpPedalDiagram *diagram = h->second;
+        HarpPedalDiagramId diagram = h->second;
         int t = h->first;
         h = harp_diagrams_.erase(h);
         hd2[t + len.ticks()] = diagram;
     }
     harp_diagrams_.insert(hd2.begin(), hd2.end());
+}
+
+loia::BTreeMap<int, HarpPedalDiagram *> Part::harp_diagrams() const {
+    loia::BTreeMap<int, HarpPedalDiagram *> result;
+    for (const auto &[tick, id] : harp_diagrams_) {
+        if (HarpPedalDiagram *d = resolve(id)) {
+            result.emplace(tick, d);
+        }
+    }
+    return result;
 }
 
 //---------------------------------------------------------
@@ -644,7 +668,7 @@ void Part::insert_time(const Fraction &tick, const Fraction &len) {
 
 void Part::add_harp_diagram(HarpPedalDiagram *harp_diagram) {
     DO_ASSERT(!is_shared_part());
-    harp_diagrams_[harp_diagram->segment()->tick().ticks()] = harp_diagram;
+    harp_diagrams_[harp_diagram->segment()->tick().ticks()] = EngravingObject::dom_handle(harp_diagram);
 }
 
 //---------------------------------------------------------
@@ -655,7 +679,7 @@ void Part::remove_harp_diagram(HarpPedalDiagram *harp_diagram) {
     int tick = harp_diagram->segment()->tick().ticks();
     auto it = harp_diagrams_.find(tick);
 
-    if (it != harp_diagrams_.end() && it->second == harp_diagram) {
+    if (it != harp_diagrams_.end() && it->second == EngravingObject::dom_handle(harp_diagram)) {
         harp_diagrams_.erase(it);
     }
 }
@@ -680,7 +704,7 @@ HarpPedalDiagram *Part::current_harp_diagram(const Fraction &tick) const {
     } else if (tick < Fraction::from_ticks(i->first)) {
         return nullptr;
     }
-    return i->second;
+    return resolve(i->second);
 }
 
 //---------------------------------------------------------
@@ -689,7 +713,7 @@ HarpPedalDiagram *Part::current_harp_diagram(const Fraction &tick) const {
 
 HarpPedalDiagram *Part::next_harp_diagram(const Fraction &tick) const {
     auto i = harp_diagrams_.upper_bound(tick.ticks());
-    return (i == harp_diagrams_.end()) ? nullptr : i->second;
+    return (i == harp_diagrams_.end()) ? nullptr : resolve(i->second);
 }
 
 //---------------------------------------------------------
@@ -702,7 +726,7 @@ HarpPedalDiagram *Part::prev_harp_diagram(const Fraction &tick) const {
         return nullptr;
     }
     i--;
-    return i->second;
+    return resolve(i->second);
 }
 
 //---------------------------------------------------------
