@@ -75,16 +75,22 @@ Rest::Rest(ElementType type, const Rest &r, bool link) : ChordRest(type, r, link
     }
     gap_ = r.gap_;
 
-    if (r.dead_slapped_) {
-        DeadSlapped *ndc = Factory::copy_dead_slapped(*r.dead_slapped_);
+    if (DeadSlapped *ds = r.dead_slapped()) {
+        DeadSlapped *ndc = Factory::copy_dead_slapped(*ds);
         Rest::add_impl(ndc);
         if (link) {
-            mutate_link_objects(ndc, r.dead_slapped_);
+            mutate_link_objects(ndc, ds);
         }
     }
 }
 
-Rest::~Rest() { delete dead_slapped_; }
+Rest::~Rest() {
+    DeadSlapped *ds = resolve(dead_slapped_);
+    dead_slapped_ = {};
+    delete ds;
+}
+
+DeadSlapped *Rest::dead_slapped() const { return resolve(dead_slapped_); }
 
 //   setOffset, overridden from EngravingItem
 //    (- raster vertical position in spatium units) -> no
@@ -262,7 +268,7 @@ void Rest::add_impl(EngravingItem *e) {
 
     switch (e->type()) {
         case ElementType::DEAD_SLAPPED:
-            dead_slapped_ = to_dead_slapped(e);
+            dead_slapped_ = EngravingObject::dom_handle(to_dead_slapped(e));
             e->added();
             break;
         default: ChordRest::add_impl(e); break;
@@ -271,7 +277,7 @@ void Rest::add_impl(EngravingItem *e) {
 
 void Rest::remove_impl(EngravingItem *e) {
     switch (e->type()) {
-        case ElementType::DEAD_SLAPPED: dead_slapped_ = nullptr;
+        case ElementType::DEAD_SLAPPED: dead_slapped_ = {};
         // fallthrough
         case ElementType::SYMBOL:
         case ElementType::IMAGE:

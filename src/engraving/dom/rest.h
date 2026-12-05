@@ -99,7 +99,9 @@ public:
     bool is_whole_rest() const;
     bool is_breve_rest() const;
 
-    DeadSlapped *dead_slapped() const { return dead_slapped_; }
+    DeadSlapped *dead_slapped() const;
+
+    DeadSlappedId dead_slapped_id() const noexcept { return dead_slapped_; }
 
     double up_pos_impl() const;
     double down_pos_impl() const;
@@ -157,7 +159,7 @@ private:
     // values calculated by layout:
 
     bool gap_ = false; // invisible and not selectable for user
-    DeadSlapped *dead_slapped_ = nullptr;
+    DeadSlappedId dead_slapped_{};
 
     bool align_with_other_rests_ = true;
 };

@@ -107,7 +107,7 @@ static bool jianpu_digit_drawn(const Note *note) { return note->display_visible(
 // above it leaves an empty slot. notes() runs from low to high; layout_pitched stacks
 // the highest on top. A chord with no digit drawn has none.
 static const Note *jianpu_duration_note(const Chord *chord) {
-    const loia::Vec<Note *> &notes = chord->notes();
+    const auto notes = chord->notes();
     for (loia::usize i = notes.size(); i-- > 0;) {
         if (jianpu_digit_drawn(notes[i])) {
             return notes[i];
@@ -181,7 +181,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
 
     const bool is_jianpu_staff = item->on_jianpu_staff();
 
-    loia::Vec<Note *> notes = item->notes();
+    loia::Vec<Note *> notes = item->notes().to_vec();
     if (is_jianpu_staff) {
         std::reverse(notes.begin(), notes.end()); // highest pitch on top
     }
@@ -2180,12 +2180,13 @@ ChordPosInfo ChordLayout::calculate_chord_pos_info(Segment *segment, staff_idx_t
             if (c->is_grace_before()) {
                 has_grace_before = true;
             }
-            layout_chords2(c->notes(), c->up(), ctx);                          // layout grace note noteheads
-            layout_chords3(loia::Vec<Chord *>::of(c), c->notes(), staff, ctx); // layout grace note chords
+            loia::Vec<Note *> grace_notes = c->notes().to_vec();
+            layout_chords2(grace_notes, c->up(), ctx);                          // layout grace note noteheads
+            layout_chords3(loia::Vec<Chord *>::of(c), grace_notes, staff, ctx); // layout grace note chords
         }
         if (chord->up()) {
             ++pos_info.up_voices;
-            pos_info.up_stem_notes.append_range(chord->notes().as_span());
+            for (Note *n : chord->notes()) pos_info.up_stem_notes.push_back(n);
             pos_info.up_dots = std::max(pos_info.up_dots, chord->dots());
             pos_info.max_up_mag = std::max(pos_info.max_up_mag, chord->mag());
             if (!pos_info.up_hooks && !chord->beam()) {
@@ -2196,7 +2197,7 @@ ChordPosInfo ChordLayout::calculate_chord_pos_info(Segment *segment, staff_idx_t
             }
         } else {
             ++pos_info.down_voices;
-            pos_info.down_stem_notes.append_range(chord->notes().as_span());
+            for (Note *n : chord->notes()) pos_info.down_stem_notes.push_back(n);
             pos_info.down_dots = std::max(pos_info.down_dots, chord->dots());
             pos_info.max_down_mag = std::max(pos_info.max_down_mag, chord->mag());
             if (!pos_info.down_hooks && !chord->beam()) {
@@ -3264,7 +3265,7 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
 
         double min_dot_pos_x = 0.0;
 
-        loia::Vec<Note *> chord_notes = chord->notes();
+        loia::Vec<Note *> chord_notes = chord->notes().to_vec();
         std::sort(chord_notes.begin(), chord_notes.end(), [](Note *n1, const Note *n2) -> bool { return n1->line() < n2->line(); });
         for (Note *note : chord_notes) {
             double note_x = 0.0;

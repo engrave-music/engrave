@@ -130,7 +130,7 @@ void NoteParenthesisInfo::remove_note(Note *note) {
 Note *Chord::up_note() const {
     assert(!notes_.empty());
 
-    Note *result = notes_.back();
+    Note *result = resolve(notes_.back());
     const Staff *stf = staff();
     if (!stf) {
         return result;
@@ -138,7 +138,7 @@ Note *Chord::up_note() const {
 
     const StaffType *st = stf->staff_type_for_element(this);
     if (st->is_drum_staff()) {
-        for (Note *n : notes_) {
+        for (Note *n : notes()) {
             if (n->line() < result->line()) {
                 result = n;
             }
@@ -148,7 +148,7 @@ Note *Chord::up_note() const {
         int note_line;
         // scan each note: if TAB strings are not in sequential order,
         // visual order of notes might not correspond to pitch order
-        for (Note *n : notes_) {
+        for (Note *n : notes()) {
             if (n->should_hide_fret()) {
                 continue;
             }
@@ -165,7 +165,7 @@ Note *Chord::up_note() const {
 Note *Chord::down_note() const {
     assert(!notes_.empty());
 
-    Note *result = notes_.front();
+    Note *result = resolve(notes_.front());
     const Staff *stf = staff();
     if (!stf) {
         return result;
@@ -173,7 +173,7 @@ Note *Chord::down_note() const {
 
     const StaffType *st = stf->staff_type_for_element(this);
     if (st->is_drum_staff()) {
-        for (Note *n : notes_) {
+        for (Note *n : notes()) {
             if (n->line() > result->line()) {
                 result = n;
             }
@@ -183,7 +183,7 @@ Note *Chord::down_note() const {
         int note_line;
         // scan each note: if TAB strings are not in sequential order,
         // visual order of notes might not correspond to pitch order
-        for (Note *n : notes_) {
+        for (Note *n : notes()) {
             if (n->should_hide_fret()) {
                 continue;
             }
@@ -228,9 +228,8 @@ int Chord::up_string() const {
     int note_line;
     // scan each note: if TAB strings are not in sequential order,
     // visual order of notes might not correspond to pitch order
-    size_t n = notes_.size();
-    for (size_t i = 0; i < n; ++i) {
-        note_line = tab->phys_string_to_visual(notes_[i]->string());
+    for (Note *note : notes()) {
+        note_line = tab->phys_string_to_visual(note->string());
         if (note_line < line) {
             line = note_line;
         }
@@ -251,9 +250,8 @@ int Chord::down_string() const {
 
     int line = 0; // start at top line
     int note_line;
-    size_t n = notes_.size();
-    for (size_t i = 0; i < n; ++i) {
-        note_line = tab->phys_string_to_visual(notes_[i]->string());
+    for (Note *note : notes()) {
+        note_line = tab->phys_string_to_visual(note->string());
         if (note_line > line) {
             line = note_line;
         }
@@ -269,7 +267,7 @@ loia::Vec<int> Chord::note_distances() const {
 
     loia::Vec<int> distances;
     distances.reserve(notes_.size());
-    for (Note *note : notes_) {
+    for (Note *note : notes()) {
         int note_line = is_tab_staff ? note->string() : note->line();
         distances.push_back(note_line - staff_middle_line);
     }
@@ -278,7 +276,6 @@ loia::Vec<int> Chord::note_distances() const {
 
 Chord::Chord(DummyParentOr<Segment> parent) : ChordRest(ElementType::CHORD, parent) {
     stem_direction_ = DirectionV::AUTO;
-    arpeggio_ = 0;
     note_type_ = NoteType::NORMAL;
     no_stem_ = false;
     show_stem_slash_ = note_type_ == NoteType::ACCIACCATURA;
@@ -299,7 +296,7 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
         mutate_link_objects(this, const_cast<Chord *>(&c));
     }
 
-    for (Note *onote : c.notes_) {
+    for (Note *onote : c.notes()) {
         Note *nnote = Factory::copy_note(*onote, link);
         add(nnote);
     }
@@ -308,16 +305,16 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
         nc->set_grace_index(grace_notes_.size());
         add(nc);
     }
-    for (Articulation *a : c.articulations_) { // make deep copy
+    for (Articulation *a : c.articulations()) { // make deep copy
         Articulation *na = a->clone();
         if (link) {
             mutate_link_objects(na, a);
         }
         na->set_ownership_parent(this);
         na->set_track(track());
-        articulations_.push_back(na);
+        assert(!na->dom_id().is_null());
+        articulations_.push_back(EngravingObject::dom_handle(na));
     }
-    arpeggio_ = 0;
 
     span_arpeggio_ = c.span_arpeggio_;
     grace_index_ = c.grace_index_;
@@ -330,18 +327,18 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
     cross_measure_ = CrossMeasure::UNKNOWN;
     combine_voice_ = c.combine_voice_;
 
-    if (c.arpeggio_) {
-        Arpeggio *a = c.arpeggio_->clone();
+    if (Arpeggio *orig_arp = c.arpeggio()) {
+        Arpeggio *a = orig_arp->clone();
         add(a);
         if (link) {
-            mutate_link_objects(a, const_cast<Arpeggio *>(c.arpeggio_));
+            mutate_link_objects(a, orig_arp);
         }
     }
 
-    if (c.tremolo_single_chord_) {
-        TremoloSingleChord *t = Factory::copy_tremolo_single_chord(*(c.tremolo_single_chord_));
+    if (TremoloSingleChord *orig_tsc = c.tremolo_single_chord()) {
+        TremoloSingleChord *t = Factory::copy_tremolo_single_chord(*orig_tsc);
         if (link) {
-            mutate_link_objects(t, const_cast<TremoloSingleChord *>(c.tremolo_single_chord_));
+            mutate_link_objects(t, orig_tsc);
         }
         add(t);
     } else if (TremoloTwoChord *orig_trem = c.tremolo_two_chord()) {
@@ -390,29 +387,42 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
     }
 }
 
+void Chord::delete_all_notes() {
+    loia::Vec<NoteId> owned = loia::move(notes_);
+    notes_.clear();
+    for (NoteId id : owned) {
+        delete resolve(id);
+    }
+}
+
+bool Chord::detach_note(const Note *note) {
+    if (!note || note->dom_id().is_null()) return false;
+    return muse::remove(notes_, EngravingObject::dom_handle(note));
+}
+
 void Chord::unlink_tracked_impl() {
     ChordRest::unlink_tracked_impl();
-    for (Note *n : notes_) {
-        n->unlink_tracked();
+    for (Note *n : notes()) {
+        if (n) n->unlink_tracked();
     }
     for (Chord *gn : grace_notes()) {
-        gn->unlink_tracked();
+        if (gn) gn->unlink_tracked();
     }
-    for (Articulation *a : articulations_) {
-        a->unlink_tracked();
+    for (Articulation *a : articulations()) {
+        if (a) a->unlink_tracked();
     }
     /*      if (_glissando)
             _glissando->undoUnlink(); */
-    if (arpeggio_) {
-        arpeggio_->unlink_tracked();
+    if (Arpeggio *arp = arpeggio()) {
+        arp->unlink_tracked();
     }
 
-    if (tremolo_single_chord()) {
-        tremolo_single_chord()->unlink_tracked();
+    if (TremoloSingleChord *t = tremolo_single_chord()) {
+        t->unlink_tracked();
     }
 
     for (EngravingItem *e : el()) {
-        if (e->is_chord_line()) {
+        if (e && e->is_chord_line()) {
             e->unlink_tracked();
         }
     }
@@ -421,11 +431,19 @@ void Chord::unlink_tracked_impl() {
 //   ~Chord
 
 Chord::~Chord() {
-    muse::delete_all(articulations_);
+    {
+        loia::Vec<ArticulationId> owned = loia::move(articulations_);
+        articulations_.clear();
+        for (ArticulationId id : owned) {
+            delete resolve(id);
+        }
+    }
 
-    if (TremoloSingleChord *t = tremolo_single_chord_) {
-        tremolo_single_chord_ = nullptr;
+    if (TremoloSingleChord *t = resolve(tremolo_single_chord_)) {
+        tremolo_single_chord_ = {};
         delete t;
+    } else {
+        tremolo_single_chord_ = {};
     }
 
     if (TremoloTwoChord *t = resolve(tremolo_two_chord_)) {
@@ -446,12 +464,22 @@ Chord::~Chord() {
         tremolo_two_chord_ = {};
     }
 
-    delete arpeggio_;
+    if (Arpeggio *arp = resolve(arpeggio_)) {
+        arpeggio_ = {};
+        delete arp;
+    } else {
+        arpeggio_ = {};
+    }
     // ChordBracket lives in ChordRest::el_ and calls chord() in ~Arpeggio().
-    muse::delete_all(el());
-    clear_els();
-    muse::delete_all(grace_notes_);
-    muse::delete_all(notes_);
+    delete_all_els();
+    {
+        loia::Vec<ChordId> owned = loia::move(grace_notes_);
+        grace_notes_.clear();
+        for (ChordId id : owned) {
+            delete resolve(id);
+        }
+    }
+    delete_all_notes();
 }
 
 EngravingItem *Chord::linked_clone_impl() { return Factory::copy_chord(*this, true); }
@@ -477,13 +505,15 @@ TremoloType Chord::tremolo_type() const {
     }
 }
 
+Arpeggio *Chord::arpeggio() const { return resolve(arpeggio_); }
+
 Arpeggio *Chord::span_arpeggio() const { return resolve(span_arpeggio_); }
 
 void Chord::set_span_arpeggio(Arpeggio *a) { span_arpeggio_ = EngravingObject::dom_handle(a); }
 
 TremoloTwoChord *Chord::tremolo_two_chord() const { return resolve(tremolo_two_chord_); }
 
-TremoloSingleChord *Chord::tremolo_single_chord() const { return tremolo_single_chord_; }
+TremoloSingleChord *Chord::tremolo_single_chord() const { return resolve(tremolo_single_chord_); }
 
 void Chord::detach_tremolo_two_chord(TremoloTwoChord *cur) {
     if (!cur || tremolo_two_chord_ != EngravingObject::dom_handle(cur)) {
@@ -512,7 +542,7 @@ void Chord::set_tremolo_two_chord(TremoloTwoChord *tr, bool apply_logic) {
         return;
     }
     source_child_removed(*this, cur);
-    source_child_removed(*this, tremolo_single_chord_);
+    source_child_removed(*this, resolve(tremolo_single_chord_));
 
     if (cur) {
         TDuration d;
@@ -533,7 +563,7 @@ void Chord::set_tremolo_two_chord(TremoloTwoChord *tr, bool apply_logic) {
             other->set_tremolo_two_chord(nullptr);
         }
     }
-    tremolo_single_chord_ = nullptr;
+    tremolo_single_chord_ = {};
 
     if (tr && apply_logic) {
         TDuration d = tr->duration_type();
@@ -558,12 +588,13 @@ void Chord::set_tremolo_two_chord(TremoloTwoChord *tr, bool apply_logic) {
 }
 
 void Chord::set_tremolo_single_chord(TremoloSingleChord *tr) {
-    if (tremolo_single_chord_ && tr && tr == tremolo_single_chord_) {
+    TremoloSingleChord *cur_single = resolve(tremolo_single_chord_);
+    if (cur_single && tr && tr == cur_single) {
         source_child_added(*this, tr);
         return;
     }
     TremoloTwoChord *cur = resolve(tremolo_two_chord_);
-    source_child_removed(*this, tremolo_single_chord_);
+    source_child_removed(*this, cur_single);
     source_child_removed(*this, cur);
 
     if (cur) {
@@ -586,13 +617,14 @@ void Chord::set_tremolo_single_chord(TremoloSingleChord *tr) {
         }
     }
 
-    tremolo_single_chord_ = tr;
+    tremolo_single_chord_ = EngravingObject::dom_handle(tr);
     source_child_added(*this, tr);
 }
 
 void Chord::set_arpeggio(Arpeggio *a) {
-    if (arpeggio_ != a) source_child_removed(*this, arpeggio_);
-    arpeggio_ = a;
+    Arpeggio *cur = resolve(arpeggio_);
+    if (cur != a) source_child_removed(*this, cur);
+    arpeggio_ = EngravingObject::dom_handle(a);
     source_child_added(*this, a);
 }
 
@@ -604,14 +636,17 @@ void Chord::add_impl(EngravingItem *e) {
     switch (e->type()) {
         case ElementType::NOTE: {
             Note *note = to_note(e);
+            assert(!note->dom_id().is_null());
+            const NoteId note_id = EngravingObject::dom_handle(note);
             bool tab = staff() && staff()->is_tab_staff(tick());
             bool found = false;
 
             for (unsigned idx = 0; idx < notes_.size(); ++idx) {
+                Note *existing = resolve(notes_[idx]);
                 if (tab) {
                     // _notes should be sorted by string
-                    if (note->string() > notes_[idx]->string()) {
-                        notes_.insert(notes_.begin() + idx, note);
+                    if (note->string() > existing->string()) {
+                        notes_.insert(notes_.begin() + idx, note_id);
                         found = true;
                         break;
                     }
@@ -619,11 +654,11 @@ void Chord::add_impl(EngravingItem *e) {
                     // _notes should be sorted by line position,
                     // but it's often not yet possible since line is unknown
                     // use pitch instead, and line as a second sort criteria.
-                    if (note->pitch() <= notes_[idx]->pitch()) {
-                        if (note->pitch() == notes_[idx]->pitch() && note->line() >= notes_[idx]->line()) {
-                            notes_.insert(notes_.begin() + idx + 1, note);
+                    if (note->pitch() <= existing->pitch()) {
+                        if (note->pitch() == existing->pitch() && note->line() >= existing->line()) {
+                            notes_.insert(notes_.begin() + idx + 1, note_id);
                         } else {
-                            notes_.insert(notes_.begin() + idx, note);
+                            notes_.insert(notes_.begin() + idx, note_id);
                         }
                         found = true;
                         break;
@@ -631,14 +666,14 @@ void Chord::add_impl(EngravingItem *e) {
                 }
             }
             if (!found) {
-                notes_.push_back(note);
+                notes_.push_back(note_id);
             }
             note->connect_tied_notes();
             if (source_object(*this) && voice() && measure() && note->visible()) {
                 measure()->set_has_voices(staff_idx(), true);
             }
         } break;
-        case ElementType::ARPEGGIO: arpeggio_ = to_arpeggio(e); break;
+        case ElementType::ARPEGGIO: arpeggio_ = EngravingObject::dom_handle(to_arpeggio(e)); break;
         case ElementType::CHORD_BRACKET: add_el(e); break;
         case ElementType::TREMOLO_TWOCHORD: set_tremolo_two_chord(item_cast<TremoloTwoChord *>(e)); break;
         case ElementType::TREMOLO_SINGLECHORD: set_tremolo_single_chord(item_cast<TremoloSingleChord *>(e)); break;
@@ -646,28 +681,31 @@ void Chord::add_impl(EngravingItem *e) {
         case ElementType::CHORD: {
             Chord *gc = to_chord(e);
             assert(gc->note_type() != NoteType::NORMAL);
+            assert(!gc->dom_id().is_null());
             // A linked chord may have fewer grace notes than the chord being edited.
             size_t idx = std::min(gc->grace_index(), grace_notes_.size());
-            grace_notes_.insert(grace_notes_.begin() + idx, gc);
-            for (size_t i = idx; i < grace_notes_.size(); ++i) grace_notes_[i]->set_grace_index(i);
+            grace_notes_.insert(grace_notes_.begin() + idx, EngravingObject::dom_handle(gc));
+            for (size_t i = idx; i < grace_notes_.size(); ++i) resolve(grace_notes_[i])->set_grace_index(i);
         } break;
         case ElementType::ARTICULATION:
         case ElementType::ORNAMENT:
         case ElementType::TAPPING: {
             Articulation *a = to_articulation(e);
+            assert(!a->dom_id().is_null());
+            const ArticulationId a_id = EngravingObject::dom_handle(a);
             if (a->layout_close_to_note()) {
                 if (a->is_staccato()) {
                     // staccato is always the first articulation
-                    articulations_.insert(articulations_.begin(), a);
+                    articulations_.insert(articulations_.begin(), a_id);
                 } else {
                     auto i = articulations_.begin();
-                    while (i != articulations_.end() && (*i)->layout_close_to_note()) {
+                    while (i != articulations_.end() && resolve(*i)->layout_close_to_note()) {
                         i++;
                     }
-                    articulations_.insert(i, a);
+                    articulations_.insert(i, a_id);
                 }
             } else {
-                articulations_.push_back(a);
+                articulations_.push_back(a_id);
             }
         } break;
         default: ChordRest::add_impl(e); return;
@@ -686,7 +724,7 @@ void Chord::remove_impl(EngravingItem *e) {
     switch (e->type()) {
         case ElementType::NOTE: {
             Note *note = to_note(e);
-            auto i = std::find(notes_.begin(), notes_.end(), note);
+            auto i = std::find(notes_.begin(), notes_.end(), EngravingObject::dom_handle(note));
             if (i != notes_.end()) {
                 notes_.erase(i);
                 if (has_layout_data())
@@ -708,28 +746,28 @@ void Chord::remove_impl(EngravingItem *e) {
         } break;
 
         case ElementType::ARPEGGIO:
-            if (span_arpeggio_ == EngravingObject::dom_handle(arpeggio_)) {
+            if (span_arpeggio_ == arpeggio_) {
                 span_arpeggio_ = {};
             }
-            arpeggio_ = nullptr;
+            arpeggio_ = {};
             break;
         case ElementType::CHORD_BRACKET: remove_el(e); break;
         case ElementType::TREMOLO_TWOCHORD: set_tremolo_two_chord(nullptr); break;
         case ElementType::TREMOLO_SINGLECHORD: set_tremolo_single_chord(nullptr); break;
         case ElementType::CHORDLINE: remove_el(e); break;
         case ElementType::CHORD: {
-            auto i = std::find(grace_notes_.begin(), grace_notes_.end(), to_chord(e));
+            Chord *grace = to_chord(e);
+            auto i = std::find(grace_notes_.begin(), grace_notes_.end(), EngravingObject::dom_handle(grace));
             IF_ASSERT_FAILED(i != grace_notes_.end()) { break; }
-            Chord *grace = *i;
             grace->set_grace_index(i - grace_notes_.begin());
             grace_notes_.erase(i);
-            for (size_t idx = 0; idx < grace_notes_.size(); ++idx) grace_notes_[idx]->set_grace_index(idx);
+            for (size_t idx = 0; idx < grace_notes_.size(); ++idx) resolve(grace_notes_[idx])->set_grace_index(idx);
         } break;
         case ElementType::ARTICULATION:
         case ElementType::ORNAMENT:
         case ElementType::TAPPING: {
             Articulation *a = to_articulation(e);
-            if (!muse::remove(articulations_, a)) {
+            if (!muse::remove(articulations_, EngravingObject::dom_handle(a))) {
                 LOGD("Chord::remove(): articulation not found");
             }
         } break;
@@ -745,7 +783,7 @@ void Chord::remove_impl(EngravingItem *e) {
 double Chord::max_head_width() const {
     // determine max head width in chord
     double hw = 0;
-    for (const Note *n : notes_) {
+    for (const Note *n : notes()) {
         double t = n->head_width();
         if (t > hw) {
             hw = t;
@@ -760,7 +798,7 @@ double Chord::down_pos_impl() const { return down_note()->pos().y(); }
 
 bool Chord::all_notes_tied_to_next() const {
     Chord *tied_chord = nullptr;
-    for (Note *note : notes_) {
+    for (Note *note : notes()) {
         if (!note->tie_for()) {
             return false;
         }
@@ -791,7 +829,7 @@ bool Chord::all_elements_invisible() const {
         }
     }
 
-    for (Chord *grace : grace_notes_) {
+    for (Chord *grace : grace_notes()) {
         if (!grace->all_elements_invisible()) {
             return false;
         }
@@ -801,23 +839,23 @@ bool Chord::all_elements_invisible() const {
 }
 
 void Chord::process_siblings(loia::FnRef<void(EngravingItem *)> func) const {
-    if (arpeggio_) {
-        func(arpeggio_);
+    if (Arpeggio *arp = arpeggio()) {
+        func(arp);
     }
     if (TremoloTwoChord *t = tremolo_two_chord()) {
         func(t);
     }
-    if (tremolo_single_chord_) {
-        func(tremolo_single_chord_);
+    if (TremoloSingleChord *t = tremolo_single_chord()) {
+        func(t);
     }
-    for (Articulation *a : articulations_) {
-        func(a);
+    for (Articulation *a : articulations()) {
+        if (a) func(a);
     }
-    for (Note *note : notes_) {
-        func(note);
+    for (Note *note : notes()) {
+        if (note) func(note);
     }
-    for (Chord *chord : grace_notes_) { // process grace notes last, needed for correct shape calculation
-        func(chord);
+    for (Chord *chord : grace_notes()) { // process grace notes last, needed for correct shape calculation
+        if (chord) func(chord);
     }
 }
 
@@ -840,28 +878,38 @@ bool Chord::combine_voice(const Chord *chord1, const Chord *chord2) {
 }
 
 void Chord::set_score_impl(Score *s) {
-    TremoloTwoChord *ttc = tremolo_two_chord();
+    Score *old_score = this->score();
+    Score *resolver = old_score ? old_score : s;
+    Arpeggio *arp = resolve_dom_handle(resolver, arpeggio_);
+    TremoloTwoChord *ttc = resolve_dom_handle(resolver, tremolo_two_chord_);
+    TremoloSingleChord *tsc = resolve_dom_handle(resolver, tremolo_single_chord_);
     ChordRest::set_score_impl(s);
     for (auto &info : note_parens_) {
         info.set_score(s);
     }
-    if (arpeggio_) {
-        arpeggio_->set_score(s);
+    if (arp) {
+        arp->set_score(s);
     }
     if (ttc) {
         ttc->set_score(s);
     }
-    if (tremolo_single_chord_) {
-        tremolo_single_chord_->set_score(s);
+    if (tsc) {
+        tsc->set_score(s);
     }
-    for (Articulation *a : articulations_) {
-        a->set_score(s);
+    for (ArticulationId id : articulations_) {
+        if (Articulation *a = resolve_dom_handle(resolver, id)) {
+            a->set_score(s);
+        }
     }
-    for (Note *note : notes_) {
-        note->set_score(s);
+    for (NoteId id : notes_) {
+        if (Note *note = resolve_dom_handle(resolver, id)) {
+            note->set_score(s);
+        }
     }
-    for (Chord *chord : grace_notes_) {
-        chord->set_score(s);
+    for (ChordId id : grace_notes_) {
+        if (Chord *chord = resolve_dom_handle(resolver, id)) {
+            chord->set_score(s);
+        }
     }
 }
 
@@ -1003,14 +1051,14 @@ void Chord::cmd_update_notes(AccidentalState *as, staff_idx_t staff_idx) {
             if (ch->v_staff_idx() != staff_idx) {
                 continue;
             }
-            loia::Vec<Note *> notes(ch->notes()); // we need a copy!
+            loia::Vec<Note *> notes = ch->notes().to_vec(); // we need a copy!
             for (Note *note : notes) {
                 note->update_accidental(as);
             }
             ch->sort_notes();
         }
         if (v_staff_idx() == staff_idx) {
-            loia::Vec<Note *> lnotes(notes()); // we need a copy!
+            loia::Vec<Note *> lnotes = notes().to_vec(); // we need a copy!
             for (Note *note : lnotes) {
                 if (note->tie_back_non_partial() && note->tpc() == note->tie_back()->start_note()->tpc()) {
                     // same pitch
@@ -1023,7 +1071,7 @@ void Chord::cmd_update_notes(AccidentalState *as, staff_idx_t staff_idx) {
                 }
                 note->update_accidental(as);
             }
-            for (Articulation *art : articulations_) {
+            for (Articulation *art : articulations()) {
                 if (!art->is_ornament()) {
                     continue;
                 }
@@ -1046,7 +1094,7 @@ void Chord::cmd_update_notes(AccidentalState *as, staff_idx_t staff_idx) {
             if (ch->v_staff_idx() != staff_idx) {
                 continue;
             }
-            loia::Vec<Note *> notes(ch->notes()); // we need a copy!
+            loia::Vec<Note *> notes = ch->notes().to_vec(); // we need a copy!
             for (Note *note : notes) {
                 note->update_accidental(as);
             }
@@ -1084,26 +1132,26 @@ PointF Chord::page_pos_impl() const {
 }
 
 void Chord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
-    for (Articulation *a : articulations_) {
-        a->scan_elements(func);
+    for (Articulation *a : articulations()) {
+        if (a) a->scan_elements(func);
     }
-    if (arpeggio_) {
-        func(arpeggio_);
+    if (Arpeggio *arp = arpeggio()) {
+        func(arp);
     }
     if (TremoloTwoChord *t = tremolo_two_chord(); t && (tremolo_chord_type() != TremoloChordType::TREMOLO_SECOND_CHORD)) {
         func(t);
     }
-    if (tremolo_single_chord_) {
-        func(tremolo_single_chord_);
+    if (TremoloSingleChord *t = tremolo_single_chord()) {
+        func(t);
     }
-    for (Note *note : notes_) {
-        note->scan_elements(func);
+    for (Note *note : notes()) {
+        if (note) note->scan_elements(func);
     }
-    for (Chord *chord : grace_notes_) {
-        chord->scan_elements(func);
+    for (Chord *chord : grace_notes()) {
+        if (chord) chord->scan_elements(func);
     }
     for (EngravingItem *e : el()) {
-        e->scan_elements(func);
+        if (e) e->scan_elements(func);
     }
 
     ChordRest::scan_elements_impl(func);
@@ -1210,29 +1258,30 @@ void Chord::remove_note_from_parenthesis_info(Note *note, const NoteParenthesisI
 
 bool Chord::is_chord_playable() const {
     if (!notes_.empty()) {
-        if (notes_.front()->is_pre_bend_or_dive_start()) {
+        Note *first = resolve(notes_.front());
+        if (first->is_pre_bend_or_dive_start()) {
             return false;
         }
 
-        return notes_.front()->get_property(Pid::PLAY).to_bool();
+        return first->get_property(Pid::PLAY).to_bool();
     } else if (tremolo_two_chord()) {
         return tremolo_two_chord()->get_property(Pid::PLAY).to_bool();
     } else if (tremolo_single_chord()) {
         return tremolo_single_chord()->get_property(Pid::PLAY).to_bool();
-    } else if (arpeggio_) {
-        return arpeggio_->get_property(Pid::PLAY).to_bool();
+    } else if (Arpeggio *arp = arpeggio()) {
+        return arp->get_property(Pid::PLAY).to_bool();
     }
 
     return false;
 }
 
 void Chord::set_is_chord_playable(const bool is_playable) {
-    for (Note *note : notes_) {
+    for (Note *note : notes()) {
         note->change_property(Pid::PLAY, is_playable);
     }
 
-    if (arpeggio_) {
-        arpeggio_->change_property(Pid::PLAY, is_playable);
+    if (Arpeggio *arp = arpeggio()) {
+        arp->change_property(Pid::PLAY, is_playable);
     }
 
     if (tremolo_two_chord()) {
@@ -1247,9 +1296,7 @@ void Chord::set_is_chord_playable(const bool is_playable) {
 }
 
 Note *Chord::find_note(int pitch, int skip) const {
-    size_t ns = notes_.size();
-    for (size_t i = 0; i < ns; ++i) {
-        Note *n = notes_[i];
+    for (Note *n : notes()) {
         if (n->pitch() == pitch) {
             if (skip == 0) {
                 return n;
@@ -1283,7 +1330,7 @@ ChordLine *Chord::chord_line() const {
 void Chord::set_color_impl(const Color &color) {
     ChordRest::set_color_impl(color);
 
-    for (Note *note : notes_) {
+    for (Note *note : notes()) {
         note->change_property(Pid::COLOR, PropertyValue::from_value(color));
     }
 }
@@ -1295,12 +1342,12 @@ void Chord::local_spatium_changed_impl(double old_value, double new_value) {
     for (EngravingItem *e : grace_notes()) {
         e->local_spatium_changed(old_value, new_value);
     }
-    if (arpeggio_) {
-        arpeggio_->local_spatium_changed(old_value, new_value);
+    if (Arpeggio *arp = arpeggio()) {
+        arp->local_spatium_changed(old_value, new_value);
     }
 
-    if (tremolo_single_chord_) {
-        tremolo_single_chord_->local_spatium_changed(old_value, new_value);
+    if (TremoloSingleChord *t = tremolo_single_chord()) {
+        t->local_spatium_changed(old_value, new_value);
     } else if (TremoloTwoChord *t = tremolo_two_chord(); t && (tremolo_chord_type() != TremoloChordType::TREMOLO_SECOND_CHORD)) {
         t->local_spatium_changed(old_value, new_value);
     }
@@ -1358,7 +1405,7 @@ bool Chord::set_property_impl(Pid property_id, const PropertyValue &v) {
 }
 
 Articulation *Chord::has_articulation(const Articulation *aa) {
-    for (Articulation *a : articulations_) {
+    for (Articulation *a : articulations()) {
         if (a->type() == aa->type() && a->canonical_subtype() == aa->canonical_subtype()) {
             return a;
         }
@@ -1369,7 +1416,7 @@ Articulation *Chord::has_articulation(const Articulation *aa) {
 Tapping *Chord::tapping() const {
     loia::Vec<Tapping *> tappings;
     tappings.reserve(1);
-    for (Articulation *a : articulations_) {
+    for (Articulation *a : articulations()) {
         if (a->is_tapping()) {
             tappings.push_back(to_tapping(a));
         }
@@ -1389,7 +1436,7 @@ void Chord::update_articulations(const loia::FlatSet<SymId> &new_articulation_id
     if (!articulations_.empty()) {
         loia::Vec<Articulation *> artics_to_remove;
         // split all articulations
-        for (Articulation *artic : articulations_) {
+        for (Articulation *artic : articulations().to_vec()) {
             if (!artic->is_double()) {
                 continue;
             }
@@ -1413,7 +1460,7 @@ void Chord::update_articulations(const loia::FlatSet<SymId> &new_articulation_id
         }
         // now we have guaranteed no more combined artics
         // take an inventory of which articulations are already present
-        for (Articulation *artic : articulations_) {
+        for (Articulation *artic : articulations()) {
             PropertyFlags pf = artic->property_flags(Pid::ARTICULATION_ANCHOR);
             if (!mixed_directions && pf == PropertyFlags::UNSTYLED && artic->anchor() != ArticulationAnchor::AUTO) {
                 if (overall_anchor != ArticulationAnchor::AUTO && artic->anchor() != overall_anchor) {
@@ -1516,7 +1563,7 @@ void Chord::set_slash(bool flag, bool stemless) {
         change_property(Pid::NO_STEM, false);
         change_property(Pid::SMALL, false);
         change_property(Pid::OFFSET, PointF());
-        for (Note *n : notes_) {
+        for (Note *n : notes()) {
             n->change_property(Pid::HEAD_GROUP, NoteHeadGroup::HEAD_NORMAL);
             n->change_property(Pid::FIXED, false);
             n->change_property(Pid::FIXED_LINE, 0);
@@ -1575,7 +1622,7 @@ void Chord::set_slash(bool flag, bool stemless) {
 
     size_t ns = notes_.size();
     for (size_t i = 0; i < ns; ++i) {
-        Note *n = notes_[i];
+        Note *n = resolve(notes_[i]);
         n->change_property(Pid::HEAD_GROUP, head);
         n->change_property(Pid::FIXED, true);
         n->change_property(Pid::FIXED_LINE, line);
@@ -1589,7 +1636,7 @@ void Chord::set_slash(bool flag, bool stemless) {
 }
 
 bool Chord::ends_note_anchored_line() const {
-    for (const Note *note : notes_) {
+    for (const Note *note : notes()) {
         for (const Spanner *sp : note->spanner_back()) {
             if (sp->is_glissando() || sp->is_guitar_bend() || (sp->is_note_line() && to_note_line(sp)->enforce_min_length())) {
                 return true;
@@ -1605,8 +1652,8 @@ bool Chord::ends_note_anchored_line() const {
 //    - single note tremolos are optionally retained
 
 void Chord::remove_markings_impl(bool keep_tremolo) {
-    if (tremolo_single_chord_ && !keep_tremolo) {
-        remove(tremolo_single_chord_);
+    if (TremoloSingleChord *t = tremolo_single_chord(); t && !keep_tremolo) {
+        remove(t);
     }
 
     if (TremoloTwoChord *t = tremolo_two_chord(); t && !keep_tremolo) {
@@ -1622,13 +1669,18 @@ void Chord::remove_markings_impl(bool keep_tremolo) {
     }
 
     // Detach before deleting: the source registry reads each grace chord it is told about.
-    const loia::Vec<Chord *> graces = grace_notes_;
+    const loia::Vec<Chord *> graces = grace_notes().to_vec();
     remove_all_grace_notes();
     muse::delete_all(graces);
-    muse::delete_all(articulations());
-    articulations().clear();
+    {
+        loia::Vec<ArticulationId> owned = loia::move(articulations_);
+        articulations_.clear();
+        for (ArticulationId id : owned) {
+            delete resolve(id);
+        }
+    }
     for (Note *n : notes()) {
-        for (EngravingItem *e : n->el()) {
+        for (EngravingItem *e : n->el().to_vec()) {
             n->remove(e);
         }
     }
@@ -1697,12 +1749,12 @@ Chord *GraceNotesView::at(size_t index) const {
     throw std::out_of_range("grace note index");
 }
 
-GraceNotesView Chord::grace_notes_before(bool filter_unplayable) const { return {&grace_notes_, false, filter_unplayable}; }
+GraceNotesView Chord::grace_notes_before(bool filter_unplayable) const { return {score(), &grace_notes_, false, filter_unplayable}; }
 
-GraceNotesView Chord::grace_notes_after(bool filter_unplayable) const { return {&grace_notes_, true, filter_unplayable}; }
+GraceNotesView Chord::grace_notes_after(bool filter_unplayable) const { return {score(), &grace_notes_, true, filter_unplayable}; }
 
 void Chord::remove_all_grace_notes() {
-    for (auto *grace : grace_notes_) source_child_removed(*this, grace);
+    for (Chord *grace : grace_notes()) source_child_removed(*this, grace);
     grace_notes_.clear();
 }
 
@@ -1711,7 +1763,7 @@ Chord *Chord::grace_note_at(size_t idx) const {
         return nullptr;
     }
 
-    return grace_notes_[idx];
+    return resolve(grace_notes_[idx]);
 }
 
 //   returns a list containing all grace notes (chords) attached to the main chord and the main chord itself, in order
@@ -1768,7 +1820,9 @@ void Chord::request_show_stem_slash(bool show) {
     }
 }
 
-void Chord::sort_notes() { std::sort(notes().begin(), notes().end(), note_is_before); }
+void Chord::sort_notes() {
+    std::sort(notes_.begin(), notes_.end(), [this](NoteId a, NoteId b) { return note_is_before(resolve(a), resolve(b)); });
+}
 
 //    Return next chord if all notes in this chord are tied to it.
 //    Set backwards=true to return the previous chord instead.
@@ -1792,7 +1846,7 @@ Chord *Chord::next_tied_chord(bool backwards, bool same_size) const {
     if (tuplet() != next->tuplet()) {
         return 0; // next chord belongs to a different tuplet
     }
-    for (Note *n : notes_) {
+    for (Note *n : notes()) {
         Tie *tie = backwards ? n->tie_back() : n->tie_for();
         if (!tie) {
             return 0; // not tied
@@ -1824,7 +1878,7 @@ bool Chord::is_pre_bend_or_grace_bend_start() const {
         return false;
     }
 
-    for (const Note *note : notes_) {
+    for (const Note *note : notes()) {
         GuitarBend *gb = note->bend_for();
         if (gb && (gb->bend_type() == GuitarBendType::PRE_BEND || gb->bend_type() == GuitarBendType::GRACE_NOTE_BEND ||
                    gb->bend_type() == GuitarBendType::PRE_DIVE)) {
@@ -1840,7 +1894,7 @@ bool Chord::is_grace_bend_end() const {
         return false;
     }
 
-    for (const Note *note : notes_) {
+    for (const Note *note : notes()) {
         GuitarBend *bend_back = note->bend_back();
         if (bend_back && bend_back->bend_type() == GuitarBendType::GRACE_NOTE_BEND) {
             return true;
@@ -1862,7 +1916,7 @@ TremoloChordType Chord::tremolo_chord_type() const {
         } else {
             ASSERT_X("Chord::tremoloChordType(): inconsistency");
         }
-    } else if (tremolo_single_chord_) {
+    } else if (tremolo_single_chord()) {
         return TremoloChordType::TREMOLO_SINGLE;
     }
 
@@ -1881,7 +1935,7 @@ void Chord::change_property_impl(Pid id, const PropertyValue &new_value, Propert
 
 loia::FlatSet<SymId> Chord::articulation_symbol_ids() const {
     loia::FlatSet<SymId> result;
-    for (const Articulation *artic : articulations_) {
+    for (const Articulation *artic : articulations()) {
         result.insert(artic->sym_id());
     }
 
@@ -1924,7 +1978,7 @@ void Chord::style_changed_impl() {
 void Chord::compute_kerning_exceptions() {
     mutldata()->allow_kerning_above = true;
     mutldata()->allow_kerning_below = true;
-    for (Articulation *art : articulations_) {
+    for (Articulation *art : articulations()) {
         if (art->up()) {
             mutldata()->allow_kerning_above = false;
         } else {
@@ -1940,7 +1994,7 @@ void Chord::compute_kerning_exceptions() {
 }
 
 Ornament *Chord::find_ornament(bool for_playback) const {
-    for (Articulation *art : articulations_) {
+    for (Articulation *art : articulations()) {
         if (art->is_ornament()) {
             return to_ornament(art);
         }

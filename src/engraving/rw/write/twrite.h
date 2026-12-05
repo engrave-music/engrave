@@ -165,7 +165,7 @@ struct TWrite {
     TWrite() = default;
 
     static void write_item(const EngravingItem *item, XmlWriter &xml, WriteContext &ctx);
-    static void write_items(const ElementList &items, XmlWriter &xml, WriteContext &ctx);
+    static void write_items(DomHandleRange<EngravingItem> items, XmlWriter &xml, WriteContext &ctx);
 
     static void write(const Accidental *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const Ambitus *item, XmlWriter &xml, WriteContext &ctx);

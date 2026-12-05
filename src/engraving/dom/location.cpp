@@ -204,7 +204,7 @@ int Location::grace_index(const EngravingItem *e) {
 int Location::note(const EngravingItem *e) {
     if (e->is_note()) {
         const Note *n = to_note(e);
-        const loia::Vec<Note *> &notes = n->chord()->notes();
+        const auto notes = n->chord()->notes();
         if (notes.size() == 1) {
             return 0;
         }

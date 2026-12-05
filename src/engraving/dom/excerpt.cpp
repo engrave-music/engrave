@@ -1317,8 +1317,7 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
                             l->unlink();
                         }
                     }
-                    muse::delete_all(ncr->lyrics());
-                    ncr->lyrics().clear();
+                    ncr->delete_all_lyrics();
 
                     ncr->check_staff_move_validity();
                     // creating copy for iteration, cause seg->annotations() may change during loop

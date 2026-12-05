@@ -684,15 +684,19 @@ public:
     void set_parentheses_mode_impl(const ParenthesesMode &v, bool add_to_linked = true, bool generated = false);
     ParenthesesMode parentheses_mode() const;
 
-    inline Parenthesis *paren(const DirectionH &dir) const { return dir == DirectionH::LEFT ? left_parenthesis_ : right_parenthesis_; }
+    Parenthesis *paren(const DirectionH &dir) const;
 
-    Parenthesis *left_paren() const { return left_parenthesis_; }
+    Parenthesis *left_paren() const;
 
-    Parenthesis *right_paren() const { return right_parenthesis_; }
+    Parenthesis *right_paren() const;
 
-    void set_left_paren(Parenthesis *paren) { left_parenthesis_ = paren; }
+    ParenthesisId left_paren_id() const noexcept { return left_parenthesis_; }
 
-    void set_right_paren(Parenthesis *paren) { right_parenthesis_ = paren; }
+    ParenthesisId right_paren_id() const noexcept { return right_parenthesis_; }
+
+    void set_left_paren(Parenthesis *paren);
+
+    void set_right_paren(Parenthesis *paren);
 
     struct BarBeat {
         int bar = 0;
@@ -847,8 +851,8 @@ private:
     LayoutData *layout_data_ = nullptr;
     rendering::score::LayoutDataStore *layout_store_ = nullptr; // borrowed; runtime owns payloads
 
-    Parenthesis *left_parenthesis_ = nullptr;
-    Parenthesis *right_parenthesis_ = nullptr;
+    ParenthesisId left_parenthesis_{};
+    ParenthesisId right_parenthesis_{};
     void set_has_left_parenthesis(bool v, bool add_to_linked = true, bool generated = false);
     void set_has_right_parenthesis(bool v, bool add_to_linked = true, bool generated = false);
 };

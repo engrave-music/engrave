@@ -261,7 +261,7 @@ void TWrite::write_item(const EngravingItem *item, XmlWriter &xml, WriteContext 
     }
 }
 
-void TWrite::write_items(const ElementList &items, XmlWriter &xml, WriteContext &ctx) {
+void TWrite::write_items(DomHandleRange<EngravingItem> items, XmlWriter &xml, WriteContext &ctx) {
     for (const EngravingItem *e : items) {
         write_item(e, xml, ctx);
     }
@@ -1159,7 +1159,7 @@ void TWrite::write(const BarLine *item, XmlWriter &xml, WriteContext &ctx) {
     write_property(item, xml, Pid::BARLINE_SPAN_FROM);
     write_property(item, xml, Pid::BARLINE_SPAN_TO);
 
-    for (const EngravingItem *e : *item->el()) {
+    for (const EngravingItem *e : item->el()) {
         write_item(e, xml, ctx);
     }
 

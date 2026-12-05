@@ -122,12 +122,12 @@ static void record_written_chord(TrackList::WrittenChordMap *written_chords, con
     if (!span.first) {
         span.first = dst;
     } else {
-        const loia::Vec<Chord *> duplicate_graces = dst->grace_notes();
+        const loia::Vec<Chord *> duplicate_graces = dst->grace_notes().to_vec();
         dst->remove_all_grace_notes();
         muse::delete_all(duplicate_graces);
         // Move the after-graces along as new fragments are written. Ties are
         // reconnected after the last fragment has been placed.
-        const loia::Vec<Chord *> graces = span.last->grace_notes();
+        const loia::Vec<Chord *> graces = span.last->grace_notes().to_vec();
         for (Chord *grace : graces) {
             if (!grace->is_grace_after()) continue;
             span.last->remove(grace);

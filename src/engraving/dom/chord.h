@@ -88,12 +88,13 @@ struct GraceNotesView {
         using reference = Chord *;
         using pointer = Chord **;
 
-        const loia::Vec<Chord *> *source = nullptr;
+        const Score *score = nullptr;
+        const loia::Vec<ChordId> *source = nullptr;
         size_t index = 0;
         bool after = false;
         bool filter_unplayable = false;
 
-        Chord *operator*() const { return (*source)[after ? source->size() - 1 - index : index]; }
+        Chord *operator*() const { return resolve_dom_handle(score, (*source)[after ? source->size() - 1 - index : index]); }
 
         Iterator &operator++();
 
@@ -107,17 +108,18 @@ struct GraceNotesView {
         void skip_unmatched();
     };
 
-    const loia::Vec<Chord *> *source;
+    const Score *score;
+    const loia::Vec<ChordId> *source;
     bool after;
     bool filter_unplayable;
 
     Iterator begin() const {
-        Iterator it{source, 0, after, filter_unplayable};
+        Iterator it{score, source, 0, after, filter_unplayable};
         it.skip_unmatched();
         return it;
     }
 
-    Iterator end() const { return {source, source->size(), after, filter_unplayable}; }
+    Iterator end() const { return {score, source, source->size(), after, filter_unplayable}; }
 
     bool empty() const { return begin() == end(); }
 
@@ -329,9 +331,16 @@ public:
 
     void set_beam_extension(double extension);
 
-    loia::Vec<Note *> &notes() { return notes_; }
+    DomHandleRange<Note> notes() const noexcept { return DomHandleRange<Note>(score(), notes_.as_span()); }
 
-    const loia::Vec<Note *> &notes() const { return notes_; }
+    const loia::Vec<NoteId> &note_ids() const noexcept { return notes_; }
+
+    loia::Vec<NoteId> &mut_note_ids() noexcept { return notes_; }
+
+    void clear_notes() { notes_.clear(); }
+
+    void delete_all_notes();
+    bool detach_note(const Note *note);
 
     const NoteParenthesisInfoList &note_parentheses() const { return note_parens_; }
 
@@ -387,7 +396,9 @@ public:
 
     void set_stem_user_length(Spatium value) { stem_override_.user_length = value; }
 
-    Arpeggio *arpeggio() const { return arpeggio_; }
+    Arpeggio *arpeggio() const;
+
+    ArpeggioId arpeggio_id() const noexcept { return arpeggio_; }
 
     void set_arpeggio(Arpeggio *a);
 
@@ -405,6 +416,8 @@ public:
     TremoloTwoChordId tremolo_two_chord_id() const noexcept { return tremolo_two_chord_; }
 
     TremoloSingleChord *tremolo_single_chord() const;
+
+    TremoloSingleChordId tremolo_single_chord_id() const noexcept { return tremolo_single_chord_; }
 
     void set_tremolo_two_chord(TremoloTwoChord *tr, bool apply_logic = true);
     void set_tremolo_single_chord(TremoloSingleChord *tr);
@@ -430,7 +443,9 @@ public:
     void set_slash(bool flag, bool stemless);
     void remove_markings_impl(bool keep_tremolo = false);
 
-    const loia::Vec<Chord *> &grace_notes() const { return grace_notes_; }
+    DomHandleRange<Chord> grace_notes() const noexcept { return DomHandleRange<Chord>(score(), grace_notes_.as_span()); }
+
+    const loia::Vec<ChordId> &grace_note_ids() const noexcept { return grace_notes_; }
 
     loia::Vec<Chord *> all_grace_chords_of_main_chord();
 
@@ -510,9 +525,9 @@ public:
 
     TremoloChordType tremolo_chord_type() const;
 
-    loia::Vec<Articulation *> &articulations() { return articulations_; }
+    DomHandleRange<Articulation> articulations() const noexcept { return DomHandleRange<Articulation>(score(), articulations_.as_span()); }
 
-    const loia::Vec<Articulation *> &articulations() const { return articulations_; }
+    const loia::Vec<ArticulationId> &articulation_ids() const noexcept { return articulations_; }
 
     loia::FlatSet<SymId> articulation_symbol_ids() const;
     Articulation *has_articulation(const Articulation *);
@@ -636,7 +651,7 @@ private:
 
     void process_siblings(loia::FnRef<void(EngravingItem *)> func) const;
 
-    loia::Vec<Note *> notes_; // sorted to decreasing line step
+    loia::Vec<NoteId> notes_; // sorted to decreasing line step
     NoteParenthesisInfoList note_parens_;
 
     struct StemOverride {
@@ -646,13 +661,13 @@ private:
     StemOverride stem_override_;
     bool show_stem_slash_ = false;
 
-    Arpeggio *arpeggio_ = nullptr; // arpeggio which starts on the chord
-    ArpeggioId span_arpeggio_{};   // arpeggio which spans over this chord
+    ArpeggioId arpeggio_{};      // arpeggio which starts on the chord
+    ArpeggioId span_arpeggio_{}; // arpeggio which spans over this chord
 
     TremoloTwoChordId tremolo_two_chord_{};
-    TremoloSingleChord *tremolo_single_chord_ = nullptr;
+    TremoloSingleChordId tremolo_single_chord_{};
 
-    loia::Vec<Chord *> grace_notes_; // storage for all grace notes
+    loia::Vec<ChordId> grace_notes_; // storage for all grace notes
     size_t grace_index_ = 0;         // if this is a grace note, index in parent list
 
     bool is_trill_cue_note_ = false;
@@ -667,6 +682,6 @@ private:
 
     AutoOnOff combine_voice_ = AutoOnOff::AUTO;
 
-    loia::Vec<Articulation *> articulations_;
+    loia::Vec<ArticulationId> articulations_;
 };
 } // namespace mu::engraving

@@ -584,8 +584,17 @@ Note::Note(DummyParentOr<Chord> ch) : EngravingItem(ElementType::NOTE, ch, Eleme
 }
 
 Note::~Note() {
-    delete accidental_;
-    muse::delete_all(el_);
+    Accidental *acc = resolve(accidental_);
+    accidental_ = {};
+    delete acc;
+
+    {
+        loia::Vec<ItemId> owned = loia::move(el_);
+        el_.clear();
+        for (ItemId id : owned) {
+            delete resolve(id);
+        }
+    }
 
     const ObjectId self_obj_id = dom_handle();
 
@@ -704,14 +713,14 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
     has_parens_ = n.has_parens_;
     hide_generated_parens_ = n.hide_generated_parens_;
 
-    if (n.accidental_) {
-        add(n.accidental_->clone());
+    if (Accidental *acc = n.accidental()) {
+        add(acc->clone());
     }
 
     // types in _el: SYMBOL, IMAGE, FINGERING, TEXT, BEND
     const Staff *stf = staff();
     bool tab_fingering = stf ? stf->staff_type_for_element(this)->show_tab_fingering() : false;
-    for (EngravingItem *e : n.el_) {
+    for (EngravingItem *e : n.el()) {
         if (e->is_fingering() && staff()->is_tab_staff(tick()) && !tab_fingering) { // tablature has no fingering
             continue;
         }
@@ -1083,9 +1092,12 @@ Fraction Note::play_ticks_fraction() const {
     return last_tied_note()->chord()->end_tick() - first_tied_note()->chord()->tick();
 }
 
+Accidental *Note::accidental() const { return resolve(accidental_); }
+
 void Note::set_accidental(Accidental *a) {
-    if (accidental_ != a) source_child_removed(*this, accidental_);
-    accidental_ = a;
+    Accidental *cur = resolve(accidental_);
+    if (cur != a) source_child_removed(*this, cur);
+    accidental_ = EngravingObject::dom_handle(a);
     source_child_added(*this, a);
 }
 
@@ -1171,9 +1183,10 @@ void Note::add_impl(EngravingItem *e) {
         case ElementType::BEND:
         case ElementType::FINGERING:
         case ElementType::IMAGE:
-        case ElementType::TEXT: el_.push_back(e); break;
+        case ElementType::TEXT:
         case ElementType::SYMBOL: {
-            el_.push_back(e);
+            assert(!e->dom_id().is_null());
+            el_.push_back(EngravingObject::dom_handle(e));
         } break;
         case ElementType::LAISSEZ_VIB: {
             LaissezVib *lv = to_laissez_vib(e);
@@ -1204,7 +1217,7 @@ void Note::add_impl(EngravingItem *e) {
             }
         } break;
         case ElementType::ACCIDENTAL:
-            accidental_ = to_accidental(e);
+            accidental_ = EngravingObject::dom_handle(to_accidental(e));
             cent_offset_ = Accidental::subtype2cent_offset(to_accidental(e)->accidental_type());
             break;
         case ElementType::TEXTLINE:
@@ -1227,12 +1240,8 @@ void Note::remove_impl(EngravingItem *e) {
         case ElementType::TEXT:
         case ElementType::IMAGE:
         case ElementType::FINGERING:
-            if (!el_.remove(e)) {
-                LOGD("Note::remove(): cannot find %s", e->type_name());
-            }
-            break;
         case ElementType::SYMBOL:
-            if (!el_.remove(e)) {
+            if (!muse::remove(el_, EngravingObject::dom_handle(e))) {
                 LOGD("Note::remove(): cannot find %s", e->type_name());
             }
             break;
@@ -1259,7 +1268,7 @@ void Note::remove_impl(EngravingItem *e) {
         } break;
 
         case ElementType::ACCIDENTAL:
-            accidental_ = 0;
+            accidental_ = {};
             cent_offset_ = 0;
             break;
 
@@ -1513,8 +1522,8 @@ static bool has_altered_unison(Note *note) {
 
 void Note::update_accidental(AccidentalState *as) {
     if (dead_note() && configuration()->keep_dead_notes_unchanged_on_transpose()) {
-        if (accidental_) {
-            score()->remove_element_linked(accidental_);
+        if (Accidental *acc = accidental()) {
+            score()->remove_element_linked(acc);
         }
         int e_abs_line = abs_step(tpc(), epitch());
         as->set_accidental_val(e_abs_line, tpc2alter(tpc()), false);
@@ -1526,14 +1535,14 @@ void Note::update_accidental(AccidentalState *as) {
 
     // Ensure centOffset_ and microtonal accidental match (they can mismatch when switching from TAB)
     if (muse::real_is_null(cent_offset_)) {
-        if (accidental_ && !muse::real_is_null(Accidental::subtype2cent_offset(accidental_->accidental_type()))) {
-            score()->remove_element_linked(accidental_);
+        if (Accidental *acc = accidental(); acc && !muse::real_is_null(Accidental::subtype2cent_offset(acc->accidental_type()))) {
+            score()->remove_element_linked(acc);
         }
     } else {
-        if (accidental_) {
-            bool correct = muse::real_is_equal(Accidental::subtype2cent_offset(accidental_->accidental_type()), cent_offset_);
+        if (Accidental *acc = accidental()) {
+            bool correct = muse::real_is_equal(Accidental::subtype2cent_offset(acc->accidental_type()), cent_offset_);
             if (!correct) {
-                accidental_->change_property(Pid::ACCIDENTAL_TYPE, static_cast<int>(Accidental::cent_offset2_subtype(cent_offset_)));
+                acc->change_property(Pid::ACCIDENTAL_TYPE, static_cast<int>(Accidental::cent_offset2_subtype(cent_offset_)));
             }
         } else {
             AccidentalType acc_type = Accidental::value2_microtonal_subtype(tpc2alter(tpc()), quarter_tone_offset());
@@ -1544,7 +1553,8 @@ void Note::update_accidental(AccidentalState *as) {
 
     // don't touch accidentals that don't concern tpc such as
     // quarter tones
-    if (!(accidental_ && Accidental::is_microtonal(accidental_->accidental_type()))) {
+    Accidental *acc = accidental();
+    if (!(acc && Accidental::is_microtonal(acc->accidental_type()))) {
         // calculate accidental
         AccidentalType acci = AccidentalType::NONE;
 
@@ -1558,7 +1568,7 @@ void Note::update_accidental(AccidentalState *as) {
         }
         if ((acc_val != abs_line_acc_val) || hidden() || as->tie_context(e_abs_line) || as->force_restate_accidental(e_abs_line)) {
             Tie *tb = tie_back();
-            as->set_accidental_val(e_abs_line, acc_val, tb != nullptr && accidental_ == 0);
+            as->set_accidental_val(e_abs_line, acc_val, tb != nullptr && acc == nullptr);
             acci = Accidental::value2subtype(acc_val);
             // if previous tied note has same tpc, don't show accidental
             if (tie_back_non_partial() && tb->start_note()->tpc1() == tpc1()) {
@@ -1572,33 +1582,33 @@ void Note::update_accidental(AccidentalState *as) {
             }
         }
         if (acci != AccidentalType::NONE && !hidden_) {
-            if (accidental_ == 0) {
+            if (acc == nullptr) {
                 Accidental *a = Factory::create_accidental(this);
                 a->set_accidental_type(acci);
                 a->set_visible(visible());
                 score()->add_element_linked(a);
-            } else if (accidental_->accidental_type() != acci) {
-                Accidental *a = accidental_->clone();
+            } else if (acc->accidental_type() != acci) {
+                Accidental *a = acc->clone();
                 a->set_ownership_parent(this);
                 a->set_accidental_type(acci);
-                score()->change_element(accidental_, a);
+                score()->change_element(acc, a);
             }
         } else {
-            if (accidental_) {
+            if (acc) {
                 // remove this if it was AUTO:
-                if (accidental_->role() == AccidentalRole::AUTO) {
-                    score()->remove_element_linked(accidental_);
+                if (acc->role() == AccidentalRole::AUTO) {
+                    score()->remove_element_linked(acc);
                 } else {
                     // keep it, but update type if needed
                     acci = Accidental::value2subtype(acc_val);
                     if (acci == AccidentalType::NONE) {
                         acci = AccidentalType::NATURAL;
                     }
-                    if (accidental_->accidental_type() != acci) {
-                        Accidental *a = accidental_->clone();
+                    if (acc->accidental_type() != acci) {
+                        Accidental *a = acc->clone();
                         a->set_ownership_parent(this);
                         a->set_accidental_type(acci);
-                        score()->change_element(accidental_, a);
+                        score()->change_element(acc, a);
                     }
                 }
             }
@@ -1609,8 +1619,8 @@ void Note::update_accidental(AccidentalState *as) {
         // ultimately, they should probably get their own state
         // for now, at least change state to natural, so subsequent notes playback as might be expected
         // this is an incompatible change, but better to break it for 2.0 than wait until later
-        AccidentalVal acc_val = Accidental::subtype2value(accidental_->accidental_type());
-        as->set_accidental_val(abs_line, acc_val, tie_back() != nullptr && accidental_ == 0);
+        AccidentalVal acc_val = Accidental::subtype2value(acc->accidental_type());
+        as->set_accidental_val(abs_line, acc_val, tie_back() != nullptr && acc == nullptr);
     }
 
     as->set_force_restate_accidental(abs_line, false);
@@ -1622,15 +1632,15 @@ NoteType Note::note_type() const { return chord()->note_type(); }
 void Note::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
 
-    for (EngravingItem *e : el_) {
-        e->scan_elements(func);
+    for (EngravingItem *e : el()) {
+        if (e) e->scan_elements(func);
     }
     for (Spanner *sp : spanner_for()) {
         sp->scan_elements(func);
     }
 
-    if (accidental_) {
-        func(accidental_);
+    if (Accidental *acc = accidental()) {
+        func(acc);
     }
 }
 
@@ -1668,11 +1678,11 @@ void Note::set_track_impl(track_idx_t val) {
     for (Spanner *s : spanner_back()) {
         s->set_track2(val);
     }
-    for (EngravingItem *e : el_) {
-        e->set_track(val);
+    for (EngravingItem *e : el()) {
+        if (e) e->set_track(val);
     }
-    if (accidental_) {
-        accidental_->set_track(val);
+    if (Accidental *acc = accidental()) {
+        acc->set_track(val);
     }
     if (!chord()) { // if note is dragged with shift+ctrl
         return;
@@ -2221,16 +2231,21 @@ void Note::set_off_time_offset(int val) {
 }
 
 void Note::set_score_impl(Score *s) {
-    Tie *tf = tie_for();
+    Score *old_score = this->score();
+    Score *resolver = old_score ? old_score : s;
+    Tie *tf = resolve_dom_handle(resolver, tie_for_);
+    Accidental *acc = resolve_dom_handle(resolver, accidental_);
     EngravingItem::set_score_impl(s);
     if (tf) {
         tf->set_score(s);
     }
-    if (accidental_) {
-        accidental_->set_score(s);
+    if (acc) {
+        acc->set_score(s);
     }
-    for (EngravingItem *el : el_) {
-        el->set_score(s);
+    for (ItemId id : el_) {
+        if (EngravingItem *el = resolve_dom_handle(resolver, id)) {
+            el->set_score(s);
+        }
     }
 }
 
@@ -2363,7 +2378,10 @@ void Note::connect_tied_notes() {
     }
 }
 
-AccidentalType Note::accidental_type() const { return accidental_ ? accidental_->accidental_type() : AccidentalType::NONE; }
+AccidentalType Note::accidental_type() const {
+    Accidental *acc = accidental();
+    return acc ? acc->accidental_type() : AccidentalType::NONE;
+}
 
 void Note::set_accidental_type(AccidentalType type) {
     if (score()) {
@@ -2373,8 +2391,8 @@ void Note::set_accidental_type(AccidentalType type) {
 
 void Note::unlink_tracked_impl() {
     EngravingItem::unlink_tracked_impl();
-    for (EngravingItem *e : el_) {
-        e->unlink_tracked();
+    for (EngravingItem *e : el()) {
+        if (e) e->unlink_tracked();
     }
     for (Spanner *s : spanner_for()) {
         s->unlink_tracked();
@@ -2494,7 +2512,7 @@ bool Note::has_another_straight_above_or_below(bool above) const {
         return false;
     }
 
-    const loia::Vec<Note *> &notes = chord()->notes();
+    const auto notes = chord()->notes();
 
     if ((above && this == notes.back()) || (!above && this == notes.front())) {
         return false;

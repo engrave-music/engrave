@@ -29,6 +29,7 @@
 #include "log.h"
 #include "rw/xmlreader.h"
 #include "rw/xmlwriter.h"
+#include "score.h"
 #include "types/symnames.h"
 #include "types/typesconv.h"
 
@@ -263,7 +264,7 @@ int Drumset::prev_pitch(int ii) const {
 /// find a variant for the given pitch with matching chord articulation and tremolo
 //---------------------------------------------------------
 
-DrumInstrumentVariant Drumset::find_variant(int p, const loia::Vec<Articulation *> &articulations, TremoloType trem_type) const {
+DrumInstrumentVariant Drumset::find_variant(int p, DomHandleRange<Articulation> articulations, TremoloType trem_type) const {
     DrumInstrumentVariant div;
     const loia::Vec<DrumInstrumentVariant> &vs = variants(p);
     for (const DrumInstrumentVariant &v : vs) {

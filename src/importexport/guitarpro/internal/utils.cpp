@@ -153,7 +153,7 @@ void create_ghost_note_paren_groups(Chord *ch) {
         return;
     }
 
-    const loia::Vec<Note *> &notes = ch->notes();
+    const auto notes = ch->notes();
     const size_t count = notes.size();
     loia::Vec<Note *> current_group;
 

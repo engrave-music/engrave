@@ -72,15 +72,14 @@ static loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> get_notes
         const Note *first_note = note_is_before(note_to_add, prev_note) ? note_to_add : prev_note;
         const Note *second_note = first_note == note_to_add ? prev_note : note_to_add;
 
-        const loia::Vec<Note *> &chord_notes = chord->notes();
+        const auto chord_notes = chord->notes();
 
-        loia::Vec<Note *>::const_iterator first_note_it = std::find(chord_notes.begin(), chord_notes.end(), first_note);
-        loia::Vec<Note *>::const_iterator second_note_it = std::find(chord_notes.begin(), chord_notes.end(), second_note);
+        auto first_note_it = std::find(chord_notes.begin(), chord_notes.end(), first_note);
+        auto second_note_it = std::find(chord_notes.begin(), chord_notes.end(), second_note);
 
         assert(first_note_it != chord_notes.end() && second_note_it != chord_notes.end());
 
-        for (loia::Vec<Note *>::const_iterator chord_note_it = first_note_it; chord_note_it != std::next(second_note_it);
-             chord_note_it = std::next(chord_note_it)) {
+        for (auto chord_note_it = first_note_it; chord_note_it != std::next(second_note_it); chord_note_it = std::next(chord_note_it)) {
             Note *note = *chord_note_it;
             notes_by_chord_it->second.insert(note);
         }

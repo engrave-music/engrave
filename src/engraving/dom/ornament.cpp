@@ -54,48 +54,72 @@ Ornament::Ornament(const Ornament &o) : Articulation(ElementType::ORNAMENT, o) {
     start_on_upper_note_value = o.start_on_upper_note_value;
     show_cue_note_ = o.show_cue_note_;
 
-    if (o.cue_note_chord_) {
-        cue_note_chord_ = o.cue_note_chord_->clone();
+    if (Chord *src_cue = o.cue_note_chord()) {
+        cue_note_chord_ = EngravingObject::dom_handle(src_cue->clone());
     }
 
     for (size_t i = 0; i < accidentals_above_and_below_.size(); ++i) {
-        Accidental *old_accidental = o.accidentals_above_and_below_[i];
+        Accidental *old_accidental = o.resolve(o.accidentals_above_and_below_[i]);
         if (!old_accidental) {
             continue;
         }
         Accidental *new_accidental = old_accidental->clone();
         new_accidental->set_ownership_parent(this);
-        accidentals_above_and_below_[i] = new_accidental;
+        accidentals_above_and_below_[i] = EngravingObject::dom_handle(new_accidental);
     }
 }
 
 Ornament::~Ornament() {
-    if (cue_note_chord_) {
-        for (Note *note : notes_above_and_below_) {
-            if (note) {
-                muse::remove(cue_note_chord_->notes(), note);
+    if (Chord *cue = resolve(cue_note_chord_)) {
+        for (NoteId nid : notes_above_and_below_) {
+            if (Note *note = resolve(nid)) {
+                cue->detach_note(note);
             }
         }
-        delete cue_note_chord_;
-        cue_note_chord_ = nullptr;
+        cue_note_chord_ = {};
+        delete cue;
+    } else {
+        cue_note_chord_ = {};
     }
 
-    for (Note *&note : notes_above_and_below_) {
+    for (NoteId &nid : notes_above_and_below_) {
+        Note *note = resolve(nid);
+        nid = {};
         delete note;
-        note = nullptr;
     }
 
-    for (Accidental *&acc : accidentals_above_and_below_) {
+    for (AccidentalId &aid : accidentals_above_and_below_) {
+        Accidental *acc = resolve(aid);
+        aid = {};
         delete acc;
-        acc = nullptr;
     }
 }
 
+Chord *Ornament::cue_note_chord() const { return resolve(cue_note_chord_); }
+
+void Ornament::set_cue_note_chord(Chord *c) { cue_note_chord_ = EngravingObject::dom_handle(c); }
+
+void Ornament::set_note_above(Note *n) { notes_above_and_below_[0] = EngravingObject::dom_handle(n); }
+
+Accidental *Ornament::accidental_above() const { return resolve(accidentals_above_and_below_[0]); }
+
+Accidental *Ornament::accidental_below() const { return resolve(accidentals_above_and_below_[1]); }
+
+void Ornament::set_accidental_above(Accidental *a) { accidentals_above_and_below_[0] = EngravingObject::dom_handle(a); }
+
+void Ornament::set_accidental_below(Accidental *a) { accidentals_above_and_below_[1] = EngravingObject::dom_handle(a); }
+
+void Ornament::set_trill_old_compat_accidental(Accidental *a) { trill_old_compat_accidental_ = EngravingObject::dom_handle(a); }
+
+Note *Ornament::note_above() const { return resolve(notes_above_and_below_[0]); }
+
+Note *Ornament::note_below() const { return resolve(notes_above_and_below_[1]); }
+
 void Ornament::remove_impl(EngravingItem *e) {
-    if (e->is_accidental()) {
-        for (Accidental *&acc : accidentals_above_and_below_) {
-            if (e == acc) {
-                acc = nullptr;
+    if (e && e->is_accidental()) {
+        for (AccidentalId &acc_id : accidentals_above_and_below_) {
+            if (e->dom_id() == acc_id.id) {
+                acc_id = {};
                 e->removed();
             }
         }
@@ -103,26 +127,26 @@ void Ornament::remove_impl(EngravingItem *e) {
 }
 
 void Ornament::set_track_impl(track_idx_t val) {
-    for (Note *note : notes_above_and_below_) {
-        if (note) {
+    for (NoteId nid : notes_above_and_below_) {
+        if (Note *note = resolve(nid)) {
             note->set_track(val);
         }
     }
-    if (cue_note_chord_) {
-        cue_note_chord_->set_track(val);
+    if (Chord *cue = cue_note_chord()) {
+        cue->set_track(val);
     }
     track_ = val;
 }
 
 void Ornament::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
-    for (Accidental *accidental : accidentals_above_and_below_) {
+    for (Accidental *accidental : accidentals_above_and_below()) {
         if (accidental) {
             func(accidental);
         }
     }
-    if (cue_note_chord_) {
-        cue_note_chord_->scan_elements(func);
+    if (Chord *cue = cue_note_chord()) {
+        cue->scan_elements(func);
     }
 }
 
@@ -209,8 +233,8 @@ void Ornament::compute_notes_above_and_below(AccidentalState *acc_state) {
         return;
     }
 
-    if (cue_note_chord_ && !cue_note_chord_->ownership_parent()) {
-        cue_note_chord_->set_ownership_parent(parent_chord->segment());
+    if (Chord *cue = cue_note_chord(); cue && !cue->ownership_parent()) {
+        cue->set_ownership_parent(parent_chord->segment());
     }
 
     for (size_t i = 0; i < notes_above_and_below_.size(); ++i) {
@@ -222,13 +246,17 @@ void Ornament::compute_notes_above_and_below(AccidentalState *acc_state) {
             continue;
         }
 
-        Note *&note = notes_above_and_below_[i];
-        if (!note && above && cue_note_chord_) {
-            note = cue_note_chord_->up_note();
+        Note *note = resolve(notes_above_and_below_[i]);
+        if (!note && above) {
+            if (Chord *cue = cue_note_chord()) {
+                note = cue->up_note();
+                notes_above_and_below_[i] = EngravingObject::dom_handle(note);
+            }
         }
 
         if (!note) {
             note = main_note->clone();
+            notes_above_and_below_[i] = EngravingObject::dom_handle(note);
             Tie *tie = note->tie_for();
             if (tie) {
                 score()->remove_element_linked((EngravingItem *) tie);
@@ -252,9 +280,9 @@ void Ornament::compute_notes_above_and_below(AccidentalState *acc_state) {
             // key signature, but also any alteration present in the measure before this point.
             int interval_steps = above ? static_cast<int>(interval_above_value.step) : -static_cast<int>(interval_below_value.step);
             note->transpose_diatonic(interval_steps, false, true);
-            if (trill_old_compat_accidental_) {
+            if (resolve(trill_old_compat_accidental_)) {
                 map_old_trill_accidental(note, main_note);
-                trill_old_compat_accidental_ = nullptr;
+                trill_old_compat_accidental_ = {};
             } else {
                 int pitch_line = abs_step(note->tpc(), note->epitch());
                 AccidentalVal accidental_val = acc_state->accidental_val(pitch_line);
@@ -318,13 +346,13 @@ void Ornament::manage_accidental_visibility_rules(Note *note) {
 
 void Ornament::update_accidentals_above_and_below() {
     for (size_t i = 0; i < notes_above_and_below_.size(); ++i) {
-        Note *note = notes_above_and_below_[i];
+        Note *note = resolve(notes_above_and_below_[i]);
         Accidental *accidental = note ? note->accidental() : nullptr;
-        Accidental *&cur_accidental = accidentals_above_and_below_[i];
+        Accidental *cur_accidental = resolve(accidentals_above_and_below_[i]);
         if (show_cue_note() || !accidental) {
             if (cur_accidental) {
+                accidentals_above_and_below_[i] = {};
                 delete cur_accidental;
-                cur_accidental = nullptr;
             }
             continue;
         }
@@ -333,6 +361,7 @@ void Ornament::update_accidentals_above_and_below() {
                 cur_accidental = accidental->clone();
                 cur_accidental->set_ownership_parent(this);
                 cur_accidental->set_placement(i == 0 ? PlacementV::ABOVE : PlacementV::BELOW);
+                accidentals_above_and_below_[i] = EngravingObject::dom_handle(cur_accidental);
             } else {
                 cur_accidental->set_accidental_type(accidental->accidental_type());
                 cur_accidental->set_role(accidental->role());
@@ -349,10 +378,10 @@ void Ornament::update_cue_note() {
         if (note_above() && ownership_parent()) {
             note_above()->set_ownership_parent(parent_chord);
         }
-        if (cue_note_chord_) {
-            cue_note_chord_->notes().clear();
-            delete cue_note_chord_;
-            cue_note_chord_ = nullptr;
+        if (Chord *cue = resolve(cue_note_chord_)) {
+            cue->clear_notes();
+            cue_note_chord_ = {};
+            delete cue;
         }
         return;
     }
@@ -363,18 +392,20 @@ void Ornament::update_cue_note() {
 
     Note *cue_note = note_above();
     // If needed, create cue note
-    if (!cue_note_chord_) {
-        cue_note_chord_ = Factory::create_chord(parent_chord->segment());
-        cue_note_chord_->set_small(true);
+    Chord *cue = cue_note_chord();
+    if (!cue) {
+        cue = Factory::create_chord(parent_chord->segment());
+        cue_note_chord_ = EngravingObject::dom_handle(cue);
+        cue->set_small(true);
         cue_note->set_head_type(NoteHeadType::HEAD_QUARTER);
-        cue_note_chord_->add(cue_note);
-        cue_note->set_ownership_parent(cue_note_chord_);
+        cue->add(cue_note);
+        cue_note->set_ownership_parent(cue);
 
         EditParentheses::add_parentheses_to_notes(loia::Vec<Note *>::of(cue_note));
     }
-    cue_note_chord_->set_track(track());
-    cue_note_chord_->set_ownership_parent(parent_chord->segment());
-    cue_note_chord_->set_staff_move(parent_chord->staff_move());
+    cue->set_track(track());
+    cue->set_ownership_parent(parent_chord->segment());
+    cue->set_staff_move(parent_chord->staff_move());
     cue_note->update_line();
     cue_note->set_is_trill_cue_note(true);
 }
@@ -391,7 +422,8 @@ SymId Ornament::from_trill_type(TrillType trill_type) {
 
 void Ornament::map_old_trill_accidental(Note *note, const Note *main_note) {
     // Compatibility with trills pre-4.1
-    AccidentalVal old_compat_value = Accidental::subtype2value(trill_old_compat_accidental_->accidental_type());
+    Accidental *old_acc = resolve(trill_old_compat_accidental_);
+    AccidentalVal old_compat_value = Accidental::subtype2value(old_acc->accidental_type());
     AccidentalVal note_accidental_val = tpc2alter(note->tpc());
     int accidental_diff = static_cast<int>(old_compat_value) - static_cast<int>(note_accidental_val);
     note->transpose(Interval(0, accidental_diff), true);

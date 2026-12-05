@@ -491,7 +491,7 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
     loia::Vec<Lyrics *> lyrics_to_preserve;
     bool should_preserve_lyrics = false;
     if (!is_rest && cr) {
-        lyrics_to_preserve = cr->lyrics();
+        lyrics_to_preserve = cr->lyrics().to_vec();
         should_preserve_lyrics = !lyrics_to_preserve.empty();
     }
     bool lyrics_preserved = false;
@@ -547,7 +547,7 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
                 chord->set_stem_direction(stem_direction);
                 chord->add(note);
                 if (cr && cr->is_chord()) {
-                    loia::Vec<Chord *> grace_notes = to_chord(cr)->grace_notes();
+                    loia::Vec<Chord *> grace_notes = to_chord(cr)->grace_notes().to_vec();
                     for (Chord *grace : grace_notes) {
                         change_parent(grace, chord, chord->staff_idx());
                     }

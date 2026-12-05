@@ -138,9 +138,12 @@ public:
 
     void set_track_impl(track_idx_t val);
 
-    const loia::Vec<Lyrics *> &lyrics() const { return lyrics_; }
+    DomHandleRange<Lyrics> lyrics() const noexcept { return DomHandleRange<Lyrics>(score(), lyrics_.as_span()); }
 
-    loia::Vec<Lyrics *> &lyrics() { return lyrics_; }
+    const loia::Vec<LyricsId> &lyrics_ids() const noexcept { return lyrics_; }
+
+    void delete_all_lyrics();
+    loia::Vec<Lyrics *> take_lyrics();
 
     Lyrics *lyrics(int verse) const;
     Lyrics *lyrics(int verse, PlacementV) const;
@@ -153,7 +156,9 @@ public:
     void remove_delete_beam(bool beamed);
     void replace_beam(Beam *new_beam);
 
-    const ElementList &el() const { return el_; }
+    DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
+
+    const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
 
     //! TODO Look like a hack, see using
     void add_fermata(Fermata *f) { add_el(f); }
@@ -247,20 +252,11 @@ public:
 
 protected:
 
-    void add_el(EngravingItem *e) {
-        el_.push_back(e);
-        source_child_added(*this, e);
-    }
+    void add_el(EngravingItem *e);
+    bool remove_el(EngravingItem *e);
+    void delete_all_els();
 
-    bool remove_el(EngravingItem *e) {
-        if (!el_.remove(e)) return false;
-        source_child_removed(*this, e);
-        return true;
-    }
-
-    void clear_els() { el_.clear(); }
-
-    loia::Vec<Lyrics *> lyrics_;
+    loia::Vec<LyricsId> lyrics_;
 
     BeamId beam_{};
     BeamMode beam_mode_ = BeamMode::INVALID;
@@ -274,7 +270,7 @@ private:
 
     void process_siblings(loia::FnRef<void(EngravingItem *)> func);
 
-    ElementList el_;
+    loia::Vec<ItemId> el_;
     TDuration duration_type_;
     int staff_move_ = 0;        // -1, 0, +1, used for crossbeaming
     int stored_staff_move_ = 0; // used to remember and re-apply staff move if needed

@@ -2978,7 +2978,7 @@ void SlurTieLayout::calculate_direction(Tie *item) {
     const Measure *secondary_measure = secondary_chord ? secondary_chord->measure() : nullptr;
 
     if (item->slur_direction() == DirectionV::AUTO) {
-        loia::Vec<Note *> notes = primary_chord->notes();
+        loia::Vec<Note *> notes = primary_chord->notes().to_vec();
         size_t n = notes.size();
         StaffType *st = item->staff()->staff_type(primary_note ? primary_note->tick() : Fraction(0, 1));
         bool simple_exception = st && st->is_simple_tab_staff();

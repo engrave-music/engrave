@@ -1998,8 +1998,8 @@ TEST(Read, TimeSigRewriteUsesLinkedNoteIdentityAcrossTabOrder) {
         auto *tab_start = to_note(start->find_linked_in_staff(tab));
         auto *tab_end = to_note(end->find_linked_in_staff(tab));
         ASSERT_TRUE(tab_start && tab_end);
-        std::ranges::sort(tab_start->chord()->notes(), std::greater{}, &Note::string);
-        std::ranges::sort(tab_end->chord()->notes(), std::greater{}, &Note::string);
+        std::ranges::sort(tab_start->chord()->mut_note_ids(), std::greater{}, [&](NoteId id) { return master.resolve(id)->string(); });
+        std::ranges::sort(tab_end->chord()->mut_note_ids(), std::greater{}, [&](NoteId id) { return master.resolve(id)->string(); });
         ASSERT_EQ(tab_start->chord()->notes().back(), tab_start);
         ASSERT_EQ(tab_end->chord()->notes().back(), tab_end);
         auto *line = Factory::create_note_line(start);

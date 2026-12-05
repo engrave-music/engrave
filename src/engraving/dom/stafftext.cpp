@@ -42,18 +42,22 @@ StaffText::StaffText(DummyParentOr<Segment> parent, TextStyleType tid)
 }
 
 StaffText::StaffText(const StaffText &t) : StaffTextBase(t) {
-    if (t.sound_flag_) {
-        set_sound_flag(t.sound_flag_->clone());
+    if (SoundFlag *sf = t.sound_flag()) {
+        set_sound_flag(sf->clone());
     }
 }
 
-StaffText::~StaffText() { delete sound_flag_; }
+StaffText::~StaffText() {
+    SoundFlag *sf = resolve(sound_flag_);
+    sound_flag_ = {};
+    delete sf;
+}
 
 EngravingItem *StaffText::linked_clone_impl() {
     StaffText *clone = static_cast<StaffText *>(StaffTextBase::linked_clone_impl());
 
-    if (clone->sound_flag_ && sound_flag_) {
-        mutate_link_objects(clone->sound_flag_, sound_flag_);
+    if (SoundFlag *clone_sf = clone->sound_flag(), *self_sf = sound_flag(); clone_sf && self_sf) {
+        mutate_link_objects(clone_sf, self_sf);
     }
 
     return clone;
@@ -67,8 +71,8 @@ PropertyValue StaffText::property_default_impl(Pid id) const {
 }
 
 void StaffText::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
-    if (sound_flag_) {
-        sound_flag_->scan_elements(func);
+    if (SoundFlag *sf = sound_flag()) {
+        sf->scan_elements(func);
     }
 
     StaffTextBase::scan_elements_impl(func);
@@ -112,25 +116,25 @@ void StaffText::remove_impl(EngravingItem *e) {
 void StaffText::set_track_impl(track_idx_t idx) {
     StaffTextBase::set_track_impl(idx);
 
-    if (sound_flag_) {
-        sound_flag_->set_track(idx);
+    if (SoundFlag *sf = sound_flag()) {
+        sf->set_track(idx);
     }
 }
 
-bool StaffText::has_sound_flag() const { return sound_flag_ != nullptr; }
+bool StaffText::has_sound_flag() const { return sound_flag() != nullptr; }
 
-SoundFlag *StaffText::sound_flag() const { return sound_flag_; }
+SoundFlag *StaffText::sound_flag() const { return resolve(sound_flag_); }
 
 void StaffText::set_sound_flag(SoundFlag *flag) {
-    if (sound_flag_ == flag) {
+    if (sound_flag() == flag) {
         return;
     }
 
-    sound_flag_ = flag;
+    sound_flag_ = EngravingObject::dom_handle(flag);
 
-    if (sound_flag_) {
-        sound_flag_->set_ownership_parent(this);
-        sound_flag_->set_track(track());
+    if (flag) {
+        flag->set_ownership_parent(this);
+        flag->set_track(track());
     }
 
     trigger_layout();

@@ -173,8 +173,8 @@ FretDiagram::FretDiagram(const FretDiagram &f) : EngravingItem(f) {
     show_fingering_ = f.show_fingering_;
     fingering_ = f.fingering_;
 
-    if (f.harmony_) {
-        Harmony *h = f.harmony_->clone();
+    if (Harmony *src_h = f.harmony()) {
+        Harmony *h = src_h->clone();
         add(h);
     }
 }
@@ -194,16 +194,18 @@ void FretDiagram::init_default_values() {
 }
 
 FretDiagram::~FretDiagram() {
-    if (harmony_) {
-        delete harmony_;
-    }
+    Harmony *h = resolve(harmony_);
+    harmony_ = {};
+    delete h;
 }
+
+Harmony *FretDiagram::harmony() const { return resolve(harmony_); }
 
 EngravingItem *FretDiagram::linked_clone_impl() {
     FretDiagram *e = clone();
     e->set_autoplace(true);
-    if (harmony_) {
-        EngravingItem *new_harmony = harmony_->linked_clone();
+    if (Harmony *h = harmony()) {
+        EngravingItem *new_harmony = h->linked_clone();
         e->add(new_harmony);
     }
     mutate_link_objects(e, this);
@@ -647,31 +649,39 @@ Font FretDiagram::fingering_font() const {
     return f;
 }
 
-loia::String FretDiagram::harmony_plain_text() const { return harmony_ ? harmony_->plain_text() : loia::String(); }
+loia::String FretDiagram::harmony_plain_text() const {
+    Harmony *h = harmony();
+    return h ? h->plain_text() : loia::String();
+}
 
-loia::String FretDiagram::harmony_display_text() const { return harmony_ ? harmony_->display_name() : loia::String(); }
+loia::String FretDiagram::harmony_display_text() const {
+    Harmony *h = harmony();
+    return h ? h->display_name() : loia::String();
+}
 
 ///   if this is being done by the user, use undoSetHarmony instead
 
 void FretDiagram::set_harmony(loia::String harmony_text) {
-    if (!harmony_) {
-        Harmony *h = Factory::create_harmony(this);
+    Harmony *h = harmony();
+    if (!h) {
+        h = Factory::create_harmony(this);
         add(h);
     }
 
-    harmony_->set_harmony(harmony_text);
-    harmony_->set_xml_text(harmony_->harmony_name());
+    h->set_harmony(harmony_text);
+    h->set_xml_text(h->harmony_name());
     trigger_layout();
 }
 
 void FretDiagram::add_impl(EngravingItem *e) {
     e->set_ownership_parent(this);
     if (e->is_harmony()) {
-        harmony_ = to_harmony(e);
+        Harmony *h = to_harmony(e);
+        harmony_ = EngravingObject::dom_handle(h);
 
-        harmony_->set_track(track());
+        h->set_track(track());
 
-        if (harmony_->harmony_name().empty()) {
+        if (h->harmony_name().empty()) {
             if (s_diagram_pattern_to_harmonies_map.empty()) {
                 read_harmony_to_diagram_file(::mu::engraving::harmony_to_diagram_file_path);
             }
@@ -680,7 +690,7 @@ void FretDiagram::add_impl(EngravingItem *e) {
             if (!pattern.empty()) {
                 loia::Vec<loia::String> matched_harmonies = muse::value(s_diagram_pattern_to_harmonies_map, pattern);
                 if (!matched_harmonies.empty()) {
-                    harmony_->set_harmony(matched_harmonies.front());
+                    h->set_harmony(matched_harmonies.front());
                 }
             }
         }
@@ -694,12 +704,12 @@ void FretDiagram::add_impl(EngravingItem *e) {
 }
 
 void FretDiagram::remove_impl(EngravingItem *e) {
-    if (e == harmony_) {
-        harmony_ = nullptr;
+    if (e && e->dom_id() == harmony_.id) {
+        harmony_ = {};
         source_child_removed(*this, e);
         e->removed();
     } else {
-        LOGW("FretDiagram: cannot remove <%s>\n", e->type_name());
+        LOGW("FretDiagram: cannot remove <%s>\n", e ? e->type_name() : "null");
     }
 }
 
@@ -707,8 +717,8 @@ void FretDiagram::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
 
     // don't display harmony in palette
-    if (harmony_) {
-        func(harmony_);
+    if (Harmony *h = harmony()) {
+        func(h);
     }
 }
 
@@ -797,8 +807,8 @@ PropertyValue FretDiagram::property_default_impl(Pid pid) const {
 void FretDiagram::set_track_impl(track_idx_t val) {
     EngravingItem::set_track_impl(val);
 
-    if (harmony_) {
-        harmony_->set_track(val);
+    if (Harmony *h = harmony()) {
+        h->set_track(val);
     }
 }
 

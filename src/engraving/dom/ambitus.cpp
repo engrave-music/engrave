@@ -49,8 +49,8 @@ Ambitus::Ambitus(DummyParentOr<Segment> parent) : EngravingItem(ElementType::AMB
     top_tpc_ = Tpc::TPC_INVALID;
     bottom_tpc_ = Tpc::TPC_INVALID;
 
-    top_accidental_ = Factory::create_accidental(this);
-    bottom_accidental_ = Factory::create_accidental(this);
+    top_accidental_ = EngravingObject::dom_handle(Factory::create_accidental(this));
+    bottom_accidental_ = EngravingObject::dom_handle(Factory::create_accidental(this));
 }
 
 Ambitus::Ambitus(const Ambitus &a) : EngravingItem(a) {
@@ -60,11 +60,17 @@ Ambitus::Ambitus(const Ambitus &a) : EngravingItem(a) {
     has_line_ = a.has_line_;
     line_width_ = a.line_width_;
 
-    top_accidental_ = a.top_accidental_->clone();
-    top_accidental_->set_ownership_parent(this);
+    if (Accidental *ta = a.top_accidental()) {
+        Accidental *cloned = ta->clone();
+        cloned->set_ownership_parent(this);
+        top_accidental_ = EngravingObject::dom_handle(cloned);
+    }
 
-    bottom_accidental_ = a.bottom_accidental_->clone();
-    bottom_accidental_->set_ownership_parent(this);
+    if (Accidental *ba = a.bottom_accidental()) {
+        Accidental *cloned = ba->clone();
+        cloned->set_ownership_parent(this);
+        bottom_accidental_ = EngravingObject::dom_handle(cloned);
+    }
 
     top_pitch_ = a.top_pitch_;
     top_tpc_ = a.top_tpc_;
@@ -73,9 +79,17 @@ Ambitus::Ambitus(const Ambitus &a) : EngravingItem(a) {
 }
 
 Ambitus::~Ambitus() {
-    delete top_accidental_;
-    delete bottom_accidental_;
+    Accidental *ta = resolve(top_accidental_);
+    top_accidental_ = {};
+    delete ta;
+    Accidental *ba = resolve(bottom_accidental_);
+    bottom_accidental_ = {};
+    delete ba;
 }
+
+Accidental *Ambitus::top_accidental() const { return resolve(top_accidental_); }
+
+Accidental *Ambitus::bottom_accidental() const { return resolve(bottom_accidental_); }
 
 double Ambitus::mag_impl() const { return staff() ? staff()->staff_mag(tick()) : 1.0; }
 
@@ -109,8 +123,8 @@ void Ambitus::set_track_impl(track_idx_t t) {
             top_pitch_ = ranges.top_pitch;
             bottom_pitch_ = ranges.bottom_pitch;
 
-            top_accidental_->set_track(t);
-            bottom_accidental_->set_track(t);
+            if (Accidental *ta = top_accidental()) ta->set_track(t);
+            if (Accidental *ba = bottom_accidental()) ba->set_track(t);
         }
     }
 }
@@ -184,12 +198,12 @@ void Ambitus::set_bottom_tpc(int val, bool apply_logic) {
 
 void Ambitus::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
-    if (top_accidental_->accidental_type() != AccidentalType::NONE) {
-        func(top_accidental_);
+    if (Accidental *ta = top_accidental(); ta && ta->accidental_type() != AccidentalType::NONE) {
+        func(ta);
     }
 
-    if (bottom_accidental_->accidental_type() != AccidentalType::NONE) {
-        func(bottom_accidental_);
+    if (Accidental *ba = bottom_accidental(); ba && ba->accidental_type() != AccidentalType::NONE) {
+        func(ba);
     }
 }
 
@@ -314,8 +328,8 @@ bool Ambitus::set_property_impl(Pid property_id, const PropertyValue &v) {
             break;
         case Pid::COLOR:
         case Pid::VISIBLE:
-            top_accidental_->set_property(property_id, v);
-            bottom_accidental_->set_property(property_id, v);
+            if (Accidental *ta = top_accidental()) ta->set_property(property_id, v);
+            if (Accidental *ba = bottom_accidental()) ba->set_property(property_id, v);
             EngravingItem::set_property_impl(property_id, v);
             break;
         default: return EngravingItem::set_property_impl(property_id, v);

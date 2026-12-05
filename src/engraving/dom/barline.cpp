@@ -50,12 +50,18 @@ BarLine::BarLine(const BarLine &bl) : EngravingItem(bl) {
     bar_line_type_ = bl.bar_line_type_;
     play_count_ = bl.play_count_;
 
-    for (EngravingItem *e : bl.el_) {
+    for (EngravingItem *e : bl.el()) {
         add(e->clone());
     }
 }
 
-BarLine::~BarLine() { muse::delete_all(el_); }
+BarLine::~BarLine() {
+    loia::Vec<ItemId> owned = loia::move(el_);
+    el_.clear();
+    for (ItemId id : owned) {
+        delete resolve(id);
+    }
+}
 
 void BarLine::set_ownership_parent(DummyParentOr<Segment> parent) { EngravingItem::set_ownership_parent(parent); }
 
@@ -300,15 +306,15 @@ void BarLine::style_changed_impl() {
 
 void BarLine::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     func(this);
-    for (EngravingItem *e : el_) {
-        e->scan_elements(func);
+    for (EngravingItem *e : el()) {
+        if (e) e->scan_elements(func);
     }
 }
 
 void BarLine::set_track_impl(track_idx_t t) {
     EngravingItem::set_track_impl(t);
-    for (EngravingItem *e : el_) {
-        e->set_track(t);
+    for (EngravingItem *e : el()) {
+        if (e) e->set_track(t);
     }
 }
 
@@ -318,7 +324,8 @@ void BarLine::add_impl(EngravingItem *e) {
         case ElementType::ARTICULATION:
         case ElementType::SYMBOL:
         case ElementType::IMAGE:
-            el_.push_back(e);
+            assert(!e->dom_id().is_null());
+            el_.push_back(EngravingObject::dom_handle(e));
             set_generated(false);
             source_child_added(*this, e);
             e->added();
@@ -332,8 +339,8 @@ void BarLine::remove_impl(EngravingItem *e) {
         case ElementType::ARTICULATION:
         case ElementType::SYMBOL:
         case ElementType::IMAGE:
-            if (!el_.remove(e)) {
-                LOGD("BarLine::remove(): cannot find %s", e->type_name());
+            if (!e || e->dom_id().is_null() || !muse::remove(el_, EngravingObject::dom_handle(e))) {
+                LOGD("BarLine::remove(): cannot find %s", e ? e->type_name() : "null");
             } else {
                 source_child_removed(*this, e);
                 e->removed();

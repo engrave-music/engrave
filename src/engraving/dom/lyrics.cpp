@@ -49,7 +49,6 @@ static const ElementStyle lyrics_element_style = ElementStyle::of(StyledProperty
 //---------------------------------------------------------
 
 Lyrics::Lyrics(DummyParentOr<ChordRest> parent) : TextBase(ElementType::LYRICS, parent, TextStyleType::LYRICS_ODD, ElementFlag::ON_STAFF) {
-    separator_ = 0;
     init_element_style(&::mu::engraving::lyrics_element_style);
     verse_ = 0;
     ticks_ = Fraction(0, 1);
@@ -60,16 +59,20 @@ Lyrics::Lyrics(const Lyrics &l) : TextBase(l) {
     verse_ = l.verse_;
     ticks_ = l.ticks_;
     syllabic_ = l.syllabic_;
-    separator_ = 0;
 }
 
 Lyrics::~Lyrics() {
-    if (separator_) {
-        LyricsLine *separ = separator_;
+    if (LyricsLine *separ = resolve(separator_)) {
         remove(separ);
         delete separ;
+    } else {
+        separator_ = {};
     }
 }
+
+LyricsLine *Lyrics::separator() const { return resolve(separator_); }
+
+void Lyrics::set_separator(LyricsLine *s) { separator_ = EngravingObject::dom_handle(s); }
 
 //---------------------------------------------------------
 //   add
@@ -78,7 +81,7 @@ Lyrics::~Lyrics() {
 void Lyrics::add_impl(EngravingItem *el) {
     if (el->is_lyrics_line()) {
         LyricsLine *separator = to_lyrics_line(el);
-        separator_ = separator;
+        separator_ = EngravingObject::dom_handle(separator);
         score()->add_unmanaged_spanner(separator);
     } else {
         LOGD("Lyrics::add: unknown element %s", el->type_name());
@@ -92,11 +95,10 @@ void Lyrics::add_impl(EngravingItem *el) {
 void Lyrics::remove_impl(EngravingItem *el) {
     if (el->is_lyrics_line()) {
         // only if separator still exists and is the right one
-        if (separator_ && el == separator_) {
+        if (LyricsLine *separ = resolve(separator_); separ && el == separ) {
             // Lyrics::remove() and LyricsLine::removeUnmanaged() call each other;
             // be sure each finds a clean context
-            LyricsLine *separ = separator_;
-            separator_ = 0;
+            separator_ = {};
             separ->remove_unmanaged();
         }
     } else {
@@ -108,7 +110,7 @@ void Lyrics::remove_impl(EngravingItem *el) {
 //   isMelisma
 //---------------------------------------------------------
 
-bool Lyrics::is_melisma() const { return ticks_ > Fraction(0, 1) || (separator_ && source_melisma()); }
+bool Lyrics::is_melisma() const { return ticks_ > Fraction(0, 1) || (separator() && source_melisma()); }
 
 bool Lyrics::source_melisma() const {
     // entered as melisma using underscore?
@@ -203,8 +205,8 @@ void Lyrics::remove_from_score() {
         }
     }
 
-    if (separator_) {
-        LyricsLine *separ = separator_;
+    if (LyricsLine *separ = resolve(separator_)) {
+        separator_ = {};
         separ->remove_unmanaged();
         delete separ;
     }
@@ -317,9 +319,9 @@ PropertyValue Lyrics::property_default_impl(Pid id) const {
 }
 
 void Lyrics::trigger_layout_impl() const {
-    if (separator_) {
+    if (LyricsLine *separ = separator()) {
         // The separator may extend to next system(s), so we must use Spanner::triggerLayout()
-        separator_->trigger_layout();
+        separ->trigger_layout();
     } else {
         // In this case is ok to use EngravingItem::triggerLayout()
         EngravingItem::trigger_layout_impl();
@@ -406,8 +408,8 @@ void Lyrics::remove_invalid_segments() {
     if (end_chord == last_chord_rest && last_chord_rest && last_chord_rest->has_following_jump_item()) return;
     if (chord_rest() && source_melisma() && ticks_ < chord_rest()->ticks()) {
         set_ticks(Fraction(0, 1));
-        if (separator_) {
-            LyricsLine *separ = separator_;
+        if (LyricsLine *separ = resolve(separator_)) {
+            separator_ = {};
             separ->set_ticks(Fraction(0, 1));
             separ->remove_unmanaged();
             delete separ;

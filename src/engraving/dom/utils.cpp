@@ -1580,7 +1580,7 @@ void update_percussion_notes(Chord *c, const Drumset *drumset) {
     for (Chord *ch : c->grace_notes()) {
         update_percussion_notes(ch, drumset);
     }
-    loia::Vec<Note *> lnotes(c->notes()); // we need a copy!
+    loia::Vec<Note *> lnotes = c->notes().to_vec(); // we need a copy!
     for (Note *note : lnotes) {
         if (!drumset) {
             note->set_line(0);

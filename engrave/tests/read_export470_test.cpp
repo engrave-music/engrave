@@ -1962,9 +1962,9 @@ TEST(Export470, ReconstructsCrossMeasureStaffVoiceGraceAndUnisonEndpoints) {
     auto *source_registry = master_of(**document).eid_register();
     auto *target = to_note(source_registry->item_from_eid(EID::from_std_string(std::string_view("I_I"))));
     ASSERT_TRUE(target);
-    auto &source_unisons = target->chord()->notes();
+    auto &source_unisons = target->chord()->mut_note_ids();
     ASSERT_EQ(source_unisons.size(), 3u);
-    const auto tied = std::ranges::find(source_unisons, target);
+    const auto tied = std::ranges::find(source_unisons, EngravingObject::dom_handle(target));
     ASSERT_NE(tied, source_unisons.end());
     // Make the tied note the second equal key on the wire, which the reader inserts third.
     std::iter_swap(tied, source_unisons.begin() + 1);

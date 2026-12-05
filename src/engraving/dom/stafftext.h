@@ -48,13 +48,16 @@ public:
 
     bool has_sound_flag() const;
     SoundFlag *sound_flag() const;
+
+    SoundFlagId sound_flag_id() const noexcept { return sound_flag_; }
+
     void set_sound_flag(SoundFlag *flag);
 
 private:
     friend struct PropertyDispatch;
     PropertyValue property_default_impl(Pid id) const;
 
-    SoundFlag *sound_flag_ = nullptr;
+    SoundFlagId sound_flag_{};
 };
 } // namespace mu::engraving
 #endif // MU_ENGRAVING_STAFFTEXT_H

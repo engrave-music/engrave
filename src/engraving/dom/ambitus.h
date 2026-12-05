@@ -72,9 +72,13 @@ public:
 
     int bottom_tpc() const { return bottom_tpc_; }
 
-    Accidental *top_accidental() const { return top_accidental_; }
+    Accidental *top_accidental() const;
 
-    Accidental *bottom_accidental() const { return bottom_accidental_; }
+    Accidental *bottom_accidental() const;
+
+    AccidentalId top_accidental_id() const noexcept { return top_accidental_; }
+
+    AccidentalId bottom_accidental_id() const noexcept { return bottom_accidental_; }
 
     void set_note_head_group(NoteHeadGroup val) { note_head_group_ = val; }
 
@@ -141,8 +145,8 @@ private:
     DirectionH direction_ = ::mu::engraving::Ambitus::direction_default;
     bool has_line_ = ::mu::engraving::Ambitus::hasline_default;
     Spatium line_width_;
-    Accidental *top_accidental_ = nullptr;
-    Accidental *bottom_accidental_ = nullptr;
+    AccidentalId top_accidental_{};
+    AccidentalId bottom_accidental_{};
     int top_pitch_ = ::mu::engraving::invalid_pitch, bottom_pitch_ = ::mu::engraving::invalid_pitch;
     int top_tpc_ = Tpc::TPC_INVALID, bottom_tpc_ = Tpc::TPC_INVALID;
 };

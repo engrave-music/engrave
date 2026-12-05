@@ -390,15 +390,15 @@ private:
     int find_hairpin(const Hairpin *tl) const;
     int find_ottava(const Ottava *tl) const;
     int find_trill(const Trill *tl) const;
-    void chord(Chord *chord, staff_idx_t staff, const loia::Vec<Lyrics *> &ll, bool use_drumset);
-    void rest(Rest *chord, staff_idx_t staff, const loia::Vec<Lyrics *> &ll);
+    void chord(Chord *chord, staff_idx_t staff, DomHandleRange<Lyrics> ll, bool use_drumset);
+    void rest(Rest *chord, staff_idx_t staff, DomHandleRange<Lyrics> ll);
     void clef(staff_idx_t staff, const ClefType ct, const loia::String &extra_attributes = {});
     void timesig(const TimeSig *tsig, staff_idx_t staff);
     void keysig(const KeySig *ks, ClefType ct, staff_idx_t staff = 0);
     void barline_left(const Measure *const m, const track_idx_t track);
     void barline_middle(const BarLine *bl);
     void barline_right(const Measure *const m, const track_idx_t strack, const track_idx_t etrack);
-    void lyrics(const loia::Vec<Lyrics *> &ll, const track_idx_t trk);
+    void lyrics(DomHandleRange<Lyrics> ll, const track_idx_t trk);
     void work(const MeasureBase *measure);
     void calc_div_move_to_tick(const Fraction &t, const Fraction &stretch = {1, 1});
     void calc_divisions();
@@ -3112,7 +3112,7 @@ void ExportMusicXml::chord_attributes(Chord *chord, Notations &notations, TrillH
         fermatas(fl, xml_, notations);
     }
 
-    const loia::Vec<Articulation *> na = chord->articulations();
+    const auto na = chord->articulations();
     // first the attributes whose elements are children of <articulations>
     for (const Articulation *a : na) {
         SymId sid = a->sym_id();
@@ -3737,7 +3737,7 @@ static void write_fingering(XmlWriter &xml, Notations &notations, const Note *co
 //   writeNotationSymbols
 //---------------------------------------------------------
 
-static void write_notation_symbols(XmlWriter &xml, Notations &notations, const ElementList &elist, bool exclude_parentheses) {
+static void write_notation_symbols(XmlWriter &xml, Notations &notations, DomHandleRange<EngravingItem> elist, bool exclude_parentheses) {
     for (const EngravingItem *e : elist) {
         if (!e->is_symbol()) {
             continue;
@@ -3923,7 +3923,7 @@ loia::String ExportMusicXml::element_position(const ExportMusicXml *const exp_mx
  For a single-staff part, \a staff equals zero, suppressing the <staff> element.
  */
 
-void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const loia::Vec<Lyrics *> &ll, bool use_drumset) {
+void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, DomHandleRange<Lyrics> ll, bool use_drumset) {
     Part *part = chord->score()->staff(chord->track() / ::mu::engraving::voices)->part();
     size_t part_nr = muse::index_of(score_->parts(), part);
     int inst_nr = muse::value(instr_map_, part->instrument(tick_), -1);
@@ -3935,7 +3935,7 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const loia::Vec<Lyri
     for (EngravingItem* e : chord->el())
           LOGD("chord %p el %p", chord, e);
      */
-    loia::Vec<Note *> nl = chord->notes();
+    const auto nl = chord->notes();
     bool grace = chord->is_grace();
 #ifdef DEBUG_TICK
     LOGD() << "oldtick " << fractionToStdString(tick()) << " grace " << grace;
@@ -4148,7 +4148,7 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, const loia::Vec<Lyri
  For a single-staff part, \a staff equals zero, suppressing the <staff> element.
  */
 
-void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, const loia::Vec<Lyrics *> &ll) {
+void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, DomHandleRange<Lyrics> ll) {
     static constexpr char table2[] = "CDEFGAB";
 #ifdef DEBUG_TICK
     LOGD() << "oldtick " << fractionToStdString(tick());
@@ -5765,7 +5765,7 @@ void ExportMusicXml::dynamic(Dynamic const *const dyn, staff_idx_t staff) {
 //   lyrics
 //---------------------------------------------------------
 
-void ExportMusicXml::lyrics(const loia::Vec<Lyrics *> &ll, const track_idx_t trk) {
+void ExportMusicXml::lyrics(DomHandleRange<Lyrics> ll, const track_idx_t trk) {
     for (const Lyrics *l : ll) {
         if (l && !l->xml_text().empty()) {
             if ((l)->track() == trk) {

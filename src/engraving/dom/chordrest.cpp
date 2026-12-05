@@ -84,22 +84,59 @@ ChordRest::ChordRest(ElementType type, const ChordRest &cr, bool link) : Duratio
     is_small_ = cr.is_small_;
     cross_measure_ = cr.cross_measure_;
 
-    for (Lyrics *l : cr.lyrics_) { // make deep copy
+    for (Lyrics *l : cr.lyrics()) { // make deep copy
         Lyrics *nl = Factory::copy_lyrics(*l);
         if (link) {
             nl->link_to(l);
         }
         nl->set_ownership_parent(this);
         nl->set_track(track());
-        lyrics_.push_back(nl);
+        assert(!nl->dom_id().is_null());
+        lyrics_.push_back(EngravingObject::dom_handle(nl));
     }
 }
 
 void ChordRest::unlink_tracked_impl() {
     DurationElement::unlink_tracked_impl();
-    for (Lyrics *l : lyrics_) {
-        l->unlink_tracked();
+    for (Lyrics *l : lyrics()) {
+        if (l) l->unlink_tracked();
     }
+}
+
+void ChordRest::add_el(EngravingItem *e) {
+    assert(e && !e->dom_id().is_null());
+    el_.push_back(EngravingObject::dom_handle(e));
+    source_child_added(*this, e);
+}
+
+bool ChordRest::remove_el(EngravingItem *e) {
+    if (!e || e->dom_id().is_null() || !muse::remove(el_, EngravingObject::dom_handle(e))) {
+        return false;
+    }
+    source_child_removed(*this, e);
+    return true;
+}
+
+void ChordRest::delete_all_els() {
+    loia::Vec<ItemId> owned = loia::move(el_);
+    el_.clear();
+    for (ItemId id : owned) {
+        delete resolve(id);
+    }
+}
+
+void ChordRest::delete_all_lyrics() {
+    loia::Vec<LyricsId> owned = loia::move(lyrics_);
+    lyrics_.clear();
+    for (LyricsId lid : owned) {
+        delete resolve(lid);
+    }
+}
+
+loia::Vec<Lyrics *> ChordRest::take_lyrics() {
+    loia::Vec<Lyrics *> taken = lyrics().to_vec();
+    lyrics_.clear();
+    return taken;
 }
 
 ChordRest::~ChordRest() {
@@ -107,8 +144,8 @@ ChordRest::~ChordRest() {
     if (has_layout_data()) {
         if (auto *b = ldata()->rendered_beam.value_or(authored)) b->remove_rendered(this);
     }
-    muse::delete_all(lyrics_);
-    muse::delete_all(el_);
+    delete_all_lyrics();
+    delete_all_els();
 
     if (authored) {
         authored->remove_element_id(dom_handle<ChordRest>());
@@ -169,11 +206,14 @@ void ChordRest::add_impl(EngravingItem *e) {
         case ElementType::ARTICULATION: // for backward compatibility
             LOGD("ChordRest::add: unknown element %s", e->type_name());
             break;
-        case ElementType::LYRICS:
-            lyrics_.push_back(to_lyrics(e));
+        case ElementType::LYRICS: {
+            Lyrics *l = to_lyrics(e);
+            assert(!l->dom_id().is_null());
+            lyrics_.push_back(EngravingObject::dom_handle(l));
             source_child_added(*this, e);
             e->added();
             break;
+        }
         default: EngravingItem::add_impl(e); break;
     }
 }
@@ -181,8 +221,9 @@ void ChordRest::add_impl(EngravingItem *e) {
 void ChordRest::remove_impl(EngravingItem *e) {
     switch (e->type()) {
         case ElementType::LYRICS: {
-            to_lyrics(e)->remove_from_score();
-            auto i = std::find(lyrics_.begin(), lyrics_.end(), to_lyrics(e));
+            Lyrics *l = to_lyrics(e);
+            l->remove_from_score();
+            auto i = std::find(lyrics_.begin(), lyrics_.end(), EngravingObject::dom_handle(l));
             if (i != lyrics_.end()) {
                 lyrics_.erase(i);
                 source_child_removed(*this, e);
@@ -343,20 +384,26 @@ void ChordRest::set_track_impl(track_idx_t val) {
 }
 
 void ChordRest::set_score_impl(Score *s) {
-    Beam *b = resolve(beam_);
+    Score *old_score = this->score();
+    Score *resolver = old_score ? old_score : s;
+    Beam *b = resolve_dom_handle(resolver, beam_);
     Tuplet *t = tuplet();
     EngravingItem::set_score_impl(s);
     if (b) {
         b->set_score(s);
     }
-    for (Lyrics *l : lyrics_) {
-        l->set_score(s);
+    for (LyricsId lid : lyrics_) {
+        if (Lyrics *l = resolve_dom_handle(resolver, lid)) {
+            l->set_score(s);
+        }
     }
     if (t) {
         t->set_score(s);
     }
-    for (EngravingItem *e : el_) {
-        e->set_score(s);
+    for (ItemId id : el_) {
+        if (EngravingItem *e = resolve_dom_handle(resolver, id)) {
+            e->set_score(s);
+        }
     }
 }
 
@@ -364,14 +411,14 @@ void ChordRest::process_siblings(loia::FnRef<void(EngravingItem *)> func) {
     if (Beam *b = resolve(beam_)) {
         func(b);
     }
-    for (Lyrics *l : lyrics_) {
-        func(l);
+    for (Lyrics *l : lyrics()) {
+        if (l) func(l);
     }
     if (Tuplet *t = tuplet()) {
         func(t);
     }
-    for (EngravingItem *e : el_) {
-        func(e);
+    for (EngravingItem *e : el()) {
+        if (e) func(e);
     }
 }
 
@@ -384,8 +431,8 @@ void ChordRest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
             b->scan_elements(func);
         }
     }
-    for (Lyrics *l : lyrics_) {
-        l->scan_elements(func);
+    for (Lyrics *l : lyrics()) {
+        if (l) l->scan_elements(func);
     }
     DurationElement *de = this;
     while (Tuplet *t = de->tuplet()) {
@@ -409,8 +456,8 @@ void ChordRest::set_melisma_end(bool v) {
 }
 
 Lyrics *ChordRest::lyrics(int verse) const {
-    for (Lyrics *l : lyrics_) {
-        if (l->verse() == verse) {
+    for (Lyrics *l : lyrics()) {
+        if (l && l->verse() == verse) {
             return l;
         }
     }
@@ -418,8 +465,8 @@ Lyrics *ChordRest::lyrics(int verse) const {
 }
 
 Lyrics *ChordRest::lyrics(int verse, PlacementV p) const {
-    for (Lyrics *l : lyrics_) {
-        if (l->placement() == p && l->verse() == verse) {
+    for (Lyrics *l : lyrics()) {
+        if (l && l->placement() == p && l->verse() == verse) {
             return l;
         }
     }
@@ -432,8 +479,8 @@ Lyrics *ChordRest::lyrics(int verse, PlacementV p) const {
 int ChordRest::last_verse(PlacementV p) const {
     int last_verse = -1;
 
-    for (Lyrics *l : lyrics_) {
-        if (l->placement() == p && l->verse() > last_verse) {
+    for (Lyrics *l : lyrics()) {
+        if (l && l->placement() == p && l->verse() > last_verse) {
             last_verse = l->verse();
         }
     }
@@ -450,10 +497,8 @@ void ChordRest::remove_markings(bool keep_tremolo) {
     if (is_chord()) {
         to_chord(this)->remove_markings_impl(keep_tremolo);
     }
-    muse::delete_all(el());
-    clear_els();
-    muse::delete_all(lyrics());
-    lyrics().clear();
+    delete_all_els();
+    delete_all_lyrics();
 }
 
 bool ChordRest::is_before_impl(const EngravingItem *o) const {

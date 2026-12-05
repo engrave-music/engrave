@@ -90,7 +90,9 @@ public:
 
     bool show_tips() const;
 
-    const ElementList *el() const { return &el_; }
+    DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
+
+    const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
 
     void set_bar_line_type(BarLineType i) { bar_line_type_ = i; }
 
@@ -137,7 +139,7 @@ private:
     int span_to_ = 0;
     BarLineType bar_line_type_ = BarLineType::NORMAL;
 
-    ElementList el_; ///< fermata or other articulations
+    loia::Vec<ItemId> el_; ///< fermata or other articulations
 
     int play_count_ = -1; // For use during copy & paste
 };

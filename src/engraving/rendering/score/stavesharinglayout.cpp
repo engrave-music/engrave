@@ -519,8 +519,8 @@ bool StaveSharingLayout::is_unison(track_idx_t prev_track, track_idx_t next_trac
                 return false;
             }
 
-            const loia::Vec<Note *> &notes1 = c1->notes();
-            const loia::Vec<Note *> &notes2 = c2->notes();
+            const auto notes1 = c1->notes();
+            const auto notes2 = c2->notes();
             if (notes1.size() != notes2.size()) {
                 return false;
             }
@@ -549,8 +549,8 @@ bool StaveSharingLayout::is_unison(track_idx_t prev_track, track_idx_t next_trac
             return false;
         }
 
-        const loia::Vec<Chord *> &grace1 = c1->grace_notes();
-        const loia::Vec<Chord *> &grace2 = c2->grace_notes();
+        const auto grace1 = c1->grace_notes();
+        const auto grace2 = c2->grace_notes();
         if (grace1.size() != grace2.size()) {
             return false;
         }
@@ -617,8 +617,8 @@ bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_
                 return false;
             }
 
-            const loia::Vec<Note *> &notes1 = c1->notes();
-            const loia::Vec<Note *> &notes2 = c2->notes();
+            const auto notes1 = c1->notes();
+            const auto notes2 = c2->notes();
             if (notes1.size() != notes2.size()) {
                 return false;
             }
@@ -666,8 +666,8 @@ bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_
             return false;
         }
 
-        const loia::Vec<Chord *> &grace1 = c1->grace_notes();
-        const loia::Vec<Chord *> &grace2 = c2->grace_notes();
+        const auto grace1 = c1->grace_notes();
+        const auto grace2 = c2->grace_notes();
         if (grace1.size() != grace2.size()) {
             return false;
         }
@@ -960,8 +960,8 @@ bool StaveSharingLayout::check_spanners_for_same_voice(track_idx_t prev_track, t
 }
 
 bool StaveSharingLayout::check_articulations_for_same_voice(Chord *chord1, Chord *chord2) {
-    const loia::Vec<Articulation *> &articulations1 = chord1->articulations();
-    const loia::Vec<Articulation *> &articulations2 = chord2->articulations();
+    const auto articulations1 = chord1->articulations();
+    const auto articulations2 = chord2->articulations();
 
     if (articulations1.size() != articulations2.size()) {
         return false;
@@ -1374,8 +1374,8 @@ void StaveSharingLayout::make_shared_chord_rests(StaveSharingContext &ctx) {
 
             make_shared_notes(origin_chord, shared_chord);
 
-            const loia::Vec<Chord *> &origin_graces = origin_chord->grace_notes();
-            const loia::Vec<Chord *> &shared_graces = shared_chord->grace_notes();
+            const auto origin_graces = origin_chord->grace_notes();
+            const auto shared_graces = shared_chord->grace_notes();
             for (size_t i = 0; i < origin_graces.size(); ++i) {
                 Chord *origin_grace = origin_graces[i];
                 Chord *shared_grace = i < shared_graces.size() ? shared_graces[i] : nullptr;
@@ -1955,14 +1955,14 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
 
             if (cr->is_chord()) {
                 auto cleanup_chord = [&](Chord *c) {
-                    loia::Vec<Articulation *> articulations = c->articulations(); // copy because may be removed
+                    loia::Vec<Articulation *> articulations = c->articulations().to_vec(); // copy because may be removed
                     for (Articulation *art : articulations) {
                         if (art->origin_items().empty()) {
                             remove_shared_output(art);
                         }
                     }
 
-                    loia::Vec<Note *> notes = c->notes(); // copy because may be removed
+                    loia::Vec<Note *> notes = c->notes().to_vec(); // copy because may be removed
                     for (Note *note : notes) {
                         if (Tie *tie_back = note->tie_back(); tie_back && tie_back->origin_items().empty()) {
                             remove_shared_output(tie_back);
@@ -1994,7 +1994,7 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
                 };
 
                 Chord *c = to_chord(cr);
-                loia::Vec<Chord *> grace_notes = c->grace_notes(); // copy because we may remove elements
+                loia::Vec<Chord *> grace_notes = c->grace_notes().to_vec(); // copy because we may remove elements
                 for (Chord *grace : grace_notes) {
                     cleanup_chord(grace);
                 }

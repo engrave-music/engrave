@@ -296,22 +296,24 @@ EngravingItem::EngravingItem(ElementType type, const EngravingItem &e, bool link
     min_distance_ = e.min_distance_;
     exclude_vertical_align_ = e.exclude_vertical_align_;
 
-    if (e.left_parenthesis_) {
-        left_parenthesis_ = e.left_parenthesis_->clone();
-        left_parenthesis_->set_ownership_parent(this);
-        left_parenthesis_->set_track(track());
-        left_parenthesis_->set_eid(master_score()->eid_register()->new_eid(false));
+    if (Parenthesis *lp = e.left_paren()) {
+        Parenthesis *cloned = lp->clone();
+        cloned->set_ownership_parent(this);
+        cloned->set_track(track());
+        cloned->set_eid(master_score()->eid_register()->new_eid(false));
+        left_parenthesis_ = EngravingObject::dom_handle(cloned);
         if (link) {
-            mutate_link_objects(left_parenthesis_, e.left_parenthesis_);
+            mutate_link_objects(cloned, lp);
         }
     }
-    if (e.right_parenthesis_) {
-        right_parenthesis_ = e.right_parenthesis_->clone();
-        right_parenthesis_->set_ownership_parent(this);
-        right_parenthesis_->set_track(track());
-        right_parenthesis_->set_eid(master_score()->eid_register()->new_eid(false));
+    if (Parenthesis *rp = e.right_paren()) {
+        Parenthesis *cloned = rp->clone();
+        cloned->set_ownership_parent(this);
+        cloned->set_track(track());
+        cloned->set_eid(master_score()->eid_register()->new_eid(false));
+        right_parenthesis_ = EngravingObject::dom_handle(cloned);
         if (link) {
-            mutate_link_objects(right_parenthesis_, e.right_parenthesis_);
+            mutate_link_objects(cloned, rp);
         }
     }
 }
@@ -323,10 +325,12 @@ void EngravingItem::release_layout_data() {
 }
 
 EngravingItem::~EngravingItem() {
-    delete left_parenthesis_;
-    left_parenthesis_ = nullptr;
-    delete right_parenthesis_;
-    right_parenthesis_ = nullptr;
+    Parenthesis *lp = resolve(left_parenthesis_);
+    left_parenthesis_ = {};
+    delete lp;
+    Parenthesis *rp = resolve(right_parenthesis_);
+    right_parenthesis_ = {};
+    delete rp;
     if (score() && Score::is_alive(score()) && master_score() && Score::is_alive(master_score()))
         master_score()->eid_register()->touch_destroying(*this);
     // Snapping links are reciprocal non-owning display pointers. Detach while
@@ -561,12 +565,12 @@ void EngravingItem::delete_later() { master_score()->cmd_state().delete_later(th
 /// or to apply `func` even to non-leaf nodes.
 
 void EngravingItem::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
-    if (left_parenthesis_) {
-        left_parenthesis_->scan_elements(func);
+    if (Parenthesis *lp = left_paren()) {
+        lp->scan_elements(func);
     }
 
-    if (right_parenthesis_) {
-        right_parenthesis_->scan_elements(func);
+    if (Parenthesis *rp = right_paren()) {
+        rp->scan_elements(func);
     }
 
     func(this);
@@ -642,11 +646,11 @@ void EngravingItem::set_track_impl(track_idx_t val) {
         master_score()->eid_register()->touch(*this);
     track_ = val;
 
-    if (left_parenthesis_) {
-        left_parenthesis_->set_track(val);
+    if (Parenthesis *lp = left_paren()) {
+        lp->set_track(val);
     }
-    if (right_parenthesis_) {
-        right_parenthesis_->set_track(val);
+    if (Parenthesis *rp = right_paren()) {
+        rp->set_track(val);
     }
 }
 
@@ -1032,15 +1036,17 @@ void EngravingItem::add_impl(EngravingItem *e) {
             Parenthesis *p = to_parenthesis(e);
             p->set_visible(visible());
             if (p->direction() == DirectionH::LEFT) {
-                if (left_parenthesis_ && left_parenthesis_ != p) {
-                    delete left_parenthesis_;
+                Parenthesis *old = resolve(left_parenthesis_);
+                left_parenthesis_ = EngravingObject::dom_handle(p);
+                if (old && old != p) {
+                    delete old;
                 }
-                left_parenthesis_ = p;
             } else if (p->direction() == DirectionH::RIGHT) {
-                if (right_parenthesis_ && right_parenthesis_ != p) {
-                    delete right_parenthesis_;
+                Parenthesis *old = resolve(right_parenthesis_);
+                right_parenthesis_ = EngravingObject::dom_handle(p);
+                if (old && old != p) {
+                    delete old;
                 }
-                right_parenthesis_ = p;
             }
             break;
         }
@@ -1053,11 +1059,11 @@ void EngravingItem::remove(EngravingItem *e) { TreeDispatch::remove(*this, e); }
 void EngravingItem::remove_impl(EngravingItem *e) {
     switch (e->type()) {
         case ElementType::PARENTHESIS: {
-            if (e == left_parenthesis_) {
-                left_parenthesis_ = nullptr;
+            if (e && e->dom_id() == left_parenthesis_.id) {
+                left_parenthesis_ = {};
             }
-            if (e == right_parenthesis_) {
-                right_parenthesis_ = nullptr;
+            if (e && e->dom_id() == right_parenthesis_.id) {
+                right_parenthesis_ = {};
             }
             break;
         }
@@ -1881,12 +1887,22 @@ void EngravingItem::set_parentheses_mode_impl(const ParenthesesMode &v, bool add
     set_has_right_parenthesis(v & ParenthesesMode::RIGHT, add_to_linked, generated);
 }
 
+Parenthesis *EngravingItem::paren(const DirectionH &dir) const { return dir == DirectionH::LEFT ? left_paren() : right_paren(); }
+
+Parenthesis *EngravingItem::left_paren() const { return resolve(left_parenthesis_); }
+
+Parenthesis *EngravingItem::right_paren() const { return resolve(right_parenthesis_); }
+
+void EngravingItem::set_left_paren(Parenthesis *paren) { left_parenthesis_ = EngravingObject::dom_handle(paren); }
+
+void EngravingItem::set_right_paren(Parenthesis *paren) { right_parenthesis_ = EngravingObject::dom_handle(paren); }
+
 ParenthesesMode EngravingItem::parentheses_mode() const {
     ParenthesesMode p = ParenthesesMode::NONE;
-    if (left_parenthesis_) {
+    if (left_paren()) {
         p |= ParenthesesMode::LEFT;
     }
-    if (right_parenthesis_) {
+    if (right_paren()) {
         p |= ParenthesesMode::RIGHT;
     }
 
@@ -1894,8 +1910,9 @@ ParenthesesMode EngravingItem::parentheses_mode() const {
 }
 
 void EngravingItem::set_has_left_parenthesis(bool v, bool add_to_linked, bool generated) {
-    const bool has_generated_paren = left_parenthesis_ && left_parenthesis_->generated();
-    const bool has_user_paren = left_parenthesis_ && !left_parenthesis_->generated();
+    Parenthesis *lp = left_paren();
+    const bool has_generated_paren = lp && lp->generated();
+    const bool has_user_paren = lp && !lp->generated();
 
     if (generated && v == has_generated_paren) {
         return;
@@ -1906,7 +1923,7 @@ void EngravingItem::set_has_left_parenthesis(bool v, bool add_to_linked, bool ge
     }
 
     if (v) {
-        if (!left_parenthesis_) {
+        if (!lp) {
             Parenthesis *paren = Factory::create_parenthesis(this);
             paren->set_track(track());
             paren->set_direction(DirectionH::LEFT);
@@ -1916,14 +1933,15 @@ void EngravingItem::set_has_left_parenthesis(bool v, bool add_to_linked, bool ge
             score()->add_element_linked(paren, add_to_linked);
         }
     } else {
-        score()->remove_element_linked(left_parenthesis_, add_to_linked);
-        assert(left_parenthesis_ == nullptr);
+        score()->remove_element_linked(lp, add_to_linked);
+        assert(!left_paren());
     }
 }
 
 void EngravingItem::set_has_right_parenthesis(bool v, bool add_to_linked, bool generated) {
-    const bool has_generated_paren = right_parenthesis_ && right_parenthesis_->generated();
-    const bool has_user_paren = right_parenthesis_ && !right_parenthesis_->generated();
+    Parenthesis *rp = right_paren();
+    const bool has_generated_paren = rp && rp->generated();
+    const bool has_user_paren = rp && !rp->generated();
 
     if (generated && v == has_generated_paren) {
         return;
@@ -1934,7 +1952,7 @@ void EngravingItem::set_has_right_parenthesis(bool v, bool add_to_linked, bool g
     }
 
     if (v) {
-        if (!right_parenthesis_) {
+        if (!rp) {
             Parenthesis *paren = Factory::create_parenthesis(this);
             paren->set_track(track());
             paren->set_direction(DirectionH::RIGHT);
@@ -1944,8 +1962,8 @@ void EngravingItem::set_has_right_parenthesis(bool v, bool add_to_linked, bool g
             score()->add_element_linked(paren, add_to_linked);
         }
     } else {
-        score()->remove_element_linked(right_parenthesis_, add_to_linked);
-        assert(right_parenthesis_ == nullptr);
+        score()->remove_element_linked(rp, add_to_linked);
+        assert(!right_paren());
     }
 }
 
@@ -2037,11 +2055,11 @@ void EngravingItem::set_visible(bool f) { MutationDispatch::set_visible(*this, f
 
 void EngravingItem::set_visible_impl(bool f) {
     set_flag(ElementFlag::INVISIBLE, !f);
-    if (left_parenthesis_) {
-        left_parenthesis_->set_visible(f);
+    if (Parenthesis *lp = left_paren()) {
+        lp->set_visible(f);
     }
-    if (right_parenthesis_) {
-        right_parenthesis_->set_visible(f);
+    if (Parenthesis *rp = right_paren()) {
+        rp->set_visible(f);
     }
 }
 

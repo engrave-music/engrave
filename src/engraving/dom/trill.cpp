@@ -77,26 +77,31 @@ const SymbolLineSegmentData *Trill::trill_segment_at(size_t idx) const {
 
 Trill::Trill(DummyParentOr<EngravingItem> parent) : SLine(ElementType::TRILL, parent) {
     trill_type_ = TrillType::TRILL_LINE;
-    ornament_ = nullptr;
-    accidental_ = nullptr;
-    cue_note_chord_ = nullptr;
     ornament_style_ = OrnamentStyle::DEFAULT;
     init_element_style(&::trill_style);
 }
 
 Trill::Trill(const Trill &t) : SLine(t) {
     trill_type_ = t.trill_type_;
-    ornament_ = t.ornament_ ? t.ornament_->clone() : nullptr;
+    if (Ornament *src_o = t.ornament()) {
+        ornament_ = EngravingObject::dom_handle(src_o->clone());
+    }
     ornament_style_ = t.ornament_style_;
     init_element_style(&::trill_style);
 }
 
-Trill::~Trill() { delete ornament_; }
+Trill::~Trill() {
+    Ornament *o = resolve(ornament_);
+    ornament_ = {};
+    delete o;
+}
 
 EngravingItem *Trill::linked_clone_impl() {
     Trill *linked_trill = clone();
-    Ornament *linked_ornament = to_ornament(ornament_->linked_clone());
-    linked_trill->set_ornament(linked_ornament);
+    if (Ornament *o = ornament()) {
+        Ornament *linked_ornament = to_ornament(o->linked_clone());
+        linked_trill->set_ornament(linked_ornament);
+    }
     linked_trill->set_autoplace(true);
     mutate_link_objects(linked_trill, this);
     return linked_trill;
@@ -107,8 +112,8 @@ EngravingItem *Trill::linked_clone_impl() {
 //---------------------------------------------------------
 
 void Trill::remove_impl(EngravingItem *e) {
-    if (e == accidental_) {
-        accidental_ = nullptr;
+    if (e && e->dom_id() == accidental_.id) {
+        accidental_ = {};
         e->removed();
     }
 }
@@ -122,24 +127,27 @@ void Trill::set_track_impl(track_idx_t n) {
         }
     }
 
-    if (ornament_) {
-        ornament_->set_track(n);
+    if (Ornament *o = ornament()) {
+        o->set_track(n);
     }
 }
 
 void Trill::set_score_impl(Score *s) {
+    Score *old_score = this->score();
+    Score *resolver = old_score ? old_score : s;
+    Ornament *o = resolve_dom_handle(resolver, ornament_);
     Spanner::set_score_impl(s);
-    if (ornament_) {
-        ornament_->set_score(s);
+    if (o) {
+        o->set_score(s);
     }
 }
 
 void Trill::compute_start_element_impl() {
     Spanner::compute_start_element_impl();
-    if (start_element() && start_element()->is_chord() && ornament_) {
-        ornament_->set_ownership_parent(start_element());
+    if (Ornament *o = ornament(); start_element() && start_element()->is_chord() && o) {
+        o->set_ownership_parent(start_element());
 
-        Chord *cue_chord = ornament_->cue_note_chord();
+        Chord *cue_chord = o->cue_note_chord();
         if (cue_chord) {
             cue_chord->set_ownership_parent(to_chord(start_element())->segment());
         }
@@ -244,12 +252,14 @@ PointF Trill::line_pos_impl(Grip grip, System **system) const { return trill_lin
 
 void Trill::set_trill_type(TrillType tt) {
     trill_type_ = tt;
-    if (!ornament_) {
+    Ornament *o = ornament();
+    if (!o) {
         // ornament parent will be explicitely set at layout stage
-        ornament_ = Factory::create_ornament(score()->dummy());
+        o = Factory::create_ornament(score()->dummy());
+        ornament_ = EngravingObject::dom_handle(o);
     }
-    ornament_->set_track(track());
-    ornament_->set_sym_id(Ornament::from_trill_type(tt));
+    o->set_track(track());
+    o->set_sym_id(Ornament::from_trill_type(tt));
 }
 
 //---------------------------------------------------------
@@ -301,16 +311,32 @@ void Trill::do_compute_end_element_impl() {
     set_end_element(score()->find_chord_rest_ending_before_tick_in_staff_and_voice(tick2(), track2staff(track2()), voice()));
 }
 
+void Trill::set_accidental(Accidental *a) { accidental_ = EngravingObject::dom_handle(a); }
+
+void Trill::set_cue_note_chord(Chord *c) { cue_note_chord_ = EngravingObject::dom_handle(c); }
+
+Ornament *Trill::ornament() const { return resolve(ornament_); }
+
+void Trill::set_ornament(Ornament *o) { ornament_ = EngravingObject::dom_handle(o); }
+
 Accidental *Trill::accidental() const {
-    return ornament_ ? (trill_type_ == TrillType::DOWNPRALL_LINE ? ornament_->accidental_below() : ornament_->accidental_above()) :
-                       accidental_;
+    if (Ornament *o = ornament()) {
+        return trill_type_ == TrillType::DOWNPRALL_LINE ? o->accidental_below() : o->accidental_above();
+    }
+    return resolve(accidental_);
 }
 
-Chord *Trill::cue_note_chord() const { return ornament_ ? ornament_->cue_note_chord() : cue_note_chord_; }
+Chord *Trill::cue_note_chord() const {
+    if (Ornament *o = ornament()) {
+        return o->cue_note_chord();
+    }
+    return resolve(cue_note_chord_);
+}
 
 PlacementV Trill::placement_impl() const {
-    if (!ornament_) return EngravingItem::placement_impl();
-    const auto anchor = ornament_->anchor();
+    Ornament *o = ornament();
+    if (!o) return EngravingItem::placement_impl();
+    const auto anchor = o->anchor();
     return anchor == ArticulationAnchor::AUTO ? (track() % 2 ? PlacementV::BELOW : PlacementV::ABOVE) :
                                                 (anchor == ArticulationAnchor::TOP ? PlacementV::ABOVE : PlacementV::BELOW);
 }

@@ -57,27 +57,32 @@ public:
 
     void remove_impl(EngravingItem *e);
 
-    Chord *cue_note_chord() const { return cue_note_chord_; }
+    Chord *cue_note_chord() const;
 
-    void set_cue_note_chord(Chord *c) { cue_note_chord_ = c; }
+    ChordId cue_note_chord_id() const noexcept { return cue_note_chord_; }
 
-    void set_note_above(Note *n) { notes_above_and_below_[0] = n; }
+    void set_cue_note_chord(Chord *c);
 
-    const auto &accidentals_above_and_below() const { return accidentals_above_and_below_; }
+    void set_note_above(Note *n);
 
-    Accidental *accidental_above() const { return accidentals_above_and_below_[0]; }
+    DomHandleRange<Accidental> accidentals_above_and_below() const noexcept {
+        return DomHandleRange<Accidental>(
+            score(), loia::Span<const AccidentalId>(accidentals_above_and_below_.data(), accidentals_above_and_below_.size()));
+    }
 
-    Accidental *accidental_below() const { return accidentals_above_and_below_[1]; }
+    Accidental *accidental_above() const;
 
-    void set_accidental_above(Accidental *a) { accidentals_above_and_below_[0] = a; }
+    Accidental *accidental_below() const;
 
-    void set_accidental_below(Accidental *a) { accidentals_above_and_below_[1] = a; }
+    void set_accidental_above(Accidental *a);
 
-    void set_trill_old_compat_accidental(Accidental *a) { trill_old_compat_accidental_ = a; }
+    void set_accidental_below(Accidental *a);
 
-    Note *note_above() const { return notes_above_and_below_[0]; }
+    void set_trill_old_compat_accidental(Accidental *a);
 
-    Note *note_below() const { return notes_above_and_below_[1]; }
+    Note *note_above() const;
+
+    Note *note_below() const;
 
     void set_track_impl(track_idx_t val);
 
@@ -95,13 +100,13 @@ private:
     M_PROPERTY(OrnamentShowAccidental, show_accidental, set_show_accidental)
     M_PROPERTY(bool, start_on_upper_note, set_start_on_upper_note)
 
-    loia::Array<Note *, 2> notes_above_and_below_{nullptr, nullptr}; // [0] = above, [1] = below
+    loia::Array<NoteId, 2> notes_above_and_below_{}; // [0] = above, [1] = below
 
-    loia::Array<Accidental *, 2> accidentals_above_and_below_{nullptr, nullptr}; // [0] = above, [1] = below
+    loia::Array<AccidentalId, 2> accidentals_above_and_below_{}; // [0] = above, [1] = below
 
-    Chord *cue_note_chord_ = nullptr;
+    ChordId cue_note_chord_{};
     AutoOnOff show_cue_note_ = AutoOnOff::AUTO;
 
-    Accidental *trill_old_compat_accidental_ = nullptr; // used temporarily to map old (i.e. pre-4.1) trill accidentals
+    AccidentalId trill_old_compat_accidental_{}; // used temporarily to map old (i.e. pre-4.1) trill accidentals
 };
 } // namespace mu::engraving

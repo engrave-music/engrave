@@ -1785,7 +1785,7 @@ EngravingItem *Segment::next_element_of_segment(EngravingItem *e, staff_idx_t ac
             }
         }
         if (el->is_chord()) {
-            loia::Vec<Note *> notes = to_chord(el)->notes();
+            loia::Vec<Note *> notes = to_chord(el)->notes().to_vec();
             auto i = std::find(notes.begin(), notes.end(), e);
             if (i == notes.end()) {
                 continue;

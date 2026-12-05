@@ -256,9 +256,14 @@ public:
 
     size_t items_count() const { return items_.size(); }
 
-    void append_item(FiguredBassItem *item) { items_.push_back(item); }
+    void append_item(FiguredBassItem *item) {
+        assert(item && !item->dom_id().is_null());
+        items_.push_back(EngravingObject::dom_handle(item));
+    }
 
-    const loia::Vec<FiguredBassItem *> &items() const { return items_; }
+    DomHandleRange<FiguredBassItem> items() const noexcept { return DomHandleRange<FiguredBassItem>(score(), items_.as_span()); }
+
+    const loia::Vec<FiguredBassItemId> &item_ids() const noexcept { return items_; }
 
     void clear_items();
     void add_item_to_linked(FiguredBassItem *item);
@@ -291,7 +296,9 @@ private:
 
     Sid get_property_style_impl(Pid) const;
 
-    loia::Vec<FiguredBassItem *> items_; // the individual lines of the F.B.
+    void delete_owned_items();
+
+    loia::Vec<FiguredBassItemId> items_; // the individual lines of the F.B.
 
     bool on_note_ = true; // true if this element is on a staff note | false if it is between notes
     Fraction ticks_;      // the duration (used for cont. lines and for multiple F.B.

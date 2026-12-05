@@ -69,11 +69,11 @@ public:
 
     Accidental *accidental() const;
 
-    void set_accidental(Accidental *a) { accidental_ = a; }
+    void set_accidental(Accidental *a);
 
     Chord *cue_note_chord() const;
 
-    void set_cue_note_chord(Chord *c) { cue_note_chord_ = c; }
+    void set_cue_note_chord(Chord *c);
 
     Segment *segment() const { return (Segment *) ownership_parent(); }
 
@@ -81,9 +81,11 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
 
-    Ornament *ornament() const { return ornament_; }
+    Ornament *ornament() const;
 
-    void set_ornament(Ornament *o) { ornament_ = o; }
+    OrnamentId ornament_id() const noexcept { return ornament_; }
+
+    void set_ornament(Ornament *o);
 
     PlacementV placement_impl() const;
 
@@ -91,10 +93,10 @@ public:
 
 private:
     TrillType trill_type_ = TrillType::TRILL_LINE;
-    Accidental *accidental_ = nullptr;
-    Chord *cue_note_chord_ = nullptr;
+    AccidentalId accidental_{};
+    ChordId cue_note_chord_{};
     OrnamentStyle ornament_style_ = OrnamentStyle::DEFAULT; // for use in ornaments such as trill
-    Ornament *ornament_ = nullptr;
+    OrnamentId ornament_{};
 };
 } // namespace mu::engraving
 

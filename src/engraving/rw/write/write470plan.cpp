@@ -846,7 +846,7 @@ struct ScorePlanner {
             case ElementType::BAR_LINE: {
                 const auto *bar = to_bar_line(item);
                 features.dashed_bars |= bar->bar_line_type() == BarLineType::DASHED;
-                for (auto *child : *bar->el()) inspect(child);
+                for (auto *child : bar->el()) inspect(child);
                 break;
             }
             case ElementType::TREMOLO_SINGLECHORD: {

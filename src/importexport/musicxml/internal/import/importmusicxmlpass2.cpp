@@ -2843,7 +2843,7 @@ static void add_grace_chords_after(Chord *c, GraceChordList &gcl, size_t &gac) {
     while (gac > 0) {
         if (gcl.size() > 0) {
             Chord *grace_chord = muse::take_first(gcl);
-            loia::Vec<EngravingItem *> el = grace_chord->el(); // copy, because modified during loop
+            loia::Vec<EngravingItem *> el = grace_chord->el().to_vec(); // copy, because modified during loop
             for (EngravingItem *e : el) {
                 if (e->is_fermata()) {
                     e->set_ownership_parent(c->segment());
@@ -2872,7 +2872,7 @@ static void add_grace_chords_after(Chord *c, GraceChordList &gcl, size_t &gac) {
 static void add_grace_chords_before(Chord *c, GraceChordList &gcl) {
     for (int i = static_cast<int>(gcl.size()) - 1; i >= 0; i--) {
         Chord *gc = gcl[i];
-        loia::Vec<EngravingItem *> el = gc->el(); // copy, because modified during loop
+        loia::Vec<EngravingItem *> el = gc->el().to_vec(); // copy, because modified during loop
         for (EngravingItem *e : el) {
             if (e->is_fermata()) {
                 e->set_ownership_parent(c->segment());
@@ -4708,12 +4708,12 @@ bool MusicXmlInferredFingering::find_and_add_to_notes(Measure *measure) {
         Chord *candidate_chord = measure->find_chord(tick(), track);
         if (candidate_chord) {
             if (candidate_chord->notes().size() >= fingerings().size()) {
-                add_to_notes(candidate_chord->notes());
+                loia::Vec<Note *> candidate_notes = candidate_chord->notes().to_vec();
+                add_to_notes(candidate_notes);
                 return true;
             } else {
-                loia::Vec<Note *> next;
-                next.reserve(candidate_chord->notes().size() + collected_notes.size());
-                next.append_range(candidate_chord->notes().as_span());
+                loia::Vec<Note *> next = candidate_chord->notes().to_vec();
+                next.reserve(next.size() + collected_notes.size());
                 next.append_range(collected_notes.as_span());
                 collected_notes = loia::move(next);
                 if (collected_notes.size() >= fingerings().size()) {

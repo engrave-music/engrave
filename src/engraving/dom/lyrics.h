@@ -85,9 +85,11 @@ public:
     void set_need_remove_invalid_segments();
     void remove_invalid_segments();
 
-    LyricsLine *separator() const { return separator_; }
+    LyricsLine *separator() const;
 
-    void set_separator(LyricsLine *s) { separator_ = s; }
+    LyricsLineId separator_id() const noexcept { return separator_; }
+
+    void set_separator(LyricsLine *s);
 
 private:
     bool source_melisma() const;
@@ -118,7 +120,7 @@ private:
     int verse_ = 0;  // row index
     Fraction ticks_; // if > 0 then draw an underline to tick() + _ticks (melisma)
     LyricsSyllabic syllabic_ = LyricsSyllabic::SINGLE;
-    LyricsLine *separator_ = nullptr;
+    LyricsLineId separator_{};
     bool need_remove_invalid_segments_ = false;
     bool avoid_barlines_ = true;
 };

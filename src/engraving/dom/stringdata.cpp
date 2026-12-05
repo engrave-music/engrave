@@ -29,6 +29,7 @@
 #include "global/flatmap.h"
 #include "note.h"
 #include "part.h"
+#include "score.h"
 #include "segment.h"
 #include "staff.h"
 #include "types/types.h"

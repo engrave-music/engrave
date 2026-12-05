@@ -30,6 +30,7 @@
 #include "../dom/lyrics.h"
 #include "../dom/measure.h"
 #include "../dom/mscore.h"
+#include "../dom/score.h"
 #include "../dom/segment.h"
 #include "../dom/utils.h"
 

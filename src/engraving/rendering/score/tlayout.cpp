@@ -866,7 +866,7 @@ void TLayout::layout_bar_line(const BarLine *item, BarLine::LayoutData *ldata, c
 
     //! NOTE Here the goal is not just to check whether the conditions are met,
     //! but the goal is to clearly show these conditions to the developer.
-    for (const EngravingItem *e : *item->el()) {
+    for (const EngravingItem *e : item->el()) {
         switch (e->type()) {
             case ElementType::ARTICULATION:
                 // form Articulation layout
@@ -920,7 +920,7 @@ void TLayout::layout_bar_line(const BarLine *item, BarLine::LayoutData *ldata, c
 
     //! NOTE The types are listed here explicitly to show what types there are (see add method)
     //! and accordingly show what the barline layout depends on.
-    for (EngravingItem *e : *item->el()) {
+    for (EngravingItem *e : item->el()) {
         switch (e->type()) {
             case ElementType::ARTICULATION: {
                 Articulation *a = item_cast<Articulation *>(e);
@@ -3945,7 +3945,7 @@ void TLayout::layout_ornament_cue_note(Ornament *item, LayoutContext &ctx) {
         return;
     }
 
-    const loia::Vec<Note *> &notes = cue_note_chord->notes();
+    const auto notes = cue_note_chord->notes();
     Note *cue_note = notes.empty() ? nullptr : notes.front();
 
     if (!cue_note) {

@@ -50,7 +50,9 @@ public:
 
     void set_align(Align a) { align_ = a; }
 
-    const loia::Vec<EngravingItem *> &leafs() const { return leafs_; }
+    DomHandleRange<EngravingItem> leafs() const noexcept { return DomHandleRange<EngravingItem>(score(), leafs_.as_span()); }
+
+    const loia::Vec<ItemId> &leaf_ids() const noexcept { return leafs_; }
 
     PointF page_pos_impl() const;
     PointF canvas_pos_impl() const;
@@ -62,7 +64,7 @@ protected:
 
 private:
 
-    loia::Vec<EngravingItem *> leafs_;
+    loia::Vec<ItemId> leafs_;
     Align align_ = {AlignH::LEFT, AlignV::BASELINE};
 };
 } // namespace mu::engraving

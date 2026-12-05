@@ -27,6 +27,7 @@
 #include <loia/vec.h>
 
 #include "../types/types.h"
+#include "domid.h"
 #include "pitchspelling.h"
 
 namespace mu::engraving {
@@ -137,7 +138,7 @@ struct Drumset {
 
     void set_drum(int pitch, const DrumInstrument &di) { drums_[pitch] = di; }
 
-    DrumInstrumentVariant find_variant(int pitch, const loia::Vec<Articulation *> &articulations, TremoloType trem_type) const;
+    DrumInstrumentVariant find_variant(int pitch, DomHandleRange<Articulation> articulations, TremoloType trem_type) const;
 
     static void init_drumset();
 

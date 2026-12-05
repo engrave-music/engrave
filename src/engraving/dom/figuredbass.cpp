@@ -488,26 +488,30 @@ FiguredBass::FiguredBass(DummyParentOr<Segment> parent) : TextBase(ElementType::
     }
     set_on_note(true);
     set_ticks(Fraction(0, 1));
-    muse::delete_all(items_);
-    items_.clear();
+    delete_owned_items();
 }
 
 FiguredBass::FiguredBass(const FiguredBass &fb) : TextBase(fb) {
     set_on_note(fb.on_note());
     set_ticks(fb.ticks());
-    for (auto i : fb.items_) { // deep copy is needed
+    for (FiguredBassItem *i : fb.items()) { // deep copy is needed
         FiguredBassItem *fbi = i->clone();
         fbi->set_ownership_parent(this);
-        items_.push_back(fbi);
+        assert(!fbi->dom_id().is_null());
+        items_.push_back(EngravingObject::dom_handle(fbi));
     }
     //      items = fb.items;
 }
 
-FiguredBass::~FiguredBass() {
-    for (FiguredBassItem *item : items_) {
-        delete item;
+void FiguredBass::delete_owned_items() {
+    loia::Vec<FiguredBassItemId> owned = loia::move(items_);
+    items_.clear();
+    for (FiguredBassItemId id : owned) {
+        delete resolve(id);
     }
 }
+
+FiguredBass::~FiguredBass() { delete_owned_items(); }
 
 Sid FiguredBass::get_property_style_impl(Pid id) const {
     // do not use TextBase::getPropertyStyle
@@ -567,8 +571,8 @@ void FiguredBass::regenerate_text() {
 
 void FiguredBass::set_visible_impl(bool flag) {
     EngravingItem::set_visible_impl(flag);
-    for (FiguredBassItem *item : items_) {
-        item->set_visible(flag);
+    for (FiguredBassItem *item : items()) {
+        if (item) item->set_visible(flag);
     }
 }
 
@@ -611,7 +615,7 @@ FiguredBass *FiguredBass::next_figured_bass() const {
 
 double FiguredBass::additional_cont_line_x(double page_pos_y) const {
     PointF pg_pos = page_pos();
-    for (FiguredBassItem *fbi : items_) {
+    for (FiguredBassItem *fbi : items()) {
         // if item has cont.line but nothing before it
         // and item Y coord near enough to pagePosY
         if (fbi->cont_line() != FiguredBassItem::ContLine::NONE && fbi->digit() == ::mu::engraving::fbi_digit_none &&
@@ -648,8 +652,7 @@ void FiguredBass::clear_items() {
             continue;
         }
         if (linked_object == this) {
-            muse::delete_all(items_);
-            items_.clear();
+            delete_owned_items();
         } else {
             bool is_this_text_linked = get_property(Pid::TEXT_LINKED_TO_MASTER).to_bool();
             bool is_other_text_linked = linked_object->get_property(Pid::TEXT_LINKED_TO_MASTER).to_bool();
@@ -657,8 +660,7 @@ void FiguredBass::clear_items() {
                 continue;
             }
             FiguredBass *linked_fb = to_figured_bass(linked_object);
-            muse::delete_all(linked_fb->items_);
-            linked_fb->items_.clear();
+            linked_fb->delete_owned_items();
         }
     }
 }
@@ -673,7 +675,8 @@ void FiguredBass::add_item_to_linked(FiguredBassItem *item) {
         if (linked_object == this) {
             item->set_track(track());
             item->set_ownership_parent(this);
-            items_.push_back(item);
+            assert(!item->dom_id().is_null());
+            items_.push_back(EngravingObject::dom_handle(item));
             score()->add_element_tracked(item);
         } else {
             bool is_this_text_linked = get_property(Pid::TEXT_LINKED_TO_MASTER).to_bool();
@@ -944,8 +947,8 @@ bool FiguredBass::font_data(int n_idx, loia::String *p_family, loia::String *p_d
 //   return true if any FiguredBassItem starts with a parenthesis
 
 bool FiguredBass::parentheses_mode() const {
-    for (FiguredBassItem *item : items_) {
-        if (item->starts_with_parenthesis()) {
+    for (FiguredBassItem *item : items()) {
+        if (item && item->starts_with_parenthesis()) {
             return true;
         }
     }

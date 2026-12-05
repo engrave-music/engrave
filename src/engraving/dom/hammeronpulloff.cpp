@@ -129,8 +129,8 @@ loia::Vec<HammerOnPullOff::HopoTextRegion> HammerOnPullOff::compute_hopo_text_re
 
 void HammerOnPullOff::resolve_start_end_notes(Note **start_note, Note **end_note, Chord *start_chord, Chord *end_chord,
                                               bool is_tab_staff) const {
-    const loia::Vec<Note *> &start_notes = start_chord->notes();
-    const loia::Vec<Note *> &end_notes = end_chord->notes();
+    const auto start_notes = start_chord->notes();
+    const auto end_notes = end_chord->notes();
     int start_notes_size = static_cast<int>(start_notes.size());
     int end_notes_size = static_cast<int>(end_notes.size());
     int larger_note_count = start_notes_size > end_notes_size ? start_notes_size : end_notes_size;

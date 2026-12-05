@@ -143,9 +143,7 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
         }
         case ElementType::TRILL: visit(to_trill(&item)->ornament()); break;
         case ElementType::BAR_LINE:
-            if (const auto *els = to_bar_line(&item)->el()) {
-                for (auto *el : *els) visit(el);
-            }
+            for (auto *el : to_bar_line(&item)->el()) visit(el);
             break;
         case ElementType::FIGURED_BASS:
             for (auto *fbi : to_figured_bass(&item)->items()) visit(fbi);

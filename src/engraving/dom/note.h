@@ -232,7 +232,9 @@ public:
 
     int playing_tpc() const;
 
-    Accidental *accidental() const { return accidental_; }
+    Accidental *accidental() const;
+
+    AccidentalId accidental_id() const noexcept { return accidental_; }
 
     void set_accidental(Accidental *a);
 
@@ -340,9 +342,9 @@ public:
 
     NoteType note_type() const;
 
-    ElementList &el() { return el_; }
+    DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
 
-    const ElementList &el() const { return el_; }
+    const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
 
     int subchannel() const { return subchannel_; }
 
@@ -603,7 +605,7 @@ private:
     int fixed_line_ = 0;    // fixed line number if _fixed == true
     double tuning_ = 0.0;   // pitch offset in cent, playable only by internal synthesizer
 
-    Accidental *accidental_ = nullptr;
+    AccidentalId accidental_{};
 
     TieId tie_for_{};
     TieId tie_back_{};
@@ -612,7 +614,7 @@ private:
 
     bool has_parens_ = false;
 
-    ElementList el_; // fingering, other text, symbols or images
+    loia::Vec<ItemId> el_; // fingering, other text, symbols or images
     NoteEventList play_events_;
     loia::Vec<SpannerId> spanner_for_;
     loia::Vec<SpannerId> spanner_back_;

@@ -7,18 +7,27 @@
 #include <loia/hash_map.h>
 #include <loia/vec.h>
 
+#include "engraving/dom/accidental.h"
+#include "engraving/dom/ambitus.h"
 #include "engraving/dom/arpeggio.h"
+#include "engraving/dom/articulation.h"
+#include "engraving/dom/barline.h"
 #include "engraving/dom/beam.h"
 #include "engraving/dom/box.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordline.h"
+#include "engraving/dom/deadslapped.h"
 #include "engraving/dom/domid.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/dynamic.h"
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/factory.h"
+#include "engraving/dom/figuredbass.h"
+#include "engraving/dom/fingering.h"
+#include "engraving/dom/fret.h"
 #include "engraving/dom/glissando.h"
 #include "engraving/dom/hairpin.h"
+#include "engraving/dom/harmony.h"
 #include "engraving/dom/harppedaldiagram.h"
 #include "engraving/dom/lyrics.h"
 #include "engraving/dom/measure.h"
@@ -26,22 +35,28 @@
 #include "engraving/dom/mmrest.h"
 #include "engraving/dom/mmrestrange.h"
 #include "engraving/dom/note.h"
+#include "engraving/dom/ornament.h"
 #include "engraving/dom/page.h"
+#include "engraving/dom/parenthesis.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/rangelock.h"
 #include "engraving/dom/rest.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/sharedpart.h"
 #include "engraving/dom/slur.h"
+#include "engraving/dom/soundflag.h"
 #include "engraving/dom/spacer.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/stafftext.h"
 #include "engraving/dom/stringtunings.h"
+#include "engraving/dom/symbol.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/text.h"
 #include "engraving/dom/tie.h"
 #include "engraving/dom/timesig.h"
+#include "engraving/dom/tremolosinglechord.h"
 #include "engraving/dom/tremolotwochord.h"
+#include "engraving/dom/trill.h"
 #include "engraving/dom/tuplet.h"
 #include "engraving/infrastructure/dompoolstore.h"
 #include "engraving/infrastructure/eidregister.h"
@@ -1554,4 +1569,245 @@ TEST(DomPool, BackboneOwnershipTreeDomHandlesScoreSlotsRangeAndMStaffTeardown) {
         (void) dn_id;
     }
     EXPECT_EQ(authored->total_live(), live_before_mstaff);
+}
+
+TEST(DomPool, RhythmParenthesesAndLeafCompositeHandlesTeardownAndGenerations) {
+    static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 136);
+
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.70"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+    <Rest><durationType>half</durationType></Rest>
+    <Rest><durationType>quarter</durationType></Rest>
+  </voice></Measure>
+</Staff></Score></museScore>)";
+
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &document = **opened;
+    auto &master = master_of(document);
+    DomPoolStore *authored = master.dom_pool();
+    ASSERT_NE(authored, nullptr);
+
+    Measure *m1 = master.first_measure();
+    Segment *cr_seg = m1->first(SegmentType::CHORD_REST);
+    ASSERT_TRUE(m1 && cr_seg);
+
+    // 1. Chord composite tree: notes, grace_notes, articulations, arpeggio, tremolo_single_chord,
+    //    ChordRest::{lyrics, el}, Note::{accidental, el}, EngravingItem::{left, right}_parenthesis.
+    const uint64_t live_before_chord = authored->total_live();
+    NoteId note_id{};
+    ChordId grace_id{};
+    ArticulationId artic_id{};
+    ArpeggioId arp_id{};
+    TremoloSingleChordId tsc_id{};
+    LyricsId lyr_id{};
+    ItemId chord_el_id{};
+    AccidentalId acc_id{};
+    ItemId note_el_id{};
+    ParenthesisId lp_id{};
+    ParenthesisId rp_id{};
+    {
+        OwnedPtr<Chord> chord(Factory::create_chord(master.dummy()));
+        chord->set_track(0);
+
+        Note *note = Factory::create_note(chord.get());
+        note->set_pitch(62);
+        note->set_tpc_from_pitch();
+        chord->add(note);
+        note_id = EngravingObject::dom_handle(note);
+
+        Accidental *acc = Factory::create_accidental(note);
+        acc->set_accidental_type(AccidentalType::SHARP);
+        note->add(acc);
+        acc_id = EngravingObject::dom_handle(acc);
+
+        Fingering *fing = Factory::create_fingering(note);
+        note->add(fing);
+        note_el_id = EngravingObject::dom_handle<EngravingItem>(fing);
+
+        Chord *grace = Factory::create_chord(master.dummy());
+        grace->set_note_type(NoteType::ACCIACCATURA);
+        Note *grace_note = Factory::create_note(grace);
+        grace_note->set_pitch(64);
+        grace_note->set_tpc_from_pitch();
+        grace->add(grace_note);
+        chord->add(grace);
+        grace_id = EngravingObject::dom_handle(grace);
+
+        Articulation *artic = Factory::create_articulation(chord.get());
+        artic->set_sym_id(SymId::ARTIC_STACCATO_ABOVE);
+        chord->add(artic);
+        artic_id = EngravingObject::dom_handle(artic);
+
+        Arpeggio *arp = Factory::create_arpeggio(chord.get());
+        chord->add(arp);
+        arp_id = EngravingObject::dom_handle(arp);
+
+        TremoloSingleChord *tsc = Factory::create_tremolo_single_chord(chord.get());
+        chord->add(tsc);
+        tsc_id = EngravingObject::dom_handle(tsc);
+
+        Lyrics *lyr = Factory::create_lyrics(chord.get());
+        chord->add(lyr);
+        lyr_id = EngravingObject::dom_handle(lyr);
+
+        ChordLine *cl = Factory::create_chord_line(chord.get());
+        chord->add(cl);
+        chord_el_id = EngravingObject::dom_handle<EngravingItem>(cl);
+
+        Parenthesis *lp = Factory::create_parenthesis(note);
+        lp->set_direction(DirectionH::LEFT);
+        note->add(lp);
+        lp_id = EngravingObject::dom_handle(lp);
+
+        Parenthesis *rp = Factory::create_parenthesis(note);
+        rp->set_direction(DirectionH::RIGHT);
+        note->add(rp);
+        rp_id = EngravingObject::dom_handle(rp);
+
+        // Zero-copy DomHandleRange backing checks.
+        EXPECT_EQ(chord->notes().handles().data(), chord->note_ids().data());
+        EXPECT_EQ(chord->notes().front(), note);
+        EXPECT_EQ(chord->grace_notes().handles().data(), chord->grace_note_ids().data());
+        EXPECT_EQ(chord->grace_notes().front(), grace);
+        EXPECT_EQ(chord->grace_notes_before().front(), grace);
+        EXPECT_EQ(chord->articulations().handles().data(), chord->articulation_ids().data());
+        EXPECT_EQ(chord->articulations().front(), artic);
+        EXPECT_EQ(chord->arpeggio(), arp);
+        EXPECT_EQ(chord->tremolo_single_chord(), tsc);
+        EXPECT_EQ(chord->lyrics().handles().data(), chord->lyrics_ids().data());
+        EXPECT_EQ(chord->lyrics().front(), lyr);
+        EXPECT_EQ(chord->el().handles().data(), chord->el_ids().data());
+        EXPECT_EQ(chord->el().front(), cl);
+        EXPECT_EQ(note->accidental(), acc);
+        EXPECT_EQ(note->el().handles().data(), note->el_ids().data());
+        EXPECT_EQ(note->el().front(), fing);
+        EXPECT_EQ(note->left_paren(), lp);
+        EXPECT_EQ(note->right_paren(), rp);
+        EXPECT_EQ(note->parentheses_mode(), ParenthesesMode::BOTH);
+    }
+    EXPECT_EQ(authored->total_live(), live_before_chord);
+    EXPECT_EQ(master.resolve(note_id), nullptr);
+    EXPECT_EQ(master.resolve(grace_id), nullptr);
+    EXPECT_EQ(master.resolve(artic_id), nullptr);
+    EXPECT_EQ(master.resolve(arp_id), nullptr);
+    EXPECT_EQ(master.resolve(tsc_id), nullptr);
+    EXPECT_EQ(master.resolve(lyr_id), nullptr);
+    EXPECT_EQ(master.resolve(chord_el_id), nullptr);
+    EXPECT_EQ(master.resolve(acc_id), nullptr);
+    EXPECT_EQ(master.resolve(note_el_id), nullptr);
+    EXPECT_EQ(master.resolve(lp_id), nullptr);
+    EXPECT_EQ(master.resolve(rp_id), nullptr);
+
+    // Generation bump on slot reuse prevents stale handle aliasing.
+    {
+        OwnedPtr<Arpeggio> reused_arp(Factory::create_arpeggio(master.dummy()));
+        EXPECT_EQ(reused_arp->dom_id().index(), arp_id.index());
+        EXPECT_EQ(reused_arp->dom_id().generation(), arp_id.generation() + 1u);
+        EXPECT_EQ(master.resolve(arp_id), nullptr);
+    }
+    EXPECT_EQ(authored->total_live(), live_before_chord);
+
+    // 2. Dual-mode LayoutPool handles on EngravingItem::left_paren and Lyrics::separator.
+    {
+        auto *lds = master.layout_data_store();
+        ASSERT_NE(lds, nullptr);
+        const uint64_t layout_live_before = lds->dom_pool().total_live();
+        const uint64_t authored_live_before = authored->total_live();
+        {
+            OwnedPtr<Rest> rest(Factory::create_rest(master.dummy()));
+            OwnedPtr<Lyrics> lyr(Factory::create_lyrics(master.dummy()));
+            ParenthesisId layout_paren_id{};
+            LyricsLineId layout_sep_id{};
+            {
+                ScopedLayoutAllocation layout_alloc(&master);
+                Parenthesis *lp = Factory::create_parenthesis(rest.get());
+                lp->set_direction(DirectionH::LEFT);
+                lp->set_generated(true);
+                ASSERT_TRUE(lp->dom_id().is_layout_pool());
+                rest->add(lp);
+                layout_paren_id = EngravingObject::dom_handle(lp);
+
+                LyricsLine *sep = Factory::create_lyrics_line(lyr.get());
+                ASSERT_TRUE(sep->dom_id().is_layout_pool());
+                lyr->add(sep);
+                layout_sep_id = EngravingObject::dom_handle(sep);
+            }
+            EXPECT_EQ(rest->left_paren(), master.resolve(layout_paren_id));
+            EXPECT_EQ(lyr->separator(), master.resolve(layout_sep_id));
+            EXPECT_EQ(lds->dom_pool().total_live(), layout_live_before + 2u);
+        }
+        EXPECT_EQ(authored->total_live(), authored_live_before);
+        EXPECT_EQ(lds->dom_pool().total_live(), layout_live_before);
+    }
+
+    // 3. Rest::dead_slapped, FretDiagram::harmony, Trill::ornament, Ambitus, BarLine, BSymbol, FiguredBass, StaffText teardown.
+    const uint64_t live_before_leaves = authored->total_live();
+    HarmonyId harm_id{};
+    OrnamentId orn_id{};
+    {
+        OwnedPtr<Rest> rest(Factory::create_rest(master.dummy()));
+        DeadSlapped *ds = Factory::create_dead_slapped(rest.get());
+        rest->add(ds);
+        EXPECT_EQ(rest->dead_slapped(), ds);
+
+        OwnedPtr<FretDiagram> fret(Factory::create_fret_diagram(master.dummy()));
+        Harmony *harm = Factory::create_harmony(fret.get());
+        fret->add(harm);
+        harm_id = EngravingObject::dom_handle(harm);
+        EXPECT_EQ(fret->harmony(), harm);
+
+        OwnedPtr<Trill> trill(Factory::create_trill(master.dummy()));
+        trill->set_trill_type(TrillType::TRILL_LINE);
+        ASSERT_NE(trill->ornament(), nullptr);
+        orn_id = trill->ornament_id();
+        Accidental *orn_acc = Factory::create_accidental(trill->ornament());
+        trill->ornament()->set_accidental_above(orn_acc);
+        EXPECT_EQ(trill->accidental(), orn_acc);
+
+        OwnedPtr<Ambitus> amb(Factory::create_ambitus(master.dummy()));
+        ASSERT_NE(amb->top_accidental(), nullptr);
+        ASSERT_NE(amb->bottom_accidental(), nullptr);
+
+        OwnedPtr<BarLine> bl(Factory::create_bar_line(master.dummy()));
+        Symbol *bl_sym = Factory::create_symbol(bl.get());
+        bl->add(bl_sym);
+        EXPECT_EQ(bl->el().front(), bl_sym);
+
+        OwnedPtr<Symbol> sym(Factory::create_symbol(master.dummy()));
+        Symbol *leaf = Factory::create_symbol(sym.get());
+        sym->add(leaf);
+        EXPECT_EQ(sym->leafs().front(), leaf);
+
+        OwnedPtr<FiguredBass> fb(Factory::create_figured_bass(master.dummy()));
+        FiguredBassItem *fbi = fb->create_item(0);
+        fb->append_item(fbi);
+        EXPECT_EQ(fb->items().front(), fbi);
+
+        OwnedPtr<StaffText> st(Factory::create_staff_text(master.dummy()));
+        SoundFlag *sf = Factory::create_sound_flag(st.get());
+        st->add(sf);
+        EXPECT_EQ(st->sound_flag(), sf);
+    }
+    EXPECT_EQ(authored->total_live(), live_before_leaves);
+    EXPECT_EQ(master.resolve(harm_id), nullptr);
+    EXPECT_EQ(master.resolve(orn_id), nullptr);
+
+    {
+        OwnedPtr<Harmony> reused_harm(Factory::create_harmony(master.dummy()));
+        EXPECT_EQ(reused_harm->dom_id().index(), harm_id.index());
+        EXPECT_EQ(reused_harm->dom_id().generation(), harm_id.generation() + 1u);
+        EXPECT_EQ(master.resolve(harm_id), nullptr);
+
+        OwnedPtr<Ornament> reused_orn(Factory::create_ornament(master.dummy()));
+        EXPECT_EQ(reused_orn->dom_id().index(), orn_id.index());
+        EXPECT_EQ(reused_orn->dom_id().generation(), orn_id.generation() + 1u);
+        EXPECT_EQ(master.resolve(orn_id), nullptr);
+    }
+    EXPECT_EQ(authored->total_live(), live_before_leaves);
 }

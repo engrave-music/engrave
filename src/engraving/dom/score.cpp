@@ -1092,8 +1092,7 @@ void Score::split_staff(staff_idx_t staff_idx, int split_point) {
                         assert(!chord || (chord->is_chord()));
                         if (!chord) {
                             chord = Factory::copy_chord(*c);
-                            muse::delete_all(chord->notes());
-                            chord->notes().clear();
+                            chord->delete_all_notes();
                             chord->set_tuplet(tuplet_dst[voice]);
                             chord->set_track(dtrack + voice);
                             add_element_linked(chord);
@@ -3141,4 +3140,19 @@ void Score::set_loop_boundary_tick(LoopBoundaryType type, Fraction tick) { maste
 //    occurred during score loading.
 
 int ScoreLoad::loading_ = 0;
+
+template EngravingObject *resolve_dom_handle<EngravingObject>(const Score *, DomHandle<EngravingObject>) noexcept;
+template EngravingItem *resolve_dom_handle<EngravingItem>(const Score *, DomHandle<EngravingItem>) noexcept;
+template Note *resolve_dom_handle<Note>(const Score *, DomHandle<Note>) noexcept;
+template Chord *resolve_dom_handle<Chord>(const Score *, DomHandle<Chord>) noexcept;
+template Articulation *resolve_dom_handle<Articulation>(const Score *, DomHandle<Articulation>) noexcept;
+template Lyrics *resolve_dom_handle<Lyrics>(const Score *, DomHandle<Lyrics>) noexcept;
+template Accidental *resolve_dom_handle<Accidental>(const Score *, DomHandle<Accidental>) noexcept;
+template FiguredBassItem *resolve_dom_handle<FiguredBassItem>(const Score *, DomHandle<FiguredBassItem>) noexcept;
+template Staff *resolve_dom_handle<Staff>(const Score *, DomHandle<Staff>) noexcept;
+template Part *resolve_dom_handle<Part>(const Score *, DomHandle<Part>) noexcept;
+template BracketItem *resolve_dom_handle<BracketItem>(const Score *, DomHandle<BracketItem>) noexcept;
+template MeasureBase *resolve_dom_handle<MeasureBase>(const Score *, DomHandle<MeasureBase>) noexcept;
+template Segment *resolve_dom_handle<Segment>(const Score *, DomHandle<Segment>) noexcept;
+template Tuplet *resolve_dom_handle<Tuplet>(const Score *, DomHandle<Tuplet>) noexcept;
 } // namespace mu::engraving

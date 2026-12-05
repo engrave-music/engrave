@@ -974,8 +974,7 @@ void Score::add_cr(ChordRest *cr, Measure *measure, const Fraction &tick) {
     if (!cr->lyrics().empty()) {
         // Add chordrest and lyrics separately for correct
         // handling of adding lyrics to linked staves.
-        loia::Vec<Lyrics *> lyrics;
-        std::swap(lyrics, cr->lyrics());
+        loia::Vec<Lyrics *> lyrics = cr->take_lyrics();
         add_cr(cr, measure, tick);
         for (Lyrics *l : lyrics) {
             add_element_linked(l);

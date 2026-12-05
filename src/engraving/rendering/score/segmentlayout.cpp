@@ -65,7 +65,7 @@ void SegmentLayout::layout_measure_independent_elements(const Segment &segment, 
         if (bl) {
             // check conditions (see TLayout::layoutBarLine)
             {
-                for (const EngravingItem *e : *bl->el()) {
+                for (const EngravingItem *e : bl->el()) {
                     if (e->is_type(ElementType::ARTICULATION)) {
                         LD_CONDITION(item_cast<const Articulation *>(e)->ldata()->sym_id.has_value());
                     }

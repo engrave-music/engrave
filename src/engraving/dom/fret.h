@@ -188,7 +188,9 @@ public:
     loia::String harmony_plain_text() const;
     loia::String harmony_display_text() const;
 
-    Harmony *harmony() const { return harmony_; }
+    Harmony *harmony() const;
+
+    HarmonyId harmony_id() const noexcept { return harmony_; }
 
     void set_harmony(loia::String harmony_text);
 
@@ -292,7 +294,7 @@ private:
     // Markers stored as K: string, V: marker struct
     MarkerMap markers_;
 
-    Harmony *harmony_ = nullptr;
+    HarmonyId harmony_{};
 
     double user_mag_ = 1.0; // allowed 0.1 - 10.0
 
