@@ -74,7 +74,6 @@
 #include "../../dom/stafftype.h"
 #include "../../dom/stafftypechange.h"
 #include "../../dom/stavesharinglabel.h"
-#include "../../dom/stem.h"
 #include "../../dom/sticking.h"
 #include "../../dom/systemdivider.h"
 #include "../../dom/systemtext.h"
@@ -296,7 +295,7 @@ struct TLayout {
     static void layout_staff_text(const StaffText *item, StaffText::LayoutData *ldata);
     static void layout_stave_sharing_label(const StaveSharingLabel *item, StaveSharingLabel::LayoutData *ldata);
     static void layout_staff_type_change(const StaffTypeChange *item, StaffTypeChange::LayoutData *ldata, const LayoutConfiguration &conf);
-    static void layout_stem(const Stem *item, Stem::LayoutData *ldata, const LayoutConfiguration &conf);
+    static void layout_stem(const Chord *chord, Chord::StemData &stem, const LayoutConfiguration &conf);
     static void layout_stem_slash(const Chord *chord, Chord::StemSlashData &slash, const LayoutConfiguration &conf);
     static void layout_sticking(const Sticking *item, Sticking::LayoutData *ldata);
     static void layout_string_tunings(StringTunings *item, LayoutContext &ctx);

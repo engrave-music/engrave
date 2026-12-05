@@ -46,7 +46,6 @@
 #include "engraving/dom/segment.h"
 #include "engraving/dom/spanner.h"
 #include "engraving/dom/staff.h"
-#include "engraving/dom/stem.h"
 #include "engraving/editing/editmeasurerepeat.h"
 #include "engraving/editing/mutationsession.h"
 #include "utils/scorecomp.h"

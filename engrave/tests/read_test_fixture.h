@@ -109,7 +109,6 @@
 #include "engraving/dom/slur.h"
 #include "engraving/dom/spannermap.h"
 #include "engraving/dom/staff.h"
-#include "engraving/dom/stem.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/tapping.h"
 #include "engraving/dom/tempotext.h"

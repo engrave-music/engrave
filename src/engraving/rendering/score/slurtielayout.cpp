@@ -39,7 +39,6 @@
 #include "dom/slur.h"
 #include "dom/staff.h"
 #include "dom/stafftype.h"
-#include "dom/stem.h"
 #include "dom/system.h"
 #include "dom/tie.h"
 #include "dom/tremolotwochord.h"
@@ -482,8 +481,8 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
 
     PointF po = PointF();
 
-    Stem *stem1 = sc && staff_has_stems ? sc->stem() : 0;
-    Stem *stem2 = ec && staff_has_stems ? ec->stem() : 0;
+    const Chord::StemData *stem1 = sc && staff_has_stems ? sc->stem() : nullptr;
+    const Chord::StemData *stem2 = ec && staff_has_stems ? ec->stem() : nullptr;
 
     enum class SlurAnchor : char { NONE, STEM };
     SlurAnchor sa1 = SlurAnchor::NONE;
@@ -518,7 +517,7 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
         case SlurAnchor::STEM: //sc can't be null
         {
             // place slur starting point at stem end point
-            pt = StemLayout::stem_pos(sc) - sc->page_pos() + sc->stem()->ldata()->line.p2();
+            pt = StemLayout::stem_pos(sc) - sc->page_pos() + sc->stem()->line.p2();
             if (use_tablature) { // in tabs, stems are centred on note:
                 pt.rx() =
                     hw1 * 0.5 +
@@ -568,7 +567,7 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
     switch (sa2) {
         case SlurAnchor::STEM: //ec can't be null
         {
-            pt = StemLayout::stem_pos(ec) - ec->page_pos() + ec->stem()->ldata()->line.p2();
+            pt = StemLayout::stem_pos(ec) - ec->page_pos() + ec->stem()->line.p2();
             if (use_tablature) {
                 pt.rx() = hw2 * 0.5;
             }
@@ -637,14 +636,14 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
                 // in these cases, layout start of slur to stem
                 double beam_width_sp = ctx.conf().style_s(Sid::BEAM_WIDTH).val() * beam1->mag_s();
                 double offset2 = std::max(beam_clearance * sc->intrinsic_mag(), min_offset) * spatium_value;
-                double sh = stem1->length() + (beam_width_sp / 2) + offset2;
+                double sh = sc->stem_length() + (beam_width_sp / 2) + offset2;
                 if (item->up()) {
                     po.ry() = StemLayout::stem_pos(sc).y() - sc->page_pos().y() - sh;
                 } else {
                     po.ry() = StemLayout::stem_pos(sc).y() - sc->page_pos().y() + sh;
                 }
                 po.rx() = StemLayout::stem_pos_x(sc) + (beam_anchor_inset * spatium_value * sc->intrinsic_mag()) +
-                          (stem1->line_width_mag() / 2 * up_value);
+                          (sc->stem_line_width_mag() / 2 * up_value);
 
                 // account for articulations
                 fix_articulations(item, po, sc, up_value, true);
@@ -655,7 +654,7 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
             } else if (trem && trem->chord2() != sc && sc->up() == item->up()) {
                 TremoloLayout::layout(trem, ctx);
                 Note *note = item->up() ? sc->up_note() : sc->down_note();
-                double stem_height = stem1 ? stem1->length() : default_stem_length_start(trem);
+                double stem_height = stem1 ? sc->stem_length() : default_stem_length_start(trem);
                 double offset2 = std::max(beam_clearance * sc->intrinsic_mag(), min_offset) * spatium_value;
                 double sh = stem_height + offset2;
 
@@ -668,7 +667,7 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
                     po.rx() = note->notehead_center_x();
                 } else {
                     po.rx() = StemLayout::stem_pos_x(sc) + (beam_anchor_inset * spatium_value * sc->intrinsic_mag()) +
-                              (stem1->line_width_mag() / 2. * up_value);
+                              (sc->stem_line_width_mag() / 2. * up_value);
                 }
                 fix_articulations(item, po, sc, up_value, true);
 
@@ -787,7 +786,7 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
                     // in these cases, layout end of slur to stem
                     double beam_width_sp = beam2 ? ctx.conf().style_s(Sid::BEAM_WIDTH).val() : 0;
                     Note *note = item->up() ? ec->up_note() : ec->down_note();
-                    double stem_height = stem2 ? stem2->length() + (beam_width_sp / 2) : default_stem_length_end(trem2);
+                    double stem_height = stem2 ? ec->stem_length() + (beam_width_sp / 2) : default_stem_length_end(trem2);
                     double offset3 = std::max(beam_clearance * ec->intrinsic_mag(), min_offset) * spatium_value;
                     double sh = stem_height + offset3;
 
@@ -800,7 +799,7 @@ void SlurTieLayout::slur_pos(Slur *item, SlurTiePos *sp, LayoutContext &ctx) {
                         // tremolo whole notes
                         po.set_x(note->notehead_center_x());
                     } else {
-                        po.set_x(StemLayout::stem_pos_x(ec) + (stem2->line_width_mag() / 2 * up_value) -
+                        po.set_x(StemLayout::stem_pos_x(ec) + (ec->stem_line_width_mag() / 2 * up_value) -
                                  (beam_anchor_inset * spatium_value * ec->intrinsic_mag()));
                     }
 
@@ -1351,8 +1350,8 @@ void SlurTieLayout::add_min_clearance_to_shapes(Shape &seg_shapes, double spatiu
         if (!item) {
             continue;
         }
-        if (type == ElementType::NOTEDOT ? (item == start_cr || item == end_cr) :
-                                           (item->parent() == start_cr || item->parent() == end_cr)) {
+        const EngravingObject *virtual_parent = (type != item->type()) ? item : item->parent();
+        if (virtual_parent == start_cr || virtual_parent == end_cr) {
             continue;
         }
 
@@ -1968,7 +1967,7 @@ void SlurTieLayout::calculate_laissez_vib_y(LaissezVibSegment *segment, SlurTieP
         paren = note_paren_info->left;
     }
 
-    const bool avoid_stem = chord->stem() && chord->stem()->visible() && chord->up() == lv->up();
+    const bool avoid_stem = chord->stem() && chord->stem()->visible && chord->up() == lv->up();
     if (paren && (!lv->is_outer_tie_of_chord(Grip::START) || avoid_stem)) {
         RectF paren_bbox = paren->ldata()->bbox().translated(paren->system_pos());
         double adj = s_pos.p1.y() - (lv->up() ? paren_bbox.top() : paren_bbox.bottom());
@@ -2261,7 +2260,7 @@ void SlurTieLayout::adjust_x(TieSegment *tie_segment, SlurTiePos &s_pos, Grip st
         }
     }
 
-    const bool avoid_stem = chord->stem() && chord->stem()->visible() && chord->up() == tie->up();
+    const bool avoid_stem = chord->stem() && chord->stem()->visible && chord->up() == tie->up();
 
     if (is_outer_tie_of_chord && !avoid_stem) {
         tie_segment->add_adjustment_offset(PointF(resulting_x - tie_point.x(), 0.0), start_or_end);
@@ -2294,7 +2293,7 @@ void SlurTieLayout::adjust_x(TieSegment *tie_segment, SlurTiePos &s_pos, Grip st
                       (type == ElementType::LAISSEZ_VIB_SEGMENT && ignore_lv_seg) ||
                       ((type == ElementType::ARPEGGIO || type == ElementType::CHORD_BRACKET) && ignore_arpeggio) ||
                       (type == ElementType::PARENTHESIS && ignore_paren) ||
-                      (type == ElementType::NOTEDOT ? !s.visible() : !s.item()->add_to_skyline());
+                      (type != s.item()->type() ? !s.visible() : !s.item()->add_to_skyline());
         return remove;
     });
 

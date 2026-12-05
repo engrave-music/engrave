@@ -58,7 +58,6 @@
     "StaffLines": "layout",
     "StaffText": "persisted",
     "StaffTypeChange": "persisted",
-    "Stem": "layout",
     "Symbol": "persisted",
     "SystemText": "persisted",
     "TBox": "persisted",

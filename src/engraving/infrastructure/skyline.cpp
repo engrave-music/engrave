@@ -25,7 +25,6 @@
 #include "../dom/arpeggio.h"
 #include "../dom/beam.h"
 #include "../dom/chord.h"
-#include "../dom/stem.h"
 #include "../dom/tremolotwochord.h"
 #include "realfn.h"
 #include "shape.h"
@@ -41,8 +40,8 @@ void Skyline::add(const ShapeElement &r) {
     const EngravingItem *item = r.item();
     bool cross_south = false;
     bool cross_north = false;
-    if (r.is_type(ElementType::STEM) && item && item->is_stem()) {
-        Chord *chord = to_stem(item)->chord();
+    if (r.is_type(ElementType::STEM) && item && item->is_chord()) {
+        const Chord *chord = to_chord(item);
         if (chord) {
             Beam *beam = chord->beam();
             TremoloTwoChord *tremolo = chord->tremolo_two_chord();

@@ -45,7 +45,6 @@ struct Chord;
 struct EngravingFont;
 struct Note;
 struct NoteEventList;
-struct Stem;
 struct TremoloSingleChord;
 struct TremoloTwoChord;
 
@@ -205,6 +204,31 @@ struct ChordLedgerLineData {
     bool visible = true;
 };
 
+struct ChordStemData {
+    LineF line;
+    double beam_correction = 0.0;
+    Spatium base_length = 0.0_sp;
+    Spatium line_width = 0.0_sp;
+    PointF pos;
+    PointF offset;
+    RectF bbox;
+    Color color;
+    int z = 2700;
+    track_idx_t track = muse::nidx;
+    bool visible = true;
+    bool autoplace = true;
+
+    PointF effective_pos() const noexcept { return pos + offset; }
+
+    double width() const noexcept { return bbox.width(); }
+
+    double height() const noexcept { return bbox.height(); }
+
+    bool add_to_skyline() const noexcept { return visible && autoplace; }
+
+    void set_base_length(Spatium value) noexcept { base_length = Spatium(std::abs(value.val())); }
+};
+
 struct ChordStemSlashData {
     LineF line;
     double stem_width = 0.0;
@@ -285,6 +309,7 @@ public:
     Chord *next() const;
 
     using LedgerLineData = ChordLedgerLineData;
+    using StemData = ChordStemData;
     using StemSlashData = ChordStemSlashData;
     using HookData = ChordHookData;
 
@@ -324,7 +349,31 @@ public:
 
     Note *find_note(int pitch, int skip = 0) const;
 
-    Stem *stem() const { return has_layout_data() ? ldata()->stem : nullptr; }
+    const StemData *stem() const { return has_layout_data() && ldata()->stem ? &*ldata()->stem : nullptr; }
+
+    StemData *mut_stem() { return has_layout_data() && ldata()->stem ? &*mutldata()->stem : nullptr; }
+
+    double stem_length() const {
+        const StemData *s = stem();
+        return s ? absolute_from_spatium(s->base_length + stem_user_length()) : 0.0;
+    }
+
+    double stem_line_width_mag() const {
+        const StemData *s = stem();
+        return s ? absolute_from_spatium(s->line_width) * intrinsic_mag() : 0.0;
+    }
+
+    PointF stem_flag_position() const {
+        const StemData *s = stem();
+        if (!s) return PointF();
+        const double len = stem_length();
+        return s->effective_pos() + PointF(s->bbox.left(), up() ? -len : len);
+    }
+
+    RectF stem_page_bounding_rect() const {
+        const StemData *s = stem();
+        return s ? s->bbox.translated(page_pos() + s->effective_pos()) : RectF();
+    }
 
     Spatium stem_user_length() const { return stem_override_.user_length; }
 
@@ -553,7 +602,7 @@ public:
         // segments were laid out against it (ChordLayout::layout_voice_offsets).
         loia::Optional<double> jianpu_band_top;
         loia::Vec<ParenthesisGroup> parentheses;
-        Stem *stem = nullptr;
+        loia::Optional<StemData> stem;
         loia::Optional<HookData> hook;
         loia::Optional<StemSlashData> stem_slash;
         ~LayoutData();
@@ -569,8 +618,7 @@ private:
     Chord(DummyParentOr<Segment> parent);
     Chord(const Chord &, bool link = false);
 
-    // `includeTemporarySiblings`: whether items that are deleted & recreated during every layout should also be processed
-    void process_siblings(loia::FnRef<void(EngravingItem *)> func, bool include_temporary_siblings) const;
+    void process_siblings(loia::FnRef<void(EngravingItem *)> func) const;
 
     loia::Vec<Note *> notes_; // sorted to decreasing line step
     NoteParenthesisInfoList note_parens_;

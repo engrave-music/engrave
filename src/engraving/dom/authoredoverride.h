@@ -13,6 +13,7 @@
 namespace mu::engraving {
 struct Chord;
 struct ChordHookData;
+struct ChordStemData;
 struct ChordStemSlashData;
 struct EngravingItem;
 struct EngravingObject;
@@ -99,6 +100,7 @@ bool reset_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid);
 void set_layout_child_key(EngravingItem &item, AuthoredChildKey key);
 void apply_authored_overrides(EngravingItem &item);
 void apply_dot_overrides(const EngravingItem &owner, uint32_t ordinal, NoteDotData &dot);
+void apply_stem_overrides(const Chord &chord, ChordStemData &stem);
 void apply_hook_overrides(const Chord &chord, ChordHookData &hook);
 void apply_stem_slash_overrides(const Chord &chord, ChordStemSlashData &slash);
 void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue &value, PropertyFlags flags);

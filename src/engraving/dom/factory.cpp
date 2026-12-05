@@ -96,7 +96,6 @@
 #include "stafftext.h"
 #include "stafftypechange.h"
 #include "stavesharinglabel.h"
-#include "stem.h"
 #include "sticking.h"
 #include "stringtunings.h"
 #include "system.h"
@@ -217,7 +216,6 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
         case ElementType::LYRICS: return new Lyrics(parent_of_type_or_dummy<ChordRest>(parent_item, dummy));
         case ElementType::LYRICSLINE: return new LyricsLine(parent);
         case ElementType::FIGURED_BASS: return new FiguredBass(parent_of_type_or_dummy<Segment>(parent_item, dummy));
-        case ElementType::STEM: return new Stem(parent_of_type_or_dummy<Chord>(parent_item, dummy));
         case ElementType::SLUR: return new Slur(parent);
         case ElementType::HAMMER_ON_PULL_OFF: return new HammerOnPullOff(parent);
         case ElementType::TIE: return new Tie(parent);
@@ -255,6 +253,7 @@ EngravingItem *Factory::do_create_item(ElementType type, DummyParentOr<Engraving
         case ElementType::TIE_SEGMENT:
         case ElementType::LAISSEZ_VIB_SEGMENT:
         case ElementType::PARTIAL_TIE_SEGMENT:
+        case ElementType::STEM:
         case ElementType::STEM_SLASH:
         case ElementType::PAGE:
         case ElementType::BEAM:
@@ -481,9 +480,6 @@ CREATE_ITEM_IMPL(SoundFlag, DummyParentOr<EngravingItem>, create_sound_flag)
 CREATE_ITEM_IMPL(Expression, DummyParentOr<Segment>, create_expression)
 
 CREATE_ITEM_IMPL(RehearsalMark, DummyParentOr<Segment>, create_rehearsal_mark)
-
-CREATE_ITEM_IMPL(Stem, DummyParentOr<Chord>, create_stem)
-COPY_ITEM_IMPL(Stem, copy_stem)
 
 CREATE_ITEM_IMPL(System, Score *, create_system)
 

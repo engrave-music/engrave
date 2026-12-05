@@ -236,7 +236,8 @@ private:
                                     const AccidentalsLayoutContext &ctx);
     static void check_zero_column(Accidental *acc, const AccidentalsLayoutContext &ctx);
 
-    static double additional_padding_for_verticals(const Accidental *acc, const EngravingItem *item, const AccidentalsLayoutContext &ctx);
+    static double additional_padding_for_verticals(const Accidental *acc, const EngravingItem *item, ElementType item_type,
+                                                   const AccidentalsLayoutContext &ctx);
 
     static void vertically_align_accidentals(AccidentalsLayoutContext &ctx);
     static void collect_vertical_sets_of_offset_octaves(loia::HashSet<Accidental *> &accidentals_already_grouped,

@@ -1997,10 +1997,9 @@ void SystemLayout::update_cross_beams(System *system, LayoutContext &ctx) {
                 if (chord->beam() && (chord->beam()->cross() || chord->beam()->user_modified()) &&
                     chord->beam()->rendered_elements().front() == chord) {
                     bool prev_up = chord->up();
-                    Stem *stem = chord->stem();
-                    double prev_stem_length = stem ? stem->length() : 0.0;
+                    double prev_stem_length = chord->stem() ? chord->stem_length() : 0.0;
                     BeamLayout::layout(chord->beam(), ctx);
-                    if (chord->up() != prev_up || (stem && stem->length() != prev_stem_length)) {
+                    if (chord->up() != prev_up || (chord->stem() && chord->stem_length() != prev_stem_length)) {
                         // If the chord has changed direction needs to be re-laid out
                         ChordLayout::layout_chords1(ctx, &seg, chord->v_staff_idx());
                         something_changed = true;

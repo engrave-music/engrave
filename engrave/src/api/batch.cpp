@@ -324,7 +324,6 @@ bool is_automation_or_structural_target(const EngravingObject &object) {
         case ElementType::PART:
         case ElementType::STAFF:
         case ElementType::STAFFTYPE_CHANGE:
-        case ElementType::STEM:
         case ElementType::TEMPO_TEXT:
         case ElementType::TRILL:
         case ElementType::VIBRATO:

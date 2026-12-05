@@ -103,7 +103,6 @@ struct Rest;
 struct StaffLines;
 struct StaffText;
 struct StaveSharingLabel;
-struct Stem;
 struct Sticking;
 struct StringTunings;
 
@@ -224,7 +223,6 @@ private:
     static void draw(const StaffLines *item, muse::draw::Painter *painter);
     static void draw(const StaffText *item, muse::draw::Painter *painter);
     static void draw(const StaveSharingLabel *item, muse::draw::Painter *painter);
-    static void draw(const Stem *item, muse::draw::Painter *painter);
     static void draw(const Sticking *item, muse::draw::Painter *painter);
     static void draw(const StringTunings *item, muse::draw::Painter *painter);
     static void draw(const Symbol *item, muse::draw::Painter *painter);

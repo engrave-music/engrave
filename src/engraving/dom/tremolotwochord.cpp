@@ -30,7 +30,6 @@
 #include "rendering/score/beamtremololayout.h"
 #include "rendering/score/layoutdatastore.h"
 #include "stafftype.h"
-#include "stem.h"
 #include "style/style.h"
 #include "system.h"
 
@@ -341,8 +340,8 @@ PainterPath TremoloTwoChord::base_path(double stretch) const {
     // other lines
     for (int i = 1; i < lines_; i++) {
         if (trad_alternate) {
-            double stem_width1 = chord1_->stem()->line_width_mag() / stretch;
-            double stem_width2 = chord2_->stem()->line_width_mag() / stretch;
+            double stem_width1 = chord1_->stem_line_width_mag() / stretch;
+            double stem_width2 = chord2_->stem_line_width_mag() / stretch;
             double inset = stem_gap_sp.to_absolute(spatium()) / stretch;
 
             ppath.add_rect(-w2 + inset + stem_width1, ty, 2.0 * w2 - (inset * 2.) - (stem_width2 + stem_width1), lw);

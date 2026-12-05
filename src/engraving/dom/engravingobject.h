@@ -162,7 +162,6 @@ struct StaffText;
 struct StaveSharingLabel;
 struct StaffTextBase;
 struct StaffTypeChange;
-struct Stem;
 struct Sticking;
 struct StringTunings;
 struct Symbol;
@@ -709,7 +708,6 @@ public:
     CONVERT(is_segment, SEGMENT)
     CONVERT(is_system, SYSTEM)
     CONVERT(is_lyrics, LYRICS)
-    CONVERT(is_stem, STEM)
     CONVERT(is_beam, BEAM)
     CONVERT(is_laissez_vib_segment, LAISSEZ_VIB_SEGMENT)
     CONVERT(is_laissez_vib, LAISSEZ_VIB)
@@ -986,7 +984,6 @@ CONVERT(LayoutBreak, to_layout_break, is_layout_break)
 CONVERT(Segment, to_segment, is_segment)
 CONVERT(System, to_system, is_system)
 CONVERT(Lyrics, to_lyrics, is_lyrics)
-CONVERT(Stem, to_stem, is_stem)
 CONVERT(Beam, to_beam, is_beam)
 CONVERT(SLine, to_s_line, is_s_line)
 CONVERT(LineSegment, to_line_segment, is_line_segment)

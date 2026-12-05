@@ -28,7 +28,6 @@
 #include "log.h"
 #include "rendering/score/beamtremololayout.h"
 #include "stafftype.h"
-#include "stem.h"
 #include "style/style.h"
 #include "system.h"
 

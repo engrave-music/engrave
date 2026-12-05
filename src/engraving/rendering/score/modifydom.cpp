@@ -33,7 +33,6 @@
 #include "dom/score.h"
 #include "dom/spannermap.h"
 #include "dom/staff.h"
-#include "dom/stem.h"
 #include "dom/timesig.h"
 #include "dom/trill.h"
 #include "dom/utils.h"
@@ -68,11 +67,12 @@ void ModifyDom::create_stems(const Measure *measure, LayoutContext &ctx) {
 
                 auto create_stems = [](Chord *chord) {
                     if (!chord->should_have_stem()) {
-                        const bool had_artifacts = chord->hook() || chord->stem_slash();
-                        LayoutDataStore::delete_layout_child(chord->stem());
-                        chord->mutldata()->stem = nullptr;
-                        chord->mutldata()->hook.reset();
-                        chord->mutldata()->stem_slash.reset();
+                        const bool had_artifacts = chord->stem() || chord->hook() || chord->stem_slash();
+                        if (chord->has_layout_data()) {
+                            chord->mutldata()->stem.reset();
+                            chord->mutldata()->hook.reset();
+                            chord->mutldata()->stem_slash.reset();
+                        }
                         if (had_artifacts) {
                             ChordLayout::refresh_shape(chord);
                         }
@@ -80,11 +80,9 @@ void ModifyDom::create_stems(const Measure *measure, LayoutContext &ctx) {
                     }
 
                     if (!chord->stem()) {
-                        auto *stem = Factory::create_stem(chord);
-                        stem->set_track(chord->track());
-                        stem->set_generated(true);
-                        chord->mutldata()->stem = stem;
-                        apply_authored_overrides(*stem);
+                        auto &stem = chord->mutldata()->stem.emplace();
+                        stem.track = chord->track();
+                        apply_stem_overrides(*chord, stem);
                     }
                 };
 

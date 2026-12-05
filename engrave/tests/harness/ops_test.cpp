@@ -60,7 +60,6 @@
 #include "engraving/dom/staff.h"
 #include "engraving/dom/stafflines.h"
 #include "engraving/dom/stafftext.h"
-#include "engraving/dom/stem.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/systemtext.h"
 #include "engraving/dom/tapping.h"

@@ -130,7 +130,6 @@ struct StaveSharingLabel;
 struct StaffTextBase;
 struct StaffType;
 struct StaffTypeChange;
-struct Stem;
 struct Sticking;
 struct StringData;
 struct Symbol;
@@ -269,7 +268,6 @@ struct TWrite {
     static void write(const StaveSharingLabel *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const StaffType *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const StaffTypeChange *item, XmlWriter &xml, WriteContext &ctx);
-    static void write(const Stem *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const Sticking *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const StringData *item, XmlWriter &xml);
     static void write(const StringTunings *item, XmlWriter &xml, WriteContext &ctx);

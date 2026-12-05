@@ -35,7 +35,6 @@
 #include "dom/rest.h"
 #include "dom/score.h"
 #include "dom/staff.h"
-#include "dom/stem.h"
 #include "dom/system.h"
 #include "draw/painter.h"
 #include "log.h"
@@ -266,6 +265,25 @@ void append_hook(const Chord *chord, const RectF &rect, loia::Vec<PaintSortEntry
     });
 }
 
+void append_stem(const Chord *chord, const RectF &rect, loia::Vec<PaintSortEntry> &entries) {
+    const Chord::StemData *stem = chord->stem();
+    if (!stem || !stem->visible) {
+        return;
+    }
+    const PointF page_pos = chord->page_pos() + stem->effective_pos();
+    if (!stem->bbox.translated(page_pos).intersects(rect)) {
+        return;
+    }
+    entries.push_back(PaintSortEntry{
+        .item = chord,
+        .kind = ElementType::STEM,
+        .sub_index = 0,
+        .z = stem->z,
+        .track = stem->track,
+        .page_pos = page_pos,
+    });
+}
+
 void append_stem_slash(const Chord *chord, const RectF &rect, loia::Vec<PaintSortEntry> &entries) {
     const Chord::StemSlashData *slash = chord->stem_slash();
     if (!slash || !slash->visible) {
@@ -287,9 +305,16 @@ void append_stem_slash(const Chord *chord, const RectF &rect, loia::Vec<PaintSor
 
 void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &rect, loia::Vec<PaintSortEntry> &entries,
                                       loia::HashSet<const EngravingItem *> &seen) {
-    if (item->type() == ElementType::STEM) {
-        if (const Chord *chord = to_stem(item)->chord()) {
+    // Chord::scan_elements_impl omits the Chord itself, so emit its layout artifacts on first note visit
+    // in legacy scan order: hook -> stem -> stem_slash -> ledger_lines -> notes.
+    if (item->type() == ElementType::NOTE) {
+        if (const Chord *chord = to_note(item)->chord(); chord && seen.insert(chord).second) {
             append_hook(chord, rect, entries);
+            append_stem(chord, rect, entries);
+            append_stem_slash(chord, rect, entries);
+            append_ledger_lines(chord, rect, entries);
+            append_jianpu_duration_lines(chord, rect, entries);
+            append_tab_duration_symbol(chord, rect, entries);
         }
     }
 
@@ -306,11 +331,6 @@ void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &re
     }
 
     switch (item->type()) {
-        case ElementType::STEM:
-            if (const Chord *chord = to_stem(item)->chord()) {
-                append_stem_slash(chord, rect, entries);
-            }
-            break;
         case ElementType::NOTE: {
             const Note *note = to_note(item);
             if (!note->dots_hidden()) {
@@ -343,24 +363,13 @@ void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &re
                     });
                 }
             }
-            // Chord::scan_elements_impl omits the Chord itself, so emit its layout artifacts on first note visit.
-            if (const Chord *chord = note->chord(); chord && seen.insert(chord).second) {
-                if (!chord->stem()) {
-                    append_hook(chord, rect, entries);
-                    append_stem_slash(chord, rect, entries);
-                }
-                append_ledger_lines(chord, rect, entries);
-                append_jianpu_duration_lines(chord, rect, entries);
-                append_tab_duration_symbol(chord, rect, entries);
-            }
             break;
         }
         case ElementType::CHORD: {
             const Chord *chord = to_chord(item);
-            if (!chord->stem()) {
-                append_hook(chord, rect, entries);
-                append_stem_slash(chord, rect, entries);
-            }
+            append_hook(chord, rect, entries);
+            append_stem(chord, rect, entries);
+            append_stem_slash(chord, rect, entries);
             append_ledger_lines(chord, rect, entries);
             append_jianpu_duration_lines(chord, rect, entries);
             append_tab_duration_symbol(chord, rect, entries);

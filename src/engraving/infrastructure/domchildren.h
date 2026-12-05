@@ -41,7 +41,6 @@
 #include "dom/staff.h"
 #include "dom/stafflines.h"
 #include "dom/stafftext.h"
-#include "dom/stem.h"
 #include "dom/system.h"
 #include "dom/systemdivider.h"
 #include "dom/tapping.h"
@@ -61,7 +60,6 @@ void for_each_layout_payload_child(const EngravingItem &owner, const EngravingIt
     switch (owner.type()) {
         case ElementType::CHORD: {
             const auto *chord_data = static_cast<const Chord::LayoutData *>(&data);
-            visit(chord_data->stem);
             for (const auto &group : chord_data->parentheses) {
                 visit(group.left);
                 visit(group.right);

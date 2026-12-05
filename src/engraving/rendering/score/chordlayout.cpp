@@ -61,7 +61,6 @@
 #include "dom/segment.h"
 #include "dom/slur.h"
 #include "dom/staff.h"
-#include "dom/stem.h"
 #include "dom/system.h"
 #include "dom/tie.h"
 #include "dom/tremolosinglechord.h"
@@ -386,7 +385,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
             TLayout::layout_hook(item, *hook);
             if (item->up() && item->stem()) {
                 // hook position is not set yet
-                double x = hook->bbox.right() + item->stem()->flag_position().x() + chord_x;
+                double x = hook->bbox.right() + item->stem_flag_position().x() + chord_x;
                 rrr = std::max(rrr, x);
             }
         }
@@ -586,13 +585,11 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
         // if stem is required but missing, add it;
         // set stem position (stem length is set in Chord:layoutStem() )
         if (!item->stem()) {
-            Stem *stem = Factory::create_stem(item);
-            stem->set_track(item->track());
-            stem->set_generated(true);
-            item->mutldata()->stem = stem;
-            apply_authored_overrides(*stem);
+            auto &stem = item->mutldata()->stem.emplace();
+            stem.track = item->track();
+            apply_stem_overrides(*item, stem);
         }
-        item->stem()->set_pos(StemLayout::tab_stem_pos(item, tab) * spatium_value);
+        item->mut_stem()->pos = StemLayout::tab_stem_pos(item, tab) * spatium_value;
         if (Chord::HookData *hook = item->mut_hook()) {
             if (item->beam()) {
                 item->mutldata()->hook.reset();
@@ -601,14 +598,11 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
                     rrr = stem_x + hook->width();
                 }
 
-                hook->pos = item->stem()->flag_position();
+                hook->pos = item->stem_flag_position();
             }
         }
     } else {
-        if (item->stem()) {
-            LayoutDataStore::delete_layout_child(item->stem());
-            item->mutldata()->stem = nullptr;
-        }
+        item->mutldata()->stem.reset();
         item->mutldata()->stem_slash.reset();
         item->mutldata()->hook.reset();
         if (auto *beam = item->beam()) {
@@ -696,7 +690,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
             TLayout::layout_hook(item, *hook);
             if (item->up()) {
                 // hook position is not set yet
-                double x = hook->bbox.right() + item->stem()->flag_position().x();
+                double x = hook->bbox.right() + item->stem_flag_position().x();
                 rrr = std::max(rrr, x);
             }
         }
@@ -971,12 +965,12 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
 
         if (bottom) {
             if (!head_side && item->stem()) {
-                double stem_bottom = item->stem()->ldata()->bbox().translated(item->stem()->pos()).bottom();
+                double stem_bottom = item->stem()->bbox.translated(item->stem()->effective_pos()).bottom();
                 // Check if there's a hook, because the tip of the hook always extends slightly past the end of the stem
                 if (const Chord::HookData *hook = item->hook()) {
                     y = hook->bbox.translated(hook->effective_pos()).bottom();
                 } else {
-                    y = item->stem()->ldata()->bbox().translated(item->stem()->pos()).bottom();
+                    y = stem_bottom;
                 }
                 int line = round((y + line_dist_value) / line_dist_value);
                 int lines = 2 * (staff_type->lines() - 1);
@@ -1033,12 +1027,12 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
             // center symbol
         } else { // topside
             if (!head_side && item->stem()) {
-                double stem_top = item->stem()->ldata()->bbox().translated(item->stem()->pos()).top();
+                double stem_top = item->stem()->bbox.translated(item->stem()->effective_pos()).top();
                 // Check if there's a hook, because the tip of the hook always extends slightly past the end of the stem
                 if (const Chord::HookData *hook = item->hook()) {
                     y = hook->bbox.translated(hook->effective_pos()).top();
                 } else {
-                    y = item->stem()->ldata()->bbox().translated(item->stem()->pos()).top();
+                    y = stem_top;
                 }
                 int line = round((y - line_dist_value) / line_dist_value);
                 if (line > 0 && !(line % 2)) {
@@ -1156,12 +1150,12 @@ void ChordLayout::layout_articulations2(Chord *item, LayoutContext &ctx, bool la
         // Check if there's a hook, because the tip of the hook always extends slightly past the end of the stem
         if (item->up()) {
             double tip = item->hook() ? item->hook()->bbox.translated(item->hook()->effective_pos()).top() :
-                                        item->stem()->ldata()->bbox().translated(item->stem()->pos()).top();
+                                        item->stem()->bbox.translated(item->stem()->effective_pos()).top();
 
             chord_top_y = tip + y_offset;
         } else {
             double tip = item->hook() ? item->hook()->bbox.translated(item->hook()->effective_pos()).bottom() :
-                                        item->stem()->ldata()->bbox().translated(item->stem()->pos()).bottom();
+                                        item->stem()->bbox.translated(item->stem()->effective_pos()).bottom();
 
             chord_bot_y = tip + y_offset;
         }
@@ -1352,7 +1346,7 @@ void ChordLayout::layout_stem(Chord *item, const LayoutContext &ctx) {
 
     LAYOUT_CALL() << "chord: " << item->eid();
 
-    if (item->stem()) apply_authored_overrides(*item->stem());
+    if (Chord::StemData *stem = item->mut_stem()) apply_stem_overrides(*item, *stem);
 
     // Stem needs to know hook's bbox and SMuFL anchors.
     // This is done before calcDefaultStemLength because the presence or absence of a hook affects stem length
@@ -1367,21 +1361,22 @@ void ChordLayout::layout_stem(Chord *item, const LayoutContext &ctx) {
     // because this length is used for tremolos or other things that attach to where the stem WOULD be
     item->mutldata()->default_stem_length = StemLayout::calc_default_stem_length(item, ctx);
 
-    if (!item->stem()) {
+    Chord::StemData *stem = item->mut_stem();
+    if (!stem) {
         item->mutldata()->stem_slash.reset();
         refresh_shape(item);
         return;
     }
 
-    item->stem()->mutldata()->set_pos_x(StemLayout::stem_pos_x(item));
+    stem->pos.set_x(StemLayout::stem_pos_x(item));
 
-    item->stem()->set_base_length(Spatium::from_absolute(item->default_stem_length(), item->spatium()));
-    apply_authored_overrides(*item->stem());
-    TLayout::layout_stem(item->stem(), item->stem()->mutldata(), ctx.conf());
+    stem->set_base_length(Spatium::from_absolute(item->default_stem_length(), item->spatium()));
+    apply_stem_overrides(*item, *stem);
+    TLayout::layout_stem(item, *stem, ctx.conf());
 
     // And now we need to set the position of the flag.
     if (Chord::HookData *hook = item->mut_hook()) {
-        hook->pos = item->stem()->flag_position();
+        hook->pos = item->stem_flag_position();
     }
 
     // Add Stem slash
@@ -2391,8 +2386,7 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
             offset_info.down_offset = pos_info.max_up_width;
             // align stems if present
             if (top_down_note->chord()->stem() && bottom_up_note->chord()->stem()) {
-                const Stem *top_down_stem = top_down_note->chord()->stem();
-                offset_info.down_offset -= top_down_stem->line_width_mag();
+                offset_info.down_offset -= top_down_note->chord()->stem_line_width_mag();
             } else if (top_down_note->chord()->duration_type().head_type() != NoteHeadType::HEAD_BREVIS &&
                        bottom_up_note->chord()->duration_type().head_type() != NoteHeadType::HEAD_BREVIS) {
                 // stemless notes should be aligned as is they were stemmed
@@ -2523,7 +2517,7 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
         int first_ledger_below = staff->lines(bottom_up_note->tick()) * 2;
         int top_down_stem_len = 0;
         if (!conflict_unison && top_down_note->chord()->stem()) {
-            top_down_stem_len = std::round(top_down_note->chord()->stem()->ldata()->bbox().height() / sp * 2);
+            top_down_stem_len = std::round(top_down_note->chord()->stem()->bbox.height() / sp * 2);
             if (bottom_up_note->string_or_line() > first_ledger_below - 1 &&
                 top_down_note->string_or_line() < bottom_up_note->string_or_line() &&
                 top_down_note->string_or_line() + top_down_stem_len >= first_ledger_below) {
@@ -2534,7 +2528,7 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
         int first_ledger_above = -2;
         int bottom_up_stem_len = 0;
         if (!conflict_unison && bottom_up_note->chord()->stem()) {
-            bottom_up_stem_len = std::round(bottom_up_note->chord()->stem()->ldata()->bbox().height() / sp * 2);
+            bottom_up_stem_len = std::round(bottom_up_note->chord()->stem()->bbox.height() / sp * 2);
             if (top_down_note->string_or_line() < -1 && top_down_note->string_or_line() < bottom_up_note->string_or_line() &&
                 bottom_up_note->string_or_line() - bottom_up_stem_len <= first_ledger_above) {
                 ledger_overlap_above = true;
@@ -2627,22 +2621,22 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
             double clear_left = is_tab ? StemLayout::stem_pos_x(bottom_up_note->chord()) : 0.0;
             double clear_right = is_tab ? StemLayout::stem_pos_x(bottom_up_note->chord()) : 0.0;
             double overlap_padding = (is_tab ? 0 : 0.3) * sp;
-            if (const Stem *top_down_stem = top_down_note->chord()->stem()) {
+            if (top_down_note->chord()->stem()) {
+                const double stem_width = top_down_note->chord()->stem_line_width_mag();
                 if (ledger_overlap_below) {
                     // Create space between stem and ledger line below staff
-                    clear_left += ledger_len + ledger_gap + top_down_stem->line_width_mag();
+                    clear_left += ledger_len + ledger_gap + stem_width;
                 } else {
-                    clear_left += top_down_stem->line_width_mag() + overlap_padding;
+                    clear_left += stem_width + overlap_padding;
                 }
             }
-            if (const Stem *bottom_up_stem = bottom_up_note->chord()->stem()) {
+            if (bottom_up_note->chord()->stem()) {
+                const double stem_width = bottom_up_note->chord()->stem_line_width_mag();
                 if (ledger_overlap_above) {
                     // Create space between stem and ledger line above staff
-                    clear_right +=
-                        pos_info.max_down_width + ledger_len + ledger_gap - pos_info.max_up_width + bottom_up_stem->line_width_mag();
+                    clear_right += pos_info.max_down_width + ledger_len + ledger_gap - pos_info.max_up_width + stem_width;
                 } else {
-                    clear_right +=
-                        bottom_up_stem->line_width_mag() + std::max(pos_info.max_down_width - pos_info.max_up_width, 0.0) + overlap_padding;
+                    clear_right += stem_width + std::max(pos_info.max_down_width - pos_info.max_up_width, 0.0) + overlap_padding;
                 }
             } else {
                 pos_info.down_dots = 0; // no need to adjust for dots in this case
@@ -2886,11 +2880,10 @@ double ChordLayout::layout_chords2(loia::Vec<Note *> &notes, bool up, LayoutCont
             }
         }
         note->mutldata()->mirror.set_value(mirror);
-        if (chord->stem()) {
-            chord->stem()->mutldata()->set_pos_x(StemLayout::stem_pos_x(chord));
-            apply_authored_overrides(*chord->stem());
-            TLayout::layout_stem(chord->stem(), chord->stem()->mutldata(),
-                                 ctx.conf()); // needed because mirroring can cause stem position to change
+        if (Chord::StemData *stem = chord->mut_stem()) {
+            stem->pos.set_x(StemLayout::stem_pos_x(chord));
+            apply_stem_overrides(*chord, *stem);
+            TLayout::layout_stem(chord, *stem, ctx.conf()); // needed because mirroring can cause stem position to change
         }
 
         // accumulate return value
@@ -3253,9 +3246,9 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
         }
 
         double overlap_mirror;
-        Stem *stem = chord->stem();
+        Chord::StemData *stem = chord->mut_stem();
         if (stem) {
-            overlap_mirror = stem->line_width_mag();
+            overlap_mirror = chord->stem_line_width_mag();
         } else if (chord->duration_type().head_type() == NoteHeadType::HEAD_WHOLE) {
             overlap_mirror = style.style_absolute(Sid::STEM_WIDTH) * chord->mag();
         } else {
@@ -3285,10 +3278,10 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
             if (note->ldata()->pos().y() != ny) {
                 note->mutldata()->set_pos_y(ny);
                 if (stem) {
-                    apply_authored_overrides(*chord->stem());
-                    TLayout::layout_stem(chord->stem(), chord->stem()->mutldata(), ctx.conf());
+                    apply_stem_overrides(*chord, *stem);
+                    TLayout::layout_stem(chord, *stem, ctx.conf());
                     if (Chord::HookData *hook = chord->mut_hook()) {
-                        hook->pos.set_y(chord->stem()->flag_position().y());
+                        hook->pos.set_y(chord->stem_flag_position().y());
                     }
                 }
             }
@@ -3851,10 +3844,7 @@ void ChordLayout::fill_shape(const Chord *item, ChordRest::LayoutData *ldata) {
 
     const Chord::HookData *hook = item->hook();
 
-    Stem *stem = item->stem();
-    if (stem) {
-        LD_CONDITION(stem->ldata()->is_set_shape());
-    }
+    const Chord::StemData *stem = item->stem();
 
     const Chord::StemSlashData *stem_slash = item->stem_slash();
 
@@ -3880,7 +3870,7 @@ void ChordLayout::fill_shape(const Chord *item, ChordRest::LayoutData *ldata) {
     }
 
     if (stem && stem->add_to_skyline()) {
-        stem->append_shape(shape, stem->pos());
+        shape.add(stem->bbox.translated(stem->effective_pos()), item, ElementType::STEM, false, stem->visible);
     }
 
     if (stem_slash && stem_slash->add_to_skyline()) {
@@ -3937,7 +3927,7 @@ void ChordLayout::fill_shape(const Chord *item, ChordRest::LayoutData *ldata) {
     }
 
     if (beamlet && stem) {
-        double x_pos = beamlet->line.p1().x() - stem->ldata()->pos().x();
+        double x_pos = beamlet->line.p1().x() - stem->pos.x();
         if (beamlet->is_before && !item->up()) {
             x_pos -= stem->width();
         } else if (!beamlet->is_before && item->up()) {

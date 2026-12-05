@@ -120,7 +120,6 @@
 #include "dom/stafftype.h"
 #include "dom/stafftypechange.h"
 #include "dom/stavesharinglabel.h"
-#include "dom/stem.h"
 #include "dom/sticking.h"
 #include "dom/stringdata.h"
 #include "dom/stringtunings.h"
@@ -236,7 +235,6 @@ void TWrite::write_item(const EngravingItem *item, XmlWriter &xml, WriteContext 
         case ElementType::STAFF_TEXT: write(item_cast<const StaffText *>(item), xml, ctx); break;
         case ElementType::STAVE_SHARING_LABEL: write(item_cast<const StaveSharingLabel *>(item), xml, ctx); break;
         case ElementType::STAFFTYPE_CHANGE: write(item_cast<const StaffTypeChange *>(item), xml, ctx); break;
-        case ElementType::STEM: write(item_cast<const Stem *>(item), xml, ctx); break;
         case ElementType::STICKING: write(item_cast<const Sticking *>(item), xml, ctx); break;
         case ElementType::STRING_TUNINGS: write(item_cast<const StringTunings *>(item), xml, ctx); break;
         case ElementType::SYMBOL: write(item_cast<const Symbol *>(item), xml, ctx); break;
@@ -3204,14 +3202,6 @@ void TWrite::write(const StaffTypeChange *item, XmlWriter &xml, WriteContext &ct
         write(item->staff_type(), xml, ctx);
     }
     write_item_properties(item, xml, ctx);
-    xml.end_element();
-}
-
-void TWrite::write(const Stem *item, XmlWriter &xml, WriteContext &ctx) {
-    xml.start_element(item);
-    write_item_properties(item, xml, ctx);
-    write_property(item, xml, Pid::USER_LEN);
-    write_property(item, xml, Pid::LINE_WIDTH);
     xml.end_element();
 }
 

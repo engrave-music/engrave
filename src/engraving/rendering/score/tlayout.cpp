@@ -103,7 +103,6 @@
 #include "dom/stafftext.h"
 #include "dom/stafftype.h"
 #include "dom/stafftypechange.h"
-#include "dom/stem.h"
 #include "dom/sticking.h"
 #include "dom/stringtunings.h"
 #include "dom/symbol.h"
@@ -318,7 +317,6 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
                                      ctx.conf());
             break;
         case ElementType::SOUND_FLAG: break;
-        case ElementType::STEM: layout_stem(item_cast<const Stem *>(item), static_cast<Stem::LayoutData *>(ldata), ctx.conf()); break;
         case ElementType::STICKING: layout_sticking(item_cast<const Sticking *>(item), static_cast<Sticking::LayoutData *>(ldata)); break;
         case ElementType::STRING_TUNINGS: layout_string_tunings(item_cast<StringTunings *>(item), ctx); break;
         case ElementType::SYMBOL: layout_symbol(item_cast<const Symbol *>(item), static_cast<Symbol::LayoutData *>(ldata), ctx); break;
@@ -2113,7 +2111,7 @@ void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *lda
 
         if (item->layout_type() == ElementType::CHORD) {
             bool above = item->place_above();
-            const Stem *stem = chord->stem();
+            const Chord::StemData *stem = chord->stem();
             const Segment *segment = chord->segment();
             const Measure *measure = segment->measure();
             double sp = item->spatium();
@@ -2128,10 +2126,6 @@ void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *lda
             LD_CONDITION(note->ldata()->is_set_bbox());
             //! NOTE A lot of spam
             // LD_CONDITION(note->ldata()->mirror.has_value());
-            if (stem) {
-                LD_CONDITION(stem->ldata()->is_set_pos());
-                LD_CONDITION(stem->ldata()->is_set_bbox());
-            }
             LD_CONDITION(chord->up_note()->ldata()->is_set_bbox());
             LD_CONDITION(chord->up_note()->ldata()->is_set_pos());
             LD_CONDITION(chord->down_note()->ldata()->is_set_bbox());
@@ -2159,7 +2153,7 @@ void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *lda
                     // force extra space above staff & chord (but not other fingerings)
                     double top = 0.0;
                     if (chord->up() && chord->beam() && stem) {
-                        top = stem->y() + stem->ldata()->bbox().top();
+                        top = stem->effective_pos().y() + stem->bbox.top();
                     } else {
                         const Note *un = chord->up_note();
                         top = std::min(0.0, un->y() + un->ldata()->bbox().top());
@@ -2189,7 +2183,7 @@ void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *lda
                     // force extra space below staff & chord (but not other fingerings)
                     double bottom;
                     if (!chord->up() && chord->beam() && stem) {
-                        bottom = stem->y() + stem->ldata()->bbox().bottom();
+                        bottom = stem->effective_pos().y() + stem->bbox.bottom();
                     } else {
                         const Note *dn = chord->down_note();
                         bottom = std::max(v_staff->staff_height(item->tick()), dn->y() + dn->ldata()->bbox().bottom());
@@ -4653,86 +4647,76 @@ void TLayout::layout_staff_type_change(const StaffTypeChange *item, StaffTypeCha
     }
 }
 
-void TLayout::layout_stem(const Stem *item, Stem::LayoutData *ldata, const LayoutConfiguration &conf) {
-    LAYOUT_CALL_ITEM(item);
+void TLayout::layout_stem(const Chord *chord, Chord::StemData &stem, const LayoutConfiguration &conf) {
+    IF_ASSERT_FAILED(chord) { return; }
 
-    const bool up = item->up();
+    const bool up = chord->up();
     const double up_value = up ? -1.0 : 1.0;
 
-    //Note* note = up ? item->chord()->downNote() : item->chord()->upNote();
-    //! NOTE A lot of spam
-    // LD_CONDITION(note->ldata()->mirror.has_value());
-
     double y1 = 0.0; // vertical displacement to match note attach point
-    double y2 = up_value * (item->length());
+    double y2 = up_value * chord->absolute_from_spatium(stem.base_length + chord->stem_user_length());
 
-    bool is_tab_staff = false;
-    if (item->chord()) {
-        ldata->set_mag(item->chord()->mag());
+    const Staff *staff = chord->staff();
+    const StaffType *staff_type = staff ? staff->staff_type_for_element(chord) : nullptr;
+    const bool is_tab_staff = staff_type && staff_type->is_tab_staff();
 
-        const Staff *staff = item->staff();
-        const StaffType *staff_type = staff ? staff->staff_type_for_element(item->chord()) : nullptr;
-        is_tab_staff = staff_type && staff_type->is_tab_staff();
+    if (is_tab_staff) {
+        if (staff_type->stem_through()) {
+            // if stems through staves, gets Y pos. of stem-side note relative to chord other side
+            const double staff_lines_distance = staff_type->line_distance().val() * chord->spatium();
+            y1 = (chord->down_string() - chord->up_string()) * up_value * staff_lines_distance;
 
-        if (is_tab_staff) {
-            if (staff_type->stem_through()) {
-                // if stems through staves, gets Y pos. of stem-side note relative to chord other side
-                const double staff_lines_distance = staff_type->line_distance().val() * item->spatium();
-                y1 = (item->chord()->down_string() - item->chord()->up_string()) * up_value * staff_lines_distance;
-
-                // if fret marks above lines, raise stem beginning by 1/2 line distance
-                if (!staff_type->on_lines()) {
-                    y1 -= staff_lines_distance * 0.5;
-                }
-
-                // shorten stem by 1/2 lineDist to clear the note and a little more to keep 'air' between stem and note
-                y1 += up_value * staff_lines_distance * 0.7;
-            }
-            // in other TAB types, no correction
-        } else { // non-TAB
-            // move stem start to note attach point
-            Note *note = up ? item->chord()->down_note() : item->chord()->up_note();
-            if ((up && !note->ldata()->mirror.value(LdAccess::BAD)) || (!up && note->ldata()->mirror.value(LdAccess::BAD))) {
-                y1 = note->stem_up_se().y();
-            } else {
-                y1 = note->stem_down_nw().y();
+            // if fret marks above lines, raise stem beginning by 1/2 line distance
+            if (!staff_type->on_lines()) {
+                y1 -= staff_lines_distance * 0.5;
             }
 
-            ldata->set_pos_y(note->ldata()->pos().y());
+            // shorten stem by 1/2 lineDist to clear the note and a little more to keep 'air' between stem and note
+            y1 += up_value * staff_lines_distance * 0.7;
+        }
+        // in other TAB types, no correction
+    } else { // non-TAB
+        // move stem start to note attach point
+        Note *note = up ? chord->down_note() : chord->up_note();
+        if ((up && !note->ldata()->mirror.value(LdAccess::BAD)) || (!up && note->ldata()->mirror.value(LdAccess::BAD))) {
+            y1 = note->stem_up_se().y();
+        } else {
+            y1 = note->stem_down_nw().y();
         }
 
-        const Chord::HookData *hook = item->chord()->hook();
-        const Beam *beam = item->chord()->beam();
-        if (hook && !beam) {
-            y2 += item->chord()->hook_smufl_anchor().y();
-        }
-
-        if (beam) {
-            y2 -= up_value * beam->absolute_from_spatium(conf.style_s(Sid::BEAM_WIDTH)) * .5 * beam->mag();
-        }
+        stem.pos.set_y(note->ldata()->pos().y());
     }
 
-    double line_width_correction = item->line_width_mag() * 0.5;
-    double line_x = is_tab_staff ? 0.0 : up_value * line_width_correction;
+    const Chord::HookData *hook = chord->hook();
+    const Beam *beam = chord->beam();
+    if (hook && !beam) {
+        y2 += chord->hook_smufl_anchor().y();
+    }
+
+    if (beam) {
+        y2 -= up_value * beam->absolute_from_spatium(conf.style_s(Sid::BEAM_WIDTH)) * .5 * beam->mag();
+    }
+
+    const double line_width_correction = chord->absolute_from_spatium(stem.line_width) * chord->intrinsic_mag() * 0.5;
+    const double line_x = is_tab_staff ? 0.0 : up_value * line_width_correction;
 
     LineF line = LineF(line_x, y1, line_x, y2);
-    ldata->line = line;
+    stem.line = line;
 
     // compute line and bounding rectangle
-    RectF rect(line.p1(), line.p2() + PointF(0.0, ldata->beam_correction));
-    ldata->set_bbox(rect.normalized().adjusted(-line_width_correction, 0, line_width_correction, 0));
+    RectF rect(line.p1(), line.p2() + PointF(0.0, stem.beam_correction));
+    stem.bbox = rect.normalized().adjusted(-line_width_correction, 0, line_width_correction, 0);
 }
 
 void TLayout::layout_stem_slash(const Chord *c, Chord::StemSlashData &slash, const LayoutConfiguration &conf) {
     IF_ASSERT_FAILED(c) { return; }
 
-    const Stem *stem = c->stem();
+    const Chord::StemData *stem = c->stem();
     const Chord::HookData *hook = c->hook();
     const Beam *beam = c->beam();
-
-    LD_CONDITION(stem->ldata()->is_set_pos());
-    LD_CONDITION(stem->ldata()->is_set_bbox());
-    //  Notes without a stem (including whole notes) don't draw a slash.
+    if (!stem) {
+        return;
+    }
 
     static constexpr double height_reduction = 0.66;
     static constexpr double angle_increase = 1.2;
@@ -4740,14 +4724,14 @@ void TLayout::layout_stem_slash(const Chord *c, Chord::StemSlashData &slash, con
     const double mag = c->mag();
 
     double up = c->up() ? -1 : 1;
-    double stem_tip_y =
-        c->up() ? stem->ldata()->bbox().translated(stem->pos()).top() : stem->ldata()->bbox().translated(stem->pos()).bottom();
+    const RectF stem_rect = stem->bbox.translated(stem->effective_pos());
+    double stem_tip_y = c->up() ? stem_rect.top() : stem_rect.bottom();
     double left_hang = conf.note_head_width() * mag / 2;
     double angle = conf.style_d(Sid::STEM_SLASH_ANGLE) * M_PI / 180; // converting to radians
     bool straight = conf.style_b(Sid::USE_STRAIGHT_NOTE_FLAGS);
     double grace_note_mag = mag;
 
-    double start_x = stem->ldata()->bbox().translated(stem->pos()).right() - left_hang;
+    double start_x = stem_rect.right() - left_hang;
     double start_y =
         stem_tip_y - up * grace_note_mag * conf.style_absolute(Sid::STEM_SLASH_POSITION) * (straight || !hook ? height_reduction : 1);
 
@@ -4777,7 +4761,7 @@ void TLayout::layout_stem_slash(const Chord *c, Chord::StemSlashData &slash, con
     } else {
         double right_hang =
             (conf.note_head_width() * mag / 2) - stem->width(); //  subtract the stem width so the slash is optically centered on the stem
-        end_x = stem->ldata()->bbox().translated(stem->pos()).right() + right_hang;
+        end_x = stem_rect.right() + right_hang;
         end_y = start_y + up * (end_x - start_x) * tan(angle);
     }
 

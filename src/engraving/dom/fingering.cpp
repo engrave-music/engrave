@@ -30,7 +30,6 @@
 #include "part.h"
 #include "skyline.h"
 #include "staff.h"
-#include "stem.h"
 #include "style/style.h"
 #include "system.h"
 

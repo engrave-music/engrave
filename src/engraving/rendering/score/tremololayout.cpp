@@ -29,7 +29,6 @@
 #include "dom/measure.h"
 #include "dom/note.h"
 #include "dom/staff.h"
-#include "dom/stem.h"
 #include "dom/tremolosinglechord.h"
 #include "dom/tremolotwochord.h"
 #include "global/types/number.h"
@@ -44,12 +43,12 @@ void TremoloLayout::layout(TremoloTwoChord *item, const LayoutContext &ctx) {
     item->set_chord1(to_chord(item->ownership_parent()));
 
     Note *anchor1 = item->chord1()->up() ? item->chord1()->up_note() : item->chord1()->down_note();
-    Stem *stem = item->chord1()->stem();
+    const Chord::StemData *stem = item->chord1()->stem();
     double x, y, h;
     if (stem) {
-        x = stem->pos().x() + stem->width() / 2 * (item->chord1()->up() ? -1.0 : 1.0);
-        y = stem->pos().y();
-        h = stem->length();
+        x = stem->effective_pos().x() + stem->width() / 2 * (item->chord1()->up() ? -1.0 : 1.0);
+        y = stem->effective_pos().y();
+        h = item->chord1()->stem_length();
     } else {
         // center tremolo above note
         x = anchor1->x() + anchor1->head_width() * 0.5;
@@ -67,12 +66,12 @@ void TremoloLayout::layout(TremoloSingleChord *item, const LayoutContext &ctx) {
     item->set_path(item->base_path());
 
     Note *anchor1 = item->chord()->up() ? item->chord()->up_note() : item->chord()->down_note();
-    Stem *stem = item->chord()->stem();
+    const Chord::StemData *stem = item->chord()->stem();
     double x, y, h;
     if (stem) {
-        x = stem->pos().x() + stem->width() / 2 * (item->chord()->up() ? -1.0 : 1.0);
-        y = stem->pos().y();
-        h = stem->length();
+        x = stem->effective_pos().x() + stem->width() / 2 * (item->chord()->up() ? -1.0 : 1.0);
+        y = stem->effective_pos().y();
+        h = item->chord()->stem_length();
     } else {
         // center tremolo above note
         x = anchor1->x() + anchor1->head_width() * 0.5;
@@ -296,13 +295,14 @@ loia::Pair<double, double> TremoloLayout::extended_stem_len_with_two_note_tremol
     const double spatium = tremolo->spatium();
     Chord *c1 = tremolo->chord1();
     Chord *c2 = tremolo->chord2();
-    Stem *s1 = c1->stem();
-    Stem *s2 = c2->stem();
+    const Chord::StemData *s1 = c1->stem();
+    const Chord::StemData *s2 = c2->stem();
     const double sgn1 = c1->up() ? -1.0 : 1.0;
     const double sgn2 = c2->up() ? -1.0 : 1.0;
     const double stem_tip_distance =
-        (s1 && s2) ? (s2->page_pos().y() + stem_len2) - (s1->page_pos().y() + stem_len1) :
-                     (StemLayout::stem_pos(c2).y() + (sgn2 * stem_len2)) - (StemLayout::stem_pos(c1).y() + (sgn1 * stem_len1));
+        (s1 && s2) ?
+            (c2->page_pos().y() + s2->effective_pos().y() + stem_len2) - (c1->page_pos().y() + s1->effective_pos().y() + stem_len1) :
+            (StemLayout::stem_pos(c2).y() + (sgn2 * stem_len2)) - (StemLayout::stem_pos(c1).y() + (sgn1 * stem_len1));
 
     // same staff & same direction: extend one of the stems
     if (c1->staff_move() == c2->staff_move() && c1->up() == c2->up()) {

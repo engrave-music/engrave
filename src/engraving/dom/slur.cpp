@@ -34,7 +34,6 @@
 #include "score.h"
 #include "staff.h"
 #include "stafftype.h"
-#include "stem.h"
 #include "system.h"
 #include "tremolotwochord.h"
 

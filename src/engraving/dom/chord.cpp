@@ -63,7 +63,6 @@
 #include "segment.h"
 #include "staff.h"
 #include "stafftype.h"
-#include "stem.h"
 #include "stringdata.h"
 #include "system.h"
 #include "tie.h"
@@ -729,10 +728,7 @@ bool Chord::all_elements_invisible() const {
     return true;
 }
 
-void Chord::process_siblings(loia::FnRef<void(EngravingItem *)> func, bool include_temporary_siblings) const {
-    if (include_temporary_siblings) {
-        if (stem()) func(stem());
-    }
+void Chord::process_siblings(loia::FnRef<void(EngravingItem *)> func) const {
     if (arpeggio_) {
         func(arpeggio_);
     }
@@ -756,10 +752,11 @@ void Chord::process_siblings(loia::FnRef<void(EngravingItem *)> func, bool inclu
 void Chord::set_track_impl(track_idx_t val) {
     ChordRest::set_track_impl(val);
     if (has_layout_data()) {
+        if (mutldata()->stem) mutldata()->stem->track = val;
         if (mutldata()->hook) mutldata()->hook->track = val;
         if (mutldata()->stem_slash) mutldata()->stem_slash->track = val;
     }
-    process_siblings([val](EngravingItem *e) { e->set_track(val); }, true);
+    process_siblings([val](EngravingItem *e) { e->set_track(val); });
 }
 
 bool Chord::should_combine_voice() const {
@@ -772,7 +769,7 @@ bool Chord::combine_voice(const Chord *chord1, const Chord *chord2) {
 
 void Chord::set_score_impl(Score *s) {
     ChordRest::set_score_impl(s);
-    process_siblings([s](EngravingItem *e) { e->set_score(s); }, true);
+    process_siblings([s](EngravingItem *e) { e->set_score(s); });
 }
 
 Fraction Chord::end_tick_including_tied() const {
@@ -805,7 +802,6 @@ Chord *Chord::next() const {
 }
 
 Chord::LayoutData::~LayoutData() {
-    delete stem;
     for (auto &group : parentheses) {
         delete group.left;
         delete group.right;
@@ -849,11 +845,10 @@ SymId ChordHookData::sym_id_for_index(int index, bool straight) {
 void Chord::resize_ledger_lines_to(size_t new_size) { mutldata()->ledger_lines.resize(new_size); }
 
 void Chord::set_beam_extension(double extension) {
-    if (stem()) {
-        double base_length = stem()->absolute_from_spatium(stem()->base_length());
-        stem()->set_base_length(std::max(Spatium::from_absolute(base_length + extension, spatium()), 0.0_sp));
-        mutldata()->default_stem_length =
-            std::max(ldata()->default_stem_length + extension, stem()->absolute_from_spatium(stem()->base_length()));
+    if (StemData *s = mut_stem()) {
+        double base_length = absolute_from_spatium(s->base_length);
+        s->set_base_length(std::max(Spatium::from_absolute(base_length + extension, spatium()), 0.0_sp));
+        mutldata()->default_stem_length = std::max(ldata()->default_stem_length + extension, absolute_from_spatium(s->base_length));
     }
 }
 
@@ -1006,8 +1001,6 @@ void Chord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     for (Articulation *a : articulations_) {
         a->scan_elements(func);
     }
-    // BSP insertion order breaks ties in the paint sort; preserve the legacy scan order.
-    if (stem()) func(stem());
     if (arpeggio_) {
         func(arpeggio_);
     }
@@ -1805,7 +1798,7 @@ void Chord::change_property_impl(Pid id, const PropertyValue &new_value, Propert
     if (id == Pid::VISIBLE) {
         for (auto role : {AuthoredChildRole::STEM, AuthoredChildRole::HOOK, AuthoredChildRole::STEM_SLASH})
             EditVisibility::change_chord_child_visible(this, role, new_value.to_bool());
-        process_siblings([=](EngravingItem *element) { element->change_property(id, new_value, ps); }, false);
+        process_siblings([=](EngravingItem *element) { element->change_property(id, new_value, ps); });
     }
 
     ChordRest::change_property_impl(id, new_value, ps);

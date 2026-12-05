@@ -264,9 +264,9 @@ void AccidentalsLayout::create_chords_shape(AccidentalsLayoutContext &ctx) {
             }
             ctx.chords_shape.add(note->sym_shape_with_cutouts(note_sym).translate(note->pos() + chord_pos));
         }
-        const Stem *stem = chord->stem();
+        const Chord::StemData *stem = chord->stem();
         if (stem && stem->add_to_skyline()) {
-            ctx.chords_shape.add(stem->shape().translate(stem->pos() + chord_pos));
+            ctx.chords_shape.add(stem->bbox.translated(stem->effective_pos() + chord_pos), chord, ElementType::STEM, false, stem->visible);
         }
     }
 }
@@ -722,7 +722,7 @@ double AccidentalsLayout::min_accidental_to_chord_distance(Accidental *acc, cons
             if (mu::engraving::intersects(acc_top, acc_bottom, chord_element_top, chord_element_bottom,
                                           ctx.vertical_accidental_to_chord_clearance())) {
                 double padding = compute_padding(acc, chord_element, ctx);
-                padding += additional_padding_for_verticals(acc, chord_element.item(), ctx);
+                padding += additional_padding_for_verticals(acc, chord_element.item(), chord_element.type(), ctx);
                 dist = std::max(dist, accidental_element.right() - chord_element.left() + padding);
             }
             dist = std::max(dist, kerning_limitations_into_chord(acc, acc_shape, chord_element, ctx));
@@ -820,7 +820,7 @@ double AccidentalsLayout::min_accidental_to_accidental_group_distance(Accidental
             for (ShapeElement &acc_element : acc_shape.elements()) {
                 if (mu::engraving::intersects(acc_element.top(), acc_element.bottom(), group_top, group_bottom, vert_padding)) {
                     double min_dist = acc_element.right() - group_element.left() + hor_padding;
-                    min_dist += additional_padding_for_verticals(acc, acc2, ctx);
+                    min_dist += additional_padding_for_verticals(acc, acc2, acc2->type(), ctx);
                     cur_dist = std::max(cur_dist, min_dist);
                 }
             }
@@ -884,14 +884,14 @@ double AccidentalsLayout::kerning_of_fourth(const Shape &acc_shape, const ShapeE
            (acc_type2 == AccidentalType::NATURAL ? ctx.natural_kerning_of_fourth() : ctx.flat_kerning_of_fourth());
 }
 
-double AccidentalsLayout::additional_padding_for_verticals(const Accidental *acc, const EngravingItem *item,
+double AccidentalsLayout::additional_padding_for_verticals(const Accidental *acc, const EngravingItem *item, ElementType item_type,
                                                            const AccidentalsLayoutContext &ctx) {
     if (acc->accidental_type() != AccidentalType::NATURAL || acc->bracket() != AccidentalBracket::NONE ||
-        (!item->is_accidental() && !item->is_stem())) {
+        (item_type != ElementType::ACCIDENTAL && item_type != ElementType::STEM)) {
         return 0.0;
     }
 
-    if (item->is_accidental()) {
+    if (item_type == ElementType::ACCIDENTAL) {
         const Accidental *acc2 = to_accidental(item);
         AccidentalType acc_type2 = acc2->accidental_type();
         if (acc_type2 != AccidentalType::NATURAL && acc_type2 != AccidentalType::FLAT && acc_type2 != AccidentalType::FLAT2) {

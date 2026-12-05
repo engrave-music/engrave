@@ -38,7 +38,6 @@
 #include "score.h"
 #include "staff.h"
 #include "stafftype.h"
-#include "stem.h"
 #include "system.h"
 #include "tiejumppointlist.h"
 #include "utils.h"

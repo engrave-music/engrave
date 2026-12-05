@@ -32,7 +32,6 @@
 #include "../dom/note.h"
 #include "../dom/score.h"
 #include "../dom/staff.h"
-#include "../dom/stem.h"
 #include "../dom/system.h"
 #include "../dom/tremolotwochord.h"
 #include "chordlayout.h"
@@ -312,7 +311,7 @@ void BeamTremoloLayout::extend_stem(const BeamBase::LayoutData *ldata, Chord *ch
     } else {
         chord->set_beam_extension(desired_y - anchor.y() + addition);
     }
-    TLayout::layout_stem(chord->stem(), chord->stem()->mutldata(), ctx.conf());
+    TLayout::layout_stem(chord, *chord->mut_stem(), ctx.conf());
 
     if (Chord::StemSlashData *slash = chord->mut_stem_slash()) {
         TLayout::layout_stem_slash(chord, *slash, ctx.conf());
@@ -1338,9 +1337,7 @@ double BeamTremoloLayout::chord_beam_anchor_x(const BeamBase::LayoutData *ldata,
         return stem_pos_x;
     }
     const Chord *chord = to_chord(cr);
-    const Stem *stem = chord->stem();
-
-    double stem_width = stem->line_width_mag();
+    double stem_width = chord->stem_line_width_mag();
 
     switch (anchor_type) {
         case ChordBeamAnchorType::START:

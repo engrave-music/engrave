@@ -90,7 +90,6 @@
 #include "dom/stafftext.h"
 #include "dom/stafftype.h"
 #include "dom/stavesharinglabel.h"
-#include "dom/stem.h"
 #include "dom/sticking.h"
 #include "dom/stringtunings.h"
 #include "dom/symbol.h"
@@ -220,7 +219,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::STAFF_LINES: draw(item_cast<const StaffLines *>(item), painter); break;
         case ElementType::STAFF_TEXT: draw(item_cast<const StaffText *>(item), painter); break;
         case ElementType::STAVE_SHARING_LABEL: draw(item_cast<const StaveSharingLabel *>(item), painter); break;
-        case ElementType::STEM: draw(item_cast<const Stem *>(item), painter); break;
         case ElementType::STICKING: draw(item_cast<const Sticking *>(item), painter); break;
         case ElementType::STRING_TUNINGS: draw(item_cast<const StringTunings *>(item), painter); break;
         case ElementType::SYMBOL: draw(item_cast<const Symbol *>(item), painter); break;
@@ -279,6 +277,69 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
             }
             painter->set_pen(hook->color);
             chord->draw_symbol(hook->sym, painter);
+            break;
+        }
+        case ElementType::STEM: {
+            const Chord *chord = to_chord(owner);
+            if (chord->cross_measure() == CrossMeasure::SECOND) {
+                return;
+            }
+            const Chord::StemData *stem = chord->stem();
+            if (!stem) {
+                return;
+            }
+
+            const Staff *staff = chord->staff();
+            const StaffType *staff_type = staff ? staff->staff_type_for_element(chord) : nullptr;
+            const bool is_tablature = staff_type && staff_type->is_tab_staff();
+
+            painter->set_pen(Pen(stem->color, chord->stem_line_width_mag(), PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
+            painter->draw_line(stem->line);
+
+            if (!is_tablature) {
+                break;
+            }
+
+            const double sp = chord->spatium();
+            const bool is_up = chord->up();
+            const double len = chord->stem_length();
+
+            // slashed half note stem
+            if (chord->duration_type().type() == DurationType::V_HALF && staff_type->minim_style() == TablatureMinimStyle::SLASHED) {
+                double y = is_up ? -len + StemLayout::stafftype_tab_slash_2_starty_up * sp :
+                                   len - StemLayout::stafftype_tab_slash_2_starty_dn * sp;
+                if (staff_type->stem_through()) {
+                    const double half_line_dist = staff_type->line_distance().val() * sp * 0.5;
+                    const double half_slash_hgt = StemLayout::stafftype_tab_slash_2_totheight * sp * 0.5;
+                    y = lrint((y + half_slash_hgt) / half_line_dist) * half_line_dist - half_slash_hgt;
+                }
+                const double hlf_wdt = sp * StemLayout::stafftype_tab_slash_width * 0.5;
+                const double sln = sp * StemLayout::stafftype_tab_slash_slanty;
+                const double thk = sp * StemLayout::stafftype_tab_slash_thick;
+                const double displ = sp * StemLayout::stafftype_tab_slash_displ;
+                PainterPath path;
+                for (int i = 0; i < 2; ++i) {
+                    path.move_to(hlf_wdt, y);
+                    path.line_to(hlf_wdt, y + thk);
+                    path.line_to(-hlf_wdt, y + thk + sln);
+                    path.line_to(-hlf_wdt, y + sln);
+                    path.close_subpath();
+                    y += displ;
+                }
+                painter->set_brush(Brush(stem->color));
+                painter->set_no_pen();
+                painter->draw_path(path);
+            }
+
+            const int n_dots = chord->dots();
+            if (n_dots > 0 && !staff_type->stem_through()) {
+                double x = chord->dot_pos_x();
+                const double y = ((StemLayout::stafftype_tab_defaultstemlen_dn * 0.2) * sp) * (is_up ? -1.0 : 1.0);
+                const double step = chord->style().style_s(Sid::DOT_DOT_DISTANCE).val() * sp;
+                for (int dot = 0; dot < n_dots; dot++, x += step) {
+                    chord->draw_symbol(SymId::AUGMENTATION_DOT, painter, PointF(x, y));
+                }
+            }
             break;
         }
         case ElementType::STEM_SLASH: {
@@ -2113,77 +2174,6 @@ void TDraw::draw(const StaffLines *item, Painter *painter) {
 void TDraw::draw(const StaffText *item, Painter *painter) { draw_text_base(item, painter); }
 
 void TDraw::draw(const StaveSharingLabel *item, muse::draw::Painter *painter) { draw_text_base(item, painter); }
-
-void TDraw::draw(const Stem *item, Painter *painter) {
-    if (!item->chord()) { // may be need assert?
-        return;
-    }
-
-    // hide if second chord of a cross-measure pair
-    if (item->chord()->cross_measure() == CrossMeasure::SECOND) {
-        return;
-    }
-
-    const Stem::LayoutData *ldata = item->ldata();
-
-    const Staff *staff = item->staff();
-    const StaffType *staff_type = staff ? staff->staff_type_for_element(item->chord()) : nullptr;
-    const bool is_tablature = staff_type && staff_type->is_tab_staff();
-
-    painter->set_pen(Pen(item->cur_color(), item->line_width_mag(), PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP));
-    painter->draw_line(ldata->line);
-
-    if (!is_tablature) {
-        return;
-    }
-
-    // TODO: adjust bounding rectangle in layout() for dots and for slash
-    double sp = item->spatium();
-    bool is_up = item->up();
-
-    // slashed half note stem
-    if (item->chord()->duration_type().type() == DurationType::V_HALF && staff_type->minim_style() == TablatureMinimStyle::SLASHED) {
-        // position slashes onto stem
-        double y = is_up ? -item->length() + StemLayout::stafftype_tab_slash_2_starty_up * sp :
-                           item->length() - StemLayout::stafftype_tab_slash_2_starty_dn * sp;
-        // if stems through, try to align slashes within or across lines
-        if (staff_type->stem_through()) {
-            double half_line_dist = staff_type->line_distance().val() * sp * 0.5;
-            double half_slash_hgt = StemLayout::stafftype_tab_slash_2_totheight * sp * 0.5;
-            y = lrint((y + half_slash_hgt) / half_line_dist) * half_line_dist - half_slash_hgt;
-        }
-        // draw slashes
-        double hlf_wdt = sp * StemLayout::stafftype_tab_slash_width * 0.5;
-        double sln = sp * StemLayout::stafftype_tab_slash_slanty;
-        double thk = sp * StemLayout::stafftype_tab_slash_thick;
-        double displ = sp * StemLayout::stafftype_tab_slash_displ;
-        PainterPath path;
-        for (int i = 0; i < 2; ++i) {
-            path.move_to(hlf_wdt, y);              // top-right corner
-            path.line_to(hlf_wdt, y + thk);        // bottom-right corner
-            path.line_to(-hlf_wdt, y + thk + sln); // bottom-left corner
-            path.line_to(-hlf_wdt, y + sln);       // top-left corner
-            path.close_subpath();
-            y += displ;
-        }
-        painter->set_brush(Brush(item->cur_color()));
-        painter->set_no_pen();
-        painter->draw_path(path);
-    }
-
-    // dots
-    // NOT THE BEST PLACE FOR THIS?
-    // with tablatures and stems beside staves, dots are not drawn near 'notes', but near stems
-    int n_dots = item->chord()->dots();
-    if (n_dots > 0 && !staff_type->stem_through()) {
-        double x = item->chord()->dot_pos_x();
-        double y = ((StemLayout::stafftype_tab_defaultstemlen_dn * 0.2) * sp) * (is_up ? -1.0 : 1.0);
-        double step = item->style().style_s(Sid::DOT_DOT_DISTANCE).val() * sp;
-        for (int dot = 0; dot < n_dots; dot++, x += step) {
-            item->draw_symbol(SymId::AUGMENTATION_DOT, painter, PointF(x, y));
-        }
-    }
-}
 
 void TDraw::draw(const Sticking *item, Painter *painter) { draw_text_base(item, painter); }
 

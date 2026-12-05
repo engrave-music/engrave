@@ -156,9 +156,6 @@ struct Factory {
 
     static RehearsalMark *create_rehearsal_mark(DummyParentOr<Segment> parent);
 
-    static Stem *create_stem(DummyParentOr<Chord> parent);
-    static Stem *copy_stem(const Stem &src);
-
     static System *create_system(Score *parent);
     static SystemText *create_system_text(DummyParentOr<Segment> parent, TextStyleType text_style_type = TextStyleType::SYSTEM,
                                           ElementType type = ElementType::SYSTEM_TEXT);

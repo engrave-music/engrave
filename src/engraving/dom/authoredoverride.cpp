@@ -17,7 +17,6 @@
 #include "slurtie.h"
 #include "spanner.h"
 #include "stafftype.h"
-#include "stem.h"
 #include "style/style.h"
 #include "style/textstyle.h"
 #include "symbol.h"
@@ -78,10 +77,6 @@ bool number_style_property(Pid pid) {
 AuthoredChildKey inferred_key(const EngravingItem &item) {
     auto *parent = item.ownership_parent();
     if (!parent) return {};
-    if (parent->is_chord()) {
-        const auto *chord = static_cast<const Chord *>(parent);
-        if (item.type() == ElementType::STEM && chord->stem() == &item) return {AuthoredChildRole::STEM};
-    }
     if (item.is_guitar_bend_hold() || item.is_tapping_half_slur()) return item.authored_child;
     if (parent->is_spanner() && item.is_spanner_segment()) {
         const auto &segments = static_cast<const Spanner *>(parent)->spanner_segments();
@@ -474,9 +469,7 @@ void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue
             if (item.is_guitar_bend_segment()) static_cast<GuitarBendSegment &>(item).set_vertex_point_off(value.value<PointF>());
             break;
         case Pid::LINE_WIDTH:
-            if (item.is_stem())
-                static_cast<Stem &>(item).set_line_width(value.value<Spatium>());
-            else if (line)
+            if (line)
                 line->set_line_width(value.type() == PType::SPATIUM ? value.value<Spatium>() :
                                                                       Spatium::from_absolute(value.to_double(), item.spatium()));
             break;
@@ -624,8 +617,7 @@ void apply_authored_overrides(EngravingItem &item) {
     if (!nested_spanner_role(item.authored_child.role) || item.authored_child.subordinal != 0) {
         const auto *defaults_owner = item.is_spanner_segment() ? item.ownership_parent_item() : owner;
         const auto role = item.authored_child.role;
-        const bool leaf_defaults = role == AuthoredChildRole::STEM || role == AuthoredChildRole::HOOK ||
-                                   role == AuthoredChildRole::STEM_SLASH || role == AuthoredChildRole::SEGMENT_TEXT;
+        const bool leaf_defaults = role == AuthoredChildRole::SEGMENT_TEXT;
         item.EngravingItem::set_color_impl(leaf_defaults ? item.property_default(Pid::COLOR).value<Color>() :
                                                            defaults_owner->get_property(Pid::COLOR).value<Color>());
         bool visible = leaf_defaults             ? true :
@@ -680,6 +672,49 @@ void apply_dot_overrides(const EngravingItem &owner, uint32_t ordinal, NoteDotDa
             case Pid::Z: dot.z = value.to_int(); break;
             case Pid::OFFSET: dot.offset = value.value<PointF>(); break;
             case Pid::AUTOPLACE: dot.autoplace = value.to_bool(); break;
+            default: break;
+        }
+    }
+}
+
+void apply_stem_overrides(const Chord &chord, ChordStemData &stem) {
+    stem.offset = PointF();
+    stem.autoplace = true;
+    stem.z = default_z(ElementType::STEM);
+    stem.color = chord.configuration()->default_color();
+    stem.visible = true;
+    stem.line_width = chord.style().style_s(Sid::STEM_WIDTH);
+
+    const AuthoredOverrideTable &table = chord.authored_overrides;
+    const AuthoredChildKey key{AuthoredChildRole::STEM};
+    for (const auto &entry : table.entries) {
+        if (entry.child != key) continue;
+        PropertyValue value;
+        if (entry.flags == PropertyFlags::STYLED) {
+            switch (entry.pid) {
+                case Pid::COLOR: value = PropertyValue::from_value(chord.configuration()->default_color()); break;
+                case Pid::VISIBLE: value = true; break;
+                case Pid::Z: value = default_z(ElementType::STEM); break;
+                case Pid::OFFSET: value = PropertyValue::from_value(PointF()); break;
+                case Pid::AUTOPLACE: value = true; break;
+                case Pid::LINE_WIDTH: value = PropertyValue::from_value(chord.style().style_s(Sid::STEM_WIDTH)); break;
+                default: continue;
+            }
+        } else if (entry.unit == AuthoredOverrideUnit::NATIVE) {
+            value = entry.value;
+        } else {
+            const double scale = unit_scale(chord, entry);
+            value = property_type(entry.pid) == PType::POINT ? PropertyValue(entry.value.value<PointF>() * scale) :
+                                                               PropertyValue(entry.value.to_double() * scale);
+        }
+        if (!value.is_valid()) continue;
+        switch (entry.pid) {
+            case Pid::COLOR: stem.color = value.value<Color>(); break;
+            case Pid::VISIBLE: stem.visible = value.to_bool(); break;
+            case Pid::Z: stem.z = value.to_int(); break;
+            case Pid::OFFSET: stem.offset = value.value<PointF>(); break;
+            case Pid::AUTOPLACE: stem.autoplace = value.to_bool(); break;
+            case Pid::LINE_WIDTH: stem.line_width = value.value<Spatium>(); break;
             default: break;
         }
     }

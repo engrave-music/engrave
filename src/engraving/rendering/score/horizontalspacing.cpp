@@ -38,7 +38,6 @@
 #include "dom/rest.h"
 #include "dom/score.h"
 #include "dom/staff.h"
-#include "dom/stem.h"
 #include "dom/system.h"
 #include "dom/tie.h"
 #include "dom/timesig.h"
@@ -694,15 +693,17 @@ void HorizontalSpacing::check_collisions_with_cross_staff_stems(const Segment *t
             return true;
         }
 
-        Stem *stem = potential_colliding_chord->stem();
-        Shape prev_stem_shape = stem->shape().translated(stem->pos() + potential_colliding_chord->pos());
+        const Chord::StemData *stem = potential_colliding_chord->stem();
+        Shape prev_stem_shape(Shape::Type::COMPOSITE);
+        prev_stem_shape.add(stem->bbox.translated(stem->effective_pos() + potential_colliding_chord->pos()), potential_colliding_chord,
+                            ElementType::STEM, false, stem->visible);
         // We don't know where this stem is vertically, but we know from the beam arrangement that
         // it's going to be crossed anyway, so we can space to it as if it had infinite height.
         prev_stem_shape.adjust(0.0, -100000, 0.0, 100000);
 
         const Shape &staff_shape = next_seg->staff_shape(staff_idx);
 
-        double min_dist = min_horizontal_distance(prev_stem_shape, staff_shape, stem->spatium());
+        double min_dist = min_horizontal_distance(prev_stem_shape, staff_shape, potential_colliding_chord->spatium());
 
         cur_min_dist = std::max(cur_min_dist, min_dist);
         return false;
@@ -876,7 +877,8 @@ double HorizontalSpacing::min_stem_dist_on_non_adjacent_cross(const Segment *thi
             return;
         }
 
-        double min_stem_dist = prev_chord_on_beam->x() + prev_chord_on_beam->stem()->x() - (chord->x() + chord->stem()->x());
+        double min_stem_dist =
+            prev_chord_on_beam->x() + prev_chord_on_beam->stem()->effective_pos().x() - (chord->x() + chord->stem()->effective_pos().x());
         min_stem_dist += padding_table.at(ElementType::STEM).at(ElementType::STEM);
 
         dist = std::max(dist, min_stem_dist);
@@ -1434,7 +1436,20 @@ void HorizontalSpacing::compute_note_padding(const Note *note, const EngravingIt
     bool same_voice_note_or_stem = (type2 == ElementType::NOTE || type2 == ElementType::STEM) && note->track() == item2->track();
     bool are_adjacent_by_duration = (note->rtick() + note->chord()->actual_ticks()) == item2->rtick();
     if (same_voice_note_or_stem || are_adjacent_by_duration) {
-        bool intersection = note->ldata()->intersects_shape_translated(note->pos(), *item2->ldata(), item2->pos());
+        bool intersection = false;
+        if (type2 == ElementType::STEM) {
+            if (const Chord::StemData *stem = to_chord(item2)->stem()) {
+                const RectF stem_rect = stem->bbox.translated(stem->effective_pos());
+                for (const RectF &element : note->ldata()->shape().elements()) {
+                    if (element.translated(note->pos()).intersects(stem_rect)) {
+                        intersection = true;
+                        break;
+                    }
+                }
+            }
+        } else {
+            intersection = note->ldata()->intersects_shape_translated(note->pos(), *item2->ldata(), item2->pos());
+        }
         if (intersection) {
             padding = std::max(padding, static_cast<double>(style.style_absolute(Sid::MIN_NOTE_DISTANCE)));
         }
@@ -1681,7 +1696,13 @@ KerningType HorizontalSpacing::compute_note_kerning_type(const Note *note, const
         return KerningType::KERNING;
     }
 
-    bool kerning_above = item2->canvas_pos().y() < note->canvas_pos().y();
+    double item2_canvas_y = item2->canvas_pos().y();
+    if (type2 == ElementType::STEM) {
+        if (const Chord::StemData *stem = to_chord(item2)->stem()) {
+            item2_canvas_y += stem->effective_pos().y();
+        }
+    }
+    bool kerning_above = item2_canvas_y < note->canvas_pos().y();
     if (kerning_above && !c->allow_kerning_above()) {
         return KerningType::NON_KERNING;
     }

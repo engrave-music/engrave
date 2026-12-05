@@ -31,7 +31,6 @@
 #include "dom/measure.h"
 #include "dom/note.h"
 #include "dom/stafftype.h"
-#include "dom/stem.h"
 #include "dom/system.h"
 #include "dom/text.h"
 #include "dom/tuplet.h"
@@ -330,14 +329,15 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
     if (item->is_up()) {
         if (cr1->is_chord()) {
             const Chord *chord1 = to_chord(cr1);
-            Stem *stem = chord1->stem();
+            const Chord::StemData *stem = chord1->stem();
             if (stem) {
-                xx1 = stem->page_bounding_rect().x();
+                xx1 = chord1->stem_page_bounding_rect().x();
             }
             if (chord1->up() && stem) {
-                item->mutldata()->p1.ry() = stem->page_bounding_rect().y();
+                const RectF stem_rect = chord1->stem_page_bounding_rect();
+                item->mutldata()->p1.ry() = stem_rect.y();
                 l2l = v_stem_distance;
-                item->mutldata()->p1.rx() = stem->page_bounding_rect().left() - stem_left;
+                item->mutldata()->p1.rx() = stem_rect.left() - stem_left;
             } else {
                 item->mutldata()->p1.ry() = chord1->up_note()->page_bounding_rect().top();
                 item->mutldata()->p1.rx() = left_note_edge - note_left;
@@ -346,11 +346,12 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
 
         if (cr2->is_chord()) {
             const Chord *chord2 = to_chord(cr2);
-            Stem *stem = chord2->stem();
+            const Chord::StemData *stem = chord2->stem();
             if (stem && chord2->up()) {
-                item->mutldata()->p2.ry() = stem->page_bounding_rect().top();
+                const RectF stem_rect = chord2->stem_page_bounding_rect();
+                item->mutldata()->p2.ry() = stem_rect.top();
                 l2r = v_stem_distance;
-                item->mutldata()->p2.rx() = stem->page_bounding_rect().right() + stem_right;
+                item->mutldata()->p2.rx() = stem_rect.right() + stem_right;
             } else {
                 item->mutldata()->p2.ry() = chord2->up_note()->page_bounding_rect().top();
                 item->mutldata()->p2.rx() = right_note_edge + note_right;
@@ -406,9 +407,9 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
                 const EngravingItem *e = item->elements()[i];
                 if (e->is_chord()) {
                     const Chord *chord = to_chord(e);
-                    const Stem *stem = chord->stem();
+                    const Chord::StemData *stem = chord->stem();
                     if (stem) {
-                        RectF r(chord->up() ? stem->page_bounding_rect() : chord->up_note()->page_bounding_rect());
+                        RectF r(chord->up() ? chord->stem_page_bounding_rect() : chord->up_note()->page_bounding_rect());
                         double y3 = r.top();
                         double x3 = r.x() + r.width() * .5;
                         double y0 = item->p1().y() + (x3 - item->p1().x()) * d;
@@ -424,14 +425,15 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
     } else {
         if (cr1->is_chord()) {
             const Chord *chord1 = to_chord(cr1);
-            Stem *stem = chord1->stem();
+            const Chord::StemData *stem = chord1->stem();
             if (stem) {
-                xx1 = stem->page_bounding_rect().x();
+                xx1 = chord1->stem_page_bounding_rect().x();
             }
             if (!chord1->up() && stem) {
-                item->mutldata()->p1.ry() = stem->page_bounding_rect().bottom();
+                const RectF stem_rect = chord1->stem_page_bounding_rect();
+                item->mutldata()->p1.ry() = stem_rect.bottom();
                 l2l = v_stem_distance;
-                item->mutldata()->p1.rx() = stem->page_bounding_rect().left() - stem_left;
+                item->mutldata()->p1.rx() = stem_rect.left() - stem_left;
             } else {
                 item->mutldata()->p1.ry() = chord1->down_note()->page_bounding_rect().bottom();
                 item->mutldata()->p1.rx() = left_note_edge - note_left;
@@ -440,11 +442,12 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
 
         if (cr2->is_chord()) {
             const Chord *chord2 = to_chord(cr2);
-            Stem *stem = chord2->stem();
+            const Chord::StemData *stem = chord2->stem();
             if (stem && !chord2->up()) {
-                item->mutldata()->p2.ry() = stem->page_bounding_rect().bottom();
+                const RectF stem_rect = chord2->stem_page_bounding_rect();
+                item->mutldata()->p2.ry() = stem_rect.bottom();
                 l2r = v_stem_distance;
-                item->mutldata()->p2.rx() = stem->page_bounding_rect().right() + stem_right;
+                item->mutldata()->p2.rx() = stem_rect.right() + stem_right;
             } else {
                 item->mutldata()->p2.ry() = chord2->down_note()->page_bounding_rect().bottom();
                 item->mutldata()->p2.rx() = right_note_edge + note_right;
@@ -498,9 +501,9 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
                 EngravingItem *e = item->elements()[i];
                 if (e->is_chord()) {
                     const Chord *chord = to_chord(e);
-                    const Stem *stem = chord->stem();
+                    const Chord::StemData *stem = chord->stem();
                     if (stem) {
-                        RectF r(chord->up() ? chord->down_note()->page_bounding_rect() : stem->page_bounding_rect());
+                        RectF r(chord->up() ? chord->down_note()->page_bounding_rect() : chord->stem_page_bounding_rect());
                         double y3 = r.bottom();
                         double x3 = r.x() + r.width() * .5;
                         double y0 = item->p1().y() + (x3 - item->p1().x()) * d;

@@ -386,12 +386,11 @@ TEST(LayoutDataStore, DiscardRetiresHiddenAndMmrSegmentViewsBeforeLayoutShells) 
     auto *display = Factory::create_segment(mmr, SegmentType::CHORD_REST, Fraction(0, 1));
     mmr->add_output_segment(display);
     std::unique_ptr<Chord> chord(Factory::create_chord(hidden));
-    auto *stem = Factory::create_stem(chord.get());
-    chord->mutldata()->stem = stem;
+    chord->mutldata()->stem.emplace();
     chord->resize_ledger_lines_to(1);
-    hidden->staff_shape(0).add(Shape(muse::RectF(1, 2, 3, 4), stem));
+    hidden->staff_shape(0).add(muse::RectF(1, 2, 3, 4), chord.get(), ElementType::STEM);
     hidden->staff_shape(0).add(muse::RectF(1, 2, 3, 4), chord.get(), ElementType::LEDGER_LINE);
-    display->staff_shape(0).add(Shape(muse::RectF(1, 2, 3, 4), stem));
+    display->staff_shape(0).add(muse::RectF(1, 2, 3, 4), chord.get(), ElementType::STEM);
     display->staff_shape(0).add(muse::RectF(1, 2, 3, 4), chord.get(), ElementType::LEDGER_LINE);
     engrave::DocumentAccess::impl(**opened).discard_layout_output(master);
     EXPECT_EQ(measure->mm_rest(), nullptr);
@@ -749,9 +748,9 @@ TEST(LayoutDataStore, RecursiveChordLayoutChildTeardownRetiresEveryPayload) {
     std::unique_ptr<Chord> chord(Factory::create_chord(master.dummy()));
     chord->resize_ledger_lines_to(2);
     EXPECT_EQ(store.size(), before + 1u);
-    auto *stem = Factory::create_stem(chord.get());
-    chord->mutldata()->stem = stem;
-    stem->mutldata()->set_pos(1.25, 2.5);
+    auto *paren = Factory::create_parenthesis(chord.get());
+    chord->mutldata()->parentheses.push_back(Chord::ParenthesisGroup{NoteParenthesisInfo{}, paren, nullptr});
+    paren->mutldata()->set_pos(1.25, 2.5);
     EXPECT_EQ(store.size(), before + 2u);
     chord.reset();
     EXPECT_EQ(store.size(), before);
@@ -952,7 +951,6 @@ TEST(LayoutDataStore, SingleOwnerChildrenAndBorrowerFastPathStaySound) {
 
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     ASSERT_NE(chord, nullptr);
-    EXPECT_TRUE(chord->stem() == nullptr || chord->stem()->is_layout_owned());
     for_each_owned_item_child(*chord, [](const EngravingItem *c) {
         if (c) EXPECT_FALSE(c->is_layout_owned());
     });

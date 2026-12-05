@@ -305,8 +305,7 @@ TEST(LayoutBounds, StemSuppressionRetiresWarmHookAndStemShapes) {
     for (const auto &shape : {chord->shape(), segment->staff_shape(0)}) {
         for (const auto &element : shape.elements()) {
             EXPECT_NE(element.type(), ElementType::HOOK);
-            if (!element.item()) continue;
-            EXPECT_FALSE(element.item()->is_stem());
+            EXPECT_NE(element.type(), ElementType::STEM);
         }
     }
     ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));

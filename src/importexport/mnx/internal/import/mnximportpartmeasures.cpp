@@ -57,7 +57,6 @@
 #include "engraving/dom/score.h"
 #include "engraving/dom/slur.h"
 #include "engraving/dom/staff.h"
-#include "engraving/dom/stem.h"
 #include "engraving/dom/tie.h"
 #include "engraving/dom/tiejumppointlist.h"
 #include "engraving/dom/tremolotwochord.h"

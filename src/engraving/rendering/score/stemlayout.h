@@ -26,7 +26,6 @@
 
 namespace mu::engraving {
 struct Chord;
-struct Stem;
 struct StaffType;
 struct Rest;
 } // namespace mu::engraving

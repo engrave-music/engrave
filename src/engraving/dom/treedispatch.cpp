@@ -86,7 +86,6 @@
 #include "stafftext.h"
 #include "stafftypechange.h"
 #include "stavesharinglabel.h"
-#include "stem.h"
 #include "sticking.h"
 #include "stringtunings.h"
 #include "symbol.h"
@@ -213,7 +212,7 @@ struct TreeDispatch::Impl {
         bind_item<ChordBracket>(result, seen, ElementType::CHORD_BRACKET);
         bind_item<Accidental>(result, seen, ElementType::ACCIDENTAL);
         bind_sentinel(seen, ElementType::LEDGER_LINE);
-        bind_item<Stem>(result, seen, ElementType::STEM);
+        bind_sentinel(seen, ElementType::STEM);
         bind_sentinel(seen, ElementType::HOOK);
         bind_item<Note>(result, seen, ElementType::NOTE);
         bind_item<Clef>(result, seen, ElementType::CLEF);

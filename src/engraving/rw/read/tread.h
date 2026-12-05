@@ -152,7 +152,6 @@ struct StaveSharingLabel;
 struct StaffTextBase;
 struct StaffType;
 struct StaffTypeChange;
-struct Stem;
 struct StringData;
 struct StringTunings;
 struct System;
@@ -304,7 +303,7 @@ struct TRead {
     static void read(StaffType *t, XmlReader &xml, ReadContext &ctx);
     static void read(StaffTypeChange *c, XmlReader &xml, ReadContext &ctx);
     static void read(Sticking *s, XmlReader &xml, ReadContext &ctx);
-    static void read(Stem *s, XmlReader &xml, ReadContext &ctx);
+    static void read_authored_stem(Chord *owner, XmlReader &xml, ReadContext &ctx);
     static void read_authored_stem_slash(Chord *owner, XmlReader &xml, ReadContext &ctx);
     static void read(StringData *item, XmlReader &xml);
     static void read(StringTunings *s, XmlReader &xml, ReadContext &ctx);
@@ -379,7 +378,6 @@ struct TRead {
     static bool read_properties(SlurTie *s, XmlReader &xml, ReadContext &ctx);
     static bool read_properties(Spanner *s, XmlReader &xml, ReadContext &ctx);
     static bool read_properties(Staff *s, XmlReader &e, ReadContext &ctx);
-    static bool read_properties(Stem *s, XmlReader &e, ReadContext &ctx);
 
     static bool read_properties(TextLineBase *b, XmlReader &e, ReadContext &ctx);
     static bool read_properties(Volta *v, XmlReader &e, ReadContext &ctx);

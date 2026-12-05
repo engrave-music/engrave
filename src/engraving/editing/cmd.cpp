@@ -68,7 +68,6 @@
 #include "../dom/staff.h"
 #include "../dom/stafftype.h"
 #include "../dom/stafftypechange.h"
-#include "../dom/stem.h"
 #include "../dom/stringdata.h"
 #include "../dom/system.h"
 #include "../dom/tapping.h"

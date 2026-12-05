@@ -75,7 +75,6 @@
 #include "stafflines.h"
 #include "stafftype.h"
 #include "stafftypechange.h"
-#include "stem.h"
 #include "system.h"
 #include "tie.h"
 #include "tiemap.h"

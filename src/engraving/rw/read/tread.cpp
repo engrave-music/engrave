@@ -118,7 +118,6 @@
 #include "../../dom/stafftype.h"
 #include "../../dom/stafftypechange.h"
 #include "../../dom/stavesharinglabel.h"
-#include "../../dom/stem.h"
 #include "../../dom/sticking.h"
 #include "../../dom/stringtunings.h"
 #include "../../dom/system.h"
@@ -231,7 +230,6 @@ void TRead::read_item(EngravingItem *item, XmlReader &xml, ReadContext &ctx) {
         case ElementType::STAFF_STATE: read(item_cast<StaffState *>(item), xml, ctx); break;
         case ElementType::STAFF_TEXT: read(item_cast<StaffText *>(item), xml, ctx); break;
         case ElementType::STAFFTYPE_CHANGE: read(item_cast<StaffTypeChange *>(item), xml, ctx); break;
-        case ElementType::STEM: read(item_cast<Stem *>(item), xml, ctx); break;
         case ElementType::STICKING: read(item_cast<Sticking *>(item), xml, ctx); break;
         case ElementType::STRING_TUNINGS: read(item_cast<StringTunings *>(item), xml, ctx); break;
         case ElementType::SYMBOL: read(item_cast<Symbol *>(item), xml, ctx); break;
@@ -391,7 +389,7 @@ void TRead::read_property(EngravingItem *item, XmlReader &xml, ReadContext &ctx,
             item->set_position_linked_to_master(v.to_bool());
         else if (item->is_spanner() && pid == Pid::APPEARANCE_LINKED_TO_MASTER)
             item->set_appearance_linked_to_master(v.to_bool());
-        else if (read_child_key(*item, ctx).role != AuthoredChildRole::STEM || pid != Pid::USER_LEN)
+        else
             item->set_property(pid, v);
         if (item->is_styled(pid)) {
             item->set_property_flags(pid, PropertyFlags::UNSTYLED);
@@ -2321,9 +2319,7 @@ bool TRead::read_properties(Chord *ch, XmlReader &e, ReadContext &ctx) {
         ch->add(note);
     } else if (TRead::read_properties(to_chord_rest(ch), e, ctx)) {
     } else if (tag == "Stem") {
-        Stem *s = Factory::create_stem(ch);
-        TRead::read(s, e, ctx);
-        delete s;
+        read_authored_stem(ch, e, ctx);
     } else if (tag == "Hook") {
         read_authored_hook(ch, e, ctx);
     } else if (tag == "appoggiatura") {
@@ -4451,26 +4447,21 @@ bool TRead::read_properties(InstrumentLabel &item, XmlReader &xml) {
     return true;
 }
 
-void TRead::read(Stem *s, XmlReader &e, ReadContext &ctx) {
-    begin_child_read(*s, {AuthoredChildRole::STEM}, ctx);
+void TRead::read_authored_stem(Chord *owner, XmlReader &e, ReadContext &ctx) {
+    auto state = begin_authored_child_read(*owner, {AuthoredChildRole::STEM}, ElementType::STEM);
     while (e.read_next_start_element()) {
-        if (!TRead::read_properties(s, e, ctx)) {
+        const loia::StrView tag(e.name());
+        if (read_authored_property(state, tag, e, ctx, Pid::USER_LEN)) {
+        } else if (tag == "lineWidth") {
+            PropertyValue v = read_property_value(Pid::LINE_WIDTH, e, ctx);
+            if (!ctx.should_skip_property(Pid::LINE_WIDTH)) {
+                record_authored_child_property(state, Pid::LINE_WIDTH, v, PropertyFlags::UNSTYLED);
+            }
+        } else if (!read_authored_item_property(state, e, ctx)) {
             e.unknown();
         }
     }
-    finish_child_read(*s, ctx);
-}
-
-bool TRead::read_properties(Stem *s, XmlReader &e, ReadContext &ctx) {
-    const loia::StrView tag(e.name());
-
-    if (TRead::read_property(s, tag, e, ctx, Pid::USER_LEN)) {
-    } else if (TRead::read_styled_property(s, tag, e, ctx)) {
-    } else if (read_item_properties(s, e, ctx)) {
-    } else {
-        return false;
-    }
-    return true;
+    finish_authored_child_read(state);
 }
 
 void TRead::read_authored_stem_slash(Chord *owner, XmlReader &e, ReadContext &ctx) {

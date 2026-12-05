@@ -5883,8 +5883,8 @@ TEST(Read, SparseChildOverridesSurviveLayoutAndMirrorChanges) {
         EXPECT_EQ(chord->stem(), nullptr);
         ASSERT_TRUE((*document)->page_count());
         ASSERT_NE(chord->stem(), nullptr);
-        chord->stem()->set_offset(PointF(99, 99)); // Disposable output cannot change a cold save.
-        chord->stem()->set_line_width(Spatium(9));
+        chord->mut_stem()->offset = PointF(99, 99); // Disposable output cannot change a cold save.
+        chord->mut_stem()->line_width = Spatium(9);
         EXPECT_EQ(legacy_override_write(chord), before);
         ASSERT_TRUE((*document)->page_count());
         EXPECT_EQ(legacy_override_write(chord), before);
@@ -8632,7 +8632,7 @@ TEST(Read, ChordVisibilityIncludesLayoutChildren) {
     }
     ASSERT_TRUE((*opened)->page_count());
     EXPECT_FALSE(chord->notes().front()->visible());
-    EXPECT_FALSE(chord->stem()->visible());
+    EXPECT_FALSE(chord->stem()->visible);
     EXPECT_FALSE(chord->hook()->visible);
     EXPECT_FALSE(chord->stem_slash()->visible);
 }
@@ -8655,7 +8655,7 @@ TEST(Read, MusicXmlChordKeepsTheFirstNotesStemColor) {
     ASSERT_NE(color, nullptr);
     EXPECT_EQ(color->value.value<muse::draw::Color>(), muse::draw::Color::from_string("#ff0000"));
     ASSERT_TRUE((*opened)->page_count());
-    EXPECT_EQ(chord->stem()->color(), muse::draw::Color::from_string("#ff0000"));
+    EXPECT_EQ(chord->stem()->color, muse::draw::Color::from_string("#ff0000"));
 }
 
 TEST(Read, StemUserLengthSurvivesDisplayRecreation) {
@@ -8676,7 +8676,7 @@ TEST(Read, StemUserLengthSurvivesDisplayRecreation) {
         EXPECT_DOUBLE_EQ(copy->stem_user_length().val(), 2.5);
         ASSERT_TRUE((*document)->page_count());
         ASSERT_NE(chord->stem(), nullptr);
-        EXPECT_DOUBLE_EQ(chord->stem()->user_length().val(), 2.5);
+        EXPECT_DOUBLE_EQ(chord->stem_user_length().val(), 2.5);
         ASSERT_TRUE(mu::engraving::set_child_override(*chord, {mu::engraving::AuthoredChildRole::STEM}, mu::engraving::Pid::USER_LEN,
                                                       mu::engraving::Spatium(1.25), mu::engraving::PropertyFlags::NOSTYLE));
         EXPECT_DOUBLE_EQ(copy->stem_user_length().val(), 2.5);
@@ -9246,7 +9246,7 @@ TEST(Read, StyleChangesDoNotAuthorOutputOverrides) {
     });
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     ASSERT_NE(chord->stem(), nullptr);
-    EXPECT_DOUBLE_EQ(chord->stem()->line_width().val(), 0.1875);
+    EXPECT_DOUBLE_EQ(chord->stem()->line_width.val(), 0.1875);
     ASSERT_NE(chord->tuplet(), nullptr);
     EXPECT_TRUE(chord->tuplet()->authored_overrides.entries.empty());
 }
@@ -9264,7 +9264,7 @@ TEST(Read, ColdChildPositionResetAndRecreationRestorePinnedDefaults) {
         EXPECT_EQ(chord->authored_overrides.find(key, Pid::OFFSET)->value, PropertyValue(PointF(0.75, -0.5)));
         if (warm) {
             ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
-            EXPECT_EQ(chord->stem()->offset() / master.style().spatium(), PointF(0.75, -0.5));
+            EXPECT_EQ(chord->stem()->offset / master.style().spatium(), PointF(0.75, -0.5));
         }
         Reset::reset_all_positions(&master);
         auto saved = document.export_score({.format = engrave::Format::MSCX});
@@ -9278,8 +9278,8 @@ TEST(Read, ColdChildPositionResetAndRecreationRestorePinnedDefaults) {
         for (int pass = 0; pass != 2; ++pass) {
             ASSERT_TRUE((*reopened)->render({.format = engrave::RenderFormat::SVG}));
             ASSERT_NE(restored->stem(), nullptr);
-            EXPECT_EQ(restored->stem()->offset(), PointF());
-            EXPECT_DOUBLE_EQ(restored->stem()->line_width().val(), 0.125);
+            EXPECT_EQ(restored->stem()->offset, PointF());
+            EXPECT_DOUBLE_EQ(restored->stem()->line_width.val(), 0.125);
             engrave::DocumentAccess::impl(**reopened).discard_layout_output(copy);
         }
     }
@@ -9469,7 +9469,7 @@ TEST(Read, OwnerColorKeepsGeneratedStemAndDotDefaultsAfterColdSave) {
     for (int cycle = 0; cycle != 2; ++cycle) {
         ASSERT_TRUE((*reopened)->render({.format = engrave::RenderFormat::SVG}));
         ASSERT_NE(restored->stem(), nullptr);
-        EXPECT_EQ(restored->stem()->color(), muse::draw::Color(0, 0, 0));
+        EXPECT_EQ(restored->stem()->color, muse::draw::Color(0, 0, 0));
         auto *note = restored->notes().front();
         ASSERT_NE(note->dot(0), nullptr);
         EXPECT_EQ(note->dot(0)->color, muse::draw::Color(0, 0, 0));

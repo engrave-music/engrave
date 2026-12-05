@@ -1300,7 +1300,7 @@ void BeamLayout::create_beam_segment(Beam *item, ChordRest *start_cr, ChordRest 
             BeamTremoloLayout::extend_stem(item->ldata(), chord, 0.0);
             // HACK: extend the bounding box of the stem (NOT the stem itself) by half beam width.
             // This way the bbox of the stem covers also the beam position. Hugely helps with all the collision checks.
-            chord->stem()->mutldata()->beam_correction = up_value * item->beam_width() / 2;
+            chord->mut_stem()->beam_correction = up_value * item->beam_width() / 2;
         } else {
             bool is_start_or_end = cr == start_cr || cr == end_cr;
             int visual_stem_length_adjustment_steps =
@@ -1320,7 +1320,7 @@ void BeamLayout::create_beam_segment(Beam *item, ChordRest *start_cr, ChordRest 
                     int bbox_stem_length_adjustment_steps =
                         compute_stem_length_adjustment_steps(cr, is_start_or_end, b.above,
                                                              /*frenchStyleBeams*/ false, level, beams_above, beams_below);
-                    chord->stem()->mutldata()->beam_correction =
+                    chord->mut_stem()->beam_correction =
                         up_value * item->beam_width() / 2 +
                         up_value * grow * (bbox_stem_length_adjustment_steps - visual_stem_length_adjustment_steps) * item->beam_dist();
                 }

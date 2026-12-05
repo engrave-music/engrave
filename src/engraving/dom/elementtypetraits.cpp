@@ -62,7 +62,7 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
     bind(result, seen, ElementType::CHORD_BRACKET);
     bind(result, seen, ElementType::ACCIDENTAL);
     bind(result, seen, ElementType::LEDGER_LINE, {.is_engraving_item = false});
-    bind(result, seen, ElementType::STEM);
+    bind(result, seen, ElementType::STEM, {.is_engraving_item = false});
     bind(result, seen, ElementType::HOOK, {.is_engraving_item = false});
     bind(result, seen, ElementType::NOTE);
     bind(result, seen, ElementType::CLEF);

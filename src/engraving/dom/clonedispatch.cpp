@@ -80,7 +80,6 @@
 #include "stafftext.h"
 #include "stafftypechange.h"
 #include "stavesharinglabel.h"
-#include "stem.h"
 #include "sticking.h"
 #include "stringtunings.h"
 #include "symbol.h"
@@ -172,7 +171,7 @@ struct CloneDispatch::Impl {
         bind<ChordBracket>(result, seen, ElementType::CHORD_BRACKET);
         bind<Accidental>(result, seen, ElementType::ACCIDENTAL);
         bind_non_cloneable(result, seen, ElementType::LEDGER_LINE);
-        bind<Stem>(result, seen, ElementType::STEM);
+        bind_non_cloneable(result, seen, ElementType::STEM);
         bind_non_cloneable(result, seen, ElementType::HOOK);
         bind_unlinked<Note>(result, seen, ElementType::NOTE);
         bind<Clef>(result, seen, ElementType::CLEF);
