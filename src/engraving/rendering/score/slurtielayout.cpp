@@ -1274,24 +1274,28 @@ Shape SlurTieLayout::get_segment_shape(SlurSegment *slur_seg, Segment *seg, Chor
 
     // Remove items that the slur shouldn't try to avoid
     seg_shape.remove_if([&](ShapeElement &shape_el) {
-        if (!shape_el.item() || !shape_el.item()->ownership_parent() || !shape_el.item()->visible()) {
+        const ElementType type = shape_el.type();
+        if (type == ElementType::LEDGER_LINE || type == ElementType::JIANPU_OCTAVE_DOT) {
+            return true;
+        }
+        if (!shape_el.item() || !shape_el.item()->ownership_parent() || !shape_el.visible()) {
             return true;
         }
         const EngravingItem *item = shape_el.item();
         const EngravingObject *parent = item->ownership_parent();
         // Don't remove arpeggio starting on a different voice and ending on the same voice as endCR when slur is on the outside
-        if ((item->is_arpeggio() || item->is_chord_bracket()) && (end_cr->track() == to_arpeggio(item)->end_track()) &&
+        if ((type == ElementType::ARPEGGIO || type == ElementType::CHORD_BRACKET) && (end_cr->track() == to_arpeggio(item)->end_track()) &&
             end_cr->tick() == item->tick() && (!slur->up() && to_arpeggio(item)->span() > 1)) {
             return false;
         }
 
         // Its own startCR or items belonging to it, lyrics, fingering, ledger lines, articulation on endCR
-        if (item == start_cr || parent == start_cr || item->is_text_base() || item->is_ledger_line() ||
-            (item->is_articulation_family() && parent == end_cr) || item->is_bend() || item->is_tapping_half_slur_segment()) {
+        if (item == start_cr || parent == start_cr || item->is_text_base() || (item->is_articulation_family() && parent == end_cr) ||
+            type == ElementType::BEND || type == ElementType::TAPPING_HALF_SLUR_SEGMENT) {
             return true;
         }
         // Ornament accidentals on start or end chord
-        if (item->is_accidental() && parent->is_ornament()) {
+        if (type == ElementType::ACCIDENTAL && parent->is_ornament()) {
             const EngravingObject *parent_parent = parent->ownership_parent();
             if (parent_parent && (parent_parent == start_cr || parent_parent == end_cr)) {
                 return true;
@@ -1309,28 +1313,24 @@ Shape SlurTieLayout::get_segment_shape(SlurSegment *slur_seg, Segment *seg, Chor
             return true;
         }
         // Remove arpeggios spanning more than 1 voice starting on endCR's voice when the slur is on the inside
-        if ((item->is_arpeggio() || item->is_chord_bracket()) &&
+        if ((type == ElementType::ARPEGGIO || type == ElementType::CHORD_BRACKET) &&
             (end_cr->track() != item->track() || (!slur->up() && to_arpeggio(item)->span() > 1))) {
             return true;
         }
         // Ignore big time signatures
-        if (item->is_time_sig() && to_time_sig(item)->time_sig_placement() != TimeSigPlacement::NORMAL) {
+        if (type == ElementType::TIMESIG && to_time_sig(item)->time_sig_placement() != TimeSigPlacement::NORMAL) {
             return true;
         }
         // Ignore fermatas
-        if (item->is_fermata()) {
+        if (type == ElementType::FERMATA) {
             return true;
         }
         // Ignore fret diagrams
-        if (item->is_fret_diagram()) {
+        if (type == ElementType::FRET_DIAGRAM) {
             return true;
         }
 
-        if (item->is_note() && to_note(item)->should_hide_fret()) {
-            return true;
-        }
-
-        if (item->is_jianpu_octave_dot()) {
+        if (type == ElementType::NOTE && to_note(item)->should_hide_fret()) {
             return true;
         }
 
@@ -1353,7 +1353,7 @@ void SlurTieLayout::add_min_clearance_to_shapes(Shape &seg_shapes, double spatiu
         }
 
         double clearance = 0.0;
-        switch (item->type()) {
+        switch (shape_el.type()) {
             case ElementType::NOTE: clearance = note_clearance; break;
             case ElementType::ARTICULATION:
             case ElementType::ORNAMENT:
@@ -2281,12 +2281,14 @@ void SlurTieLayout::adjust_x(TieSegment *tie_segment, SlurTiePos &s_pos, Grip st
         return loia::FlatSet<ElementType>::from_span(entries);
     }();
     shape.remove_if([&](ShapeElement &s) {
-        bool remove = !s.item() || s.item() == note || muse::contains(ignored_types, s.item()->type()) ||
-                      (s.item()->is_note_dot() && ignore_dot) ||
-                      (s.item()->is_accidental() && ignore_accidental(to_accidental(s.item()))) ||
-                      (s.item()->is_laissez_vib_segment() && ignore_lv_seg) ||
-                      ((s.item()->is_arpeggio() || s.item()->is_chord_bracket()) && ignore_arpeggio) ||
-                      (s.item()->is_parenthesis() && ignore_paren) || !s.item()->add_to_skyline();
+        const ElementType type = s.type();
+        if (muse::contains(ignored_types, type) || (type == ElementType::NOTEDOT && ignore_dot)) {
+            return true;
+        }
+        bool remove = !s.item() || s.item() == note || (type == ElementType::ACCIDENTAL && ignore_accidental(to_accidental(s.item()))) ||
+                      (type == ElementType::LAISSEZ_VIB_SEGMENT && ignore_lv_seg) ||
+                      ((type == ElementType::ARPEGGIO || type == ElementType::CHORD_BRACKET) && ignore_arpeggio) ||
+                      (type == ElementType::PARENTHESIS && ignore_paren) || !s.item()->add_to_skyline();
         return remove;
     });
 
@@ -2341,8 +2343,11 @@ void SlurTieLayout::adjust_xfor_ledger_lines(TieSegment *tie_segment, bool start
 
     Shape note_shape = note->shape();
     note_shape.remove_if([&](ShapeElement &s) {
-        return !s.item()->add_to_skyline() || s.item()->is_note_dot() ||
-               (tie_segment->is_laissez_vib_segment() && s.item()->is_laissez_vib_segment());
+        const ElementType type = s.type();
+        if (type == ElementType::NOTEDOT || (tie_segment->is_laissez_vib_segment() && type == ElementType::LAISSEZ_VIB_SEGMENT)) {
+            return true;
+        }
+        return s.item() && !s.item()->add_to_skyline();
     });
     note_shape.translate(note->pos() + chord_system_pos);
     double x_note_edge = (start ? note_shape.right() : note_shape.left()) + padding;

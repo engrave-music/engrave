@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <cstdint>
+
 #include <loia/vec.h>
 
 #include "draw/painter.h"
@@ -33,9 +35,20 @@ struct Score;
 } // namespace mu::engraving
 
 namespace mu::engraving::rendering::score {
+struct PaintSortEntry {
+    const EngravingItem *item = nullptr;     // authored owner (or self)
+    ElementType kind = ElementType::INVALID; // item->type() for normal DOM items, or artifact ElementType
+    uint32_t sub_index = 0;                  // index inside owner's LayoutData vector
+    int z = 0;
+    track_idx_t track = 0;
+    PointF page_pos;
+};
+
 struct Paint {
     static void paint_score(muse::draw::Painter *painter, Score *score, const ScoreRenderer::ScorePaintOptions &opt);
     static void paint_items(muse::draw::Painter &painter, const loia::Vec<EngravingItem *> &items);
+    static void paint_items(muse::draw::Painter &painter, loia::Vec<PaintSortEntry> &entries);
+    static loia::Vec<PaintSortEntry> collect_paint_entries(Page *page, const RectF &rect);
 
     static SizeF page_size_inch(const Score *score);
 };

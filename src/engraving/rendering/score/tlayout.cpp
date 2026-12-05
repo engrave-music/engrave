@@ -1480,14 +1480,11 @@ void TLayout::layout_chord_line(const ChordLine *item, ChordLine::LayoutData *ld
     // ...but remove from the shape items that the chordline shouldn't try to avoid
     // (especially the chordline itself)
     chord_shape.remove_if([](ShapeElement &shape_el) {
-        if (!shape_el.item()) {
+        const ElementType type = shape_el.type();
+        if (type == ElementType::CHORDLINE || type == ElementType::HARMONY || type == ElementType::LYRICS) {
             return true;
         }
-        const EngravingItem *item = shape_el.item();
-        if (item->is_chord_line() || item->is_harmony() || item->is_lyrics()) {
-            return true;
-        }
-        return false;
+        return !shape_el.item() && type == ElementType::INVALID;
     });
 
     const RectF r = item->is_wavy() ? conf.engraving_font()->bbox(item->wave_sym(), item->mag_s()) : ldata->path.bounding_rect();
@@ -1502,7 +1499,7 @@ void TLayout::layout_chord_line(const ChordLine *item, ChordLine::LayoutData *ld
         // Always place lines to the right of dots
         double x_min = chord_shape.left();
         for (ShapeElement &shape_el : chord_shape.elements()) {
-            if (!shape_el.item() || !shape_el.item()->is_note_dot()) {
+            if (!shape_el.is_type(ElementType::NOTEDOT)) {
                 continue;
             }
 
@@ -2466,7 +2463,11 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
         Shape grace_shape = grace->shape();
         Shape group_shape = shape_value;
         group_shape.remove_if([grace](ShapeElement &s) {
-            if (!s.item() || (s.item()->is_stem() && s.item()->v_staff_idx() != grace->v_staff_idx())) {
+            const ElementType type = s.type();
+            if (!s.item() && type == ElementType::INVALID) {
+                return true;
+            }
+            if (type == ElementType::STEM && s.item() && s.item()->v_staff_idx() != grace->v_staff_idx()) {
                 return true;
             }
             return false;
@@ -2497,7 +2498,7 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
     if (is_tab_staff) {
         staff_shape.remove_if([](ShapeElement &el) {
             // Ignore stems on tab staves
-            return el.item() && el.item()->is_stem();
+            return el.is_type(ElementType::STEM);
         });
     }
     double shape_spatium = HorizontalSpacing::shape_spatium(shape_value);
@@ -2926,8 +2927,10 @@ void TLayout::layout_hammer_on_pull_off_segment(HammerOnPullOffSegment *item, La
         double vert_padding = 0.5 * item->spatium();
         Shape hopo_text_shape = hopo_text->ldata()->shape().translated(PointF(center_x, 0.0));
         SkylineLine &skl = above ? sk.north() : sk.south();
-        SkylineLine skyline =
-            skl.get_filtered_copy([](const ShapeElement &el) { return el.item() && el.item()->is_articulation_family(); });
+        SkylineLine skyline = skl.get_filtered_copy([](const ShapeElement &el) {
+            const ElementType type = el.type();
+            return type == ElementType::ARTICULATION || type == ElementType::ORNAMENT || type == ElementType::TAPPING;
+        });
 
         double y = above ? -skyline.min_distance_to_shape_above(hopo_text_shape) : skyline.min_distance_to_shape_below(hopo_text_shape);
         y += above ? -vert_padding : vert_padding;
@@ -4430,11 +4433,8 @@ void TLayout::layout_note_anchored_line(SLine *item, SLine::LayoutData *ldata, L
     // Look at chord shapes (but don't consider lyrics)
     Shape start_cr_shape = start_chord->shape();
     start_cr_shape.remove_if([](ShapeElement &s) {
-        if (!s.item() || s.item()->is_lyrics()) {
-            return true;
-        } else {
-            return false;
-        }
+        const ElementType type = s.type();
+        return type == ElementType::LYRICS || (!s.item() && type == ElementType::INVALID);
     });
 
     double start_y_above = start_anchor->ldata()->pos().y() + start_anchor->ldata()->bbox().top_right().y();

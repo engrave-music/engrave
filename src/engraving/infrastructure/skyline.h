@@ -46,6 +46,10 @@ struct SkylineLine {
 
     void add(const RectF &r, EngravingItem *item) { add(ShapeElement(r, item)); }
 
+    void add(const RectF &r, const EngravingItem *item, ElementType type, bool ignore_for_layout = false, bool visible = true) {
+        add(ShapeElement(r, item, type, ignore_for_layout, visible));
+    }
+
     void add(const Shape &s);
 
     template <typename Predicate>
@@ -114,6 +118,10 @@ public:
     void add(const ShapeElement &r);
 
     void add(const RectF &r, EngravingItem *item) { add(ShapeElement(r, item)); }
+
+    void add(const RectF &r, const EngravingItem *item, ElementType type, bool ignore_for_layout = false, bool visible = true) {
+        add(ShapeElement(r, item, type, ignore_for_layout, visible));
+    }
 
     // TODO: avoid passing down minHorizontalClearance (in future it must be done
     // item-by-item similar to what we do for horizontal spacing)

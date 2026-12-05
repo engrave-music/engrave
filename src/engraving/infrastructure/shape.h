@@ -47,23 +47,36 @@ struct EngravingItem;
 struct ShapeElement : public RectF {
 public:
 
-    ShapeElement(const RectF &f, const EngravingItem *p, bool ignore_for_layout)
-        : RectF(f), item_(p), ignore_for_layout_(ignore_for_layout) {}
+    ShapeElement(const RectF &f, const EngravingItem *p, ElementType type, bool ignore_for_layout = false, bool visible = true) noexcept
+        : RectF(f), item_(p), type_(type), ignore_for_layout_(ignore_for_layout), visible_(visible), has_explicit_visible_(true) {}
 
-    ShapeElement(const RectF &f, const EngravingItem *p) : RectF(f), item_(p) {}
+    ShapeElement(const RectF &f, const EngravingItem *p, bool ignore_for_layout) noexcept;
 
-    ShapeElement(const RectF &f) : RectF(f) {}
+    ShapeElement(const RectF &f, const EngravingItem *p) noexcept;
 
-    const EngravingItem *item() const { return item_; }
+    ShapeElement(const RectF &f) noexcept : RectF(f) {}
 
-    void set_item(const EngravingItem *item) { item_ = item; }
+    const EngravingItem *item() const noexcept { return item_; }
 
-    bool ignore_for_layout() const { return ignore_for_layout_; }
+    void set_item(const EngravingItem *item) noexcept;
+
+    ElementType type() const noexcept { return type_; }
+
+    bool visible() const noexcept;
+
+    bool is_type(ElementType t) const noexcept { return type() == t; }
+
+    bool ignore_for_layout() const noexcept { return ignore_for_layout_; }
 
 private:
     const EngravingItem *item_ = nullptr;
+    ElementType type_ = ElementType::INVALID;
     bool ignore_for_layout_ = false;
+    bool visible_ = true;
+    bool has_explicit_visible_ = false;
 };
+
+static_assert(sizeof(ShapeElement) == 48);
 
 //---------------------------------------------------------
 //   Shape
@@ -120,6 +133,10 @@ struct Shape {
     void add(const Shape &s);
     void add_translated(const Shape &other, const PointF &offset);
     void add(const ShapeElement &shape_el);
+
+    void add(const RectF &r, const EngravingItem *p, ElementType type, bool ignore_for_layout = false, bool visible = true) {
+        add(ShapeElement(r, p, type, ignore_for_layout, visible));
+    }
 
     void add(const RectF &r, const EngravingItem *p, bool ignore_for_layout) { add(ShapeElement(r, p, ignore_for_layout)); }
 

@@ -35,6 +35,19 @@ using namespace muse;
 using namespace muse::draw;
 using namespace mu::engraving;
 
+ShapeElement::ShapeElement(const RectF &f, const EngravingItem *p, bool ignore_for_layout) noexcept
+    : RectF(f), item_(p), type_(p ? p->type() : ElementType::INVALID), ignore_for_layout_(ignore_for_layout) {}
+
+ShapeElement::ShapeElement(const RectF &f, const EngravingItem *p) noexcept
+    : RectF(f), item_(p), type_(p ? p->type() : ElementType::INVALID) {}
+
+void ShapeElement::set_item(const EngravingItem *item) noexcept {
+    item_ = item;
+    type_ = item ? item->type() : ElementType::INVALID;
+}
+
+bool ShapeElement::visible() const noexcept { return has_explicit_visible_ ? visible_ : (!item_ || item_->visible()); }
+
 Shape::Shape(const loia::Vec<RectF> &rects, const EngravingItem *p) {
     type_ = Type::COMPOSITE;
     elements_.reserve(rects.size());
@@ -93,7 +106,9 @@ Shape Shape::translated(const PointF &pt) const {
     Shape s;
     s.elements_.reserve(elements_.size());
     for (const ShapeElement &r : elements_) {
-        s.add(r.translated(pt), r.item(), r.ignore_for_layout());
+        ShapeElement el = r;
+        el.translate(pt);
+        s.add(el);
     }
     return s;
 }
@@ -109,7 +124,9 @@ Shape Shape::scaled(const SizeF &mag) const {
     Shape s;
     s.elements_.reserve(elements_.size());
     for (const ShapeElement &r : elements_) {
-        s.add(r.scaled(mag), r.item(), r.ignore_for_layout());
+        ShapeElement el = r;
+        el.scale(mag);
+        s.add(el);
     }
     return s;
 }
@@ -149,10 +166,7 @@ Shape Shape::padded(double p) const {
 
 mu::engraving::Shape &mu::engraving::Shape::transform(const muse::draw::Transform &t) {
     for (ShapeElement &el : elements_) {
-        bool ignore_for_layout = el.ignore_for_layout();
-        const EngravingItem *item = el.item();
-        RectF rect = t.map(el);
-        el = ShapeElement(rect, item, ignore_for_layout);
+        static_cast<RectF &>(el) = t.map(el);
     }
 
     return *this;
@@ -180,8 +194,11 @@ loia::Optional<ShapeElement> Shape::find_if(loia::FnRef<bool(const ShapeElement 
 }
 
 loia::Optional<ShapeElement> Shape::find_first(ElementType type) const {
+    if (type == ElementType::INVALID) {
+        return loia::nullopt;
+    }
     for (const ShapeElement &i : elements_) {
-        if (i.item() && i.item()->type() == type) {
+        if (i.type() == type) {
             return i;
         }
     }
@@ -290,7 +307,7 @@ double Shape::left() const {
     double dist = DBL_MAX;
     for (const ShapeElement &r : elements_) {
         // TURBO-HACK: the only purpose of this is to ignore fingering for spacing the first CR segment after the header.
-        if (!real_is_null(r.height()) && !(r.item() && r.item()->is_fingering()) && r.left() < dist) {
+        if (!real_is_null(r.height()) && !r.is_type(ElementType::FINGERING) && r.left() < dist) {
             dist = r.left();
         }
     }
@@ -536,12 +553,15 @@ loia::Vec<RectF> Shape::to_rects() const {
 }
 
 void Shape::remove_invisibles() {
-    muse::remove_if(elements_, [](ShapeElement &shape_element) { return !shape_element.item() || !shape_element.item()->visible(); });
+    muse::remove_if(elements_, [](ShapeElement &shape_element) {
+        return (!shape_element.item() && shape_element.type() == ElementType::INVALID) || !shape_element.visible();
+    });
 }
 
 void Shape::remove_types(const loia::FlatSet<ElementType> &types) {
     muse::remove_if(elements_, [&types](ShapeElement &shape_element) {
-        return shape_element.item() && muse::contains(types, shape_element.item()->type());
+        const ElementType type = shape_element.type();
+        return type != ElementType::INVALID && muse::contains(types, type);
     });
 }
 

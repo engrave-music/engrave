@@ -41,7 +41,7 @@ void Skyline::add(const ShapeElement &r) {
     const EngravingItem *item = r.item();
     bool cross_south = false;
     bool cross_north = false;
-    if (item && item->is_stem()) {
+    if (r.is_type(ElementType::STEM) && item && item->is_stem()) {
         Chord *chord = to_stem(item)->chord();
         if (chord) {
             Beam *beam = chord->beam();
@@ -72,7 +72,7 @@ void Skyline::add(const ShapeElement &r) {
             }
         }
     }
-    if (item && (item->is_arpeggio() || item->is_chord_bracket())) {
+    if ((r.is_type(ElementType::ARPEGGIO) || r.is_type(ElementType::CHORD_BRACKET)) && item) {
         const Arpeggio *arpeggio = to_arpeggio(item);
         if (arpeggio->cross_staff()) {
             cross_south = true;
@@ -121,7 +121,7 @@ void SkylineLine::add(const ShapeElement &r) {
     double staff_lines_top = staff_lines_top_at_x(x);
     double staff_lines_bottom = staff_lines_bottom_at_x(x);
 
-    if (r.item() && r.item()->is_staff_lines()) {
+    if (r.is_type(ElementType::STAFF_LINES)) {
         if (!(muse::real_is_equal(top, staff_lines_top) && muse::real_is_equal(bottom, staff_lines_bottom))) {
             staff_line_edges_.emplace(round(x), StaffLineEdge(top, bottom));
         }

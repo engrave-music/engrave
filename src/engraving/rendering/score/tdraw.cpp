@@ -281,6 +281,13 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
     }
 }
 
+void TDraw::draw_layout_artifact(ElementType kind, [[maybe_unused]] const EngravingItem *owner, [[maybe_unused]] uint32_t sub_index,
+                                 [[maybe_unused]] Painter *painter) {
+    switch (kind) {
+        default: break;
+    }
+}
+
 void TDraw::draw(const Accidental *item, Painter *painter) {
     IF_ASSERT_FAILED(item->ldata()) { return; }
 

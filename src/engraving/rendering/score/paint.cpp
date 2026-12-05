@@ -24,6 +24,7 @@
 #include <algorithm>
 
 #include <loia/fmt.h>
+#include <loia/hash_map.h>
 
 #include "dom/engravingitem.h"
 #include "dom/page.h"
@@ -94,8 +95,8 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
             disable_clipping = true;
         }
 
-        loia::Vec<EngravingItem *> elements = page->items(page_rect);
-        paint_items(*painter, elements);
+        loia::Vec<PaintSortEntry> entries = collect_paint_entries(page, page_rect);
+        paint_items(*painter, entries);
 
         if (disable_clipping) {
             painter->set_clipping(false);
@@ -121,22 +122,63 @@ SizeF Paint::page_size_inch(const Score *score) {
 }
 
 namespace {
-struct PaintSortEntry {
-    const EngravingItem *item;
-    int z;
-    track_idx_t track;
-    PointF page_pos;
-};
-
 bool paint_entry_less(const PaintSortEntry &a, const PaintSortEntry &b) noexcept {
     if (a.z != b.z) return a.z < b.z;
     return a.track < b.track;
 }
+
+void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &rect, loia::Vec<PaintSortEntry> &entries) {
+    if (item->collect_for_drawing() && item->page_bounding_rect().intersects(rect) && item->display_visible() &&
+        !item->ldata()->is_skip_draw()) {
+        entries.push_back(PaintSortEntry{
+            .item = item,
+            .kind = item->type(),
+            .sub_index = 0,
+            .z = item->z(),
+            .track = item->track(),
+            .page_pos = item->page_pos(),
+        });
+    }
+
+    switch (item->type()) {
+        default: break;
+    }
+}
 } // namespace
 
+loia::Vec<PaintSortEntry> Paint::collect_paint_entries(Page *page, const RectF &rect) {
+    loia::Vec<PaintSortEntry> entries;
+    if (!page) {
+        return entries;
+    }
+    loia::HashSet<const EngravingItem *> seen;
+    page->scan_elements([&](EngravingItem *item) {
+        if (!seen.insert(item).second) {
+            return;
+        }
+        append_item_and_layout_artifacts(item, rect, entries);
+    });
+    return entries;
+}
+
+void Paint::paint_items(Painter &painter, loia::Vec<PaintSortEntry> &entries) {
+    // Preserve deterministic DOM scan order when (z, track) tie.
+    std::stable_sort(entries.begin(), entries.end(), paint_entry_less);
+
+    for (const PaintSortEntry &entry : entries) {
+        painter.translate(entry.page_pos);
+        if (entry.kind == entry.item->type()) {
+            TDraw::draw_item(entry.item, &painter);
+        } else {
+            TDraw::draw_layout_artifact(entry.kind, entry.item, entry.sub_index, &painter);
+        }
+        painter.translate(-entry.page_pos);
+    }
+}
+
 void Paint::paint_items(Painter &painter, const loia::Vec<EngravingItem *> &items) {
-    loia::Vec<PaintSortEntry> sorted_items;
-    sorted_items.reserve(items.size());
+    loia::Vec<PaintSortEntry> entries;
+    entries.reserve(items.size());
 
     for (const EngravingItem *item : items) {
         if (!item->display_visible()) {
@@ -145,20 +187,15 @@ void Paint::paint_items(Painter &painter, const loia::Vec<EngravingItem *> &item
         if (item->ldata()->is_skip_draw()) {
             continue;
         }
-        sorted_items.push_back(PaintSortEntry{
+        entries.push_back(PaintSortEntry{
             .item = item,
+            .kind = item->type(),
+            .sub_index = 0,
             .z = item->z(),
             .track = item->track(),
             .page_pos = item->page_pos(),
         });
     }
 
-    // Preserve deterministic DOM scan order when (z, track) tie.
-    std::stable_sort(sorted_items.begin(), sorted_items.end(), paint_entry_less);
-
-    for (const PaintSortEntry &entry : sorted_items) {
-        painter.translate(entry.page_pos);
-        TDraw::draw_item(entry.item, &painter);
-        painter.translate(-entry.page_pos);
-    }
+    paint_items(painter, entries);
 }

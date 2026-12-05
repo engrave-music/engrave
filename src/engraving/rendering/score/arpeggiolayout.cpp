@@ -175,17 +175,17 @@ void ArpeggioLayout::clear_accidentals(Arpeggio *item, LayoutContext &ctx) {
         chord_shape.translate(chord->page_pos());
         // Remove any element which isn't an accidental the arpeggio intersects
         chord_shape.remove_if([cur_arp_shape, arpeggio_accidental_distance, arpeggio_ledger_distance](ShapeElement &shape_element) {
-            if (!shape_element.item() || !(shape_element.item()->is_accidental() || shape_element.item()->is_ledger_line())) {
-                return true;
-            }
-            if (shape_element.item()->is_accidental()) {
+            const ElementType type = shape_element.type();
+            if (type == ElementType::ACCIDENTAL) {
                 // Pad accidentals with Sid::arpeggioAccidentalDistance either side
                 shape_element.set_top_left(
                     PointF(shape_element.top_left().x() - arpeggio_accidental_distance, shape_element.top_left().y()));
                 shape_element.set_width(shape_element.width() + 2 * arpeggio_accidental_distance);
-            } else if (shape_element.item()->is_ledger_line()) {
+            } else if (type == ElementType::LEDGER_LINE) {
                 shape_element.set_top_left(PointF(shape_element.top_left().x() - arpeggio_ledger_distance, shape_element.top_left().y()));
                 shape_element.set_width(shape_element.width() + 2 * arpeggio_ledger_distance);
+            } else {
+                return true;
             }
             return !cur_arp_shape.intersects(shape_element);
         });

@@ -735,14 +735,11 @@ double AccidentalsLayout::min_accidental_to_chord_distance(Accidental *acc, cons
 
 double AccidentalsLayout::kerning_limitations_into_chord(Accidental *acc, const Shape &acc_shape, const ShapeElement &chord_element,
                                                          const AccidentalsLayoutContext &ctx) {
-    const EngravingItem *chord_item = chord_element.item();
-    if (!chord_item) {
-        return 0.0;
-    }
-
     AccidentalType acc_type = acc->accidental_type();
-    if (chord_item->is_ledger_line() && (acc_type == AccidentalType::NATURAL || acc_type == AccidentalType::SHARP)) {
-        if (chord_item->y() > acc_shape.top() && chord_item->y() < acc_shape.bottom()) {
+    if (chord_element.is_type(ElementType::LEDGER_LINE) && (acc_type == AccidentalType::NATURAL || acc_type == AccidentalType::SHARP)) {
+        const EngravingItem *chord_item = chord_element.item();
+        const double ledger_y = chord_item ? chord_item->y() : chord_element.center().y();
+        if (ledger_y > acc_shape.top() && ledger_y < acc_shape.bottom()) {
             return acc_shape.right() - chord_element.left() + ctx.sharp_and_natural_ledger_line_padding();
         }
     }

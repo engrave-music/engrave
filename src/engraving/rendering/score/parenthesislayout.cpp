@@ -505,9 +505,13 @@ Shape ParenthesisLayout::get_parent_shape(const EngravingItem *parent) {
     bool is_chord = parent->is_chord();
 
     parent_shape.remove_if([is_chord](ShapeElement &s) {
-        return !s.item() || s.item()->is_parenthesis() || (s.item()->is_laissez_vib_segment() && is_chord) ||
-               (s.item()->is_hook() && is_chord) || (s.item()->is_stem() && is_chord) || (s.item()->is_arpeggio() && is_chord) ||
-               (s.item()->is_chord_bracket() && is_chord);
+        const ElementType type = s.type();
+        if (type == ElementType::PARENTHESIS || (type == ElementType::LAISSEZ_VIB_SEGMENT && is_chord) ||
+            (type == ElementType::HOOK && is_chord) || (type == ElementType::STEM && is_chord) ||
+            (type == ElementType::ARPEGGIO && is_chord) || (type == ElementType::CHORD_BRACKET && is_chord)) {
+            return true;
+        }
+        return !s.item() && type == ElementType::INVALID;
     });
 
     return parent_shape;
@@ -517,8 +521,9 @@ Shape ParenthesisLayout::get_note_shape(const Note *note, Parenthesis *paren) {
     IF_ASSERT_FAILED(note && paren) { return Shape(); }
     Shape note_shape = note->shape();
     note_shape.remove_if([paren](ShapeElement &s) {
-        return s.item() == paren || s.item()->is_bend() || s.item()->is_parenthesis() || s.item()->is_accidental() ||
-               s.item()->is_note_dot() || s.item()->is_laissez_vib_segment();
+        const ElementType type = s.type();
+        return s.item() == paren || type == ElementType::BEND || type == ElementType::PARENTHESIS || type == ElementType::ACCIDENTAL ||
+               type == ElementType::NOTEDOT || type == ElementType::LAISSEZ_VIB_SEGMENT;
     });
 
     return note_shape;

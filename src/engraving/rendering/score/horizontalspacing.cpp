@@ -430,10 +430,8 @@ bool HorizontalSpacing::stop_checking_previous_segments(const SegmentPosition &p
     for (const Shape &shape : cur_seg->shapes()) {
         for (const ShapeElement &shape_el : shape.elements()) {
             cur_min_left = std::min(cur_min_left, shape_el.left());
-            if (const EngravingItem *item = shape_el.item()) {
-                if (item->is_lyrics() || item->is_harmony()) {
-                    cur_has_lyrics_or_harmony = true;
-                }
+            if (shape_el.is_type(ElementType::LYRICS) || shape_el.is_type(ElementType::HARMONY)) {
+                cur_has_lyrics_or_harmony = true;
             }
         }
     }
@@ -445,10 +443,8 @@ bool HorizontalSpacing::stop_checking_previous_segments(const SegmentPosition &p
     for (const Shape &shape : prev_seg->shapes()) {
         for (const ShapeElement &shape_el : shape.elements()) {
             prev_min_right = std::max(prev_min_right, shape_el.right());
-            if (const EngravingItem *item = shape_el.item()) {
-                if (item->is_lyrics() || item->is_harmony()) {
-                    prev_has_lyrics_or_harmony = true;
-                }
+            if (shape_el.is_type(ElementType::LYRICS) || shape_el.is_type(ElementType::HARMONY)) {
+                prev_has_lyrics_or_harmony = true;
             }
         }
     }
@@ -468,7 +464,7 @@ bool HorizontalSpacing::stop_checking_previous_segments(const SegmentPosition &p
 void HorizontalSpacing::check_lyrics_against_left_margin(Segment *segment, double &x, HorizontalSpacingContext &ctx) {
     for (const Shape &staff_shape : segment->shapes()) {
         for (const ShapeElement &shape_el : staff_shape.elements()) {
-            if (shape_el.item() && shape_el.item()->is_lyrics()) {
+            if (shape_el.is_type(ElementType::LYRICS)) {
                 x = std::max(x, ctx.x_left_barrier - shape_el.left());
             }
         }
@@ -506,7 +502,7 @@ void HorizontalSpacing::check_lyrics_against_right_margin(loia::Vec<SegmentPosit
         double x_max_lyrics = x;
         for (const Shape &shape : seg->shapes()) {
             for (const ShapeElement &shape_el : shape.elements()) {
-                if (shape_el.item() && shape_el.item()->is_lyrics()) {
+                if (shape_el.is_type(ElementType::LYRICS) && shape_el.item()) {
                     const Lyrics *lyrics = to_lyrics(shape_el.item());
                     bool has_melisma = lyrics->separator() && lyrics->separator()->is_end_melisma();
                     bool has_dash = lyrics->syllabic() == LyricsSyllabic::BEGIN || lyrics->syllabic() == LyricsSyllabic::MIDDLE;
@@ -1212,7 +1208,7 @@ double HorizontalSpacing::min_horizontal_distance(const Shape &f, const Shape &s
 
             if (kerning_type == KerningType::NON_KERNING || intersection ||
                 (r1.width() == 0 || r2.width() == 0) // Temporary hack: shapes of zero-width are assumed to collide with everyghin
-                || (!item1 && item2 && item2->is_lyrics())) {
+                || (!item1 && r2.is_type(ElementType::LYRICS))) {
                 dist = std::max(dist, r1.right() - r2.left() + padding);
                 continue;
             }
