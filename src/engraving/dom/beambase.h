@@ -60,6 +60,7 @@ public:
     Shape shape() const;
     EngravingItem *parent_element = nullptr;
 
+    BeamSegment() noexcept = default;
     BeamSegment(EngravingItem *b);
 };
 
@@ -100,9 +101,9 @@ public:
 
     inline int direction_idx() const { return (direction_ == DirectionV::AUTO || direction_ == DirectionV::DOWN) ? 0 : 1; }
 
-    const loia::Vec<BeamSegment *> &beam_segments() const { return ldata()->beam_segments; }
+    const loia::Vec<BeamSegment> &beam_segments() const { return ldata()->beam_segments; }
 
-    loia::Vec<BeamSegment *> &beam_segments() { return mutldata()->beam_segments; }
+    loia::Vec<BeamSegment> &beam_segments() { return mutldata()->beam_segments; }
 
     void clear_beam_segments();
     void clear_beam_segments_impl();
@@ -147,8 +148,7 @@ public:
     enum class CrossStaffBeamPosition : signed char { INVALID, BETWEEN, ABOVE, BELOW };
 
     struct LayoutData : public EngravingItem::LayoutData {
-        ~LayoutData();
-        loia::Vec<BeamSegment *> beam_segments;
+        loia::Vec<BeamSegment> beam_segments;
         BeamType beam_type = BeamType::INVALID;
         const Beam *beam = nullptr;
         const TremoloTwoChord *trem = nullptr;

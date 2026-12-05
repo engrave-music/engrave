@@ -134,7 +134,7 @@ void Beam::add_rendered(ChordRest *cr) {
 void Beam::remove_rendered(ChordRest *cr) {
     muse::remove(rendered_elements(), cr);
     cr->mutldata()->rendered_beam = nullptr;
-    cr->set_beamlet(nullptr);
+    cr->clear_beamlet();
 }
 
 //---------------------------------------------------------
@@ -214,23 +214,23 @@ const Chord *Beam::find_chord_with_custom_stem_direction() const {
 }
 
 const BeamSegment *Beam::top_level_segment_for_element(const ChordRest *element) const {
-    const loia::Vec<BeamSegment *> &segments = beam_segments();
+    const loia::Vec<BeamSegment> &segments = beam_segments();
     size_t segments_size = segments.size();
 
     IF_ASSERT_FAILED(segments_size > 0) { return nullptr; }
 
-    const BeamSegment *cur_segment = segments[0];
+    const BeamSegment *cur_segment = &segments[0];
     if (segments_size == 1) {
         return cur_segment;
     }
 
-    for (const BeamSegment *segment : segments) {
-        if (segment->level <= cur_segment->level) {
+    for (const BeamSegment &segment : segments) {
+        if (segment.level <= cur_segment->level) {
             continue;
         }
         Fraction element_tick = element->tick();
-        if (segment->start_tick <= element_tick && segment->end_tick >= element_tick) {
-            cur_segment = segment;
+        if (segment.start_tick <= element_tick && segment.end_tick >= element_tick) {
+            cur_segment = &segment;
         }
     }
 
@@ -243,8 +243,8 @@ const BeamSegment *Beam::top_level_segment_for_element(const ChordRest *element)
 
 void Beam::move_impl(const PointF &offset) {
     EngravingItem::move_impl(offset);
-    for (BeamSegment *bs : beam_segments()) {
-        bs->line.translate(offset);
+    for (BeamSegment &bs : beam_segments()) {
+        bs.line.translate(offset);
     }
 }
 
@@ -595,7 +595,7 @@ void Beam::add_skyline(Skyline &sk) {
     }
 
     // Only add the outer segment, no need to add the inner one
-    sk.add(beam_segments().front()->shape());
+    sk.add(beam_segments().front().shape());
 }
 
 //---------------------------------------------------------
@@ -645,7 +645,7 @@ bool Beam::has_all_rests() {
 
 void Beam::clear_beam_segments_impl() {
     for (ChordRest *chord_rest : rendered_elements()) {
-        chord_rest->set_beamlet(nullptr);
+        chord_rest->clear_beamlet();
     }
 
     BeamBase::clear_beam_segments_impl();

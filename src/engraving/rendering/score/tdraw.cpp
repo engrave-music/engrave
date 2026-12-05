@@ -690,19 +690,19 @@ void TDraw::draw(const Beam *item, Painter *painter) {
     // make beam thickness independent of slant
     // (expression can be simplified?)
 
-    const LineF bs = item->beam_segments().front()->line;
+    const LineF bs = item->beam_segments().front().line;
     double d = (std::abs(bs.y2() - bs.y1())) / (bs.x2() - bs.x1());
     if (item->beam_segments().size() > 1 && d > M_PI / 6.0) {
         d = M_PI / 6.0;
     }
     double ww = (item->beam_width() / 2.0) / sin(M_PI_2 - atan(d));
 
-    for (const BeamSegment *bs1 : item->beam_segments()) {
+    for (const BeamSegment &bs1 : item->beam_segments()) {
         painter->draw_polygon(PolygonF({
-                                  PointF(bs1->line.x1(), bs1->line.y1() - ww),
-                                  PointF(bs1->line.x2(), bs1->line.y2() - ww),
-                                  PointF(bs1->line.x2(), bs1->line.y2() + ww),
-                                  PointF(bs1->line.x1(), bs1->line.y1() + ww),
+                                  PointF(bs1.line.x1(), bs1.line.y1() - ww),
+                                  PointF(bs1.line.x2(), bs1.line.y2() - ww),
+                                  PointF(bs1.line.x2(), bs1.line.y2() + ww),
+                                  PointF(bs1.line.x1(), bs1.line.y1() + ww),
                               }),
                               FillRule::ODD_EVEN_FILL);
     }
@@ -2382,7 +2382,7 @@ void TDraw::draw(const TremoloTwoChord *item, Painter *painter) {
 
         // make beam thickness independent of slant
         // (expression can be simplified?)
-        const LineF bs = item->beam_segments().front()->line;
+        const LineF bs = item->beam_segments().front().line;
         double d = (std::abs(bs.y2() - bs.y1())) / (bs.x2() - bs.x1());
         if (item->beam_segments().size() > 1 && d > M_PI / 6.0) {
             d = M_PI / 6.0;
@@ -2390,12 +2390,12 @@ void TDraw::draw(const TremoloTwoChord *item, Painter *painter) {
         double ww = (ldata->beam_width / 2.0) / sin(M_PI_2 - atan(d));
         painter->set_brush(Brush(item->cur_color()));
         painter->set_no_pen();
-        for (const BeamSegment *bs1 : item->beam_segments()) {
+        for (const BeamSegment &bs1 : item->beam_segments()) {
             painter->draw_polygon(PolygonF({
-                                      PointF(bs1->line.x1(), bs1->line.y1() - ww),
-                                      PointF(bs1->line.x2(), bs1->line.y2() - ww),
-                                      PointF(bs1->line.x2(), bs1->line.y2() + ww),
-                                      PointF(bs1->line.x1(), bs1->line.y1() + ww),
+                                      PointF(bs1.line.x1(), bs1.line.y1() - ww),
+                                      PointF(bs1.line.x2(), bs1.line.y2() - ww),
+                                      PointF(bs1.line.x2(), bs1.line.y2() + ww),
+                                      PointF(bs1.line.x1(), bs1.line.y1() + ww),
                                   }),
                                   FillRule::ODD_EVEN_FILL);
         }

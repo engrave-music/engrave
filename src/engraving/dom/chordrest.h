@@ -36,6 +36,11 @@ enum class CrossMeasure : signed char { UNKNOWN = -1, NONE = 0, FIRST, SECOND };
 struct Articulation;
 struct BeamBase;
 struct BeamSegment;
+
+struct BeamletRef {
+    BeamBase *beam = nullptr;
+    uint32_t index = 0;
+};
 struct JianpuDurationLine;
 struct Lyrics;
 struct Measure;
@@ -76,9 +81,11 @@ public:
     BeamMode beam_mode() const { return beam_mode_; }
 
     void set_beam(Beam *b);
-    void set_beamlet(BeamSegment *b);
+    void set_beamlet(loia::Optional<BeamletRef> ref);
 
-    BeamSegment *beamlet() const { return is_layout_data_current() ? ldata()->beamlet : nullptr; }
+    void clear_beamlet() { set_beamlet(loia::nullopt); }
+
+    const BeamSegment *beamlet() const;
 
     Beam *beam() const;
 
@@ -201,7 +208,7 @@ public:
         loia::Vec<JianpuDurationLine *> jianpu_duration_lines;
         bool melisma_end = false;
         loia::Optional<Beam *> rendered_beam;
-        BeamSegment *beamlet = nullptr;
+        loia::Optional<BeamletRef> beamlet;
         ld_field<bool> up = {"[ChordRest] up", true}; // actual stem direction
     };
     DECLARE_LAYOUTDATA_METHODS(ChordRest)

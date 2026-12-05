@@ -140,8 +140,17 @@ double ChordRest::intrinsic_mag() const { return is_chord() ? to_chord(this)->in
 
 void ChordRest::set_beam(Beam *b) { beam_ = b; }
 
-void ChordRest::set_beamlet(BeamSegment *b) {
-    if (b || has_layout_data()) mutldata()->beamlet = b;
+void ChordRest::set_beamlet(loia::Optional<BeamletRef> ref) {
+    const bool has_ref = ref && ref->beam;
+    if (has_ref || has_layout_data()) mutldata()->beamlet = has_ref ? ref : loia::nullopt;
+}
+
+const BeamSegment *ChordRest::beamlet() const {
+    if (!is_layout_data_current()) return nullptr;
+    const auto &ref = ldata()->beamlet;
+    if (!ref || !ref->beam || !ref->beam->is_layout_data_current()) return nullptr;
+    const auto &segments = ref->beam->beam_segments();
+    return ref->index < segments.size() ? &segments[ref->index] : nullptr;
 }
 
 void ChordRest::set_duration_type(DurationType t) {
@@ -197,7 +206,7 @@ void ChordRest::remove_impl(EngravingItem *e) {
 ///                   a (new) beam)
 
 void ChordRest::remove_delete_beam(bool /*beamed*/) {
-    set_beamlet(nullptr);
+    clear_beamlet();
     if (beam_) {
         Beam *b = beam_;
         beam_->remove(this);

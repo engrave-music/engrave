@@ -946,11 +946,11 @@ bool BeamTremoloLayout::calculate_anchors_cross(const BeamBase *item, BeamBase::
         // Cross-staff beams may have segments both above and below the midline.
         // Compute the y-difference between the top and bottom segment and aim for centering in between.
         const Beam *beam = to_beam(item);
-        const loia::Vec<BeamSegment *> &beam_segments = beam->beam_segments();
+        const loia::Vec<BeamSegment> &beam_segments = beam->beam_segments();
         const Chord *limiting_chord_above = beam->ldata()->limiting_chord_above;
         const Chord *limiting_chord_below = beam->ldata()->limiting_chord_below;
         if (!beam_segments.empty() && limiting_chord_above && limiting_chord_below) {
-            double y_center_segment = 0.5 * (beam_segments.front()->line.y1() + beam_segments.front()->line.y2());
+            double y_center_segment = 0.5 * (beam_segments.front().line.y1() + beam_segments.front().line.y2());
 
             const BeamSegment *top_beam_segment_for_chord_above = beam->top_level_segment_for_element(limiting_chord_above);
             double y_top_seg_above = 0.5 * (top_beam_segment_for_chord_above->line.y1() + top_beam_segment_for_chord_above->line.y2());

@@ -3923,7 +3923,7 @@ void ChordLayout::fill_shape(const Chord *item, ChordRest::LayoutData *ldata) {
         LD_CONDITION(span_arpeggio->ldata()->is_set_shape());
     }
 
-    BeamSegment *beamlet = item->beamlet();
+    const BeamSegment *beamlet = item->beamlet();
 
     if (hook && hook->add_to_skyline()) {
         hook->append_shape(shape, hook->pos());

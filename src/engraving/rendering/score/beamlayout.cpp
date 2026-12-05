@@ -68,7 +68,7 @@ void BeamLayout::detach_beam_for_layout(ChordRest *cr, bool beamed) {
     Beam *beam = cr->beam();
     const bool remaining = beam && beam->rendered_elements().size() > 1;
     cr->mutldata()->rendered_beam = nullptr;
-    cr->set_beamlet(nullptr);
+    cr->clear_beamlet();
     if (beam) beam->remove_rendered(cr);
     if (remaining) cr->renderer()->layout_beam1(beam);
     if (!beamed && cr->is_chord()) {
@@ -147,8 +147,8 @@ void BeamLayout::layout(Beam *item, const LayoutContext &ctx) {
         }
         layout2(item, ctx, crl, st, static_cast<int>(n));
 
-        for (const BeamSegment *bs : item->beam_segments()) {
-            beam_shape.add(bs->shape());
+        for (const BeamSegment &bs : item->beam_segments()) {
+            beam_shape.add(bs.shape());
         }
     }
 
@@ -716,10 +716,10 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
             if (cr->is_chord()) {
                 Chord *chord = to_chord(cr);
                 for (Chord *c : chord->grace_notes()) {
-                    c->set_beamlet(nullptr); // Will be defined during beam layout
+                    c->clear_beamlet(); // Will be defined during beam layout
                 }
             }
-            cr->set_beamlet(nullptr); // Will be defined during beam layout
+            cr->clear_beamlet(); // Will be defined during beam layout
 
             if (first_cr) {
                 first_cr = false;
@@ -1245,11 +1245,11 @@ void BeamLayout::create_beam_segment(Beam *item, ChordRest *start_cr, ChordRest 
 
     // avoid adjusting for beams on opposite side of level 0
     if (level != 0) {
-        for (const BeamSegment *beam : item->beam_segments()) {
-            if (beam->level == 0 || beam->end_tick < start_cr->tick() || beam->start_tick > end_cr->tick()) {
+        for (const BeamSegment &beam : item->beam_segments()) {
+            if (beam.level == 0 || beam.end_tick < start_cr->tick() || beam.start_tick > end_cr->tick()) {
                 continue;
             }
-            ++(beam->above ? beams_above : beams_below);
+            ++(beam.above ? beams_above : beams_below);
         }
 
         const int up_value = (overall_up || item->on_jianpu_staff()) ? -1 : 1;
@@ -1272,16 +1272,16 @@ void BeamLayout::create_beam_segment(Beam *item, ChordRest *start_cr, ChordRest 
         }
     }
 
-    BeamSegment *b = new BeamSegment(item);
-    b->above = !overall_up;
-    b->level = level;
-    b->line = LineF(start_x, start_y, end_x, end_y);
-    b->start_tick = start_cr->tick();
-    b->end_tick = end_cr->tick();
+    BeamSegment b(item);
+    b.above = !overall_up;
+    b.level = level;
+    b.line = LineF(start_x, start_y, end_x, end_y);
+    b.start_tick = start_cr->tick();
+    b.end_tick = end_cr->tick();
     item->beam_segments().push_back(b);
 
     if (level > 0) {
-        ++(b->above ? beams_above : beams_below);
+        ++(b.above ? beams_above : beams_below);
     }
 
     // extend stems properly
@@ -1308,7 +1308,7 @@ void BeamLayout::create_beam_segment(Beam *item, ChordRest *start_cr, ChordRest 
         } else {
             bool is_start_or_end = cr == start_cr || cr == end_cr;
             int visual_stem_length_adjustment_steps =
-                compute_stem_length_adjustment_steps(cr, is_start_or_end, b->above, french_style_beams, level, beams_above, beams_below);
+                compute_stem_length_adjustment_steps(cr, is_start_or_end, b.above, french_style_beams, level, beams_above, beams_below);
             if (visual_stem_length_adjustment_steps != 0) {
                 double grow = item->grow_left();
                 if (!muse::real_is_equal(item->grow_left(), item->grow_right())) {
@@ -1322,7 +1322,7 @@ void BeamLayout::create_beam_segment(Beam *item, ChordRest *start_cr, ChordRest 
                 if (french_style_beams) {
                     // Even if we visually shorten the stem, we need the 'original' length for collisions.
                     int bbox_stem_length_adjustment_steps =
-                        compute_stem_length_adjustment_steps(cr, is_start_or_end, b->above,
+                        compute_stem_length_adjustment_steps(cr, is_start_or_end, b.above,
                                                              /*frenchStyleBeams*/ false, level, beams_above, beams_below);
                     chord->stem()->mutldata()->beam_correction =
                         up_value * item->beam_width() / 2 +
@@ -1359,12 +1359,12 @@ void BeamLayout::create_beamlet_segment(Beam *item, const LayoutContext &ctx, Ch
     int extra_beam_adjust = 0;
 
     // avoid adjusting for beams on opposite side of level 0
-    for (const BeamSegment *beam : item->beam_segments()) {
-        if (beam->level == 0 || beam->line.x2() < start_x || beam->line.x1() > end_x) {
+    for (const BeamSegment &beam : item->beam_segments()) {
+        if (beam.level == 0 || beam.line.x2() < start_x || beam.line.x1() > end_x) {
             continue;
         }
 
-        if (cr->up() == beam->above) {
+        if (cr->up() == beam.above) {
             extra_beam_adjust++;
         }
     }
@@ -1387,18 +1387,20 @@ void BeamLayout::create_beamlet_segment(Beam *item, const LayoutContext &ctx, Ch
         end_y -= vertical_offset * grow2;
     }
 
-    BeamSegment *b = new BeamSegment(item);
-    b->above = !cr->up();
-    b->level = level;
-    b->line = LineF(start_x, start_y, end_x, end_y);
-    b->is_beamlet = true;
-    b->is_before = is_before;
-    cr->set_beamlet(b);
+    BeamSegment b(item);
+    b.above = !cr->up();
+    b.level = level;
+    b.line = LineF(start_x, start_y, end_x, end_y);
+    b.is_beamlet = true;
+    b.is_before = is_before;
+    auto &segments = item->beam_segments();
+    const uint32_t beamlet_index = static_cast<uint32_t>(segments.size());
+    segments.push_back(b);
+    cr->set_beamlet(BeamletRef{item, beamlet_index});
 
     ChordLayout::fill_shape(cr, cr->mutldata(), ctx.conf());
     //! NOTE Moved from ChordRest::setBeamlet
     cr->segment()->create_shape(cr->v_staff_idx());
-    item->beam_segments().push_back(b);
 }
 
 bool BeamLayout::compute_up_for_moved_cross(Beam *item) {

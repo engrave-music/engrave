@@ -459,7 +459,7 @@ TEST(Jianpu, SingleGraceNoteGetsItsOwnDiminutionBeam) {
     ASSERT_EQ(beam->rendered_elements().size(), 1u);
     EXPECT_EQ(beam->rendered_elements().front(), grace);
     ASSERT_EQ(beam->beam_segments().size(), 1u);
-    EXPECT_NEAR(beam->beam_segments().front()->line.x2() - beam->beam_segments().front()->line.x1(), grace->ldata()->bbox().width(), 0.001);
+    EXPECT_NEAR(beam->beam_segments().front().line.x2() - beam->beam_segments().front().line.x1(), grace->ldata()->bbox().width(), 0.001);
 }
 
 TEST(Jianpu, BeamsAreHorizontalWithoutRewritingTheAuthoredBeam) {
@@ -477,7 +477,7 @@ TEST(Jianpu, BeamsAreHorizontalWithoutRewritingTheAuthoredBeam) {
         EXPECT_DOUBLE_EQ(beam->slope(), 0.0);
         EXPECT_DOUBLE_EQ(beam->beam_width(), master.style().style_absolute(Sid::JIANPU_DIMINUTION_BEAM_THICKNESS) * beam->mag() *
                                                  (beam->is_grace() ? master.style().style_d(Sid::GRACE_NOTE_MAG) : 1.0));
-        for (const BeamSegment *segment : beam->beam_segments()) EXPECT_DOUBLE_EQ(segment->line.y1(), segment->line.y2());
+        for (const BeamSegment &segment : beam->beam_segments()) EXPECT_DOUBLE_EQ(segment.line.y1(), segment.line.y2());
     }
     EXPECT_GT(beams, 0);
 }
@@ -683,8 +683,8 @@ TEST(Jianpu, RestsInABeamGroupKeepTheirOwnUnderlines) {
             ADD_FAILURE() << "no beam at " << tick.ticks();
             return result;
         }
-        for (const BeamSegment *segment : beam->beam_segments())
-            result.emplace_back(segment->level, segment->start_tick.ticks(), segment->end_tick.ticks());
+        for (const BeamSegment &segment : beam->beam_segments())
+            result.emplace_back(segment.level, segment.start_tick.ticks(), segment.end_tick.ticks());
         std::ranges::sort(result);
         return result;
     };
@@ -709,8 +709,8 @@ TEST(Jianpu, ARestBetweenEighthsUnderlinesItsOwnDigit) {
     ASSERT_NE(beam, nullptr);
     ASSERT_EQ(beam->rendered_elements().size(), 3u);
     std::vector<const BeamSegment *> second_level;
-    for (const BeamSegment *segment : beam->beam_segments())
-        if (segment->level == 1) second_level.push_back(segment);
+    for (const BeamSegment &segment : beam->beam_segments())
+        if (segment.level == 1) second_level.push_back(&segment);
     ASSERT_EQ(second_level.size(), 1u);
     const double beam_x = beam->page_pos().x();
     const double rest_x = r->page_pos().x();
@@ -1043,7 +1043,7 @@ TEST(Jianpu, GeometryScalesWithTheSpatiumAndTheNoteSize) {
             .small_dot_gap = small->ldata()->jianpu_digit_box.top() - dot_y(small),
             .below_dot_gap = dot_y(below) - below->ldata()->jianpu_digit_box.bottom(),
             .stack = low->pos().y() - top->pos().y(),
-            .beam_gap = beam->page_pos().y() + beam->beam_segments().front()->line.y1() -
+            .beam_gap = beam->page_pos().y() + beam->beam_segments().front().line.y1() -
                         (top->page_pos().y() + top->ldata()->jianpu_digit_box.bottom()),
             .label_height = keysig->ldata()->bbox().height(),
             .label_width = keysig->ldata()->bbox().width(),
@@ -1524,7 +1524,7 @@ TEST(Jianpu, DraggedBeamDrawsFlatAndKeepsItsAuthoredEnds) {
     ASSERT_NE(dragged, nullptr);
     EXPECT_DOUBLE_EQ(beam->slope(), 0.0);
     ASSERT_FALSE(beam->beam_segments().empty());
-    for (const BeamSegment *segment : beam->beam_segments()) EXPECT_DOUBLE_EQ(segment->line.y1(), segment->line.y2());
+    for (const BeamSegment &segment : beam->beam_segments()) EXPECT_DOUBLE_EQ(segment.line.y1(), segment.line.y2());
     const auto ends = dragged->value.value<PairF>();
     EXPECT_DOUBLE_EQ(ends.first, 1.25);
     EXPECT_DOUBLE_EQ(ends.second, 2.5);

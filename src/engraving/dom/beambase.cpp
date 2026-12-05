@@ -152,8 +152,5 @@ void BeamBase::clear_beam_segments() {
 
 void BeamBase::clear_beam_segments_impl() {
     if (!has_layout_data()) return;
-    muse::delete_all(mutldata()->beam_segments);
     mutldata()->beam_segments.clear();
 }
-
-BeamBase::LayoutData::~LayoutData() { muse::delete_all(beam_segments); }

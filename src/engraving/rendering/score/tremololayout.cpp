@@ -345,11 +345,11 @@ void TremoloLayout::create_beam_segments(TremoloTwoChord *item, const LayoutCont
     } else {
         gap_sp = 0.0;
     }
-    BeamSegment *main_stroke = new BeamSegment(item);
+    BeamSegment main_stroke(item);
     PointF x_offset = PointF(gap_sp * item->spatium(), 0);
     PointF y_offset = PointF(0, gap_sp * item->spatium() * slope);
     if (item->tremolo_style() == TremoloStyle::TRADITIONAL_ALTERNATE) {
-        main_stroke->line = LineF(start_anchor, end_anchor);
+        main_stroke.line = LineF(start_anchor, end_anchor);
         start_anchor += x_offset;
         end_anchor -= x_offset;
         start_anchor += y_offset;
@@ -359,13 +359,13 @@ void TremoloLayout::create_beam_segments(TremoloTwoChord *item, const LayoutCont
         end_anchor -= x_offset;
         start_anchor += y_offset;
         end_anchor -= y_offset;
-        main_stroke->line = LineF(start_anchor, end_anchor);
+        main_stroke.line = LineF(start_anchor, end_anchor);
     }
-    main_stroke->level = 0;
+    main_stroke.level = 0;
 
     item->beam_segments().push_back(main_stroke);
 
-    LineF line = main_stroke->line;
+    LineF line = main_stroke.line;
     double half_width = 0.5 * ctx.conf().style_absolute(Sid::BEAM_WIDTH);
     double bbox_top = std::min(line.y1(), line.y2()) - half_width;
     double bbox_bottom = std::max(line.y1(), line.y2()) + half_width;
@@ -375,9 +375,9 @@ void TremoloLayout::create_beam_segments(TremoloTwoChord *item, const LayoutCont
     PointF beam_offset = PointF(0., (item->up() ? 1 : -1) * item->spatium() * (ctx.conf().style_b(Sid::USE_WIDE_BEAMS) ? 1. : 0.75));
     beam_offset.set_y(beam_offset.y() * item->mag() * (is_grace ? ctx.conf().style_d(Sid::GRACE_NOTE_MAG) : 1.));
     for (int i = 1; i < item->lines(); ++i) {
-        BeamSegment *stroke = new BeamSegment(item);
-        stroke->level = i;
-        stroke->line = LineF(start_anchor + (beam_offset * (double) i), end_anchor + (beam_offset * (double) i));
+        BeamSegment stroke(item);
+        stroke.level = i;
+        stroke.line = LineF(start_anchor + (beam_offset * (double) i), end_anchor + (beam_offset * (double) i));
         item->beam_segments().push_back(stroke);
         bbox.unite(bbox.translated(0., beam_offset.y() * (double) i));
     }

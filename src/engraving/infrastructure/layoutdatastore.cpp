@@ -510,7 +510,7 @@ void LayoutDataStore::prune_shape_borrowers(loia::Span<const EngravingItem *cons
         });
         records_->for_each_chord_rest_data([&](ChordRest::LayoutData &data) {
             if (data.rendered_beam == beam) data.rendered_beam = nullptr;
-            if (data.beamlet && data.beamlet->parent_element == beam) data.beamlet = nullptr;
+            if (data.beamlet && data.beamlet->beam == beam) data.beamlet.reset();
         });
     }
 }
@@ -710,7 +710,7 @@ void LayoutDataStore::discard_score_output() {
         data.trem = nullptr;
     });
     records_->for_each_chord_rest_data([](ChordRest::LayoutData &data) {
-        data.beamlet = nullptr;
+        data.beamlet.reset();
         data.rendered_beam.reset();
     });
     layout_copies_.clear();

@@ -299,17 +299,11 @@ void TremoloTwoChord::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func
 }
 
 void TremoloTwoChord::clear_beam_segments_impl() {
-    BeamSegment *chord1_segment = chord1_ ? chord1_->beamlet() : nullptr;
-    BeamSegment *chord2_segment = chord2_ ? chord2_->beamlet() : nullptr;
-
-    if (chord1_segment || chord2_segment) {
-        for (BeamSegment *segment : beam_segments()) {
-            if (chord1_segment && chord1_segment == segment) {
-                chord1_->set_beamlet(nullptr);
-            } else if (chord2_segment && chord2_segment == segment) {
-                chord2_->set_beamlet(nullptr);
-            }
-        }
+    if (chord1_ && chord1_->has_layout_data() && chord1_->ldata()->beamlet && chord1_->ldata()->beamlet->beam == this) {
+        chord1_->clear_beamlet();
+    }
+    if (chord2_ && chord2_->has_layout_data() && chord2_->ldata()->beamlet && chord2_->ldata()->beamlet->beam == this) {
+        chord2_->clear_beamlet();
     }
 
     BeamBase::clear_beam_segments_impl();
