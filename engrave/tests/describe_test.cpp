@@ -300,7 +300,7 @@ TEST(ValueCodec, RejectsWhatDoesNotFitTheType) {
 
 TEST(Describe, ListsEveryImplementedTypeWithSortedProps) {
     const auto types = g_engine->describe();
-    EXPECT_EQ(types.size(), 118u) << "the TConv element types that a class declares";
+    EXPECT_EQ(types.size(), 105u) << "the TConv element types that a class declares";
     loia::HashSet<std::string> names;
     for (const auto &type : types) {
         EXPECT_TRUE(names.insert(std::string(type.type.data(), type.type.size())).second) << "duplicate type " << type.type.c_str();

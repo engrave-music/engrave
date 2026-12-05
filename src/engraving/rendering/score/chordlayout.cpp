@@ -3971,26 +3971,14 @@ void ChordLayout::add_line_attach_points(Spanner *spanner) {
     if (!start_note || !end_note) {
         return;
     }
-    double start_x = 0.0;
-    double end_x = 0.0;
-    if (spanner->has_value_line_segments()) {
-        const SLine *line = static_cast<const SLine *>(spanner);
-        const LineSegmentDataBase *front_seg = line->front_value_line_segment();
-        const LineSegmentDataBase *back_seg = line->back_value_line_segment();
-        if (!front_seg || !back_seg) {
-            return;
-        }
-        start_x = front_seg->pos.x();
-        end_x = back_seg->pos2().x() + back_seg->pos.x();
-    } else {
-        const SpannerSegment *front_seg = to_spanner_segment(spanner->front_segment());
-        const SpannerSegment *back_seg = to_spanner_segment(spanner->back_segment());
-        if (!front_seg || !back_seg) {
-            return;
-        }
-        start_x = front_seg->ldata()->pos().x();
-        end_x = back_seg->pos2().x() + back_seg->ldata()->pos().x(); // because pos2 is relative to ipos
+    const SLine *line = static_cast<const SLine *>(spanner);
+    const LineSegmentDataBase *front_seg = line->front_value_line_segment();
+    const LineSegmentDataBase *back_seg = line->back_value_line_segment();
+    if (!front_seg || !back_seg) {
+        return;
     }
+    const double start_x = front_seg->pos.x();
+    const double end_x = back_seg->pos2().x() + back_seg->pos.x();
     // Here we don't pass y() because its value is unreliable during the first stages of layout.
     // The y() is irrelevant anyway for horizontal spacing.
     start_note->add_start_line_attach_point(PointF(start_x, 0.0), spanner);

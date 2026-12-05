@@ -25,20 +25,6 @@
 #include "textlinebase.h"
 
 namespace mu::engraving {
-struct NoteLine;
-
-struct NoteLineSegment final : TextLineBaseSegment {
-private:
-    DECLARE_CLASSOF(ElementType::NOTELINE_SEGMENT)
-
-public:
-    NoteLineSegment(NoteLine *sp);
-
-    NoteLine *note_line() const { return to_note_line(spanner()); }
-
-    EngravingObject *property_delegate_impl(Pid) const;
-};
-
 struct NoteLine final : TextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::NOTELINE)
@@ -48,8 +34,6 @@ public:
     NoteLine(const NoteLine &);
 
     ~NoteLine() {}
-
-    LineSegment *create_line_segment_impl();
 
     PropertyValue property_default_impl(Pid) const;
     PropertyValue get_property_impl(Pid) const;

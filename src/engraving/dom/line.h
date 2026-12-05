@@ -77,7 +77,8 @@ struct LineSegmentDataBase {
     bool add_to_skyline() const noexcept { return visible && autoplace && !skip_draw; }
 
     double mag_s(const Score *score) const noexcept;
-    PointF page_pos() const;
+    staff_idx_t effective_staff_idx(const SLine *owner) const;
+    PointF page_pos(const SLine *owner = nullptr) const;
 };
 
 struct SymbolLineSegmentData : LineSegmentDataBase {
@@ -86,38 +87,6 @@ struct SymbolLineSegmentData : LineSegmentDataBase {
 
 void fill_symbol_line(SymbolLineSegmentData &seg, const Score *score, SymId start, SymId fill);
 void fill_symbol_line(SymbolLineSegmentData &seg, const Score *score, SymId start, SymId fill, SymId end);
-
-///    Base class for segmented line segments (OttavaSegment, HairpinSegment, ...)
-///
-///    This class describes one segment of an segmented
-///    line object. Line objects can span multiple staves.
-///    For every staff a segment is created.
-
-struct LineSegment : SpannerSegment {
-protected:
-
-    LineSegment(const ElementType &type, SLine *sp, ElementFlags f = ElementFlag::NOTHING);
-
-public:
-
-    LineSegment(const LineSegment &);
-
-    SLine *line() const { return (SLine *) spanner(); }
-
-    void spatium_changed_impl(double, double);
-    void local_spatium_changed_impl(double, double);
-
-    friend struct SLine;
-
-    EngravingObject *property_delegate_impl(Pid) const;
-
-    Spatium line_width() const;
-
-    double absolute_from_spatium_impl(const Spatium &sp) const;
-
-protected:
-    LineSegment(ElementType type, const LineSegment &);
-};
 
 ///    virtual base class for Hairpin, Trill and TextLine
 
@@ -132,7 +101,6 @@ protected:
 
 public:
 
-    LineSegment *create_line_segment();
     void set_len(double l);
 
     bool diagonal() const { return diagonal_; }
@@ -158,18 +126,6 @@ public:
     double dash_gap_len() const { return dash_gap_len_; }
 
     void set_dash_gap_len(double val) { dash_gap_len_ = val; }
-
-    LineSegment *front_segment() { return to_line_segment(Spanner::front_segment()); }
-
-    const LineSegment *front_segment() const { return to_line_segment(Spanner::front_segment()); }
-
-    LineSegment *back_segment() { return to_line_segment(Spanner::back_segment()); }
-
-    const LineSegment *back_segment() const { return to_line_segment(Spanner::back_segment()); }
-
-    LineSegment *segment_at(int n) { return to_line_segment(Spanner::segment_at(n)); }
-
-    const LineSegment *segment_at(int n) const { return to_line_segment(Spanner::segment_at(n)); }
 
     size_t value_line_segment_count() const;
     LineSegmentDataBase *value_line_segment_at(size_t idx);
@@ -198,9 +154,6 @@ public:
     static Note *guess_final_note(Note *start_note);
 
 private:
-
-    friend struct LineSegment;
-
     Spatium line_width_;
     Color line_color_;
     LineType line_style_ = LineType::SOLID;

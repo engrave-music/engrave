@@ -80,15 +80,6 @@ bool number_style_property(Pid pid) {
 AuthoredChildKey inferred_key(const EngravingItem &item) {
     auto *parent = item.ownership_parent();
     if (!parent) return {};
-    if (parent->is_spanner() && item.is_spanner_segment()) {
-        const auto &segments = static_cast<const Spanner *>(parent)->spanner_segments();
-        for (size_t i = 0; i < segments.size(); ++i)
-            if (segments[i] == &item) {
-                const auto key = static_cast<const EngravingItem *>(parent)->authored_child;
-                return nested_spanner_role(key.role) ? AuthoredChildKey{key.role, static_cast<uint32_t>(i), 0, 1} :
-                                                       AuthoredChildKey{AuthoredChildRole::SPANNER_SEGMENT, static_cast<uint32_t>(i)};
-            }
-    }
     if (parent->is_tuplet() && static_cast<const Tuplet *>(parent)->number() == &item) return {AuthoredChildRole::TUPLET_NUMBER};
 
     return {};
@@ -116,9 +107,6 @@ PropertyValue output_default(const EngravingItem &item, Pid pid) {
         if (item.authored_child.role == AuthoredChildRole::TUPLET_NUMBER) return TextStyleType::TUPLET;
         if (item.type() == ElementType::GUITAR_BEND_TEXT) return TextStyleType::BEND;
     }
-    if (item.is_spanner_segment() && (pid == Pid::AUTOPLACE || pid == Pid::PLACEMENT || pid == Pid::POSITION_LINKED_TO_MASTER ||
-                                      pid == Pid::APPEARANCE_LINKED_TO_MASTER))
-        return item.ownership_parent()->get_property(pid);
     return item.property_default(pid);
 }
 
@@ -228,11 +216,6 @@ EngravingItem *authored_override_owner(const EngravingItem &item) {
     auto *parent = item.ownership_parent();
     if (!parent || !parent->is_engraving_item()) return nullptr;
     auto *owner = static_cast<EngravingItem *>(parent);
-    if (item.is_spanner_segment() && nested_spanner_role(owner->authored_child.role)) {
-        owner = owner->ownership_parent_item();
-    } else if (item.authored_child.role == AuthoredChildRole::SEGMENT_TEXT && owner->is_spanner_segment()) {
-        owner = static_cast<SpannerSegment *>(owner)->spanner();
-    }
     return authored_override_table(owner) ? owner : nullptr;
 }
 
@@ -388,10 +371,6 @@ bool reset_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid) {
 }
 
 void set_layout_child_key(EngravingItem &item, AuthoredChildKey key) {
-    if (item.is_spanner_segment()) {
-        const auto parent_key = static_cast<const EngravingItem *>(item.ownership_parent())->authored_child;
-        if (nested_spanner_role(parent_key.role)) key = {parent_key.role, key.ordinal, 0, 1};
-    }
     item.authored_child = key;
     apply_authored_overrides(item);
 }
@@ -420,9 +399,6 @@ void set_child_output_property(EngravingItem &item, Pid pid, const PropertyValue
         case Pid::APPEARANCE_LINKED_TO_MASTER: item.set_appearance_linked_to_master(value.to_bool()); break;
         case Pid::HORIZONTAL_DIRECTION:
             if (item.is_parenthesis()) static_cast<Parenthesis &>(item).set_direction(value.value<DirectionH>());
-            break;
-        case Pid::OFFSET2:
-            if (item.is_spanner_segment()) static_cast<SpannerSegment &>(item).set_user_off2(value.value<PointF>());
             break;
         case Pid::LINE_WIDTH:
             if (line)
@@ -554,7 +530,7 @@ void apply_authored_overrides(EngravingItem &item) {
     for (const auto &property : *item.styled_properties())
         set_child_output_property(item, property.pid, output_default(item, property.pid), PropertyFlags::STYLED);
     if (!item.is_text_base()) item.set_size_is_spatium_dependent(true);
-    item.set_z_impl(item.is_spanner_segment() ? item.ownership_parent_item()->z() : default_z(item.type()));
+    item.set_z_impl(default_z(item.type()));
     if (item.is_text_base()) {
         auto &text = static_cast<TextBase &>(item);
         const auto *style_entry = table->find(item.authored_child, Pid::TEXT_STYLE);
@@ -571,7 +547,7 @@ void apply_authored_overrides(EngravingItem &item) {
                          Pid::DASH_GAP_LEN, Pid::SLUR_DIRECTION, Pid::SLUR_STYLE_TYPE, Pid::MASK_SLURTIE})
             set_child_output_property(item, pid, output_default(item, pid), default_flags(item, pid));
     if (!nested_spanner_role(item.authored_child.role) || item.authored_child.subordinal != 0) {
-        const auto *defaults_owner = item.is_spanner_segment() ? item.ownership_parent_item() : owner;
+        const auto *defaults_owner = owner;
         const auto role = item.authored_child.role;
         const bool leaf_defaults = role == AuthoredChildRole::SEGMENT_TEXT;
         item.EngravingItem::set_color_impl(leaf_defaults ? item.property_default(Pid::COLOR).value<Color>() :
@@ -1091,8 +1067,10 @@ void apply_line_segment_overrides(const SLine &owner, AuthoredChildKey key, Line
     const Sid min_dist_sid = seg_type == ElementType::PARTIAL_LYRICSLINE_SEGMENT ?
                                  Sid::LYRICS_MIN_TOP_DISTANCE :
                                  spanner_segment_min_distance_sid(seg_type, owner.system_flag());
+    const bool on_staff =
+        !owner.is_glissando() && !owner.is_note_line() && (!owner.is_text_line() || owner.anchor() != Spanner::Anchor::NOTE);
     apply_line_segment_entries(owner, authored_override_table(&owner), key, seg_type, def_color, owner.visible(), owner.z(),
-                               owner.autoplace(), min_dist_sid, !owner.is_glissando(), seg);
+                               owner.autoplace(), min_dist_sid, on_staff, seg);
 }
 
 void apply_guitar_bend_segment_overrides(const GuitarBend &owner, AuthoredChildKey key, GuitarBendSegmentData &seg) {

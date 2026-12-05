@@ -82,8 +82,6 @@ static const ElementStyle tempo_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
-static const ElementStyle tempo_segment_style = ElementStyle::of(StyledProperty{Sid::TEMPO_CHANGE_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
 static const loia::HashMap<GradualTempoChangeType, double> default_factors_map = [] {
     static constexpr loia::Pair<GradualTempoChangeType, double> vals[] = {
         {GradualTempoChangeType::ACCELERANDO, 1.33}, {GradualTempoChangeType::ALLARGANDO, 0.75},
@@ -107,12 +105,6 @@ GradualTempoChange::GradualTempoChange(DummyParentOr<EngravingItem> parent)
     reset_property(Pid::CONTINUE_TEXT);
     reset_property(Pid::END_TEXT_PLACE);
     reset_property(Pid::END_TEXT);
-}
-
-LineSegment *GradualTempoChange::create_line_segment_impl() {
-    GradualTempoChangeSegment *line_segment = new GradualTempoChangeSegment(this);
-    line_segment->set_track(track());
-    return line_segment;
 }
 
 GradualTempoChangeType GradualTempoChange::tempo_change_type() const { return tempo_change_type_; }
@@ -252,16 +244,12 @@ PointF GradualTempoChange::line_pos_impl(Grip grip, System **system) const {
     PointF rehearsal_mark_pos = segment->pos() + segment->measure()->pos();
     rehearsal_mark_bbox.translate(rehearsal_mark_pos);
 
-    Text *text =
-        start ? to_gradual_tempo_change_segment(front_segment())->text() : to_gradual_tempo_change_segment(back_segment())->end_text();
-
+    const TextLineBaseSegmentData *seg = start ? front_text_line_segment() : back_text_line_segment();
+    const loia::Optional<ValueTextData> &opt_text = seg ? (start ? seg->begin_text : seg->end_text) : loia::nullopt;
     const double sp = spatium();
-
-    double padding = sp;
-    if (text) {
-        const double font_size_scale_factor = text->size() / 10.0;
-        padding = 0.5 * sp * font_size_scale_factor;
-    }
+    const double font_size = opt_text ? opt_text->font_size : style().style_d(Sid::DEFAULT_FONT_SIZE);
+    const double font_size_scale_factor = font_size / 10.0;
+    double padding = 0.5 * sp * font_size_scale_factor;
 
     padding *= start ? 1.0 : -1.0;
     double x = (start ? rehearsal_mark_bbox.right() : rehearsal_mark_bbox.left()) + padding;
@@ -273,62 +261,53 @@ PointF GradualTempoChange::line_pos_impl(Grip grip, System **system) const {
     return PointF(x, 0.0);
 }
 
-GradualTempoChangeSegment::GradualTempoChangeSegment(GradualTempoChange *annotation)
-    : TextLineBaseSegment(ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT, annotation, ElementFlag::ON_STAFF | ElementFlag::SYSTEM) {
-    init_element_style(&::tempo_segment_style);
-    text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-    end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-}
+SnapNode GradualTempoChange::find_element_to_snap_before(const System *sys) const {
+    IF_ASSERT_FAILED(sys) { return {}; }
 
-GradualTempoChange *GradualTempoChangeSegment::tempo_change() const { return static_cast<GradualTempoChange *>(spanner()); }
-
-GradualTempoChangeSegment *GradualTempoChangeSegment::find_element_to_snap_before() const {
-    const System *sys = system();
-    IF_ASSERT_FAILED(sys) { return nullptr; }
-
-    GradualTempoChange *this_tempo_change = tempo_change();
-    Fraction start_tick = this_tempo_change->tick();
+    Fraction start_tick = tick();
     if (!sys->measures().empty() && start_tick == sys->measures().front()->tick()) {
-        return nullptr;
+        return {};
     }
 
     auto intervals = score()->spanner_map().find_overlapping(start_tick.ticks(), start_tick.ticks());
     for (auto interval : intervals) {
         Spanner *spanner = interval.value;
         bool is_valid_tempo_change =
-            spanner->is_gradual_tempo_change() && !spanner->segments_empty() && spanner->visible() && spanner != this_tempo_change;
+            spanner->is_gradual_tempo_change() && !spanner->segments_empty() && spanner->visible() && spanner != this;
         if (!is_valid_tempo_change) {
             continue;
         }
 
         GradualTempoChange *preceding_tempo_change = to_gradual_tempo_change(spanner);
-        bool ends_match = preceding_tempo_change->track() == this_tempo_change->track() && preceding_tempo_change->tick2() == start_tick &&
-                          preceding_tempo_change->place_above() == this_tempo_change->place_above();
+        bool ends_match = preceding_tempo_change->track() == track() && preceding_tempo_change->tick2() == start_tick &&
+                          preceding_tempo_change->place_above() == place_above();
 
         if (ends_match && preceding_tempo_change->snap_to_item_after()) {
-            return to_gradual_tempo_change_segment(preceding_tempo_change->back_segment());
+            const uint32_t back_idx = static_cast<uint32_t>(preceding_tempo_change->text_line_segments().size() - 1);
+            return SnapNode{preceding_tempo_change, back_idx};
         }
     }
 
-    return nullptr;
+    return {};
 }
 
-TempoText *GradualTempoChangeSegment::find_element_to_snap_after() const {
-    if (!tempo_change()->snap_to_item_after()) {
+TempoText *GradualTempoChange::find_element_to_snap_after(const TextLineBaseSegmentData &seg) const {
+    if (!snap_to_item_after()) {
         return nullptr;
     }
 
-    System *sys = system();
+    System *sys = seg.system;
     IF_ASSERT_FAILED(sys) { return nullptr; }
 
     // Note: we don't need to look for a tempoChange after.
     // It is the next tempoChange which looks for a tempoChange before.
-    Fraction ref_tick = tempo_change()->tick2();
+    Fraction ref_tick = tick2();
     Measure *measure = score()->tick2measure_mm(ref_tick);
     if (!measure) {
         return nullptr;
     }
 
+    const bool seg_above = seg.placement == PlacementV::ABOVE;
     for (Segment *segment = measure->rendered_last(); segment; segment = segment->rendered_prev1()) {
         if (segment->system() != sys) {
             continue;
@@ -340,8 +319,8 @@ TempoText *GradualTempoChangeSegment::find_element_to_snap_after() const {
         if (segment_tick < ref_tick) {
             break;
         }
-        EngravingItem *tempo_text = segment->find_annotation(ElementType::TEMPO_TEXT, track(), track());
-        if (tempo_text && tempo_text->place_above() == place_above() && tempo_text->visible()) {
+        EngravingItem *tempo_text = segment->find_annotation(ElementType::TEMPO_TEXT, seg.track, seg.track);
+        if (tempo_text && tempo_text->place_above() == seg_above && tempo_text->visible()) {
             return to_tempo_text(tempo_text);
         }
     }

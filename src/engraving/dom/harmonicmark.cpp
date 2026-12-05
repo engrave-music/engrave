@@ -53,16 +53,6 @@ static const ElementStyle harmonic_mark_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
-HarmonicMarkSegment::HarmonicMarkSegment(HarmonicMark *sp)
-    : TextLineBaseSegment(ElementType::HARMONIC_MARK_SEGMENT, sp, ElementFlag::ON_STAFF) {
-    text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-    end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-}
-
-//---------------------------------------------------------
-//   HarmonicMark
-//---------------------------------------------------------
-
 HarmonicMark::HarmonicMark(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(ElementType::HARMONIC_MARK, parent) {
     init_element_style(&::mu::engraving::harmonic_mark_style);
     reset_property(Pid::LINE_VISIBLE);
@@ -82,23 +72,6 @@ bool HarmonicMark::set_property_impl(Pid property_id, const PropertyValue &value
 
     return TextLineBase::set_property_impl(property_id, value);
 }
-
-static const ElementStyle harmonic_mark_segment_style = ElementStyle::of(StyledProperty{Sid::LET_RING_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
-//---------------------------------------------------------
-//   createLineSegment
-//---------------------------------------------------------
-
-LineSegment *HarmonicMark::create_line_segment_impl() {
-    HarmonicMarkSegment *hm = new HarmonicMarkSegment(this);
-    hm->set_track(track());
-    hm->init_element_style(&::mu::engraving::harmonic_mark_segment_style);
-    return hm;
-}
-
-//---------------------------------------------------------
-//   propertyDefault
-//---------------------------------------------------------
 
 PropertyValue HarmonicMark::property_default_impl(Pid property_id) const {
     switch (property_id) {

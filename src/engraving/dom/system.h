@@ -49,7 +49,6 @@ struct Measure;
 struct MeasureBase;
 struct Page;
 struct Spanner;
-struct SpannerSegment;
 
 ///  One staff in a System.
 
@@ -262,11 +261,6 @@ public:
         bool operator==(const SpannerSegmentRef &) const noexcept = default;
     };
 
-    const loia::Vec<SpannerSegment *> &spanner_segments() const {
-        static const loia::Vec<SpannerSegment *> empty;
-        return is_layout_data_current() ? spanner_segments_ : empty;
-    }
-
     const loia::Vec<SpannerSegmentRef> &segment_refs() const {
         static const loia::Vec<SpannerSegmentRef> empty;
         return is_layout_data_current() ? segment_refs_ : empty;
@@ -392,7 +386,6 @@ private:
     loia::Vec<MeasureBase *> ml_;
     loia::Vec<SysStaff *> staves_;
     loia::Vec<BracketData> brackets_;
-    loia::Vec<SpannerSegment *> spanner_segments_;
     loia::Vec<SpannerSegmentRef> segment_refs_;
 
     double left_margin_ = 0.0; // left margin for instrument name, brackets etc.

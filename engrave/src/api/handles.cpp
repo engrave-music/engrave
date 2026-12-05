@@ -246,9 +246,7 @@ IdClass id_class(const EngravingObject &object) {
         const auto found = loia::find(spanners.begin(), spanners.end(), mu::engraving::to_spanner(&object));
         return found == spanners.end() ? IdClass::SESSION : IdClass::PERSISTED;
     }
-    // A spanner segment is rebuilt by layout from its spanner.
-    if (object.is_spanner_segment()) return IdClass::LAYOUT;
-    // Whatever layout hangs off a layout object (the text of a hairpin, a notehead of a
+    // Whatever layout hangs off a layout object (the text of a tuplet, a notehead of a
     // grace group) is rebuilt with it.
     const EngravingObject *parent = object.ownership_parent();
     if (parent && id_class(*parent) == IdClass::LAYOUT) return IdClass::LAYOUT;
@@ -549,18 +547,6 @@ loia::Optional<Address> address_of(const EngravingObject &object) {
         const auto index = loia::find(systems.begin(), systems.end(), &system);
         if (index == systems.end()) return loia::nullopt;
         address.index = static_cast<loia::i32>(index - systems.begin());
-        return Address{address};
-    }
-    if (object.is_spanner_segment()) {
-        const auto &segment = static_cast<const mu::engraving::SpannerSegment &>(object);
-        const Spanner *spanner = segment.spanner();
-        if (!spanner || !spanner->eid().is_valid()) return loia::nullopt;
-        const auto &segments = spanner->spanner_segments();
-        const auto index = loia::find(segments.begin(), segments.end(), &segment);
-        if (index == segments.end()) return loia::nullopt;
-        SpannerSegmentAddress address;
-        address.spanner = from_engine(spanner->eid());
-        address.index = static_cast<loia::i32>(index - segments.begin());
         return Address{address};
     }
     return loia::nullopt;

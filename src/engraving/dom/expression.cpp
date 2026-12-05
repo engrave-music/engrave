@@ -108,8 +108,8 @@ void Expression::map_properties_from_old_expressions(StaffText *staff_text) {
 }
 
 Dynamic *Expression::snapped_dynamic() const {
-    EngravingItem *item = ldata()->item_snapped_before();
-    return item && item->is_dynamic() ? to_dynamic(item) : nullptr;
+    const SnapNode sb = ldata()->snapped_before();
+    return sb.item && !sb.is_segment() && sb.item->is_dynamic() ? to_dynamic(sb.item) : nullptr;
 }
 
 void Expression::reset_impl() {

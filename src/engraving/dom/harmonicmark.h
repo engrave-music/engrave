@@ -26,36 +26,12 @@
 #include "chordtextlinebase.h"
 
 namespace mu::engraving {
-struct HarmonicMark;
-
-//---------------------------------------------------------
-//   @@ HarmonicMarkSegment
-//---------------------------------------------------------
-
-struct HarmonicMarkSegment final : TextLineBaseSegment {
-private:
-    DECLARE_CLASSOF(ElementType::HARMONIC_MARK_SEGMENT)
-
-public:
-    HarmonicMarkSegment(HarmonicMark *sp);
-
-    HarmonicMark *harmonic_mark() const { return (HarmonicMark *) spanner(); }
-
-    friend struct HarmonicMark;
-};
-
-//---------------------------------------------------------
-//   @@ HarmonicMark
-//---------------------------------------------------------
-
 struct HarmonicMark final : ChordTextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::HARMONIC_MARK)
 
 public:
     HarmonicMark(DummyParentOr<EngravingItem> parent);
-
-    LineSegment *create_line_segment_impl();
 
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid) const;

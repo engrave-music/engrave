@@ -8,6 +8,7 @@
 #include "engraving/dom/linkedobjects.h"
 #include "engraving/dom/partialtie.h"
 #include "engraving/dom/staff.h"
+#include "engraving/dom/textlinebase.h"
 #include "engraving/rw/write/write470plan.h"
 #include "engraving/rw/write/writecontext.h"
 #include "global/containers.h"
@@ -2369,8 +2370,9 @@ TEST(Export470, PadsSparseLineSegmentsWithTheirDomSubtypes) {
         ASSERT_TRUE(offset);
         EXPECT_EQ(offset->value, PropertyValue(muse::PointF(1.25, -0.5)));
         score.do_layout();
-        ASSERT_EQ(pedal->spanner_segments().size(), 3u);
-        EXPECT_EQ(pedal->spanner_segments()[2]->offset(), muse::PointF(1.25, -0.5) * score.style().spatium());
+        const auto *pedal_line = to_text_line_base(pedal);
+        ASSERT_EQ(pedal_line->text_line_segments().size(), 3u);
+        EXPECT_EQ(pedal_line->text_line_segments()[2].offset, muse::PointF(1.25, -0.5) * score.style().spatium());
     }
 }
 

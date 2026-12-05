@@ -67,126 +67,6 @@ constexpr ElementType spanner_segment_type(ElementType spanner_type) noexcept {
 
 Sid spanner_segment_min_distance_sid(ElementType segment_type, bool system_flag) noexcept;
 
-//!    parent: the Spanner it belongs to; placed on a System during layout
-
-struct SpannerSegment : EngravingItem {
-
-public:
-
-    ~SpannerSegment();
-
-    double mag_impl() const;
-    Fraction tick_impl() const;
-
-    //! The spanner that owns this segment - derived from the ownership parent,
-    //! so that it can never go stale.
-    Spanner *spanner() const { return to_spanner(ownership_parent()); }
-
-    void set_spanner(Spanner *val);
-
-    void set_spanner_segment_type(SpannerSegmentType s) { spanner_segment_type_ = s; }
-
-    SpannerSegmentType spanner_segment_type() const { return spanner_segment_type_; }
-
-    bool is_single_type() const { return spanner_segment_type() == SpannerSegmentType::SINGLE; }
-
-    bool is_begin_type() const { return spanner_segment_type() == SpannerSegmentType::BEGIN; }
-
-    bool is_single_begin_type() const { return is_single_type() || is_begin_type(); }
-
-    bool is_single_end_type() const { return is_single_type() || is_end_type(); }
-
-    bool is_middle_type() const { return spanner_segment_type() == SpannerSegmentType::MIDDLE; }
-
-    bool is_end_type() const { return spanner_segment_type() == SpannerSegmentType::END; }
-
-    //! The system this segment is currently laid out on; null if not placed.
-    System *system() const { return system_; }
-
-    //! Records the placement only. Reserved for System itself, which maintains its own
-    //! segment list; everyone else must use moveToSystem(), so that a non-null system()
-    //! always implies that the segment is in that system's segment list - otherwise the
-    //! pointer is left dangling when the system is destroyed.
-    void set_system(System *s) { system_ = s; }
-
-    //! Detach from the current system's segment list and attach to the given one.
-    void move_to_system(System *s);
-    EngravingItem *layout_parent_impl() const;
-
-    //! A segment is owned by its spanner; a system merely places it, see
-    //! setSystem()/moveToSystem(). This overload hides EngravingItem::setOwnershipParent,
-    //! so that no other parent can be set by accident.
-    void set_ownership_parent(Spanner *spanner);
-
-    const PointF &user_off2() const { return offset2_; }
-
-    void set_user_off2(const PointF &o) { offset2_ = o; }
-
-    void set_user_xoffset2(double x) { offset2_.set_x(x); }
-
-    void set_user_yoffset2(double y) { offset2_.set_y(y); }
-
-    real_t &r_user_xoffset2() { return offset2_.rx(); }
-
-    real_t &r_user_yoffset2() { return offset2_.ry(); }
-
-    void set_pos2(const PointF &p) { p2_ = p; }
-
-    //TODO: rename to spanSegPosWithUserOffset()
-    PointF pos2() const { return p2_ + offset2_; }
-
-    //TODO: rename to spanSegPos()
-    const PointF &ipos2() const { return p2_; }
-
-    PointF &rpos2() { return p2_; }
-
-    real_t &rxpos2() { return p2_.rx(); }
-
-    real_t &rypos2() { return p2_.ry(); }
-
-    void spatium_changed_impl(double ov, double nv);
-
-    PropertyValue get_property_impl(Pid id) const;
-    bool set_property_impl(Pid id, const PropertyValue &v);
-    PropertyValue property_default_impl(Pid id) const;
-    EngravingObject *property_delegate_impl(Pid) const;
-    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
-    using EngravingObject::change_property;
-
-    PointF default_pos_impl() const;
-
-    Sid get_property_style_impl(Pid id) const;
-    void reset_property_impl(Pid id);
-    void style_changed_impl();
-    void reset_impl();
-
-    void set_visible_impl(bool f);
-    void set_color_impl(const Color &col);
-    void set_z_impl(int val);
-
-    bool collect_for_drawing_impl() const;
-
-    void trigger_layout_impl() const;
-
-    SmallLinkList link_list_for_property_propagation_impl() const;
-    bool is_property_linked_to_master_impl(Pid id) const;
-
-    bool is_user_modified_impl() const;
-
-protected:
-
-    SpannerSegment(const ElementType &type, Spanner *, ElementFlags f = ElementFlag::ON_STAFF);
-    SpannerSegment(const SpannerSegment &);
-    SpannerSegment(ElementType type, const SpannerSegment &);
-
-    PointF p2_;
-    PointF offset2_;
-
-private:
-    System *system_ = nullptr; // current layout placement; not owned, not copied
-    SpannerSegmentType spanner_segment_type_ = SpannerSegmentType::SINGLE;
-};
-
 ///   Virtual base class for slurs, ties, lines etc.
 //
 //    @P anchor         enum (Spanner.CHORD, Spanner.MEASURE, Spanner.NOTE, Spanner.SEGMENT)
@@ -199,10 +79,7 @@ struct Spanner : EngravingItem {
 public:
     AuthoredOverrideTable authored_overrides;
 
-    struct LayoutData : EngravingItem::LayoutData {
-        loia::Vec<SpannerSegment *> segments;
-        ~LayoutData();
-    };
+    struct LayoutData : EngravingItem::LayoutData {};
     DECLARE_LAYOUTDATA_METHODS(Spanner)
 
     enum class Anchor : unsigned char { SEGMENT, MEASURE, CHORDREST, NOTE };
@@ -235,35 +112,7 @@ public:
 
     Anchor anchor() const { return static_cast<Anchor>(element_type_traits(type()).spanner_anchor); }
 
-    const loia::Vec<SpannerSegment *> &spanner_segments() const;
-
-    SpannerSegment *front_segment() { return segments_empty() ? nullptr : spanner_segments().front(); }
-
-    const SpannerSegment *front_segment() const { return segments_empty() ? nullptr : spanner_segments().front(); }
-
-    SpannerSegment *back_segment() { return segments_empty() ? nullptr : spanner_segments().back(); }
-
-    const SpannerSegment *back_segment() const { return segments_empty() ? nullptr : spanner_segments().back(); }
-
-    SpannerSegment *segment_at(int n) { return n >= 0 && static_cast<size_t>(n) < nsegments() ? spanner_segments()[n] : nullptr; }
-
-    const SpannerSegment *segment_at(int n) const {
-        return n >= 0 && static_cast<size_t>(n) < nsegments() ? spanner_segments()[n] : nullptr;
-    }
-
     size_t nsegments() const;
-
-    bool has_value_line_segments() const noexcept {
-        switch (type()) {
-            case ElementType::LYRICSLINE:
-            case ElementType::PARTIAL_LYRICSLINE:
-            case ElementType::TRILL:
-            case ElementType::VIBRATO:
-            case ElementType::GLISSANDO:
-            case ElementType::GUITAR_BEND: return true;
-            default: return false;
-        }
-    }
 
     bool segments_empty() const { return nsegments() == 0; }
 
@@ -273,8 +122,6 @@ public:
     bool either_end_visible() const;
 
     void trigger_layout_impl() const;
-    void add_impl(EngravingItem *);
-    void remove_impl(EngravingItem *);
     void removed_impl();
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)>) {}
@@ -335,8 +182,6 @@ public:
 
     using EngravingObject::change_property;
 
-    void fixup_segments(unsigned int target_number, loia::FnRef<SpannerSegment *()> create_segment);
-
     bool is_user_modified_impl() const;
 
 protected:
@@ -352,8 +197,6 @@ protected:
 
 private:
     void reset_segment_overrides(PropertyGroup group);
-
-    friend struct SpannerSegment;
 
     EngravingItem *start_element_ = nullptr;
     EngravingItem *end_element_ = nullptr;

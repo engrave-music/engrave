@@ -59,30 +59,6 @@ static const ElementStyle volta_style = ElementStyle::of(
     StyledProperty{Sid::VOLTA_HOOK, Pid::BEGIN_HOOK_HEIGHT}, StyledProperty{Sid::VOLTA_HOOK, Pid::END_HOOK_HEIGHT},
     StyledProperty{Sid::VOLTA_FONT_SPATIUM_DEPENDENT, Pid::TEXT_SIZE_SPATIUM_DEPENDENT});
 
-//---------------------------------------------------------
-//   VoltaSegment
-//---------------------------------------------------------
-
-VoltaSegment::VoltaSegment(Volta *sp) : TextLineBaseSegment(ElementType::VOLTA_SEGMENT, sp, ElementFlag::ON_STAFF | ElementFlag::SYSTEM) {
-    text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-    end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-}
-
-//---------------------------------------------------------
-//   propertyDelegate
-//---------------------------------------------------------
-
-EngravingObject *VoltaSegment::property_delegate_impl(Pid pid) const {
-    if (pid == Pid::BEGIN_HOOK_TYPE || pid == Pid::END_HOOK_TYPE || pid == Pid::VOLTA_ENDING) {
-        return spanner();
-    }
-    return TextLineBaseSegment::property_delegate_impl(pid);
-}
-
-//---------------------------------------------------------
-//   Volta
-//---------------------------------------------------------
-
 Volta::Volta(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::VOLTA, parent, ElementFlag::SYSTEM) {
     set_placement(PlacementV::ABOVE);
     init_element_style(&::mu::engraving::volta_style);
@@ -119,23 +95,6 @@ void Volta::set_text(const loia::String &s) { set_begin_text(s); }
 //---------------------------------------------------------
 
 loia::String Volta::text() const { return begin_text(); }
-
-//---------------------------------------------------------
-//   createLineSegment
-//---------------------------------------------------------
-
-static const ElementStyle volta_segment_style = ElementStyle::of(StyledProperty{Sid::VOLTA_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
-LineSegment *Volta::create_line_segment_impl() {
-    VoltaSegment *vs = new VoltaSegment(this);
-    vs->set_track(track());
-    vs->init_element_style(&::mu::engraving::volta_segment_style);
-    return vs;
-}
-
-//---------------------------------------------------------
-//   hasEnding
-//---------------------------------------------------------
 
 bool Volta::has_ending(int repeat) const {
     for (int ending : endings()) {
@@ -318,7 +277,7 @@ PointF Volta::line_pos_impl(Grip grip, System **system) const {
         x += (is_at_system_start || align_left_of_repeat_bar_line ? 0.5 : -0.5) * absolute_from_spatium(line_width());
     } else {
         if ((*system) && segment->tick() == (*system)->end_tick()) {
-            staff_idx_t si = back_segment()->effective_staff_idx();
+            staff_idx_t si = effective_staff_idx_on_system(*system);
             if (si == muse::nidx) {
                 return PointF(x, 0.0);
             }

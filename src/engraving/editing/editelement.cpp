@@ -726,35 +726,6 @@ void Score::delete_item(EngravingItem *el) {
                 case MeasureNumberMode::HIDE: break;
             }
         } break;
-        case ElementType::OTTAVA_SEGMENT:
-        case ElementType::HAIRPIN_SEGMENT:
-        case ElementType::TEXTLINE_SEGMENT:
-        case ElementType::VOLTA_SEGMENT:
-        case ElementType::SLUR_SEGMENT:
-        case ElementType::TIE_SEGMENT:
-        case ElementType::LAISSEZ_VIB_SEGMENT:
-        case ElementType::PARTIAL_TIE_SEGMENT:
-        case ElementType::PEDAL_SEGMENT:
-        case ElementType::NOTELINE_SEGMENT:
-        case ElementType::LET_RING_SEGMENT:
-        case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT:
-        case ElementType::PALM_MUTE_SEGMENT:
-        case ElementType::WHAMMY_BAR_SEGMENT:
-        case ElementType::RASGUEADO_SEGMENT:
-        case ElementType::HARMONIC_MARK_SEGMENT:
-        case ElementType::PICK_SCRAPE_SEGMENT: {
-            el = to_spanner_segment(el)->spanner();
-            if (el->is_tie()) {
-                Tie *tie = to_tie(el);
-                if (tie->tie_jump_points()) {
-                    tie->remove_ties_from_jump_points();
-                }
-                if (tie->jump_point()) {
-                    tie->update_start_tie_on_removal();
-                }
-            }
-            remove_element_linked(el);
-        } break;
 
         case ElementType::TEXT:
             if ((el->ownership_parent() && el->ownership_parent()->is_t_box()) || el->is_t_box()) {

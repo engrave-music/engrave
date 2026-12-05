@@ -35,9 +35,6 @@ public:
     ChordTextLineBase(const ElementType &type, EngravingObject *parent, ElementFlags = ElementFlag::NOTHING);
 
     void do_compute_end_element_impl();
-
-protected:
-    friend struct TextLineBaseSegment;
 };
 } // namespace mu::engraving
 

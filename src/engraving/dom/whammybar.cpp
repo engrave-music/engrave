@@ -54,15 +54,6 @@ static const ElementStyle whammy_bar_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
-WhammyBarSegment::WhammyBarSegment(WhammyBar *sp) : TextLineBaseSegment(ElementType::WHAMMY_BAR_SEGMENT, sp, ElementFlag::ON_STAFF) {
-    text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-    end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-}
-
-//---------------------------------------------------------
-//   WhammyBar
-//---------------------------------------------------------
-
 WhammyBar::WhammyBar(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(ElementType::WHAMMY_BAR, parent) {
     init_element_style(&::mu::engraving::whammy_bar_style);
     reset_property(Pid::LINE_VISIBLE);
@@ -74,23 +65,6 @@ WhammyBar::WhammyBar(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(El
     reset_property(Pid::END_TEXT_PLACE);
     reset_property(Pid::END_TEXT);
 }
-
-static const ElementStyle whammy_bar_segment_style = ElementStyle::of(StyledProperty{Sid::LET_RING_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
-//---------------------------------------------------------
-//   createLineSegment
-//---------------------------------------------------------
-
-LineSegment *WhammyBar::create_line_segment_impl() {
-    WhammyBarSegment *wb = new WhammyBarSegment(this);
-    wb->set_track(track());
-    wb->init_element_style(&::mu::engraving::whammy_bar_segment_style);
-    return wb;
-}
-
-//---------------------------------------------------------
-//   propertyDefault
-//---------------------------------------------------------
 
 PropertyValue WhammyBar::property_default_impl(Pid property_id) const {
     switch (property_id) {

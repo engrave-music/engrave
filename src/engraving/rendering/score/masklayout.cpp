@@ -40,6 +40,7 @@
 #include "dom/textlinebase.h"
 #include "engraving/style/styletypes.h"
 #include "log.h"
+#include "textlayout.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
@@ -51,7 +52,7 @@ void MaskLayout::compute_masks(LayoutContext &ctx, Page *page) {
     bool mask_ties = ctx.conf().style_b(Sid::MASK_TIES);
 
     for (const System *system : page->systems()) {
-        loia::Vec<TextBase *> all_system_text = collect_all_system_text(system);
+        loia::Vec<SystemTextMaskSource> all_system_text = collect_all_system_text(system);
 
         for (MeasureBase *mb : system->measures()) {
             if (!mb->is_measure()) {
@@ -102,8 +103,8 @@ void MaskLayout::compute_masks(LayoutContext &ctx, Page *page) {
     }
 }
 
-void MaskLayout::compute_barline_masks(const Segment *barline_sement, const System *system, const loia::Vec<TextBase *> &all_system_text,
-                                       LayoutContext &ctx) {
+void MaskLayout::compute_barline_masks(const Segment *barline_sement, const System *system,
+                                       const loia::Vec<SystemTextMaskSource> &all_system_text, LayoutContext &ctx) {
     if (barline_sement->measure()->is_last_in_system() && barline_sement == barline_sement->measure()->rendered_last_enabled()) {
         return;
     }
@@ -120,7 +121,7 @@ void MaskLayout::compute_barline_masks(const Segment *barline_sement, const Syst
     }
 }
 
-void MaskLayout::mask_barline_for_text(BarLine *barline, const loia::Vec<TextBase *> &all_system_text) {
+void MaskLayout::mask_barline_for_text(BarLine *barline, const loia::Vec<SystemTextMaskSource> &all_system_text) {
 
     PointF barline_pos = barline->page_pos();
     Shape barline_shape = barline->shape().translated(barline_pos);
@@ -128,19 +129,46 @@ void MaskLayout::mask_barline_for_text(BarLine *barline, const loia::Vec<TextBas
     Shape mask;
     const double spatium = barline->spatium();
 
-    for (TextBase *text : all_system_text) {
-        const double font_size_scale_factor = text->size() / 10.0;
-        const double collision_padding = 0.2 * spatium * font_size_scale_factor;
-        const bool has_frame = text->frame_type() != FrameType::NO_FRAME;
-        const bool use_high_res_shape = !text->is_dynamic() && !text->has_frame();
-        const double mask_padding = has_frame ? 0.0 : std::clamp(0.5 * spatium * font_size_scale_factor, 0.1 * spatium, spatium);
+    for (const SystemTextMaskSource &src : all_system_text) {
+        double font_size = 10.0;
+        bool has_frame = false;
+        bool use_high_res_shape = false;
+        PointF text_pos;
+        RectF text_bbox;
 
-        PointF text_pos = text->page_pos();
-        if (!barline_shape.intersects(text->ldata()->bbox().translated(text_pos).padded(collision_padding))) {
+        if (src.dom_text) {
+            font_size = src.dom_text->size();
+            has_frame = src.dom_text->frame_type() != FrameType::NO_FRAME;
+            use_high_res_shape = !src.dom_text->is_dynamic() && !src.dom_text->has_frame();
+            text_pos = src.dom_text->page_pos();
+            text_bbox = src.dom_text->ldata()->bbox();
+        } else if (src.value_text && src.line_owner) {
+            font_size = src.value_text->font_size;
+            has_frame = src.value_text->frame_type != FrameType::NO_FRAME;
+            use_high_res_shape = !src.value_text->has_frame();
+            text_pos = src.value_page_pos;
+            text_bbox = src.value_text->bbox;
+        } else {
             continue;
         }
 
-        Shape text_shape = (use_high_res_shape ? text->ldata()->high_res_shape() : text->ldata()->shape()).translated(text_pos);
+        const double font_size_scale_factor = font_size / 10.0;
+        const double collision_padding = 0.2 * spatium * font_size_scale_factor;
+        const double mask_padding = has_frame ? 0.0 : std::clamp(0.5 * spatium * font_size_scale_factor, 0.1 * spatium, spatium);
+
+        if (!barline_shape.intersects(text_bbox.translated(text_pos).padded(collision_padding))) {
+            continue;
+        }
+
+        Shape text_shape;
+        if (src.dom_text) {
+            text_shape =
+                (use_high_res_shape ? src.dom_text->ldata()->high_res_shape() : src.dom_text->ldata()->shape()).translated(text_pos);
+        } else {
+            text_shape = (use_high_res_shape ? TextLayout::compute_value_text_high_res_shape(src.line_owner, *src.value_text) :
+                                               src.value_text->shape)
+                             .translated(text_pos);
+        }
 
         Shape filtered_text_shape = create_filtered_item_shape(text_shape, barline_shape, collision_padding);
         if (filtered_text_shape.empty()) {
@@ -204,9 +232,9 @@ void MaskLayout::cleanup_mask(const Shape &item_shape, Shape &mask, double min_f
     }
 }
 
-loia::Vec<TextBase *> MaskLayout::collect_all_system_text(const System *system) {
+loia::Vec<MaskLayout::SystemTextMaskSource> MaskLayout::collect_all_system_text(const System *system) {
 
-    loia::Vec<TextBase *> all_text;
+    loia::Vec<SystemTextMaskSource> all_text;
 
     for (const MeasureBase *mb : system->measures()) {
         if (!mb->is_measure()) {
@@ -216,7 +244,7 @@ loia::Vec<TextBase *> MaskLayout::collect_all_system_text(const System *system) 
         for (staff_idx_t i = 0; i < measure->mstaves().size(); ++i) {
             if (measure->show_measure_number_on_staff(i)) {
                 if (MeasureNumber *measure_number = measure->measure_number(i)) {
-                    all_text.push_back(measure_number);
+                    all_text.push_back(SystemTextMaskSource{.dom_text = measure_number});
                 }
             }
         }
@@ -224,7 +252,7 @@ loia::Vec<TextBase *> MaskLayout::collect_all_system_text(const System *system) 
             const SysStaff *staff = system ? system->staff(item->staff_idx()) : nullptr;
             const bool staff_visible = staff && staff->show();
             if ((item->is_marker() || item->is_jump()) && item->visible() && staff_visible) {
-                all_text.push_back(to_text_base(item));
+                all_text.push_back(SystemTextMaskSource{.dom_text = to_text_base(item)});
             }
         }
         for (const Segment &s : measure->segments()) {
@@ -235,7 +263,7 @@ loia::Vec<TextBase *> MaskLayout::collect_all_system_text(const System *system) 
                 const SysStaff *staff = system ? system->staff(annotation->staff_idx()) : nullptr;
                 const bool staff_visible = staff && staff->show();
                 if (annotation->is_text_base() && annotation->visible() && staff_visible) {
-                    all_text.push_back(to_text_base(annotation));
+                    all_text.push_back(SystemTextMaskSource{.dom_text = to_text_base(annotation)});
                 }
             }
             if (!s.is_chord_rest_type()) {
@@ -247,26 +275,36 @@ loia::Vec<TextBase *> MaskLayout::collect_all_system_text(const System *system) 
                 }
                 for (Lyrics *lyr : to_chord_rest(chord_rest)->lyrics()) {
                     if (lyr->visible()) {
-                        all_text.push_back(lyr);
+                        all_text.push_back(SystemTextMaskSource{.dom_text = lyr});
                     }
                 }
             }
         }
     }
 
-    for (SpannerSegment *spanner_segment : system->spanner_segments()) {
-        if (!spanner_segment->is_text_line_base_segment() || !system->staff(spanner_segment->staff_idx())->show() ||
-            !spanner_segment->get_property(Pid::VISIBLE).to_bool()) {
+    for (const System::SpannerSegmentRef &ref : system->segment_refs()) {
+        if (!ref.spanner || !ref.spanner->is_text_line_base()) {
             continue;
         }
-        TextLineBaseSegment *text_line_base_segment = static_cast<TextLineBaseSegment *>(spanner_segment);
-        Text *begin_text = text_line_base_segment->text();
-        Text *end_text = text_line_base_segment->end_text();
-        if (begin_text && !begin_text->empty()) {
-            all_text.push_back(begin_text);
+        const TextLineBase *tl = to_text_line_base(ref.spanner);
+        const TextLineBaseSegmentData *seg = tl->text_line_segment_at(ref.seg_idx);
+        if (!seg || seg->system != system || !system->staff(seg->staff_idx())->show() || !seg->visible) {
+            continue;
         }
-        if (end_text && !end_text->empty()) {
-            all_text.push_back(end_text);
+        const PointF seg_page_pos = seg->page_pos(tl);
+        if (seg->begin_text && !seg->begin_text->empty()) {
+            all_text.push_back(SystemTextMaskSource{
+                .line_owner = tl,
+                .value_text = &*seg->begin_text,
+                .value_page_pos = seg_page_pos + seg->begin_text->effective_pos(),
+            });
+        }
+        if (seg->end_text && !seg->end_text->empty()) {
+            all_text.push_back(SystemTextMaskSource{
+                .line_owner = tl,
+                .value_text = &*seg->end_text,
+                .value_page_pos = seg_page_pos + seg->end_text->effective_pos(),
+            });
         }
     }
 

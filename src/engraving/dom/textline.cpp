@@ -30,23 +30,6 @@
 using namespace mu;
 
 namespace mu::engraving {
-//---------------------------------------------------------
-//   textLineSegmentStyle
-//---------------------------------------------------------
-
-static const ElementStyle text_line_segment_style = ElementStyle::of(StyledProperty{Sid::TEXT_LINE_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
-//---------------------------------------------------------
-//   systemTextLineSegmentStyle
-//---------------------------------------------------------
-
-static const ElementStyle system_text_line_segment_style =
-    ElementStyle::of(StyledProperty{Sid::SYSTEM_TEXT_LINE_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
-//---------------------------------------------------------
-//   textLineStyle
-//---------------------------------------------------------
-
 static const ElementStyle text_line_style = ElementStyle::of(
     StyledProperty{Sid::TEXT_LINE_FONT_FACE, Pid::BEGIN_FONT_FACE}, StyledProperty{Sid::TEXT_LINE_FONT_FACE, Pid::CONTINUE_FONT_FACE},
     StyledProperty{Sid::TEXT_LINE_FONT_FACE, Pid::END_FONT_FACE}, StyledProperty{Sid::TEXT_LINE_FONT_SIZE, Pid::BEGIN_FONT_SIZE},
@@ -106,34 +89,6 @@ static const ElementStyle system_text_line_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE},
     StyledProperty{Sid::SYSTEM_TEXT_LINE_FONT_SPATIUM_DEPENDENT, Pid::TEXT_SIZE_SPATIUM_DEPENDENT});
 
-//---------------------------------------------------------
-//   TextLineSegment
-//---------------------------------------------------------
-
-TextLineSegment::TextLineSegment(TextLine *sp, bool system)
-    : TextLineBaseSegment(ElementType::TEXTLINE_SEGMENT, sp, ElementFlag::ON_STAFF) {
-    set_system_flag(system);
-    init_style();
-
-    text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-    end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-}
-
-//---------------------------------------------------------
-//   propertyDelegate
-//---------------------------------------------------------
-
-EngravingObject *TextLineSegment::property_delegate_impl(Pid pid) const {
-    if (pid == Pid::SYSTEM_FLAG) {
-        return static_cast<TextLine *>(spanner());
-    }
-    return TextLineBaseSegment::property_delegate_impl(pid);
-}
-
-//---------------------------------------------------------
-//   TextLine
-//---------------------------------------------------------
-
 TextLine::TextLine(DummyParentOr<EngravingItem> parent, bool system) : TextLineBase(ElementType::TEXTLINE, parent) {
     set_system_flag(system);
 
@@ -179,34 +134,6 @@ void TextLine::init_style() { init_element_style(&style_for_system(system_flag()
 const ElementStyle &TextLine::style_for_system(bool system) {
     return system ? ::mu::engraving::system_text_line_style : ::mu::engraving::text_line_style;
 }
-
-void TextLineSegment::init_style() {
-    if (system_flag()) {
-        init_element_style(&::mu::engraving::system_text_line_segment_style);
-    } else {
-        init_element_style(&::mu::engraving::text_line_segment_style);
-    }
-}
-
-//---------------------------------------------------------
-//   createLineSegment
-//---------------------------------------------------------
-
-LineSegment *TextLine::create_line_segment_impl() {
-    TextLineSegment *seg = new TextLineSegment(this, system_flag());
-    seg->set_track(track());
-    // note-anchored line segments are relative to system not to staff
-    if (anchor() == Spanner::Anchor::NOTE) {
-        seg->set_flag(ElementFlag::ON_STAFF, false);
-    }
-    seg->init_style();
-
-    return seg;
-}
-
-//---------------------------------------------------------
-//   propertyDefault
-//---------------------------------------------------------
 
 PropertyValue TextLine::property_default_impl(Pid property_id) const {
     switch (property_id) {

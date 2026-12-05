@@ -66,15 +66,6 @@ static const ElementStyle palm_mute_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
-PalmMuteSegment::PalmMuteSegment(PalmMute *sp) : TextLineBaseSegment(ElementType::PALM_MUTE_SEGMENT, sp, ElementFlag::ON_STAFF) {
-    text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-    end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-}
-
-//---------------------------------------------------------
-//   PalmMute
-//---------------------------------------------------------
-
 PalmMute::PalmMute(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(ElementType::PALM_MUTE, parent) {
     init_element_style(&::mu::engraving::palm_mute_style);
     reset_property(Pid::LINE_VISIBLE);
@@ -86,23 +77,6 @@ PalmMute::PalmMute(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(Elem
     reset_property(Pid::END_TEXT_PLACE);
     reset_property(Pid::END_TEXT);
 }
-
-//---------------------------------------------------------
-//   createLineSegment
-//---------------------------------------------------------
-
-static const ElementStyle palm_mute_segment_style = ElementStyle::of(StyledProperty{Sid::PALM_MUTE_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
-LineSegment *PalmMute::create_line_segment_impl() {
-    PalmMuteSegment *pms = new PalmMuteSegment(this);
-    pms->set_track(track());
-    pms->init_element_style(&::mu::engraving::palm_mute_segment_style);
-    return pms;
-}
-
-//---------------------------------------------------------
-//   propertyDefault
-//---------------------------------------------------------
 
 PropertyValue PalmMute::property_default_impl(Pid property_id) const {
     switch (property_id) {

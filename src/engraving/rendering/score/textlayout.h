@@ -36,6 +36,7 @@ struct TextLayout {
     static void layout_value_text(const EngravingItem *ctx_owner, ValueTextData &text, bool apply_default_pos = true);
 
     static void compute_text_high_res_shape(const TextBase *item, TextBase::LayoutData *ldata);
+    static Shape compute_value_text_high_res_shape(const EngravingItem *ctx_owner, const ValueTextData &text);
     static void layout_text_block(TextBlock *item, const TextBase *t);
 
     static void substitute_music_font(muse::draw::Font &font, double size);

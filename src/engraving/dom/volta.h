@@ -34,27 +34,6 @@ struct Score;
 struct Volta;
 struct Measure;
 
-//---------------------------------------------------------
-//   @@ VoltaSegment
-//---------------------------------------------------------
-
-struct VoltaSegment final : TextLineBaseSegment {
-private:
-    DECLARE_CLASSOF(ElementType::VOLTA_SEGMENT)
-
-public:
-    VoltaSegment(Volta *);
-
-    Volta *volta() const { return (Volta *) spanner(); }
-
-    EngravingObject *property_delegate_impl(Pid) const;
-};
-
-//---------------------------------------------------------
-//   @@ Volta
-//   @P voltaType  enum (Volta.CLOSE, Volta.OPEN)
-//---------------------------------------------------------
-
 struct Volta final : TextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::VOLTA)
@@ -63,8 +42,6 @@ public:
     enum class Type : char { OPEN, CLOSED };
 
     Volta(DummyParentOr<EngravingItem> parent);
-
-    LineSegment *create_line_segment_impl();
 
     void set_channel() const;
 

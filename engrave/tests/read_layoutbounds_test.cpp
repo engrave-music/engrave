@@ -80,9 +80,6 @@ TEST(LayoutBounds, CompositeShapeReadsConsumePreparedOutputOnly) {
     probe(*mm_rest);
     std::unique_ptr<Tuplet> tuplet(Factory::create_tuplet(master.dummy()));
     probe(*tuplet);
-    std::unique_ptr<Hairpin> hairpin(Factory::create_hairpin(master.dummy()));
-    std::unique_ptr<LineSegment> hairpin_segment(hairpin->create_line_segment());
-    probe(*hairpin_segment);
 }
 
 TEST(LayoutBounds, PublishedShapesDoNotInvokeLayoutOrChangePayloads) {

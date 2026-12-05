@@ -21,6 +21,7 @@
 #include "engrave/src/runtime/score_io.h"
 #include "engrave/tests/core_test_env.h"
 #include "engrave/tests/harness/harness.h"
+#include "engraving/dom/line.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/spanner.h"
 #include <engrave/fs.h>
@@ -77,9 +78,12 @@ std::string token(engrave::Document &document, const ElementId &id, const std::s
 loia::Optional<engrave::LayoutBox> first_segment_box(engrave::Document &document, const ElementId &id) {
     const auto &source = static_cast<const mu::engraving::Spanner &>(engrave::harness::element(document, id));
     const auto *copy = engrave::harness::master_of(document).layout_copy(source);
-    const auto *segment = static_cast<const mu::engraving::Spanner &>(copy ? *copy : source).front_segment();
+    const auto &sp = static_cast<const mu::engraving::Spanner &>(copy ? *copy : source);
+    if (!sp.is_s_line()) return loia::nullopt;
+    const auto *line = mu::engraving::to_s_line(&sp);
+    const auto *segment = line->front_value_line_segment();
     if (!segment) return loia::nullopt;
-    const auto box = segment->page_bounding_rect(mu::engraving::LdAccess::MAYBE_NOTINITED);
+    const auto box = segment->bbox.translated(segment->page_pos(line));
     return engrave::LayoutBox{0, box.x(), box.y(), box.width(), box.height()};
 }
 

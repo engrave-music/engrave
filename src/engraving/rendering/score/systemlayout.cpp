@@ -961,21 +961,25 @@ void SystemLayout::layout_voltas(const ElementsToLayout &elements_to_layout, Lay
             continue;
         }
 
-        loia::Vec<EngravingItem *> voltas_to_align;
-        voltas_to_align.push_back(volta1->back_segment());
+        loia::Vec<SnapNode> voltas_to_align;
+        const size_t n1 = volta1->text_line_segments().size();
+        if (n1 == 0) {
+            continue;
+        }
+        voltas_to_align.push_back(SnapNode{volta1, static_cast<uint32_t>(n1 - 1)});
 
         for (size_t j = i + 1; j < elements_to_layout.voltas.size(); ++j) {
             Volta *volta2 = to_volta(elements_to_layout.voltas[j]);
-            if (volta2->staff_idx() == volta1->staff_idx() && volta2->tick() == volta1->tick2()) {
-                voltas_to_align.push_back(volta2->front_segment());
+            if (volta2->staff_idx() == volta1->staff_idx() && volta2->tick() == volta1->tick2() && !volta2->text_line_segments().empty()) {
+                voltas_to_align.push_back(SnapNode{volta2, 0});
                 volta1 = volta2;
             }
         }
 
         if (voltas_to_align.size() > 1) {
             AlignmentLayout::align_items_group(voltas_to_align, system);
-            for (EngravingItem *vs : voltas_to_align) {
-                aligned_voltas.insert(to_volta_segment(vs)->volta());
+            for (SnapNode vs : voltas_to_align) {
+                aligned_voltas.insert(to_volta(vs.item));
             }
         }
     }
@@ -984,28 +988,28 @@ void SystemLayout::layout_voltas(const ElementsToLayout &elements_to_layout, Lay
 void SystemLayout::layout_dynamic_expression_and_hairpins(const ElementsToLayout &elements_to_layout, LayoutContext &ctx) {
     System *system = elements_to_layout.system;
 
-    loia::Vec<EngravingItem *> dynamics_expr_and_hairpins_to_align;
+    loia::Vec<SnapNode> dynamics_expr_and_hairpins_to_align;
 
     for (Dynamic *dynamic : elements_to_layout.dynamics) {
         TLayout::layout_item(dynamic, ctx);
         if (dynamic->autoplace()) {
             Autoplace::autoplace_segment_element(dynamic, dynamic->mutldata());
-            dynamics_expr_and_hairpins_to_align.push_back(dynamic);
+            dynamics_expr_and_hairpins_to_align.push_back(SnapNode{dynamic});
         }
     }
 
     for (Expression *e : elements_to_layout.expressions) {
         TLayout::layout_item(e, ctx);
         if (e->add_to_skyline()) {
-            dynamics_expr_and_hairpins_to_align.push_back(e);
+            dynamics_expr_and_hairpins_to_align.push_back(SnapNode{e});
         }
     }
 
     process_lines(system, ctx, elements_to_layout.hairpins);
 
-    for (SpannerSegment *spanner_segment : system->spanner_segments()) {
-        if (spanner_segment->is_hairpin_segment()) {
-            dynamics_expr_and_hairpins_to_align.push_back(spanner_segment);
+    for (const System::SpannerSegmentRef &ref : system->segment_refs()) {
+        if (ref.spanner && ref.spanner->is_hairpin()) {
+            dynamics_expr_and_hairpins_to_align.push_back(SnapNode{ref.spanner, ref.seg_idx});
         }
     }
 
@@ -1354,16 +1358,16 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
         TLayout::layout_item(rm, ctx);
     }
 
-    loia::Vec<EngravingItem *> tempo_elements_to_align;
+    loia::Vec<SnapNode> tempo_elements_to_align;
     for (TempoText *tt : elements_to_layout.tempo_text) {
         TLayout::layout_item(tt, ctx);
-        tempo_elements_to_align.push_back(tt);
+        tempo_elements_to_align.push_back(SnapNode{tt});
     }
 
     process_lines(system, ctx, elements_to_layout.tempo_change_lines);
-    for (SpannerSegment *spanner_seg : system->spanner_segments()) {
-        if (spanner_seg->is_gradual_tempo_change_segment()) {
-            tempo_elements_to_align.push_back(spanner_seg);
+    for (const System::SpannerSegmentRef &ref : system->segment_refs()) {
+        if (ref.spanner && ref.spanner->is_gradual_tempo_change()) {
+            tempo_elements_to_align.push_back(SnapNode{ref.spanner, ref.seg_idx});
         }
     }
 
@@ -1763,7 +1767,7 @@ void SystemLayout::layout_note_anchored_spanners(System *system, Chord *chord) {
                 for (uint32_t i = 0; i < static_cast<uint32_t>(st->slur_segments().size()); ++i) {
                     st->move_segment_to_system(i, system);
                 }
-            } else if (spanner->has_value_line_segments()) {
+            } else {
                 SLine *line = static_cast<SLine *>(spanner);
                 for (uint32_t i = 0; i < static_cast<uint32_t>(line->value_line_segment_count()); ++i) {
                     line->move_value_line_segment_to_system(i, system);
@@ -1773,10 +1777,6 @@ void SystemLayout::layout_note_anchored_spanners(System *system, Chord *chord) {
                     for (uint32_t i = 0; i < static_cast<uint32_t>(bend->hold_segments().size()); ++i) {
                         bend->move_hold_segment_to_system(i, system);
                     }
-                }
-            } else {
-                for (SpannerSegment *spanner_seg : spanner->spanner_segments()) {
-                    spanner_seg->move_to_system(system);
                 }
             }
         }
@@ -1843,59 +1843,39 @@ void SystemLayout::process_slurs(System *system, LayoutContext &ctx, const loia:
 
 void SystemLayout::process_lines(System *system, LayoutContext &ctx, const loia::Vec<Spanner *> &lines, bool align) {
     struct LineSegEntry {
-        SpannerSegment *dom_seg = nullptr;
         SLine *value_line = nullptr;
         uint32_t value_seg_idx = 0;
 
         LineSegmentDataBase *val_seg() const { return value_line ? value_line->value_line_segment_at(value_seg_idx) : nullptr; }
 
-        bool is_visible() const { return dom_seg ? dom_seg->visible() : val_seg()->visible; }
+        bool is_visible() const { return val_seg()->visible; }
 
-        bool place_above() const { return dom_seg ? (dom_seg->spanner() && dom_seg->spanner()->place_above()) : value_line->place_above(); }
+        bool place_above() const { return value_line->place_above(); }
 
-        staff_idx_t staff_idx() const { return dom_seg ? dom_seg->staff_idx() : val_seg()->staff_idx(); }
+        staff_idx_t staff_idx() const { return val_seg()->staff_idx(); }
 
-        double pos_y() const { return dom_seg ? dom_seg->ldata()->pos().y() : val_seg()->pos.y(); }
+        double pos_y() const { return val_seg()->pos.y(); }
 
-        void set_pos_y(double y) const {
-            if (dom_seg) {
-                dom_seg->mutldata()->set_pos_y(y);
-            } else {
-                val_seg()->pos.set_y(y);
-            }
-        }
+        void set_pos_y(double y) const { val_seg()->pos.set_y(y); }
 
-        void move_y(double dy) const {
-            if (dom_seg) {
-                dom_seg->mutldata()->move_y(dy);
-            } else {
-                val_seg()->pos.ry() += dy;
-            }
-        }
+        void move_y(double dy) const { val_seg()->pos.ry() += dy; }
 
-        double x() const { return dom_seg ? dom_seg->x() : val_seg()->effective_pos().x(); }
+        double x() const { return val_seg()->effective_pos().x(); }
 
-        RectF bbox() const { return dom_seg ? dom_seg->ldata()->bbox() : val_seg()->bbox; }
+        RectF bbox() const { return val_seg()->bbox; }
 
-        bool is_harmonic_mark() const { return dom_seg && dom_seg->is_harmonic_mark_segment(); }
+        bool is_harmonic_mark() const { return value_line && value_line->is_harmonic_mark(); }
 
         bool is_vibrato() const { return value_line && value_line->is_vibrato(); }
     };
 
     loia::Vec<LineSegEntry> segments;
     for (Spanner *sp : lines) {
-        if (sp->has_value_line_segments()) {
-            SLine *line = static_cast<SLine *>(sp);
-            const uint32_t seg_idx = TLayout::layout_system_value_s_line(line, system, ctx);
-            if (const LineSegmentDataBase *seg = line->value_line_segment_at(seg_idx);
-                seg && seg->autoplace && line->style().style_b(Sid::AUTOPLACE_ENABLED)) {
-                segments.push_back({nullptr, line, seg_idx});
-            }
-        } else {
-            SpannerSegment *ss = TLayout::layout_system(sp, system, ctx); // create/layout spanner segment for this system
-            if (ss->autoplace()) {
-                segments.push_back({ss, nullptr, 0});
-            }
+        SLine *line = static_cast<SLine *>(sp);
+        const uint32_t seg_idx = TLayout::layout_system_value_s_line(line, system, ctx);
+        if (const LineSegmentDataBase *seg = line->value_line_segment_at(seg_idx);
+            seg && seg->autoplace && line->style().style_b(Sid::AUTOPLACE_ENABLED)) {
+            segments.push_back({line, seg_idx});
         }
     }
 
@@ -1955,16 +1935,8 @@ void SystemLayout::process_lines(System *system, LayoutContext &ctx, const loia:
     // add shapes to skyline
     //
     for (const LineSegEntry &ss : segments) {
-        if (ss.dom_seg) {
-            if (ss.dom_seg->add_to_skyline()) {
-                staff_idx_t stf_idx = ss.dom_seg->effective_staff_idx();
-                if (stf_idx == muse::nidx) {
-                    continue;
-                }
-                system->staff(stf_idx)->skyline().add(ss.dom_seg->shape().translate(ss.dom_seg->pos()));
-            }
-        } else if (const LineSegmentDataBase *seg = ss.val_seg(); seg && seg->add_to_skyline()) {
-            const staff_idx_t stf_idx = seg->system_flag ? ss.value_line->effective_staff_idx() : seg->staff_idx();
+        if (const LineSegmentDataBase *seg = ss.val_seg(); seg && seg->add_to_skyline()) {
+            const staff_idx_t stf_idx = seg->effective_staff_idx(ss.value_line);
             if (stf_idx == muse::nidx) {
                 continue;
             }
@@ -2554,20 +2526,15 @@ void SystemLayout::remove_element_from_skyline(EngravingItem *element, const Sys
 }
 
 void SystemLayout::update_skyline_for_element(EngravingItem *element, const System *system, double y_move) {
-    Skyline &skyline = system->staff(element->staff_idx())->skyline();
+    const staff_idx_t stf_idx = element->system_flag() ? element->effective_staff_idx_on_system(system) : element->staff_idx();
+    if (stf_idx == muse::nidx) {
+        return;
+    }
+    Skyline &skyline = system->staff(stf_idx)->skyline();
     SkylineLine &skyline_line = item_is_placed_above(element) ? skyline.north() : skyline.south();
-    const ElementType expected_type = element->is_lyrics_line() ? spanner_segment_type(element->type()) : element->type();
+    const ElementType expected_type = element->is_spanner() ? spanner_segment_type(element->type()) : element->type();
     for (ShapeElement &shape_el : skyline_line.elements()) {
-        const EngravingItem *item_in_skyline = shape_el.item();
-        bool from_line_text = false;
-        if (item_in_skyline && item_in_skyline->is_text()) {
-            const EngravingItem *owner = item_in_skyline->ownership_parent_item();
-            if (owner && owner->is_s_line_segment()) {
-                item_in_skyline = owner;
-                from_line_text = true;
-            }
-        }
-        if (item_in_skyline == element && (from_line_text || shape_el.type() == expected_type)) {
+        if (shape_el.item() == element && shape_el.type() == expected_type) {
             shape_el.translate(0.0, y_move);
         }
     }
@@ -2663,16 +2630,44 @@ void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap>
         gap.items.push_back(CenterableItem{item, std::move(shape), is_lyrics, !above, CenterableItem::no_segment});
     };
 
-    for (SpannerSegment *spanner_seg : system->spanner_segments()) {
-        if ((spanner_seg->is_hairpin_segment() && snap_chain_should_be_centered_between_staves(spanner_seg, system)) ||
-            (spanner_seg->is_whammy_bar_segment() &&
-             whammy_bar_should_be_centered_between_staves(to_whammy_bar_segment(spanner_seg), system))) {
-            add_item(spanner_seg, spanner_seg->place_above(), false);
-        }
-    }
-
     for (const System::SpannerSegmentRef &ref : system->segment_refs()) {
-        if (!ref.spanner || !ref.spanner->is_lyrics_line()) {
+        if (!ref.spanner) {
+            continue;
+        }
+        if (ref.spanner->is_hairpin() || ref.spanner->is_whammy_bar()) {
+            TextLineBase *tl = to_text_line_base(ref.spanner);
+            const TextLineBaseSegmentData *seg = tl->text_line_segment_at(ref.seg_idx);
+            if (!seg || seg->system != system) {
+                continue;
+            }
+            const bool should_center = ref.spanner->is_hairpin() ?
+                                           snap_chain_should_be_centered_between_staves(SnapNode{tl, ref.seg_idx}, system) :
+                                           whammy_bar_should_be_centered_between_staves(to_whammy_bar(tl), *seg, system);
+            if (!should_center) {
+                continue;
+            }
+            const bool above = tl->place_above();
+            const staff_idx_t staff_idx = seg->staff_idx();
+            if (staff_idx >= n_staves) {
+                continue;
+            }
+            const size_t gap_idx = above ? gaps_of_staff[staff_idx].for_items_above : gaps_of_staff[staff_idx].for_items_below;
+            if (gap_idx == muse::nidx) {
+                continue;
+            }
+            Shape shape = seg->shape.translated(seg->pos);
+            shape.remove_if([](ShapeElement &shape_el) { return shape_el.ignore_for_layout(); });
+            if (!seg->add_to_skyline()) {
+                shape.clear();
+            }
+            Gap &gap = gaps[gap_idx];
+            if (above) {
+                shape.translate(PointF(0.0, gap.y_staff_diff));
+            }
+            gap.items.push_back(CenterableItem{tl, std::move(shape), false, !above, ref.seg_idx});
+            continue;
+        }
+        if (!ref.spanner->is_lyrics_line()) {
             continue;
         }
         LyricsLine *line = to_lyrics_line(ref.spanner);
@@ -2728,7 +2723,7 @@ void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap>
                 }
             }
             for (EngravingItem *item : seg.rendered_annotations()) {
-                if ((item->is_dynamic() || item->is_expression()) && snap_chain_should_be_centered_between_staves(item, system)) {
+                if ((item->is_dynamic() || item->is_expression()) && snap_chain_should_be_centered_between_staves(SnapNode{item}, system)) {
                     add_item(item, item->place_above(), false);
                 }
             }
@@ -2798,11 +2793,12 @@ void SystemLayout::center_big_time_sigs_across_staves(const System *system) {
     }
 }
 
-bool SystemLayout::snap_chain_should_be_centered_between_staves(EngravingItem *item, const System *system) {
+bool SystemLayout::snap_chain_should_be_centered_between_staves(SnapNode node, const System *system) {
     // Snapped items are centered as one, so if any of them cannot be centered, none of them can
     bool all_centerable = true;
-    item->scan_connected_items_in_snapping_chain(system, [&all_centerable, system](EngravingItem *chain_item) {
-        all_centerable = all_centerable && element_should_be_centered_between_staves(chain_item, system, chain_item->place_above());
+    scan_connected_snap_chain(node, system, [&all_centerable, system](SnapNode chain_node) {
+        all_centerable =
+            all_centerable && element_should_be_centered_between_staves(chain_node.item, system, chain_node.item->place_above());
     });
 
     return all_centerable;
@@ -2822,7 +2818,7 @@ bool SystemLayout::element_should_be_centered_between_staves(const EngravingItem
     Sid center_style_id;
     if (item->is_lyrics() || item->is_lyrics_line()) {
         center_style_id = same_instrument ? Sid::LYRICS_AUTO_CENTER_ON_GRAND_STAFF : Sid::LYRICS_AUTO_CENTER_ON_VOCAL_STAVES;
-    } else if (item->is_dynamic() || item->is_expression() || item->is_hairpin_segment()) {
+    } else if (item->is_dynamic() || item->is_expression() || item->is_hairpin()) {
         center_style_id =
             same_instrument ? Sid::DYNAMICS_HAIRPINS_AUTO_CENTER_ON_GRAND_STAFF : Sid::DYNAMICS_HAIRPINS_AUTO_CENTER_ON_VOCAL_STAVES;
     } else {
@@ -2848,7 +2844,7 @@ bool SystemLayout::element_should_be_centered_between_staves(const EngravingItem
         return false;
     }
 
-    if (item->is_dynamic() || item->is_expression() || item->is_hairpin_segment()) {
+    if (item->is_dynamic() || item->is_expression() || item->is_hairpin()) {
         if (!(center_property == AutoOnOff::ON || item->applies_to_all_voices_in_instrument())) {
             return false;
         }
@@ -2873,9 +2869,10 @@ bool SystemLayout::mm_rest_should_be_centered_between_staves(const MMRest *mm_re
     return prev_staff_idx != muse::nidx && mm_rest->score()->staff(prev_staff_idx)->part() == item_part;
 }
 
-bool SystemLayout::whammy_bar_should_be_centered_between_staves(const WhammyBarSegment *wbar, const System *system) {
-    staff_idx_t staff_idx = wbar->staff_idx();
-    Staff *this_staff = wbar->staff();
+bool SystemLayout::whammy_bar_should_be_centered_between_staves(const WhammyBar *wbar, const TextLineBaseSegmentData &seg,
+                                                                const System *system) {
+    staff_idx_t staff_idx = seg.staff_idx();
+    Staff *this_staff = wbar->score()->staff(staff_idx);
     Staff *next_staff = wbar->score()->staff(staff_idx + 1);
     bool next_is_linked_tab = next_staff && next_staff->is_tab_staff(wbar->tick()) && this_staff->is_linked(next_staff);
     SysStaff *next_sys_staff = system->staff(staff_idx + 1);
@@ -2883,7 +2880,7 @@ bool SystemLayout::whammy_bar_should_be_centered_between_staves(const WhammyBarS
 }
 
 bool SystemLayout::element_has_another_stacked_outside(const EngravingItem *element, ElementType element_type, const Shape &element_shape,
-                                                       const SkylineLine &skyline_line) {
+                                                       const SkylineLine &skyline_line, uint32_t seg_idx) {
     double elem_shape_left = element_shape.left();
     double elem_shape_right = element_shape.right();
     double elem_shape_top = element_shape.top();
@@ -2893,7 +2890,7 @@ bool SystemLayout::element_has_another_stacked_outside(const EngravingItem *elem
         const EngravingItem *skyline_item = skyline_element.item();
         if (!skyline_item || (skyline_item == element && skyline_element.type() == element_type) || skyline_item->parent() == element ||
             skyline_item->is_accidental() ||
-            Autoplace::items_should_ignore_each_other(element, element_type, skyline_item, skyline_element.type())) {
+            Autoplace::items_should_ignore_each_other(element, element_type, skyline_item, skyline_element.type(), seg_idx)) {
             continue;
         }
         bool intersect_horizontally = elem_shape_right > skyline_element.left() && elem_shape_left < skyline_element.right();
@@ -2958,18 +2955,17 @@ void SystemLayout::center_items_in_gap(const Gap &gap, const System *system, dou
                 continue;
             }
 
-            const ElementType item_type = gap_item.seg_idx != CenterableItem::no_segment && item->is_lyrics_line() ?
-                                              spanner_segment_type(item->type()) :
-                                              item->type();
+            const ElementType item_type =
+                gap_item.seg_idx != CenterableItem::no_segment && item->is_spanner() ? spanner_segment_type(item->type()) : item->type();
             const Shape item_shape = gap_item.shape.adjusted(-min_horizontal_clearance, 0.0, min_horizontal_clearance, 0.0);
             const SkylineLine &own_skyline = gap_item.on_upper_gap_staff ? upper_skyline : lower_skyline;
-            if (!item_shape.empty() && element_has_another_stacked_outside(item, item_type, item_shape, own_skyline)) {
+            if (!item_shape.empty() && element_has_another_stacked_outside(item, item_type, item_shape, own_skyline, gap_item.seg_idx)) {
                 movable_items.erase(item);
                 can_center_group = false;
 
                 // Snapped items stay together:
-                gap_item.item->scan_connected_items_in_snapping_chain(
-                    system, [&movable_items](EngravingItem *chain_item) { movable_items.erase(chain_item); });
+                scan_connected_snap_chain(SnapNode{gap_item.item, gap_item.seg_idx}, system,
+                                          [&movable_items](SnapNode chain_node) { movable_items.erase(chain_node.item); });
 
                 // A lyrics verse stays together:
                 if (gap_item.is_lyrics) {
@@ -3013,8 +3009,9 @@ SystemLayout::group_items_to_center_together(const loia::Vec<const CenterableIte
         for (size_t j = i + 1; j < n_items; ++j) {
             const bool are_verses_of_the_same_block =
                 items[i]->is_lyrics && items[j]->is_lyrics && items[i]->on_upper_gap_staff == items[j]->on_upper_gap_staff;
-            const bool are_snapped_together = items[i]->item->ldata()->item_snapped_before() == items[j]->item ||
-                                              items[i]->item->ldata()->item_snapped_after() == items[j]->item;
+            const SnapNode node_i{items[i]->item, items[i]->seg_idx};
+            const SnapNode node_j{items[j]->item, items[j]->seg_idx};
+            const bool are_snapped_together = snap_node_before(node_i) == node_j || snap_node_after(node_i) == node_j;
             const bool must_move_together = are_verses_of_the_same_block || are_snapped_together ||
                                             shapes_stack_vertically(items[i]->shape, items[j]->shape, min_horizontal_clearance);
             if (!must_move_together) {
@@ -3092,9 +3089,9 @@ double SystemLayout::gap_converge_distance(const loia::Vec<const CenterableItem 
 
             // If it's not lyrics, we just use the items' min distance
             const auto item_min_dist = [](const CenterableItem *ci) {
-                if (ci->seg_idx != CenterableItem::no_segment && ci->item->is_lyrics_line()) {
-                    const LyricsLine *line = to_lyrics_line(ci->item);
-                    const LyricsLineSegmentData *seg = line->lyrics_segment_at(ci->seg_idx);
+                if (ci->seg_idx != CenterableItem::no_segment && (ci->item->is_s_line() || ci->item->is_lyrics_line())) {
+                    const SLine *line = static_cast<const SLine *>(ci->item);
+                    const LineSegmentDataBase *seg = line->value_line_segment_at(ci->seg_idx);
                     return line->absolute_from_spatium(seg ? seg->min_distance : line->min_distance());
                 }
                 return ci->item->absolute_from_spatium(ci->item->min_distance());
@@ -3122,21 +3119,23 @@ void SystemLayout::center_item_group(const loia::Vec<const CenterableItem *> &gr
             continue;
         }
 
-        const ElementType item_type = centerable_item->seg_idx != CenterableItem::no_segment && centerable_item->item->is_lyrics_line() ?
+        const ElementType item_type = centerable_item->seg_idx != CenterableItem::no_segment && centerable_item->item->is_spanner() ?
                                           spanner_segment_type(centerable_item->item->type()) :
                                           centerable_item->item->type();
         const bool on_upper_staff = centerable_item->on_upper_gap_staff;
         const SkylineLine own_skyline =
             (on_upper_staff ? upper_skyline : lower_skyline).get_filtered_copy([centerable_item, item_type](const ShapeElement &shape_el) {
                 const EngravingItem *shape_item = shape_el.item();
-                return shape_item && (shape_item->is_accidental() || Autoplace::items_should_ignore_each_other(
-                                                                         centerable_item->item, item_type, shape_item, shape_el.type()));
+                return shape_item && (shape_item->is_accidental() ||
+                                      Autoplace::items_should_ignore_each_other(centerable_item->item, item_type, shape_item,
+                                                                                shape_el.type(), centerable_item->seg_idx));
             });
 
         double min_dist = 0.0;
-        if (centerable_item->seg_idx != CenterableItem::no_segment && centerable_item->item->is_lyrics_line()) {
-            const LyricsLine *line = to_lyrics_line(centerable_item->item);
-            const LyricsLineSegmentData *seg = line->lyrics_segment_at(centerable_item->seg_idx);
+        if (centerable_item->seg_idx != CenterableItem::no_segment &&
+            (centerable_item->item->is_s_line() || centerable_item->item->is_lyrics_line())) {
+            const SLine *line = static_cast<const SLine *>(centerable_item->item);
+            const LineSegmentDataBase *seg = line->value_line_segment_at(centerable_item->seg_idx);
             min_dist = line->absolute_from_spatium(seg ? seg->min_distance : line->min_distance());
         } else {
             min_dist = centerable_item->item->absolute_from_spatium(centerable_item->item->min_distance());
@@ -3173,8 +3172,9 @@ void SystemLayout::center_item_group(const loia::Vec<const CenterableItem *> &gr
     // Move the items
     for (const CenterableItem *centerable_item : group) {
         const double item_move = y_move + convergence_move_for(centerable_item, converge_distance);
-        if (centerable_item->seg_idx != CenterableItem::no_segment && centerable_item->item->is_lyrics_line()) {
-            if (LyricsLineSegmentData *seg = to_lyrics_line(centerable_item->item)->lyrics_segment_at(centerable_item->seg_idx)) {
+        if (centerable_item->seg_idx != CenterableItem::no_segment &&
+            (centerable_item->item->is_s_line() || centerable_item->item->is_lyrics_line())) {
+            if (LineSegmentDataBase *seg = static_cast<SLine *>(centerable_item->item)->value_line_segment_at(centerable_item->seg_idx)) {
                 seg->pos.ry() += item_move;
             }
         } else {

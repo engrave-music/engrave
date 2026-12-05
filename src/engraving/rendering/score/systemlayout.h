@@ -52,13 +52,16 @@ struct RehearsalMark;
 struct Score;
 struct Segment;
 struct SkylineLine;
+struct SnapNode;
 struct Spanner;
 struct StaffText;
 struct Sticking;
 struct System;
 struct SystemText;
 struct TempoText;
+struct TextLineBaseSegmentData;
 struct TimeSig;
+struct WhammyBar;
 } // namespace mu::engraving
 
 namespace mu::engraving::rendering::score {
@@ -190,12 +193,13 @@ private:
         loia::Vec<CenterableItem> items;
     };
 
-    static bool snap_chain_should_be_centered_between_staves(EngravingItem *item, const System *system);
+    static bool snap_chain_should_be_centered_between_staves(SnapNode node, const System *system);
     static bool element_should_be_centered_between_staves(const EngravingItem *item, const System *system, bool place_above);
     static bool mm_rest_should_be_centered_between_staves(const MMRest *mm_rest, const System *system);
-    static bool whammy_bar_should_be_centered_between_staves(const WhammyBarSegment *wbar, const System *system);
+    static bool whammy_bar_should_be_centered_between_staves(const WhammyBar *wbar, const TextLineBaseSegmentData &seg,
+                                                             const System *system);
     static bool element_has_another_stacked_outside(const EngravingItem *element, ElementType element_type, const Shape &element_shape,
-                                                    const SkylineLine &skyline_line);
+                                                    const SkylineLine &skyline_line, uint32_t seg_idx = CenterableItem::no_segment);
     static bool shapes_stack_vertically(const Shape &shape1, const Shape &shape2, double min_horizontal_clearance);
     static void collect_centerable_items(const System *system, loia::Vec<Gap> &gaps, loia::Vec<MMRest *> &mm_rests_to_center);
     static loia::Vec<loia::Vec<const CenterableItem *>> group_items_to_center_together(const loia::Vec<const CenterableItem *> &items,

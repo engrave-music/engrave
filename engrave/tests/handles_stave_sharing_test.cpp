@@ -585,7 +585,7 @@ TEST(StaveSharingOutput, SharedHairpinsSnapToOutputAndSuppressAuthoredSharedTrac
     const auto cold = source_native(master);
     const auto source_spans = master.spanner_list();
     ASSERT_TRUE((*document)->render({.format = engrave::RenderFormat::SVG}));
-    for (auto *piece : authored_shared->spanner_segments()) EXPECT_EQ(piece->system(), nullptr);
+    for (const auto &piece : authored_shared->text_line_segments()) EXPECT_EQ(piece.system, nullptr);
     std::vector<Hairpin *> shared;
     for (auto *span : master.layout_data_store()->score_output().shared_spanners)
         if (span->is_hairpin()) shared.push_back(to_hairpin(span));
@@ -593,9 +593,10 @@ TEST(StaveSharingOutput, SharedHairpinsSnapToOutputAndSuppressAuthoredSharedTrac
     std::sort(shared.begin(), shared.end(), [](auto *a, auto *b) { return a->tick() < b->tick(); });
     ASSERT_FALSE(shared.front()->segments_empty());
     ASSERT_FALSE(shared.back()->segments_empty());
-    auto *before = to_hairpin_segment(shared.front()->front_segment())->find_element_to_snap_before(false);
-    EXPECT_EQ(before, master.layout_copy(*dynamics.front()));
-    EXPECT_EQ(to_hairpin_segment(shared.back()->front_segment())->find_element_to_snap_before(false), shared.front()->back_segment());
+    auto before = shared.front()->find_element_to_snap_before(shared.front()->front_text_line_segment()->placement, false);
+    EXPECT_EQ(before, SnapNode{const_cast<EngravingItem *>(master.layout_copy(*dynamics.front()))});
+    EXPECT_EQ(shared.back()->find_element_to_snap_before(shared.back()->front_text_line_segment()->placement, false),
+              (SnapNode{shared.front(), static_cast<uint32_t>(shared.front()->text_line_segments().size() - 1)}));
     EXPECT_EQ(master.spanner_list(), source_spans);
     EXPECT_EQ(source_native(master), cold);
 }
@@ -1402,8 +1403,8 @@ TEST(StaveSharingOutput, AutomaticCrossSystemSpannersKeepTheirStartTrack) {
         EXPECT_EQ(shared_slur->slur_segment_at(0)->system, first->system());
         EXPECT_EQ(shared_slur->slur_segment_at(1)->system, second->system());
         ASSERT_EQ(shared_hairpin->nsegments(), 2u);
-        EXPECT_EQ(shared_hairpin->segment_at(0)->system(), first->system());
-        EXPECT_EQ(shared_hairpin->segment_at(1)->system(), second->system());
+        EXPECT_EQ(shared_hairpin->text_line_segment_at(0)->system, first->system());
+        EXPECT_EQ(shared_hairpin->text_line_segment_at(1)->system, second->system());
         EXPECT_EQ(source_native(master), cold);
         if (pass == 0) {
             end->set_pitch(74);
@@ -1706,7 +1707,7 @@ TEST(StaveSharingOutput, LateTextLineExtensionRepairsEarlierSystemSegments) {
     ScorePageViewLayout::layout_page_view(&master, ctx, third->tick(), fourth->end_tick());
     const auto *partial = to_text_line(master.layout_copy(*line));
     EXPECT_NE(partial, nullptr);
-    if (partial) EXPECT_FALSE(std::ranges::contains(partial->spanner_segments(), retained_system, &SpannerSegment::system));
+    if (partial) EXPECT_FALSE(std::ranges::contains(partial->text_line_segments(), retained_system, &TextLineBaseSegmentData::system));
     PageLayout::repair_shared_spanners(master);
     master.cmd_state().unlock();
 
@@ -1717,10 +1718,10 @@ TEST(StaveSharingOutput, LateTextLineExtensionRepairsEarlierSystemSegments) {
     const std::array measures{first, second, third, fourth};
     ASSERT_EQ(copy->nsegments(), measures.size());
     for (size_t i = 0; i < measures.size(); ++i) {
-        const auto *segment = copy->spanner_segments()[i];
-        EXPECT_EQ(segment->system(), measures[i]->system());
-        EXPECT_EQ(segment->authored_child.ordinal, i);
-        EXPECT_GT(segment->ldata()->bbox().width(), 0.0);
+        const auto &segment = copy->text_line_segments()[i];
+        EXPECT_EQ(segment.system, measures[i]->system());
+        EXPECT_EQ(segment.authored_ordinal, i);
+        EXPECT_GT(segment.bbox.width(), 0.0);
     }
 }
 
@@ -1767,22 +1768,22 @@ TEST(StaveSharingOutput, LateHairpinAssignmentRelayoutsEarlierSegment) {
         EXPECT_EQ(copy->voice_assignment(), staff_wide ? VoiceAssignment::ALL_VOICE_IN_STAFF : VoiceAssignment::CURRENT_VOICE_ONLY);
         EXPECT_EQ(copy->placement(), staff_wide ? PlacementV::BELOW : PlacementV::ABOVE);
         ASSERT_EQ(copy->nsegments(), 2u);
-        for (const auto *segment : copy->spanner_segments()) {
-            EXPECT_EQ(segment->placement(), copy->placement());
-            EXPECT_GT(segment->ldata()->bbox().width(), 0.0);
+        for (const auto &segment : copy->text_line_segments()) {
+            EXPECT_EQ(segment.placement, copy->placement());
+            EXPECT_GT(segment.bbox.width(), 0.0);
             if (staff_wide) {
-                EXPECT_GT(segment->pos().y(), 0.0);
-                if (segment->system() == first->system()) {
+                EXPECT_GT(segment.effective_pos().y(), 0.0);
+                if (segment.system == first->system()) {
                     const auto *lower_staff = first->system()->staff(4);
                     ASSERT_TRUE(lower_staff->show());
-                    const auto bounds = segment->ldata()->bbox().translated(segment->pos());
+                    const auto bounds = segment.bbox.translated(segment.effective_pos());
                     EXPECT_LT(bounds.bottom(), lower_staff->bbox().top());
                     const auto *nearby_note = to_chord(start->element(staff2track(4)))->up_note();
-                    EXPECT_LT(segment->page_pos().y() + segment->ldata()->bbox().bottom(),
+                    EXPECT_LT(segment.page_pos(copy).y() + segment.bbox.bottom(),
                               nearby_note->page_pos().y() + nearby_note->ldata()->bbox().top());
                 }
             } else {
-                EXPECT_LT(segment->pos().y(), 0.0);
+                EXPECT_LT(segment.effective_pos().y(), 0.0);
             }
         }
     }

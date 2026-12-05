@@ -24,6 +24,8 @@
 
 #include <loia/vec.h>
 
+#include "dom/engravingitem.h"
+
 namespace mu::engraving {
 struct EngravingItem;
 struct HammerOnPullOff;
@@ -32,14 +34,18 @@ struct System;
 
 namespace mu::engraving::rendering::score {
 struct AlignmentLayout {
-    static void align_items_with_their_snapping_chain(const loia::Vec<EngravingItem *> &elements, const System *system);
+    static void align_items_with_their_snapping_chain(const loia::Vec<SnapNode> &elements, const System *system);
     static void align_items_for_system(const loia::Vec<EngravingItem *> &elements, const System *system);
     static void align_items_group(const loia::Vec<EngravingItem *> &elements, const System *system);
+    static void align_items_group(const loia::Vec<SnapNode> &elements, const System *system);
     static void align_hopo_letters(HammerOnPullOff *hopo, const System *system);
 
 private:
     static void move_item_to_y(EngravingItem *item, double y, const System *system);
+    static void move_item_to_y(SnapNode node, double y, const System *system);
     static double y_optical_center(const EngravingItem *item);
+    static double y_optical_center(SnapNode node);
     static bool is_above(const EngravingItem *item);
+    static bool is_above(SnapNode node);
 };
 } // namespace mu::engraving::rendering::score

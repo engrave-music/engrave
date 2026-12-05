@@ -26,36 +26,12 @@
 #include "chordtextlinebase.h"
 
 namespace mu::engraving {
-struct Rasgueado;
-
-//---------------------------------------------------------
-//   @@ RasgueadoSegment
-//---------------------------------------------------------
-
-struct RasgueadoSegment final : TextLineBaseSegment {
-private:
-    DECLARE_CLASSOF(ElementType::RASGUEADO_SEGMENT)
-
-public:
-    RasgueadoSegment(Rasgueado *sp);
-
-    Rasgueado *rasgueado() const { return (Rasgueado *) spanner(); }
-
-    friend struct Rasgueado;
-};
-
-//---------------------------------------------------------
-//   @@ Rasgueado
-//---------------------------------------------------------
-
 struct Rasgueado final : ChordTextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::RASGUEADO)
 
 public:
     Rasgueado(DummyParentOr<EngravingItem> parent);
-
-    LineSegment *create_line_segment_impl();
 
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid) const;

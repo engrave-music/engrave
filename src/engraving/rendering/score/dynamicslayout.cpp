@@ -49,9 +49,9 @@ void DynamicsLayout::layout_dynamic(Dynamic *item, Dynamic::LayoutData *ldata, c
 void DynamicsLayout::do_layout_dynamic(Dynamic *item, Dynamic::LayoutData *ldata, const LayoutConfiguration &conf) {
     ldata->disconnect_snapped_items();
 
-    HairpinSegment *snap_before_hairpin_across_sys_break = item->find_snap_before_hairpin_across_system_break();
+    SnapNode snap_before_hairpin_across_sys_break = item->find_snap_before_hairpin_across_system_break();
     if (snap_before_hairpin_across_sys_break) {
-        ldata->connect_item_snapped_before(snap_before_hairpin_across_sys_break);
+        connect_snap_nodes(snap_before_hairpin_across_sys_break, SnapNode{item});
     }
 
     const StaffType *st_type = item->staff_type();

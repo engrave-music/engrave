@@ -110,7 +110,7 @@ public:
     bool has_custom_text() const { return dynamic_text(dynamic_type_) != xml_text(); }
 
     Expression *snapped_expression() const;
-    HairpinSegment *find_snap_before_hairpin_across_system_break() const;
+    SnapNode find_snap_before_hairpin_across_system_break() const;
 
     bool play_dynamic() const { return play_dynamic_; }
 

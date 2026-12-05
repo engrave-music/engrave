@@ -53,15 +53,6 @@ static const ElementStyle let_ring_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
-LetRingSegment::LetRingSegment(LetRing *sp) : TextLineBaseSegment(ElementType::LET_RING_SEGMENT, sp, ElementFlag::ON_STAFF) {
-    text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-    end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-}
-
-//---------------------------------------------------------
-//   LetRing
-//---------------------------------------------------------
-
 LetRing::LetRing(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(ElementType::LET_RING, parent) {
     init_element_style(&::mu::engraving::let_ring_style);
     reset_property(Pid::LINE_VISIBLE);
@@ -73,23 +64,6 @@ LetRing::LetRing(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(Elemen
     reset_property(Pid::END_TEXT_PLACE);
     reset_property(Pid::END_TEXT);
 }
-
-static const ElementStyle let_ring_segment_style = ElementStyle::of(StyledProperty{Sid::LET_RING_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
-//---------------------------------------------------------
-//   createLineSegment
-//---------------------------------------------------------
-
-LineSegment *LetRing::create_line_segment_impl() {
-    LetRingSegment *lr = new LetRingSegment(this);
-    lr->set_track(track());
-    lr->init_element_style(&::mu::engraving::let_ring_segment_style);
-    return lr;
-}
-
-//---------------------------------------------------------
-//   propertyDefault
-//---------------------------------------------------------
 
 PropertyValue LetRing::property_default_impl(Pid property_id) const {
     switch (property_id) {

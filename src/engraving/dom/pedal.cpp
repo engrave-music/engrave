@@ -69,11 +69,6 @@ static const ElementStyle pedal_style = ElementStyle::of(
 const loia::String Pedal::pedal_symbol = "<sym>keyboardPedalPed</sym>";
 const loia::String Pedal::star_symbol = "<sym>keyboardPedalUp</sym>";
 
-PedalSegment::PedalSegment(Pedal *sp) : TextLineBaseSegment(ElementType::PEDAL_SEGMENT, sp, ElementFlag::ON_STAFF) {
-    text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-    end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-}
-
 Sid Pedal::get_property_style_impl(Pid pid) const {
     switch (pid) {
         case Pid::END_TEXT: return line_visible() ? Sid::PEDAL_END_TEXT : Sid::PEDAL_ROSETTE_END_TEXT;
@@ -101,23 +96,6 @@ Pedal::Pedal(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::PE
     reset_property(Pid::LINE_VISIBLE);
     reset_property(Pid::END_TEXT);
 }
-
-//---------------------------------------------------------
-//   createLineSegment
-//---------------------------------------------------------
-
-static const ElementStyle pedal_segment_style = ElementStyle::of(StyledProperty{Sid::PEDAL_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
-LineSegment *Pedal::create_line_segment_impl() {
-    PedalSegment *p = new PedalSegment(this);
-    p->set_track(track());
-    p->init_element_style(&::mu::engraving::pedal_segment_style);
-    return p;
-}
-
-//---------------------------------------------------------
-//   propertyDefault
-//---------------------------------------------------------
 
 engraving::PropertyValue Pedal::property_default_impl(Pid property_id) const {
     switch (property_id) {

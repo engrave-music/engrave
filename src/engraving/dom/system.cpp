@@ -49,6 +49,7 @@
 #include "style/style.h"
 #include "system.h"
 #include "systemdivider.h"
+#include "textlinebase.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -113,11 +114,6 @@ System::~System() {
     if (page_) {
         muse::remove(page_->systems(), this);
     }
-    for (SpannerSegment *ss : spanner_segments_) {
-        if (ss->system() == this) {
-            ss->set_system(nullptr);
-        }
-    }
     for (const SpannerSegmentRef &ref : segment_refs_) {
         if (!ref.spanner || !ref.spanner->has_layout_data()) {
             continue;
@@ -132,8 +128,12 @@ System::~System() {
             if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
                 segs[ref.seg_idx].system = nullptr;
             }
-        } else if (ref.spanner->has_value_line_segments()) {
+        } else if (ref.spanner->is_s_line()) {
             if (auto *seg = static_cast<SLine *>(ref.spanner)->value_line_segment_at(ref.seg_idx); seg && seg->system == this) {
+                if (ref.spanner->is_text_line_base()) {
+                    auto *tl_seg = static_cast<TextLineBaseSegmentData *>(seg);
+                    clear_snap_peer_links(SnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);
+                }
                 seg->system = nullptr;
             }
         }
@@ -208,12 +208,6 @@ void System::clear() {
         }
     }
     ml_.clear();
-    for (SpannerSegment *ss : spanner_segments_) {
-        if (ss->system() == this) {
-            ss->set_system(nullptr);
-        }
-    }
-    spanner_segments_.clear();
     for (const SpannerSegmentRef &ref : segment_refs_) {
         if (!ref.spanner || !ref.spanner->has_layout_data()) {
             continue;
@@ -228,8 +222,12 @@ void System::clear() {
             if (ref.seg_idx < segs.size() && segs[ref.seg_idx].system == this) {
                 segs[ref.seg_idx].system = nullptr;
             }
-        } else if (ref.spanner->has_value_line_segments()) {
+        } else if (ref.spanner->is_s_line()) {
             if (auto *seg = static_cast<SLine *>(ref.spanner)->value_line_segment_at(ref.seg_idx); seg && seg->system == this) {
+                if (ref.spanner->is_text_line_base()) {
+                    auto *tl_seg = static_cast<TextLineBaseSegmentData *>(seg);
+                    clear_snap_peer_links(SnapNode{ref.spanner, ref.seg_idx}, tl_seg->snapped_before, tl_seg->snapped_after);
+                }
                 seg->system = nullptr;
             }
         }
@@ -460,14 +458,6 @@ void System::add_impl(EngravingItem *el) {
 
     if (el->is_measure_base()) {
         to_measure_base(el)->set_system(this);
-    } else if (el->is_spanner_segment()) {
-        auto *segment = to_spanner_segment(el);
-        segment->set_system(this);
-        if (!muse::contains(spanner_segments_, segment)) {
-            spanner_segments_.push_back(segment);
-        }
-        el->added();
-        return;
     } else if (!el->is_beam()) { // a beam's placement is derived from its elements
         el->set_ownership_parent(this);
     }
@@ -495,18 +485,6 @@ void System::add_impl(EngravingItem *el) {
 }
 
 void System::remove_impl(EngravingItem *el) {
-    if (el->is_spanner_segment()) {
-        auto *segment = to_spanner_segment(el);
-        if (!muse::remove(spanner_segments_, segment)) {
-            LOGD("System::remove: %p(%s) not found, score %p", el, el->type_name(), score());
-            assert(score() == el->score());
-        }
-        if (segment->system() == this) {
-            segment->set_system(nullptr);
-        }
-        el->removed();
-        return;
-    }
     switch (el->type()) {
         case ElementType::INSTRUMENT_NAME: {
             // NOTE: el gets deleted here
@@ -600,37 +578,6 @@ void System::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
             if (InstrumentName *n = st->name(InstrumentNameRole::PART); n && n->effective_staff_idx() != muse::nidx) {
                 func(n);
             }
-        }
-    }
-
-    for (SpannerSegment *ss : spanner_segments_) {
-        staff_idx_t staff_idx = ss->spanner()->staff_idx();
-        if (staff_idx == muse::nidx) {
-            LOGD("System::scanElements: staffIDx == -1: %s %p", ss->spanner()->type_name(), ss->spanner());
-            staff_idx = 0;
-        }
-        bool v = true;
-        Spanner *spanner = ss->spanner();
-        if (spanner->anchor() == Spanner::Anchor::SEGMENT || spanner->anchor() == Spanner::Anchor::CHORDREST) {
-            EngravingItem *se = spanner->start_element();
-            EngravingItem *ee = spanner->end_element();
-            bool v1 = true;
-            if (se && se->is_chord_rest()) {
-                ChordRest *cr = to_chord_rest(se);
-                Measure *m = cr->measure();
-                v1 = m->visible(cr->staff_idx());
-            }
-            bool v2 = true;
-            if (!v1 && ee && ee->is_chord_rest()) {
-                ChordRest *cr = to_chord_rest(ee);
-                Measure *m = cr->measure();
-                v2 = m->visible(cr->staff_idx());
-            }
-            v = v1 || v2; // hide spanner if both chords are hidden
-        }
-        if ((score()->staff(staff_idx)->layout_show() && staves_[staff_idx]->show() && v) || spanner->is_volta() ||
-            spanner->system_flag()) {
-            ss->scan_elements(func);
         }
     }
 }

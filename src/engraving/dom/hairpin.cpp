@@ -73,75 +73,13 @@ static const ElementStyle hairpin_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
-//---------------------------------------------------------
-//   HairpinSegment
-//---------------------------------------------------------
-
-HairpinSegment::HairpinSegment(Hairpin *sp) : TextLineBaseSegment(ElementType::HAIRPIN_SEGMENT, sp, ElementFlag::ON_STAFF) {
-    text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-    end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-}
-
-void HairpinSegment::set_property_flags_impl(Pid id, PropertyFlags f) {
-    int i = get_property_flags_idx(id);
-    if (i == -1) {
-        // Can happen (for example when edit-dragging the aperture) that we're editing
-        // the HairpinSegment but the relevant property belongs to the Hairpin.
-        hairpin()->set_property_flags(id, f);
-        return;
-    }
-    set_property_flags_at(static_cast<loia::usize>(i), f);
-}
-
-//---------------------------------------------------------
-//   propertyDelegate
-//---------------------------------------------------------
-
-EngravingObject *HairpinSegment::property_delegate_impl(Pid pid) const {
-    if (pid == Pid::HAIRPIN_TYPE || pid == Pid::VELO_CHANGE || pid == Pid::VELO_CHANGE_METHOD || pid == Pid::SINGLE_NOTE_DYNAMICS ||
-        pid == Pid::HAIRPIN_CIRCLEDTIP || pid == Pid::HAIRPIN_HEIGHT || pid == Pid::HAIRPIN_CONT_HEIGHT || pid == Pid::LINE_STYLE ||
-        pid == Pid::VOICE_ASSIGNMENT || pid == Pid::DIRECTION || pid == Pid::CENTER_BETWEEN_STAVES) {
-        return spanner();
-    }
-    return TextLineBaseSegment::property_delegate_impl(pid);
-}
-
-//---------------------------------------------------------
-//   getPropertyStyle
-//---------------------------------------------------------
-
-Sid HairpinSegment::get_property_style_impl(Pid pid) const {
-    switch (pid) {
-        case Pid::BEGIN_TEXT:
-            switch (hairpin()->hairpin_type()) {
-                default: return Sid::HAIRPIN_TEXT;
-                case HairpinType::CRESC_LINE: return Sid::HAIRPIN_CRESC_TEXT;
-                case HairpinType::DIM_LINE: return Sid::HAIRPIN_DECRESC_TEXT;
-            }
-            break;
-        case Pid::CONTINUE_TEXT:
-            switch (hairpin()->hairpin_type()) {
-                default: return Sid::HAIRPIN_TEXT;
-                case HairpinType::CRESC_LINE: return Sid::HAIRPIN_CRESC_CONT_TEXT;
-                case HairpinType::DIM_LINE: return Sid::HAIRPIN_DECRESC_CONT_TEXT;
-            }
-            break;
-        case Pid::LINE_STYLE: return hairpin()->is_line_type() ? Sid::HAIRPIN_LINE_LINE_STYLE : Sid::HAIRPIN_LINE_STYLE;
-        case Pid::DASH_LINE_LEN: return hairpin()->is_line_type() ? Sid::HAIRPIN_LINE_DASH_LINE_LEN : Sid::HAIRPIN_DASH_LINE_LEN;
-        case Pid::DASH_GAP_LEN: return hairpin()->is_line_type() ? Sid::HAIRPIN_LINE_DASH_GAP_LEN : Sid::HAIRPIN_DASH_GAP_LEN;
-        default: break;
-    }
-    return TextLineBaseSegment::get_property_style_impl(pid);
-}
-
-EngravingItem *HairpinSegment::find_element_to_snap_before(bool ignore_invisible) const {
-    TextBase *start_dyn_or_expr = find_start_dynamic_or_expression(ignore_invisible);
+SnapNode Hairpin::find_element_to_snap_before(PlacementV seg_placement, bool ignore_invisible) const {
+    TextBase *start_dyn_or_expr = find_start_dynamic_or_expression(seg_placement, ignore_invisible);
     if (start_dyn_or_expr) {
-        return start_dyn_or_expr;
+        return SnapNode{start_dyn_or_expr};
     }
 
-    Hairpin *this_hairpin = hairpin();
-    Fraction start_tick = hairpin()->tick();
+    Fraction start_tick = tick();
 
     loia::Vec<Spanner *> candidates;
     if (auto *store = score()->layout_data_store())
@@ -150,31 +88,32 @@ EngravingItem *HairpinSegment::find_element_to_snap_before(bool ignore_invisible
         for (auto interval : score()->spanner_map().find_overlapping(start_tick.ticks(), start_tick.ticks()))
             candidates.push_back(interval.value);
     for (auto *spanner : candidates) {
-        bool is_valid_hairpin = spanner->is_hairpin() && !spanner->segments_empty() && spanner != this_hairpin &&
-                                (spanner->add_to_skyline() || !ignore_invisible);
+        bool is_valid_hairpin =
+            spanner->is_hairpin() && !spanner->segments_empty() && spanner != this && (spanner->add_to_skyline() || !ignore_invisible);
         if (!is_valid_hairpin) {
             continue;
         }
         Hairpin *preceding_hairpin = to_hairpin(spanner);
-        bool ends_match = preceding_hairpin->track() == this_hairpin->track() && preceding_hairpin->tick2() == start_tick &&
-                          preceding_hairpin->place_above() == this_hairpin->place_above() &&
-                          to_hairpin(spanner)->voice_assignment() == this_hairpin->voice_assignment();
+        bool ends_match = preceding_hairpin->track() == track() && preceding_hairpin->tick2() == start_tick &&
+                          preceding_hairpin->place_above() == place_above() && preceding_hairpin->voice_assignment() == voice_assignment();
         if (ends_match && preceding_hairpin->snap_to_item_after()) {
-            return preceding_hairpin->back_segment();
+            const uint32_t back_idx = static_cast<uint32_t>(preceding_hairpin->text_line_segments().size() - 1);
+            return SnapNode{preceding_hairpin, back_idx};
         }
     }
 
-    return nullptr;
+    return {};
 }
 
-EngravingItem *HairpinSegment::find_element_to_snap_after(bool ignore_invisible, bool require_playable) const {
+SnapNode Hairpin::find_element_to_snap_after(PlacementV seg_placement, bool ignore_invisible, bool require_playable) const {
     // Note: we don't need to look for a hairpin after.
     // It is the next hairpin which looks for a hairpin before.
-    return find_end_dynamic_or_expression(ignore_invisible, require_playable);
+    TextBase *end_dyn_or_expr = find_end_dynamic_or_expression(seg_placement, ignore_invisible, require_playable);
+    return end_dyn_or_expr ? SnapNode{end_dyn_or_expr} : SnapNode{};
 }
 
-TextBase *HairpinSegment::find_start_dynamic_or_expression(bool ignore_invisible) const {
-    Fraction ref_tick = hairpin()->tick();
+TextBase *Hairpin::find_start_dynamic_or_expression(PlacementV seg_placement, bool ignore_invisible) const {
+    Fraction ref_tick = tick();
     Measure *measure = score()->tick2measure(ref_tick);
     if (!measure) {
         return nullptr;
@@ -198,8 +137,8 @@ TextBase *HairpinSegment::find_start_dynamic_or_expression(bool ignore_invisible
             if (ignore_invisible && !item->add_to_skyline()) {
                 continue;
             }
-            bool ends_match = item->track() == hairpin()->track() && item->placement() == placement() &&
-                              item->get_property(Pid::VOICE_ASSIGNMENT) == hairpin()->get_property(Pid::VOICE_ASSIGNMENT);
+            bool ends_match = item->track() == track() && item->placement() == seg_placement &&
+                              item->get_property(Pid::VOICE_ASSIGNMENT) == get_property(Pid::VOICE_ASSIGNMENT);
             if (ends_match) {
                 dynamics_and_expr.push_back(to_text_base(item));
             }
@@ -223,10 +162,6 @@ TextBase *HairpinSegment::find_start_dynamic_or_expression(bool ignore_invisible
     }
 
     return dynamics_and_expr.back();
-}
-
-TextBase *HairpinSegment::find_end_dynamic_or_expression(bool ignore_invisible, bool require_playable) const {
-    return hairpin()->find_end_dynamic_or_expression(placement(), ignore_invisible, require_playable);
 }
 
 TextBase *Hairpin::find_end_dynamic_or_expression(PlacementV placement_value, bool ignore_invisible, bool require_playable) const {
@@ -348,36 +283,32 @@ DynamicType Hairpin::dynamic_type_to() const {
 }
 
 const Dynamic *Hairpin::dynamic_snapped_before() const {
-    const LineSegment *seg = front_segment();
+    const TextLineBaseSegmentData *seg = front_text_line_segment();
     if (!seg) {
         return nullptr;
     }
 
-    const EngravingItem *item = seg->ldata()->item_snapped_before();
-    if (!item || !item->is_dynamic()) {
+    const SnapNode sb = seg->snapped_before;
+    if (!sb.item || sb.is_segment() || !sb.item->is_dynamic()) {
         return nullptr;
     }
 
-    return to_dynamic(item);
+    return to_dynamic(sb.item);
 }
 
 const Dynamic *Hairpin::dynamic_snapped_after() const {
-    const LineSegment *seg = back_segment();
+    const TextLineBaseSegmentData *seg = back_text_line_segment();
     if (!seg) {
         return nullptr;
     }
 
-    const EngravingItem *item = seg->ldata()->item_snapped_after();
-    if (!item || !item->is_dynamic()) {
+    const SnapNode sa = seg->snapped_after;
+    if (!sa.item || sa.is_segment() || !sa.item->is_dynamic()) {
         return nullptr;
     }
 
-    return to_dynamic(item);
+    return to_dynamic(sa.item);
 }
-
-//---------------------------------------------------------
-//   setHairpinType
-//---------------------------------------------------------
 
 void Hairpin::set_hairpin_type(HairpinType val) {
     if (hairpin_type_ == val) {
@@ -385,19 +316,6 @@ void Hairpin::set_hairpin_type(HairpinType val) {
     }
     hairpin_type_ = val;
     style_changed();
-}
-
-//---------------------------------------------------------
-//   createLineSegment
-//---------------------------------------------------------
-
-static const ElementStyle hairpin_segment_style = ElementStyle::of(StyledProperty{Sid::HAIRPIN_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
-LineSegment *Hairpin::create_line_segment_impl() {
-    HairpinSegment *h = new HairpinSegment(this);
-    h->set_track(track());
-    h->init_element_style(&::mu::engraving::hairpin_segment_style);
-    return h;
 }
 
 //---------------------------------------------------------

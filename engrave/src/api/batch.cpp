@@ -303,7 +303,7 @@ bool has_non_local_property_side_effect(const EngravingObject &object, mu::engra
 }
 
 bool is_automation_or_structural_target(const EngravingObject &object) {
-    if (object.is_bracket_item() || object.is_spanner_segment()) return true;
+    if (object.is_bracket_item()) return true;
     if (object.is_text_base() && !is_delta_eligible_text_type(object.type())) return true;
     using mu::engraving::ElementType;
     switch (object.type()) {

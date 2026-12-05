@@ -26,28 +26,6 @@
 #include "chordtextlinebase.h"
 
 namespace mu::engraving {
-struct PalmMute;
-
-//---------------------------------------------------------
-//   @@ PalmMuteSegment
-//---------------------------------------------------------
-
-struct PalmMuteSegment final : TextLineBaseSegment {
-private:
-    DECLARE_CLASSOF(ElementType::PALM_MUTE_SEGMENT)
-
-public:
-    PalmMuteSegment(PalmMute *sp);
-
-    PalmMute *palm_mute() const { return (PalmMute *) spanner(); }
-
-    friend struct PalmMute;
-};
-
-//---------------------------------------------------------
-//   @@ PalmMute
-//---------------------------------------------------------
-
 struct PalmMute final : ChordTextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::PALM_MUTE)
@@ -55,7 +33,6 @@ private:
 public:
     PalmMute(DummyParentOr<EngravingItem> parent);
 
-    LineSegment *create_line_segment_impl();
     PropertyValue property_default_impl(Pid property_id) const;
 
     void set_channel();

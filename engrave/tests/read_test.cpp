@@ -828,9 +828,9 @@ TEST(Read, DeletingSnappedItemDisconnectsTheSurvivingItem) {
     auto *segment = master.first_measure()->first(mu::engraving::SegmentType::CHORD_REST);
     std::unique_ptr<mu::engraving::Dynamic> first(mu::engraving::Factory::create_dynamic(segment));
     auto *second = mu::engraving::Factory::create_dynamic(segment);
-    first->mutldata()->connect_item_snapped_after(second);
+    first->mutldata()->connect_snapped_after(mu::engraving::SnapNode{second});
     delete second;
-    EXPECT_EQ(first->ldata()->item_snapped_after(), nullptr);
+    EXPECT_FALSE(first->ldata()->snapped_after());
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 0u);
 }
 
@@ -844,19 +844,19 @@ TEST(Read, ReplacingSnappingPartnersDisconnectsBothOldEnds) {
         std::unique_ptr<mu::engraving::Dynamic> second(mu::engraving::Factory::create_dynamic(segment));
         auto *shared = mu::engraving::Factory::create_dynamic(segment);
         if (before) {
-            first->mutldata()->connect_item_snapped_before(shared);
-            second->mutldata()->connect_item_snapped_before(shared);
-            EXPECT_EQ(first->ldata()->item_snapped_before(), nullptr);
-            EXPECT_EQ(shared->ldata()->item_snapped_after(), second.get());
+            first->mutldata()->connect_snapped_before(mu::engraving::SnapNode{shared});
+            second->mutldata()->connect_snapped_before(mu::engraving::SnapNode{shared});
+            EXPECT_FALSE(first->ldata()->snapped_before());
+            EXPECT_EQ(shared->ldata()->snapped_after(), mu::engraving::SnapNode{second.get()});
         } else {
-            first->mutldata()->connect_item_snapped_after(shared);
-            second->mutldata()->connect_item_snapped_after(shared);
-            EXPECT_EQ(first->ldata()->item_snapped_after(), nullptr);
-            EXPECT_EQ(shared->ldata()->item_snapped_before(), second.get());
+            first->mutldata()->connect_snapped_after(mu::engraving::SnapNode{shared});
+            second->mutldata()->connect_snapped_after(mu::engraving::SnapNode{shared});
+            EXPECT_FALSE(first->ldata()->snapped_after());
+            EXPECT_EQ(shared->ldata()->snapped_before(), mu::engraving::SnapNode{second.get()});
         }
         delete shared;
-        EXPECT_EQ(second->ldata()->item_snapped_before(), nullptr);
-        EXPECT_EQ(second->ldata()->item_snapped_after(), nullptr);
+        EXPECT_FALSE(second->ldata()->snapped_before());
+        EXPECT_FALSE(second->ldata()->snapped_after());
     }
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 0u);
 }
@@ -879,7 +879,7 @@ TEST(Read, UnlaidSnapChainStartsAtOwner) {
     auto &master = master_of(**document);
     std::unique_ptr<mu::engraving::Chord> chord(mu::engraving::Factory::create_chord(master.dummy()));
     std::vector<mu::engraving::EngravingItem *> visited;
-    chord->scan_connected_items_in_snapping_chain(nullptr, [&](auto *item) { visited.push_back(item); });
+    chord->scan_connected_items_in_snapping_chain(nullptr, [&](mu::engraving::SnapNode node) { visited.push_back(node.item); });
     EXPECT_EQ(visited, (std::vector<mu::engraving::EngravingItem *>{chord.get()}));
     EXPECT_FALSE(chord->has_layout_data());
 }
@@ -6120,16 +6120,16 @@ TEST(Read, AuthoredSpannerOffsetsRenderAndColdEditSurvivesReopen) {
         auto &document = **opened;
         auto &master = master_of(document);
         ASSERT_FALSE(master.spanner_map().map().empty());
-        auto *line = master.spanner_map().map().begin()->second;
+        auto *line = to_s_line(master.spanner_map().map().begin()->second);
         const AuthoredChildKey key{AuthoredChildRole::SPANNER_SEGMENT};
         EXPECT_TRUE(line->segments_empty());
-        EXPECT_EQ(line->front_segment(), nullptr);
+        EXPECT_EQ(line->front_value_line_segment(), nullptr);
         const auto *entry = line->authored_overrides.find(key, Pid::OFFSET);
         ASSERT_NE(entry, nullptr);
         EXPECT_EQ(entry->value, PropertyValue(PointF(0.25, 0.5)));
         ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
-        ASSERT_NE(line->front_segment(), nullptr);
-        EXPECT_EQ(line->front_segment()->offset() / master.style().spatium(), PointF(0.25, 0.5));
+        ASSERT_NE(line->front_value_line_segment(), nullptr);
+        EXPECT_EQ(line->front_value_line_segment()->offset / master.style().spatium(), PointF(0.25, 0.5));
         master.layout_data_store()->clear();
         EXPECT_TRUE(line->segments_empty());
         ASSERT_TRUE(set_child_override(*line, key, Pid::OFFSET2, PointF(1.5, -0.75) * master.style().spatium(), PropertyFlags::NOSTYLE));
@@ -6139,21 +6139,21 @@ TEST(Read, AuthoredSpannerOffsetsRenderAndColdEditSurvivesReopen) {
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         auto &copy = master_of(**reopened);
-        auto *restored = copy.spanner_map().map().begin()->second;
+        auto *restored = to_s_line(copy.spanner_map().map().begin()->second);
         const auto *offset = restored->authored_overrides.find(key, Pid::OFFSET2);
         ASSERT_NE(offset, nullptr);
         EXPECT_EQ(offset->value, PropertyValue(PointF(1.5, -0.75)));
         EXPECT_TRUE(restored->segments_empty());
         ASSERT_TRUE((*reopened)->render({.format = engrave::RenderFormat::SVG}));
-        ASSERT_NE(restored->front_segment(), nullptr);
-        EXPECT_EQ(restored->front_segment()->user_off2() / copy.style().spatium(), PointF(1.5, 0));
+        ASSERT_NE(restored->front_value_line_segment(), nullptr);
+        EXPECT_EQ(restored->front_value_line_segment()->offset2 / copy.style().spatium(), PointF(1.5, 0));
         ASSERT_TRUE(reset_child_override(*restored, key, Pid::OFFSET2));
         ASSERT_TRUE((*reopened)->render({.format = engrave::RenderFormat::SVG}));
-        ASSERT_NE(restored->front_segment(), nullptr);
-        EXPECT_EQ(restored->front_segment()->user_off2(), PointF());
+        ASSERT_NE(restored->front_value_line_segment(), nullptr);
+        EXPECT_EQ(restored->front_value_line_segment()->offset2, PointF());
         restored->set_property(Pid::SPANNER_TICKS, Fraction(1, 2));
         EXPECT_TRUE(restored->segments_empty());
-        EXPECT_EQ(restored->front_segment(), nullptr);
+        EXPECT_EQ(restored->front_value_line_segment(), nullptr);
     }
 }
 
@@ -6192,10 +6192,10 @@ TEST(Read, LaterSystemsPreserveTheBeginSegmentVisibilityOverride) {
     auto &master = master_of(**opened);
     break_first_measure(master);
     master.ensure_layout();
-    auto *line = master.spanner_list().front();
+    auto *line = to_s_line(master.spanner_list().front());
     ASSERT_EQ(line->nsegments(), 2u);
-    EXPECT_FALSE(line->front_segment()->visible());
-    EXPECT_TRUE(line->back_segment()->visible());
+    EXPECT_FALSE(line->front_value_line_segment()->visible);
+    EXPECT_TRUE(line->back_value_line_segment()->visible);
     EXPECT_TRUE(line->visible());
 }
 
@@ -6208,35 +6208,29 @@ TEST(Read, ShrinkRetiresTailBorrowersWithoutClearingOtherCollisions) {
     master.ensure_layout();
     auto *line = to_s_line(master.spanner_list().front());
     ASSERT_EQ(line->nsegments(), 2u);
-    auto *retired = line->back_segment();
-    auto *tail = retired->system();
-    auto *head = line->front_segment()->system();
+    auto *tail = line->back_value_line_segment()->system;
+    auto *head = line->front_value_line_segment()->system;
     auto *note = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0))->notes().front();
     const RectF keep(100, 200, 3, 4);
-    const RectF remove(110, 210, 5, 6);
     for (auto *system : {head, tail}) {
         for (auto *edge : {&system->staves().front()->skyline().north(), &system->staves().front()->skyline().south()}) {
             edge->elements().emplace_back(keep, note);
-            edge->elements().emplace_back(remove, retired);
         }
     }
     auto *source = master.first_measure()->first(SegmentType::CHORD_REST);
     source->staff_shape(0).add(keep, note);
-    source->staff_shape(0).add(remove, retired);
     master.systems().pop_back();
     master.cmd_state().lock();
-    line->fixup_segments(1, [line] { return line->create_line_segment(); });
+    line->fixup_value_line_segments(1);
     master.cmd_state().unlock();
     master.systems().push_back(tail);
+    EXPECT_FALSE(std::ranges::any_of(tail->segment_refs(), [&](const auto &r) { return r.spanner == line; }));
+    EXPECT_TRUE(std::ranges::any_of(head->segment_refs(), [&](const auto &r) { return r.spanner == line; }));
     for (auto *system : {head, tail}) {
         const auto &skyline = system->staves().front()->skyline();
-        for (const auto *edge : {&skyline.north(), &skyline.south()}) {
-            EXPECT_FALSE(std::ranges::any_of(edge->elements(), [&](const auto &e) { return e.item() == retired; }));
-        }
         EXPECT_TRUE(std::ranges::any_of(skyline.north().elements(), [&](const auto &e) { return e.item() == note && e == keep; }));
     }
     EXPECT_TRUE(std::ranges::any_of(source->staff_shape(0).elements(), [&](const auto &e) { return e.item() == note && e == keep; }));
-    EXPECT_FALSE(std::ranges::any_of(source->staff_shape(0).elements(), [&](const auto &e) { return e.item() == retired; }));
 }
 
 TEST(Read, ShorterRangeLayoutDropsDetachedLineSegmentsAndMatchesFullLayout) {
@@ -6247,12 +6241,12 @@ TEST(Read, ShorterRangeLayoutDropsDetachedLineSegmentsAndMatchesFullLayout) {
     auto &master = master_of(document);
     break_first_measure(master);
     master.ensure_layout();
-    auto *line = master.spanner_list().front();
+    auto *line = to_s_line(master.spanner_list().front());
     ASSERT_EQ(line->nsegments(), 2u);
     line->set_property(Pid::SPANNER_TICKS, Fraction(1, 2));
     master.do_layout_range(Fraction(0, 1), Fraction(2, 1));
     ASSERT_EQ(line->nsegments(), 1u);
-    EXPECT_EQ(line->back_segment()->system(), master.first_measure()->system());
+    EXPECT_EQ(line->back_value_line_segment()->system, master.first_measure()->system());
     const auto range = document.render({.format = engrave::RenderFormat::SVG});
     ASSERT_TRUE(range);
     master.do_layout();
@@ -6444,11 +6438,12 @@ TEST(Read, PartSpannerRelinkClearsLocalPiecesWithoutCopyingMasterOverrides) {
                         EXPECT_NEAR(offset.x() / ::mu::engraving::dpmm, overrides && !position ? 0.5 : 0.0, 1e-6);
                         EXPECT_NEAR(offset.y() / ::mu::engraving::dpmm, overrides && !position ? -0.25 : 0.0, 1e-6);
                     } else {
-                        ASSERT_NE(piece_owner->front_segment(), nullptr);
+                        const auto *front = to_s_line(piece_owner)->front_value_line_segment();
+                        ASSERT_NE(front, nullptr);
                         if (position)
-                            EXPECT_EQ(piece_owner->front_segment()->offset(), PointF());
+                            EXPECT_EQ(front->offset, PointF());
                         else
-                            EXPECT_EQ(piece_owner->front_segment()->color(), muse::draw::Color(0, 0, 0));
+                            EXPECT_EQ(front->color, muse::draw::Color(0, 0, 0));
                     }
                 }
             }
@@ -6588,45 +6583,41 @@ TEST(Read, SpannerSegmentRemovalDetachesEveryGuitarTechnique) {
             continue;
         }
 
-        auto *segment = to_s_line(spanner.get())->create_line_segment();
-        spanner->add(segment);
-        segment->move_to_system(first.get());
+        auto *line = to_s_line(spanner.get());
+        const uint32_t seg_idx = line->get_next_value_line_segment(first.get());
         ASSERT_TRUE(first->is_layout_data_current());
-        ASSERT_EQ(first->spanner_segments().size(), 1u);
-        EXPECT_EQ(first->spanner_segments().front(), segment);
+        ASSERT_EQ(first->segment_refs().size(), 1u);
+        EXPECT_EQ(first->segment_refs().front().spanner, line);
+        EXPECT_EQ(first->segment_refs().front().seg_idx, seg_idx);
 
-        segment->move_to_system(second.get());
+        line->move_value_line_segment_to_system(seg_idx, second.get());
         ASSERT_TRUE(first->is_layout_data_current());
         ASSERT_TRUE(second->is_layout_data_current());
-        EXPECT_TRUE(first->spanner_segments().empty());
-        ASSERT_EQ(second->spanner_segments().size(), 1u);
-        EXPECT_EQ(second->spanner_segments().front(), segment);
+        EXPECT_TRUE(first->segment_refs().empty());
+        ASSERT_EQ(second->segment_refs().size(), 1u);
+        EXPECT_EQ(second->segment_refs().front().spanner, line);
 
-        second->add(segment);
+        line->move_value_line_segment_to_system(seg_idx, nullptr);
         ASSERT_TRUE(second->is_layout_data_current());
-        EXPECT_EQ(second->spanner_segments().size(), 1u);
-        second->remove(segment);
-        ASSERT_TRUE(second->is_layout_data_current());
-        EXPECT_TRUE(second->spanner_segments().empty());
-        EXPECT_EQ(segment->system(), nullptr);
+        EXPECT_TRUE(second->segment_refs().empty());
+        EXPECT_EQ(line->value_line_segment_at(seg_idx)->system, nullptr);
 
-        segment->move_to_system(first.get());
+        line->move_value_line_segment_to_system(seg_idx, first.get());
         ASSERT_TRUE(first->is_layout_data_current());
-        ASSERT_EQ(first->spanner_segments().size(), 1u);
+        ASSERT_EQ(first->segment_refs().size(), 1u);
         spanner->erase_spanner_segments();
         ASSERT_TRUE(first->is_layout_data_current());
-        EXPECT_TRUE(first->spanner_segments().empty());
+        EXPECT_TRUE(first->segment_refs().empty());
 
-        segment = to_s_line(spanner.get())->create_line_segment();
-        spanner->add(segment);
+        const uint32_t seg_idx2 = line->get_next_value_line_segment(first.get());
         {
             std::unique_ptr<System> temporary(Factory::create_system(&master));
             temporary->mutldata();
-            segment->move_to_system(temporary.get());
+            line->move_value_line_segment_to_system(seg_idx2, temporary.get());
             ASSERT_TRUE(temporary->is_layout_data_current());
-            ASSERT_EQ(temporary->spanner_segments().size(), 1u);
+            ASSERT_EQ(temporary->segment_refs().size(), 1u);
         }
-        EXPECT_EQ(segment->system(), nullptr);
+        EXPECT_EQ(line->value_line_segment_at(seg_idx2)->system, nullptr);
         spanner->erase_spanner_segments();
     }
 }

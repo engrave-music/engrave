@@ -133,17 +133,17 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
     bind(result, seen, ElementType::TREMOLOBAR);
     bind(result, seen, ElementType::VOLTA,
          {.spanner_anchor = anchor_measure, .default_pos_above = Sid::VOLTA_POS_ABOVE, .default_pos_below = Sid::VOLTA_POS_ABOVE});
-    bind(result, seen, ElementType::VOLTA_SEGMENT);
+    bind(result, seen, ElementType::VOLTA_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::HAIRPIN,
          {.allow_time_anchor = true,
           .has_voice_assignment_properties = true,
           .spanner_anchor = anchor_segment,
           .default_pos_above = Sid::HAIRPIN_POS_ABOVE,
           .default_pos_below = Sid::HAIRPIN_POS_BELOW});
-    bind(result, seen, ElementType::HAIRPIN_SEGMENT, {.allow_time_anchor = true, .has_voice_assignment_properties = true});
+    bind(result, seen, ElementType::HAIRPIN_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::OTTAVA,
          {.spanner_anchor = anchor_segment, .default_pos_above = Sid::OTTAVA_POS_ABOVE, .default_pos_below = Sid::OTTAVA_POS_BELOW});
-    bind(result, seen, ElementType::OTTAVA_SEGMENT, {.can_be_excluded_from_other_parts = true});
+    bind(result, seen, ElementType::OTTAVA_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::TRILL,
          {.allow_time_anchor = true,
           .spanner_anchor = anchor_segment,
@@ -155,13 +155,13 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
           .spanner_anchor = anchor_segment,
           .default_pos_above = Sid::LET_RING_POS_ABOVE,
           .default_pos_below = Sid::LET_RING_POS_BELOW});
-    bind(result, seen, ElementType::LET_RING_SEGMENT, {.allow_time_anchor = true});
+    bind(result, seen, ElementType::LET_RING_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::GRADUAL_TEMPO_CHANGE,
          {.allow_time_anchor = true,
           .spanner_anchor = anchor_segment,
           .default_pos_above = Sid::TEMPO_CHANGE_POS_ABOVE,
           .default_pos_below = Sid::TEMPO_CHANGE_POS_BELOW});
-    bind(result, seen, ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT, {.allow_time_anchor = true});
+    bind(result, seen, ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::VIBRATO,
          {.allow_time_anchor = true,
           .spanner_anchor = anchor_segment,
@@ -173,43 +173,43 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
           .spanner_anchor = anchor_segment,
           .default_pos_above = Sid::PALM_MUTE_POS_ABOVE,
           .default_pos_below = Sid::PALM_MUTE_POS_BELOW});
-    bind(result, seen, ElementType::PALM_MUTE_SEGMENT, {.allow_time_anchor = true});
+    bind(result, seen, ElementType::PALM_MUTE_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::WHAMMY_BAR,
          {.allow_time_anchor = true,
           .spanner_anchor = anchor_segment,
           .default_pos_above = Sid::WHAMMY_BAR_POS_ABOVE,
           .default_pos_below = Sid::WHAMMY_BAR_POS_BELOW});
-    bind(result, seen, ElementType::WHAMMY_BAR_SEGMENT, {.allow_time_anchor = true});
+    bind(result, seen, ElementType::WHAMMY_BAR_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::RASGUEADO,
          {.allow_time_anchor = true,
           .spanner_anchor = anchor_segment,
           .default_pos_above = Sid::LET_RING_POS_ABOVE,
           .default_pos_below = Sid::LET_RING_POS_BELOW});
-    bind(result, seen, ElementType::RASGUEADO_SEGMENT, {.allow_time_anchor = true});
+    bind(result, seen, ElementType::RASGUEADO_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::HARMONIC_MARK,
          {.allow_time_anchor = true,
           .spanner_anchor = anchor_segment,
           .default_pos_above = Sid::LET_RING_POS_ABOVE,
           .default_pos_below = Sid::LET_RING_POS_BELOW});
-    bind(result, seen, ElementType::HARMONIC_MARK_SEGMENT, {.allow_time_anchor = true});
+    bind(result, seen, ElementType::HARMONIC_MARK_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::PICK_SCRAPE,
          {.allow_time_anchor = true,
           .spanner_anchor = anchor_segment,
           .default_pos_above = Sid::PALM_MUTE_POS_ABOVE,
           .default_pos_below = Sid::PALM_MUTE_POS_BELOW});
-    bind(result, seen, ElementType::PICK_SCRAPE_SEGMENT, {.allow_time_anchor = true});
+    bind(result, seen, ElementType::PICK_SCRAPE_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::TEXTLINE,
          {.allow_time_anchor = true,
           .spanner_anchor = anchor_segment,
           .default_pos_above = Sid::TEXT_LINE_POS_ABOVE,
           .default_pos_below = Sid::TEXT_LINE_POS_BELOW});
-    bind(result, seen, ElementType::TEXTLINE_SEGMENT, {.allow_time_anchor = true});
+    bind(result, seen, ElementType::TEXTLINE_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::PEDAL,
          {.allow_time_anchor = true,
           .spanner_anchor = anchor_segment,
           .default_pos_above = Sid::PEDAL_POS_ABOVE,
           .default_pos_below = Sid::PEDAL_POS_BELOW});
-    bind(result, seen, ElementType::PEDAL_SEGMENT, {.allow_time_anchor = true});
+    bind(result, seen, ElementType::PEDAL_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::LYRICSLINE, {.allow_time_anchor = true, .is_in_spanner_map = false, .spanner_anchor = anchor_segment});
     bind(result, seen, ElementType::LYRICSLINE_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::PARTIAL_LYRICSLINE,
@@ -218,7 +218,7 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
     bind(result, seen, ElementType::GLISSANDO, {.is_in_spanner_map = false, .spanner_anchor = anchor_note});
     bind(result, seen, ElementType::GLISSANDO_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::NOTELINE, {.is_in_spanner_map = false, .spanner_anchor = anchor_note});
-    bind(result, seen, ElementType::NOTELINE_SEGMENT);
+    bind(result, seen, ElementType::NOTELINE_SEGMENT, {.is_engraving_item = false});
     bind(result, seen, ElementType::SPACER);
     bind(result, seen, ElementType::STAFF_STATE);
     bind(result, seen, ElementType::NOTEHEAD);

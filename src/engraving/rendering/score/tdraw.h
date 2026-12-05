@@ -54,11 +54,7 @@ struct FiguredBass;
 struct Fingering;
 struct FretDiagram;
 
-struct GradualTempoChangeSegment;
-
-struct HairpinSegment;
 struct HarpPedalDiagram;
-struct HarmonicMarkSegment;
 struct Harmony;
 
 struct Image;
@@ -68,7 +64,6 @@ struct Jump;
 
 struct KeySig;
 
-struct LetRingSegment;
 struct Lyrics;
 
 struct Marker;
@@ -78,20 +73,13 @@ struct MMRest;
 struct MMRestRange;
 
 struct Note;
-struct NoteLineSegment;
 
 struct Ornament;
 
-struct OttavaSegment;
-
-struct PalmMuteSegment;
 struct Parenthesis;
-struct PedalSegment;
-struct PickScrapeSegment;
 struct PlayCountText;
 struct PlayTechAnnotation;
 
-struct RasgueadoSegment;
 struct RehearsalMark;
 struct Rest;
 
@@ -112,8 +100,8 @@ struct TextBase;
 struct TextBlock;
 struct TextFragment;
 struct Text;
-struct TextLineSegment;
-struct TextLineBaseSegment;
+struct TextLineBase;
+struct TextLineBaseSegmentData;
 struct TimeSig;
 struct TremoloSingleChord;
 struct TremoloTwoChord;
@@ -122,9 +110,6 @@ struct TripletFeel;
 struct Tuplet;
 
 struct ValueTextData;
-struct VoltaSegment;
-
-struct WhammyBarSegment;
 } // namespace mu::engraving
 
 namespace mu::engraving::rendering::score {
@@ -161,11 +146,7 @@ private:
     static void draw(const Fingering *item, muse::draw::Painter *painter);
     static void draw(const FretDiagram *item, muse::draw::Painter *painter);
 
-    static void draw(const GradualTempoChangeSegment *item, muse::draw::Painter *painter);
-
-    static void draw(const HairpinSegment *item, muse::draw::Painter *painter);
     static void draw(const HarpPedalDiagram *item, muse::draw::Painter *painter);
-    static void draw(const HarmonicMarkSegment *item, muse::draw::Painter *painter);
     static void draw(const Harmony *item, muse::draw::Painter *painter);
 
     static void draw(const Image *item, muse::draw::Painter *painter);
@@ -176,7 +157,6 @@ private:
 
     static void draw(const KeySig *item, muse::draw::Painter *painter);
 
-    static void draw(const LetRingSegment *item, muse::draw::Painter *painter);
     static void draw(const Lyrics *item, muse::draw::Painter *painter);
 
     static void draw(const Marker *item, muse::draw::Painter *painter);
@@ -187,19 +167,13 @@ private:
 
     static void draw(const Note *item, muse::draw::Painter *painter);
     static void draw(const NoteHead *item, muse::draw::Painter *painter);
-    static void draw(const NoteLineSegment *item, muse::draw::Painter *painter);
 
     static void draw(const Ornament *item, muse::draw::Painter *painter);
-    static void draw(const OttavaSegment *item, muse::draw::Painter *painter);
 
     static void draw(const Parenthesis *item, muse::draw::Painter *painter);
-    static void draw(const PalmMuteSegment *item, muse::draw::Painter *painter);
-    static void draw(const PedalSegment *item, muse::draw::Painter *painter);
-    static void draw(const PickScrapeSegment *item, muse::draw::Painter *painter);
     static void draw(const PlayCountText *item, muse::draw::Painter *painter);
     static void draw(const PlayTechAnnotation *item, muse::draw::Painter *painter);
 
-    static void draw(const RasgueadoSegment *item, muse::draw::Painter *painter);
     static void draw(const RehearsalMark *item, muse::draw::Painter *painter);
     static void draw(const Rest *item, muse::draw::Painter *painter);
 
@@ -215,7 +189,6 @@ private:
     static void draw(const Tapping *item, muse::draw::Painter *painter);
     static void draw(const TempoText *item, muse::draw::Painter *painter);
     static void draw(const Text *item, muse::draw::Painter *painter);
-    static void draw(const TextLineSegment *item, muse::draw::Painter *painter);
     static void draw(const TimeSig *item, muse::draw::Painter *painter);
     static void draw(const TremoloSingleChord *item, muse::draw::Painter *painter);
     static void draw(const TremoloTwoChord *item, muse::draw::Painter *painter);
@@ -223,15 +196,11 @@ private:
     static void draw(const TripletFeel *item, muse::draw::Painter *painter);
     static void draw(const Tuplet *item, muse::draw::Painter *painter);
 
-    static void draw(const VoltaSegment *item, muse::draw::Painter *painter);
-
-    static void draw(const WhammyBarSegment *item, muse::draw::Painter *painter);
-
     static void draw_text_base(const TextBase *item, muse::draw::Painter *painter);
     static void draw_value_text(const EngravingItem *ctx_owner, const ValueTextData &text, muse::draw::Painter *painter);
     static void draw(const TextBlock &text_block, const TextBase *item, muse::draw::Painter *painter);
     static void draw(const TextFragment &text_fragment, const TextBase *item, muse::draw::Painter *painter);
-    static void draw_text_line_base_segment(const TextLineBaseSegment *item, muse::draw::Painter *painter);
+    static void draw_text_line_base_segment(const TextLineBase *tl, const TextLineBaseSegmentData &seg, muse::draw::Painter *painter);
 
     static void set_mask(const EngravingItem *item, muse::draw::Painter *painter);
 };

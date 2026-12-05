@@ -501,8 +501,7 @@ void PageLayout::repair_shared_spanners(Score &score) {
     bool refit = false;
     for (auto *span : store.score_output().shared_spanners) {
         // Note-anchored copies are laid out with their notes, outside the system spanner pass.
-        if (span->anchor() == Spanner::Anchor::NOTE || (!span->is_slur() && !span->is_s_line() && !span->has_value_line_segments()))
-            continue;
+        if (span->anchor() == Spanner::Anchor::NOTE || (!span->is_slur() && !span->is_s_line() && !span->is_lyrics_line())) continue;
         if (span->is_ottava() && span->staff()->staff_type()->is_tab_staff()) continue;
 
         if (span->is_slur()) {
@@ -553,92 +552,52 @@ void PageLayout::repair_shared_spanners(Score &score) {
             continue;
         }
 
-        if (span->has_value_line_segments()) {
-            SLine *line = static_cast<SLine *>(span);
-            loia::Vec<System *> covered;
-            bool stale = false;
-            Fraction end = line->tick2();
-            for (auto *system : systems) {
-                const auto *first = system->first_measure();
-                if (!first) continue;
-                if (first->tick() > end) break;
-                if (line->tick() >= system->end_tick() || end == first->tick() || !system->staff(line->staff_idx())->show()) {
-                    continue;
-                }
-                const LineSegmentDataBase *segment = nullptr;
-                const size_t n = line->value_line_segment_count();
-                for (size_t i = 0; i < n; ++i) {
-                    const LineSegmentDataBase *cand = line->value_line_segment_at(i);
-                    if (cand && cand->system == system) {
-                        segment = cand;
-                        break;
-                    }
-                }
-                stale |= !segment || segment->authored_ordinal != covered.size();
-                covered.push_back(system);
-            }
-            const size_t n = line->value_line_segment_count();
-            for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
-                const LineSegmentDataBase *seg = line->value_line_segment_at(i);
-                if (!seg || !seg->system || std::ranges::contains(covered, seg->system)) continue;
-                line->move_value_line_segment_to_system(i, nullptr);
-                stale = true;
-            }
-            if (!stale) continue;
-            refit = true;
-
-            for (auto *system : covered) {
-                line->get_next_value_line_segment(system);
-            }
-            line->sort_value_line_segments_by_system();
-            continue;
-        }
-
+        SLine *line = static_cast<SLine *>(span);
         loia::Optional<PlacementV> placement;
-        if (span->is_hairpin()) {
-            auto *hairpin = to_hairpin(span);
+        if (line->is_hairpin()) {
+            auto *hairpin = to_hairpin(line);
             hairpin->mutldata()->voice_placement = hairpin->directed_placement();
             placement = hairpin->placement();
         }
 
         loia::Vec<System *> covered;
         bool stale = false;
-        Fraction end = span->tick2();
-        const bool layout_on_end_boundary = span->is_pedal() && to_pedal(span)->connect45_hook_to_next();
+        Fraction end = line->tick2();
+        const bool layout_on_end_boundary = line->is_pedal() && to_pedal(line)->connect45_hook_to_next();
         for (auto *system : systems) {
             const auto *first = system->first_measure();
             if (!first) continue;
             if (first->tick() > end) break;
-            if (span->tick() >= system->end_tick() || (!layout_on_end_boundary && end == first->tick()) ||
-                !system->staff(span->staff_idx())->show()) {
+            if (line->tick() >= system->end_tick() || (!layout_on_end_boundary && end == first->tick()) ||
+                !system->staff(line->staff_idx())->show()) {
                 continue;
             }
-            const auto &segments = span->spanner_segments();
-            const auto existing = std::ranges::find(segments, system, &SpannerSegment::system);
-            auto *segment = existing == segments.end() ? nullptr : *existing;
-            stale |= !segment || segment->authored_child.ordinal != covered.size() || (placement && segment->placement() != *placement);
+            const LineSegmentDataBase *segment = nullptr;
+            const size_t n = line->value_line_segment_count();
+            for (size_t i = 0; i < n; ++i) {
+                const LineSegmentDataBase *cand = line->value_line_segment_at(i);
+                if (cand && cand->system == system) {
+                    segment = cand;
+                    break;
+                }
+            }
+            stale |= !segment || segment->authored_ordinal != covered.size() || (placement && segment->placement != *placement);
             covered.push_back(system);
         }
-        auto &segments = span->mutldata()->segments;
-        for (auto *segment : segments) {
-            if (!segment->system() || std::ranges::contains(covered, segment->system())) continue;
-            store.retire_spanner_borrowers(*segment);
-            segment->move_to_system(nullptr);
+        const size_t n = line->value_line_segment_count();
+        for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
+            const LineSegmentDataBase *seg = line->value_line_segment_at(i);
+            if (!seg || !seg->system || std::ranges::contains(covered, seg->system)) continue;
+            line->move_value_line_segment_to_system(i, nullptr);
             stale = true;
         }
         if (!stale) continue;
         refit = true;
 
-        // Reserve every segment before any curve is computed: a segment on
-        // the last page may already occupy the first ordinal.
         for (auto *system : covered) {
-            TLayout::get_next_layout_system_segment(span, system,
-                                                    [span]() -> SpannerSegment * { return to_s_line(span)->create_line_segment(); });
+            line->get_next_value_line_segment(system);
         }
-        std::ranges::stable_sort(segments, {}, [](auto *segment) {
-            const auto *system = segment->system();
-            return system ? system->first_measure()->tick() : Fraction::max();
-        });
+        line->sort_value_line_segments_by_system();
     }
     if (!refit) return;
 

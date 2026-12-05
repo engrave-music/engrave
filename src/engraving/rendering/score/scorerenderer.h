@@ -60,7 +60,6 @@ enum class KerningType : unsigned char;
 struct KeySig;
 
 struct SLine;
-struct LineSegment;
 struct Lyrics;
 
 struct Parenthesis;
@@ -75,7 +74,6 @@ struct StaffText;
 
 struct TextBase;
 struct Text;
-struct TextLineBaseSegment;
 struct TimeSig;
 } // namespace mu::engraving
 
@@ -118,7 +116,6 @@ struct ScoreRenderer {
 
     //! TODO Investigation is required, probably these functions or their calls should not be.
     // Other
-    void layout_text_line_base_segment(TextLineBaseSegment *item);
     void layout_beam1(Beam *item);
     void layout_stem(Chord *item);
 
@@ -132,10 +129,10 @@ private:
     static constexpr bool is_supported_ptr_v = loia::is_pointer_v<T> && (loia::is_convertible_v<T, Ts *> || ...);
 
     template <typename T>
-    static constexpr bool is_supported_v = loia::is_same_v<T, EngravingItem *> ||
-                                           is_supported_ptr_v<T, Accidental, Arpeggio, BarLine, Box, Clef, Dynamic, FiguredBassItem,
-                                                              FretDiagram, Harmony, Image, KeySig, SLine, LineSegment, Lyrics, Parenthesis,
-                                                              Rest, Spanner, Slur, SlurTie, Spacer, StaffText, TextBase, Text, TimeSig>;
+    static constexpr bool is_supported_v =
+        loia::is_same_v<T, EngravingItem *> ||
+        is_supported_ptr_v<T, Accidental, Arpeggio, BarLine, Box, Clef, Dynamic, FiguredBassItem, FretDiagram, Harmony, Image, KeySig,
+                           SLine, Lyrics, Parenthesis, Rest, Spanner, Slur, SlurTie, Spacer, StaffText, TextBase, Text, TimeSig>;
 
     struct ScratchLayouts;
     loia::Optional<loia::Box<ScratchLayouts>> scratch_layouts_;

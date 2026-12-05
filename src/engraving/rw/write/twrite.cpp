@@ -723,11 +723,8 @@ void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &x
             auto segment_subtype = [&](uint32_t idx) -> SpannerSegmentType {
                 if (role == AuthoredChildRole::HOLD_LINE && owner->is_guitar_bend()) {
                     if (const auto *seg = to_guitar_bend(owner)->hold_segment_at(idx)) return seg->segment_type;
-                } else if (owner->is_spanner() && to_spanner(owner)->has_value_line_segments()) {
+                } else if (owner->is_spanner() && !owner->is_slur_tie()) {
                     if (const auto *seg = static_cast<const SLine *>(owner)->value_line_segment_at(idx)) return seg->segment_type;
-                } else if (owner->is_spanner()) {
-                    const auto &segs = to_spanner(owner)->spanner_segments();
-                    if (idx < segs.size()) return segs[idx]->spanner_segment_type();
                 }
                 return idx == 0 ? SpannerSegmentType::BEGIN : SpannerSegmentType::MIDDLE;
             };

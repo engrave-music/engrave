@@ -69,21 +69,9 @@ void Autoplace::autoplace_measure_element(const EngravingItem *item, EngravingIt
     do_autoplace_element(item, ldata, system, above, add, min_skyline_horizontal_clearance, spatium);
 }
 
-void Autoplace::autoplace_spanner_segment(const SpannerSegment *item, EngravingItem::LayoutData *ldata) {
-    if (item->spanner()->anchor() == Spanner::Anchor::NOTE) {
-        return;
-    }
-    const System *system = item->system();
-    IF_ASSERT_FAILED(system) { return; }
-    const double mag = !item->system_flag() && !item->spanner()->system_flag() ? item->staff()->staff_mag(item->spanner()->tick()) : 1.0;
-    const double spatium = item->style().spatium() * mag;
-
-    const bool above = item->spanner()->place_above();
-    do_autoplace_element(item, ldata, system, above, /* add = */ false, /* minSkylineHorizontalClearance = */ 0.0, spatium);
-}
-
 void Autoplace::autoplace_spanner_segment(const Spanner *spanner, const System *system, ElementType seg_type, const Shape &shape,
-                                          Spatium min_distance, bool autoplace, PointF &pos, staff_idx_t staff_idx_override) {
+                                          Spatium min_distance, bool autoplace, PointF &pos, staff_idx_t staff_idx_override,
+                                          uint32_t seg_idx) {
     if (!spanner || spanner->anchor() == Spanner::Anchor::NOTE) {
         return;
     }
@@ -92,7 +80,7 @@ void Autoplace::autoplace_spanner_segment(const Spanner *spanner, const System *
         return;
     }
 
-    const staff_idx_t staff_idx = staff_idx_override != muse::nidx ? staff_idx_override : spanner->effective_staff_idx();
+    const staff_idx_t staff_idx = staff_idx_override != muse::nidx ? staff_idx_override : spanner->effective_staff_idx_on_system(system);
     if (staff_idx == muse::nidx) {
         return;
     }
@@ -106,7 +94,7 @@ void Autoplace::autoplace_spanner_segment(const Spanner *spanner, const System *
     SysStaff *sys_staff = system->staff(staff_idx);
     SkylineLine &staff_skyline = above ? sys_staff->skyline().north() : sys_staff->skyline().south();
     Shape translated = shape.translated(pos);
-    const double yd = distance_to_move_item(spanner, seg_type, staff_skyline, translated, above, 0.0, min_dist);
+    const double yd = distance_to_move_item(spanner, seg_type, staff_skyline, translated, above, 0.0, min_dist, seg_idx);
     pos.ry() += yd;
 }
 
@@ -116,13 +104,14 @@ double Autoplace::distance_to_move_item(const EngravingItem *item, const Skyline
 }
 
 double Autoplace::distance_to_move_item(const EngravingItem *item, ElementType item_type, const SkylineLine &staff_skyline,
-                                        const Shape &shape, bool above, double min_skyline_horizontal_clearance, double min_distance) {
-    const SkylineLine filtered_skyline = staff_skyline.get_filtered_copy([item, item_type](const ShapeElement &shape_el) {
+                                        const Shape &shape, bool above, double min_skyline_horizontal_clearance, double min_distance,
+                                        uint32_t seg_idx) {
+    const SkylineLine filtered_skyline = staff_skyline.get_filtered_copy([item, item_type, seg_idx](const ShapeElement &shape_el) {
         const EngravingItem *skyline_item = shape_el.item();
         if (!skyline_item) {
             return false;
         }
-        return items_should_ignore_each_other(item, item_type, skyline_item, shape_el.type());
+        return items_should_ignore_each_other(item, item_type, skyline_item, shape_el.type(), seg_idx);
     });
 
     if (filtered_skyline.elements().empty()) {
@@ -162,15 +151,8 @@ void Autoplace::do_autoplace_element(const EngravingItem *item, EngravingItem::L
 
     SysStaff *sys_staff = system->staff(staff_idx);
     SkylineLine &staff_skyline = above ? sys_staff->skyline().north() : sys_staff->skyline().south();
-    // TODO [J.M] staffOffset will be applied twice for spanner segments.
-    // We really need to sort out staffOffset and have it applied as early and infrequently as possible. Can't keep up with ~30 callsites
-    // Shape shape = item->ldata()->shape().translate(item->systemPos() - item->offset() + item->staffOffset());
     Shape shape = item->ldata()->shape();
-    if (item->is_spanner_segment()) {
-        shape.translate(item->ldata()->pos());
-    } else {
-        shape.translate(item->system_pos() - item->offset() + item->staff_offset());
-    }
+    shape.translate(item->system_pos() - item->offset() + item->staff_offset());
 
     const double yd = distance_to_move_item(item, staff_skyline, shape, above, min_skyline_horizontal_clearance, min_distance);
 
@@ -187,15 +169,12 @@ bool Autoplace::items_should_ignore_each_other(const EngravingItem *item_to_auto
 }
 
 bool Autoplace::items_should_ignore_each_other(const EngravingItem *item_to_autoplace, ElementType type1,
-                                               const EngravingItem *item_in_skyline, ElementType type2) {
+                                               const EngravingItem *item_in_skyline, ElementType type2, uint32_t seg_idx1) {
     if (item_to_autoplace == item_in_skyline && type1 == type2) {
         return true;
     }
 
     const EngravingItem *skyline_item_owner = item_in_skyline->ownership_parent_item();
-    if (type2 == ElementType::TEXT && skyline_item_owner && skyline_item_owner->is_s_line_segment()) {
-        return items_should_ignore_each_other(item_to_autoplace, type1, skyline_item_owner, skyline_item_owner->type());
-    }
 
     if (type1 == ElementType::TIMESIG) {
         return type2 != ElementType::KEYSIG;
@@ -256,6 +235,6 @@ bool Autoplace::items_should_ignore_each_other(const EngravingItem *item_to_auto
         return item_to_autoplace->find_ancestor(ElementType::SEGMENT) != item_in_skyline->find_ancestor(ElementType::SEGMENT);
     }
 
-    return item_to_autoplace->ldata()->item_snapped_before() == item_in_skyline ||
-           item_to_autoplace->ldata()->item_snapped_after() == item_in_skyline;
+    const SnapNode node{const_cast<EngravingItem *>(item_to_autoplace), seg_idx1};
+    return snap_node_before(node).item == item_in_skyline || snap_node_after(node).item == item_in_skyline;
 }

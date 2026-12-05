@@ -65,18 +65,6 @@ static const ElementStyle ottava_style = ElementStyle::of(
     StyledProperty{Sid::OTTAVA_BEGIN_FILLED_ARROW_HEIGHT, Pid::BEGIN_FILLED_ARROW_HEIGHT},
     StyledProperty{Sid::OTTAVA_BEGIN_FILLED_ARROW_WIDTH, Pid::BEGIN_FILLED_ARROW_WIDTH});
 
-OttavaSegment::OttavaSegment(Ottava *sp) : TextLineBaseSegment(ElementType::OTTAVA_SEGMENT, sp, ElementFlag::ON_STAFF) {
-    text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-    end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-}
-
-EngravingObject *OttavaSegment::property_delegate_impl(Pid pid) const {
-    if (pid == Pid::OTTAVA_TYPE || pid == Pid::NUMBERS_ONLY) {
-        return spanner();
-    }
-    return TextLineBaseSegment::property_delegate_impl(pid);
-}
-
 void Ottava::set_ottava_type(OttavaType val) {
     if (ottava_type_ == val) {
         return;
@@ -88,14 +76,6 @@ void Ottava::set_ottava_type(OttavaType val) {
 void Ottava::set_numbers_only(bool val) { numbers_only_ = val; }
 
 void Ottava::set_placement(PlacementV p) { TextLineBase::set_placement(p); }
-
-void OttavaSegment::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
-    if (id == Pid::OTTAVA_TYPE || id == Pid::NUMBERS_ONLY) {
-        EngravingObject::change_property_impl(id, v, ps);
-    } else {
-        EngravingObject::change_property_impl(id, v, ps);
-    }
-}
 
 void Ottava::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
     if (id == Pid::OTTAVA_TYPE || id == Pid::NUMBERS_ONLY) {
@@ -162,15 +142,6 @@ Ottava::Ottava(const Ottava &o) : TextLineBase(o) {
 }
 
 int Ottava::pitch_shift() const { return ::mu::engraving::ottava_default[int(ottava_type_)].shift; }
-
-static const ElementStyle ottava_segment_style = ElementStyle::of(StyledProperty{Sid::OTTAVA_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
-LineSegment *Ottava::create_line_segment_impl() {
-    OttavaSegment *os = new OttavaSegment(this);
-    os->set_track(track());
-    os->init_element_style(&::ottava_segment_style);
-    return os;
-}
 
 PropertyValue Ottava::get_property_impl(Pid property_id) const {
     switch (property_id) {

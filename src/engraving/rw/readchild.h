@@ -15,22 +15,14 @@ AuthoredChildKey &read_child_key(const EngravingItem &item, Context &ctx) {
 }
 
 template <typename Context>
-EngravingItem *read_child_owner(const EngravingItem &item, Context &ctx) {
+EngravingItem *read_child_owner(const EngravingItem &item, Context &) {
     auto *owner = item.ownership_parent_item();
     if (!owner) return nullptr;
-    if (item.is_spanner_segment() && nested_spanner_role(read_child_key(*owner, ctx).role))
-        owner = owner->ownership_parent_item();
-    else if (read_child_key(item, ctx).role == AuthoredChildRole::SEGMENT_TEXT && owner->is_spanner_segment())
-        owner = static_cast<SpannerSegment *>(owner)->spanner();
     return authored_override_table(owner) ? owner : nullptr;
 }
 
 template <typename Context>
 void begin_child_read(EngravingItem &item, AuthoredChildKey key, Context &ctx) {
-    if (item.is_spanner_segment()) {
-        const auto parent_key = read_child_key(*item.ownership_parent_item(), ctx);
-        if (nested_spanner_role(parent_key.role)) key = {parent_key.role, key.ordinal, 0, 1};
-    }
     read_child_key(item, ctx) = key;
 }
 

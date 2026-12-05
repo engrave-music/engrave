@@ -542,12 +542,12 @@ loia::String ExportMusicXml::positioning_attributes(const EngravingItem *source,
 
     const SLine *span = el->is_s_line() ? to_s_line(el) : nullptr;
 
-    if (span && span->has_value_line_segments()) {
+    if (span) {
         if (span->value_line_segment_count() > 0) {
             if (is_span_start) {
                 const LineSegmentDataBase *seg = span->front_value_line_segment();
                 rel.set_x(seg->offset.x());
-                def.set_y(seg->pos.y());
+                def.set_y(seg->effective_pos().y());
             } else {
                 const LineSegmentDataBase *seg = span->back_value_line_segment();
                 rel.set_x(seg->offset.x() + seg->offset2.x());
@@ -555,34 +555,6 @@ loia::String ExportMusicXml::positioning_attributes(const EngravingItem *source,
         } else {
             def = el->ldata()->pos();
             rel = el->offset();
-        }
-    } else if (span && !span->segments_empty()) {
-        if (is_span_start) {
-            const LineSegment *seg = span->front_segment();
-            const PointF offset = seg->offset();
-            const PointF p = seg->pos();
-            rel.set_x(offset.x());
-            def.set_y(p.y());
-
-            //LOGD("sline start seg %p seg->pos x,y %f %f seg->userOff x,y %f %f spatium %f",
-            //       seg, p.x(), p.y(), seg->offset().x(), seg->offset().y(), seg->spatium());
-        } else {
-            const LineSegment *seg = span->back_segment();
-            const PointF user_off = seg->offset(); // This is the offset accessible from the Properties panel
-            const PointF user_off2 =
-                seg->user_off2(); // Offset of the actual dragged anchor, which doesn't affect the Properties panel offset
-            //auto pos = seg->pos();
-            //auto pos2 = seg->pos2();
-
-            //LOGD("sline stop seg %p seg->pos2 x,y %f %f seg->userOff2 x,y %f %f spatium %f",
-            //       seg, pos2.x(), pos2.y(), seg->userOff2().x(), seg->userOff2().y(), seg->spatium());
-
-            // For an SLine, the actual offset equals the sum of userOff and userOff2,
-            // as userOff moves the SLine as a whole
-            rel.set_x(user_off.x() + user_off2.x());
-
-            // Following would probably required for non-horizontal SLines:
-            //defaultY = pos.y() + pos2.y();
         }
     } else {
         def = el->ldata()->pos(); // Note: for some elements, Finale Notepad seems to work slightly better w/o default-x
@@ -5370,15 +5342,15 @@ void ExportMusicXml::text_line(TextLineBase const *const tl, staff_idx_t staff, 
         }
         hook_type = tl->begin_hook_type();
         hook_height = tl->begin_hook_height().val();
-        if (!tl->segments_empty()) {
-            p = tl->front_segment()->offset();
+        if (const LineSegmentDataBase *seg = tl->front_value_line_segment()) {
+            p = seg->offset;
         }
         type = "start";
     } else {
         hook_type = tl->end_hook_type();
         hook_height = tl->end_hook_height().val();
-        if (!tl->segments_empty()) {
-            p = (to_line_segment(tl->back_segment()))->user_off2();
+        if (const LineSegmentDataBase *seg = tl->back_value_line_segment()) {
+            p = seg->offset2;
         }
         type = "stop";
     }

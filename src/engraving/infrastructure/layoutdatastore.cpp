@@ -539,7 +539,7 @@ void LayoutDataStore::delete_layout_child(EngravingItem *item) {
 
 void LayoutDataStore::delete_unborrowed_scratch(EngravingItem *item) {
     if (!item) return;
-    assert(!item->layout_data_ || (!item->layout_data_->item_snapped_before() && !item->layout_data_->item_snapped_after()));
+    assert(!item->layout_data_ || (!item->layout_data_->snapped_before() && !item->layout_data_->snapped_after()));
     assert(!item->shared_item());
     assert(item->origin_items().empty());
 #ifndef NDEBUG
@@ -555,8 +555,6 @@ void LayoutDataStore::delete_unborrowed_scratch(EngravingItem *item) {
     BoolGuard bound_guard(bound_store ? bound_store->suppress_shape_prune_ : unused_bound, true);
     delete item;
 }
-
-void LayoutDataStore::retire_spanner_borrowers(const SpannerSegment &segment) { retire_shape_borrowers(segment); }
 
 void LayoutDataStore::retire_shape_borrowers(const EngravingItem &retired) {
     if (clearing_ || suppress_shape_prune_ || is_retired_in_flight(retired)) return;

@@ -47,23 +47,6 @@ static constexpr OttavaDefault ottava_default[] = {
     {OttavaType::OTTAVA_15MB, -24, "15mb"}, {OttavaType::OTTAVA_22MA, 36, "22ma"}, {OttavaType::OTTAVA_22MB, -36, "22mb"},
 };
 
-struct Ottava;
-
-struct OttavaSegment final : TextLineBaseSegment {
-private:
-    DECLARE_CLASSOF(ElementType::OTTAVA_SEGMENT)
-
-public:
-    OttavaSegment(Ottava *sp);
-
-    Ottava *ottava() const { return (Ottava *) spanner(); }
-
-    EngravingObject *property_delegate_impl(Pid) const;
-    void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
-};
-
-//   @P ottavaType  enum (Ottava.OTTAVA_8VA, .OTTAVA_8VB, .OTTAVA_15MA, .OTTAVA_15MB, .OTTAVA_22MA, .OTTAVA_22MB)
-
 struct Ottava final : TextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::OTTAVA)
@@ -82,7 +65,6 @@ public:
 
     void set_placement(PlacementV);
 
-    LineSegment *create_line_segment_impl();
     int pitch_shift() const;
 
     PropertyValue get_property_impl(Pid property_id) const;
@@ -97,8 +79,6 @@ public:
     void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
 
 private:
-
-    friend struct OttavaSegment;
     friend struct PropertyDispatch;
 
     void update_styled_properties();

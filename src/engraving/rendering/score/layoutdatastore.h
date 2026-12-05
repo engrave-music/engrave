@@ -24,7 +24,6 @@ struct Page;
 struct Score;
 struct SharedPart;
 struct Spanner;
-struct SpannerSegment;
 struct System;
 struct Tuplet;
 } // namespace mu::engraving
@@ -66,7 +65,6 @@ struct LayoutDataStore {
     void retire_measure_borrowers(Measure &measure);
     Beam *create_beam();
     void retire_beam_borrowers(const BeamBase &beam);
-    void retire_spanner_borrowers(const SpannerSegment &segment);
     void register_shape_borrower(EngravingItem &owner);
     void retire_shape_borrowers(const EngravingItem &item);
     void retire_item_borrowers(const EngravingItem &item);

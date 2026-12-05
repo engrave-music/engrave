@@ -29,7 +29,7 @@
 #include "textlinebase.h"
 
 namespace mu::engraving {
-struct GradualTempoChangeSegment;
+struct TempoText;
 
 struct GradualTempoChange : TextLineBase {
 private:
@@ -37,8 +37,6 @@ private:
 
 public:
     GradualTempoChange(DummyParentOr<EngravingItem> parent);
-
-    LineSegment *create_line_segment_impl();
 
     GradualTempoChangeType tempo_change_type() const;
     ChangeMethod easing_method() const;
@@ -58,6 +56,9 @@ public:
     bool adjust_for_rehearsal_mark(bool start) const;
     PointF line_pos_impl(Grip grip, System **system) const;
 
+    SnapNode find_element_to_snap_before(const System *sys) const;
+    TempoText *find_element_to_snap_after(const TextLineBaseSegmentData &seg) const;
+
 private:
     GradualTempoChangeType tempo_change_type_ = GradualTempoChangeType::UNDEFINED;
     ChangeMethod tempo_easing_method_ = ChangeMethod::NORMAL;
@@ -66,23 +67,6 @@ private:
     bool snap_to_item_after_ = true;
 
     bool align_right_of_rehearsal_mark_ = true;
-
-    friend struct GradualTempoChangeSegment;
-};
-
-struct GradualTempoChangeSegment : TextLineBaseSegment {
-private:
-    DECLARE_CLASSOF(ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT)
-
-public:
-    GradualTempoChangeSegment(GradualTempoChange *annotation);
-
-    GradualTempoChange *tempo_change() const;
-
-    GradualTempoChangeSegment *find_element_to_snap_before() const;
-    TempoText *find_element_to_snap_after() const;
-
-    friend struct GradualTempoChange;
 };
 } // namespace mu::engraving
 

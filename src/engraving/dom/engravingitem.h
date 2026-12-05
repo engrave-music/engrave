@@ -121,6 +121,30 @@ enum class KerningType : unsigned char {
 // ea2b00ee48 (times 100) and must not move when enumerators are added or deleted.
 int default_z(ElementType type);
 
+struct SnapNode {
+    static constexpr uint32_t no_segment = UINT32_MAX;
+
+    EngravingItem *item = nullptr;
+    uint32_t seg_idx = no_segment;
+
+    bool is_segment() const noexcept { return seg_idx != no_segment; }
+
+    explicit operator bool() const noexcept { return item != nullptr; }
+
+    bool operator==(const SnapNode &) const noexcept = default;
+};
+
+SnapNode snap_node_before(const SnapNode &node);
+SnapNode snap_node_after(const SnapNode &node);
+const System *snap_node_system(const SnapNode &node);
+void connect_snap_nodes(SnapNode before, SnapNode after);
+void disconnect_snap_before(SnapNode node);
+void disconnect_snap_after(SnapNode node);
+void disconnect_snap_node(SnapNode node);
+void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
+void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
+void scan_connected_snap_chain(SnapNode start, const System *system, loia::FnRef<void(SnapNode)> func);
+
 struct ItemLayoutData {
 
     struct SharingLinks {
@@ -231,19 +255,19 @@ struct ItemLayoutData {
 
     const Shape &mask() const { return mask_; }
 
-    void connect_item_snapped_before(EngravingItem *item_before);
-    void disconnect_item_snapped_before();
-    void connect_item_snapped_after(EngravingItem *item_after);
-    void disconnect_item_snapped_after();
+    void connect_snapped_before(SnapNode before);
+    void disconnect_snapped_before();
+    void connect_snapped_after(SnapNode after);
+    void disconnect_snapped_after();
 
     void disconnect_snapped_items() {
-        disconnect_item_snapped_before();
-        disconnect_item_snapped_after();
+        disconnect_snapped_before();
+        disconnect_snapped_after();
     }
 
-    EngravingItem *item_snapped_before() const { return item_snapped_before_; }
+    SnapNode snapped_before() const noexcept { return {snapped_before_item_, decode_snap_seg(snapped_before_seg_)}; }
 
-    EngravingItem *item_snapped_after() const { return item_snapped_after_; }
+    SnapNode snapped_after() const noexcept { return {snapped_after_item_, decode_snap_seg(snapped_after_seg_)}; }
 
     void dump(loia::String &out) const;
 
@@ -292,22 +316,48 @@ protected:
 
     friend struct EngravingItem;
     friend struct rendering::score::LayoutDataStore;
+    friend void set_snap_before_raw(SnapNode node, SnapNode value);
+    friend void set_snap_after_raw(SnapNode node, SnapNode value);
+    friend void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
+    friend void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
+
+    static constexpr uint16_t k_no_snap_seg = UINT16_MAX;
+
+    static constexpr uint32_t decode_snap_seg(uint16_t v) noexcept {
+        return v == k_no_snap_seg ? SnapNode::no_segment : static_cast<uint32_t>(v);
+    }
+
+    static constexpr uint16_t encode_snap_seg(uint32_t v) noexcept {
+        return v == SnapNode::no_segment ? k_no_snap_seg : static_cast<uint16_t>(v);
+    }
+
+    void set_snapped_before_raw(SnapNode v) noexcept {
+        snapped_before_item_ = v.item;
+        snapped_before_seg_ = encode_snap_seg(v.seg_idx);
+    }
+
+    void set_snapped_after_raw(SnapNode v) noexcept {
+        snapped_after_item_ = v.item;
+        snapped_after_seg_ = encode_snap_seg(v.seg_idx);
+    }
 
     void register_shape_borrower();
 
     const EngravingItem *item_ = nullptr;
-    bool is_skip_draw_ = false;
-    bool has_pos_ = false;
-    bool has_shape_ = false;
-    bool has_mask_ = false;
-    bool in_shape_borrowers_ = false;
+    bool is_skip_draw_ : 1 = false;
+    bool has_pos_ : 1 = false;
+    bool has_shape_ : 1 = false;
+    bool has_mask_ : 1 = false;
+    bool in_shape_borrowers_ : 1 = false;
+    uint16_t snapped_before_seg_ = k_no_snap_seg;
+    uint16_t snapped_after_seg_ = k_no_snap_seg;
     double mag_ = 1.0; // standard magnification (derived value)
     PointF pos_;       // Reference position, relative to _parent, set by autoplace
     Shape shape_;
     Shape mask_;
 
-    EngravingItem *item_snapped_before_ = nullptr;
-    EngravingItem *item_snapped_after_ = nullptr;
+    EngravingItem *snapped_before_item_ = nullptr;
+    EngravingItem *snapped_after_item_ = nullptr;
 };
 
 static_assert(!__is_polymorphic(ItemLayoutData));
@@ -497,6 +547,7 @@ public:
     void set_staff_idx(staff_idx_t val);
     staff_idx_t effective_staff_idx() const; // for system objects migrating
     staff_idx_t effective_staff_idx_impl() const;
+    staff_idx_t effective_staff_idx_on_system(const System *system) const;
     bool is_top_system_object() const;
     staff_idx_t v_staff_idx() const;
     staff_idx_t v_staff_idx_impl() const;
@@ -669,7 +720,7 @@ public:
 
     bool is_layout_data_current() const;
 
-    void scan_connected_items_in_snapping_chain(const System *system, loia::FnRef<void(EngravingItem *)> func) const;
+    void scan_connected_items_in_snapping_chain(const System *system, loia::FnRef<void(SnapNode)> func) const;
 
     Shape shape(LdAccess mode = LdAccess::CHECK) const { return ldata()->shape(mode); }
 
@@ -785,6 +836,8 @@ private:
     friend struct ItemLayoutData;
     friend struct rendering::score::LayoutDataStore;
     friend struct EngravingObject;
+    friend void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
+    friend void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
     void transfer_layout_data(Score *destination);
 
     SharingLinks &mut_sharing_links();
@@ -828,3 +881,14 @@ public:
 
 extern bool element_less_than(const EngravingItem *const, const EngravingItem *const);
 } // namespace mu::engraving
+
+namespace loia {
+template <>
+struct Hash<mu::engraving::SnapNode> {
+    using is_avalanching = void;
+
+    [[nodiscard]] u64 operator()(const mu::engraving::SnapNode &node) const noexcept {
+        return hash_combine(hash_u64(reinterpret_cast<uintptr_t>(node.item)), hash_u64(node.seg_idx));
+    }
+};
+} // namespace loia

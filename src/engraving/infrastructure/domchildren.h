@@ -74,12 +74,7 @@ void for_each_layout_payload_child(const EngravingItem &owner, const EngravingIt
             for (auto *seg : meas_data->segments) visit(seg);
             break;
         }
-        default:
-            if (owner.is_spanner() || owner.type() == ElementType::TEXTLINE_BASE) {
-                const auto *span_data = static_cast<const Spanner::LayoutData *>(&data);
-                for (auto *seg : span_data->segments) visit(seg);
-            }
-            break;
+        default: break;
     }
 }
 
@@ -92,11 +87,6 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
         auto *cr = to_chord_rest(&item);
         for (auto *lyric : cr->lyrics()) visit(lyric);
         for (auto *el : cr->el()) visit(el);
-    }
-    if (item.is_text_line_base_segment()) {
-        auto *seg = to_text_line_base_segment(&item);
-        visit(seg->text());
-        visit(seg->end_text());
     }
     if (item.is_measure_base()) {
         auto *mb = to_measure_base(&item);

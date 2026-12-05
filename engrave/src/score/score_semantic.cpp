@@ -117,10 +117,6 @@ const char *staff_group(StaffGroup group) {
 }
 
 loia::String canonical_subtype(const EngravingItem *item) {
-    if (item->is_spanner_segment()) {
-        item = to_spanner_segment(item)->spanner();
-        if (!item) return {};
-    }
     if (item->is_slur_tie()) {
         switch (to_slur_tie(item)->style_type()) {
             case SlurStyleType::SOLID: return "solid";

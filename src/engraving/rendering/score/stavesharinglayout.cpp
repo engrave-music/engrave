@@ -1659,10 +1659,13 @@ void StaveSharingLayout::make_shared_spanners(StaveSharingContext &ctx) {
             shared_spanner->set_property(Pid::VOICE_ASSIGNMENT, VoiceAssignment::ALL_VOICE_IN_STAFF);
         }
         if (shared_spanner->is_hairpin() && to_hairpin(shared_spanner)->voice_assignment() != old_assignment) {
-            for (auto *segment : shared_spanner->spanner_segments()) {
-                if (!segment->system()) continue;
-                output(shared_spanner).retire_spanner_borrowers(*segment);
-                segment->move_to_system(nullptr);
+            Hairpin *hp = to_hairpin(shared_spanner);
+            const size_t seg_count = hp->value_line_segment_count();
+            for (uint32_t i = 0; i < static_cast<uint32_t>(seg_count); ++i) {
+                if (auto *segment = hp->text_line_segment_at(i); segment && segment->system) {
+                    output(shared_spanner).retire_shape_borrowers(*shared_spanner);
+                    hp->move_value_line_segment_to_system(i, nullptr);
+                }
             }
         }
     }

@@ -22,43 +22,60 @@
 
 #include "textlinebase.h"
 
-#include "engraving/dom/dummyparent.h"
-#include "engraving/rendering/score/scorerenderer.h"
-#include "factory.h"
 #include "global/types/text_ops.h"
 #include "log.h"
 #include "score.h"
 #include "system.h"
-#include "text.h"
 
 using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
-//---------------------------------------------------------
-//   TextLineBaseSegment
-//---------------------------------------------------------
-
-TextLineBaseSegment::TextLineBaseSegment(const ElementType &type, TextLineBase *sp, ElementFlags f) : LineSegment(type, sp, f) {
-    text_ = Factory::create_text(this, TextStyleType::DEFAULT);
-    end_text_ = Factory::create_text(this, TextStyleType::DEFAULT);
+TextLineBase::LayoutData::~LayoutData() noexcept {
+    if (!segments.empty() && item_) {
+        Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
+        for (uint32_t i = 0; i < static_cast<uint32_t>(segments.size()); ++i) {
+            TextLineBaseSegmentData &seg = segments[i];
+            clear_snap_peer_links(SnapNode{owner, i}, seg.snapped_before, seg.snapped_after);
+            if (seg.system) {
+                seg.system->remove_spanner_refs(owner);
+                seg.system = nullptr;
+            }
+        }
+    }
 }
 
-TextLineBaseSegment::TextLineBaseSegment(const TextLineBaseSegment &seg) : LineSegment(seg) {
-    text_ = seg.text_->clone();
-    end_text_ = seg.end_text_->clone();
-    text_->set_ownership_parent(this);
-    end_text_->set_ownership_parent(this);
-    // set the right _text
-    renderer()->layout_text_line_base_segment(this);
+const loia::Vec<TextLineBaseSegmentData> &TextLineBase::text_line_segments() const {
+    static const loia::Vec<TextLineBaseSegmentData> empty;
+    return is_layout_data_current() ? ldata()->segments : empty;
 }
 
-TextLineBaseSegment::~TextLineBaseSegment() {
-    delete text_;
-    delete end_text_;
+TextLineBaseSegmentData *TextLineBase::text_line_segment_at(size_t idx) {
+    if (!is_layout_data_current()) return nullptr;
+    auto &segs = mutldata()->segments;
+    return idx < segs.size() ? &segs[idx] : nullptr;
 }
 
-RectF TextLineBaseSegment::bounding_box_of_line(const PointF &p1, const PointF &p2, double lw2, bool is_dotted_line) {
+const TextLineBaseSegmentData *TextLineBase::text_line_segment_at(size_t idx) const {
+    const auto &segs = text_line_segments();
+    return idx < segs.size() ? &segs[idx] : nullptr;
+}
+
+TextLineBaseSegmentData *TextLineBase::front_text_line_segment() { return text_line_segment_at(0); }
+
+const TextLineBaseSegmentData *TextLineBase::front_text_line_segment() const { return text_line_segment_at(0); }
+
+TextLineBaseSegmentData *TextLineBase::back_text_line_segment() {
+    const size_t n = text_line_segments().size();
+    return n > 0 ? text_line_segment_at(n - 1) : nullptr;
+}
+
+const TextLineBaseSegmentData *TextLineBase::back_text_line_segment() const {
+    const size_t n = text_line_segments().size();
+    return n > 0 ? text_line_segment_at(n - 1) : nullptr;
+}
+
+RectF TextLineBase::bounding_box_of_line(const PointF &p1, const PointF &p2, double lw2, bool is_dotted_line) {
     if (is_dotted_line) {
         return RectF(p1, p2).normalized().adjusted(-lw2, -lw2, lw2, lw2);
     }
@@ -66,34 +83,6 @@ RectF TextLineBaseSegment::bounding_box_of_line(const PointF &p1, const PointF &
     PointF a = lw2 * (p2 - p1).normalized();
     PointF b(-a.y(), a.x());
     return RectF(p1 - b, p1 + b).normalized().united(RectF(p2 - b, p2 + b).normalized());
-}
-
-bool TextLineBaseSegment::set_property_impl(Pid id, const PropertyValue &v) {
-    if (id == Pid::COLOR) {
-        Color color = v.value<Color>();
-
-        if (text_) {
-            text_->set_color(color);
-        }
-
-        if (end_text_) {
-            end_text_->set_color(color);
-        }
-    }
-
-    return LineSegment::set_property_impl(id, v);
-}
-
-//---------------------------------------------------------
-//   spatiumChanged
-//---------------------------------------------------------
-
-void TextLineBaseSegment::spatium_changed_impl(double ov, double nv) {
-    LineSegment::spatium_changed_impl(ov, nv);
-
-    text_line_base()->spatium_changed(ov, nv);
-    text_->spatium_changed(ov, nv);
-    end_text_->spatium_changed(ov, nv);
 }
 
 static constexpr loia::Array<Pid, 45> text_line_base_property_id = {{Pid::LINE_VISIBLE,
@@ -162,23 +151,6 @@ void TextLineBase::reset_impl() {
     if (!end_styled) {
         change_property(Pid::END_TEXT, end_text, PropertyFlags::UNSTYLED);
     }
-}
-
-//---------------------------------------------------------
-//   propertyDelegate
-//---------------------------------------------------------
-
-EngravingObject *TextLineBaseSegment::property_delegate_impl(Pid pid) const {
-    if (pid == Pid::TEXT_STYLE) {
-        return spanner();
-    }
-
-    for (Pid id : ::mu::engraving::text_line_base_property_id) {
-        if (pid == id) {
-            return spanner();
-        }
-    }
-    return LineSegment::property_delegate_impl(pid);
 }
 
 //---------------------------------------------------------

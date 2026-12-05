@@ -232,7 +232,7 @@ PointF CompatUtils::get_adjusted_offset(EngravingItem *item, PointF offset) {
 }
 
 void CompatUtils::migrate_offset500(EngravingItem *item, PropertyValue &offset) {
-    if (!item->is_text_base() && !item->is_spanner() && !item->is_spanner_segment()) {
+    if (!item->is_text_base() && !item->is_spanner()) {
         return;
     }
 

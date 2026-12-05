@@ -56,19 +56,6 @@ static const ElementStyle note_line_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
-NoteLineSegment::NoteLineSegment(NoteLine *sp) : TextLineBaseSegment(ElementType::NOTELINE_SEGMENT, sp, ElementFlag::NOTHING) {
-    text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-    end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-}
-
-EngravingObject *NoteLineSegment::property_delegate_impl(Pid pid) const {
-    if (pid == Pid::NOTELINE_PLACEMENT) {
-        return note_line();
-    }
-
-    return TextLineBaseSegment::property_delegate_impl(pid);
-}
-
 NoteLine::NoteLine(EngravingObject *parent) : TextLineBase(ElementType::NOTELINE, parent, ElementFlag::NOTHING) {
     init_element_style(&::mu::engraving::note_line_style);
 
@@ -97,12 +84,6 @@ NoteLine::NoteLine(EngravingObject *parent) : TextLineBase(ElementType::NOTELINE
 }
 
 NoteLine::NoteLine(const NoteLine &nl) : TextLineBase(nl), line_end_placement_(nl.line_end_placement_) {}
-
-LineSegment *NoteLine::create_line_segment_impl() {
-    NoteLineSegment *seg = new NoteLineSegment(this);
-    seg->set_track(track());
-    return seg;
-}
 
 PropertyValue NoteLine::property_default_impl(Pid property_id) const {
     switch (property_id) {

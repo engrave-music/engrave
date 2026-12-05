@@ -236,11 +236,11 @@ loia::Pair<DynamicType, loia::String> Dynamic::parse_dynamic_text(const loia::St
 loia::String Dynamic::dynamic_text(DynamicType t) { return muse::text_ops::from_utf8(::mu::engraving::Dynamic::dyn_list[int(t)].text); }
 
 Expression *Dynamic::snapped_expression() const {
-    EngravingItem *item = ldata()->item_snapped_after();
-    return item && item->is_expression() ? to_expression(item) : nullptr;
+    const SnapNode sa = ldata()->snapped_after();
+    return sa.item && !sa.is_segment() && sa.item->is_expression() ? to_expression(sa.item) : nullptr;
 }
 
-HairpinSegment *Dynamic::find_snap_before_hairpin_across_system_break() const {
+SnapNode Dynamic::find_snap_before_hairpin_across_system_break() const {
     /* Normally it is the hairpin which looks for a snappable dynamic. Except if this dynamic
      * is on the first beat of next system, in which case it needs to look back for a hairpin. */
     Segment *seg = segment();
@@ -248,26 +248,30 @@ HairpinSegment *Dynamic::find_snap_before_hairpin_across_system_break() const {
     System *system = measure ? measure->system() : nullptr;
     bool is_on_first_beat_of_system = system && system->first_measure() == measure && seg->rtick().is_zero();
     if (!is_on_first_beat_of_system) {
-        return nullptr;
+        return {};
     }
 
     Measure *prev_measure = measure->prev_measure();
     System *prev_system = prev_measure ? prev_measure->system() : nullptr;
     if (!prev_system) {
-        return nullptr;
+        return {};
     }
 
-    for (SpannerSegment *spanner_seg : prev_system->spanner_segments()) {
-        if (!spanner_seg->is_hairpin_segment() || spanner_seg->track() != track() || spanner_seg->spanner()->tick2() != tick()) {
+    for (const System::SpannerSegmentRef &ref : prev_system->segment_refs()) {
+        if (!ref.spanner || !ref.spanner->is_hairpin()) {
             continue;
         }
-        HairpinSegment *hairpin_seg = to_hairpin_segment(spanner_seg);
-        if (hairpin_seg->find_element_to_snap_after() == this) {
-            return hairpin_seg;
+        Hairpin *hp = to_hairpin(ref.spanner);
+        const TextLineBaseSegmentData *hp_seg = hp->text_line_segment_at(ref.seg_idx);
+        if (!hp_seg || hp_seg->track != track() || hp->tick2() != tick()) {
+            continue;
+        }
+        if (hp->find_element_to_snap_after(hp_seg->placement).item == this) {
+            return SnapNode{hp, ref.seg_idx};
         }
     }
 
-    return nullptr;
+    return {};
 }
 
 int Dynamic::dynamic_velocity(DynamicType t) { return ::mu::engraving::Dynamic::dyn_list[int(t)].velocity; }

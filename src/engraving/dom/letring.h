@@ -26,36 +26,12 @@
 #include "chordtextlinebase.h"
 
 namespace mu::engraving {
-struct LetRing;
-
-//---------------------------------------------------------
-//   @@ LetRingSegment
-//---------------------------------------------------------
-
-struct LetRingSegment final : TextLineBaseSegment {
-private:
-    DECLARE_CLASSOF(ElementType::LET_RING_SEGMENT)
-
-public:
-    LetRingSegment(LetRing *sp);
-
-    LetRing *let_ring() const { return (LetRing *) spanner(); }
-
-    friend struct LetRing;
-};
-
-//---------------------------------------------------------
-//   @@ LetRing
-//---------------------------------------------------------
-
 struct LetRing final : ChordTextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::LET_RING)
 
 public:
     LetRing(DummyParentOr<EngravingItem> parent);
-
-    LineSegment *create_line_segment_impl();
 
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid) const;

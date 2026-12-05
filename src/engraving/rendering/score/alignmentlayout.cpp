@@ -35,6 +35,7 @@
 #include "dom/system.h"
 #include "dom/tapping.h"
 #include "dom/text.h"
+#include "draw/fontmetrics.h"
 #include "systemlayout.h"
 
 namespace mu::engraving::rendering::score {
@@ -50,6 +51,22 @@ void AlignmentLayout::align_items_group(const loia::Vec<EngravingItem *> &elemen
     }
 
     for (EngravingItem *element : elements) {
+        move_item_to_y(element, outermost_y, system);
+    }
+}
+
+void AlignmentLayout::align_items_group(const loia::Vec<SnapNode> &elements, const System *system) {
+    if (elements.empty()) {
+        return;
+    }
+
+    double outermost_y = y_optical_center(elements.front());
+    for (SnapNode element : elements) {
+        double cur_y = y_optical_center(element);
+        outermost_y = is_above(element) ? std::min(outermost_y, cur_y) : std::max(outermost_y, cur_y);
+    }
+
+    for (SnapNode element : elements) {
         move_item_to_y(element, outermost_y, system);
     }
 }
@@ -123,33 +140,33 @@ void AlignmentLayout::align_hopo_letters(HammerOnPullOff *hopo, const System *sy
     }
 }
 
-void AlignmentLayout::align_items_with_their_snapping_chain(const loia::Vec<EngravingItem *> &elements, const System *system) {
-    loia::HashSet<EngravingItem *> aligned_items;
+void AlignmentLayout::align_items_with_their_snapping_chain(const loia::Vec<SnapNode> &elements, const System *system) {
+    loia::HashSet<SnapNode> aligned_items;
 
     double outermost_y = 0.0;
     bool first_item = true;
-    auto compute_outermost_y = [&outermost_y, &first_item](EngravingItem *item) {
-        double cur_y = y_optical_center(item);
+    auto compute_outermost_y = [&outermost_y, &first_item](SnapNode node) {
+        double cur_y = y_optical_center(node);
         if (first_item) {
             outermost_y = cur_y;
             first_item = false;
         } else {
-            outermost_y = item->place_above() ? std::min(outermost_y, cur_y) : std::max(outermost_y, cur_y);
+            outermost_y = node.item->place_above() ? std::min(outermost_y, cur_y) : std::max(outermost_y, cur_y);
         }
     };
 
-    auto move_elements_to_outermost_y = [&outermost_y, &aligned_items, system](EngravingItem *item) {
-        aligned_items.insert(item);
-        move_item_to_y(item, outermost_y, system);
+    auto move_elements_to_outermost_y = [&outermost_y, &aligned_items, system](SnapNode node) {
+        aligned_items.insert(node);
+        move_item_to_y(node, outermost_y, system);
     };
 
-    for (EngravingItem *item : elements) {
-        if (muse::contains(aligned_items, item)) {
+    for (SnapNode node : elements) {
+        if (!node || muse::contains(aligned_items, node)) {
             continue;
         }
         first_item = true;
-        item->scan_connected_items_in_snapping_chain(system, compute_outermost_y);
-        item->scan_connected_items_in_snapping_chain(system, move_elements_to_outermost_y);
+        scan_connected_snap_chain(node, system, compute_outermost_y);
+        scan_connected_snap_chain(node, system, move_elements_to_outermost_y);
     }
 }
 
@@ -181,6 +198,45 @@ void AlignmentLayout::move_item_to_y(EngravingItem *item, double y, const System
     SystemLayout::update_skyline_for_element(item, system, y_diff);
 }
 
+void AlignmentLayout::move_item_to_y(SnapNode node, double y, const System *system) {
+    if (!node.is_segment()) {
+        move_item_to_y(node.item, y, system);
+        return;
+    }
+    double cur_y = y_optical_center(node);
+    double y_diff = y - cur_y;
+    if (node.item->is_text_line_base()) {
+        if (TextLineBaseSegmentData *seg = to_text_line_base(node.item)->text_line_segment_at(node.seg_idx)) {
+            seg->pos.ry() += y_diff;
+        }
+    }
+    SystemLayout::update_skyline_for_element(node.item, system, y_diff);
+}
+
+double AlignmentLayout::y_optical_center(SnapNode node) {
+    if (!node.is_segment()) {
+        return y_optical_center(node.item);
+    }
+    if (!node.item->is_text_line_base()) {
+        return 0.0;
+    }
+    const TextLineBase *tl = to_text_line_base(node.item);
+    const TextLineBaseSegmentData *seg = tl->text_line_segment_at(node.seg_idx);
+    if (!seg) {
+        return 0.0;
+    }
+    double cur_y = seg->pos.y();
+    if (tl->is_hairpin() && to_hairpin(tl)->is_line_type()) {
+        const ValueTextData *text = seg->begin_text ? &*seg->begin_text : (seg->end_text ? &*seg->end_text : nullptr);
+        if (text) {
+            cur_y -= 0.5 * muse::draw::FontMetrics(text->base_font(tl)).x_height();
+        } else {
+            cur_y -= 0.5 * tl->spatium();
+        }
+    }
+    return cur_y;
+}
+
 double AlignmentLayout::y_optical_center(const EngravingItem *item) {
     double cur_y = item->ldata()->pos().y();
     switch (item->type()) {
@@ -204,21 +260,6 @@ double AlignmentLayout::y_optical_center(const EngravingItem *item) {
             }
             break;
         }
-        case ElementType::HAIRPIN_SEGMENT: {
-            const HairpinSegment *hairpin_seg = to_hairpin_segment(item);
-            if (hairpin_seg->hairpin()->is_line_type()) {
-                Text *text = hairpin_seg->text();
-                if (!text) {
-                    text = hairpin_seg->end_text();
-                }
-                if (text) {
-                    cur_y -= 0.5 * text->font_metrics().x_height();
-                } else {
-                    cur_y -= 0.5 * item->spatium();
-                }
-            }
-            break;
-        }
         case ElementType::FRET_DIAGRAM: cur_y += to_fret_diagram(item)->ldata()->grid_height; break;
         case ElementType::HARMONY: {
             EngravingItem *parent = to_harmony(item)->layout_parent();
@@ -235,4 +276,6 @@ double AlignmentLayout::y_optical_center(const EngravingItem *item) {
 bool AlignmentLayout::is_above(const EngravingItem *item) {
     return item->is_articulation_family() ? to_articulation(item)->ldata()->up() : item->place_above();
 }
+
+bool AlignmentLayout::is_above(SnapNode node) { return node.is_segment() ? node.item->place_above() : is_above(node.item); }
 } // namespace mu::engraving::rendering::score

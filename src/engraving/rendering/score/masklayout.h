@@ -32,6 +32,8 @@ struct Measure;
 struct Page;
 struct System;
 struct TextBase;
+struct TextLineBase;
+struct ValueTextData;
 struct SlurTie;
 struct SlurTieSegmentData;
 enum class SegmentType;
@@ -42,10 +44,17 @@ struct MaskLayout {
     static void compute_masks(LayoutContext &ctx, Page *page);
 
 private:
-    static void compute_barline_masks(const Segment *barline_sement, const System *system, const loia::Vec<TextBase *> &all_system_text,
-                                      LayoutContext &ctx);
-    static void mask_barline_for_text(BarLine *barline, const loia::Vec<TextBase *> &all_system_text);
-    static loia::Vec<TextBase *> collect_all_system_text(const System *system);
+    struct SystemTextMaskSource {
+        const TextBase *dom_text = nullptr;
+        const TextLineBase *line_owner = nullptr;
+        const ValueTextData *value_text = nullptr;
+        PointF value_page_pos;
+    };
+
+    static void compute_barline_masks(const Segment *barline_sement, const System *system,
+                                      const loia::Vec<SystemTextMaskSource> &all_system_text, LayoutContext &ctx);
+    static void mask_barline_for_text(BarLine *barline, const loia::Vec<SystemTextMaskSource> &all_system_text);
+    static loia::Vec<SystemTextMaskSource> collect_all_system_text(const System *system);
 
     static void compute_slur_tie_masks(SlurTie *slur_tie, SlurTieSegmentData &seg);
 

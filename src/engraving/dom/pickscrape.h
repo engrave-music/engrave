@@ -26,36 +26,12 @@
 #include "chordtextlinebase.h"
 
 namespace mu::engraving {
-struct PickScrape;
-
-//---------------------------------------------------------
-//   @@ PickScrapeSegment
-//---------------------------------------------------------
-
-struct PickScrapeSegment final : TextLineBaseSegment {
-private:
-    DECLARE_CLASSOF(ElementType::PICK_SCRAPE_SEGMENT)
-
-public:
-    PickScrapeSegment(PickScrape *sp);
-
-    PickScrape *pick_scrape() const { return (PickScrape *) spanner(); }
-
-    friend struct PickScrape;
-};
-
-//---------------------------------------------------------
-//   @@ PickScrape
-//---------------------------------------------------------
-
 struct PickScrape final : ChordTextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::PICK_SCRAPE)
 
 public:
     PickScrape(DummyParentOr<EngravingItem> parent);
-
-    LineSegment *create_line_segment_impl();
 
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid) const;

@@ -32,56 +32,6 @@ struct Hairpin;
 
 enum class HairpinType : signed char { INVALID = -1, CRESC_HAIRPIN, DIM_HAIRPIN, CRESC_LINE, DIM_LINE };
 
-//---------------------------------------------------------
-//   @@ HairpinSegment
-//---------------------------------------------------------
-
-struct HairpinSegment final : TextLineBaseSegment {
-private:
-    DECLARE_CLASSOF(ElementType::HAIRPIN_SEGMENT)
-
-public:
-    HairpinSegment(Hairpin *sp);
-
-    Hairpin *hairpin() const { return (Hairpin *) spanner(); }
-
-    bool draw_circled_tip() const { return draw_circled_tip_; }
-
-    void set_draw_circled_tip(bool arg) { draw_circled_tip_ = arg; }
-
-    double circled_tip_radius() const { return circled_tip_radius_; }
-
-    void set_circled_tip_radius(double r) { circled_tip_radius_ = r; }
-
-    PointF circled_tip() const { return circled_tip_; }
-
-    void set_circled_tip(const PointF &p) { circled_tip_ = p; }
-
-    EngravingObject *property_delegate_impl(Pid) const;
-    void set_property_flags_impl(Pid id, PropertyFlags f);
-
-    EngravingItem *find_element_to_snap_before(bool ignore_invisible = true) const;
-    EngravingItem *find_element_to_snap_after(bool ignore_invisible = true, bool require_playable = false) const;
-
-private:
-    friend struct PropertyDispatch;
-
-    TextBase *find_start_dynamic_or_expression(bool ignore_invisible = true) const;
-    TextBase *find_end_dynamic_or_expression(bool ignore_invisible = true, bool require_playable = false) const;
-
-    Sid get_property_style_impl(Pid) const;
-
-    bool draw_circled_tip_ = false;
-    PointF circled_tip_;
-    double circled_tip_radius_ = 0.0;
-};
-
-//---------------------------------------------------------
-//   @@ Hairpin
-//   @P hairpinType  enum (Hairpin.CRESCENDO, Hairpin.DIMINUENDO)
-//   @P veloChange   int
-//---------------------------------------------------------
-
 struct Hairpin final : TextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::HAIRPIN)
@@ -102,7 +52,10 @@ public:
     DynamicType dynamic_type_from() const;
     DynamicType dynamic_type_to() const;
     // Source endpoint matching, shared by automation and visual snapping.
+    TextBase *find_start_dynamic_or_expression(PlacementV placement, bool ignore_invisible = true) const;
     TextBase *find_end_dynamic_or_expression(PlacementV placement, bool ignore_invisible, bool require_playable) const;
+    SnapNode find_element_to_snap_before(PlacementV seg_placement, bool ignore_invisible = true) const;
+    SnapNode find_element_to_snap_after(PlacementV seg_placement, bool ignore_invisible = true, bool require_playable = false) const;
 
     const Dynamic *dynamic_snapped_before() const;
     const Dynamic *dynamic_snapped_after() const;
@@ -110,8 +63,6 @@ public:
     HairpinType hairpin_type() const { return hairpin_type_; }
 
     void set_hairpin_type(HairpinType val);
-
-    LineSegment *create_line_segment_impl();
 
     bool hairpin_circled_tip() const { return hairpin_circled_tip_; }
 

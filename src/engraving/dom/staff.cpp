@@ -1189,9 +1189,14 @@ void Staff::set_local_spatium(double old_val, double new_val, Fraction tick) {
     auto spanners = score()->spanner_map().find_contained(tick.ticks(), etick.ticks());
     for (auto interval : spanners) {
         Spanner *spanner = interval.value;
-        if (spanner->staff_idx() == staff_idx) {
-            for (auto k : spanner->spanner_segments()) {
-                k->local_spatium_changed(old_val, new_val);
+        if (spanner->staff_idx() == staff_idx && spanner->is_s_line()) {
+            auto *line = static_cast<SLine *>(spanner);
+            const double scale = new_val / old_val;
+            const size_t n = line->value_line_segment_count();
+            for (size_t i = 0; i < n; ++i) {
+                LineSegmentDataBase *seg = line->value_line_segment_at(i);
+                seg->offset *= scale;
+                seg->offset2 *= scale;
             }
         }
     }

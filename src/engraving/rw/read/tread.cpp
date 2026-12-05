@@ -494,7 +494,7 @@ bool TRead::read_authored_property(AuthoredChildReadState &state, loia::StrView 
         default: break;
     }
     if (pid == Pid::OFFSET && ctx.is_legacy_format()) {
-        if (state.key.role == AuthoredChildRole::SPANNER_SEGMENT && !element_type_traits(state.type).has_voice_assignment_properties) {
+        if (state.key.role == AuthoredChildRole::SPANNER_SEGMENT && !state.owner->has_voice_assignment_properties()) {
             v = v.value<PointF>() - state.owner->default_pos();
         } else if (state.text_style_type) {
             const OffsetSids offsets = text_style(*state.text_style_type)->offset_sids;

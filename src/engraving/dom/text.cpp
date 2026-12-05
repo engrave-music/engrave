@@ -43,13 +43,7 @@ Text::Text(DummyParentOr<EngravingItem> parent, TextStyleType tid) : TextBase(El
     init_element_style(&::mu::engraving::default_style);
 }
 
-EngravingObject *Text::property_delegate_impl(Pid id) const {
-    if (id == Pid::TEXT_STYLE && parent() && parent()->is_text_line_base_segment()) {
-        return parent();
-    }
-
-    return nullptr;
-}
+EngravingObject *Text::property_delegate_impl(Pid) const { return nullptr; }
 
 //---------------------------------------------------------
 //   propertyDefault
@@ -83,13 +77,7 @@ loia::String Text::read_xml_text(XmlReader &xml, Score *score) {
     return t.xml_text();
 }
 
-bool Text::has_voice_assignment_properties_impl() const {
-    const EngravingItem *parent = ownership_parent_item();
-    if (parent && parent->is_text_line_base_segment()) {
-        return parent->has_voice_assignment_properties();
-    }
-    return false;
-}
+bool Text::has_voice_assignment_properties_impl() const { return false; }
 
 bool mu::engraving::Text::collect_for_drawing_impl() const { return !(parent() && parent()->is_tuplet()); }
 } // namespace mu::engraving

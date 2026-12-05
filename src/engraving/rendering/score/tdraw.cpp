@@ -163,11 +163,7 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::FRET_DIAGRAM: draw(item_cast<const FretDiagram *>(item), painter); break;
         case ElementType::FSYMBOL: draw(item_cast<const FSymbol *>(item), painter); break;
 
-        case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT: draw(item_cast<const GradualTempoChangeSegment *>(item), painter); break;
-
-        case ElementType::HAIRPIN_SEGMENT: draw(item_cast<const HairpinSegment *>(item), painter); break;
         case ElementType::HARP_DIAGRAM: draw(item_cast<const HarpPedalDiagram *>(item), painter); break;
-        case ElementType::HARMONIC_MARK_SEGMENT: draw(item_cast<const HarmonicMarkSegment *>(item), painter); break;
         case ElementType::HARMONY: draw(item_cast<const Harmony *>(item), painter); break;
 
         case ElementType::IMAGE: draw(item_cast<const Image *>(item), painter); break;
@@ -177,7 +173,6 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::JUMP: draw(item_cast<const Jump *>(item), painter); break;
 
         case ElementType::KEYSIG: draw(item_cast<const KeySig *>(item), painter); break;
-        case ElementType::LET_RING_SEGMENT: draw(item_cast<const LetRingSegment *>(item), painter); break;
         case ElementType::LYRICS: draw(item_cast<const Lyrics *>(item), painter); break;
 
         case ElementType::MARKER: draw(item_cast<const Marker *>(item), painter); break;
@@ -188,18 +183,12 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
 
         case ElementType::NOTE: draw(item_cast<const Note *>(item), painter); break;
         case ElementType::NOTEHEAD: draw(item_cast<const NoteHead *>(item), painter); break;
-        case ElementType::NOTELINE_SEGMENT: draw(item_cast<const NoteLineSegment *>(item), painter); break;
 
         case ElementType::ORNAMENT: draw(item_cast<const Ornament *>(item), painter); break;
-        case ElementType::OTTAVA_SEGMENT: draw(item_cast<const OttavaSegment *>(item), painter); break;
         case ElementType::PARENTHESIS: draw(item_cast<const Parenthesis *>(item), painter); break;
-        case ElementType::PALM_MUTE_SEGMENT: draw(item_cast<const PalmMuteSegment *>(item), painter); break;
-        case ElementType::PEDAL_SEGMENT: draw(item_cast<const PedalSegment *>(item), painter); break;
-        case ElementType::PICK_SCRAPE_SEGMENT: draw(item_cast<const PickScrapeSegment *>(item), painter); break;
         case ElementType::PLAY_COUNT_TEXT: draw(item_cast<const PlayCountText *>(item), painter); break;
         case ElementType::PLAYTECH_ANNOTATION: draw(item_cast<const PlayTechAnnotation *>(item), painter); break;
 
-        case ElementType::RASGUEADO_SEGMENT: draw(item_cast<const RasgueadoSegment *>(item), painter); break;
         case ElementType::REHEARSAL_MARK: draw(item_cast<const RehearsalMark *>(item), painter); break;
         case ElementType::REST: draw(item_cast<const Rest *>(item), painter); break;
 
@@ -214,17 +203,12 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::TAPPING: draw(to_tapping(item), painter); break;
         case ElementType::TEMPO_TEXT: draw(item_cast<const TempoText *>(item), painter); break;
         case ElementType::TEXT: draw(item_cast<const Text *>(item), painter); break;
-        case ElementType::TEXTLINE_SEGMENT: draw(item_cast<const TextLineSegment *>(item), painter); break;
         case ElementType::TIMESIG: draw(item_cast<const TimeSig *>(item), painter); break;
         case ElementType::TREMOLO_SINGLECHORD: draw(item_cast<const TremoloSingleChord *>(item), painter); break;
         case ElementType::TREMOLO_TWOCHORD: draw(item_cast<const TremoloTwoChord *>(item), painter); break;
         case ElementType::TREMOLOBAR: draw(item_cast<const TremoloBar *>(item), painter); break;
         case ElementType::TRIPLET_FEEL: draw(item_cast<const TripletFeel *>(item), painter); break;
         case ElementType::TUPLET: draw(item_cast<const Tuplet *>(item), painter); break;
-
-        case ElementType::VOLTA_SEGMENT: draw(item_cast<const VoltaSegment *>(item), painter); break;
-
-        case ElementType::WHAMMY_BAR_SEGMENT: draw(item_cast<const WhammyBarSegment *>(item), painter); break;
 
         case ElementType::PAGE:
         case ElementType::SYSTEM:
@@ -866,6 +850,25 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
             const GuitarBendSegmentData *seg = bend->bend_segment_at(sub_index);
             if (seg && seg->bend_text) {
                 draw_value_text(bend, *seg->bend_text, painter);
+            }
+            break;
+        }
+        case ElementType::VOLTA_SEGMENT:
+        case ElementType::HAIRPIN_SEGMENT:
+        case ElementType::OTTAVA_SEGMENT:
+        case ElementType::LET_RING_SEGMENT:
+        case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT:
+        case ElementType::PALM_MUTE_SEGMENT:
+        case ElementType::WHAMMY_BAR_SEGMENT:
+        case ElementType::RASGUEADO_SEGMENT:
+        case ElementType::HARMONIC_MARK_SEGMENT:
+        case ElementType::PICK_SCRAPE_SEGMENT:
+        case ElementType::TEXTLINE_SEGMENT:
+        case ElementType::PEDAL_SEGMENT:
+        case ElementType::NOTELINE_SEGMENT: {
+            const TextLineBase *tl = static_cast<const TextLineBase *>(owner);
+            if (const TextLineBaseSegmentData *seg = tl->text_line_segment_at(sub_index)) {
+                draw_text_line_base_segment(tl, *seg, painter);
             }
             break;
         }
@@ -1799,157 +1802,144 @@ void TDraw::draw(const TextFragment &text_fragment, const TextBase *item, muse::
     painter->draw_text(text_fragment.pos, text_fragment.text);
 }
 
-void TDraw::draw_text_line_base_segment(const TextLineBaseSegment *item, Painter *painter) {
-    const TextLineBase *tl = item->text_line_base();
-    const TextLineBaseSegment::LayoutData *ldata = item->ldata();
-
-    if (!item->text()->empty()) {
-        painter->translate(item->text()->pos());
-        draw_text_base(item->text(), painter);
-        painter->translate(-item->text()->pos());
+void TDraw::draw_text_line_base_segment(const TextLineBase *tl, const TextLineBaseSegmentData &seg, Painter *painter) {
+    if (seg.begin_text && !seg.begin_text->empty()) {
+        const PointF text_pos = seg.begin_text->effective_pos();
+        painter->translate(text_pos);
+        draw_value_text(tl, *seg.begin_text, painter);
+        painter->translate(-text_pos);
     }
 
-    if (!item->end_text()->empty()) {
-        painter->translate(item->end_text()->pos());
-        draw_text_base(item->end_text(), painter);
-        painter->translate(-item->end_text()->pos());
+    if (seg.end_text && !seg.end_text->empty()) {
+        const PointF text_pos = seg.end_text->effective_pos();
+        painter->translate(text_pos);
+        draw_value_text(tl, *seg.end_text, painter);
+        painter->translate(-text_pos);
     }
 
-    if (ldata->npoints == 0 || !tl->line_visible()) {
-        return;
-    }
+    if (seg.npoints > 0 && tl->line_visible()) {
+        // color for line (text color comes from the text properties)
+        Color color = tl->line_color();
 
-    // color for line (text color comes from the text properties)
-    Color color = tl->line_color();
+        double line_width = tl->absolute_from_spatium(tl->line_width());
 
-    double line_width = tl->absolute_from_spatium(tl->line_width());
+        const Pen solid_pen(color, line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP, PenJoinStyle::MITER_JOIN);
+        Pen pen(solid_pen);
 
-    const Pen solid_pen(color, line_width, PenStyle::SOLID_LINE, PenCapStyle::FLAT_CAP, PenJoinStyle::MITER_JOIN);
-    Pen pen(solid_pen);
+        double dash = 0;
+        double gap = 0;
 
-    double dash = 0;
-    double gap = 0;
+        set_dash_and_gap_len(tl, dash, gap, pen);
 
-    set_dash_and_gap_len(tl, dash, gap, pen);
+        const bool is_non_solid = tl->line_style() != LineType::SOLID;
 
-    const bool is_non_solid = tl->line_style() != LineType::SOLID;
-
-    // Draw lines
-    if (item->two_lines()) { // hairpins
-        if (is_non_solid) {
-            pen.set_dash_pattern({dash, gap});
-        }
-
-        pen.set_join_style(PenJoinStyle::BEVEL_JOIN);
-        painter->set_pen(pen);
-        if (!ldata->joined_hairpin.empty() && !is_non_solid) {
-            painter->draw_polyline(ldata->joined_hairpin);
-        } else {
-            painter->draw_lines(&ldata->points[0], 2);
-        }
-        return;
-    }
-
-    int start = 0, end = ldata->npoints;
-
-    // Draw begin hook, if it needs to be drawn separately
-    if (item->is_single_begin_type() && tl->begin_hook_type() != HookType::NONE) {
-        if (tl->begin_hook_type() == HookType::ARROW_FILLED) {
-            Brush brush;
-            brush.set_style(BrushStyle::SOLID_PATTERN);
-            brush.set_color(color);
-            painter->set_brush(brush);
-            painter->set_no_pen();
-            painter->draw_polygon(ldata->begin_arrow);
-        } else if (tl->begin_hook_type() == HookType::ARROW) {
-            pen.set_join_style(PenJoinStyle::MITER_JOIN);
-            painter->set_pen(pen);
-            painter->draw_polyline(ldata->begin_arrow);
-        } else {
-            bool is_t_hook = tl->begin_hook_type() == HookType::HOOK_90T;
-
-            if (is_non_solid || is_t_hook) {
-                const PointF &p1 = ldata->points[start++];
-                const PointF &p2 = ldata->points[start++];
-
-                if (is_t_hook) {
-                    painter->set_pen(solid_pen);
-                } else {
-                    double hook_length = sqrt(PointF::dot_product(p2 - p1, p2 - p1));
-                    pen.set_dash_pattern(distributed_dash_pattern(dash, gap, hook_length / line_width));
-                    painter->set_pen(pen);
-                }
-
-                painter->draw_line(p1, p2);
+        // Draw lines
+        if (seg.two_lines) { // hairpins
+            if (is_non_solid) {
+                pen.set_dash_pattern({dash, gap});
             }
-        }
-    }
 
-    // Draw end hook, if it needs to be drawn separately
-    if (item->is_single_end_type() && tl->end_hook_type() != HookType::NONE) {
-        if (tl->end_hook_type() == HookType::ARROW_FILLED) {
-            Brush brush;
-            brush.set_style(BrushStyle::SOLID_PATTERN);
-            brush.set_color(color);
-            painter->set_brush(brush);
-            painter->set_no_pen();
-            painter->draw_polygon(ldata->end_arrow);
-        } else if (tl->end_hook_type() == HookType::ARROW) {
-            pen.set_join_style(PenJoinStyle::MITER_JOIN);
+            pen.set_join_style(PenJoinStyle::BEVEL_JOIN);
             painter->set_pen(pen);
-            painter->draw_polyline(ldata->end_arrow);
-        } else {
-            bool is_t_hook = tl->end_hook_type() == HookType::HOOK_90T;
-
-            if (is_non_solid || is_t_hook) {
-                const PointF &p1 = ldata->points[--end];
-                const PointF &p2 = ldata->points[--end];
-
-                if (is_t_hook) {
-                    painter->set_pen(solid_pen);
-                } else {
-                    double hook_length = sqrt(PointF::dot_product(p2 - p1, p2 - p1));
-                    pen.set_dash_pattern(distributed_dash_pattern(dash, gap, hook_length / line_width));
-                    painter->set_pen(pen);
-                }
-
-                painter->draw_line(p1, p2);
+            if (!seg.joined_hairpin.empty() && !is_non_solid) {
+                painter->draw_polyline(seg.joined_hairpin);
+            } else {
+                painter->draw_lines(&seg.points[0], 2);
             }
+        } else {
+            int start = 0, end = seg.npoints;
+
+            // Draw begin hook, if it needs to be drawn separately
+            if (seg.is_single_begin_type() && tl->begin_hook_type() != HookType::NONE) {
+                if (tl->begin_hook_type() == HookType::ARROW_FILLED) {
+                    Brush brush;
+                    brush.set_style(BrushStyle::SOLID_PATTERN);
+                    brush.set_color(color);
+                    painter->set_brush(brush);
+                    painter->set_no_pen();
+                    painter->draw_polygon(seg.begin_arrow);
+                } else if (tl->begin_hook_type() == HookType::ARROW) {
+                    pen.set_join_style(PenJoinStyle::MITER_JOIN);
+                    painter->set_pen(pen);
+                    painter->draw_polyline(seg.begin_arrow);
+                } else {
+                    bool is_t_hook = tl->begin_hook_type() == HookType::HOOK_90T;
+
+                    if (is_non_solid || is_t_hook) {
+                        const PointF &p1 = seg.points[start++];
+                        const PointF &p2 = seg.points[start++];
+
+                        if (is_t_hook) {
+                            painter->set_pen(solid_pen);
+                        } else {
+                            double hook_length = sqrt(PointF::dot_product(p2 - p1, p2 - p1));
+                            pen.set_dash_pattern(distributed_dash_pattern(dash, gap, hook_length / line_width));
+                            painter->set_pen(pen);
+                        }
+
+                        painter->draw_line(p1, p2);
+                    }
+                }
+            }
+
+            // Draw end hook, if it needs to be drawn separately
+            if (seg.is_single_end_type() && tl->end_hook_type() != HookType::NONE) {
+                if (tl->end_hook_type() == HookType::ARROW_FILLED) {
+                    Brush brush;
+                    brush.set_style(BrushStyle::SOLID_PATTERN);
+                    brush.set_color(color);
+                    painter->set_brush(brush);
+                    painter->set_no_pen();
+                    painter->draw_polygon(seg.end_arrow);
+                } else if (tl->end_hook_type() == HookType::ARROW) {
+                    pen.set_join_style(PenJoinStyle::MITER_JOIN);
+                    painter->set_pen(pen);
+                    painter->draw_polyline(seg.end_arrow);
+                } else {
+                    bool is_t_hook = tl->end_hook_type() == HookType::HOOK_90T;
+
+                    if (is_non_solid || is_t_hook) {
+                        const PointF &p1 = seg.points[--end];
+                        const PointF &p2 = seg.points[--end];
+
+                        if (is_t_hook) {
+                            painter->set_pen(solid_pen);
+                        } else {
+                            double hook_length = sqrt(PointF::dot_product(p2 - p1, p2 - p1));
+                            pen.set_dash_pattern(distributed_dash_pattern(dash, gap, hook_length / line_width));
+                            painter->set_pen(pen);
+                        }
+
+                        painter->draw_line(p1, p2);
+                    }
+                }
+            }
+
+            // Draw the rest
+            if (is_non_solid) {
+                pen.set_dash_pattern(distributed_dash_pattern(dash, gap, seg.line_length / line_width));
+            }
+
+            painter->set_pen(pen);
+            painter->draw_polyline(&seg.points[start], end - start);
         }
     }
 
-    // Draw the rest
-    if (is_non_solid) {
-        pen.set_dash_pattern(distributed_dash_pattern(dash, gap, ldata->line_length / line_width));
-    }
-
-    painter->set_pen(pen);
-    painter->draw_polyline(&ldata->points[start], end - start);
-}
-
-void TDraw::draw(const GradualTempoChangeSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
-
-void TDraw::draw(const HairpinSegment *item, Painter *painter) {
-
-    draw_text_line_base_segment(item, painter);
-
-    if (item->draw_circled_tip()) {
-        Color color = item->hairpin()->line_color();
-        double w = item->absolute_from_spatium(item->line_width());
-        if (item->staff()) {
-            w *= item->staff()->staff_mag(item->hairpin()->tick());
+    if (seg.draw_circled_tip) {
+        Color color = tl->line_color();
+        double w = tl->absolute_from_spatium(tl->line_width());
+        if (tl->staff()) {
+            w *= tl->staff()->staff_mag(tl->tick());
         }
 
         Pen pen(color, w);
         painter->set_pen(pen);
         painter->set_brush(BrushStyle::NO_BRUSH);
-        painter->draw_ellipse(item->circled_tip(), item->circled_tip_radius(), item->circled_tip_radius());
+        painter->draw_ellipse(seg.circled_tip, seg.circled_tip_radius, seg.circled_tip_radius);
     }
 }
 
 void TDraw::draw(const HarpPedalDiagram *item, Painter *painter) { draw_text_base(item, painter); }
-
-void TDraw::draw(const HarmonicMarkSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
 void TDraw::draw(const Harmony *item, Painter *painter) {
 
@@ -2092,8 +2082,6 @@ void TDraw::draw(const KeySig *item, Painter *painter) {
         }
     }
 }
-
-void TDraw::draw(const LetRingSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
 void TDraw::draw(const Lyrics *item, Painter *painter) { draw_text_base(item, painter); }
 
@@ -2251,10 +2239,6 @@ void TDraw::draw(const Note *item, Painter *painter) {
 
 void TDraw::draw(const NoteHead *item, Painter *painter) { draw(static_cast<const Symbol *>(item), painter); }
 
-void TDraw::draw(const NoteLineSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
-
-void TDraw::draw(const OttavaSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
-
 void TDraw::draw(const Parenthesis *item, muse::draw::Painter *painter) {
 
     EngravingObject *parent = item->ownership_parent();
@@ -2283,17 +2267,9 @@ void TDraw::draw(const Parenthesis *item, muse::draw::Painter *painter) {
     painter->draw_path(item->ldata()->path());
 }
 
-void TDraw::draw(const PalmMuteSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
-
-void TDraw::draw(const PedalSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
-
-void TDraw::draw(const PickScrapeSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
-
 void TDraw::draw(const PlayCountText *item, muse::draw::Painter *painter) { draw_text_base(item, painter); }
 
 void TDraw::draw(const PlayTechAnnotation *item, Painter *painter) { draw_text_base(item, painter); }
-
-void TDraw::draw(const RasgueadoSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
 void TDraw::draw(const RehearsalMark *item, Painter *painter) { draw_text_base(item, painter); }
 
@@ -2403,8 +2379,6 @@ void TDraw::draw(const TempoText *item, Painter *painter) { draw_text_base(item,
 
 void TDraw::draw(const Text *item, Painter *painter) { draw_text_base(item, painter); }
 
-void TDraw::draw(const TextLineSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
-
 void TDraw::draw(const TimeSig *item, Painter *painter) {
 
     if (item->staff() && !const_cast<const Staff *>(item->staff())->staff_type(item->tick())->gen_timesig()) {
@@ -2506,10 +2480,6 @@ void TDraw::draw(const Tuplet *item, Painter *painter) {
         }
     }
 }
-
-void TDraw::draw(const VoltaSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
-
-void TDraw::draw(const WhammyBarSegment *item, Painter *painter) { draw_text_line_base_segment(item, painter); }
 
 void TDraw::set_mask(const EngravingItem *item, Painter *painter) {
     const EngravingItem::LayoutData *ldata = item->ldata();

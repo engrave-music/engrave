@@ -51,6 +51,7 @@
 #include "glissando.h"
 #include "guitarbend.h"
 #include "laissezvib.h"
+#include "line.h"
 #include "linkedobjects.h"
 #include "log.h"
 #include "masterscore.h"
@@ -1962,8 +1963,15 @@ void Note::local_spatium_changed_impl(double old_value, double new_value) {
         e->local_spatium_changed(old_value, new_value);
     }
     for (Spanner *spanner : spanner_back()) {
-        for (auto k : spanner->spanner_segments()) {
-            k->local_spatium_changed(old_value, new_value);
+        if (spanner->is_s_line()) {
+            auto *line = static_cast<SLine *>(spanner);
+            const double scale = new_value / old_value;
+            const size_t n = line->value_line_segment_count();
+            for (size_t i = 0; i < n; ++i) {
+                LineSegmentDataBase *seg = line->value_line_segment_at(i);
+                seg->offset *= scale;
+                seg->offset2 *= scale;
+            }
         }
     }
 }

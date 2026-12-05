@@ -175,11 +175,24 @@ loia::Vec<Pid> spanner_segment_pids(mu::engraving::ElementType segment_type) {
             return out;
         }
         case ElementType::GLISSANDO_SEGMENT:
+        case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT:
         case ElementType::GUITAR_BEND_HOLD_SEGMENT:
+        case ElementType::HAIRPIN_SEGMENT:
+        case ElementType::HARMONIC_MARK_SEGMENT:
+        case ElementType::LET_RING_SEGMENT:
         case ElementType::LYRICSLINE_SEGMENT:
+        case ElementType::NOTELINE_SEGMENT:
+        case ElementType::OTTAVA_SEGMENT:
+        case ElementType::PALM_MUTE_SEGMENT:
         case ElementType::PARTIAL_LYRICSLINE_SEGMENT:
+        case ElementType::PEDAL_SEGMENT:
+        case ElementType::PICK_SCRAPE_SEGMENT:
+        case ElementType::RASGUEADO_SEGMENT:
+        case ElementType::TEXTLINE_SEGMENT:
         case ElementType::TRILL_SEGMENT:
-        case ElementType::VIBRATO_SEGMENT: {
+        case ElementType::VIBRATO_SEGMENT:
+        case ElementType::VOLTA_SEGMENT:
+        case ElementType::WHAMMY_BAR_SEGMENT: {
             constexpr Pid k_pids[] = {
                 Pid::APPEARANCE_LINKED_TO_MASTER,
                 Pid::AUTOPLACE,

@@ -26,36 +26,12 @@
 #include "chordtextlinebase.h"
 
 namespace mu::engraving {
-struct WhammyBar;
-
-//---------------------------------------------------------
-//   @@ WhammyBarSegment
-//---------------------------------------------------------
-
-struct WhammyBarSegment final : TextLineBaseSegment {
-private:
-    DECLARE_CLASSOF(ElementType::WHAMMY_BAR_SEGMENT)
-
-public:
-    WhammyBarSegment(WhammyBar *sp);
-
-    WhammyBar *whammy_bar() const { return (WhammyBar *) spanner(); }
-
-    friend struct WhammyBar;
-};
-
-//---------------------------------------------------------
-//   @@ WhammyBar
-//---------------------------------------------------------
-
 struct WhammyBar final : ChordTextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::WHAMMY_BAR)
 
 public:
     WhammyBar(DummyParentOr<EngravingItem> parent);
-
-    LineSegment *create_line_segment_impl();
 
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid) const;

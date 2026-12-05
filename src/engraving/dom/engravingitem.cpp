@@ -460,9 +460,6 @@ bool EngravingItem::has_voice_assignment_properties() const {
 }
 
 PointF EngravingItem::default_pos() const {
-    if (is_spanner_segment()) {
-        return static_cast<const SpannerSegment *>(this)->default_pos_impl();
-    }
     if (element_type_traits(type()).is_text_base) {
         return static_cast<const TextBase *>(this)->default_pos_impl();
     }
@@ -507,9 +504,6 @@ void EngravingItem::set_offset(const PointF &o) {
 double EngravingItem::absolute_from_spatium(const Spatium &sp) const {
     if (is_box()) {
         return static_cast<const Box *>(this)->absolute_from_spatium_impl(sp);
-    }
-    if (is_line_segment()) {
-        return static_cast<const LineSegment *>(this)->absolute_from_spatium_impl(sp);
     }
     return absolute_from_spatium_impl(sp);
 }
@@ -660,10 +654,6 @@ void EngravingItem::set_z(int val) {
         static_cast<Spanner *>(this)->set_z_impl(val);
         return;
     }
-    if (is_spanner_segment()) {
-        static_cast<SpannerSegment *>(this)->set_z_impl(val);
-        return;
-    }
     set_z_impl(val);
 }
 
@@ -682,11 +672,14 @@ staff_idx_t EngravingItem::effective_staff_idx() const {
 }
 
 staff_idx_t EngravingItem::effective_staff_idx_impl() const {
+    return effective_staff_idx_on_system(to_system(find_ancestor(ElementType::SYSTEM)));
+}
+
+staff_idx_t EngravingItem::effective_staff_idx_on_system(const System *system) const {
     if (!system_flag()) {
         return v_staff_idx();
     }
 
-    const System *system = to_system(find_ancestor(ElementType::SYSTEM));
     if (!system || system->vbox()) {
         return v_staff_idx();
     }
@@ -1250,9 +1243,6 @@ void EngravingItem::disconnect_shared_tree(EngravingItem *item) {
 
     if (item->is_spanner()) {
         disconnect(item);
-        for (SpannerSegment *ss : to_spanner(item)->spanner_segments()) {
-            ss->scan_elements(disconnect);
-        }
         return;
     }
 
@@ -2053,9 +2043,6 @@ void EngravingItem::set_visible_impl(bool f) {
 }
 
 bool EngravingItem::is_property_linked_to_master(Pid id) const {
-    if (is_spanner_segment()) {
-        return static_cast<const SpannerSegment *>(this)->is_property_linked_to_master_impl(id);
-    }
     if (element_type_traits(type()).is_text_base) {
         return static_cast<const TextBase *>(this)->is_property_linked_to_master_impl(id);
     }
@@ -2193,65 +2180,224 @@ void ItemLayoutData::set_bbox(const RectF &r) {
     has_shape_ = true;
 }
 
-void ItemLayoutData::connect_item_snapped_before(EngravingItem *item_before) {
-    IF_ASSERT_FAILED(item_before && item_before != item_ && item_before != item_snapped_after_ &&
-                     item_before->ldata()->item_snapped_before() != item_) {
-        return;
+static TextLineBaseSegmentData *mutable_snap_segment(const SnapNode &node) noexcept {
+    if (!node.item || !node.is_segment() || !node.item->is_text_line_base() || !node.item->has_layout_data()) {
+        return nullptr;
     }
-    disconnect_item_snapped_before();
-    item_before->mutldata()->disconnect_item_snapped_after();
-    item_snapped_before_ = item_before;
-    item_before->mutldata()->item_snapped_after_ = const_cast<EngravingItem *>(item_);
+    return static_cast<TextLineBase *>(node.item)->text_line_segment_at(node.seg_idx);
 }
 
-void ItemLayoutData::disconnect_item_snapped_before() {
-    if (!item_snapped_before_) {
-        return;
+static const TextLineBaseSegmentData *const_snap_segment(const SnapNode &node) noexcept {
+    if (!node.item || !node.is_segment() || !node.item->is_text_line_base() || !node.item->has_layout_data()) {
+        return nullptr;
     }
-    item_snapped_before_->mutldata()->item_snapped_after_ = nullptr;
-    item_snapped_before_ = nullptr;
+    return static_cast<const TextLineBase *>(node.item)->text_line_segment_at(node.seg_idx);
 }
 
-void ItemLayoutData::connect_item_snapped_after(EngravingItem *item_after) {
-    IF_ASSERT_FAILED(item_after && item_after != item_ && item_after != item_snapped_before_ &&
-                     item_after->ldata()->item_snapped_after() != item_) {
-        return;
+SnapNode snap_node_before(const SnapNode &node) {
+    if (!node.item) {
+        return {};
     }
-    disconnect_item_snapped_after();
-    item_after->mutldata()->disconnect_item_snapped_before();
-    item_snapped_after_ = item_after;
-    item_after->mutldata()->item_snapped_before_ = const_cast<EngravingItem *>(item_);
+    if (node.is_segment()) {
+        const TextLineBaseSegmentData *seg = const_snap_segment(node);
+        return seg ? seg->snapped_before : SnapNode{};
+    }
+    return node.item->has_layout_data() ? node.item->ldata()->snapped_before() : SnapNode{};
 }
 
-void ItemLayoutData::disconnect_item_snapped_after() {
-    if (!item_snapped_after_) {
-        return;
+SnapNode snap_node_after(const SnapNode &node) {
+    if (!node.item) {
+        return {};
     }
-    item_snapped_after_->mutldata()->item_snapped_before_ = nullptr;
-    item_snapped_after_ = nullptr;
+    if (node.is_segment()) {
+        const TextLineBaseSegmentData *seg = const_snap_segment(node);
+        return seg ? seg->snapped_after : SnapNode{};
+    }
+    return node.item->has_layout_data() ? node.item->ldata()->snapped_after() : SnapNode{};
 }
 
-void EngravingItem::scan_connected_items_in_snapping_chain(const System *system, loia::FnRef<void(EngravingItem *)> func) const {
-    EngravingItem *item = const_cast<EngravingItem *>(this);
-    func(item);
+const System *snap_node_system(const SnapNode &node) {
+    if (!node.item) {
+        return nullptr;
+    }
+    if (node.is_segment()) {
+        const TextLineBaseSegmentData *seg = const_snap_segment(node);
+        return seg ? seg->system : nullptr;
+    }
+    return to_system(node.item->find_ancestor(ElementType::SYSTEM));
+}
 
-    loia::Vec<EngravingItem *> visited = loia::Vec<EngravingItem *>::of(item); // To break out of circular snap chains
+void set_snap_before_raw(SnapNode node, SnapNode value) {
+    if (!node.item) {
+        return;
+    }
+    if (node.is_segment()) {
+        if (TextLineBaseSegmentData *seg = mutable_snap_segment(node)) {
+            seg->snapped_before = value;
+        }
+        return;
+    }
+    if (value || node.item->has_layout_data()) {
+        node.item->mutldata()->set_snapped_before_raw(value);
+    }
+}
 
-    EngravingItem *snapped_before = ldata()->item_snapped_before();
-    while (snapped_before && snapped_before->find_ancestor(ElementType::SYSTEM) == system) {
-        IF_ASSERT_FAILED(!muse::contains(visited, snapped_before)) { break; }
-        visited.push_back(snapped_before);
-        func(snapped_before);
-        snapped_before = snapped_before->ldata()->item_snapped_before();
+void set_snap_after_raw(SnapNode node, SnapNode value) {
+    if (!node.item) {
+        return;
+    }
+    if (node.is_segment()) {
+        if (TextLineBaseSegmentData *seg = mutable_snap_segment(node)) {
+            seg->snapped_after = value;
+        }
+        return;
+    }
+    if (value || node.item->has_layout_data()) {
+        node.item->mutldata()->set_snapped_after_raw(value);
+    }
+}
+
+void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept {
+    if (SnapNode before = snapped_before) {
+        snapped_before = {};
+        if (before.item != self.item && before.item->has_layout_data()) {
+            if (before.is_segment()) {
+                if (TextLineBaseSegmentData *seg = mutable_snap_segment(before); seg && seg->snapped_after == self) {
+                    seg->snapped_after = {};
+                }
+            } else if (before.item->layout_data_ && before.item->layout_data_->snapped_after() == self) {
+                before.item->layout_data_->set_snapped_after_raw({});
+            }
+        }
+    }
+    if (SnapNode after = snapped_after) {
+        snapped_after = {};
+        if (after.item != self.item && after.item->has_layout_data()) {
+            if (after.is_segment()) {
+                if (TextLineBaseSegmentData *seg = mutable_snap_segment(after); seg && seg->snapped_before == self) {
+                    seg->snapped_before = {};
+                }
+            } else if (after.item->layout_data_ && after.item->layout_data_->snapped_before() == self) {
+                after.item->layout_data_->set_snapped_before_raw({});
+            }
+        }
+    }
+}
+
+void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept {
+    if (SnapNode before = snapped_before) {
+        if (before.item != old_self.item && before.item->has_layout_data()) {
+            if (before.is_segment()) {
+                if (TextLineBaseSegmentData *seg = mutable_snap_segment(before); seg && seg->snapped_after == old_self) {
+                    seg->snapped_after = new_self;
+                }
+            } else if (before.item->layout_data_ && before.item->layout_data_->snapped_after() == old_self) {
+                before.item->layout_data_->set_snapped_after_raw(new_self);
+            }
+        }
+    }
+    if (SnapNode after = snapped_after) {
+        if (after.item != old_self.item && after.item->has_layout_data()) {
+            if (after.is_segment()) {
+                if (TextLineBaseSegmentData *seg = mutable_snap_segment(after); seg && seg->snapped_before == old_self) {
+                    seg->snapped_before = new_self;
+                }
+            } else if (after.item->layout_data_ && after.item->layout_data_->snapped_before() == old_self) {
+                after.item->layout_data_->set_snapped_before_raw(new_self);
+            }
+        }
+    }
+}
+
+void disconnect_snap_before(SnapNode node) {
+    SnapNode before = snap_node_before(node);
+    if (!before) {
+        return;
+    }
+    set_snap_before_raw(node, {});
+    if (snap_node_after(before) == node) {
+        set_snap_after_raw(before, {});
+    }
+}
+
+void disconnect_snap_after(SnapNode node) {
+    SnapNode after = snap_node_after(node);
+    if (!after) {
+        return;
+    }
+    set_snap_after_raw(node, {});
+    if (snap_node_before(after) == node) {
+        set_snap_before_raw(after, {});
+    }
+}
+
+void disconnect_snap_node(SnapNode node) {
+    disconnect_snap_before(node);
+    disconnect_snap_after(node);
+}
+
+void connect_snap_nodes(SnapNode before, SnapNode after) {
+    IF_ASSERT_FAILED(before && after && before != after && snap_node_after(after) != before && snap_node_before(before) != after) {
+        return;
+    }
+    disconnect_snap_after(before);
+    disconnect_snap_before(after);
+    set_snap_after_raw(before, after);
+    set_snap_before_raw(after, before);
+}
+
+void ItemLayoutData::connect_snapped_before(SnapNode before) { connect_snap_nodes(before, SnapNode{const_cast<EngravingItem *>(item_)}); }
+
+void ItemLayoutData::disconnect_snapped_before() {
+    SnapNode before = snapped_before();
+    if (!before) {
+        return;
+    }
+    SnapNode self{const_cast<EngravingItem *>(item_)};
+    set_snapped_before_raw({});
+    if (snap_node_after(before) == self) {
+        set_snap_after_raw(before, {});
+    }
+}
+
+void ItemLayoutData::connect_snapped_after(SnapNode after) { connect_snap_nodes(SnapNode{const_cast<EngravingItem *>(item_)}, after); }
+
+void ItemLayoutData::disconnect_snapped_after() {
+    SnapNode after = snapped_after();
+    if (!after) {
+        return;
+    }
+    SnapNode self{const_cast<EngravingItem *>(item_)};
+    set_snapped_after_raw({});
+    if (snap_node_before(after) == self) {
+        set_snap_before_raw(after, {});
+    }
+}
+
+void scan_connected_snap_chain(SnapNode start, const System *system, loia::FnRef<void(SnapNode)> func) {
+    func(start);
+
+    loia::Vec<SnapNode> visited = loia::Vec<SnapNode>::of(start); // To break out of circular snap chains
+
+    SnapNode cur = snap_node_before(start);
+    while (cur && snap_node_system(cur) == system) {
+        IF_ASSERT_FAILED(!muse::contains(visited, cur)) { break; }
+        visited.push_back(cur);
+        func(cur);
+        cur = snap_node_before(cur);
     }
 
-    EngravingItem *snapped_after = ldata()->item_snapped_after();
-    while (snapped_after && snapped_after->find_ancestor(ElementType::SYSTEM) == system) {
-        IF_ASSERT_FAILED(!muse::contains(visited, snapped_after)) { break; }
-        visited.push_back(snapped_after);
-        func(snapped_after);
-        snapped_after = snapped_after->ldata()->item_snapped_after();
+    cur = snap_node_after(start);
+    while (cur && snap_node_system(cur) == system) {
+        IF_ASSERT_FAILED(!muse::contains(visited, cur)) { break; }
+        visited.push_back(cur);
+        func(cur);
+        cur = snap_node_after(cur);
     }
+}
+
+void EngravingItem::scan_connected_items_in_snapping_chain(const System *system, loia::FnRef<void(SnapNode)> func) const {
+    scan_connected_snap_chain(SnapNode{const_cast<EngravingItem *>(this)}, system, func);
 }
 
 RectF ItemLayoutData::bbox([[maybe_unused]] LdAccess mode) const {
@@ -2279,7 +2425,6 @@ LdAccess ItemLayoutData::shape_access() const {
             case ElementType::REST:
             case ElementType::MEASURE_REPEAT:
             case ElementType::MMREST:
-            case ElementType::HAIRPIN_SEGMENT:
             case ElementType::TUPLET: return LdAccess::CHECK;
             default: break;
         }

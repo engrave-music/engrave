@@ -730,10 +730,8 @@ struct ScorePlanner {
         loia::usize seg_count = 0;
         if (role == AuthoredChildRole::HOLD_LINE && sp.is_guitar_bend()) {
             seg_count = to_guitar_bend(&sp)->hold_segments().size();
-        } else if (sp.has_value_line_segments()) {
+        } else if (!sp.is_slur_tie()) {
             seg_count = static_cast<const SLine *>(&sp)->value_line_segment_count();
-        } else {
-            seg_count = sp.spanner_segments().size();
         }
         const auto detail = [&] { return loia::format("{}/Segment overrides", sp.type_name()); };
         loia::usize next = 0;

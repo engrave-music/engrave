@@ -70,201 +70,6 @@ Sid spanner_segment_min_distance_sid(ElementType segment_type, bool system_flag)
     }
 }
 
-SpannerSegment::SpannerSegment(const ElementType &type, Spanner *sp, ElementFlags f) : EngravingItem(type, sp, f) {
-    set_spanner_segment_type(SpannerSegmentType::SINGLE);
-}
-
-SpannerSegment::SpannerSegment(const SpannerSegment &s) : SpannerSegment(s.type(), s) {}
-
-SpannerSegment::SpannerSegment(ElementType type, const SpannerSegment &s) : EngravingItem(type, s) {
-    spanner_segment_type_ = s.spanner_segment_type_;
-    p2_ = s.p2_;
-    offset2_ = s.offset2_;
-}
-
-SpannerSegment::~SpannerSegment() {
-    // A system only places a segment, so it holds a plain back-reference to it: take
-    // that reference with us, rather than relying on every deletion site to do it.
-    move_to_system(nullptr);
-}
-
-void SpannerSegment::set_spanner(Spanner *val) { set_ownership_parent(val); }
-
-void SpannerSegment::set_ownership_parent(Spanner *spanner) { EngravingItem::set_ownership_parent(spanner); }
-
-EngravingItem *SpannerSegment::layout_parent_impl() const { return system_; }
-
-double SpannerSegment::mag_impl() const {
-    if (spanner()->system_flag()) {
-        return 1.0;
-    }
-    return staff() ? staff()->staff_mag(spanner()->tick()) : 1.0;
-}
-
-Fraction SpannerSegment::tick_impl() const {
-    const Spanner *sp = spanner();
-    return sp ? sp->tick() : Fraction(0, 1);
-}
-
-void SpannerSegment::move_to_system(System *s) {
-    if (s) {
-        auto *owner = spanner();
-        EngravingItem::set_visible_impl(owner->visible());
-        EngravingItem::set_color_impl(owner->get_property(Pid::COLOR).value<Color>());
-        EngravingItem::set_z_impl(owner->z());
-        EngravingItem::set_autoplace_impl(owner->autoplace());
-        set_track(owner->track());
-        set_system_flag(owner->system_flag());
-        apply_authored_overrides(*this);
-    }
-    if (system_ == s) {
-        return;
-    }
-    if (system_) {
-        system_->remove(this);
-    }
-    system_ = s;
-    if (s) {
-        s->add(this);
-    }
-}
-
-void SpannerSegment::spatium_changed_impl(double ov, double nv) {
-    EngravingItem::spatium_changed_impl(ov, nv);
-    if (offset_is_spatium_dependent()) {
-        offset2_ *= (nv / ov);
-    }
-}
-
-EngravingObject *SpannerSegment::property_delegate_impl(Pid pid) const {
-    switch (pid) {
-        case Pid::PLAY:
-        case Pid::EXCLUDE_FROM_OTHER_PARTS:
-        case Pid::SPANNER_TICK:
-        case Pid::SPANNER_TICKS:
-        case Pid::SPANNER_TRACK2: return spanner();
-        default: break;
-    }
-
-    return nullptr;
-}
-
-engraving::PropertyValue SpannerSegment::get_property_impl(Pid pid) const {
-    if (EngravingObject *e = const_cast<SpannerSegment *>(this)->property_delegate(pid)) {
-        return e->get_property(pid);
-    }
-    switch (pid) {
-        case Pid::OFFSET2: return offset2_;
-        default: return EngravingItem::get_property_impl(pid);
-    }
-}
-
-bool SpannerSegment::set_property_impl(Pid pid, const PropertyValue &v) {
-    if (EngravingObject *e = property_delegate(pid)) {
-        return e->set_property(pid, v);
-    }
-    switch (pid) {
-        case Pid::OFFSET2:
-            offset2_ = v.value<PointF>();
-            trigger_layout();
-            break;
-        default: return EngravingItem::set_property_impl(pid, v);
-    }
-    return true;
-}
-
-PropertyValue SpannerSegment::property_default_impl(Pid pid) const {
-    if (EngravingObject *e = const_cast<SpannerSegment *>(this)->property_delegate(pid)) {
-        return e->property_default(pid);
-    }
-    switch (pid) {
-        case Pid::OFFSET2: return PointF();
-        default: return EngravingItem::property_default_impl(pid);
-    }
-}
-
-PointF SpannerSegment::default_pos_impl() const { return spanner() ? spanner()->default_pos() : PointF(); }
-
-Sid SpannerSegment::get_property_style_impl(Pid pid) const {
-    if (EngravingObject *e = const_cast<SpannerSegment *>(this)->property_delegate(pid)) {
-        return e->get_property_style(pid);
-    }
-    return EngravingItem::get_property_style_impl(pid);
-}
-
-void SpannerSegment::reset_property_impl(Pid pid) {
-    if (EngravingObject *e = property_delegate(pid)) {
-        return e->reset_property(pid);
-    }
-    return EngravingItem::reset_property_impl(pid);
-}
-
-void SpannerSegment::style_changed_impl() { spanner()->style_changed(); }
-
-void SpannerSegment::reset_impl() {
-    change_property(Pid::OFFSET2, PointF());
-    EngravingItem::reset_impl();
-    spanner()->reset();
-}
-
-void SpannerSegment::change_property_impl(Pid pid, const PropertyValue &val, PropertyFlags ps) {
-    if (pid == Pid::AUTOPLACE && (val.to_bool() == true && !autoplace())) {
-        // Switching autoplacement on. Save user-defined
-        // placement properties to undo stack.
-        notify_property_change(Pid::OFFSET2);
-        // other will be saved in EngravingItem::undoChangeProperty
-    }
-    EngravingItem::change_property_impl(pid, val, ps);
-}
-
-void SpannerSegment::set_visible_impl(bool f) {
-    if (Spanner *sp = spanner()) {
-        sp->set_visible(f);
-    }
-    EngravingItem::set_visible_impl(f);
-}
-
-void SpannerSegment::set_color_impl(const Color &col) {
-    if (Spanner *sp = spanner()) {
-        sp->set_color(col);
-    }
-    EngravingItem::set_color_impl(col);
-}
-
-void SpannerSegment::set_z_impl(int val) {
-    if (Spanner *sp = spanner()) {
-        sp->set_z(val);
-    }
-    EngravingItem::set_z_impl(val);
-}
-
-void SpannerSegment::trigger_layout_impl() const {
-    if (Spanner *sp = spanner()) {
-        sp->trigger_layout();
-    }
-}
-
-SmallLinkList SpannerSegment::link_list_for_property_propagation_impl() const { return {const_cast<SpannerSegment *>(this)}; }
-
-bool SpannerSegment::is_property_linked_to_master_impl(Pid id) const {
-    bool linked_for_spanner_segment = EngravingItem::is_property_linked_to_master_impl(id);
-    if (!linked_for_spanner_segment) {
-        return false;
-    }
-
-    // The property is linked for the spanner segment, but may be unlinked for the spanner, in which case we consider it unlinked
-    return spanner()->is_property_linked_to_master(id);
-}
-
-bool SpannerSegment::is_user_modified_impl() const {
-    bool modified = !autoplace() || !visible() ||
-                    (property_flags(Pid::MIN_DISTANCE) == PropertyFlags::UNSTYLED ||
-                     get_property(Pid::MIN_DISTANCE) != property_default(Pid::MIN_DISTANCE)) ||
-                    (!offset().is_null() || !user_off2().is_null());
-
-    return modified;
-}
-
 Spanner::Spanner(const ElementType &type, EngravingObject *parent, ElementFlags f) : EngravingItem(type, parent, f) {}
 
 Spanner::Spanner(const Spanner &s) : Spanner(s.type(), s) {}
@@ -288,25 +93,6 @@ double Spanner::mag_impl() const {
     return staff() ? staff()->staff_mag(tick()) : 1.0;
 }
 
-void Spanner::add_impl(EngravingItem *e) {
-    SpannerSegment *ls = to_spanner_segment(e);
-    ls->set_spanner(this);
-    ls->set_track(track());
-    //      ls->setAutoplace(autoplace());
-    ls->EngravingItem::set_z_impl(z());
-    ls->EngravingItem::set_visible_impl(visible());
-    mutldata()->segments.push_back(ls);
-    e->added();
-}
-
-void Spanner::remove_impl(EngravingItem *e) {
-    SpannerSegment *ss = to_spanner_segment(e);
-    if (ss->system()) {
-        ss->system()->remove(ss);
-    }
-    if (has_layout_data()) muse::remove(mutldata()->segments, ss);
-}
-
 void Spanner::detach_all_segments() {
     if (is_slur_tie()) {
         if (has_layout_data()) {
@@ -318,7 +104,7 @@ void Spanner::detach_all_segments() {
         }
         return;
     }
-    if (has_value_line_segments()) {
+    if (is_s_line()) {
         if (has_layout_data()) {
             auto *line = static_cast<SLine *>(this);
             const size_t n = line->value_line_segment_count();
@@ -328,13 +114,6 @@ void Spanner::detach_all_segments() {
             if (is_guitar_bend()) {
                 static_cast<GuitarBend *>(this)->detach_hold_segments();
             }
-        }
-        return;
-    }
-    if (!has_layout_data()) return;
-    for (SpannerSegment *seg : ldata()->segments) {
-        if (seg->system()) {
-            seg->move_to_system(nullptr);
         }
     }
 }
@@ -431,12 +210,7 @@ bool Spanner::either_end_visible() const {
     return is_visible_cr(start_element()) || is_visible_cr(end_element());
 }
 
-void Spanner::set_score_impl(Score *s) {
-    EngravingItem::set_score_impl(s);
-    for (SpannerSegment *seg : ldata()->segments) {
-        seg->set_score(s);
-    }
-}
+void Spanner::set_score_impl(Score *s) { EngravingItem::set_score_impl(s); }
 
 PropertyValue Spanner::get_property_impl(Pid property_id) const {
     switch (property_id) {
@@ -933,9 +707,11 @@ void Spanner::set_visible_impl(bool f) {
                 ss.visible = f;
             }
         }
-    } else {
-        for (SpannerSegment *ss : spanner_segments()) {
-            ss->EngravingItem::set_visible_impl(f);
+    } else if (is_s_line()) {
+        auto *line = static_cast<SLine *>(this);
+        const size_t n = line->value_line_segment_count();
+        for (size_t i = 0; i < n; ++i) {
+            line->value_line_segment_at(i)->visible = f;
         }
     }
     EngravingItem::set_visible_impl(f);
@@ -948,9 +724,11 @@ void Spanner::set_autoplace_impl(bool f) {
                 ss.autoplace = f;
             }
         }
-    } else {
-        for (SpannerSegment *ss : spanner_segments()) {
-            ss->EngravingItem::set_autoplace_impl(f);
+    } else if (is_s_line()) {
+        auto *line = static_cast<SLine *>(this);
+        const size_t n = line->value_line_segment_count();
+        for (size_t i = 0; i < n; ++i) {
+            line->value_line_segment_at(i)->autoplace = f;
         }
     }
     EngravingItem::set_autoplace_impl(f);
@@ -963,9 +741,11 @@ void Spanner::set_color_impl(const Color &col) {
                 ss.color = col;
             }
         }
-    } else {
-        for (SpannerSegment *ss : spanner_segments()) {
-            ss->EngravingItem::set_color_impl(col);
+    } else if (is_s_line()) {
+        auto *line = static_cast<SLine *>(this);
+        const size_t n = line->value_line_segment_count();
+        for (size_t i = 0; i < n; ++i) {
+            line->value_line_segment_at(i)->color = col;
         }
     }
     EngravingItem::set_color_impl(col);
@@ -978,9 +758,11 @@ void Spanner::set_z_impl(int val) {
                 ss.z = val;
             }
         }
-    } else {
-        for (SpannerSegment *ss : spanner_segments()) {
-            ss->EngravingItem::set_z_impl(val);
+    } else if (is_s_line()) {
+        auto *line = static_cast<SLine *>(this);
+        const size_t n = line->value_line_segment_count();
+        for (size_t i = 0; i < n; ++i) {
+            line->value_line_segment_at(i)->z = val;
         }
     }
     EngravingItem::set_z_impl(val);
@@ -1087,19 +869,14 @@ void Spanner::trigger_layout_impl() const {
     score()->set_layout(tick_, tick_ + ticks_, staff_idx(), track2staff(tr2), this);
 }
 
-const loia::Vec<SpannerSegment *> &Spanner::spanner_segments() const {
-    static const loia::Vec<SpannerSegment *> empty;
-    return is_layout_data_current() ? ldata()->segments : empty;
-}
-
 size_t Spanner::nsegments() const {
     if (is_slur_tie()) {
         return static_cast<const SlurTie *>(this)->slur_segments().size();
     }
-    if (has_value_line_segments()) {
+    if (is_s_line()) {
         return static_cast<const SLine *>(this)->value_line_segment_count();
     }
-    return spanner_segments().size();
+    return 0;
 }
 
 void Spanner::reset_segment_overrides(PropertyGroup group) {
@@ -1113,22 +890,6 @@ void Spanner::reset_segment_overrides(PropertyGroup group) {
     if (erased && has_layout_data()) score()->layout_data_store()->erase(*this);
 }
 
-void Spanner::fixup_segments(unsigned int target_number, loia::FnRef<SpannerSegment *()> create_segment) {
-    auto &segments = mutldata()->segments;
-    if (segments.size() > target_number) {
-        while (segments.size() > target_number) {
-            auto *segment = segments.back();
-            if (auto *store = score()->layout_data_store()) store->retire_spanner_borrowers(*segment);
-            segments.pop_back();
-            segment->move_to_system(nullptr);
-            delete segment;
-        }
-    }
-    while (segments.size() < target_number) add(create_segment());
-    for (size_t i = 0; i < segments.size(); ++i)
-        set_layout_child_key(*segments[i], {AuthoredChildRole::SPANNER_SEGMENT, static_cast<uint32_t>(i)});
-}
-
 bool Spanner::is_user_modified_impl() const {
     if (nested_spanner_role(authored_child.role)) {
         const auto *table = authored_override_table(authored_override_owner(*this));
@@ -1137,36 +898,17 @@ bool Spanner::is_user_modified_impl() const {
     return !authored_overrides.entries.empty();
 }
 
-Spanner::LayoutData::~LayoutData() {
-    if (!segments.empty()) {
-        for (auto *segment : segments) {
-            if (auto *store = segment->score()->layout_data_store()) store->retire_spanner_borrowers(*segment);
-            segment->move_to_system(nullptr);
-        }
-        muse::delete_all(segments);
-    }
-}
-
 void Spanner::erase_spanner_segments() {
     if (is_slur_tie()) {
         static_cast<SlurTie *>(this)->erase_slur_segments();
         return;
     }
-    if (has_value_line_segments()) {
+    if (is_s_line()) {
         static_cast<SLine *>(this)->erase_value_line_segments();
         if (is_guitar_bend()) {
             static_cast<GuitarBend *>(this)->erase_hold_segments();
         }
-        return;
     }
-    if (!has_layout_data()) return;
-    auto &segments = mutldata()->segments;
-    for (auto *segment : segments) {
-        if (auto *store = score()->layout_data_store()) store->retire_spanner_borrowers(*segment);
-        segment->move_to_system(nullptr);
-    }
-    muse::delete_all(segments);
-    segments.clear();
 }
 
 void Spanner::erase_detached_segments() {
@@ -1174,25 +916,8 @@ void Spanner::erase_detached_segments() {
         static_cast<SlurTie *>(this)->erase_detached_slur_segments();
         return;
     }
-    if (has_value_line_segments()) {
+    if (is_s_line()) {
         static_cast<SLine *>(this)->erase_detached_value_line_segments();
-        return;
     }
-    if (!has_layout_data()) return;
-    auto &segments = mutldata()->segments;
-    for (size_t i = 0; i < segments.size();) {
-        auto *segment = segments[i];
-        if (segment->system()) {
-            ++i;
-            continue;
-        }
-        if (auto *store = score()->layout_data_store()) store->retire_spanner_borrowers(*segment);
-        segments.erase(segments.begin() + i);
-        delete segment;
-    }
-}
-
-bool SpannerSegment::collect_for_drawing_impl() const {
-    return EngravingItem::collect_for_drawing_impl() && (spanner()->either_end_visible() || system_flag());
 }
 } // namespace mu::engraving

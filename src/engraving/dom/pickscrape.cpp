@@ -52,15 +52,6 @@ static const ElementStyle pick_scrape_style = ElementStyle::of(
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::CONTINUE_TEXT_MUSICAL_SYMBOLS_SCALE},
     StyledProperty{Sid::DUMMY_MUSICAL_SYMBOLS_SCALE, Pid::END_TEXT_MUSICAL_SYMBOLS_SCALE});
 
-PickScrapeSegment::PickScrapeSegment(PickScrape *sp) : TextLineBaseSegment(ElementType::PICK_SCRAPE_SEGMENT, sp, ElementFlag::ON_STAFF) {
-    text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-    end_text_->set_text_style_type(property_default(Pid::TEXT_STYLE).value<TextStyleType>());
-}
-
-//---------------------------------------------------------
-//   PickScrape
-//---------------------------------------------------------
-
 PickScrape::PickScrape(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(ElementType::PICK_SCRAPE, parent) {
     init_element_style(&::mu::engraving::pick_scrape_style);
     reset_property(Pid::LINE_VISIBLE);
@@ -72,23 +63,6 @@ PickScrape::PickScrape(DummyParentOr<EngravingItem> parent) : ChordTextLineBase(
     reset_property(Pid::END_TEXT_PLACE);
     reset_property(Pid::END_TEXT);
 }
-
-static const ElementStyle pick_scrape_segment_style = ElementStyle::of(StyledProperty{Sid::PALM_MUTE_MIN_DISTANCE, Pid::MIN_DISTANCE});
-
-//---------------------------------------------------------
-//   createLineSegment
-//---------------------------------------------------------
-
-LineSegment *PickScrape::create_line_segment_impl() {
-    PickScrapeSegment *wb = new PickScrapeSegment(this);
-    wb->set_track(track());
-    wb->init_element_style(&::mu::engraving::pick_scrape_segment_style);
-    return wb;
-}
-
-//---------------------------------------------------------
-//   propertyDefault
-//---------------------------------------------------------
 
 PropertyValue PickScrape::property_default_impl(Pid property_id) const {
     switch (property_id) {

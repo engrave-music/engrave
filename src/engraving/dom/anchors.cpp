@@ -241,24 +241,24 @@ void MoveElementAnchors::do_move_harmony_or_fret_diagram_segment(EngravingItem *
 }
 
 void MoveElementAnchors::move_snapped_items(EngravingItem *element, Segment *new_seg, Fraction tick_diff) {
-    if (EngravingItem *item_after = element->mutldata()->item_snapped_after()) {
-        if (item_after->is_text_base() && item_after->parent() != new_seg) {
-            element->score()->change_parent(item_after, new_seg, item_after->staff_idx());
-            move_snapped_items(item_after, new_seg, tick_diff);
-        } else if (item_after->is_text_line_base_segment()) {
-            TextLineBase *text_line = ((TextLineBaseSegment *) item_after)->text_line_base();
+    if (SnapNode after = element->mutldata()->snapped_after()) {
+        if (!after.is_segment() && after.item->is_text_base() && after.item->parent() != new_seg) {
+            element->score()->change_parent(after.item, new_seg, after.item->staff_idx());
+            move_snapped_items(after.item, new_seg, tick_diff);
+        } else if (after.is_segment() && after.item->is_text_line_base()) {
+            TextLineBase *text_line = static_cast<TextLineBase *>(after.item);
             if (text_line->tick() != new_seg->tick()) {
                 text_line->move_start(tick_diff);
             }
         }
     }
 
-    if (EngravingItem *item_before = element->mutldata()->item_snapped_before()) {
-        if (item_before->is_text_base() && item_before->parent() != new_seg) {
-            element->score()->change_parent(item_before, new_seg, item_before->staff_idx());
-            move_snapped_items(item_before, new_seg, tick_diff);
-        } else if (item_before->is_text_line_base_segment()) {
-            TextLineBase *text_line = ((TextLineBaseSegment *) item_before)->text_line_base();
+    if (SnapNode before = element->mutldata()->snapped_before()) {
+        if (!before.is_segment() && before.item->is_text_base() && before.item->parent() != new_seg) {
+            element->score()->change_parent(before.item, new_seg, before.item->staff_idx());
+            move_snapped_items(before.item, new_seg, tick_diff);
+        } else if (before.is_segment() && before.item->is_text_line_base()) {
+            TextLineBase *text_line = static_cast<TextLineBase *>(before.item);
             if (text_line->tick2() != new_seg->tick()) {
                 text_line->move_end(tick_diff);
             }

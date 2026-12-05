@@ -77,12 +77,6 @@ void ScoreRenderer::layout_text1(TextBase *item, bool base) {
     }
 }
 
-void ScoreRenderer::layout_text_line_base_segment(TextLineBaseSegment *item) {
-    if (layout_hook) layout_hook(item);
-    LayoutContext ctx(item->score());
-    TLayout::layout_text_line_base_segment(item, ctx);
-}
-
 void ScoreRenderer::layout_beam1(Beam *item) {
     if (layout_hook) layout_hook(item);
     LayoutContext ctx(item->score());

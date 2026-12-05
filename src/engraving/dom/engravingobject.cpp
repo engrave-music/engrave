@@ -68,29 +68,8 @@ static_assert(sizeof(EngravingObject) == 72, "EngravingObject size must not grow
 namespace {
 bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept {
     switch (type) {
-        case ElementType::GUITAR_BEND_HOLD:
         case ElementType::PAGE:
-        case ElementType::SYSTEM:
-        case ElementType::TRILL_SEGMENT:
-        case ElementType::GLISSANDO_SEGMENT:
-        case ElementType::VIBRATO_SEGMENT:
-        case ElementType::GUITAR_BEND_SEGMENT:
-        case ElementType::GUITAR_BEND_HOLD_SEGMENT:
-        case ElementType::LYRICSLINE_SEGMENT:
-        case ElementType::PARTIAL_LYRICSLINE_SEGMENT:
-        case ElementType::HAIRPIN_SEGMENT:
-        case ElementType::LET_RING_SEGMENT:
-        case ElementType::GRADUAL_TEMPO_CHANGE_SEGMENT:
-        case ElementType::TEXTLINE_SEGMENT:
-        case ElementType::OTTAVA_SEGMENT:
-        case ElementType::PALM_MUTE_SEGMENT:
-        case ElementType::PICK_SCRAPE_SEGMENT:
-        case ElementType::WHAMMY_BAR_SEGMENT:
-        case ElementType::RASGUEADO_SEGMENT:
-        case ElementType::HARMONIC_MARK_SEGMENT:
-        case ElementType::PEDAL_SEGMENT:
-        case ElementType::VOLTA_SEGMENT:
-        case ElementType::NOTELINE_SEGMENT: return true;
+        case ElementType::SYSTEM: return true;
         case ElementType::TEXT: return parent && (parent->is_tuplet() || parent->is_system());
         case ElementType::PARENTHESIS: return parent && parent->is_chord();
         default: return false;
@@ -709,12 +688,7 @@ SmallLinkList EngravingObject::link_list() const {
     return {const_cast<EngravingObject *>(this)};
 }
 
-SmallLinkList EngravingObject::link_list_for_property_propagation() const {
-    if (is_spanner_segment()) {
-        return to_spanner_segment(this)->link_list_for_property_propagation_impl();
-    }
-    return link_list_for_property_propagation_impl();
-}
+SmallLinkList EngravingObject::link_list_for_property_propagation() const { return link_list_for_property_propagation_impl(); }
 
 int EngravingObject::get_property_flags_idx(Pid id) const {
     if (element_type_traits(type()).is_text_base) {
@@ -754,10 +728,6 @@ PropertyFlags EngravingObject::property_flags_impl(Pid id) const {
 }
 
 void EngravingObject::set_property_flags(Pid id, PropertyFlags f) {
-    if (is_hairpin_segment()) {
-        to_hairpin_segment(this)->set_property_flags_impl(id, f);
-        return;
-    }
     if (is_text_line_base()) {
         to_text_line_base(this)->set_property_flags_impl(id, f);
         return;
@@ -812,15 +782,6 @@ EID EngravingObject::eid() const { return master_score()->eid_register()->eid_fr
 bool EngravingObject::set_eid(EID id) const { return master_score()->eid_register()->register_item_eid(id, this); }
 
 EID EngravingObject::assign_new_eid() const { return master_score()->eid_register()->new_eid_for_item(this); }
-
-//---------------------------------------------------------
-//   isSLineSegment
-//---------------------------------------------------------
-
-bool EngravingObject::is_s_line_segment() const {
-    return is_hairpin_segment() || is_ottava_segment() || is_pedal_segment() || is_volta_segment() || is_text_line_segment() ||
-           is_let_ring_segment() || is_palm_mute_segment() || is_gradual_tempo_change_segment() || is_whammy_bar_segment();
-}
 
 //---------------------------------------------------------
 //   isText

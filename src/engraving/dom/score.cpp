@@ -620,23 +620,11 @@ void Score::add_element(EngravingItem *element) {
         case ElementType::PARTIAL_LYRICSLINE: {
             Spanner *spanner = to_spanner(element);
             add_spanner(spanner);
-            if (!spanner->is_slur_tie()) {
-                for (SpannerSegment *ss : spanner->spanner_segments()) {
-                    if (ss->system()) {
-                        ss->system()->add(ss);
-                    }
-                }
-            }
         } break;
 
         case ElementType::OTTAVA: {
             Ottava *o = to_ottava(element);
             add_spanner(o);
-            for (SpannerSegment *ss : o->spanner_segments()) {
-                if (ss->system()) {
-                    ss->system()->add(ss);
-                }
-            }
             o->staff()->update_ottava();
         } break;
 
@@ -1299,9 +1287,11 @@ void Score::insert_staff(Staff *staff, staff_idx_t ridx) {
                         ss.track = t;
                     }
                 }
-            } else {
-                for (SpannerSegment *ss : s->spanner_segments()) {
-                    ss->set_track(t);
+            } else if (s->is_s_line()) {
+                auto *line = static_cast<SLine *>(s);
+                const size_t n = line->value_line_segment_count();
+                for (size_t seg_i = 0; seg_i < n; ++seg_i) {
+                    line->value_line_segment_at(seg_i)->track = t;
                 }
             }
             if (s->track2() != muse::nidx) {
@@ -1383,9 +1373,11 @@ void Score::remove_staff(Staff *staff) {
                         ss.track = t;
                     }
                 }
-            } else {
-                for (SpannerSegment *ss : s->spanner_segments()) {
-                    ss->set_track(t);
+            } else if (s->is_s_line()) {
+                auto *line = static_cast<SLine *>(s);
+                const size_t n = line->value_line_segment_count();
+                for (size_t seg_i = 0; seg_i < n; ++seg_i) {
+                    line->value_line_segment_at(seg_i)->track = t;
                 }
             }
             if (s->track2() != muse::nidx) {

@@ -1811,8 +1811,18 @@ void Excerpt::create_linked_tabs(MasterScore *score) {
             track_idx_t new_track_idx = staff2track(new_idx);
             s->set_track(new_track_idx);
             s->set_track2(new_track_idx);
-            for (SpannerSegment *ss : s->spanner_segments()) {
-                ss->set_track(new_track_idx);
+            if (s->is_slur_tie()) {
+                if (s->is_layout_data_current()) {
+                    for (SlurTieSegmentData &ss : static_cast<SlurTie *>(s)->mutldata()->slur_segments) {
+                        ss.track = new_track_idx;
+                    }
+                }
+            } else if (s->is_s_line()) {
+                auto *line = static_cast<SLine *>(s);
+                const size_t n = line->value_line_segment_count();
+                for (size_t seg_i = 0; seg_i < n; ++seg_i) {
+                    line->value_line_segment_at(seg_i)->track = new_track_idx;
+                }
             }
 
             /// copying

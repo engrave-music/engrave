@@ -1670,7 +1670,7 @@ TEST(NotationEdits, SegmentLinesReachPickupAndFinalBarlines) {
                 EXPECT_TRUE(line->is_text_line());
                 EXPECT_EQ(line->tick2(), Tick(1, 4));
             }
-            ASSERT_FALSE(line->spanner_segments().empty());
+            ASSERT_FALSE(line->segments_empty());
         }
     };
     auto render = (*document)->render({.format = RenderFormat::SVG});

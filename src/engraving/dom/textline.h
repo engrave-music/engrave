@@ -28,28 +28,6 @@
 namespace mu::engraving {
 struct Note;
 
-//---------------------------------------------------------
-//   @@ TextLineSegment
-//---------------------------------------------------------
-
-struct TextLineSegment final : TextLineBaseSegment {
-private:
-    DECLARE_CLASSOF(ElementType::TEXTLINE_SEGMENT)
-
-public:
-    TextLineSegment(TextLine *sp, bool system = false);
-
-    void init_style();
-
-    EngravingObject *property_delegate_impl(Pid) const;
-
-    TextLine *text_line() const { return to_text_line(spanner()); }
-};
-
-//---------------------------------------------------------
-//   @@ TextLine
-//---------------------------------------------------------
-
 struct TextLine final : TextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::TEXTLINE)
@@ -64,7 +42,6 @@ public:
 
     void init_style();
 
-    LineSegment *create_line_segment_impl();
     static const ElementStyle &style_for_system(bool system);
 
     PropertyValue property_default_impl(Pid) const;

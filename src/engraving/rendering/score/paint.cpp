@@ -539,9 +539,6 @@ void append_spanner_segment_refs(const System *system, const RectF &rect, loia::
             continue;
         }
 
-        if (!ref.spanner->has_value_line_segments()) {
-            continue;
-        }
         const SLine *line = static_cast<const SLine *>(ref.spanner);
         const LineSegmentDataBase *seg = line->value_line_segment_at(ref.seg_idx);
         if (!seg || seg->system != system) {
@@ -551,7 +548,7 @@ void append_spanner_segment_refs(const System *system, const RectF &rect, loia::
             continue;
         }
 
-        const PointF seg_page_pos = seg->page_pos();
+        const PointF seg_page_pos = seg->page_pos(line);
         if (line->is_guitar_bend()) {
             const GuitarBendSegmentData *bseg = static_cast<const GuitarBendSegmentData *>(seg);
             if (bseg->bend_text && bseg->bend_text->visible && !bseg->bend_text->blocks.empty()) {

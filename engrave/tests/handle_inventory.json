@@ -20,7 +20,6 @@
     "GuitarBend": "persisted",
     "HBox": "persisted",
     "HairPin": "persisted",
-    "HairpinSegment": "layout",
     "Harmony": "persisted",
     "InstrumentChange": "persisted",
     "InstrumentName": "layout",
@@ -36,12 +35,10 @@
     "MeasureRepeat": "persisted",
     "Note": "persisted",
     "Ottava": "persisted",
-    "OttavaSegment": "layout",
     "Page": "layout",
     "Parenthesis": "layout",
     "Part": "persisted",
     "Pedal": "persisted",
-    "PedalSegment": "layout",
     "RehearsalMark": "persisted",
     "Rest": "persisted",
     "Score": "persisted",
@@ -62,7 +59,6 @@
     "TremoloSingleChord": "persisted",
     "Tuplet": "persisted",
     "VBox": "persisted",
-    "Volta": "persisted",
-    "VoltaSegment": "layout"
+    "Volta": "persisted"
   }
 }

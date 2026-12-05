@@ -24,67 +24,35 @@
 #define MU_ENGRAVING_TEXTLINEBASE_H
 
 #include <loia/array.h>
+#include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/vec.h>
 
 #include "../types/types.h"
 #include "line.h"
 #include "property.h"
+#include "valuetext.h"
 
 namespace mu::engraving {
 struct EngravingItem;
-struct Text;
 struct TextLineBase;
 
-//---------------------------------------------------------
-//   @@ TextLineBaseSegment
-//---------------------------------------------------------
-
-struct TextLineBaseSegment : LineSegment {
-
-public:
-    TextLineBaseSegment(const ElementType &type, TextLineBase *, ElementFlags f = ElementFlag::NOTHING);
-    TextLineBaseSegment(const TextLineBaseSegment &);
-    ~TextLineBaseSegment();
-
-    TextLineBase *text_line_base() const { return (TextLineBase *) spanner(); }
-
-    void spatium_changed_impl(double /*oldValue*/, double /*newValue*/);
-
-    EngravingObject *property_delegate_impl(Pid) const;
-
-    bool set_property_impl(Pid id, const PropertyValue &v);
-
-    bool two_lines() const { return two_lines_; }
-
-    void set_two_lines(bool val) { two_lines_ = val; }
-
-    Text *text() const { return text_; }
-
-    Text *end_text() const { return end_text_; }
-
-    struct LayoutData : public EngravingItem::LayoutData {
-        loia::Array<PointF, 6> points;
-        PolygonF joined_hairpin = PolygonF();
-        PolygonF begin_arrow = PolygonF();
-        PolygonF end_arrow = PolygonF();
-        int npoints = 0;
-        double line_length = 0;
-    };
-    DECLARE_LAYOUTDATA_METHODS(TextLineBaseSegment)
-
-    static RectF bounding_box_of_line(const PointF &p1, const PointF &p2, double lw2, bool is_dotted_line);
-
-protected:
-
-    Text *text_ = nullptr;
-    Text *end_text_ = nullptr;
-
-    bool two_lines_ = false;
+struct TextLineBaseSegmentData : LineSegmentDataBase {
+    loia::Optional<ValueTextData> begin_text;
+    loia::Optional<ValueTextData> end_text;
+    loia::Array<PointF, 6> points{};
+    PolygonF joined_hairpin;
+    PolygonF begin_arrow;
+    PolygonF end_arrow;
+    int npoints = 0;
+    double line_length = 0.0;
+    bool two_lines = false;
+    bool draw_circled_tip = false;
+    PointF circled_tip;
+    double circled_tip_radius = 0.0;
+    SnapNode snapped_before;
+    SnapNode snapped_after;
 };
-
-//---------------------------------------------------------
-//   @@ TextLineBase
-//---------------------------------------------------------
 
 struct TextLineBase : SLine {
 private:
@@ -139,7 +107,27 @@ private:
     M_PROPERTY(bool, text_size_spatium_dependent, set_text_size_spatium_dependent)
 
 public:
+    struct LayoutData : public SLine::LayoutData {
+        loia::Vec<TextLineBaseSegmentData> segments;
+
+        LayoutData() noexcept = default;
+        LayoutData(LayoutData &&) noexcept = default;
+        LayoutData &operator=(LayoutData &&) noexcept = default;
+        ~LayoutData() noexcept;
+    };
+    DECLARE_LAYOUTDATA_METHODS(TextLineBase)
+
     TextLineBase(const ElementType &type, EngravingObject *parent, ElementFlags = ElementFlag::NOTHING);
+
+    const loia::Vec<TextLineBaseSegmentData> &text_line_segments() const;
+    TextLineBaseSegmentData *text_line_segment_at(size_t idx);
+    const TextLineBaseSegmentData *text_line_segment_at(size_t idx) const;
+    TextLineBaseSegmentData *front_text_line_segment();
+    const TextLineBaseSegmentData *front_text_line_segment() const;
+    TextLineBaseSegmentData *back_text_line_segment();
+    const TextLineBaseSegmentData *back_text_line_segment() const;
+
+    static RectF bounding_box_of_line(const PointF &p1, const PointF &p2, double lw2, bool is_dotted_line);
 
     void spatium_changed_impl(double /*oldValue*/, double /*newValue*/);
 
@@ -152,9 +140,6 @@ public:
     static const loia::Array<Pid, 45> &text_line_base_property_ids();
 
     void reset_impl();
-
-protected:
-    friend struct TextLineBaseSegment;
 };
 
 inline bool is_system_text_line(const EngravingItem *element) { return element && element->is_text_line_base() && element->system_flag(); }

@@ -369,6 +369,41 @@ void TextLayout::compute_text_high_res_shape(const TextBase *item, TextBase::Lay
     ldata->high_res_shape = shape;
 }
 
+Shape TextLayout::compute_value_text_high_res_shape(const EngravingItem *ctx_owner, const ValueTextData &text) {
+    Shape shape;
+    if (!ctx_owner) {
+        return shape;
+    }
+    const ValueTextFontParams params = text.font_params(ctx_owner);
+    shape.elements().reserve(text.xml_text.size());
+
+    for (const TextBlock &block : text.blocks) {
+        double y = block.y();
+        for (const TextFragment &fragment : block.fragments()) {
+            FontMetrics font_metrics = FontMetrics(fragment.font(params));
+            double x = fragment.pos.x();
+            const size_t text_size = fragment.text.size();
+            for (const auto step : loia::utf8::codepoints(fragment.text.view())) {
+                const loia::String ch = muse::text_ops::from_ucs4(step.cp);
+                RectF character_bounding_rect = font_metrics.tight_bounding_rect(ch);
+                character_bounding_rect.translate(x, y);
+                shape.add(character_bounding_rect, ctx_owner, text.element_type, false, text.visible);
+                if (step.pos + step.len < text_size) {
+                    x += font_metrics.horizontal_advance(ch);
+                }
+            }
+        }
+    }
+
+    if (!muse::real_is_null(text.text_angle)) {
+        Transform t;
+        t.rotate(text.text_angle);
+        shape.transform(t);
+    }
+
+    return shape;
+}
+
 void TextLayout::text_horizontal_layout(const TextBase *item, Shape &shape, double max_block_width, TextBase::LayoutData *ldata) {
     double left_margin = 0.0;
     double layout_width = 0;

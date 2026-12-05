@@ -190,15 +190,6 @@ loia::Vec<EngravingObject *> CmdState::take_postponed_deletions() {
 void CmdState::flush_postponed_deletions() {
     for (auto batch = take_postponed_deletions(); !batch.empty(); batch = take_postponed_deletions()) {
         for (EngravingObject *e : batch) {
-            if (e->is_system()) {
-                System *s = to_system(e);
-                loia::Vec<SpannerSegment *> spanners = s->spanner_segments();
-                for (SpannerSegment *ss : spanners) {
-                    if (ss->system() == s) {
-                        ss->move_to_system(nullptr);
-                    }
-                }
-            }
             delete e;
         }
     }

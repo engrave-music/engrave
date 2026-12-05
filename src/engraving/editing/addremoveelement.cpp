@@ -212,17 +212,6 @@ void mu::engraving::apply_element_replace(EngravingItem &before, EngravingItem &
         }
     }
 
-    if (new_element->is_spanner_segment()) {
-        SpannerSegment *os = to_spanner_segment(old_element);
-        SpannerSegment *ns = to_spanner_segment(new_element);
-        if (os->system()) {
-            os->system()->remove(os);
-        }
-        if (ns->system()) {
-            ns->system()->add(ns);
-        }
-    }
-
     new_element->trigger_layout();
     old_element->trigger_layout();
 }

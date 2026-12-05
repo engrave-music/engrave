@@ -28,28 +28,6 @@
 #include "textlinebase.h"
 
 namespace mu::engraving {
-struct Pedal;
-
-//---------------------------------------------------------
-//   @@ PedalSegment
-//---------------------------------------------------------
-
-struct PedalSegment final : TextLineBaseSegment {
-private:
-    DECLARE_CLASSOF(ElementType::PEDAL_SEGMENT)
-
-public:
-    PedalSegment(Pedal *sp);
-
-    Pedal *pedal() const { return to_pedal(spanner()); }
-
-    friend struct Pedal;
-};
-
-//---------------------------------------------------------
-//   @@ Pedal
-//---------------------------------------------------------
-
 struct Pedal final : TextLineBase {
 private:
     DECLARE_CLASSOF(ElementType::PEDAL)
@@ -64,7 +42,6 @@ public:
 
     Pedal(DummyParentOr<EngravingItem> parent);
 
-    LineSegment *create_line_segment_impl();
     PointF line_pos_impl(Grip, System **) const;
     PropertyValue property_default_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);

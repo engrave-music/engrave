@@ -1334,18 +1334,12 @@ bool TextBase::position_relative_to_notehead_rest() const {
         return !parent()->is_fret_diagram();
     }
     if (t == ElementType::TEXT) {
-        return !(parent()->is_box() || parent()->is_tuplet() || parent()->is_spanner_segment() || parent()->is_system());
+        return !(parent()->is_box() || parent()->is_tuplet() || parent()->is_system());
     }
     return element_type_traits(t).position_relative_to_notehead_rest;
 }
 
-PointF TextBase::default_pos_impl() const {
-    if (parent()->is_text_line_base_segment()) {
-        return PointF();
-    }
-
-    return EngravingItem::default_pos_impl();
-}
+PointF TextBase::default_pos_impl() const { return EngravingItem::default_pos_impl(); }
 
 Sid TextBase::get_property_style_impl(Pid id) const {
     for (const StyledProperty &p : *styled_properties()) {
@@ -1427,31 +1421,9 @@ void TextBase::init_text_style_type(TextStyleType tid, bool preserve_different) 
 }
 
 void TextBase::init_text_style_type(TextStyleType tid) {
-    auto get_text_pid = [&](Pid p) -> Pid {
-        static constexpr loia::Array<loia::Pair<Pid, Pid>, 5> text_line_pid_map = {{
-            {Pid::FONT_FACE, Pid::BEGIN_FONT_FACE},
-            {Pid::FONT_SIZE, Pid::BEGIN_FONT_SIZE},
-            {Pid::FONT_STYLE, Pid::BEGIN_FONT_STYLE},
-            {Pid::ALIGN, Pid::BEGIN_TEXT_ALIGN},
-            {Pid::POSITION, Pid::BEGIN_TEXT_POSITION},
-        }};
-
-        const bool is_text_line = parent()->is_text_line_base_segment();
-        for (const auto &pid_pair : text_line_pid_map) {
-            const Pid text_pid = pid_pair.first;
-            const Pid text_line_pid = pid_pair.second;
-
-            if (p == text_line_pid || p == text_pid) {
-                return is_text_line ? text_line_pid : text_pid;
-            }
-        }
-
-        return p;
-    };
-
     set_text_style_type(tid);
     for (const auto &p : *text_style(tid)) {
-        set_property(get_text_pid(p.pid), style_value(p.pid, p.sid));
+        set_property(p.pid, style_value(p.pid, p.sid));
     }
 }
 
@@ -1667,9 +1639,7 @@ void TextBase::change_property_impl(Pid id, const PropertyValue &v, PropertyFlag
 
 bool mu::engraving::TextBase::has_symbol_scale() const {
     bool has_symbol_scale = is_dynamic() || is_string_tunings() || is_play_tech_annotation() ||
-                            (is_harp_pedal_diagram() && to_harp_pedal_diagram(this)->is_diagram()) ||
-                            (parent() && parent()->is_ottava_segment()) || (parent() && parent()->is_tuplet()) ||
-                            (parent() && parent()->is_pedal_segment());
+                            (is_harp_pedal_diagram() && to_harp_pedal_diagram(this)->is_diagram()) || (parent() && parent()->is_tuplet());
 
     return has_symbol_scale;
 }
