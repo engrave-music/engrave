@@ -262,6 +262,13 @@ void RepeatList::clear_segments() {
     clear();
 }
 
+void RepeatList::reset_for_rollback() {
+    clear_segments();
+    jumps_taken_.clear();
+    rl_elements_.clear();
+    score_changed_ = true;
+}
+
 void RepeatList::flatten() {
     clear_segments();
 
@@ -714,6 +721,10 @@ void RepeatList::perform_jump(loia::Vec<RepeatListElementList>::const_iterator s
 /// \brief RepeatList::unwind
 ///
 void RepeatList::unwind() {
+    auto cleanup = loia::make_defer([this] {
+        jumps_taken_.clear();
+        rl_elements_.clear();
+    });
 
     clear_segments();
     jumps_taken_.clear();

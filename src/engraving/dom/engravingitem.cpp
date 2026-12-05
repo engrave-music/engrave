@@ -2135,6 +2135,7 @@ const EngravingItem::LayoutData *EngravingItem::ldata() const {
 }
 
 EngravingItem::LayoutData *EngravingItem::mutldata() {
+    assert(!is_checkpoint_copy_active() && "checkpoint copy must never allocate LayoutData");
     if (layout_data_) return layout_data_;
     return score()->renderer()->layout_data_store(*score()).mut_data(*this);
 }

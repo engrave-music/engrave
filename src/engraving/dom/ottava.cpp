@@ -137,6 +137,11 @@ Ottava::Ottava(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::
 }
 
 Ottava::Ottava(const Ottava &o) : TextLineBase(o) {
+    if (is_checkpoint_copy_active()) {
+        ottava_type_ = o.ottava_type_;
+        numbers_only_ = o.numbers_only_;
+        return;
+    }
     set_ottava_type(o.ottava_type_);
     numbers_only_ = o.numbers_only_;
 }

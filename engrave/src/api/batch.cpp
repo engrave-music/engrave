@@ -39,6 +39,7 @@
 #include "engraving/editing/cmd.h"
 #include "engraving/editing/mutationsession.h"
 #include "engraving/engravingproject.h"
+#include "engraving/infrastructure/scorecheckpoint.h"
 #include "engraving/style/style.h"
 #include "engraving/types/typesconv.h"
 #include "global/types/text_ops.h"
@@ -50,8 +51,8 @@ Result<EditResult> Document::edit(const Batch &batch, loia::Optional<loia::u64> 
 
 Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options) {
     impl_->engine->check_thread();
-    loia::Optional<Impl::RollbackSnapshot> rollback;
-    loia::Optional<api::EditDeltaLog> delta_log;
+    loia::Optional<mu::engraving::ScoreCheckpoint> checkpoint;
+    loia::u64 saved_revision = impl_->revision;
     const auto attempt = [&]() -> Result<EditResult> {
         api::BatchGuard guard(*this);
         if (auto admitted = guard.admit(options.expected_revision); !admitted) return loia::Unexpected(admitted.error());
@@ -65,18 +66,9 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
             auto &master = *impl_->project->master_score();
             if (master.source_revision() == loia::max_value<loia::u64>())
                 return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine failed: source revision exhausted"});
-            if (guard.delta_rollback_eligible_) {
-                if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
-                delta_log.emplace();
-                delta_log->source_revision = master.source_revision();
-                delta_log->saved_revision = master.saved_revision();
-                delta_log->document_revision = impl_->revision;
-                guard.attach_delta_log(&*delta_log);
-            } else {
-                auto captured = impl_->capture_rollback_snapshot(options.cancelled);
-                if (!captured) return loia::Unexpected(captured.error());
-                rollback.emplace(loia::move(*captured));
-            }
+            if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
+            saved_revision = impl_->revision;
+            checkpoint.emplace(mu::engraving::ScoreCheckpoint::capture(master));
         }
         return guard.execute(loia::move(*steps), options.mode);
     };
@@ -90,33 +82,23 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
     } catch (...) {
         result.emplace(loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine threw an unknown exception"}));
     }
-    if (*result || (!rollback && !delta_log)) return loia::move(*result);
+    if (*result || !checkpoint) return loia::move(*result);
 
     // The guard, its closures and the registry diff must be gone before rollback
-    // restores or replaces the DOM they reference.
+    // restores the DOM they reference.
     auto error = loia::move(result->error());
-    if (delta_log) {
-        try {
-            delta_log->rollback(*impl_->project->master_score());
-            impl_->revision = delta_log->document_revision;
-            impl_->poisoned = false;
-        } catch (const std::exception &rollback_error) {
-            impl_->poisoned = true;
-            error.poisoned = true;
-            error.message += "; rollback failed: ";
-            error.message += rollback_error.what();
-            return loia::Unexpected(loia::move(error));
-        } catch (...) {
-            impl_->poisoned = true;
-            error.poisoned = true;
-            error.message += "; rollback failed: unknown exception";
-            return loia::Unexpected(loia::move(error));
-        }
-    } else if (auto restored = impl_->restore_rollback_snapshot(*rollback); !restored) {
+    try {
+        impl_->rollback_score_checkpoint(loia::move(*checkpoint), saved_revision);
+    } catch (const std::exception &rollback_error) {
         impl_->poisoned = true;
         error.poisoned = true;
         error.message += "; rollback failed: ";
-        error.message += restored.error().message;
+        error.message += rollback_error.what();
+        return loia::Unexpected(loia::move(error));
+    } catch (...) {
+        impl_->poisoned = true;
+        error.poisoned = true;
+        error.message += "; rollback failed: unknown exception";
         return loia::Unexpected(loia::move(error));
     }
     error.poisoned = false;
@@ -1028,7 +1010,6 @@ Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
     }
     defer_note_entry_ = can_defer_note_entry(context_.master(), batch);
     const auto delta = classify_delta_batch(context_.master(), context_.scoped_score_, batch);
-    delta_rollback_eligible_ = delta.delta_rollback;
     defer_leaf_semantics_ = delta.defer_leaf_semantics;
     defer_leaf_requires_delta_ = delta.defer_leaf_requires_delta;
     return steps;
@@ -1255,6 +1236,11 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
     result.ops.resize(steps.size());
     loia::Optional<Error> failure;
     const auto close_failed_batch = [&] {
+        if (mode == EditMode::Atomic) {
+            session->end_for_rollback();
+            master.cmd_state().clear_error();
+            return;
+        }
         const bool changed = master.cmd_state().mutation_count != 0;
         document.poisoned = changed;
         if (changed) {

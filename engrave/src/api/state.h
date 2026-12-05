@@ -23,6 +23,7 @@
 
 namespace mu::engraving {
 struct MasterScore;
+struct ScoreCheckpoint;
 } // namespace mu::engraving
 
 namespace mu::engraving::rendering::score {
@@ -109,6 +110,7 @@ struct Document::Impl {
     Result<RollbackSnapshot> capture_rollback_snapshot(loia::Optional<loia::FnRef<bool()>> cancelled = loia::nullopt,
                                                        loia::usize byte_limit = 128 * 1024 * 1024) const;
     Result<void> restore_rollback_snapshot(const RollbackSnapshot &snapshot);
+    void rollback_score_checkpoint(mu::engraving::ScoreCheckpoint checkpoint, loia::u64 saved_revision);
     Result<void> apply_restored_project(music::ScoreProject restored, const SnapshotMeta &meta, bool advance_revision);
 
     explicit Impl(loia::Arc<EngineState> eng, music::ScoreProject proj) noexcept;

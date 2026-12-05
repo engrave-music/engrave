@@ -22,7 +22,10 @@
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/textbase.h"
+#include "engraving/editing/mutationsession.h"
 #include "engraving/engravingproject.h"
+#include "engraving/infrastructure/eidregister.h"
+#include "engraving/infrastructure/scorecheckpoint.h"
 #include "engraving/rendering/score/layoutdatastore.h"
 #include "engraving/rendering/score/scorerenderer.h"
 #include "global/io/byteview.h"
@@ -367,6 +370,29 @@ Result<void> Document::Impl::restore_rollback_snapshot(const RollbackSnapshot &s
     return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", error.what())});
 } catch (...) {
     return loia::Unexpected(Error{ErrorCode::IO, "cannot restore the snapshot: the engine threw an unknown exception"});
+}
+
+void Document::Impl::rollback_score_checkpoint(mu::engraving::ScoreCheckpoint checkpoint, loia::u64 saved_revision) {
+    auto &master = *project->master_score();
+    master.mutation_session()->end_for_rollback();
+    master.eid_register()->end_id_diff();
+    for (auto &output : layout_outputs) {
+        if (output->score()) output->clear();
+    }
+    loia::move(checkpoint).rollback(master);
+    const auto live_scores = master.score_list();
+    for (loia::usize i = layout_outputs.size(); i > 0; --i) {
+        auto *store_score = layout_outputs[i - 1]->score();
+        const bool alive = store_score != nullptr && loia::find(live_scores.begin(), live_scores.end(), store_score) != live_scores.end();
+        if (!alive) layout_outputs.erase(layout_outputs.begin() + (i - 1));
+    }
+    revision = saved_revision;
+    poisoned = false;
+    master.eid_register()->end_id_diff();
+    for (auto *score : live_scores) {
+        score->layout_state.revision = saved_revision;
+        score->layout_state.font_generation = engine->font_generation;
+    }
 }
 
 Result<void> Document::drop_checkpoint(loia::StrView name) {

@@ -83,6 +83,7 @@ struct MutationSession {
     void run(loia::FnRef<void()> func);
     void begin();
     void end(bool failed = false);
+    void end_for_rollback();
     void prepare_commit();
     void commit_prepared();
     void cleanup_detached();

@@ -98,6 +98,8 @@ public:
 
     void set_score_changed() { score_changed_ = true; }
 
+    void reset_for_rollback();
+
     const Score *score() const { return score_; }
 
     int utick2tick(int tick) const;

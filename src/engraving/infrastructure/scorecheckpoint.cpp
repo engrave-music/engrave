@@ -29,6 +29,7 @@
 #include "../dom/part.h"
 #include "../dom/partialtie.h"
 #include "../dom/rangelock.h"
+#include "../dom/repeatlist.h"
 #include "../dom/score.h"
 #include "../dom/scoreorder.h"
 #include "../dom/sharedpart.h"
@@ -592,7 +593,9 @@ struct CheckpointAccess::Impl {
             }
         }
 
-        // Step 2: Detach playback channel listeners, MIDI mappings, and live ImageStoreItem references.
+        // Step 2: Detach playback channel listeners, MIDI mappings, repeat caches, and live ImageStoreItem references.
+        if (master.expanded_repeat_list_) master.expanded_repeat_list_->reset_for_rollback();
+        if (master.non_expanded_repeat_list_) master.non_expanded_repeat_list_->reset_for_rollback();
         master.playback_settings_links_.clear();
         master.playback_score_ = nullptr;
         master.midi_mapping_.clear();
@@ -776,7 +779,8 @@ struct CheckpointAccess::Impl {
             }
         }
 
-        master.invalidate_repeat_list();
+        master.update_repeat_list(false);
+        master.repeat_ties_dirty_ = data.repeat_ties_dirty;
         master.cmd_state_.reset();
     }
 };

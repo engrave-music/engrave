@@ -455,4 +455,10 @@ void MutationSession::end(bool failed) {
     cleanup_detached();
     master_score_->cmd_state().reset();
 }
+
+void MutationSession::end_for_rollback() {
+    if (!active_) return;
+    active_ = false;
+    master_score_->cmd_state().reset();
+}
 } // namespace mu::engraving

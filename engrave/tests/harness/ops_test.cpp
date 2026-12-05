@@ -691,7 +691,7 @@ TEST(EditAtomic, LateRejectionRestoresLinkedIdsRevisionsVersionsAndCheckpoints) 
     }
 }
 
-TEST(EditAtomic, CancelsDuringRollbackCaptureBeforeApplyingEdits) {
+TEST(EditAtomic, CancelsBeforeCapturingOrApplyingEdits) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
     const auto outline = (*document)->outline();
@@ -700,12 +700,15 @@ TEST(EditAtomic, CancelsDuringRollbackCaptureBeforeApplyingEdits) {
     const auto revision = (*document)->revision();
     int polls = 0;
     const Batch batch = batch_of(engrave::InsertMeasures{outline->measures.front().id, 1});
-    const auto rejected = (*document)->edit(batch, engrave::EditOptions{.cancelled = [&] { return ++polls == 64; }});
+    const auto rejected = (*document)->edit(batch, engrave::EditOptions{.cancelled = [&] {
+                                                ++polls;
+                                                return true;
+                                            }});
     ASSERT_FALSE(rejected);
     EXPECT_EQ(rejected.error().code, ErrorCode::CANCELLED);
-    EXPECT_EQ(rejected.error().message, "snapshot capture cancelled");
+    EXPECT_EQ(rejected.error().message, "edit cancelled");
     EXPECT_FALSE(rejected.error().poisoned);
-    EXPECT_EQ(polls, 64);
+    EXPECT_EQ(polls, 1);
     EXPECT_EQ((*document)->revision(), revision);
     EXPECT_EQ((*document)->outline()->measures.size(), measure_count);
     ASSERT_TRUE((*document)->edit(batch, engrave::EditOptions{}));
@@ -766,24 +769,37 @@ TEST(EditAtomic, RestoresAfterCommitThrows) {
     EXPECT_EQ(native_source(**document), before);
 }
 
-TEST(EditAtomic, RejectsSnapshotLargerThanZipEntryLimitBeforeWriting) {
+TEST(EditAtomic, StructuralRollbackAndCommitShareLargeMetaTagsCowWithoutXml) {
     auto document = open(fixture_name);
     ASSERT_TRUE(document);
     auto &master = engrave::harness::master_of(**document);
     const auto outline = (*document)->outline();
     ASSERT_TRUE(outline);
     const auto measure_count = outline->measures.size();
-    // The writer serializes each ampersand as five bytes of XML.
+    // 14 MiB of '&' would expand to 70 MiB of XML (above the 64 MiB ZIP entry limit);
+    // ScoreCheckpoint shares meta_tags_ via O(1) COW with zero XML serialization.
     master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
+    const char *const orig_data_ptr = static_cast<const mu::engraving::Score &>(master).meta_tags().at("large metadata").data();
     const auto revision = (*document)->revision();
     const auto source_revision = master.source_revision();
-    const auto result = (*document)->edit(batch_of(engrave::InsertMeasures{outline->measures.front().id, 1}), engrave::EditOptions{});
-    ASSERT_FALSE(result);
-    EXPECT_EQ(result.error().code, ErrorCode::RESOURCE_LIMIT);
-    EXPECT_FALSE(result.error().poisoned);
+    const auto rejected = (*document)->edit(
+        batch_of(engrave::InsertMeasures{outline->measures.front().id, 1}, SetProperty{engrave::OpRef{0, 99}, "color", Color{0, 0, 0}}),
+        engrave::EditOptions{});
+    ASSERT_TRUE(rejected) << rejected.error().message.c_str();
+    ASSERT_TRUE(rejected->rejection);
+    EXPECT_EQ(rejected->rejection->op_index, 1u);
+    EXPECT_FALSE(rejected->rejection->error.poisoned);
     EXPECT_EQ((*document)->revision(), revision);
-    EXPECT_EQ(engrave::harness::master_of(**document).source_revision(), source_revision);
+    EXPECT_EQ(master.source_revision(), source_revision);
     EXPECT_EQ((*document)->outline()->measures.size(), measure_count);
+    EXPECT_EQ(static_cast<const mu::engraving::Score &>(master).meta_tags().at("large metadata").data(), orig_data_ptr);
+
+    const auto committed = (*document)->edit(batch_of(engrave::InsertMeasures{outline->measures.front().id, 1}), engrave::EditOptions{});
+    ASSERT_TRUE(committed) << committed.error().message.c_str();
+    EXPECT_FALSE(committed->rejection);
+    EXPECT_EQ((*document)->revision(), revision + 1);
+    EXPECT_EQ((*document)->outline()->measures.size(), measure_count + 1);
+    EXPECT_EQ(static_cast<const mu::engraving::Score &>(master).meta_tags().at("large metadata").data(), orig_data_ptr);
 }
 
 TEST(EditAtomic, DeltaRollbackRestoresLinkedPropertiesStyleAndBreakWithoutSnapshot) {
@@ -1178,21 +1194,28 @@ TEST(EditAtomic, WidenedSingleFieldPidsAndExclusionsUseExpectedRollbackPath) {
         EXPECT_EQ(rejected->rejection->op_index, 1u) << prop;
     }
 
-    const std::array<std::pair<const char *, engrave::Batch>, 7> excluded_batches{{
-        {"Chord visible", batch_of(SetProperty{chord0_id, "visible", false})},
-        {"Chord play", batch_of(SetProperty{chord0_id, "play", false})},
-        {"Chord color", batch_of(SetProperty{chord0_id, "color", Color{10, 20, 30}})},
-        {"Note head", batch_of(SetProperty{note_id, "head", engrave::Enum{"diamond"}})},
-        {"Note dead", batch_of(SetProperty{note_id, "dead", true})},
-        {"Remove", batch_of(engrave::Remove{artic_id})},
-        {"SetPitch + SetLayoutBreak", batch_of(engrave::SetPitch{note_id, 62}, engrave::SetLayoutBreak{first_measure_id, "line", true})},
+    // Fan-out properties and structural ops also roll back in-memory under 14 MiB metadata via ScoreCheckpoint.
+    const std::array<std::pair<const char *, engrave::Batch>, 7> fanout_batches{{
+        {"Chord visible", batch_of(SetProperty{chord0_id, "visible", false}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}})},
+        {"Chord play", batch_of(SetProperty{chord0_id, "play", false}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}})},
+        {"Chord color",
+         batch_of(SetProperty{chord0_id, "color", Color{10, 20, 30}}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}})},
+        {"Note head",
+         batch_of(SetProperty{note_id, "head", engrave::Enum{"diamond"}}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}})},
+        {"Note dead", batch_of(SetProperty{note_id, "dead", true}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}})},
+        {"Remove", batch_of(engrave::Remove{artic_id}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}})},
+        {"SetPitch + SetLayoutBreak", batch_of(engrave::SetPitch{note_id, 62}, engrave::SetLayoutBreak{first_measure_id, "line", true},
+                                               SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}})},
     }};
-    for (const auto &[label, batch] : excluded_batches) {
+    for (const auto &[label, batch] : fanout_batches) {
         const auto res = document.edit(batch, engrave::EditOptions{});
-        ASSERT_FALSE(res) << label << " unexpectedly used EditDeltaLog";
-        EXPECT_EQ(res.error().code, ErrorCode::RESOURCE_LIMIT) << label;
-        EXPECT_FALSE(res.error().poisoned) << label;
+        ASSERT_TRUE(res) << label << ": " << res.error().message.c_str();
+        ASSERT_TRUE(res->rejection) << label;
+        EXPECT_EQ(res->rejection->op_index, batch.ops.size() - 1) << label;
+        EXPECT_FALSE(res->rejection->error.poisoned) << label;
     }
+    master.meta_tags().erase("large metadata");
+    EXPECT_EQ(native_source(document), before_reset);
 }
 
 TEST(EditAtomic, TextBaseLinkedFormattingAndColorCouplingUseDeltaLog) {
@@ -1316,22 +1339,31 @@ TEST(EditAtomic, TextBaseLinkedFormattingAndColorCouplingUseDeltaLog) {
         EXPECT_EQ(*after_e, *before_decoupled_excerpt);
     }
 
-    // Excluded TextBase subclasses and excluded text PIDs must still fall back to RollbackSnapshot.
+    // Additional TextBase subclasses and text PIDs also roll back in-memory under 14 MiB metadata via ScoreCheckpoint.
     master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
-    const std::array<std::pair<const char *, engrave::Batch>, 6> excluded_text_batches{{
-        {"Dynamic text", batch_of(SetProperty{dynamics->elements.front().id, "color", Color{1, 2, 3}})},
-        {"Harmony text", batch_of(SetProperty{harmonies->elements.front().id, "color", Color{1, 2, 3}})},
-        {"Tempo text", batch_of(SetProperty{tempos->elements.front().id, "color", Color{1, 2, 3}})},
-        {"TEXT_STYLE", batch_of(SetProperty{text_id, "style", engrave::Enum{"expression"}})},
-        {"TEXT_SCRIPT_ALIGN", batch_of(SetProperty{text_id, "TEXT_SCRIPT_ALIGN", std::int64_t{1}})},
-        {"TEXT_LINKED_TO_MASTER", batch_of(SetProperty{excerpt_text_id, "textLinkedToMaster", false})},
+    const std::array<std::pair<const char *, engrave::Batch>, 6> extra_text_batches{{
+        {"Dynamic text", batch_of(SetProperty{dynamics->elements.front().id, "color", Color{1, 2, 3}},
+                                  SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 0, 0}})},
+        {"Harmony text", batch_of(SetProperty{harmonies->elements.front().id, "color", Color{1, 2, 3}},
+                                  SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 0, 0}})},
+        {"Tempo text", batch_of(SetProperty{tempos->elements.front().id, "color", Color{1, 2, 3}},
+                                SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 0, 0}})},
+        {"TEXT_STYLE",
+         batch_of(SetProperty{text_id, "style", engrave::Enum{"expression"}}, SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 0, 0}})},
+        {"TEXT_SCRIPT_ALIGN",
+         batch_of(SetProperty{text_id, "TEXT_SCRIPT_ALIGN", std::int64_t{1}}, SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 0, 0}})},
+        {"TEXT_LINKED_TO_MASTER",
+         batch_of(SetProperty{excerpt_text_id, "textLinkedToMaster", false}, SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 0, 0}})},
     }};
-    for (const auto &[label, batch] : excluded_text_batches) {
+    for (const auto &[label, batch] : extra_text_batches) {
         const auto res = document.edit(batch, engrave::EditOptions{});
-        ASSERT_FALSE(res) << label << " unexpectedly used EditDeltaLog";
-        EXPECT_EQ(res.error().code, ErrorCode::RESOURCE_LIMIT) << label;
-        EXPECT_FALSE(res.error().poisoned) << label;
+        ASSERT_TRUE(res) << label << ": " << res.error().message.c_str();
+        ASSERT_TRUE(res->rejection) << label;
+        EXPECT_EQ(res->rejection->op_index, 1u) << label;
+        EXPECT_FALSE(res->rejection->error.poisoned) << label;
     }
+    master.meta_tags().erase("large metadata");
+    EXPECT_EQ(native_source(document), before_decoupled);
 }
 
 TEST(EditAtomic, SetPitchDeltaRollbackRestoresMasterAndTransposedExcerpt) {
@@ -1490,20 +1522,24 @@ TEST(EditAtomic, LeafAddAndAddTextWithOpRefChainingUseDeltaLog) {
         EXPECT_EQ(rejected->rejection->op_index, batch.ops.size() - 1) << label;
     }
 
-    // AddText("system") at beat 2 would allocate a new CHORD_REST segment in excerpt 1, so it must fall back to RollbackSnapshot.
-    // Excluded Add/AddText types must also fall back to RollbackSnapshot.
-    const std::array<std::pair<const char *, engrave::Batch>, 5> excluded_add_batches{{
-        {"AddText system missing excerpt segment", batch_of(engrave::AddText{s0_b2, "system", "Mid-bar"})},
-        {"Add Dynamic", batch_of(engrave::Add{s0_b1, "Dynamic", loia::Vec<Prop>::of(Prop{"text", loia::String("mf")})})},
-        {"Add Fermata", batch_of(engrave::Add{s0_b1, "Fermata", {}})},
-        {"AddText tempo", batch_of(engrave::AddText{s0_b1, "tempo", "Andante"})},
-        {"AddText lyrics_odd", batch_of(engrave::AddText{s0_b1, "lyrics_odd", "la"})},
+    // Structural Add/AddText variants (including allocating a missing excerpt segment) roll back in-memory under 14 MiB metadata.
+    const std::array<std::pair<const char *, engrave::Batch>, 5> structural_add_batches{{
+        {"AddText system missing excerpt segment",
+         batch_of(engrave::AddText{s0_b2, "system", "Mid-bar"}, SetProperty{engrave::OpRef{0, 99}, "color", Color{0, 0, 0}})},
+        {"Add Dynamic", batch_of(engrave::Add{s0_b1, "Dynamic", loia::Vec<Prop>::of(Prop{"text", loia::String("mf")})},
+                                 SetProperty{engrave::OpRef{0, 99}, "color", Color{0, 0, 0}})},
+        {"Add Fermata", batch_of(engrave::Add{s0_b1, "Fermata", {}}, SetProperty{engrave::OpRef{0, 99}, "color", Color{0, 0, 0}})},
+        {"AddText tempo",
+         batch_of(engrave::AddText{s0_b1, "tempo", "Andante"}, SetProperty{engrave::OpRef{0, 99}, "color", Color{0, 0, 0}})},
+        {"AddText lyrics_odd",
+         batch_of(engrave::AddText{s0_b1, "lyrics_odd", "la"}, SetProperty{engrave::OpRef{0, 99}, "color", Color{0, 0, 0}})},
     }};
-    for (const auto &[label, batch] : excluded_add_batches) {
+    for (const auto &[label, batch] : structural_add_batches) {
         const auto res = document.edit(batch, engrave::EditOptions{});
-        ASSERT_FALSE(res) << label << " unexpectedly used EditDeltaLog";
-        EXPECT_EQ(res.error().code, ErrorCode::RESOURCE_LIMIT) << label;
-        EXPECT_FALSE(res.error().poisoned) << label;
+        ASSERT_TRUE(res) << label << ": " << res.error().message.c_str();
+        ASSERT_TRUE(res->rejection) << label;
+        EXPECT_EQ(res->rejection->op_index, 1u) << label;
+        EXPECT_FALSE(res->rejection->error.poisoned) << label;
     }
 
     master.meta_tags().erase("large metadata");
@@ -1720,12 +1756,16 @@ TEST(EditAtomic, AddWithVoicePropFallsBackToSnapshotAndLeavesNoStrayExcerptSegme
     ASSERT_TRUE(after_ex);
     EXPECT_EQ(*after_ex, *before_ex);
 
-    // Under the 14 MiB guard, Add with initial "voice" prop must fall back to RollbackSnapshot.
+    // Under 14 MiB metadata, ScoreCheckpoint rolls back Add with initial "voice" prop in-memory without stray segments.
     master_after.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     const auto guarded = document.edit(batch, engrave::EditOptions{});
-    ASSERT_FALSE(guarded) << "Add with voice prop unexpectedly used EditDeltaLog";
-    EXPECT_EQ(guarded.error().code, ErrorCode::RESOURCE_LIMIT);
-    EXPECT_FALSE(guarded.error().poisoned);
+    ASSERT_TRUE(guarded) << guarded.error().message.c_str();
+    ASSERT_TRUE(guarded->rejection);
+    EXPECT_EQ(guarded->rejection->op_index, 2u);
+    EXPECT_FALSE(guarded->rejection->error.poisoned);
+    EXPECT_EQ(
+        master_after.excerpts().front()->excerpt_score()->first_measure()->find_segment(mu::engraving::SegmentType::CHORD_REST, beat2),
+        nullptr);
 }
 
 TEST(EditAtomic, AddExpressionWithParenthesesPropFallsBackToSnapshotWithoutDummyLeak) {
@@ -1759,12 +1799,14 @@ TEST(EditAtomic, AddExpressionWithParenthesesPropFallsBackToSnapshotWithoutDummy
     EXPECT_EQ(count_dummy_parens(), before_parens);
     EXPECT_EQ(native_source(document), before_native);
 
-    // Under the 14 MiB guard, Add with initial "parentheses" prop must fall back to RollbackSnapshot.
+    // Under 14 MiB metadata, ScoreCheckpoint rolls back Add with initial "parentheses" prop in-memory without dummy leaks.
     engrave::harness::master_of(document).meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     const auto guarded = document.edit(batch, engrave::EditOptions{});
-    ASSERT_FALSE(guarded) << "Add with parentheses prop unexpectedly used EditDeltaLog";
-    EXPECT_EQ(guarded.error().code, ErrorCode::RESOURCE_LIMIT);
-    EXPECT_FALSE(guarded.error().poisoned);
+    ASSERT_TRUE(guarded) << guarded.error().message.c_str();
+    ASSERT_TRUE(guarded->rejection);
+    EXPECT_EQ(guarded->rejection->op_index, 2u);
+    EXPECT_FALSE(guarded->rejection->error.poisoned);
+    EXPECT_EQ(count_dummy_parens(), before_parens);
 }
 
 TEST(EditAtomic, MasterReadLeavesTheExactAggregateZipBudgetAvailable) {
