@@ -252,6 +252,10 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
             }
             if (bar_line) {
                 segment = measure->get_segment_r(st, t);
+                if (EngravingItem *existing = segment->element(bar_line->track()); existing && existing != bar_line) {
+                    segment->remove(existing);
+                    delete existing;
+                }
                 segment->add(bar_line);
             }
             if (fermata) {
@@ -272,6 +276,10 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
             if (chord->note_type() != NoteType::NORMAL) {
                 grace_notes.push_back(chord);
             } else {
+                if (EngravingItem *existing = segment->element(chord->track()); existing && existing != chord) {
+                    segment->remove(existing);
+                    delete existing;
+                }
                 segment->add(chord);
                 for (size_t i = 0; i < grace_notes.size(); ++i) {
                     Chord *gc = grace_notes[i];
@@ -294,6 +302,10 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
                 MMRest *mmr = Factory::create_mm_rest(segment);
                 mmr->set_track(ctx.track());
                 TRead::read(mmr, e, ctx);
+                if (EngravingItem *existing = segment->element(mmr->track()); existing && existing != mmr) {
+                    segment->remove(existing);
+                    delete existing;
+                }
                 segment->add(mmr);
                 ctx.inc_tick(mmr->actual_ticks());
             } else {
@@ -308,6 +320,10 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
                     starting_beam = nullptr;
                 }
 
+                if (EngravingItem *existing = segment->element(rest->track()); existing && existing != rest) {
+                    segment->remove(existing);
+                    delete existing;
+                }
                 segment->add(rest);
                 if (fermata) {
                     segment->add(fermata);

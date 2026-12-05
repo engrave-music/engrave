@@ -754,6 +754,15 @@ void Segment::insert_staff(staff_idx_t staff) {
 
 void Segment::remove_staff(staff_idx_t staff) {
     track_idx_t track = staff * ::mu::engraving::voices;
+    for (track_idx_t t = track; t < track + ::mu::engraving::voices; ++t) {
+        if (EngravingItem *item = elist_[t]) {
+            elist_[t] = nullptr;
+            if (item->is_time_sig() && item->staff()) {
+                item->staff()->remove_time_sig(to_time_sig(item));
+            }
+            delete item;
+        }
+    }
     elist_.erase(elist_.begin() + track, elist_.begin() + track + ::mu::engraving::voices);
     for (auto t = track; t < track + ::mu::engraving::voices; ++t) clear_pre_appended(t);
     pre_appended_items_.erase(pre_appended_items_.begin() + track, pre_appended_items_.begin() + track + ::mu::engraving::voices);

@@ -1053,6 +1053,10 @@ void Score::add_cr(ChordRest *cr, Measure *measure, const Fraction &tick) {
             to_rest(newcr)->set_gap(false);
         }
 
+        if (EngravingItem *existing = seg->element(linked_track); existing && existing != newcr) {
+            score->remove_element_tracked(existing);
+        }
+
         add_element_tracked(newcr);
     }
 }
