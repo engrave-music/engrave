@@ -698,7 +698,7 @@ bool GuitarPro4::read(IODevice *io) {
     // create a part for every staff
     //
     for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
-        Part *part = new Part(score);
+        Part *part = Factory::create_part(score);
         Staff *s = Factory::create_staff(part);
 
         score->append_staff(s);
@@ -841,7 +841,7 @@ bool GuitarPro4::read(IODevice *io) {
         const GpBar &gpbar = bars[bar];
         if (!gpbar.marker.empty()) {
             Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
-            RehearsalMark *s = new RehearsalMark(segment);
+            RehearsalMark *s = Factory::create_rehearsal_mark(segment);
             s->set_plain_text(loia::String(muse::text_ops::trim_unicode(gpbar.marker)));
             s->set_track(0);
             segment->add(s);
@@ -1141,7 +1141,7 @@ bool GuitarPro4::read(IODevice *io) {
         if (!end) {
             continue;
         }
-        Glissando *s = new Glissando(start);
+        Glissando *s = Factory::create_glissando(start);
         s->set_start_element(start);
         s->set_tick(start->chord()->segment()->tick());
         s->set_track(start->track());

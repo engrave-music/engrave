@@ -37,7 +37,9 @@ Tapping::Tapping(const Tapping &other) : Articulation(ElementType::TAPPING, othe
     clone_authored_overrides(authored_overrides, other.authored_overrides, *master_score()->eid_register());
 }
 
-Tapping::~Tapping() { delete text_; }
+Tapping::LayoutData::~LayoutData() { delete tapping_text; }
+
+Tapping::~Tapping() { release_layout_data(); }
 
 LHTappingShowItems Tapping::lh_show_items() const {
     DO_ASSERT(hand_ == TappingHand::LEFT);
@@ -49,8 +51,8 @@ LHTappingShowItems Tapping::lh_show_items() const {
 }
 
 void Tapping::style_changed_impl() {
-    if (text_) {
-        text_->style_changed();
+    if (TappingText *t = text()) {
+        t->style_changed();
     }
     Articulation::style_changed_impl();
 }

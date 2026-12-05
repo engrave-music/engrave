@@ -378,7 +378,11 @@ TEST(LayoutDataStore, DiscardRetiresHiddenAndMmrSegmentViewsBeforeLayoutShells) 
     ASSERT_TRUE(opened);
     auto &master = master_of(**opened);
     auto *measure = master.first_measure();
-    auto *mmr = Factory::create_measure(&master);
+    Measure *mmr = nullptr;
+    {
+        ScopedLayoutAllocation layout_alloc(master);
+        mmr = Factory::create_measure(&master);
+    }
     mmr->set_mm_rest_count(2);
     measure->set_mm_rest(mmr);
     auto *hidden = Factory::create_segment(measure, SegmentType::CHORD_REST, Fraction(0, 1));
@@ -772,7 +776,11 @@ TEST(LayoutDataStore, RecursiveMeasureTeardownPreservesLiveSiblingAndReusesSlots
     rendering::score::LayoutDataStore scratch(master);
     std::unique_ptr<Measure> outer(Factory::create_measure(&master));
     std::unique_ptr<Measure> sibling(Factory::create_measure(&master));
-    auto *mm_rest = Factory::create_measure(&master);
+    Measure *mm_rest = nullptr;
+    {
+        ScopedLayoutAllocation layout_alloc(master);
+        mm_rest = Factory::create_measure(&master);
+    }
     const auto *outer_data = scratch.mut_data(*outer);
     const auto *mm_rest_data = scratch.mut_data(*mm_rest);
     const auto *sibling_data = scratch.mut_data(*sibling);
@@ -972,8 +980,13 @@ TEST(LayoutDataStore, SingleOwnerChildrenAndBorrowerFastPathStaySound) {
 
     // HashMap layout_copies_ tracks registration, remapping, and retirement accurately.
     std::unique_ptr<Articulation> src(Factory::create_articulation(master.dummy()));
-    std::unique_ptr<Articulation> copy1(Factory::create_articulation(master.dummy()));
-    std::unique_ptr<Articulation> copy2(Factory::create_articulation(master.dummy()));
+    std::unique_ptr<Articulation> copy1;
+    std::unique_ptr<Articulation> copy2;
+    {
+        ScopedLayoutAllocation layout_alloc(master);
+        copy1.reset(Factory::create_articulation(master.dummy()));
+        copy2.reset(Factory::create_articulation(master.dummy()));
+    }
     store.register_layout_copy(*src, *copy1);
     EXPECT_EQ(store.layout_copy(*src), copy1.get());
     EXPECT_TRUE(copy1->is_layout_owned());
@@ -987,7 +1000,11 @@ TEST(LayoutDataStore, SingleOwnerChildrenAndBorrowerFastPathStaySound) {
     // LayoutContext teardown must clear grace-group pre-append links on layout-owned output segments.
     auto *measure = master.first_measure();
     ASSERT_NE(measure, nullptr);
-    auto *output_seg = Factory::create_segment(measure, SegmentType::END_BAR_LINE, measure->ticks());
+    Segment *output_seg = nullptr;
+    {
+        ScopedLayoutAllocation layout_alloc(master);
+        output_seg = Factory::create_segment(measure, SegmentType::END_BAR_LINE, measure->ticks());
+    }
     measure->add_output_segment(output_seg);
     ASSERT_TRUE(output_seg->is_layout_owned());
     {
@@ -1597,4 +1614,88 @@ TEST(MeasureOps, SetTimeSigOnMeasureWithSectionBreakPreservesBreakAndFollowingMe
 
         ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
     }
+}
+
+TEST(LayoutOwnership, BirthInvariantsAndLayoutDataOwnedTexts) {
+    using namespace mu::engraving;
+    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="5.00"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">
+  <Measure><voice>
+    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+    <Chord>
+      <durationType>quarter</durationType>
+      <Articulation><subtype>Slap</subtype></Articulation>
+      <Tapping><hand>right</hand></Tapping>
+      <Note><Accidental><subtype>accidentalSharp</subtype></Accidental><pitch>61</pitch><tpc>21</tpc></Note>
+    </Chord>
+    <Rest><durationType>half</durationType></Rest>
+    <Rest><durationType>quarter</durationType></Rest>
+  </voice></Measure>
+</Staff></Score></museScore>)";
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &master = master_of(**opened);
+
+    Segment *cr_seg = master.first_measure()->first(SegmentType::CHORD_REST);
+    ASSERT_NE(cr_seg, nullptr);
+    Chord *chord = to_chord(cr_seg->element(0));
+    ASSERT_NE(chord, nullptr);
+    ASSERT_FALSE(chord->is_layout_owned());
+
+    Articulation *slap = nullptr;
+    Tapping *tapping = nullptr;
+    for (Articulation *art : chord->articulations()) {
+        if (art->is_tapping()) {
+            tapping = to_tapping(art);
+        } else {
+            slap = art;
+        }
+    }
+    ASSERT_NE(slap, nullptr);
+    ASSERT_NE(tapping, nullptr);
+    EXPECT_EQ(slap->text(), nullptr);
+    EXPECT_EQ(tapping->text(), nullptr);
+
+    // clone_layout marks the entire cloned subtree layout-owned at birth without entering Score/Dummy ownership lists.
+    const size_t owned_before = master.owned_children().size();
+    const size_t dummy_before = master.dummy()->owned().size();
+    {
+        OwnedPtr<Chord> layout_clone(chord->clone_layout());
+        ASSERT_NE(layout_clone.get(), nullptr);
+        EXPECT_TRUE(layout_clone->is_layout_owned());
+        ASSERT_EQ(layout_clone->notes().size(), 1u);
+        EXPECT_TRUE(layout_clone->notes().front()->is_layout_owned());
+        ASSERT_NE(layout_clone->notes().front()->accidental(), nullptr);
+        EXPECT_TRUE(layout_clone->notes().front()->accidental()->is_layout_owned());
+        for (Articulation *art : layout_clone->articulations()) {
+            EXPECT_TRUE(art->is_layout_owned());
+        }
+        EXPECT_EQ(master.owned_children().size(), owned_before);
+        EXPECT_EQ(master.dummy()->owned().size(), dummy_before);
+    }
+
+    // ScopedLayoutAllocation + Page/System inherent layout ownership at birth.
+    {
+        OwnedPtr<Page> page(Factory::create_page(&master));
+        EXPECT_TRUE(page->is_layout_owned());
+        OwnedPtr<Text> header(Factory::create_text(page.get(), TextStyleType::HEADER));
+        EXPECT_TRUE(header->is_layout_owned());
+        EXPECT_EQ(master.owned_children().size(), owned_before);
+        EXPECT_EQ(master.dummy()->owned().size(), dummy_before);
+    }
+
+    // Layout creates Articulation::text and Tapping::text inside LayoutData as layout-owned children;
+    // clearing LayoutDataStore tears them down cleanly.
+    master.style().set(Sid::RH_TAPPING_SYMBOL_NORMAL_STAVE, RHTappingSymbol::T);
+    ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
+    ASSERT_NE(slap->text(), nullptr);
+    EXPECT_TRUE(slap->text()->is_layout_owned());
+    ASSERT_NE(tapping->text(), nullptr);
+    EXPECT_TRUE(tapping->text()->is_layout_owned());
+
+    master.layout_data_store()->clear();
+    EXPECT_EQ(slap->text(), nullptr);
+    EXPECT_EQ(tapping->text(), nullptr);
 }

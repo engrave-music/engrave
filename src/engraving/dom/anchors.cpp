@@ -72,7 +72,10 @@ TimeTickAnchor *EditTimeTickAnchors::create_time_tick_anchor(Measure *measure, F
         EngravingItem *element = segment->effective_element(track);
         TimeTickAnchor *anchor = element ? to_time_tick_anchor(element) : nullptr;
         if (!anchor) {
-            anchor = Factory::create_time_tick_anchor(segment);
+            {
+                ScopedLayoutAllocation layout_alloc(segment->score());
+                anchor = Factory::create_time_tick_anchor(segment);
+            }
             anchor->set_track(track);
             anchor->set_generated(true);
             segment->add_generated(anchor);

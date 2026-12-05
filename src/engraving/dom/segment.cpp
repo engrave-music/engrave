@@ -102,7 +102,7 @@ Segment::LayoutData::~LayoutData() {
 void Segment::add_display_copy(const EngravingItem &source) {
     auto &copies = mutldata()->display_copies;
     copies.resize(score()->ntracks());
-    auto *copy = source.clone();
+    auto *copy = source.clone_layout();
     copy->set_ownership_parent(this);
     if (auto *old = copies[source.track()]) {
         if (auto *store = score()->layout_data_store()) store->retire_layout_copy(*old);
@@ -113,6 +113,7 @@ void Segment::add_display_copy(const EngravingItem &source) {
 }
 
 void Segment::add_display_item(EngravingItem *item) {
+    assert(item && item->is_layout_owned());
     item->set_layout_copy(true);
     item->set_ownership_parent(this);
     if (segment_type(item->type()) == segment_type()) {
@@ -176,7 +177,7 @@ void Segment::add_generated(EngravingItem *item) {
     generated.resize(std::max(generated.size(), score()->ntracks()));
     const auto track = item->track();
     assert(!generated[track] || generated[track] == item);
-    item->set_layout_owned(true);
+    assert(item && item->is_layout_owned());
     item->set_ownership_parent(this);
     generated[track] = item;
 }

@@ -139,6 +139,7 @@ LayoutDataStore::~LayoutDataStore() { detach_score(); }
 
 void LayoutDataStore::register_layout_copy(const EngravingItem &source, EngravingItem &display) {
     if (&source == &display) return;
+    assert(display.is_layout_owned());
     const auto collect_direct_children = [](const EngravingItem &owner) {
         loia::Vec<EngravingItem *> result;
         const auto add = [&](const EngravingItem *child) {
@@ -314,6 +315,7 @@ static void clear_output_anchors(Score &score, const Measure *measure = nullptr)
 }
 
 Beam *LayoutDataStore::create_beam() {
+    ScopedLayoutAllocation layout_alloc(score_);
     auto beam = OwnedPtr<Beam>(Factory::create_beam(score_));
     beam->set_layout_copy(true);
     beam->set_generated(true);

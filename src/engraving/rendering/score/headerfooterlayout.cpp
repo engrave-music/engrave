@@ -183,7 +183,11 @@ bool HeaderFooterLayout::update_header_footer_text(LayoutContext &ctx, Page *pag
     int empty_blocks = 0;
     loia::Vec<TextBlock> new_blocks;
     for (const TextBlock &old_block : text->ldata()->blocks) {
-        Text *dummy_text = Factory::create_text(ctx.dom().dummy_parent(), text->text_style_type());
+        Text *dummy_text = nullptr;
+        {
+            ScopedLayoutAllocation layout_alloc(page->score());
+            dummy_text = Factory::create_text(ctx.dom().dummy_parent(), text->text_style_type());
+        }
         dummy_text->mutldata()->blocks = loia::Vec<TextBlock>::of(replace_text_macros(ctx, page, old_block));
         dummy_text->gen_text();
         dummy_text->create_blocks();

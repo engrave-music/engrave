@@ -330,19 +330,19 @@ TEST(Export470, ConvertsPageLocksWithStableObjectWarnings) {
     const auto next_id = engrave::from_engine(next->eid());
     mu::engraving::RangeLock lock(measure, measure);
     mu::engraving::RangeLock next_lock(next, next);
-    master.add_page_lock(&lock);
-    master.add_page_lock(&next_lock);
+    master.add_page_lock(lock);
+    master.add_page_lock(next_lock);
 
     struct RemoveLock {
         MasterScore &score;
-        const mu::engraving::RangeLock *first;
-        const mu::engraving::RangeLock *second;
+        mu::engraving::RangeLock first;
+        mu::engraving::RangeLock second;
 
         ~RemoveLock() {
             score.remove_page_lock(first);
             score.remove_page_lock(second);
         }
-    } remove_lock{master, &lock, &next_lock};
+    } remove_lock{master, lock, next_lock};
 
     for (int repeat = 0; repeat != 2; ++repeat) {
         const auto result = document->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "4.70"});

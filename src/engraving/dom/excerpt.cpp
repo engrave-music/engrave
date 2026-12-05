@@ -312,7 +312,7 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
 
     // Set instruments and create linked staves
     for (const Part *part : parts) {
-        Part *p = new Part(score);
+        Part *p = Factory::create_part(score);
         p->set_id(part->id());
         p->set_instrument(*part->instrument());
         p->set_prefer_sharp_flat(part->prefer_sharp_flat());

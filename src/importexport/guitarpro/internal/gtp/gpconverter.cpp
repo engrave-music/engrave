@@ -814,7 +814,7 @@ void GPConverter::do_add_volta(const GPMasterBar *m_b, Measure *measure) {
         volta = last_volta;
         score_value->remove_element(volta);
     } else {
-        volta = new mu::engraving::Volta(score_value->dummy());
+        volta = Factory::create_volta(score_value->dummy());
         volta->set_tick(measure->tick());
         last_volta = volta;
     }
@@ -1072,7 +1072,7 @@ void GPConverter::set_up_track(const loia::Box<GPTrack> &t_r) {
 
     int idx = t_r->idx() + 1; // 0 is invalid index
 
-    Part *part = new Part(score_value);
+    Part *part = Factory::create_part(score_value);
     part->set_plain_long_name(t_r->name());
     part->set_plain_short_name(t_r->short_name());
     part->set_id(idx);

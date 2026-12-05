@@ -405,8 +405,6 @@ struct EngravingObject {
 
     bool is_layout_owned() const noexcept { return layout_owned_; }
 
-    void set_layout_owned(bool v);
-
     inline bool is_type(ElementType t) const { return t == type_; }
 
     const char *type_name() const;

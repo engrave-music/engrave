@@ -174,7 +174,7 @@ FretDiagram::FretDiagram(const FretDiagram &f) : EngravingItem(f) {
     fingering_ = f.fingering_;
 
     if (f.harmony_) {
-        Harmony *h = new Harmony(*f.harmony_);
+        Harmony *h = f.harmony_->clone();
         add(h);
     }
 }
@@ -655,7 +655,7 @@ loia::String FretDiagram::harmony_display_text() const { return harmony_ ? harmo
 
 void FretDiagram::set_harmony(loia::String harmony_text) {
     if (!harmony_) {
-        Harmony *h = new Harmony(this);
+        Harmony *h = Factory::create_harmony(this);
         add(h);
     }
 

@@ -152,7 +152,7 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
         } else if (tag == "measureRepeatCount") {
             measure->set_measure_repeat_count(e.read_int(), staff_idx);
         } else if (tag == "SystemDivider") {
-            SystemDivider *sd = new SystemDivider(ctx.dummy());
+            SystemDivider *sd = Factory::create_system_divider(ctx.dummy());
             TRead::read(sd, e, ctx);
             //! TODO Looks like a bug.
             //! The SystemDivider parent must be System
@@ -170,12 +170,12 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
             DO_ASSERT(eid.is_valid());
             ctx.add_mm_rest_end_measure_eid(measure, eid);
         } else if (tag == "MeasureNumber") {
-            MeasureNumber *no_text = new MeasureNumber(measure);
+            MeasureNumber *no_text = Factory::create_measure_number(measure);
             TRead::read(no_text, e, ctx);
             no_text->set_track(ctx.track());
             measure->add(no_text);
         } else if (tag == "MMRestRange") {
-            MMRestRange *range = new MMRestRange(measure);
+            MMRestRange *range = Factory::create_mm_rest_range(measure);
             TRead::read(range, e, ctx);
             range->set_track(ctx.track());
             measure->add(range);

@@ -24,6 +24,7 @@
 
 #include "dom/authoredoverride.h"
 #include "dom/chord.h"
+#include "dom/factory.h"
 #include "dom/slur.h"
 #include "dom/staff.h"
 #include "dom/system.h"
@@ -91,7 +92,7 @@ void TappingLayout::layout_left_hand_tapping(Tapping *item, Tapping::LayoutData 
         ldata->set_mag(1.0);
         TappingText *text = item->text();
         if (!text) {
-            text = new TappingText(item);
+            text = Factory::create_tapping_text(item);
         }
         item->set_text(text);
         text->set_track(item->track());
@@ -181,7 +182,7 @@ void TappingLayout::layout_right_hand_tapping(Tapping *item, Tapping::LayoutData
     } else if (rh_sym == RHTappingSymbol::T) {
         TappingText *text = item->text();
         if (!text) {
-            text = new TappingText(item);
+            text = Factory::create_tapping_text(item);
         }
         item->set_text(text);
         text->set_track(item->track());

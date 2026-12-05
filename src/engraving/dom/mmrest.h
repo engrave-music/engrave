@@ -35,7 +35,7 @@ public:
     MMRest(DummyParentOr<Segment> s);
     MMRest(const MMRest &, bool link = false);
 
-    EngravingItem *linked_clone_impl() { return new MMRest(*this, true); }
+    EngravingItem *linked_clone_impl();
 
     bool should_show_number_by_default() const;
     bool show_number() const;

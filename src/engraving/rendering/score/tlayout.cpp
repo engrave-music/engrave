@@ -770,7 +770,7 @@ void TLayout::layout_articulation(Articulation *item, Articulation::LayoutData *
 
     if (item->text_type() != ArticulationTextType::NO_TEXT) {
         if (!item->text()) {
-            Text *text = new Text(item, TextStyleType::ARTICULATION);
+            Text *text = Factory::create_text(item, TextStyleType::ARTICULATION);
             static const ElementStyle element_style;
             text->init_element_style(&element_style);
             item->set_text(text);
@@ -1293,7 +1293,7 @@ void TLayout::layout_group_bracket(System *system, System::BracketData &b, const
     b.bbox = shape.bbox();
 
     if (!b.text) {
-        Text *bracket_text = new Text(system, TextStyleType::GROUP_BRACKET);
+        Text *bracket_text = Factory::create_text(system, TextStyleType::GROUP_BRACKET);
         bracket_text->set_generated(true);
         b.text.reset(bracket_text);
     }

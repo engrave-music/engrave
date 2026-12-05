@@ -2231,7 +2231,7 @@ void MusicXmlParserPass1::part_list(MusicXmlPartGroupList &part_group_list) {
  */
 
 static void create_part(Score *score, const loia::String &id, PartMap &pm) {
-    Part *part = new Part(score);
+    Part *part = Factory::create_part(score);
     pm.emplace(id, part);
     score->append_part(part);
     Staff *staff = Factory::create_staff(part);

@@ -701,7 +701,7 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
     hide_generated_parens_ = n.hide_generated_parens_;
 
     if (n.accidental_) {
-        add(new Accidental(*(n.accidental_)));
+        add(n.accidental_->clone());
     }
 
     // types in _el: SYMBOL, IMAGE, FINGERING, TEXT, BEND

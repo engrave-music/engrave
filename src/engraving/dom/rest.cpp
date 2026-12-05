@@ -53,6 +53,8 @@ Rest::Rest(DummyParentOr<Segment> parent) : Rest(ElementType::REST, parent) {}
 
 Rest::Rest(const ElementType &type, DummyParentOr<Segment> parent) : ChordRest(type, parent) { beam_mode_ = BeamMode::NONE; }
 
+EngravingItem *Rest::linked_clone_impl() { return Factory::copy_rest(*this, true); }
+
 Rest::Rest(DummyParentOr<Segment> parent, const TDuration &d) : Rest(ElementType::REST, parent, d) {}
 
 Rest::Rest(const ElementType &type, DummyParentOr<Segment> parent, const TDuration &d) : ChordRest(type, parent) {

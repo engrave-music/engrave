@@ -72,7 +72,7 @@ public:
 
     Rest &operator=(const Rest &) = delete;
 
-    EngravingItem *linked_clone_impl() { return new Rest(*this, true); }
+    EngravingItem *linked_clone_impl();
 
     double mag_impl() const;
     double intrinsic_mag_impl() const;

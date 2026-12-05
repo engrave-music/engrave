@@ -51,7 +51,7 @@ TEST(MmrOutput, InternalLockKeepsSourceIdentityWithoutAnInternalDisplayBoundary)
     auto &master = master_of(**document);
     auto *second = master.first_measure()->next_measure();
     auto *last = master.last_measure();
-    auto *lock = new RangeLock(second, last);
+    RangeLock lock(second, last);
     master.add_system_lock(lock);
     EXPECT_TRUE(second->is_start_of_system_lock());
     EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 0u);
@@ -59,11 +59,11 @@ TEST(MmrOutput, InternalLockKeepsSourceIdentityWithoutAnInternalDisplayBoundary)
     ASSERT_NE(master.first_measure()->mm_rest(), nullptr);
     EXPECT_EQ(master.first_measure()->mm_rest()->system_lock(), nullptr);
     EXPECT_EQ(last->covering_mm_rest_or_this()->system_lock(), nullptr);
-    EXPECT_EQ(lock->start_mb(), second);
-    EXPECT_EQ(lock->end_mb(), last);
+    EXPECT_EQ(lock.start_mb(), second);
+    EXPECT_EQ(lock.end_mb(), last);
     master.layout_data_store()->clear();
     EXPECT_EQ(master.system_locks()->all_locks().front(), lock);
-    EXPECT_EQ(lock->start_mb(), second);
+    EXPECT_EQ(master.system_locks()->all_locks().front().start_mb(), second);
 }
 
 TEST(MmrOutput, AuthoredStartClefIsCopiedAtTheDisplayStart) {
@@ -133,10 +133,10 @@ TEST(MmrOutput, SourceLocksAndBorrowedAnchorsSurviveRangeDissolution) {
     master.ensure_layout();
     auto *display = first->mm_rest();
     ASSERT_NE(display, nullptr);
-    auto *lock = new RangeLock(display, last->covering_mm_rest_or_this());
+    RangeLock lock(display, last->covering_mm_rest_or_this());
     master.add_system_lock(lock);
-    EXPECT_EQ(lock->start_mb(), first);
-    EXPECT_EQ(lock->end_mb(), last);
+    EXPECT_EQ(lock.start_mb(), first);
+    EXPECT_EQ(lock.end_mb(), last);
     master.invalidate_layout(first->tick(), last->end_tick());
     master.ensure_layout();
     ASSERT_NE(first->mm_rest(), nullptr);
@@ -155,8 +155,9 @@ TEST(MmrOutput, SourceLocksAndBorrowedAnchorsSurviveRangeDissolution) {
     EXPECT_EQ(first->mm_rest(), nullptr);
     if (line->start_element()) EXPECT_TRUE(source_object(*line->start_element()));
     master.layout_data_store()->clear();
-    EXPECT_EQ(lock->start_mb(), first);
-    EXPECT_EQ(lock->end_mb(), last);
+    ASSERT_EQ(master.system_locks()->all_locks().size(), 1u);
+    EXPECT_EQ(master.system_locks()->all_locks().front().start_mb(), first);
+    EXPECT_EQ(master.system_locks()->all_locks().front().end_mb(), last);
     const auto saved = export_mscx(**document);
     EXPECT_NE(saved.find(first->eid().to_string().c_str()), std::string::npos);
     EXPECT_EQ(saved.find("<multiMeasureRest>"), std::string::npos);

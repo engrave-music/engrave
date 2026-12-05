@@ -541,6 +541,11 @@ double EngravingItem::mag_s() const { return mag() * (style().spatium() / defaul
 
 EngravingItem *EngravingItem::clone_item() const { return CloneDispatch::clone(*this); }
 
+EngravingItem *EngravingItem::clone_layout_item() const {
+    ScopedLayoutAllocation layout_alloc(score());
+    return CloneDispatch::clone(*this);
+}
+
 EngravingItem *EngravingItem::linked_clone() { return MutationDispatch::linked_clone(*this); }
 
 EngravingItem *EngravingItem::linked_clone_impl() {

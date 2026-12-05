@@ -21,7 +21,6 @@ struct BracketItem;
 struct TextBase;
 struct Segment;
 struct MeasureBase;
-struct NoteParenthesisInfo;
 struct AuthoredStaveSharingState;
 
 struct StyleValue {
@@ -31,7 +30,7 @@ struct StyleValue {
 
 struct DetachedRoot {
     SourceHandle owner;
-    loia::Variant<SourceHandle, Excerpt *, NoteParenthesisInfo *, const RangeLock *> object;
+    loia::Variant<SourceHandle, Excerpt *> object;
 };
 
 void defer_root(EngravingObject &owner, decltype(DetachedRoot::object) object);

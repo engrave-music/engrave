@@ -1380,7 +1380,7 @@ static TDuration determine_tuplet_base_len(const Tuplet *const t) {
 
 static void handle_tuplet_start(const ChordRest *const cr, Tuplet *&tuplet, const int actual_notes, const int normal_notes,
                                 const MusicXmlTupletDesc &tuplet_desc) {
-    tuplet = new Tuplet(cr->measure());
+    tuplet = Factory::create_tuplet(cr->measure());
     tuplet->set_track(cr->track());
     tuplet->set_ratio(Fraction(actual_notes, normal_notes));
     tuplet->set_tick(cr->tick());
@@ -5073,7 +5073,7 @@ void MusicXmlParserDirection::handle_nmi_cmi(Measure *measure, const Fraction &t
     if (!words_text_.contains("NmiCmi")) {
         return;
     }
-    Harmony *ha = new Harmony(score_->dummy());
+    Harmony *ha = Factory::create_harmony(score_->dummy());
     HarmonyInfo *info = new HarmonyInfo(score_);
     info->set_root_tpc(Tpc::TPC_INVALID);
     info->set_id(-1);
@@ -5416,7 +5416,7 @@ void MusicXmlParserDirection::bracket(const loia::String &type, const int number
             }
         } else if ((sline && sline->is_text_line()) || (!sline && !is_wavy)) {
             if (!sline) {
-                sline = new TextLine(score_->dummy());
+                sline = Factory::create_text_line(score_->dummy());
                 sline->set_system_flag(system_direction_);
             }
             TextLine *text_line = to_text_line(sline);
@@ -5474,14 +5474,14 @@ void MusicXmlParserDirection::bracket(const loia::String &type, const int number
         SLine *sline = spdesc.is_started ? spdesc.sp : 0;
         if ((sline && sline->is_trill()) || (!sline && is_wavy)) {
             if (!sline) {
-                sline = new Trill(score_->dummy());
+                sline = Factory::create_trill(score_->dummy());
             }
             if (!line_end.empty() && line_end != "none") {
                 logger_->log_error(loia::String("line-end not supported for line-type \"wavy\""));
             }
         } else if ((sline && sline->is_text_line()) || (!sline && !is_wavy)) {
             if (!sline) {
-                sline = new TextLine(score_->dummy());
+                sline = Factory::create_text_line(score_->dummy());
             }
             TextLine *text_line = to_text_line(sline);
 

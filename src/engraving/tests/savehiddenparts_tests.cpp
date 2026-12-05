@@ -72,7 +72,7 @@ struct EngravingSaveHiddenPartsTests : ::testing::Test {
     std::unique_ptr<MasterScore> create_score_with_hidden_instrument(int hidden_note_measure) {
         MasterScore *score = new MasterScore(ScoreRW::services());
         for (int i = 0; i < 2; ++i) {
-            Part *part = new Part(score);
+            Part *part = Factory::create_part(score);
             score->append_part(part);
             score->append_staff(Factory::create_staff(part));
         }

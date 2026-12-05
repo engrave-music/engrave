@@ -69,10 +69,27 @@ namespace {
 bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept {
     switch (type) {
         case ElementType::PAGE:
-        case ElementType::SYSTEM: return true;
-        case ElementType::TEXT: return parent && parent->is_system();
+        case ElementType::SYSTEM:
+        case ElementType::TAPPING_TEXT: return true;
+        case ElementType::TEXT: return parent && (parent->is_system() || parent->is_page() || parent->is_articulation_family());
+        case ElementType::INSTRUMENT_NAME: return parent && parent->is_system();
         default: return false;
     }
+}
+
+bool is_layout_owned_at_birth(ElementType type, const EngravingObject *parent, const Score *sc = nullptr) noexcept {
+    if (is_inherently_layout_owned(type, parent)) {
+        return true;
+    }
+    if (parent) {
+        if (parent->is_layout_owned()) {
+            return true;
+        }
+        if (!sc) {
+            sc = parent->score();
+        }
+    }
+    return sc && sc->is_layout_allocation_active();
 }
 } // namespace
 
@@ -82,7 +99,7 @@ const ElementStyle &EngravingObject::empty_style() {
 }
 
 EngravingObject::EngravingObject(const ElementType &type, EngravingObject *parent)
-    : type_(type), layout_owned_(is_inherently_layout_owned(type, parent)) {
+    : type_(type), layout_owned_(is_layout_owned_at_birth(type, parent)) {
     IF_ASSERT_FAILED(this != parent) { return; }
 
     if (type != ElementType::SCORE) {
@@ -100,7 +117,8 @@ EngravingObject::EngravingObject(const ElementType &type, EngravingObject *paren
 EngravingObject::EngravingObject(const EngravingObject &se) : EngravingObject(se.type_, se) {}
 
 EngravingObject::EngravingObject(ElementType type, const EngravingObject &se)
-    : property_flags_(se.property_flags_), type_(type), layout_owned_(se.layout_owned_ || is_inherently_layout_owned(type, se.parent_)) {
+    : property_flags_(se.property_flags_), type_(type),
+      layout_owned_(se.layout_owned_ || is_layout_owned_at_birth(type, se.parent_, se.score_)) {
     init_parent(se.parent_);
     score_ = se.score_;
     element_style_ = se.styled_properties();
@@ -173,24 +191,9 @@ void EngravingObject::detach_from_parent_list() {
 void EngravingObject::init_parent(EngravingObject *p) {
     IF_ASSERT_FAILED(p != this) { return; }
     parent_ = p;
-    if (!layout_owned_ && is_inherently_layout_owned(type_, parent_)) {
-        layout_owned_ = true;
-    }
+    assert(layout_owned_ || !is_inherently_layout_owned(type_, parent_));
+    assert(layout_owned_ || !(parent_ && parent_->is_layout_owned()));
     attach_to_parent_list(/*allow_measure_tuplet=*/false);
-}
-
-void EngravingObject::set_layout_owned(bool v) {
-    if (layout_owned_ == v) {
-        return;
-    }
-    layout_owned_ = v;
-    if (parent_) {
-        if (v) {
-            detach_from_parent_list();
-        } else {
-            attach_to_parent_list(/*allow_measure_tuplet=*/true);
-        }
-    }
 }
 
 void EngravingObject::do_set_parent(EngravingObject *p) {
@@ -202,9 +205,8 @@ void EngravingObject::do_set_parent(EngravingObject *p) {
 
     detach_from_parent_list();
     parent_ = p;
-    if (!layout_owned_ && is_inherently_layout_owned(type_, parent_)) {
-        layout_owned_ = true;
-    }
+    assert(layout_owned_ || !is_inherently_layout_owned(type_, parent_));
+    assert(layout_owned_ || !(parent_ && parent_->is_layout_owned()));
 
     // Layout-owned children borrow parent context without entering root/orphan ownership lists.
     attach_to_parent_list(/*allow_measure_tuplet=*/true);

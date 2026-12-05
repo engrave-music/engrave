@@ -72,10 +72,12 @@ Articulation::Articulation(const Articulation &a) : Articulation(ElementType::AR
 
 Articulation::Articulation(ElementType type, const Articulation &a)
     : EngravingItem(type, a), categories_(a.categories_), sym_id_(a.sym_id_), direction_(a.direction_), channel_name_(a.channel_name_),
-      text_type_(a.text_type_), text_(nullptr), anchor_(a.anchor_), ornament_style_(a.ornament_style_),
-      play_articulation_(a.play_articulation_), show_on_tab_styles_(a.show_on_tab_styles_) {}
+      text_type_(a.text_type_), anchor_(a.anchor_), ornament_style_(a.ornament_style_), play_articulation_(a.play_articulation_),
+      show_on_tab_styles_(a.show_on_tab_styles_) {}
 
-Articulation::~Articulation() { delete text_; }
+Articulation::LayoutData::~LayoutData() { delete text; }
+
+Articulation::~Articulation() { release_layout_data(); }
 
 //---------------------------------------------------------
 //   setSymId
@@ -96,8 +98,8 @@ void Articulation::set_sym_id(SymId id) {
 void Articulation::set_text_type(ArticulationTextType text_type) { text_type_ = text_type; }
 
 void Articulation::set_visible_impl(bool f) {
-    if (text_) {
-        text_->set_visible(f);
+    if (Text *t = text()) {
+        t->set_visible(f);
     }
 
     EngravingItem::set_visible_impl(f);
@@ -564,8 +566,8 @@ void Articulation::setup_show_on_tab_styles() {
 }
 
 void Articulation::style_changed_impl() {
-    if (text_) {
-        text_->style_changed();
+    if (Text *t = text()) {
+        t->style_changed();
     }
 
     bool is_golpe_thumb = sym_id_ == SymId::GUITAR_GOLPE && anchor_ == ArticulationAnchor::BOTTOM;

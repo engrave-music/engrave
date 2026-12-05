@@ -962,7 +962,7 @@ bool GuitarPro5::read(IODevice *io) {
     // create a part for every staff
     //
     for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
-        Part *part = new Part(score);
+        Part *part = Factory::create_part(score);
         Staff *s = Factory::create_staff(part);
 
         score->append_staff(s);
@@ -1030,7 +1030,7 @@ bool GuitarPro5::read(IODevice *io) {
             Measure *measure = to_measure(score->measure(articulations[i] - 1));
             if (i < 4) {
                 Segment *segment = measure->get_segment(SegmentType::BAR_LINE, measure->tick());
-                Symbol *sym = new Symbol(measure);
+                Symbol *sym = Factory::create_symbol(measure);
                 if (i == 0) {
                     sym->set_sym(SymId::CODA);
                 } else if (i == 1) {
@@ -1051,7 +1051,7 @@ bool GuitarPro5::read(IODevice *io) {
                 }
             } else {
                 Segment *s = measure->get_segment(SegmentType::KEY_SIG, measure->tick());
-                StaffText *st = new StaffText(s);
+                StaffText *st = Factory::create_staff_text(s);
                 static constexpr char text[][22] = {"fine",           "Da Capo",         "D.C. al Coda",   "D.C. al Doppia Coda",
                                                     "D.C. al Fine",   "Da Segno",        "D.S. al Coda",   "D.S. al Doppia Coda",
                                                     "D.S. al Fine",   "Da Doppio Segno", "D.D.S. al Coda", "D.D.S. al Doppia Coda",

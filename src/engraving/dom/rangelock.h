@@ -29,7 +29,15 @@
 
 namespace mu::engraving {
 struct RangeLock {
+    RangeLock() noexcept = default;
     RangeLock(MeasureBase *start, MeasureBase *end);
+    RangeLock(const RangeLock &) noexcept = default;
+    RangeLock &operator=(const RangeLock &) noexcept = default;
+    RangeLock(RangeLock &&) noexcept = default;
+    RangeLock &operator=(RangeLock &&) noexcept = default;
+    ~RangeLock() noexcept = default;
+
+    bool operator==(const RangeLock &) const noexcept = default;
 
     MeasureBase *start_mb() const { return start_mb_; }
 
@@ -38,13 +46,17 @@ struct RangeLock {
     bool contains(const MeasureBase *mb) const;
 
 private:
-    MeasureBase *start_mb_;
-    MeasureBase *end_mb_;
+    MeasureBase *start_mb_ = nullptr;
+    MeasureBase *end_mb_ = nullptr;
 };
 
 struct RangeLocks {
-    void add(const RangeLock *lock);
-    void remove(const RangeLock *lock);
+    struct Ordering {
+        bool operator()(const MeasureBase *a, const MeasureBase *b) const noexcept { return a->is_before(b); }
+    };
+
+    void add(const RangeLock &lock);
+    void remove(const RangeLock &lock);
 
     void remove_lock_starting_at(const MeasureBase *mb) { range_locks_.erase(mb); }
 
@@ -52,9 +64,11 @@ struct RangeLocks {
 
     const RangeLock *lock_starting_at(const MeasureBase *mb) const;
     const RangeLock *lock_containing(const MeasureBase *mb) const;
-    loia::Vec<const RangeLock *> locks_contained_in_range(const MeasureBase *start, const MeasureBase *end) const;
+    loia::Vec<RangeLock> locks_contained_in_range(const MeasureBase *start, const MeasureBase *end) const;
 
-    loia::Vec<const RangeLock *> all_locks() const;
+    loia::Vec<RangeLock> all_locks() const;
+
+    const loia::BTreeMap<const MeasureBase *, RangeLock, Ordering> &entries() const { return range_locks_; }
 
 private:
 #ifndef NDEBUG
@@ -62,10 +76,6 @@ private:
     void dump() const;
 #endif
 
-    struct Ordering {
-        bool operator()(const MeasureBase *a, const MeasureBase *b) const noexcept { return a->is_before(b); }
-    };
-
-    loia::BTreeMap<const MeasureBase *, const RangeLock *, Ordering> range_locks_;
+    loia::BTreeMap<const MeasureBase *, RangeLock, Ordering> range_locks_;
 };
 } // namespace mu::engraving

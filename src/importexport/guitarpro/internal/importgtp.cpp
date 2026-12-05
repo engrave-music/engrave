@@ -539,7 +539,7 @@ void GuitarPro::add_dynamic(Note *note, int d) {
     }
     if (!s->find_annotation(ElementType::DYNAMIC, note->staff_idx() * ::mu::engraving::voices,
                             note->staff_idx() * ::mu::engraving::voices + ::mu::engraving::voices - 1)) {
-        Dynamic *dyn = new Dynamic(s);
+        Dynamic *dyn = Factory::create_dynamic(s);
         dyn->set_dynamic_type(map_dyn[d]);
         dyn->set_track(note->track());
         s->add(dyn);
@@ -558,7 +558,7 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
      * represents 1,3,5 etc. */
     if (gp_volta->volta_info.size() != 0) {
         // we have volta information - set up a volta
-        mu::engraving::Volta *volta = new mu::engraving::Volta(score->dummy());
+        mu::engraving::Volta *volta = Factory::create_volta(score->dummy());
         volta->endings().clear();
         loia::String volta_text_string = "";
         // initialise count to 1 as the first bit processed with represent first time volta
@@ -1018,7 +1018,7 @@ bool GuitarPro1::read(IODevice *io) {
     // create a part for every staff
     //
     for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
-        Part *part = new Part(score);
+        Part *part = Factory::create_part(score);
         Staff *s = Factory::create_staff(part);
 
         score->append_staff(s);
@@ -1087,7 +1087,7 @@ bool GuitarPro1::read(IODevice *io) {
 
         if (!gpbar.marker.empty()) {
             Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
-            RehearsalMark *s = new RehearsalMark(segment);
+            RehearsalMark *s = Factory::create_rehearsal_mark(segment);
             s->set_plain_text(loia::String(muse::text_ops::trim_unicode(gpbar.marker)));
             s->set_track(0);
             segment->add(s);
@@ -1279,14 +1279,14 @@ void GuitarPro::read_chord(Segment *seg, int track, int num_strings, loia::Strin
             }
             seg->add(fret);
             if (!name.empty()) {
-                Harmony *harmony = new Harmony(seg);
+                Harmony *harmony = Factory::create_harmony(seg);
                 harmony->set_harmony(name);
                 harmony->set_track(track);
                 fret->add(harmony);
             }
         }
     } else if (!name.empty()) {
-        Harmony *harmony = new Harmony(seg);
+        Harmony *harmony = Factory::create_harmony(seg);
         harmony->set_harmony(name);
         harmony->set_track(track);
         seg->add(harmony);
@@ -1443,7 +1443,7 @@ bool GuitarPro2::read(IODevice *io) {
     // create a part for every staff
     //
     for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
-        Part *part = new Part(score);
+        Part *part = Factory::create_part(score);
         Staff *s = Factory::create_staff(part);
 
         score->append_staff(s);
@@ -1591,7 +1591,7 @@ bool GuitarPro2::read(IODevice *io) {
 
         if (!gpbar.marker.empty()) {
             Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
-            RehearsalMark *s = new RehearsalMark(segment);
+            RehearsalMark *s = Factory::create_rehearsal_mark(segment);
             s->set_plain_text(loia::String(muse::text_ops::trim_unicode(gpbar.marker)));
             s->set_track(0);
             segment->add(s);
@@ -1866,7 +1866,7 @@ GuitarPro::ReadNoteResult GuitarPro1::read_note(int string, Note *note) {
                 // no transition
             } else if (transition == 1) {
                 //note->setSlideNote(gn);
-                Glissando *glis = new Glissando(gn);
+                Glissando *glis = Factory::create_glissando(gn);
                 glis->set_glissando_type(GlissandoType::STRAIGHT);
                 glis->set_start_element(gn);
                 glis->set_tick(gn->chord()->tick());
@@ -2155,7 +2155,7 @@ bool GuitarPro3::read(IODevice *io) {
     // create a part for every staff
     //
     for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
-        Part *part = new Part(score);
+        Part *part = Factory::create_part(score);
         Staff *s = Factory::create_staff(part);
 
         score->append_staff(s);
@@ -2330,7 +2330,7 @@ bool GuitarPro3::read(IODevice *io) {
 
         if (!gpbar.marker.empty()) {
             Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
-            RehearsalMark *s = new RehearsalMark(segment);
+            RehearsalMark *s = Factory::create_rehearsal_mark(segment);
             s->set_plain_text(loia::String(muse::text_ops::trim_unicode(gpbar.marker)));
             s->set_track(0);
             segment->add(s);
@@ -2606,7 +2606,7 @@ bool GuitarPro3::read(IODevice *io) {
                 for (auto nt : cr->notes()) {
                     if (nt->string() == n->string()) {
                         // auto mg = nt->magS();
-                        Glissando *s = new Glissando(n);
+                        Glissando *s = Factory::create_glissando(n);
                         s->set_start_element(n);
                         s->set_tick(n->chord()->segment()->tick());
                         s->set_track(n->track());

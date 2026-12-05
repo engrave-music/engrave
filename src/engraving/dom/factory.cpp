@@ -76,6 +76,7 @@
 #include "page.h"
 #include "palmmute.h"
 #include "parenthesis.h"
+#include "part.h"
 #include "partialtie.h"
 #include "pedal.h"
 #include "pickscrape.h"
@@ -86,6 +87,7 @@
 #include "rest.h"
 #include "score.h"
 #include "segment.h"
+#include "sharedpart.h"
 #include "slur.h"
 #include "soundflag.h"
 #include "spacer.h"
@@ -373,6 +375,8 @@ CREATE_ITEM_IMPL(Fermata, DummyParentOr<Segment>, create_fermata)
 
 CREATE_ITEM_IMPL(FiguredBass, DummyParentOr<Segment>, create_figured_bass)
 
+FiguredBassItem *Factory::create_figured_bass_item(FiguredBass *parent, int line) { return new FiguredBassItem(parent, line); }
+
 CREATE_ITEM_IMPL(FretDiagram, DummyParentOr<Segment>, create_fret_diagram)
 COPY_ITEM_IMPL(FretDiagram, copy_fret_diagram)
 
@@ -397,6 +401,9 @@ COPY_ITEM_IMPL(LyricsLine, copy_lyrics_line)
 CREATE_ITEM_IMPL(Measure, Score *, create_measure)
 COPY_ITEM_IMPL(Measure, copy_measure)
 
+CREATE_ITEM_IMPL(MeasureNumber, DummyParentOr<Measure>, create_measure_number)
+CREATE_ITEM_IMPL(MMRestRange, DummyParentOr<Measure>, create_mm_rest_range)
+
 CREATE_ITEM_IMPL(MeasureRepeat, DummyParentOr<Segment>, create_measure_repeat)
 COPY_ITEM_IMPL(MeasureRepeat, copy_measure_repeat)
 
@@ -414,6 +421,9 @@ Note *Factory::copy_note(const Note &src, bool link) {
 CREATE_ITEM_IMPL(NoteLine, DummyParentOr<Note>, create_note_line)
 
 CREATE_ITEM_IMPL(Page, Score *, create_page)
+
+CREATE_ITEM_IMPL(Part, Score *, create_part)
+CREATE_ITEM_IMPL(SharedPart, Score *, create_shared_part)
 
 CREATE_ITEM_IMPL(PartialTie, DummyParentOr<Note>, create_partial_tie)
 COPY_ITEM_IMPL(PartialTie, copy_partial_tie)
@@ -475,12 +485,16 @@ CREATE_ITEM_IMPL(Expression, DummyParentOr<Segment>, create_expression)
 CREATE_ITEM_IMPL(RehearsalMark, DummyParentOr<Segment>, create_rehearsal_mark)
 
 CREATE_ITEM_IMPL(System, Score *, create_system)
+CREATE_ITEM_IMPL(SystemDivider, DummyParentOr<System>, create_system_divider)
+CREATE_ITEM_IMPL(InstrumentName, DummyParentOr<System>, create_instrument_name)
 
 SystemText *Factory::create_system_text(DummyParentOr<Segment> parent, TextStyleType text_style_type, ElementType type) {
     SystemText *system_text = new SystemText(parent, text_style_type, type);
 
     return system_text;
 }
+
+CREATE_ITEM_IMPL(TappingText, Tapping *, create_tapping_text)
 
 CREATE_ITEM_IMPL(InstrumentChange, DummyParentOr<Segment>, create_instrument_change)
 
@@ -588,6 +602,8 @@ CREATE_ITEM_IMPL(Pedal, DummyParentOr<EngravingItem>, create_pedal)
 CREATE_ITEM_IMPL(Dynamic, DummyParentOr<Segment>, create_dynamic)
 
 CREATE_ITEM_IMPL(MMRest, DummyParentOr<Segment>, create_mm_rest)
+
+MMRest *Factory::copy_mm_rest(const MMRest &src, bool link) { return new MMRest(src, link); }
 
 CREATE_ITEM_IMPL(VBox, Score *, create_v_box)
 

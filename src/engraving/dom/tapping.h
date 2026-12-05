@@ -59,8 +59,10 @@ public:
     bool is_user_modified_impl() const { return !authored_overrides.entries.empty(); }
 
     struct LayoutData : public Articulation::LayoutData {
+        ~LayoutData();
         loia::Optional<TappingHalfSlurData> half_slur_above;
         loia::Optional<TappingHalfSlurData> half_slur_below;
+        TappingText *tapping_text = nullptr;
     };
     DECLARE_LAYOUTDATA_METHODS(Tapping)
 
@@ -68,9 +70,9 @@ public:
 
     void set_hand(TappingHand h) { hand_ = h; }
 
-    TappingText *text() const { return text_; }
+    TappingText *text() const { return is_layout_data_current() ? ldata()->tapping_text : nullptr; }
 
-    void set_text(TappingText *text) { text_ = text; }
+    void set_text(TappingText *text) { mutldata()->tapping_text = text; }
 
     const TappingHalfSlurData *half_slur_above() const {
         if (!is_layout_data_current()) return nullptr;
@@ -106,7 +108,6 @@ protected:
 
 private:
     TappingHand hand_ = TappingHand::INVALID;
-    TappingText *text_ = nullptr;
 };
 
 struct TappingText final : TextBase {

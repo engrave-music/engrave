@@ -51,9 +51,9 @@ private:
 
 void apply_change_span_arpeggio(Chord *chord, Arpeggio *span_arp);
 
-void apply_add_note_parenthesis_info(Chord *chord, NoteParenthesisInfo *note_paren_info);
+void apply_add_note_parenthesis_info(Chord *chord, NoteParenthesisInfo note_paren_info);
 
-void apply_remove_note_parenthesis_info(Chord *chord, NoteParenthesisInfo *note_paren_info);
+void apply_remove_note_parenthesis_info(Chord *chord, const NoteParenthesisInfo *note_paren_info);
 
 void apply_remove_single_note_parentheses(Chord *chord, Note *note, const NoteParenthesisInfo *group);
 } // namespace mu::engraving

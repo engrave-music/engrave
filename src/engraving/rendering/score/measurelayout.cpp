@@ -539,7 +539,7 @@ void MeasureLayout::layout_measure_number(Measure *m, LayoutContext &ctx) {
         if (m->show_measure_number_on_staff(staff_idx)) {
             MeasureNumber *measure_number = measure_staves[staff_idx].measure_number();
             if (!measure_number) {
-                measure_number = new MeasureNumber(m);
+                measure_number = Factory::create_measure_number(m);
                 measure_number->set_track(staff2track(staff_idx));
                 measure_number->set_generated(true);
                 m->add(measure_number);
@@ -726,7 +726,10 @@ void MeasureLayout::bar_lines_set_span(Segment *seg, LayoutContext &ctx) {
                 bl->set_span_to(staff->bar_line_to());
             }
         } else {
-            bl = Factory::create_bar_line(seg);
+            {
+                ScopedLayoutAllocation layout_alloc(seg->score());
+                bl = Factory::create_bar_line(seg);
+            }
             bl->set_track(track);
             bl->set_generated(true);
             bl->set_span_staff(staff->bar_line_span());
@@ -863,7 +866,10 @@ void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_sys
             BarLine *bar_line = to_bar_line(barline_seg->effective_element(track));
             const Staff *staff = ctx.dom().staff(staff_idx);
             if (!bar_line) {
-                bar_line = Factory::create_bar_line(barline_seg);
+                {
+                    ScopedLayoutAllocation layout_alloc(barline_seg->score());
+                    bar_line = Factory::create_bar_line(barline_seg);
+                }
                 bar_line->set_track(track);
                 bar_line->set_generated(true);
                 bar_line->set_span_staff(staff->bar_line_span());
@@ -1046,7 +1052,10 @@ void MeasureLayout::set_courtesy_time_sig(Measure *m, const Fraction &ref_sig_ti
         }
 
         if (!courtesy_time_sig) {
-            courtesy_time_sig = Factory::create_time_sig(courtesy_sig_seg);
+            {
+                ScopedLayoutAllocation layout_alloc(courtesy_sig_seg->score());
+                courtesy_time_sig = Factory::create_time_sig(courtesy_sig_seg);
+            }
             courtesy_time_sig->set_track(track);
             courtesy_time_sig->set_generated(true);
             courtesy_time_sig->set_is_courtesy(true);
@@ -1182,7 +1191,10 @@ void MeasureLayout::set_courtesy_key_sig(Measure *m, const Fraction &ref_sig_tic
         }
 
         if (!courtesy_key_sig) {
-            courtesy_key_sig = Factory::create_key_sig(courtesy_sig_seg);
+            {
+                ScopedLayoutAllocation layout_alloc(courtesy_sig_seg->score());
+                courtesy_key_sig = Factory::create_key_sig(courtesy_sig_seg);
+            }
             courtesy_key_sig->set_track(track);
             courtesy_key_sig->set_generated(true);
             courtesy_key_sig->set_is_courtesy(true);
@@ -1308,7 +1320,10 @@ void MeasureLayout::set_courtesy_clef(Measure *m, const Fraction &ref_clef_tick,
         }
 
         if (!courtesy_clef) {
-            courtesy_clef = Factory::create_clef(courtesy_clef_seg);
+            {
+                ScopedLayoutAllocation layout_alloc(courtesy_clef_seg->score());
+                courtesy_clef = Factory::create_clef(courtesy_clef_seg);
+            }
             courtesy_clef->set_track(track);
             courtesy_clef->set_generated(true);
             courtesy_clef->set_small(true);
@@ -1754,7 +1769,10 @@ Segment *MeasureLayout::add_header_clef(Measure *m, bool is_first_clef, const St
             //
             // create missing clef
             //
-            clef = Factory::create_clef(c_segment);
+            {
+                ScopedLayoutAllocation layout_alloc(c_segment->score());
+                clef = Factory::create_clef(c_segment);
+            }
             clef->set_track(track);
             clef->set_generated(true);
             clef->set_show_courtesy(show_courtesy);
@@ -1823,7 +1841,10 @@ Segment *MeasureLayout::add_header_key_sig(Measure *m, bool is_first_keysig, con
             //
             // create missing key signature
             //
-            keysig = Factory::create_key_sig(k_segment);
+            {
+                ScopedLayoutAllocation layout_alloc(k_segment->score());
+                keysig = Factory::create_key_sig(k_segment);
+            }
             keysig->set_track(track);
             keysig->set_generated(true);
             k_segment->add_generated(keysig);
@@ -2042,7 +2063,10 @@ void MeasureLayout::create_system_begin_bar_line(Measure *m, LayoutContext &ctx)
         for (track_idx_t track = 0; track < ctx.dom().ntracks(); track += ::mu::engraving::voices) {
             BarLine *bl = to_bar_line(s->effective_element(track));
             if (!bl) {
-                bl = Factory::create_bar_line(s);
+                {
+                    ScopedLayoutAllocation layout_alloc(s->score());
+                    bl = Factory::create_bar_line(s);
+                }
                 bl->set_track(track);
                 bl->set_generated(true);
                 bl->set_bar_line_type(BarLineType::NORMAL);

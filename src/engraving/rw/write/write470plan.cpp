@@ -556,9 +556,9 @@ struct ScorePlanner {
         auto covering = loia::Vec<int>::filled(notes.size(), -1);
         loia::Vec<loia::Vec<int>> member_sets;
         unsigned ordinal = 0;
-        for (const auto *source : chord.note_parentheses()) {
+        for (const auto &source : chord.note_parentheses()) {
             loia::Vec<int> indices;
-            for (const auto *note : source->notes()) {
+            for (const auto *note : source.notes()) {
                 poll();
                 auto found = locations.find(note);
                 if (found == locations.end() || note->chord() != &chord)
@@ -1315,11 +1315,11 @@ bool legacy_excerpt_tracks(const Excerpt &excerpt, Write470ScorePlan &plan) {
 }
 
 void page_locks(const Score &score, loia::Vec<ExportWarning> &warnings) {
-    for (const auto *lock : score.page_locks()->all_locks()) {
+    for (const auto &lock : score.page_locks()->all_locks()) {
         poll();
         warnings.push_back({"B470_PAGE_LOCK_DROPPED", "Page lock was removed.",
-                            ExportWarningObject{"page_lock", loia::format("{}..{}", eid_to_string(lock->start_mb()->eid()),
-                                                                          eid_to_string(lock->end_mb()->eid()))}});
+                            ExportWarningObject{"page_lock", loia::format("{}..{}", eid_to_string(lock.start_mb()->eid()),
+                                                                          eid_to_string(lock.end_mb()->eid()))}});
     }
 }
 

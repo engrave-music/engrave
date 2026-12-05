@@ -325,7 +325,7 @@ void Measure::set_mm_rest(Measure *measure) {
     }
     mutldata()->mm_rest = measure;
     if (measure) {
-        measure->set_layout_owned(true);
+        assert(measure->is_layout_owned());
         measure->mutldata()->mm_rest_first = this;
     }
     delete old;
@@ -700,7 +700,7 @@ void Measure::reconcile_output_segments() {
 }
 
 void Measure::add_output_segment(Segment *segment) {
-    segment->set_layout_owned(true);
+    assert(segment && segment->is_layout_owned());
     segment->set_ownership_parent(this);
     mutldata()->segments.push_back(segment);
     rebuild_rendered_segments();
@@ -714,7 +714,11 @@ Segment *Measure::get_rendered_segment_r(SegmentType type, const Fraction &rtick
             return s;
         }
     }
-    auto *s = Factory::create_segment(this, type, rtick);
+    Segment *s = nullptr;
+    {
+        ScopedLayoutAllocation layout_alloc(score());
+        s = Factory::create_segment(this, type, rtick);
+    }
     add_output_segment(s);
     return s;
 }
@@ -1825,7 +1829,7 @@ bool Measure::is_only_gap_rests(track_idx_t track) const {
 Fraction Measure::stretched_len(const Staff *staff) const { return ticks() * staff->time_stretch(tick()); }
 
 Measure *Measure::clone_measure(Score *sc, const Fraction &tick, TieMap *tie_map) {
-    Measure *m = new Measure(sc);
+    Measure *m = Factory::create_measure(sc);
     m->timesig_ = timesig_;
     m->len_ = len_;
     m->repeat_count_ = repeat_count_;

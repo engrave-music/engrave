@@ -509,7 +509,7 @@ EID resolve_authored_link(const EngravingItem *owner, AuthoredChildKey child, co
         if (child.ordinal < groups.size()) {
             const auto *main_chord = to_chord(main);
             matching.ordinal =
-                static_cast<uint32_t>(main_chord->parenthesis_group_index(main_chord->matching_parenthesis_group(*groups[child.ordinal])));
+                static_cast<uint32_t>(main_chord->parenthesis_group_index(main_chord->matching_parenthesis_group(groups[child.ordinal])));
         }
     }
     const auto *target = main_table ? main_table->carrier(matching) : nullptr;
@@ -812,27 +812,27 @@ void TWrite::write_property(const EngravingItem *item, XmlWriter &xml, Pid pid, 
 }
 
 void TWrite::write_page_locks(const Score *score, XmlWriter &xml) {
-    loia::Vec<const RangeLock *> locks = score->page_locks()->all_locks();
+    loia::Vec<RangeLock> locks = score->page_locks()->all_locks();
     if (locks.empty()) {
         return;
     }
 
     xml.start_element("PageLocks");
-    for (const RangeLock *sl : locks) {
-        write_page_lock(sl, xml);
+    for (const RangeLock &sl : locks) {
+        write_page_lock(&sl, xml);
     }
     xml.end_element();
 }
 
 void TWrite::write_system_locks(const Score *score, XmlWriter &xml) {
-    loia::Vec<const RangeLock *> locks = score->system_locks()->all_locks();
+    loia::Vec<RangeLock> locks = score->system_locks()->all_locks();
     if (locks.empty()) {
         return;
     }
 
     xml.start_element("SystemLocks");
-    for (const RangeLock *sl : locks) {
-        write_system_lock(sl, xml);
+    for (const RangeLock &sl : locks) {
+        write_system_lock(&sl, xml);
     }
     xml.end_element();
 }
@@ -1386,7 +1386,7 @@ void TWrite::write(const Chord *item, XmlWriter &xml, WriteContext &ctx) {
         }
     } else {
         uint32_t paren_ordinal = 0;
-        for (const NoteParenthesisInfo *paren_pair : item->note_parentheses()) {
+        for (const NoteParenthesisInfo &paren_pair : item->note_parentheses()) {
             xml.start_element("NoteParenGroup");
 
             for (auto role : {AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
@@ -1396,7 +1396,7 @@ void TWrite::write(const Chord *item, XmlWriter &xml, WriteContext &ctx) {
             ++paren_ordinal;
 
             xml.start_element("Notes");
-            for (const Note *note : paren_pair->notes()) {
+            for (const Note *note : paren_pair.notes()) {
                 const EID note_eid = note->eid();
                 if (!note_eid.is_valid()) throw std::logic_error("native writer: missing parenthesized note EID");
                 tag_eid(xml, "NoteEID", note_eid);

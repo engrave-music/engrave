@@ -413,7 +413,7 @@ MasterScore *EngravingPartsTests::do_add_symbol() {
     Segment *s = m->tick2segment(Fraction(1, 4));
     Chord *chord = to_chord(s->element(0));
     Note *note = chord->up_note();
-    Symbol *b = new Symbol(note);
+    Symbol *b = Factory::create_symbol(note);
     b->set_sym(SymId::G_CLEF);
 
     score->mutation_session()->run([&] {

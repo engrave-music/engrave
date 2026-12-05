@@ -339,7 +339,7 @@ void MnxImporter::import_parts() {
     part_transpositions_.clear();
     for (loia::usize part_index = 0; part_index < root().parts.size(); ++part_index) {
         const model::Part &mnx_part = root().parts[part_index];
-        Part *part = new Part(score_);
+        Part *part = Factory::create_part(score_);
         /// @todo a better way to find the instrument, perhaps by part name or else some future mnx enhancement
         const InstrumentTemplate *it = [&]() {
             if (mnx_part.kit) {

@@ -984,7 +984,7 @@ InstrumentName *SystemHeaderLayout::update_name(System *system, staff_idx_t staf
     }
 
     if (!iname) {
-        iname = new InstrumentName(system);
+        iname = Factory::create_instrument_name(system);
         iname->set_generated(true);
         iname->set_sys_staff(sys_staff);
         iname->set_track(staff_idx * ::mu::engraving::voices);

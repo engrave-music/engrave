@@ -385,10 +385,16 @@ public:
     EngravingItem &operator=(const EngravingItem &) = delete;
 
     EngravingItem *clone_item() const;
+    EngravingItem *clone_layout_item() const;
 
     template <typename Self>
     auto clone(this const Self &self) -> loia::remove_cvref_t<Self> * {
         return static_cast<loia::remove_cvref_t<Self> *>(self.clone_item());
+    }
+
+    template <typename Self>
+    auto clone_layout(this const Self &self) -> loia::remove_cvref_t<Self> * {
+        return static_cast<loia::remove_cvref_t<Self> *>(self.clone_layout_item());
     }
 
     EngravingItem *linked_clone();
@@ -411,8 +417,8 @@ public:
     bool is_layout_copy() const { return flag(ElementFlag::LAYOUT_COPY); }
 
     void set_layout_copy(bool value) {
+        if (value) assert(is_layout_owned());
         set_flag(ElementFlag::LAYOUT_COPY, value);
-        if (value) set_layout_owned(true);
     }
 
     EngravingConfiguration *configuration() const;

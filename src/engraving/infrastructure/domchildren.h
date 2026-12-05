@@ -69,6 +69,18 @@ void for_each_layout_payload_child(const EngravingItem &owner, const EngravingIt
             for (auto *seg : meas_data->segments) visit(seg);
             break;
         }
+        case ElementType::ARTICULATION:
+        case ElementType::ORNAMENT: {
+            const auto *art_data = static_cast<const Articulation::LayoutData *>(&data);
+            visit(art_data->text);
+            break;
+        }
+        case ElementType::TAPPING: {
+            const auto *tap_data = static_cast<const Tapping::LayoutData *>(&data);
+            visit(tap_data->text);
+            visit(tap_data->tapping_text);
+            break;
+        }
         default: break;
     }
 }
@@ -90,9 +102,6 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
     }
     if (item.is_b_symbol()) {
         for (auto *leaf : to_b_symbol(&item)->leafs()) visit(leaf);
-    }
-    if (item.is_articulation_family()) {
-        visit(to_articulation(&item)->text());
     }
 
     switch (item.type()) {
@@ -122,7 +131,6 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
         case ElementType::MEASURE_REPEAT: visit(to_rest(&item)->dead_slapped()); break;
         case ElementType::FRET_DIAGRAM: visit(to_fret_diagram(&item)->harmony()); break;
         case ElementType::STAFF_TEXT: visit(to_staff_text(&item)->sound_flag()); break;
-        case ElementType::TAPPING: visit(to_tapping(&item)->text()); break;
         case ElementType::ORNAMENT: {
             auto *orn = to_ornament(&item);
             auto *cue = orn->cue_note_chord();

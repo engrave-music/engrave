@@ -177,11 +177,11 @@ bool Reader::read_score_tag(Score *score, XmlReader &e, ReadContext &ctx) {
         } else if (!ctx.is_legacy_format() && tag == "SpannerMap") {
             TRead::read_score_spanners(score, e, ctx);
         } else if (tag == "Part") {
-            Part *part = new Part(score);
+            Part *part = Factory::create_part(score);
             TRead::read(part, e, ctx);
             score->append_part(part);
         } else if (!ctx.is_legacy_format() && tag == "SharedPart") {
-            SharedPart *shared_part = new SharedPart(score);
+            SharedPart *shared_part = Factory::create_shared_part(score);
             TRead::read(shared_part, e, ctx);
             score->append_part(shared_part);
         } else if (ctx.is_legacy_format() && (tag == "HairPin" || tag == "Ottava" || tag == "TextLine" || tag == "Volta" ||

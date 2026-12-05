@@ -688,17 +688,26 @@ public:
 
     const PaddingTables &padding_tables() const;
 
+    bool is_layout_allocation_active() const noexcept { return layout_alloc_depth_ > 0; }
+
+    void begin_layout_allocation() noexcept { ++layout_alloc_depth_; }
+
+    void end_layout_allocation() noexcept {
+        assert(layout_alloc_depth_ > 0);
+        --layout_alloc_depth_;
+    }
+
     const RangeLocks *system_locks() const { return &system_locks_; }
 
-    void add_system_lock(const RangeLock *lock);
-    void remove_system_lock(const RangeLock *lock);
+    void add_system_lock(const RangeLock &lock);
+    void remove_system_lock(const RangeLock &lock);
 
     void clear_system_locks() { system_locks_.clear(); }
 
     const RangeLocks *page_locks() const { return &page_locks_; }
 
-    void add_page_lock(const RangeLock *lock);
-    void remove_page_lock(const RangeLock *lock);
+    void add_page_lock(const RangeLock &lock);
+    void remove_page_lock(const RangeLock &lock);
 
     void rebuild_fret_box();
 
@@ -819,6 +828,24 @@ private:
 
     loia::Optional<loia::Box<PaddingTables>> padding_tables_;
     double minimum_padding_unit_ = 0.0;
+    uint32_t layout_alloc_depth_ = 0;
+};
+
+struct ScopedLayoutAllocation {
+    Score *score = nullptr;
+
+    explicit ScopedLayoutAllocation(Score *sc) noexcept : score(sc) {
+        if (score) score->begin_layout_allocation();
+    }
+
+    explicit ScopedLayoutAllocation(Score &sc) noexcept : score(&sc) { score->begin_layout_allocation(); }
+
+    ~ScopedLayoutAllocation() noexcept {
+        if (score) score->end_layout_allocation();
+    }
+
+    ScopedLayoutAllocation(const ScopedLayoutAllocation &) = delete;
+    ScopedLayoutAllocation &operator=(const ScopedLayoutAllocation &) = delete;
 };
 
 static inline Score *to_score(EngravingObject *e) {

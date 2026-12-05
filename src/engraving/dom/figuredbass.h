@@ -169,6 +169,7 @@ public:
 private:
 
     friend struct CloneDispatch;
+    friend struct Factory;
     friend struct FiguredBass;
 
     FiguredBassItem(FiguredBass *parent, int line = 0);
@@ -231,7 +232,7 @@ public:
     static loia::Vec<loia::String> font_names();
     static bool font_data(int n_idx, loia::String *p_family, loia::String *p_display_name, double *p_size, double *p_line_height);
 
-    FiguredBassItem *create_item(int line) { return new FiguredBassItem(this, line); }
+    FiguredBassItem *create_item(int line);
 
     void set_visible_impl(bool f);
     void regenerate_text();

@@ -359,16 +359,6 @@ void MutationSession::cleanup_detached() {
     auto &registry = *master_score_->eid_register();
     // Non-DOM records borrow children of their source owner until disposal.
     mstaves.clear();
-    for (auto &root : roots) {
-        auto *owner = registry.item_from_handle(root.owner);
-        if (auto *group = loia::get_if<NoteParenthesisInfo *>(&root.object)) {
-            if (!owner || !muse::contains(to_chord(owner)->note_parentheses(), *group)) delete *group;
-        } else if (auto *lock = loia::get_if<const RangeLock *>(&root.object)) {
-            if (!owner || (to_score(owner)->system_locks()->lock_starting_at((*lock)->start_mb()) != *lock &&
-                           to_score(owner)->page_locks()->lock_starting_at((*lock)->start_mb()) != *lock))
-                delete *lock;
-        }
-    }
     loia::Vec<SourceHandle> to_delete;
     to_delete.reserve(roots.size());
     for (auto &root : roots) {

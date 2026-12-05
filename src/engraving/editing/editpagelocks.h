@@ -33,10 +33,10 @@ struct RangeLock;
 enum class LayoutBreakType : unsigned char;
 
 struct EditPageLocks {
-    static void add_page_lock(const RangeLock *lock);
-    static void remove_page_lock(const RangeLock *lock);
+    static void add_page_lock(const RangeLock &lock);
+    static void remove_page_lock(const RangeLock &lock);
 
-    static void remove_layout_breaks_on_add_page_lock(const RangeLock *lock);
+    static void remove_layout_breaks_on_add_page_lock(const RangeLock &lock);
 
     static void remove_page_locks_on_remove_measures(Score *score, const MeasureBase *m1, const MeasureBase *m2);
     static void remove_page_locks_containing_mm_rests(Score *score);

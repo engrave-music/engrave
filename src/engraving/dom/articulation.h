@@ -115,10 +115,6 @@ public:
 
     ArticulationTextType text_type() const { return text_type_; }
 
-    Text *text() const { return text_; }
-
-    void set_text(Text *t) { text_ = t; }
-
     void set_visible_impl(bool f);
 
     loia::String articulation_name() const; // type-name of articulation; used for midi rendering
@@ -185,8 +181,10 @@ public:
     staff_idx_t v_staff_idx_impl() const;
 
     struct LayoutData : public EngravingItem::LayoutData {
+        ~LayoutData();
         ld_field<bool> up = {"[Articulation] up", true};
         ld_field<SymId> sym_id = {"[Articulation] symId", SymId::NO_SYM};
+        Text *text = nullptr;
 
         void reset() {
             EngravingItem::LayoutData::reset();
@@ -197,6 +195,10 @@ public:
         double optical_center() const;
     };
     DECLARE_LAYOUTDATA_METHODS(Articulation)
+
+    Text *text() const { return is_layout_data_current() ? ldata()->text : nullptr; }
+
+    void set_text(Text *t) { mutldata()->text = t; }
 
     void set_up(bool val);
 
@@ -223,7 +225,6 @@ private:
     loia::String channel_name_;
 
     ArticulationTextType text_type_ = ArticulationTextType::NO_TEXT;
-    Text *text_ = nullptr;
 
     ArticulationAnchor anchor_ = ArticulationAnchor::AUTO;
 

@@ -484,7 +484,7 @@ void set_ties(Chord *chord, loia::Vec<MidiNote> &midi_notes) {
     for (int i = 0; i < midi_notes.size(); ++i) {
         const MidiNote &midi_note = midi_notes[i];
         Note *note = chord->find_note(midi_note.pitch);
-        midi_notes[i].tie = new Tie(note);
+        midi_notes[i].tie = Factory::create_tie(note);
         midi_notes[i].tie->set_start_note(note);
         note->set_tie_for(midi_notes[i].tie);
     }

@@ -497,7 +497,7 @@ FiguredBass::FiguredBass(const FiguredBass &fb) : TextBase(fb) {
     set_on_note(fb.on_note());
     set_ticks(fb.ticks());
     for (auto i : fb.items_) { // deep copy is needed
-        FiguredBassItem *fbi = new FiguredBassItem(*i);
+        FiguredBassItem *fbi = i->clone();
         fbi->set_ownership_parent(this);
         items_.push_back(fbi);
     }
@@ -521,6 +521,8 @@ Sid FiguredBass::get_property_style_impl(Pid id) const {
     return EngravingItem::get_property_style_impl(id);
 }
 
+FiguredBassItem *FiguredBass::create_item(int line) { return Factory::create_figured_bass_item(this, line); }
+
 void FiguredBass::regenerate_text() {
     // as the standard text editor keeps inserting spurious HTML formatting and styles
     // retrieve and work only on the plain text
@@ -535,7 +537,7 @@ void FiguredBass::regenerate_text() {
     loia::String normalized_text;
     int idx = 0;
     for (loia::String str : list) {
-        FiguredBassItem *p_item = new FiguredBassItem(this, idx++);
+        FiguredBassItem *p_item = Factory::create_figured_bass_item(this, idx++);
         if (!p_item->parse(str)) { // if any item fails parsing
             clear_items();
             // TODO: this mutation session begin call is possibly invalid

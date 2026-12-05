@@ -1076,7 +1076,7 @@ void TRead::read(FretDiagram *d, XmlReader &e, ReadContext &ctx) {
         } else if (tag == "mag") {
             TRead::read_property(d, e, ctx, Pid::MAG);
         } else if (tag == "Harmony") {
-            Harmony *h = new Harmony(d->score()->dummy());
+            Harmony *h = Factory::create_harmony(d->score()->dummy());
             read(h, e, ctx);
             if (h->chords().empty()) {
                 // Invalid harmony
@@ -2270,14 +2270,14 @@ bool TRead::read_properties(Box *b, XmlReader &e, ReadContext &ctx) {
             }
         }
     } else if (tag == "Symbol") {
-        Symbol *s = new Symbol(b);
+        Symbol *s = Factory::create_symbol(b);
         TRead::read(s, e, ctx);
         b->add(s);
     } else if (tag == "Image") {
         if (MScore::no_images) {
             e.skip_current_element();
         } else {
-            Image *image = new Image(b);
+            Image *image = Factory::create_image(b);
             image->set_track(ctx.track());
             TRead::read(image, e, ctx);
             b->add(image);
@@ -2296,7 +2296,7 @@ bool TRead::read_properties(Box *b, XmlReader &e, ReadContext &ctx) {
         // If we do not set the parent of this new box correctly, it will cause a crash on read()
         // because it needs access to the system it is being added to. (c.r. issue #14643)
         if (b->parent() && b->parent()->is_system()) {
-            HBox *hb = new HBox(b->score());
+            HBox *hb = Factory::create_h_box(b->score());
             TRead::read(hb, e, ctx);
             //! TODO Looks like a bug.
             //! The HBox parent must be System
@@ -2306,7 +2306,7 @@ bool TRead::read_properties(Box *b, XmlReader &e, ReadContext &ctx) {
         }
     } else if (tag == "VBox") {
         if (b->parent() && b->parent()->is_system()) {
-            VBox *vb = new VBox(b->score());
+            VBox *vb = Factory::create_v_box(b->score());
             TRead::read(vb, e, ctx);
             //! TODO Looks like a bug.
             //! The VBox parent must be System
@@ -2375,7 +2375,7 @@ bool TRead::read_properties(BSymbol *sym, XmlReader &e, ReadContext &ctx) {
         if (MScore::no_images) {
             e.skip_current_element();
         } else {
-            Image *image = new Image(sym);
+            Image *image = Factory::create_image(sym);
             TRead::read(image, e, ctx);
             sym->add(image);
         }
@@ -2405,14 +2405,14 @@ void TRead::read(Symbol *sym, XmlReader &e, ReadContext &ctx) {
         } else if (read_property(sym, tag, e, ctx, Pid::SYMBOLS_SIZE)) {
         } else if (read_property(sym, tag, e, ctx, Pid::SYMBOL_ANGLE)) {
         } else if (tag == "Symbol") {
-            Symbol *s = new Symbol(sym);
+            Symbol *s = Factory::create_symbol(sym);
             TRead::read(s, e, ctx);
             sym->add(s);
         } else if (tag == "Image") {
             if (MScore::no_images) {
                 e.skip_current_element();
             } else {
-                Image *image = new Image(sym);
+                Image *image = Factory::create_image(sym);
                 TRead::read(image, e, ctx);
                 sym->add(image);
             }
@@ -3304,7 +3304,7 @@ void TRead::read(MMRest *r, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "Symbol") {
-            Symbol *s = new Symbol(r);
+            Symbol *s = Factory::create_symbol(r);
             s->set_track(r->track());
             TRead::read(s, e, ctx);
             r->add(s);
@@ -3312,7 +3312,7 @@ void TRead::read(MMRest *r, XmlReader &e, ReadContext &ctx) {
             if (MScore::no_images) {
                 e.skip_current_element();
             } else {
-                Image *image = new Image(r);
+                Image *image = Factory::create_image(r);
                 image->set_track(r->track());
                 TRead::read(image, e, ctx);
                 r->add(image);
@@ -3422,7 +3422,7 @@ bool TRead::read_properties(Note *n, XmlReader &e, ReadContext &ctx) {
         TRead::read(t, e, ctx);
         n->add(t);
     } else if (tag == "Symbol") {
-        Symbol *s = new Symbol(n);
+        Symbol *s = Factory::create_symbol(n);
         s->set_track(n->track());
         TRead::read(s, e, ctx);
         n->add(s);
@@ -3430,7 +3430,7 @@ bool TRead::read_properties(Note *n, XmlReader &e, ReadContext &ctx) {
         if (MScore::no_images) {
             e.skip_current_element();
         } else {
-            Image *image = new Image(n);
+            Image *image = Factory::create_image(n);
             image->set_track(n->track());
             TRead::read(image, e, ctx);
             n->add(image);
@@ -3959,9 +3959,9 @@ void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
             return;
         }
 
-        for (const NoteParenthesisInfo *existing : ch->note_parentheses()) {
+        for (const NoteParenthesisInfo &existing : ch->note_parentheses()) {
             for (Note *note : notes) {
-                if (muse::contains(existing->notes(), note)) {
+                if (muse::contains(existing.notes(), note)) {
                     LOGW() << "Skipping duplicate NoteParenGroup: note already covered by existing group";
                     return;
                 }
@@ -3969,8 +3969,7 @@ void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
         }
     }
 
-    NoteParenthesisInfo *note_paren_info = new NoteParenthesisInfo(notes);
-    ch->add_note_parenthesis_info(note_paren_info);
+    ch->add_note_parenthesis_info(NoteParenthesisInfo(loia::move(notes)));
 }
 
 bool TRead::read_properties(Spanner *s, XmlReader &e, ReadContext &ctx) {
@@ -4564,7 +4563,7 @@ void TRead::read(System *s, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "SystemDivider") {
-            auto sd = make_owned<SystemDivider>(s->score()->dummy());
+            OwnedPtr<SystemDivider> sd(Factory::create_system_divider(s->score()->dummy()));
             TRead::read(sd.get(), e, ctx);
             if (size_t system_idx = muse::index_of(s->score()->systems(), s); system_idx != muse::nidx) {
                 s->score()->add_system_divider(system_idx, loia::move(sd));
@@ -5000,7 +4999,7 @@ void TRead::read_page_lock(Score *score, XmlReader &e) {
 
     IF_ASSERT_FAILED(start_meas && end_meas) { return; }
 
-    score->add_page_lock(new RangeLock(start_meas, end_meas));
+    score->add_page_lock(RangeLock(start_meas, end_meas));
 }
 
 void TRead::read_system_lock(Score *score, XmlReader &e) {
@@ -5023,7 +5022,7 @@ void TRead::read_system_lock(Score *score, XmlReader &e) {
 
     IF_ASSERT_FAILED(start_meas && end_meas) { return; }
 
-    score->add_system_lock(new RangeLock(start_meas, end_meas));
+    score->add_system_lock(RangeLock(start_meas, end_meas));
 }
 
 void TRead::read_system_dividers(Score *score, XmlReader &e, ReadContext &ctx) {
@@ -5032,7 +5031,7 @@ void TRead::read_system_dividers(Score *score, XmlReader &e, ReadContext &ctx) {
             size_t system_idx = e.int_attribute("idx");
             while (e.read_next_start_element()) {
                 if (e.name() == "SystemDivider") {
-                    auto divider = make_owned<SystemDivider>(score->dummy());
+                    OwnedPtr<SystemDivider> divider(Factory::create_system_divider(score->dummy()));
                     read(divider.get(), e, ctx);
                     score->add_system_divider(system_idx, loia::move(divider));
                 } else {

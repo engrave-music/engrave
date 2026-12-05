@@ -26,6 +26,7 @@
 
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/engravingitem.h"
+#include "engraving/dom/factory.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/segment.h"
@@ -216,7 +217,7 @@ void detect_swing(Staff *staff, MidiOperations::Swing swing_type) {
     if (swing_detector.was_swing_applied()) {
         // add swing label to the score
         Segment *seg = score->first_segment(SegmentType::CHORD_REST);
-        StaffText *st = new StaffText(seg, TextStyleType::STAFF);
+        StaffText *st = Factory::create_staff_text(seg, TextStyleType::STAFF);
         st->set_plain_text(swing_caption(swing_type));
         st->set_track(strack); // voice == 0
         score->add_element(st);

@@ -264,7 +264,7 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
         add(nnote);
     }
     for (Chord *gn : c.grace_notes()) {
-        Chord *nc = new Chord(*gn, link);
+        Chord *nc = Factory::copy_chord(*gn, link);
         nc->set_grace_index(grace_notes_.size());
         add(nc);
     }
@@ -291,7 +291,7 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
     combine_voice_ = c.combine_voice_;
 
     if (c.arpeggio_) {
-        Arpeggio *a = c.arpeggio_->is_chord_bracket() ? new ChordBracket(*to_chord_bracket(c.arpeggio_)) : new Arpeggio(*(c.arpeggio_));
+        Arpeggio *a = c.arpeggio_->clone();
         add(a);
         if (link) {
             mutate_link_objects(a, const_cast<Arpeggio *>(c.arpeggio_));
@@ -337,14 +337,15 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
     }
 
     if (!c.note_parentheses().empty()) {
-        for (const NoteParenthesisInfo *info : c.note_parentheses()) {
+        note_parens_.reserve(c.note_parentheses().size());
+        for (const NoteParenthesisInfo &info : c.note_parentheses()) {
             loia::Vec<Note *> new_notes;
-            new_notes.reserve(info->notes().size());
-            for (Note *note : info->notes()) {
+            new_notes.reserve(info.notes().size());
+            for (Note *note : info.notes()) {
                 new_notes.push_back(find_note(note->pitch()));
             }
 
-            note_parens_.push_back(new NoteParenthesisInfo(new_notes, info->generated()));
+            note_parens_.push_back(NoteParenthesisInfo(loia::move(new_notes), info.generated()));
         }
     }
 }
@@ -407,8 +408,9 @@ Chord::~Chord() {
     clear_els();
     muse::delete_all(grace_notes_);
     muse::delete_all(notes_);
-    muse::delete_all(note_parens_);
 }
+
+EngravingItem *Chord::linked_clone_impl() { return Factory::copy_chord(*this, true); }
 
 double Chord::note_head_width() const { return score()->note_head_width() * mag(); }
 
@@ -1029,26 +1031,29 @@ const Chord::ParenthesisGroup *Chord::layout_parenthesis_group(const Note *note)
 
 const NoteParenthesisInfo *Chord::matching_parenthesis_group(const NoteParenthesisInfo &group) const {
     for (loia::usize i = note_parens_.size(); i-- > 0;) {
-        const NoteParenthesisInfo *info = note_parens_[i];
-        const auto &notes = info->notes();
+        const NoteParenthesisInfo &info = note_parens_[i];
+        const auto &notes = info.notes();
         if (!notes.empty() && notes.size() == group.notes().size() && std::ranges::all_of(group.notes(), [&](const Note *note) {
                 return std::ranges::any_of(
                     notes, [&](const Note *candidate) { return candidate == note || note->is_linked(const_cast<Note *>(candidate)); });
             }))
-            return info;
+            return &info;
     }
     return nullptr;
 }
 
 size_t Chord::parenthesis_group_index(const NoteParenthesisInfo *info) const {
-    return std::find(note_parens_.begin(), note_parens_.end(), info) - note_parens_.begin();
+    if (info && info >= note_parens_.data() && info < note_parens_.data() + note_parens_.size()) {
+        return static_cast<size_t>(info - note_parens_.data());
+    }
+    return note_parens_.size();
 }
 
 const NoteParenthesisInfo *Chord::find_note_parenthesis_info(const Note *note) const {
-    for (const NoteParenthesisInfo *info_ptr : note_parens_) {
-        for (const Note *paren_note : info_ptr->notes()) {
+    for (const NoteParenthesisInfo &info : note_parens_) {
+        for (const Note *paren_note : info.notes()) {
             if (paren_note == note) {
-                return info_ptr;
+                return &info;
             }
         }
     }
@@ -1057,29 +1062,22 @@ const NoteParenthesisInfo *Chord::find_note_parenthesis_info(const Note *note) c
     return nullptr;
 }
 
-void Chord::add_note_parenthesis_info(NoteParenthesisInfo *note_paren_info) {
+void Chord::add_note_parenthesis_info(NoteParenthesisInfo note_paren_info) {
     for (auto role : {AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
         const AuthoredChildKey key{role, static_cast<uint32_t>(note_parens_.size()), 0, 1};
         if (!authored_overrides.carrier(key))
             authored_overrides.set_carrier({key, ElementType::PARENTHESIS, master_score()->eid_register()->new_eid(false)});
     }
-    note_parens_.push_back(note_paren_info);
+    note_parens_.push_back(loia::move(note_paren_info));
 }
 
 void Chord::remove_note_parenthesis_info(const NoteParenthesisInfo *note_paren_info) {
-    if (note_parens_.empty()) {
+    if (note_parens_.empty() || !note_paren_info) {
         return;
     }
 
-    if (!note_paren_info) {
-        return;
-    }
-
-    auto it = std::find_if(note_parens_.begin(), note_parens_.end(),
-                           [note_paren_info](const NoteParenthesisInfo *ptr) { return ptr == note_paren_info; });
-
-    if (it != note_parens_.end()) {
-        const auto index = it - note_parens_.begin();
+    const size_t index = parenthesis_group_index(note_paren_info);
+    if (index < note_parens_.size()) {
         const auto grouped = [](const auto &entry) {
             return entry.child.subordinal == 1 &&
                    (entry.child.role == AuthoredChildRole::PAREN_LEFT || entry.child.role == AuthoredChildRole::PAREN_RIGHT);
@@ -1090,7 +1088,7 @@ void Chord::remove_note_parenthesis_info(const NoteParenthesisInfo *note_paren_i
             if (grouped(entry) && entry.child.ordinal > index) --entry.child.ordinal;
         for (auto &entry : authored_overrides.carriers)
             if (grouped(entry) && entry.child.ordinal > index) --entry.child.ordinal;
-        note_parens_.erase(it);
+        note_parens_.erase(note_parens_.begin() + index);
     }
 }
 

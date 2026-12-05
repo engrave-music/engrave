@@ -269,10 +269,7 @@ Score::~Score() {
 
     spanner_.clear();
 
-    muse::delete_all(system_locks_.all_locks());
     system_locks_.clear();
-
-    muse::delete_all(page_locks_.all_locks());
     page_locks_.clear();
 
     muse::delete_all(staves_);
@@ -1865,7 +1862,7 @@ loia::Vec<Score *> Score::score_list() {
 }
 
 void Score::append_part(const InstrumentTemplate *t) {
-    Part *part = new Part(this);
+    Part *part = Factory::create_part(this);
     part->init_from_instr_template(t);
     for (staff_idx_t i = 0; i < t->staff_count; ++i) {
         Staff *staff = Factory::create_staff(part);
@@ -2760,32 +2757,32 @@ void Score::update_padding_tables() {
     (*padding_tables_)->update(style());
 }
 
-void Score::add_system_lock(const RangeLock *lock) {
+void Score::add_system_lock(const RangeLock &lock) {
     system_locks_.add(lock);
 
-    lock->start_mb()->trigger_layout();
-    lock->end_mb()->trigger_layout();
+    lock.start_mb()->trigger_layout();
+    lock.end_mb()->trigger_layout();
 }
 
-void Score::remove_system_lock(const RangeLock *lock) {
+void Score::remove_system_lock(const RangeLock &lock) {
     system_locks_.remove(lock);
 
-    lock->start_mb()->trigger_layout();
-    lock->end_mb()->trigger_layout();
+    lock.start_mb()->trigger_layout();
+    lock.end_mb()->trigger_layout();
 }
 
-void Score::add_page_lock(const RangeLock *lock) {
+void Score::add_page_lock(const RangeLock &lock) {
     page_locks_.add(lock);
 
-    lock->start_mb()->trigger_layout();
-    lock->end_mb()->trigger_layout();
+    lock.start_mb()->trigger_layout();
+    lock.end_mb()->trigger_layout();
 }
 
-void Score::remove_page_lock(const RangeLock *lock) {
+void Score::remove_page_lock(const RangeLock &lock) {
     page_locks_.remove(lock);
 
-    lock->start_mb()->trigger_layout();
-    lock->end_mb()->trigger_layout();
+    lock.start_mb()->trigger_layout();
+    lock.end_mb()->trigger_layout();
 }
 
 void Score::update_swing() {

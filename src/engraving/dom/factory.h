@@ -27,7 +27,16 @@
 #include "engravingitem.h"
 
 namespace mu::engraving {
+struct FiguredBassItem;
 struct Instrument;
+struct InstrumentName;
+struct MeasureNumber;
+struct MMRestRange;
+struct Part;
+struct SharedPart;
+struct SystemDivider;
+struct Tapping;
+struct TappingText;
 struct TremoloSingleChord;
 struct TremoloTwoChord;
 
@@ -77,6 +86,7 @@ struct Factory {
     static Fermata *create_fermata(DummyParentOr<Segment> parent);
 
     static FiguredBass *create_figured_bass(DummyParentOr<Segment> parent);
+    static FiguredBassItem *create_figured_bass_item(FiguredBass *parent, int line);
 
     static FretDiagram *create_fret_diagram(DummyParentOr<Segment> parent);
     static FretDiagram *copy_fret_diagram(const FretDiagram &src);
@@ -102,6 +112,9 @@ struct Factory {
     static Measure *create_measure(Score *parent);
     static Measure *copy_measure(const Measure &src);
 
+    static MeasureNumber *create_measure_number(DummyParentOr<Measure> parent);
+    static MMRestRange *create_mm_rest_range(DummyParentOr<Measure> parent);
+
     static MeasureRepeat *create_measure_repeat(DummyParentOr<Segment> parent);
     static MeasureRepeat *copy_measure_repeat(const MeasureRepeat &src);
 
@@ -111,6 +124,9 @@ struct Factory {
     static NoteLine *create_note_line(DummyParentOr<Note> parent);
 
     static Page *create_page(Score *parent);
+
+    static Part *create_part(Score *parent);
+    static SharedPart *create_shared_part(Score *parent);
 
     static Parenthesis *create_parenthesis(DummyParentOr<EngravingItem> parent);
     static Parenthesis *copy_parenthesis(const Parenthesis &src);
@@ -125,6 +141,7 @@ struct Factory {
     static Rest *create_rest(DummyParentOr<Segment> parent, const TDuration &t);
     static Rest *copy_rest(const Rest &src, bool link = false);
     static MMRest *create_mm_rest(DummyParentOr<Segment> parent);
+    static MMRest *copy_mm_rest(const MMRest &src, bool link = false);
 
     static DeadSlapped *create_dead_slapped(Rest *parent);
     static DeadSlapped *copy_dead_slapped(const DeadSlapped &src);
@@ -153,8 +170,12 @@ struct Factory {
     static RehearsalMark *create_rehearsal_mark(DummyParentOr<Segment> parent);
 
     static System *create_system(Score *parent);
+    static SystemDivider *create_system_divider(DummyParentOr<System> parent);
+    static InstrumentName *create_instrument_name(DummyParentOr<System> parent);
     static SystemText *create_system_text(DummyParentOr<Segment> parent, TextStyleType text_style_type = TextStyleType::SYSTEM,
                                           ElementType type = ElementType::SYSTEM_TEXT);
+
+    static TappingText *create_tapping_text(Tapping *parent);
 
     static InstrumentChange *create_instrument_change(DummyParentOr<Segment> parent);
     static InstrumentChange *create_instrument_change(DummyParentOr<Segment> parent, const Instrument &instrument);

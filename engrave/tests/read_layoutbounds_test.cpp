@@ -517,7 +517,11 @@ TEST(LayoutBounds, SegmentRenderedTraversalMatchesOrderAndInvalidation) {
     EXPECT_EQ(reverse, rendered);
 
     // An output segment inserted into the measure must update cached indices for all siblings.
-    auto *extra = Factory::create_segment(measure, SegmentType::TIME_TICK, Fraction(1, 8));
+    Segment *extra = nullptr;
+    {
+        ScopedLayoutAllocation layout_alloc(master);
+        extra = Factory::create_segment(measure, SegmentType::TIME_TICK, Fraction(1, 8));
+    }
     measure->add_output_segment(extra);
     const auto &after_insert = measure->ldata()->rendered;
     ASSERT_EQ(after_insert.size(), forward.size() + 1);

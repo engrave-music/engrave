@@ -395,7 +395,7 @@ GuitarBend *Score::add_guitar_bend(GuitarBendType type, Note *note, Note *end_no
         }
     }
 
-    GuitarBend *bend = new GuitarBend(score()->dummy());
+    GuitarBend *bend = Factory::create_guitar_bend(score()->dummy());
     bend->set_tick(chord->tick());
     bend->set_track(chord->track());
 

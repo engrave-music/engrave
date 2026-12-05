@@ -23,6 +23,7 @@
 
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/durationelement.h"
+#include "engraving/dom/factory.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/mscore.h"
@@ -66,7 +67,7 @@ void create_tuplet_notes(Staff *staff, const MidiTimeline<TupletData> &tuplets) 
         }
 
         Measure *measure = score->tick2measure(tuplet_data.on_time.fraction());
-        Tuplet *tuplet = new Tuplet(measure);
+        Tuplet *tuplet = Factory::create_tuplet(measure);
         const auto &tuplet_ratio = tuplet_limits(tuplet_data.tuplet_number).ratio;
         tuplet->set_ratio(tuplet_ratio.fraction());
 

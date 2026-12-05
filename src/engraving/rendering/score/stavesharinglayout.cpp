@@ -60,6 +60,7 @@ namespace {
 LayoutDataStore &output(EngravingItem *item) { return item->renderer()->layout_data_store(*item->score()); }
 
 void add_shared_output(EngravingItem *item) {
+    assert(item && item->is_layout_owned());
     item->set_layout_copy(true);
     // Note::clone copies an outgoing tie with no endpoint. Sharing reconnects
     // ties from their origins after all display notes are available.
@@ -1053,7 +1054,7 @@ void StaveSharingLayout::disconnect_all(StaveSharingContext &ctx) {
             if (source->system_flag() || source->track() < range.start_track || source->track() >= range.end_track) continue;
             if (muse::contains(seg->ldata()->suppressed_annotations, source)) continue;
             seg->mutldata()->suppressed_annotations.push_back(source);
-            auto *copy = source->clone();
+            auto *copy = source->clone_layout();
             add_shared_output(copy);
             ctx.score->register_layout_copy(*source, *copy);
         }
@@ -1061,7 +1062,7 @@ void StaveSharingLayout::disconnect_all(StaveSharingContext &ctx) {
             for (track_idx_t track = range.start_track; track < range.end_track; ++track) {
                 auto *source = seg->element(track);
                 if (!source || shared_slot(seg, track) || (source->is_time_sig() && !to_time_sig(source)->is_local())) continue;
-                auto *copy = source->clone();
+                auto *copy = source->clone_layout();
                 copy->set_ownership_parent(seg);
                 add_shared_output(copy);
                 ctx.score->register_layout_copy(*source, *copy);
@@ -1198,7 +1199,7 @@ EngravingItem *StaveSharingLayout::make_shared_item(EngravingItem *origin_item, 
     }
 
     if (!shared_item) {
-        shared_item = origin_item->clone();
+        shared_item = origin_item->clone_layout();
         shared_item->set_track(shared_track);
         shared_item->set_ownership_parent(shared_parent);
         add_shared_output(shared_item);
@@ -1293,7 +1294,7 @@ void StaveSharingLayout::make_shared_chord_rests(StaveSharingContext &ctx) {
             }
 
             if (!shared_cr) {
-                shared_cr = to_chord_rest(origin_cr->clone());
+                shared_cr = to_chord_rest(origin_cr->clone_layout());
                 shared_cr->set_track(shared_track);
                 shared_cr->set_ownership_parent(seg);
                 add_shared_output(shared_cr);
@@ -1311,7 +1312,7 @@ void StaveSharingLayout::make_shared_chord_rests(StaveSharingContext &ctx) {
                 if (origin_de == origin_tuplet->elements().front()) {
                     shared_tuplet = shared_de->tuplet();
                     if (!shared_tuplet) {
-                        shared_tuplet = to_tuplet(origin_tuplet->clone());
+                        shared_tuplet = to_tuplet(origin_tuplet->clone_layout());
                         shared_tuplet->set_track(shared_track);
                         shared_tuplet->set_ownership_parent(origin_tuplet->measure());
                         add_shared_output(shared_tuplet);
@@ -1351,7 +1352,7 @@ void StaveSharingLayout::make_shared_chord_rests(StaveSharingContext &ctx) {
                 }
 
                 if (!shared_note) {
-                    shared_note = origin_note->clone();
+                    shared_note = origin_note->clone_layout();
                     shared_note->set_track(shared_track);
                     shared_note->set_ownership_parent(shared_chord);
                     add_shared_output(shared_note);
@@ -1379,7 +1380,7 @@ void StaveSharingLayout::make_shared_chord_rests(StaveSharingContext &ctx) {
                 Chord *origin_grace = origin_graces[i];
                 Chord *shared_grace = i < shared_graces.size() ? shared_graces[i] : nullptr;
                 if (!shared_grace) {
-                    shared_grace = to_chord(origin_grace->clone());
+                    shared_grace = to_chord(origin_grace->clone_layout());
                     shared_grace->set_track(shared_track);
                     shared_grace->set_ownership_parent(shared_chord);
                     add_shared_output(shared_grace);
@@ -1429,7 +1430,7 @@ void StaveSharingLayout::make_shared_articulations(Chord *origin_chord, Chord *s
         }
 
         if (!shared_art) {
-            shared_art = origin_art->clone();
+            shared_art = origin_art->clone_layout();
             shared_art->set_track(shared_chord->track());
             shared_art->set_ownership_parent(shared_chord);
 
@@ -1458,7 +1459,7 @@ void StaveSharingLayout::make_shared_ties_and_note_spanners(Note *origin_note, N
             }
             // A live tie already owns the single forward link on this Note.
             if (!previous) {
-                shared_tie_back = to_tie(tie_back->clone());
+                shared_tie_back = to_tie(tie_back->clone_layout());
                 shared_tie_back->set_note_span(shared_start_note, shared_note);
                 add_shared_output(shared_tie_back);
             }
@@ -1471,7 +1472,7 @@ void StaveSharingLayout::make_shared_ties_and_note_spanners(Note *origin_note, N
     if (tie_for && !tie_for->end_note()) { // If it does have an end note we add it when we process the end note
         Tie *shared_tie_for = shared_note->tie_for();
         if (!shared_tie_for) {
-            shared_tie_for = to_tie(tie_for->clone());
+            shared_tie_for = to_tie(tie_for->clone_layout());
             shared_tie_for->set_note_span(shared_note, nullptr);
 
             add_shared_output(shared_tie_for);
@@ -1493,7 +1494,7 @@ void StaveSharingLayout::make_shared_ties_and_note_spanners(Note *origin_note, N
         }
 
         if (!shared_spanner) {
-            shared_spanner = to_spanner(spanner->clone());
+            shared_spanner = to_spanner(spanner->clone_layout());
             Note *start_note = spanner->start_element() ? to_note(spanner->start_element()->shared_item()) : nullptr;
             shared_spanner->set_note_span(start_note, shared_note);
 
@@ -1517,7 +1518,7 @@ void StaveSharingLayout::make_shared_ties_and_note_spanners(Note *origin_note, N
         }
 
         if (!shared_spanner) {
-            shared_spanner = to_spanner(spanner->clone());
+            shared_spanner = to_spanner(spanner->clone_layout());
             shared_spanner->set_track(shared_note->track());
             shared_spanner->set_start_element(shared_note);
 
@@ -1572,7 +1573,7 @@ void StaveSharingLayout::make_shared_annotations(StaveSharingContext &ctx) {
             }
 
             if (!shared_item) {
-                shared_item = origin_item->clone();
+                shared_item = origin_item->clone_layout();
                 shared_item->set_track(shared_track);
                 shared_item->set_ownership_parent(seg);
                 add_shared_output(shared_item);
@@ -1629,7 +1630,7 @@ void StaveSharingLayout::make_shared_spanners(StaveSharingContext &ctx) {
         }
 
         if (!shared_spanner) {
-            shared_spanner = to_spanner(spanner->clone());
+            shared_spanner = to_spanner(spanner->clone_layout());
             shared_spanner->set_track(shared_track);
             shared_spanner->set_track2(shared_end_track);
             shared_spanner->set_tick(spanner->tick());
@@ -1692,7 +1693,10 @@ void StaveSharingLayout::make_stave_sharing_labels(StaveSharingContext &ctx) {
         }
 
         if (!label) {
-            label = Factory::create_stave_sharing_label(segment);
+            {
+                ScopedLayoutAllocation layout_alloc(segment->score());
+                label = Factory::create_stave_sharing_label(segment);
+            }
             label->set_ownership_parent(segment);
             label->set_track(unison_note->track());
             label->set_xml_text(text);
@@ -2047,7 +2051,11 @@ void StaveSharingLayout::add_measure_rests_if_need(StaveSharingContext &ctx) {
 
             auto *seg = measure->get_rendered_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
             if (seg->effective_element(staff_idx * ::mu::engraving::voices)) continue;
-            auto *rest = Factory::create_rest(seg);
+            Rest *rest = nullptr;
+            {
+                ScopedLayoutAllocation layout_alloc(seg->score());
+                rest = Factory::create_rest(seg);
+            }
             rest->set_track(staff_idx * ::mu::engraving::voices);
             rest->set_duration_type(DurationType::V_MEASURE);
             rest->set_ticks(measure->ticks());
@@ -2067,7 +2075,11 @@ void StaveSharingLayout::fill_rests_if_need(StaveSharingContext &ctx) {
             for (const TDuration &duration : durations) {
                 auto *segment = measure->get_rendered_segment_r(SegmentType::CHORD_REST, tick - measure->tick());
                 if (auto *copy = shared_slot(segment, track)) remove_shared_output(copy);
-                auto *rest = Factory::create_rest(segment);
+                Rest *rest = nullptr;
+                {
+                    ScopedLayoutAllocation layout_alloc(segment->score());
+                    rest = Factory::create_rest(segment);
+                }
                 rest->set_track(track);
                 rest->set_duration_type(duration);
                 rest->set_ticks(duration.is_measure() ? (until - tick) * stretch : duration.fraction());

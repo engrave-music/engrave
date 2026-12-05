@@ -34,6 +34,7 @@
 #include <loia/vec.h>
 
 #include "engraving/dom/drumset.h"
+#include "engraving/dom/factory.h"
 #include "engraving/dom/instrtemplate.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/score.h"
@@ -588,7 +589,7 @@ void create_instruments(Score *score, loia::Vec<MTrack> &tracks) {
     const int ntracks = tracks.size();
     for (int idx = 0; idx < ntracks; ++idx) {
         MTrack &track = tracks[idx];
-        Part *part = new Part(score);
+        Part *part = Factory::create_part(score);
 
         const auto &instr_list = instr_list_option.value(track.index_of_operation);
         const InstrumentTemplate *instr = nullptr;

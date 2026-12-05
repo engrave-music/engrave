@@ -3733,8 +3733,7 @@ void ChordLayout::layout_note2(Note *item, LayoutContext &ctx) {
 }
 
 void ChordLayout::create_paren_groups(Chord *chord) {
-    loia::Vec<NoteParenthesisInfo> groups;
-    for (const auto *info : chord->note_parentheses()) groups.push_back(*info);
+    loia::Vec<NoteParenthesisInfo> groups = chord->note_parentheses();
     loia::Vec<Note *> generated;
     for (Note *note : chord->notes())
         if (note->ldata()->has_generated_parens() && !note->parenthesis_info()) generated.push_back(note);

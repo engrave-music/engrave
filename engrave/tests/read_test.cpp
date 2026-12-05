@@ -2757,8 +2757,8 @@ TEST(Read, LegacyMmrLocksAndStaffTextRecoverAcrossEmbeddedExcerpt) {
         EXPECT_EQ(source->first_measure()->mm_rest(), nullptr);
         const auto locks = source->system_locks()->all_locks();
         ASSERT_EQ(locks.size(), 1u);
-        EXPECT_EQ(locks.front()->start_mb(), source->first_measure());
-        EXPECT_EQ(locks.front()->end_mb(), source->last_measure());
+        EXPECT_EQ(locks.front().start_mb(), source->first_measure());
+        EXPECT_EQ(locks.front().end_mb(), source->last_measure());
         const auto &row = source->first_measure()->mstaves().front();
         ASSERT_NE(row.measure_number(), nullptr);
         ASSERT_NE(row.mm_range_text(), nullptr);
@@ -2780,7 +2780,7 @@ TEST(Read, LegacyMmrLocksAndStaffTextRecoverAcrossEmbeddedExcerpt) {
     EXPECT_EQ(write(), cold);
     for (auto *source : master.score_list()) {
         source->layout_data_store()->clear();
-        EXPECT_EQ(source->system_locks()->all_locks().front()->start_mb(), source->first_measure());
+        EXPECT_EQ(source->system_locks()->all_locks().front().start_mb(), source->first_measure());
     }
 }
 
@@ -8688,16 +8688,16 @@ TEST(Read, AuthoredParenthesisGroupLegacyBaseline) {
         auto &master = master_of(**document);
         auto *chord = mu::engraving::to_chord(master.first_measure()->first(mu::engraving::SegmentType::CHORD_REST)->element(0));
         ASSERT_EQ(chord->note_parentheses().size(), 1u);
-        const auto *group = chord->note_parentheses().front();
-        ASSERT_EQ(group->notes().size(), 1u);
-        EXPECT_EQ(group->notes().front(), chord->notes().front());
+        const auto &group = chord->note_parentheses().front();
+        ASSERT_EQ(group.notes().size(), 1u);
+        EXPECT_EQ(group.notes().front(), chord->notes().front());
         EXPECT_TRUE(chord->layout_parentheses().empty());
         const auto bytes = legacy_override_write(chord);
         const auto source = chord->authored_overrides.entries;
         std::unique_ptr<mu::engraving::Chord> copy(chord->clone());
         EXPECT_FALSE(copy->has_layout_data());
         EXPECT_TRUE(copy->layout_parentheses().empty());
-        EXPECT_EQ(copy->note_parentheses().front()->notes().front(), copy->notes().front());
+        EXPECT_EQ(copy->note_parentheses().front().notes().front(), copy->notes().front());
         mu::engraving::rendering::score::LayoutContext ctx(&master);
         mu::engraving::rendering::score::ChordLayout::layout(copy.get(), ctx);
         ASSERT_FALSE(copy->layout_parentheses().empty());
@@ -9254,16 +9254,12 @@ TEST(Read, ParenthesisAndStemLinksFollowTheirChord) {
     EXPECT_EQ(unlinked.substr(stem_start, unlinked.find("</Stem>", stem_start) - stem_start).find("<linkedTo>"), std::string::npos);
     clone->link_to(source);
     EXPECT_EQ(legacy_override_write(clone), linked);
-    auto *removed = clone->note_parentheses().front();
-    clone->remove_note_parenthesis_info(removed);
-    delete removed;
+    clone->remove_note_parenthesis_info(&clone->note_parentheses().front());
     const auto shifted = legacy_override_write(clone);
     EXPECT_NE(shifted.find("<linkedTo>G_G</linkedTo>"), std::string::npos);
     EXPECT_NE(shifted.find("<linkedTo>H_H</linkedTo>"), std::string::npos);
     EXPECT_EQ(shifted.find("<linkedTo>D_D</linkedTo>"), std::string::npos);
-    removed = source->note_parentheses().back();
-    source->remove_note_parenthesis_info(removed);
-    delete removed;
+    source->remove_note_parenthesis_info(&source->note_parentheses().back());
     const auto unmatched = legacy_override_write(clone);
     EXPECT_EQ(unmatched.substr(unmatched.find("<NoteParenGroup>")).find("<linkedTo>"), std::string::npos);
 }
@@ -9305,11 +9301,11 @@ TEST(Read, ParenthesisMembershipKeepsColdPartGroupsIndependent) {
     source->set_stem_user_length(Spatium(0));
     muse::remove_if(source->authored_overrides.entries, [](const auto &entry) { return entry.child.role == AuthoredChildRole::STEM; });
     EXPECT_EQ(legacy_override_write(clone).find("<linkedTo>F_F</linkedTo>"), std::string::npos);
-    const_cast<NoteParenthesisInfo *>(clone->note_parentheses().front())->insert_note(clone->find_note(64));
+    const_cast<NoteParenthesisInfo &>(clone->note_parentheses().front()).insert_note(clone->find_note(64));
     source->find_note(60)->set_parentheses_mode(ParenthesesMode::NONE);
-    ASSERT_EQ(clone->note_parentheses().front()->notes().size(), 2u);
-    EXPECT_EQ(clone->note_parentheses().front()->notes().front()->pitch(), 60);
-    EXPECT_EQ(clone->note_parentheses().front()->notes().back()->pitch(), 64);
+    ASSERT_EQ(clone->note_parentheses().front().notes().size(), 2u);
+    EXPECT_EQ(clone->note_parentheses().front().notes().front()->pitch(), 60);
+    EXPECT_EQ(clone->note_parentheses().front().notes().back()->pitch(), 64);
 }
 
 TEST(Read, CheckpointAfterRemovingRenderedGhostDoesNotReadCachedMembership) {

@@ -99,7 +99,7 @@ static const auto conditional_break_types = [] {
 // MMR measures are display overlays. Authored items stay on real measures;
 // visible overlays own copies with no source identity or semantic registration.
 static EngravingItem *display_copy(const EngravingItem &source, EngravingItem &parent) {
-    EngravingItem *copy = source.clone();
+    EngravingItem *copy = source.clone_layout();
     copy->set_ownership_parent(&parent);
     parent.score()->register_layout_copy(source, *copy);
     return copy;
@@ -162,7 +162,10 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
     if (mmr_measure) {
         reuse_existing_mm_rest(ctx, mmr_measure, len);
     } else {
-        mmr_measure = Factory::create_measure(ctx.mut_dom().score());
+        {
+            ScopedLayoutAllocation layout_alloc(ctx.mut_dom().score());
+            mmr_measure = Factory::create_measure(ctx.mut_dom().score());
+        }
         mmr_measure->set_ticks(len);
         mmr_measure->set_tick(first_measure->tick());
         apply_change_mmrest(first_measure, mmr_measure);
@@ -696,7 +699,7 @@ void MMRestLayout::layout_mm_rest_range(Measure *m, LayoutContext &ctx) {
         const MStaff &ms = m->mstaves()[staff_idx];
         MMRestRange *rr = ms.mm_range_text();
         if (!rr) {
-            rr = new MMRestRange(m);
+            rr = Factory::create_mm_rest_range(m);
             rr->set_track(staff_idx * ::mu::engraving::voices);
             rr->set_generated(true);
             m->add(rr);

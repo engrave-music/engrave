@@ -90,7 +90,7 @@ Result<Step> prepare(EditContext &context, const AddPart &op) {
             if ((*part)->score() != &master) return invalid("only a part of the master score is ordered here");
             at = static_cast<loia::usize>(loia::find(master.parts().begin(), master.parts().end(), *part) - master.parts().begin());
         }
-        Part *part = new Part(&master);
+        Part *part = mu::engraving::Factory::create_part(&master);
         part->init_from_instr_template(templ);
         master.insert_part_tracked(part, at);
         context.created(part);

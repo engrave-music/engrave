@@ -565,7 +565,7 @@ void PowerTab::add_palm_mute(Chord *chord) {
         }
     }
     if (!palm_mutes[track]) {
-        PalmMute *pm = new PalmMute(score->dummy());
+        PalmMute *pm = Factory::create_palm_mute(score->dummy());
         palm_mutes[track] = pm;
         Segment *segment = chord->segment();
         Fraction tick = segment->tick();
@@ -779,7 +779,7 @@ void PowerTab::add_to_score(PtSection &sec) {
     if (first_measure) {
         //int lastStaff = sec.staffMap.back() + 1;
         for (int i = 0; i < staves; ++i) {
-            Part *part = new Part(score);
+            Part *part = Factory::create_part(score);
             Staff *s = Factory::create_staff(part);
             auto info = &cur_track->infos[i];
             loia::String ss = info->name;
@@ -828,7 +828,7 @@ void PowerTab::add_to_score(PtSection &sec) {
     }
     if (sec.tempo) {
         Segment *segment = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
-        TempoText *tt = new TempoText(segment);
+        TempoText *tt = Factory::create_tempo_text(segment);
         tt->set_tempo(double(sec.tempo) / 60.0f);
         tt->set_xml_text(muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", sec.tempo));
         tt->set_track(0);
@@ -837,13 +837,13 @@ void PowerTab::add_to_score(PtSection &sec) {
     if (!sec.part_name.empty() && last_part != sec.part_marker) {
         last_part = sec.part_marker;
         auto seg = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
-        RehearsalMark *t = new RehearsalMark(seg);
+        RehearsalMark *t = Factory::create_rehearsal_mark(seg);
         t->set_frame_type(FrameType::RECTANGLE);
         t->set_plain_text(muse::text_ops::from_ascii(&sec.part_marker, 1));
         t->set_track(0);
         seg->add(t);
 
-        t = new RehearsalMark(seg);
+        t = Factory::create_rehearsal_mark(seg);
         t->set_frame_type(FrameType::NO_FRAME);
         t->set_plain_text(muse::text_ops::from_utf8(sec.part_name));
         t->set_offset(PointF(10.0, 0.0));

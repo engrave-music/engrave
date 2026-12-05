@@ -140,8 +140,7 @@ Chord *get_located_chord(mu::engraving::Score *score, Fraction tick_fr, track_id
 }
 
 static void add_parentheses_to_notes(Chord *ch, const loia::Vec<Note *> &notes) {
-    NoteParenthesisInfo *paren_info = new NoteParenthesisInfo(notes);
-    ch->add_note_parenthesis_info(paren_info);
+    ch->add_note_parenthesis_info(NoteParenthesisInfo(notes));
 
     for (Note *n : notes) {
         n->set_property(Pid::HAS_PARENTHESES, PropertyValue::from_value(ParenthesesMode::BOTH));

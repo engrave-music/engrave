@@ -170,6 +170,11 @@ private:
 
 struct NoteParenthesisInfo {
     explicit NoteParenthesisInfo(loia::Vec<Note *> n_list = {}, bool generated = false);
+    NoteParenthesisInfo(const NoteParenthesisInfo &) = default;
+    NoteParenthesisInfo &operator=(const NoteParenthesisInfo &) = default;
+    NoteParenthesisInfo(NoteParenthesisInfo &&) noexcept = default;
+    NoteParenthesisInfo &operator=(NoteParenthesisInfo &&) noexcept = default;
+    ~NoteParenthesisInfo() noexcept = default;
 
     bool generated() const { return generated_; }
 
@@ -183,7 +188,7 @@ private:
     loia::Vec<Note *> notes_;
 };
 
-using NoteParenthesisInfoList = loia::Vec<NoteParenthesisInfo *>;
+using NoteParenthesisInfoList = loia::Vec<NoteParenthesisInfo>;
 
 struct ChordLedgerLineData {
     PointF pos;
@@ -283,7 +288,7 @@ public:
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    EngravingItem *linked_clone_impl() { return new Chord(*this, true); }
+    EngravingItem *linked_clone_impl();
 
     void unlink_tracked_impl();
 
@@ -322,7 +327,7 @@ public:
     const NoteParenthesisInfo *find_note_parenthesis_info(const Note *note) const;
     size_t parenthesis_group_index(const NoteParenthesisInfo *info) const;
     const NoteParenthesisInfo *matching_parenthesis_group(const NoteParenthesisInfo &group) const;
-    void add_note_parenthesis_info(NoteParenthesisInfo *note_paren_info);
+    void add_note_parenthesis_info(NoteParenthesisInfo note_paren_info);
     void remove_note_parenthesis_info(const NoteParenthesisInfo *note_paren_info);
     void add_note_to_parenthesis_info(Note *note, NoteParenthesisInfo *group);
     void remove_note_from_parenthesis_info(Note *note, const NoteParenthesisInfo *group);
