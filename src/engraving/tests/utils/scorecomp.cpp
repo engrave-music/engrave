@@ -189,14 +189,6 @@ bool ScoreComp::save_compare_score(Score *score, const loia::String &save_name, 
     return ScoreComp::compare_files(ScoreRW::root_path() + "/" + compare_with_local_path, ScoreRW::scratch_path(save_name));
 }
 
-bool ScoreComp::save_compare_mime_data(loia::Span<const loia::u8> mime_data, const loia::String &save_name,
-                                       const loia::String &compare_with_local_path) {
-    if (!ScoreRW::save_mime_data(mime_data, save_name)) {
-        return false;
-    }
-    return ScoreComp::compare_files(ScoreRW::root_path() + "/" + compare_with_local_path, ScoreRW::scratch_path(save_name));
-}
-
 bool ScoreComp::compare_files(const loia::String &full_path1, const loia::String &full_path2) {
 
     const auto rv1 = muse::io::file_system()->read_file(full_path1);

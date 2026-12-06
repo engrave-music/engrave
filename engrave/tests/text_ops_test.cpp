@@ -569,6 +569,8 @@ TEST(TextOps, ToNumberFormattingArgAndDecodeXmlEntities) {
     EXPECT_TRUE(ok);
     EXPECT_DOUBLE_EQ(text_ops::to_double("++1.0", &ok), 0.0);
     EXPECT_FALSE(ok);
+    EXPECT_DOUBLE_EQ(text_ops::to_double("1e999", &ok), 0.0);
+    EXPECT_FALSE(ok);
     EXPECT_DOUBLE_EQ(text_ops::to_double("", &ok), 0.0);
     EXPECT_FALSE(ok);
 
@@ -576,6 +578,12 @@ TEST(TextOps, ToNumberFormattingArgAndDecodeXmlEntities) {
     EXPECT_EQ(text_ops::number(-42), "-42");
     EXPECT_EQ(text_ops::number(-1, 16), "ffffffff");
     EXPECT_EQ(text_ops::number(255, 16), "ff");
+    EXPECT_EQ(text_ops::number(5, 2), "101");
+    EXPECT_EQ(text_ops::number(35, 36), "z");
+#ifdef NDEBUG
+    EXPECT_EQ(text_ops::number(42, 1), "42");
+    EXPECT_EQ(text_ops::number(42, 99), "42");
+#endif
     EXPECT_EQ(text_ops::number(loia::i64{-9000000000000LL}), "-9000000000000");
     EXPECT_EQ(text_ops::number(loia::usize{1234567890123ULL}), "1234567890123");
     EXPECT_EQ(text_ops::number(3.500000, 6), "3.5");
@@ -601,4 +609,10 @@ TEST(TextOps, ToNumberFormattingArgAndDecodeXmlEntities) {
     EXPECT_TRUE(text_ops::is_valid_utf8(decoded));
     EXPECT_EQ(text_ops::decode_xml_entities("&#55357;&#56832;&#1114112;&#65"), "&#55357;&#56832;&#1114112;&#65");
     EXPECT_EQ(text_ops::decode_xml_entities("a&#0;b"), loia::StrView("a\0b", 3));
+
+    // Signed-char widening & near-miss Unicode space boundaries (differ only in last UTF-8 byte).
+    EXPECT_EQ(text_ops::first_codepoint(text_ops::from_ascii("\xA0", 1)), char32_t(0x00A0));
+    EXPECT_EQ(text_ops::trim_unicode("\u3001a\u3001"), "\u3001a\u3001");
+    EXPECT_EQ(text_ops::trim_unicode("\u00A1a\u00A1"), "\u00A1a\u00A1");
+    EXPECT_EQ(text_ops::trim_unicode("\u200Ba\u200B"), "\u200Ba\u200B");
 }

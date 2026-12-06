@@ -44,7 +44,6 @@ struct ScoreRW {
     static const EngravingServices &services();
 
     using ImportFunc = Err (*)(MasterScore *score, loia::StrView path);
-    using ExportFunc = Err (*)(Score *score, loia::StrView path);
 
     static MasterScore *read_score(const loia::String &path, bool is_absolute_path = false, ImportFunc import_func = nullptr);
     // Save names are file names, not paths: a relative name resolves into a private
@@ -53,10 +52,6 @@ struct ScoreRW {
     static bool save_score(Score *score, const loia::String &name);
     // Explicit source-snapshot serialization: deliberately does not request geometry.
     static bool save_source_score(Score *score, const loia::String &name);
-    static bool save_score(Score *score, const loia::String &name, ExportFunc export_func);
-    static loia::Vec<loia::u8> write_element(const EngravingItem *element);
-    static EngravingItem *write_read_element(EngravingItem *element);
-    static bool save_mime_data(loia::Span<const loia::u8> mime_data, const loia::String &save_name);
 
     // The path a save name resolves to; callers that read a saved file back use this.
     static loia::String scratch_path(const loia::String &name);

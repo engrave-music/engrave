@@ -420,6 +420,35 @@ cc_library(
     deps = ["@loia"],
 )
 
+TEST_OPT_COPTS = select({
+    "//bazel:opt_mode": ["-O0"],
+    "//conditions:default": [],
+})
+
+cc_pch(
+    name = "test_pch",
+    copts = ENGINE_COPTS + TEST_OPT_COPTS,
+    header = "//bazel:pch/test_pch.h",
+    deps = [
+        ":muse_global",
+        "@gtest",
+        "@loia",
+    ],
+)
+
+TEST_PCH_INPUTS = select({
+    "//bazel:pch_enabled": [
+        ":test_pch",
+        "//bazel:pch/test_pch.h",
+    ],
+    "//conditions:default": [],
+})
+
+TEST_PCH_COPTS = ENGINE_COPTS + TEST_OPT_COPTS + select({
+    "//bazel:pch_enabled": pch_consumer_copts(":test_pch"),
+    "//conditions:default": [],
+})
+
 cc_binary(
     name = "engraving_playback_tests",
     srcs = [
@@ -438,7 +467,8 @@ cc_binary(
         "src/engraving/tests/utils/scorerw.cpp",
         "src/engraving/tests/utils/testutils.cpp",
     ],
-    copts = ENGINE_COPTS,
+    additional_compiler_inputs = TEST_PCH_INPUTS,
+    copts = TEST_PCH_COPTS,
     local_defines = [
         "TEST_HAS_ENGRAVING=1",
         ENGRAVING_DATA_ROOT_DEFINE,
@@ -460,7 +490,8 @@ cc_binary(
         "muse/framework/mpe/tests/multinotearticulationstest.cpp",
         "muse/framework/mpe/tests/singlenotearticulationstest.cpp",
     ],
-    copts = ENGINE_COPTS,
+    additional_compiler_inputs = TEST_PCH_INPUTS,
+    copts = TEST_PCH_COPTS,
     deps = [
         ":muse_audio_headers",
         ":muse_mpe",
@@ -562,22 +593,28 @@ cc_binary(
         "engrave/tests/handles_test_fixture.cpp",
         "engrave/tests/io_boundary_test.cpp",
         "engrave/tests/jianpu_test.cpp",
-        "engrave/tests/layout_headers_test.cpp",
         "engrave/tests/midi_timeline_test.cpp",
         "engrave/tests/mnx_import_test.cpp",
         "engrave/tests/mnx_model_test.cpp",
         "engrave/tests/music_api_test.cpp",
         "engrave/tests/propertyvalue_test.cpp",
+        "engrave/tests/read_breaks_beams_test.cpp",
         "engrave/tests/read_export470_test.cpp",
+        "engrave/tests/read_geometry_test.cpp",
         "engrave/tests/read_layoutbounds_test.cpp",
         "engrave/tests/read_layoutdatastore_test.cpp",
-        "engrave/tests/read_test.cpp",
+        "engrave/tests/read_mmr_query_test.cpp",
+        "engrave/tests/read_musicxml_overrides_test.cpp",
+        "engrave/tests/read_rewrite_test.cpp",
+        "engrave/tests/read_source_test.cpp",
         "engrave/tests/read_test_fixture.cpp",
+        "engrave/tests/read_utf8_test.cpp",
         "engrave/tests/score_checkpoint_test.cpp",
         "engrave/tests/static_tables_test.cpp",
         "engrave/tests/text_ops_test.cpp",
     ] + glob(["engrave/tests/harness/**/*.cpp"]),
-    copts = ENGINE_COPTS,
+    additional_compiler_inputs = TEST_PCH_INPUTS,
+    copts = TEST_PCH_COPTS,
     local_defines = [TEST_SOURCE_ROOT_DEFINE],
     deps = [
         ":engrave_core_internal",
@@ -598,7 +635,8 @@ cc_binary(
         "engrave/tests/digest.cpp",
         "engrave/tests/output_test.cpp",
     ],
-    copts = ENGINE_COPTS,
+    additional_compiler_inputs = TEST_PCH_INPUTS,
+    copts = TEST_PCH_COPTS,
     local_defines = [TEST_SOURCE_ROOT_DEFINE],
     deps = [
         ":engrave_audio_internal",

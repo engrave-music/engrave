@@ -479,11 +479,6 @@ TEST(DomPool, ScoreExcerptAndLayoutPoolsResolveConcreteAndBaseHandles) {
 }
 
 TEST(DomPool, SourceHandleReuseRejectsStaleAndClearsEidMetadata) {
-    static_assert(sizeof(SourceHandle) == 16 && alignof(SourceHandle) == 8);
-    static_assert(sizeof(EngravingObject) == 48);
-    static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 136);
-    static_assert(sizeof(void *) != 8 || sizeof(Segment) == 360);
-
     constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="4.70"><Score><Division>480</Division>
 <Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
@@ -1408,9 +1403,6 @@ TEST(DomPool, RemainingSemanticCrossRefsGenerationalSafetyOnDestroyedTargets) {
 }
 
 TEST(DomPool, BackboneOwnershipTreeDomHandlesScoreSlotsRangeAndMStaffTeardown) {
-    static_assert(sizeof(EngravingObject) == 48);
-    static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 136);
-    static_assert(sizeof(void *) != 8 || sizeof(Segment) == 360);
     static_assert(std::random_access_iterator<DomHandleRange<EngravingItem>::Iterator>);
 
     constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
@@ -1543,10 +1535,6 @@ TEST(DomPool, BackboneOwnershipTreeDomHandlesScoreSlotsRangeAndMStaffTeardown) {
         MMRestRange *mmr = Factory::create_mm_rest_range(m1);
         Spacer *sp_up = Factory::create_spacer(m1);
         Spacer *sp_dn = Factory::create_spacer(m1);
-        const MeasureNumberId mn_id = EngravingObject::dom_handle(mn);
-        const MMRestRangeId mmr_id = EngravingObject::dom_handle(mmr);
-        const SpacerId up_id = EngravingObject::dom_handle(sp_up);
-        const SpacerId dn_id = EngravingObject::dom_handle(sp_dn);
         EXPECT_EQ(authored->total_live(), live_before_mstaff + 4u);
 
         MStaff ms1(&master);
@@ -1578,19 +1566,11 @@ TEST(DomPool, BackboneOwnershipTreeDomHandlesScoreSlotsRangeAndMStaffTeardown) {
         EXPECT_EQ(ms3.mm_range_text(), mmr);
         EXPECT_EQ(ms3.vspacer_up(), sp_up);
         EXPECT_EQ(ms3.vspacer_down(), sp_dn);
-
-        // Destroying ms3 deletes all 4 handle-owned items.
-        (void) mn_id;
-        (void) mmr_id;
-        (void) up_id;
-        (void) dn_id;
     }
     EXPECT_EQ(authored->total_live(), live_before_mstaff);
 }
 
 TEST(DomPool, RhythmParenthesesAndLeafCompositeHandlesTeardownAndGenerations) {
-    static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 136);
-
     constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="4.70"><Score><Division>480</Division>
 <Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>

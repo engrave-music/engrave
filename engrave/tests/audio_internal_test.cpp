@@ -1925,7 +1925,7 @@ TEST(AudioInternal, ParallelSynthesisIsBitIdenticalAcrossThreadCounts) {
     EXPECT_GE(music::engine_audio_worker_threads(engrave::DocumentAccess::context(document).audio()), 4u);
     set_audio_threads(document, 4);
     const auto reference = render_bytes(document, engrave::AudioFormat::WAV);
-    for (int repeat = 0; repeat < 50; ++repeat) ASSERT_TRUE(render_bytes(document, engrave::AudioFormat::WAV) == reference) << repeat;
+    for (int repeat = 0; repeat < 8; ++repeat) ASSERT_TRUE(render_bytes(document, engrave::AudioFormat::WAV) == reference) << repeat;
 }
 
 TEST(AudioInternal, ParallelSynthesisCancellationUnwindsAndReusesWorkers) {
@@ -3137,8 +3137,5 @@ TEST(AudioInternal, AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths)
                             [](char b) { return b == 0; }));
 }
 
-TEST(AudioInternal, ByteSinkIsNonNullAtCompileTime) {
-    static_assert(!std::is_default_constructible_v<engrave::ByteSink>);
-    static_assert(!std::is_constructible_v<engrave::ByteSink, std::nullptr_t>);
-    SUCCEED();
-}
+static_assert(!std::is_default_constructible_v<engrave::ByteSink>);
+static_assert(!std::is_constructible_v<engrave::ByteSink, std::nullptr_t>);

@@ -308,7 +308,7 @@ class InventoryMutations(unittest.TestCase):
                         if binary_name == "engraving_playback_tests":
                             stdout = "[==========] Running 222 tests from 10 test suites.\n[  PASSED  ] 222 tests.\n"
                         else:
-                            stdout = "[==========] Running 24 tests from 3 test suites.\n[  PASSED  ] 24 tests.\n"
+                            stdout = "[==========] Running 20 tests from 3 test suites.\n[  PASSED  ] 20 tests.\n"
                         return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
                     finally:
                         with lock:

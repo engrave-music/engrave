@@ -1,6 +1,5 @@
 #include <iostream>
 
-#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include "test_environment.h"
@@ -13,7 +12,7 @@ GTEST_API_ int main(int argc, char **argv) {
         return 1;
     }
 
-    testing::InitGoogleMock(&argc, argv);
+    testing::InitGoogleTest(&argc, argv);
     GTEST_FLAG_SET(death_test_style, "threadsafe");
 
     int code = RUN_ALL_TESTS();

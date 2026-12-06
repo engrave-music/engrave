@@ -62,6 +62,8 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
+static_assert(sizeof(void *) != 8 || sizeof(Segment) == 360);
+
 const char *Segment::sub_type_name() const { return sub_type_name(segment_type_); }
 
 const char *Segment::sub_type_name(SegmentType t) {

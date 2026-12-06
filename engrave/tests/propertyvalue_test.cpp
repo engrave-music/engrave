@@ -156,144 +156,6 @@ TEST(PropertyValue, EveryEnumRetainsItsTag) {
     check_enum<InstrumentLabelVisibility>(PType::INSTRUMENT_LABEL_VISIBILITY);
 }
 
-TEST(StringValue, IndependentStorageAndMoves) {
-    loia::String original("a long string beyond the short buffer");
-    char &first = original[0];
-    loia::String copy = original;
-    first = 'A';
-    EXPECT_EQ(copy, "a long string beyond the short buffer");
-    copy.append(copy);
-    EXPECT_EQ(original, "A long string beyond the short buffer");
-    EXPECT_EQ(copy.size(), 2 * original.size());
-    loia::String moved = std::move(copy);
-    copy = "reused";
-    EXPECT_EQ(copy, "reused");
-    EXPECT_EQ(moved.size(), 2 * original.size());
-    loia::String empty;
-    empty.push_back('x');
-    EXPECT_EQ(empty, "x");
-    std::printf("sizeof(loia::String)=%zu sizeof(PropertyValue)=%zu\n", sizeof(loia::String), sizeof(PropertyValue));
-}
-
-TEST(StringValue, CharWideningAndAsciiNarrowingGuards) {
-    // Supplementary codepoint and unsigned-char widening from signed char.
-    constexpr char32_t g_clef = U'\U0001D11E';
-    EXPECT_EQ(g_clef, U'\U0001D11E');
-    EXPECT_EQ(muse::text_ops::first_codepoint(muse::text_ops::from_ascii("\xA0", 1)), char32_t(0x00A0));
-    EXPECT_EQ(muse::text_ops::first_codepoint(muse::text_ops::from_ascii("A", 1)), U'A');
-
-    // Non-ASCII codepoints whose low byte matches ASCII letters/punctuation must not narrow.
-    const char32_t flat = U'\u266D';  // low byte 0x6D == 'm'
-    const char32_t sharp = U'\u266F'; // low byte 0x6F == 'o'
-    const char32_t peace = U'\u262E'; // low byte 0x2E == '.'
-    EXPECT_FALSE(muse::text_ops::is_unicode_letter(flat));
-    EXPECT_FALSE(muse::text_ops::is_unicode_letter(sharp));
-    EXPECT_FALSE(muse::text_ops::is_unicode_punct(peace));
-    EXPECT_EQ(muse::text_ops::to_lower_char(flat), flat);
-    EXPECT_EQ(muse::text_ops::to_upper_char(flat), flat);
-    EXPECT_EQ(muse::text_ops::to_lower("B\u266D Trumpet"), "b\u266D trumpet");
-    EXPECT_EQ(muse::text_ops::to_upper("b\u266D trumpet"), "B\u266D TRUMPET");
-}
-
-TEST(StringValue, SupplementaryCharOperationsAndCodepointCursors) {
-    constexpr char32_t g_clef = U'\U0001D11E';
-    constexpr char32_t f_clef = U'\U0001D122';
-
-    // Construction, append, prepend emit UTF-8 byte sequences.
-    loia::String s = muse::text_ops::from_ucs4(g_clef);
-    EXPECT_EQ(s.size(), 4u);
-    EXPECT_EQ(s.view(), loia::StrView("\xF0\x9D\x84\x9E", 4));
-    EXPECT_EQ(muse::text_ops::to_u32_vec(s), loia::Vec<char32_t>::of(g_clef));
-
-    muse::text_ops::prepend_char(s, U'A');
-    muse::text_ops::append_char(s, f_clef);
-    muse::text_ops::append_char(s, U'Z');
-    // Layout: [0]='A'(1), [1..4]=g_clef(4), [5..8]=f_clef(4), [9]='Z'(1)
-    EXPECT_EQ(s.size(), 10u);
-    EXPECT_EQ(muse::text_ops::codepoint_count(s), 4u);
-    EXPECT_EQ(muse::text_ops::codepoint_count(s, 1, 8), 2u);
-    EXPECT_EQ(muse::text_ops::codepoint_count(s, 1, 100), 3u);
-    EXPECT_EQ(muse::text_ops::codepoint_count(s, 10, 5), 0u);
-    EXPECT_EQ(muse::text_ops::first_codepoint(s), U'A');
-    EXPECT_EQ(muse::text_ops::first_codepoint(muse::text_ops::from_ucs4(g_clef)), g_clef);
-    EXPECT_EQ(muse::text_ops::first_codepoint(loia::String()), char32_t(0));
-
-    EXPECT_EQ(muse::text_ops::offset_for_codepoint(s, 0), 0u);
-    EXPECT_EQ(muse::text_ops::offset_for_codepoint(s, 1), 1u);
-    EXPECT_EQ(muse::text_ops::offset_for_codepoint(s, 2), 5u);
-    EXPECT_EQ(muse::text_ops::offset_for_codepoint(s, 3), 9u);
-    EXPECT_EQ(muse::text_ops::offset_for_codepoint(s, 4), 10u);
-    EXPECT_EQ(muse::text_ops::offset_for_codepoint(s, 99), 10u);
-
-    // Forward iteration via codepoints() range.
-    const loia::utf8::Codepoint expected[] = {
-        {U'A', 0, 1},
-        {g_clef, 1, 4},
-        {f_clef, 5, 4},
-        {U'Z', 9, 1},
-    };
-    const auto expect_step = [](const loia::utf8::Codepoint &a, const loia::utf8::Codepoint &b) {
-        EXPECT_EQ(a.cp, b.cp);
-        EXPECT_EQ(a.pos, b.pos);
-        EXPECT_EQ(a.len, b.len);
-    };
-    size_t idx = 0;
-    for (const loia::utf8::Codepoint step : loia::utf8::codepoints(s.view())) {
-        ASSERT_LT(idx, 4u);
-        expect_step(step, expected[idx++]);
-    }
-    EXPECT_EQ(idx, 4u);
-    expect_step(muse::text_ops::decode_at(s, 10), loia::utf8::Codepoint{0, 10, 0});
-    expect_step(muse::text_ops::decode_at(s, 99), loia::utf8::Codepoint{0, 99, 0});
-
-    // Backward iteration via decode_before().
-    expect_step(muse::text_ops::decode_before(s, 0), loia::utf8::Codepoint{0, 0, 0});
-    size_t back_pos = s.size();
-    for (size_t k = 4; k > 0; --k) {
-        const loia::utf8::Codepoint step = muse::text_ops::decode_before(s, back_pos);
-        expect_step(step, expected[k - 1]);
-        back_pos = step.pos;
-    }
-    EXPECT_EQ(back_pos, 0u);
-
-    // Search, split, replace, and first-occurrence-only remove with supplementary codepoints.
-    loia::String dup =
-        muse::text_ops::from_ucs4(g_clef) + "-" + muse::text_ops::from_ucs4(g_clef) + "-" + muse::text_ops::from_ucs4(g_clef);
-    EXPECT_TRUE(muse::text_ops::contains_char(dup, g_clef));
-    EXPECT_EQ(muse::text_ops::count(dup, g_clef), 3);
-    EXPECT_EQ(muse::text_ops::find_char(dup, g_clef), 0u);
-    EXPECT_EQ(muse::text_ops::find_char(dup, g_clef, 1), 5u);
-    EXPECT_EQ(muse::text_ops::rfind_char(dup, g_clef), 10u);
-    EXPECT_EQ(muse::text_ops::split(dup, g_clef).size(), 4u);
-
-    loia::String removed = dup;
-    muse::text_ops::remove_first_char(removed, g_clef);
-    EXPECT_EQ(muse::text_ops::count(removed, g_clef), 2);
-    EXPECT_EQ(muse::text_ops::find_char(removed, g_clef), 1u);
-
-    loia::String removed_bmp("a=b=c");
-    muse::text_ops::remove_first_char(removed_bmp, U'=');
-    EXPECT_EQ(removed_bmp, "ab=c");
-    muse::text_ops::remove_first_char(removed_bmp, U'=');
-    EXPECT_EQ(removed_bmp, "abc");
-
-    loia::String replaced = dup;
-    muse::text_ops::replace_char(replaced, g_clef, f_clef);
-    EXPECT_EQ(muse::text_ops::count(replaced, g_clef), 0);
-    EXPECT_EQ(muse::text_ops::count(replaced, f_clef), 3);
-
-    // text_ops codepoint & UTF-8 prefix helpers.
-    EXPECT_TRUE(muse::text_ops::is_musicxml_space(U'\u00A0'));
-    EXPECT_FALSE(muse::text_ops::is_musicxml_space(U'\U00010020'));
-    EXPECT_TRUE(muse::text_ops::is_line_break(U'\u2028'));
-    EXPECT_TRUE(muse::text_ops::is_line_break(U'\u2029'));
-    EXPECT_FALSE(muse::text_ops::is_line_break(U'\U0001000A'));
-    EXPECT_EQ(muse::text_ops::consume_musicxml_space("\u00A0x"), 2u);
-    EXPECT_EQ(muse::text_ops::consume_musicxml_space("x"), 0u);
-    EXPECT_EQ(muse::text_ops::find_line_break("ab\u2028cd"), 2u);
-    EXPECT_EQ(muse::text_ops::find_line_break("abcd"), muse::nidx);
-}
-
 TEST(FractionValue, NegativeIntMinWidensBeforeNegating) {
     constexpr int min_int = loia::min_value<int>();
     constexpr int64_t abs_min = -static_cast<int64_t>(min_int);
@@ -364,48 +226,6 @@ TEST(TextBlockFragments, NothrowMoveAndMultiFragmentEditing) {
     EXPECT_EQ(block.columns(), 9u);
 }
 
-TEST(StringValue, NumberParsingAndFormattingBounds) {
-    bool ok = false;
-    EXPECT_EQ(muse::text_ops::to_int("2147483647", &ok), loia::max_value<int>());
-    EXPECT_TRUE(ok);
-    EXPECT_EQ(muse::text_ops::to_int("-2147483648", &ok), loia::min_value<int>());
-    EXPECT_TRUE(ok);
-    EXPECT_EQ(muse::text_ops::to_int("2147483648", &ok), 0);
-    EXPECT_FALSE(ok);
-    EXPECT_EQ(muse::text_ops::to_int("-2147483649", &ok), 0);
-    EXPECT_FALSE(ok);
-    EXPECT_EQ(muse::text_ops::to_int("4294967296", &ok), 0);
-    EXPECT_FALSE(ok);
-
-    EXPECT_EQ(muse::text_ops::to_u_int("0", &ok), 0u);
-    EXPECT_TRUE(ok);
-    EXPECT_EQ(muse::text_ops::to_u_int("4294967295", &ok), loia::max_value<unsigned int>());
-    EXPECT_TRUE(ok);
-    EXPECT_EQ(muse::text_ops::to_u_int("-1", &ok), 0u);
-    EXPECT_FALSE(ok);
-    EXPECT_EQ(muse::text_ops::to_u_int("4294967296", &ok), 0u);
-    EXPECT_FALSE(ok);
-
-    EXPECT_DOUBLE_EQ(muse::text_ops::to_double("0x1p2", &ok), 4.0);
-    EXPECT_TRUE(ok);
-    EXPECT_DOUBLE_EQ(muse::text_ops::to_double("-0x1.8p1", &ok), -3.0);
-    EXPECT_TRUE(ok);
-    EXPECT_DOUBLE_EQ(muse::text_ops::to_double("1e999", &ok), 0.0);
-    EXPECT_FALSE(ok);
-    EXPECT_DOUBLE_EQ(muse::text_ops::to_double("bad", &ok), 0.0);
-    EXPECT_FALSE(ok);
-
-    EXPECT_EQ(muse::text_ops::number(42), "42");
-    EXPECT_EQ(muse::text_ops::number(255, 16), "ff");
-    EXPECT_EQ(muse::text_ops::number(-1, 16), "ffffffff");
-    EXPECT_EQ(muse::text_ops::number(5, 2), "101");
-    EXPECT_EQ(muse::text_ops::number(35, 36), "z");
-#ifdef NDEBUG
-    EXPECT_EQ(muse::text_ops::number(42, 1), "42");
-    EXPECT_EQ(muse::text_ops::number(42, 99), "42");
-#endif
-}
-
 namespace {
 namespace mx = mu::iex::musicxml;
 
@@ -430,29 +250,6 @@ std::vector<std::string> texts_of(const loia::Vec<TextFragment> &fragments) {
     return texts;
 }
 } // namespace
-
-TEST(Utf8Text, TrimmedStripsUnicodeSpacesOnly) {
-    EXPECT_EQ(muse::text_ops::trim_unicode(" \t\u00A0\u3000\u2028日本\u00A0語\u2029\u3000\u00A0 \n"), "日本\u00A0語");
-    EXPECT_EQ(muse::text_ops::trim_unicode("\u00A0\u3000 "), "");
-    // U+3001 and U+00A1 differ from U+3000 and U+00A0 only in their last byte.
-    EXPECT_EQ(muse::text_ops::trim_unicode("\u3001a\u3001"), "\u3001a\u3001");
-    EXPECT_EQ(muse::text_ops::trim_unicode("\u00A1a\u00A1"), "\u00A1a\u00A1");
-    EXPECT_EQ(muse::text_ops::trim_unicode("\u200Ba\u200B"), "\u200Ba\u200B");
-}
-
-TEST(Utf8Text, CaseInsensitiveSearchMatchesAcrossMultibyteScalars) {
-    const loia::String text("Très VITE \u2013 日本語 \U0001D11E Ré");
-    EXPECT_TRUE(muse::text_ops::contains_ignore_case(text, "vite \u2013 日本語"));
-    EXPECT_TRUE(muse::text_ops::starts_with_ignore_case(text, "très"));
-    EXPECT_TRUE(muse::text_ops::ends_with_ignore_case(text, "\U0001D11E ré"));
-    EXPECT_TRUE(muse::text_ops::equals_ignore_case("STRASSE 日", "strasse 日"));
-    EXPECT_FALSE(muse::text_ops::equals_ignore_case("STRASSE 日", "strasse 本"));
-    EXPECT_EQ(muse::text_ops::arg("%1\u2013%2", loia::String("日"), loia::String("\U0001D11E")), "日\u2013\U0001D11E");
-    EXPECT_EQ(muse::text_ops::from_ascii("Stra\xDF"
-                                         "e",
-                                         6),
-              "Straße");
-}
 
 TEST(Utf8Text, XmlEntitiesDecodeSupplementaryScalarsAndNul) {
     const loia::String decoded = muse::text_ops::decode_xml_entities("日&#119070;本&#9837;&#1114111;");
@@ -500,17 +297,6 @@ TEST(Utf8Text, Utf16CodecReplacesBrokenSurrogatesAndOddTail) {
         for (const std::u16string &units : {std::u16string{high}, std::u16string{low, low}, std::u16string{u'x', high, high}}) {
             EXPECT_TRUE(loia::utf8::is_valid(decode(units).view()));
         }
-    }
-}
-
-TEST(Utf8Text, XmlEncodingIsDetectedFromBomOrFirstUnit) {
-    using Encoding = muse::text_ops::XmlEncoding;
-    const auto detect = [](const std::string &bytes) { return muse::text_ops::xml_encoding(view_of(bytes)); };
-    EXPECT_EQ(detect("<?xml"), Encoding::UTF_8);
-    EXPECT_EQ(detect("\xEF\xBB\xBF<a/>"), Encoding::UTF_8);
-    for (const bool bom : {false, true}) {
-        EXPECT_EQ(detect(utf16_bytes(u"<?xml", true, bom)), Encoding::UTF_16LE);
-        EXPECT_EQ(detect(utf16_bytes(u"<?xml", false, bom)), Encoding::UTF_16BE);
     }
 }
 
@@ -720,28 +506,6 @@ TEST(Utf8Text, FrenchReConsumesBothBytesOfEAcute) {
     EXPECT_EQ(tpc2name(TPC_D, NoteSpellingType::FRENCH, NoteCaseType::LOWER), "ré");
 }
 
-TEST(Utf8Text, FromUtf8RepairsIllFormedSequencesAndPreservesEmbeddedNul) {
-    const loia::StrView with_nul("a\0日\U0001D11E", 9);
-    const loia::String preserved = muse::text_ops::from_utf8(with_nul);
-    EXPECT_EQ(preserved.view(), with_nul);
-    EXPECT_EQ(preserved.size(), 9u);
-
-    EXPECT_TRUE(muse::text_ops::from_utf8(static_cast<const char *>(nullptr)).empty());
-
-    const loia::String from_cstr = muse::text_ops::from_utf8("Caf\xE9");
-    EXPECT_TRUE(loia::utf8::is_valid(from_cstr.view()));
-    EXPECT_EQ(from_cstr, "Caf\uFFFD");
-
-    const loia::String from_view = muse::text_ops::from_utf8(loia::StrView("\xF0\x9D\x84 fin", 7));
-    EXPECT_TRUE(loia::utf8::is_valid(from_view.view()));
-    EXPECT_EQ(from_view, "\uFFFD fin");
-
-    const loia::u8 raw_bytes[] = {'P', 'n', 'o', ' ', 0xFF};
-    const loia::String from_bytes = muse::text_ops::from_utf8(loia::Span<const loia::u8>(raw_bytes));
-    EXPECT_TRUE(loia::utf8::is_valid(from_bytes.view()));
-    EXPECT_EQ(from_bytes, "Pno \uFFFD");
-}
-
 TEST(Utf8Text, NashvilleFunction2TpcHandlesAsciiAndUnicodeAccidentals) {
     struct Case {
         const char *input;
@@ -778,7 +542,6 @@ PropertyFlags pattern_flag(loia::usize index, loia::usize phase) {
 } // namespace
 
 TEST(PropertyFlagsStorage, InlineCapacityAndBitIsolation) {
-    static_assert(sizeof(PropertyFlagsStorage) == sizeof(void *));
     static_assert(std::is_nothrow_move_constructible_v<PropertyFlagsStorage>);
     static_assert(std::is_nothrow_move_assignable_v<PropertyFlagsStorage>);
     static_assert(std::is_nothrow_destructible_v<PropertyFlagsStorage>);

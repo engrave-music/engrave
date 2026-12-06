@@ -22,7 +22,6 @@
 
 #include <cmath>
 
-#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include "engraving/dom/measure.h"

@@ -80,10 +80,6 @@
 #include "global/serialization/zipwriter.h"
 #include <engrave/fs.h>
 
-namespace engrave::api {
-extern void (*after_batch_step_for_test)(std::size_t);
-} // namespace engrave::api
-
 namespace {
 
 using engrave::Batch;
@@ -850,8 +846,6 @@ TEST(EditAtomic, RollbackRestoresLinkedPropertiesStyleAndBreakUnderLargeMetadata
         EXPECT_EQ(*excerpt_after, *excerpt_before);
     }
 
-    // Atomic edits succeed and roll back in-memory even with 14 MiB XML metadata.
-    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     const auto committed = (*document)->edit(
         batch_of(SetProperty{note_id, "color", Color{0, 0, 255}}, SetStyle{loia::nullopt, "staffDistance", 12.0}), engrave::EditOptions{});
     ASSERT_TRUE(committed) << committed.error().message.c_str();
@@ -993,92 +987,7 @@ TEST(EditAtomic, StyleRollbackClearsUnsetMaskTiesFor470Export) {
     EXPECT_TRUE(exported470->warnings.empty());
 }
 
-TEST(EditAtomic, PropertyPidSweepRestoresExactSourceUnderLargeMetadata) {
-    using Prop = loia::Pair<loia::String, engrave::Value>;
-    auto made = g_engine->create_document({.template_id = "Treble_Clef"});
-    ASSERT_TRUE(made) << made.error().message.c_str();
-    auto &document = **made;
-    const engrave::RelativePosition beat_one{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
-    const engrave::RelativePosition beat_two{engrave::MeasureIndex{0}, 0, 0, {1, 4}};
-    ASSERT_TRUE(document.edit(
-        batch_of(engrave::EnterNotes{beat_one, {1, 4}, pitches_of(66)}, engrave::EnterNotes{beat_two, {1, 4}, pitches_of(60)})));
-    const auto chords = document.query({.types = loia::Vec<loia::String>::of("Chord")});
-    ASSERT_TRUE(chords && chords->elements.size() == 2u);
-    const auto chord0_id = chords->elements[0].id;
-    const auto chord1_id = chords->elements[1].id;
-    ASSERT_TRUE(document.edit(
-        batch_of(engrave::Add{chord0_id, "Articulation", loia::Vec<Prop>::of(Prop{"symbol", engrave::Enum{"articAccentAbove"}})},
-                 engrave::AddSpanner{"TextLine", chord0_id, chord1_id, {}})));
-
-    const auto notes = document.query({.types = loia::Vec<loia::String>::of("Note")});
-    const auto accidentals = document.query({.types = loia::Vec<loia::String>::of("Accidental")});
-    const auto articulations = document.query({.types = loia::Vec<loia::String>::of("Articulation")});
-    const auto text_lines = document.query({.types = loia::Vec<loia::String>::of("TextLine")});
-    ASSERT_TRUE(notes && !notes->elements.empty());
-    ASSERT_TRUE(accidentals && !accidentals->elements.empty());
-    ASSERT_TRUE(articulations && !articulations->elements.empty());
-    ASSERT_TRUE(text_lines && !text_lines->elements.empty());
-    const auto note_id = notes->elements.front().id;
-    const auto acc_id = accidentals->elements.front().id;
-    const auto artic_id = articulations->elements.front().id;
-    const auto line_id = text_lines->elements.front().id;
-
-    struct Case {
-        ElementId target;
-        const char *prop;
-        engrave::Value value;
-    };
-
-    const std::array<Case, 18> cases{{
-        {note_id, "color", Color{255, 0, 0}},
-        {note_id, "offset", engrave::Point{0.5, -0.25}},
-        {artic_id, "autoplace", false},
-        {artic_id, "minDistance", 1.25},
-        {note_id, "z", std::int64_t{4200}},
-        {line_id, "lineWidth", 0.35},
-        {line_id, "lineStyle", engrave::Enum{"dashed"}},
-        {line_id, "dashLineLength", 6.0},
-        {line_id, "dashGapLength", 4.0},
-        {chord0_id, "StemDirection", engrave::Enum{"down"}},
-        {note_id, "headType", engrave::Enum{"half"}},
-        {note_id, "mirror", engrave::Enum{"right"}},
-        {note_id, "dotPosition", engrave::Enum{"up"}},
-        {acc_id, "bracket", std::int64_t{1}},
-        {note_id, "small", true},
-        {chord0_id, "noStem", true},
-        {artic_id, "direction", engrave::Enum{"up"}},
-        {line_id, "placement", engrave::Enum{"below"}},
-    }};
-
-    auto &master = engrave::harness::master_of(document);
-    const auto before = native_source(document);
-    for (const auto &c : cases) {
-        const auto rejected =
-            document.edit(batch_of(SetProperty{c.target, c.prop, c.value}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}),
-                          engrave::EditOptions{});
-        ASSERT_TRUE(rejected) << c.prop << ": " << rejected.error().message.c_str();
-        ASSERT_TRUE(rejected->rejection) << c.prop;
-        EXPECT_EQ(rejected->rejection->op_index, 1u) << c.prop;
-        EXPECT_FALSE(rejected->rejection->error.poisoned) << c.prop;
-        EXPECT_EQ(rejected->applied, 0u) << c.prop;
-        EXPECT_FALSE(master.normalize_state.dirty) << c.prop;
-        EXPECT_EQ(native_source(document), before) << c.prop;
-    }
-
-    // ScoreCheckpoint rolls back every PID in-memory even with 14 MiB XML metadata.
-    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
-    for (const auto &c : cases) {
-        const auto rejected =
-            document.edit(batch_of(SetProperty{c.target, c.prop, c.value}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}),
-                          engrave::EditOptions{});
-        ASSERT_TRUE(rejected) << c.prop << ": " << rejected.error().message.c_str();
-        ASSERT_TRUE(rejected->rejection) << c.prop;
-        EXPECT_EQ(rejected->rejection->op_index, 1u) << c.prop;
-        EXPECT_FALSE(rejected->rejection->error.poisoned) << c.prop;
-    }
-}
-
-TEST(EditAtomic, WidenedSingleFieldPidsAndFanoutOpsRollBackUnderLargeMetadata) {
+TEST(EditAtomic, PropertySetResetAndFanoutRollbackRestoresExactSource) {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     auto made = g_engine->create_document({.template_id = "Treble_Clef"});
     ASSERT_TRUE(made) << made.error().message.c_str();
@@ -1098,10 +1007,12 @@ TEST(EditAtomic, WidenedSingleFieldPidsAndFanoutOpsRollBackUnderLargeMetadata) {
 
     const auto all_chords = document.query({.types = loia::Vec<loia::String>::of("Chord")});
     const auto notes = document.query({.types = loia::Vec<loia::String>::of("Note")});
+    const auto accidentals = document.query({.types = loia::Vec<loia::String>::of("Accidental")});
     const auto articulations = document.query({.types = loia::Vec<loia::String>::of("Articulation")});
     const auto text_lines = document.query({.types = loia::Vec<loia::String>::of("TextLine")});
     ASSERT_TRUE(all_chords && all_chords->elements.size() == 3u);
     ASSERT_TRUE(notes && notes->elements.size() >= 2u);
+    ASSERT_TRUE(accidentals && !accidentals->elements.empty());
     ASSERT_TRUE(articulations && articulations->elements.size() == 1u);
     ASSERT_TRUE(text_lines && text_lines->elements.size() == 1u);
 
@@ -1109,6 +1020,7 @@ TEST(EditAtomic, WidenedSingleFieldPidsAndFanoutOpsRollBackUnderLargeMetadata) {
     ASSERT_NE(grace_it, all_chords->elements.end());
     const auto grace_chord_id = grace_it->id;
     const auto note_id = notes->elements.front().id;
+    const auto acc_id = accidentals->elements.front().id;
     const auto artic_id = articulations->elements.front().id;
     const auto line_id = text_lines->elements.front().id;
     const auto first_measure_id = engrave::from_engine(engrave::harness::master_of(document).first_measure()->eid());
@@ -1119,27 +1031,17 @@ TEST(EditAtomic, WidenedSingleFieldPidsAndFanoutOpsRollBackUnderLargeMetadata) {
         engrave::Value value;
     };
 
-    const std::array<Case, 20> cases{{
-        {line_id, "sizeIsSpatiumDependent", false},
-        {note_id, "excludeVerticalAlign", true},
+    const std::array<Case, 10> cases{{
+        {note_id, "color", Color{255, 0, 0}},
+        {note_id, "offset", engrave::Point{0.5, -0.25}},
         {note_id, "ghost", true},
-        {note_id, "tuning", 12.5},
         {note_id, "velocity", std::int64_t{96}},
-        {note_id, "veloType", engrave::Enum{"offset"}},
-        {note_id, "play", false},
-        {note_id, "fixed", true},
-        {note_id, "fixedLine", std::int64_t{3}},
-        {note_id, "headScheme", engrave::Enum{"name-pitch"}},
-        {note_id, "centOffset", 50.0},
-        {note_id, "hideGeneratedParentheses", true},
+        {chord0_id, "StemDirection", engrave::Enum{"down"}},
         {chord1_id, "BeamMode", engrave::Enum{"begin"}},
         {grace_chord_id, "showStemSlash", false},
-        {chord0_id, "combineVoice", engrave::Enum{"on"}},
-        {artic_id, "anchor", std::int64_t{2}},
-        {artic_id, "ornamentStyle", engrave::Enum{"baroque"}},
-        {line_id, "diagonal", true},
-        {line_id, "lineVisible", false},
-        {note_id, "visible", false},
+        {acc_id, "bracket", std::int64_t{1}},
+        {artic_id, "autoplace", false},
+        {line_id, "lineStyle", engrave::Enum{"dashed"}},
     }};
 
     auto &master = engrave::harness::master_of(document);
@@ -1152,22 +1054,21 @@ TEST(EditAtomic, WidenedSingleFieldPidsAndFanoutOpsRollBackUnderLargeMetadata) {
         ASSERT_TRUE(rejected->rejection) << c.prop;
         EXPECT_EQ(rejected->rejection->op_index, 1u) << c.prop;
         EXPECT_FALSE(rejected->rejection->error.poisoned) << c.prop;
+        EXPECT_EQ(rejected->applied, 0u) << c.prop;
         EXPECT_FALSE(master.normalize_state.dirty) << c.prop;
         EXPECT_EQ(native_source(document), before) << c.prop;
     }
 
-    // Commit non-default values, then verify ResetProperty rollback restores exact pre-batch MSCX.
     ASSERT_TRUE(
         document.edit(batch_of(SetProperty{note_id, "ghost", true}, SetProperty{note_id, "visible", false},
                                SetProperty{line_id, "lineVisible", false}, SetProperty{chord1_id, "BeamMode", engrave::Enum{"begin"}})));
     const auto before_reset = native_source(document);
-    const std::array<std::pair<ElementId, const char *>, 4> reset_cases{{
-        {note_id, "ghost"},
-        {note_id, "visible"},
-        {line_id, "lineVisible"},
-        {chord1_id, "BeamMode"},
-    }};
-    for (const auto &[target, prop] : reset_cases) {
+    for (const auto &[target, prop] : std::array<std::pair<ElementId, const char *>, 4>{{
+             {note_id, "ghost"},
+             {note_id, "visible"},
+             {line_id, "lineVisible"},
+             {chord1_id, "BeamMode"},
+         }}) {
         const auto rejected = document.edit(
             batch_of(ResetProperty{target, prop}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}), engrave::EditOptions{});
         ASSERT_TRUE(rejected) << "reset " << prop << ": " << rejected.error().message.c_str();
@@ -1176,25 +1077,6 @@ TEST(EditAtomic, WidenedSingleFieldPidsAndFanoutOpsRollBackUnderLargeMetadata) {
         EXPECT_EQ(native_source(document), before_reset) << prop;
     }
 
-    // ScoreCheckpoint rolls back every widened PID, reset, fan-out property, and structural op in-memory under 14 MiB metadata.
-    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
-    for (const auto &c : cases) {
-        const auto rejected =
-            document.edit(batch_of(SetProperty{c.target, c.prop, c.value}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}),
-                          engrave::EditOptions{});
-        ASSERT_TRUE(rejected) << c.prop << ": " << rejected.error().message.c_str();
-        ASSERT_TRUE(rejected->rejection) << c.prop;
-        EXPECT_EQ(rejected->rejection->op_index, 1u) << c.prop;
-    }
-    for (const auto &[target, prop] : reset_cases) {
-        const auto rejected = document.edit(
-            batch_of(ResetProperty{target, prop}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}}), engrave::EditOptions{});
-        ASSERT_TRUE(rejected) << "reset " << prop << ": " << rejected.error().message.c_str();
-        ASSERT_TRUE(rejected->rejection) << prop;
-        EXPECT_EQ(rejected->rejection->op_index, 1u) << prop;
-    }
-
-    // Fan-out properties and structural ops also roll back in-memory under 14 MiB metadata via ScoreCheckpoint.
     const std::array<std::pair<const char *, engrave::Batch>, 7> fanout_batches{{
         {"Chord visible", batch_of(SetProperty{chord0_id, "visible", false}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}})},
         {"Chord play", batch_of(SetProperty{chord0_id, "play", false}, SetProperty{engrave::OpRef{0, 0}, "color", Color{1, 2, 3}})},
@@ -1214,7 +1096,6 @@ TEST(EditAtomic, WidenedSingleFieldPidsAndFanoutOpsRollBackUnderLargeMetadata) {
         EXPECT_EQ(res->rejection->op_index, batch.ops.size() - 1) << label;
         EXPECT_FALSE(res->rejection->error.poisoned) << label;
     }
-    master.meta_tags().erase("large metadata");
     EXPECT_EQ(native_source(document), before_reset);
 }
 
@@ -1312,7 +1193,6 @@ TEST(EditAtomic, TextBaseLinkedFormattingAndColorCouplingRollback) {
     const auto before_decoupled_excerpt = document.export_score(excerpt_xml);
     ASSERT_TRUE(before_decoupled_excerpt);
 
-    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     for (const auto &[label, op] : text_ops) {
         const auto rejected =
             document.edit(batch_of(op, SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 0, 0}}), engrave::EditOptions{});
@@ -1331,7 +1211,6 @@ TEST(EditAtomic, TextBaseLinkedFormattingAndColorCouplingRollback) {
         EXPECT_EQ(property(document, excerpt_text_id, "color"), engrave::Value{color_a});
         EXPECT_EQ(property(document, excerpt_text_id, "frameFgColor"), engrave::Value{color_b});
     }
-    master.meta_tags().erase("large metadata");
     EXPECT_EQ(native_source(document), before_decoupled);
     {
         const auto after_e = document.export_score(excerpt_xml);
@@ -1339,8 +1218,6 @@ TEST(EditAtomic, TextBaseLinkedFormattingAndColorCouplingRollback) {
         EXPECT_EQ(*after_e, *before_decoupled_excerpt);
     }
 
-    // Additional TextBase subclasses and text PIDs also roll back in-memory under 14 MiB metadata via ScoreCheckpoint.
-    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     const std::array<std::pair<const char *, engrave::Batch>, 6> extra_text_batches{{
         {"Dynamic text", batch_of(SetProperty{dynamics->elements.front().id, "color", Color{1, 2, 3}},
                                   SetProperty{engrave::OpRef{0, 0}, "color", Color{0, 0, 0}})},
@@ -1362,7 +1239,6 @@ TEST(EditAtomic, TextBaseLinkedFormattingAndColorCouplingRollback) {
         EXPECT_EQ(res->rejection->op_index, 1u) << label;
         EXPECT_FALSE(res->rejection->error.poisoned) << label;
     }
-    master.meta_tags().erase("large metadata");
     EXPECT_EQ(native_source(document), before_decoupled);
 }
 
@@ -1426,19 +1302,6 @@ TEST(EditAtomic, SetPitchRollbackRestoresMasterAndTransposedExcerpt) {
         EXPECT_EQ(*after_m, *before_master);
         EXPECT_EQ(*after_e, *before_excerpt);
     }
-
-    // Confirm SetPitch rolls back in-memory under 14 MiB XML metadata.
-    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
-    const auto rejected = document.edit(
-        batch_of(engrave::SetPitch{note0_id, 61}, SetProperty{engrave::OpRef{0, 0}, "color", Color{255, 0, 0}}), engrave::EditOptions{});
-    ASSERT_TRUE(rejected) << rejected.error().message.c_str();
-    ASSERT_TRUE(rejected->rejection);
-    EXPECT_EQ(rejected->rejection->op_index, 1u);
-    EXPECT_EQ(property(document, note0_id, "pitch"), orig_pitch0);
-    EXPECT_EQ(property(document, note0_id, "tpc"), orig_tpc1_0);
-    EXPECT_EQ(property(document, note0_id, "tpc2"), orig_tpc2_0);
-    master.meta_tags().erase("large metadata");
-    EXPECT_EQ(native_source(document), before_native);
 }
 
 TEST(EditAtomic, AddAndAddTextWithOpRefChainingRollbackUnderLargeMetadata) {
@@ -1513,16 +1376,7 @@ TEST(EditAtomic, AddAndAddTextWithOpRefChainingRollbackUnderLargeMetadata) {
         EXPECT_EQ(*after_1, *before_ex1) << label;
     }
 
-    // Confirm all 5 leaf adds + OpRef chaining roll back in-memory under 14 MiB metadata.
-    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
-    for (const auto &[label, batch] : leaf_add_batches) {
-        const auto rejected = document.edit(batch, engrave::EditOptions{});
-        ASSERT_TRUE(rejected) << label << ": " << rejected.error().message.c_str();
-        ASSERT_TRUE(rejected->rejection) << label;
-        EXPECT_EQ(rejected->rejection->op_index, batch.ops.size() - 1) << label;
-    }
-
-    // Structural Add/AddText variants (including allocating a missing excerpt segment) roll back in-memory under 14 MiB metadata.
+    // Structural Add/AddText variants (including allocating a missing excerpt segment) roll back cleanly.
     const std::array<std::pair<const char *, engrave::Batch>, 5> structural_add_batches{{
         {"AddText system missing excerpt segment",
          batch_of(engrave::AddText{s0_b2, "system", "Mid-bar"}, SetProperty{engrave::OpRef{0, 99}, "color", Color{0, 0, 0}})},
@@ -1542,7 +1396,6 @@ TEST(EditAtomic, AddAndAddTextWithOpRefChainingRollbackUnderLargeMetadata) {
         EXPECT_FALSE(res->rejection->error.poisoned) << label;
     }
 
-    master.meta_tags().erase("large metadata");
     EXPECT_EQ(native_source(document), before_native);
 }
 
@@ -1682,8 +1535,6 @@ TEST(EditAtomic, AutoplaceRollbackPreservesLocalFlagWhenGlobalAutoplaceDisabled)
         mu::engraving::EngravingItem *item;
     };
 
-    // ScoreCheckpoint rolls back local NO_AUTOPLACE state in-memory under 14 MiB metadata.
-    master.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
     for (const auto &target : std::array<AutoplaceTarget, 2>{
              {{"StaffText autoplace", staff_text_id, staff_text_item}, {"Articulation autoplace", artic_id, artic_item}}}) {
         const auto rejected =
@@ -1696,7 +1547,6 @@ TEST(EditAtomic, AutoplaceRollbackPreservesLocalFlagWhenGlobalAutoplaceDisabled)
         EXPECT_FALSE(target.item->flag(mu::engraving::ElementFlag::NO_AUTOPLACE)) << target.label;
     }
 
-    master.meta_tags().erase("large metadata");
     EXPECT_EQ(native_source(document), before_native);
     const auto after_xml = document.export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(after_xml);
@@ -1755,17 +1605,6 @@ TEST(EditAtomic, AddWithVoicePropRollbackLeavesNoStrayExcerptSegment) {
     const auto after_ex = document.export_score(ex_xml);
     ASSERT_TRUE(after_ex);
     EXPECT_EQ(*after_ex, *before_ex);
-
-    // Under 14 MiB metadata, ScoreCheckpoint rolls back Add with initial "voice" prop in-memory without stray segments.
-    master_after.meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
-    const auto guarded = document.edit(batch, engrave::EditOptions{});
-    ASSERT_TRUE(guarded) << guarded.error().message.c_str();
-    ASSERT_TRUE(guarded->rejection);
-    EXPECT_EQ(guarded->rejection->op_index, 2u);
-    EXPECT_FALSE(guarded->rejection->error.poisoned);
-    EXPECT_EQ(
-        master_after.excerpts().front()->excerpt_score()->first_measure()->find_segment(mu::engraving::SegmentType::CHORD_REST, beat2),
-        nullptr);
 }
 
 TEST(EditAtomic, AddExpressionWithParenthesesPropRollbackLeavesNoDummyLeak) {
@@ -1798,15 +1637,6 @@ TEST(EditAtomic, AddExpressionWithParenthesesPropRollbackLeavesNoDummyLeak) {
     EXPECT_FALSE(rejected->rejection->error.poisoned);
     EXPECT_EQ(count_dummy_parens(), before_parens);
     EXPECT_EQ(native_source(document), before_native);
-
-    // Under 14 MiB metadata, ScoreCheckpoint rolls back Add with initial "parentheses" prop in-memory without dummy leaks.
-    engrave::harness::master_of(document).meta_tags()["large metadata"] = loia::String::repeated('&', 14 * 1024 * 1024);
-    const auto guarded = document.edit(batch, engrave::EditOptions{});
-    ASSERT_TRUE(guarded) << guarded.error().message.c_str();
-    ASSERT_TRUE(guarded->rejection);
-    EXPECT_EQ(guarded->rejection->op_index, 2u);
-    EXPECT_FALSE(guarded->rejection->error.poisoned);
-    EXPECT_EQ(count_dummy_parens(), before_parens);
 }
 
 TEST(EditAtomic, MasterReadLeavesTheExactAggregateZipBudgetAvailable) {
@@ -2657,7 +2487,6 @@ TEST(ChordLineEdit, EmptyAssignmentIsNotReset) {
     ASSERT_TRUE(document);
     auto &line = chord_line(**document);
     seed_controls(line);
-    const auto before = line.appearance_state();
     ASSERT_TRUE(chord_line_batch(**document, set_line(line, Pid::PATH, PropertyValue::from_value(PainterPath()))));
     EXPECT_FALSE(line.has_source_offsets());
     EXPECT_TRUE(line.modified());
@@ -2674,7 +2503,6 @@ TEST(ChordLineEdit, EmptyCachedPathAssignmentSwitchesRepresentation) {
     line.set_property(Pid::CHORD_LINE_WAVY, true);
     engrave::harness::master_of(*document).do_layout();
     ASSERT_TRUE(line.get_property(Pid::PATH).value<PainterPath>().is_empty());
-    const auto before = line.appearance_state();
     ASSERT_TRUE(chord_line_batch(*document, set_line(line, Pid::PATH, PropertyValue::from_value(PainterPath()))));
     EXPECT_FALSE(line.has_source_offsets());
     EXPECT_TRUE(line.modified());

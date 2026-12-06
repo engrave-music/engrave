@@ -1205,16 +1205,6 @@ TEST(LayoutDataStore, LaissezVibAndGuitarBendRemovalClearsNoteAndChordShapeRefs)
 TEST(DestroyDispatch, NonPolymorphicDomAndDestroyingDelete) {
     using namespace mu::engraving;
 
-    static_assert(!__is_polymorphic(EngravingObject));
-    static_assert(!__is_polymorphic(EngravingItem));
-    static_assert(!__is_polymorphic(Score));
-    static_assert(!__is_polymorphic(MasterScore));
-    static_assert(!__is_polymorphic(Note));
-    static_assert(!__is_polymorphic(Chord));
-    static_assert(!__is_polymorphic(GraceNotesGroup));
-    static_assert(sizeof(EngravingObject) == 48);
-    static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 136);
-
     auto opened = g_engine->open(write470_fixture());
     ASSERT_TRUE(opened);
     auto &master = master_of(**opened);
@@ -1263,7 +1253,6 @@ TEST(DestroyDispatch, NonPolymorphicDomAndDestroyingDelete) {
 
 TEST(SegmentCompactElist, MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary) {
     using namespace mu::engraving;
-    static_assert(sizeof(void *) != 8 || sizeof(Segment) == 360);
     constexpr staff_idx_t score_staves = 24;
     constexpr staff_idx_t initial_staves = 20;
     std::string mscx = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"

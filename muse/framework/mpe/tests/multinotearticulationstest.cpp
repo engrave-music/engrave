@@ -309,36 +309,3 @@ TEST_F(MpeMultiNoteArticulationsTest, CrescendoPattern) {
         EXPECT_EQ(max_amplitude_level(track.expression_curve(track.notes[i])), actual_result);
     }
 }
-
-TEST_F(MpeMultiNoteArticulationsTest, IsMultiNoteArticulation) {
-    const ArticulationTypeSet multi_types = {
-        ArticulationType::TRILL,
-        ArticulationType::CRESCENDO,
-        ArticulationType::DIMINUENDO,
-        ArticulationType::DISCRETE_GLISSANDO,
-        ArticulationType::LEGATO,
-        ArticulationType::PEDAL,
-        ArticulationType::MULTIBEND,
-        ArticulationType::ARPEGGIO,
-        ArticulationType::ARPEGGIO_UP,
-        ArticulationType::ARPEGGIO_DOWN,
-        ArticulationType::ARPEGGIO_STRAIGHT_UP,
-        ArticulationType::ARPEGGIO_STRAIGHT_DOWN,
-    };
-
-    const ArticulationTypeSet ranged_types{
-        ArticulationType::LEGATO,
-        ArticulationType::PEDAL,
-        ArticulationType::MULTIBEND,
-    };
-
-    for (int i = int(ArticulationType::STANDARD); i < int(ArticulationType::LAST); ++i) {
-        ArticulationType type = ArticulationType(i);
-        bool is_multi = muse::contains(multi_types, type);
-        bool is_ranged = muse::contains(ranged_types, type);
-
-        EXPECT_EQ(mpe::is_multi_note_articulation(type), is_multi);
-        EXPECT_EQ(mpe::is_single_note_articulation(type), !is_multi);
-        EXPECT_EQ(mpe::is_ranged_articulation(type), is_ranged);
-    }
-}

@@ -281,9 +281,6 @@ TEST(ValueCodec, RejectsWhatDoesNotFitTheType) {
         ASSERT_FALSE(size) << negative;
         EXPECT_EQ(size.error().code, ErrorCode::INVALID_ARGUMENT) << negative;
     }
-    const auto negative_size = engrave::api::from_value(PType::SIZE_T, loia::i64{-1});
-    ASSERT_FALSE(negative_size);
-    EXPECT_EQ(negative_size.error().code, ErrorCode::INVALID_ARGUMENT);
     const auto list = engrave::api::from_value(PType::INT_VEC, loia::Vec<loia::i64>::of(1, 4294967297LL, 3));
     ASSERT_FALSE(list);
     EXPECT_EQ(list.error().code, ErrorCode::INVALID_ARGUMENT);

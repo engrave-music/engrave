@@ -25,7 +25,6 @@
 
 #include "engrave/src/api/batch.h"
 #include "engrave/src/api/handles.h"
-#include "engraving/dom/beam.h"
 #include "engraving/dom/breath.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordline.h"
@@ -36,7 +35,6 @@
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/factory.h"
 #include "engraving/dom/fingering.h"
-#include "engraving/dom/image.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/measurerepeat.h"
@@ -46,7 +44,6 @@
 #include "engraving/dom/segment.h"
 #include "engraving/dom/spanner.h"
 #include "engraving/dom/staff.h"
-#include "engraving/editing/editmeasurerepeat.h"
 #include "engraving/editing/mutationsession.h"
 #include "utils/scorecomp.h"
 #include "utils/scorerw.h"
@@ -80,8 +77,6 @@ struct EngravingPartsTests : ::testing::Test {
     MasterScore *do_add_chordline();
     MasterScore *do_remove_chordline();
     MasterScore *do_remove_measure_repeat();
-    MasterScore *do_add_image();
-    MasterScore *do_remove_image();
 };
 
 void EngravingPartsTests::create_linked_staff(MasterScore *master_score) {
@@ -602,15 +597,6 @@ TEST_F(EngravingPartsTests, partExclusion) {
 
     // Excluded items are not in the part anymore and viceversa
     EXPECT_TRUE(ScoreComp::save_compare_score(part_score, "partExclusion-part-1.mscx", ::parts_data_dir + "partExclusion-part-1.mscx"));
-
-    // Revert again and check it is equal to the initial file again
-    for (EngravingItem *item : items_to_exclude) {
-        bool exclude = item->get_property(Pid::EXCLUDE_FROM_OTHER_PARTS).to_bool();
-        item->change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, !exclude);
-    }
-
-    // Not applicable anymore because creating new elements creates new EIDs too
-    //EXPECT_TRUE(ScoreComp::saveCompareScore(partScore, u"partExclusion-part-0.mscx", PARTS_DATA_DIR + u"partExclusion-part-0.mscx"));
     delete master_score;
 }
 

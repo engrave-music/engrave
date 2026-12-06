@@ -1,7 +1,10 @@
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 
 exports_files(
-    glob(["*"]) + ["pch/engraving_pch.h"],
+    glob(["*"]) + [
+        "pch/engraving_pch.h",
+        "pch/test_pch.h",
+    ],
 )
 
 config_setting(

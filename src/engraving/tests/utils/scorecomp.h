@@ -34,8 +34,6 @@ namespace mu::engraving {
 struct ScoreComp {
     static loia::Vec<loia::u8> canonical_ids(loia::Span<const loia::u8> xml);
     static bool save_compare_score(Score *, const loia::String &save_name, const loia::String &compare_with_local_path);
-    static bool save_compare_mime_data(loia::Span<const loia::u8> mime_data, const loia::String &save_name,
-                                       const loia::String &compare_with_local_path);
     static bool compare_files(const loia::String &full_path1, const loia::String &full_path2);
 };
 } // namespace mu::engraving
