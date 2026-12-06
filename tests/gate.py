@@ -17,7 +17,7 @@ import time
 import urllib.parse
 import urllib.request
 import zipfile
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 from engrave_testing import golden as g
@@ -30,7 +30,6 @@ from engrave_testing.public_output import (
     describe_render,
     describe_render_pdf,
     probe_command,
-    run_capture_pipeline,
 )
 
 PROFILES = ("release", "dist", "debug", "releasedbg", "asan", "tsan")
@@ -248,7 +247,8 @@ def main():
         log_record(record, quiet)
         if r.returncode:
             if a.goldens_only:
-                print(log_path.read_text(encoding="utf-8", errors="replace")[-12000:], file=sys.stderr, flush=True)
+                with lock:
+                    print(log_path.read_text(encoding="utf-8", errors="replace")[-12000:], file=sys.stderr, flush=True)
             raise RuntimeError(f"{name}: see {log_path}")
         return record
 
@@ -261,27 +261,6 @@ def main():
             log_record(dict(name=name, command=[], seconds=round(time.monotonic() - t, 3), exit=1))
             raise
         log_record(dict(name=name, command=[], seconds=round(time.monotonic() - t, 3), exit=0))
-
-    def run_task(task):
-        try:
-            record = run(task["name"], task["command"], task.get("cwd"), task.get("env"), quiet=True)
-            return task["name"], record, None
-        except Exception as exc:
-            return task["name"], None, exc
-
-    def run_parallel(tasks):
-        outcomes = []
-        with ThreadPoolExecutor(max_workers=a.test_jobs) as pool:
-            futures = [pool.submit(run_task, task) for task in tasks]
-            for future in futures:
-                outcomes.append(future.result())
-        # Report buffered results in submission order, never completion order.
-        for name, record, _error in outcomes:
-            if record is not None:
-                print(f"{name}: {record['exit']} ({record['seconds']}s)", flush=True)
-        error = next((error for _name, _record, error in outcomes if error), None)
-        if error:
-            raise error
 
     # Runtime assets gate every capture; a broken manifest must fail before the
     # engine compiles, not after the full build.
@@ -430,13 +409,37 @@ def main():
         )
         font = next((path for path in font_candidates if path.is_file()), font_candidates[1])
     tasks = []
+    if not (a.quick or a.no_audio):
+        tasks.append(
+            dict(
+                name="engine-audio",
+                command=[
+                    sys.executable,
+                    REPO_ROOT / "tests/integration/test_engine_audio.py",
+                    "--engine-only",
+                    "--bin-dir",
+                    a.build_dir,
+                    "--resources",
+                    a.assets,
+                    "--soundfont",
+                    a.soundfont,
+                    "--engine-source",
+                    a.engine_source,
+                    "--output",
+                    a.output / "engine-audio",
+                ],
+            )
+        )
+    core_shard_names: set[str] = set()
     for binary, arguments, max_shards in (
         ("engrave_core_tests", core_args, 8),
-        ("engrave_output_test", output_args, 4),
+        ("engrave_output_test", output_args, 8),
     ):
         shards = min(max_shards, a.test_jobs)
         for shard in range(shards):
             name = f"{binary}-shard{shard}"
+            if binary == "engrave_core_tests":
+                core_shard_names.add(name)
             cwd = a.output / name
             # Some tests use predictable filenames in the OS temp directory.
             scratch = cwd / "tmp"
@@ -455,6 +458,26 @@ def main():
                     },
                 )
             )
+    tasks.append(
+        dict(
+            name="playback",
+            command=[
+                sys.executable,
+                REPO_ROOT / "tests/integration/test_upstream_gtest.py",
+                "--bin-dir",
+                a.build_dir,
+                "--assets",
+                a.assets,
+                "--engraving-data",
+                a.engine_source / "src/engraving/tests",
+                "--output",
+                a.output / "gtest",
+                # Keep one internal worker so playback occupies a single slot in the shared pool.
+                "--jobs",
+                "1",
+            ],
+        )
+    )
     tasks.append(
         dict(
             name="write470-excerpts",
@@ -536,61 +559,42 @@ def main():
             command=[a.build_dir / ("example_embedder" + suffix), a.assets, *sources],
         )
     )
-    if not (a.quick or a.no_audio):
-        tasks.append(
-            dict(
-                name="engine-audio",
-                command=[
-                    sys.executable,
-                    REPO_ROOT / "tests/integration/test_engine_audio.py",
-                    "--engine-only",
-                    "--bin-dir",
-                    a.build_dir,
-                    "--resources",
-                    a.assets,
-                    "--soundfont",
-                    a.soundfont,
-                    "--engine-source",
-                    a.engine_source,
-                    "--output",
-                    a.output / "engine-audio",
-                ],
-            )
-        )
-    run_parallel(tasks)
     # Schema validation reads the import suite's export; it starts only after
-    # that suite has completed.
-    run(
-        "mnx_schema",
-        [
+    # all engrave_core_tests shards have completed.
+    mnx_schema_task = dict(
+        name="mnx_schema",
+        command=[
             sys.executable,
             REPO_ROOT / "tests/engrave_testing/check_mnx_schema.py",
             a.output / "mnx-export",
             a.engine_source / "src/importexport/mnx/model/mnx-schema.json",
         ],
     )
-    run(
-        "playback",
-        [
-            sys.executable,
-            REPO_ROOT / "tests/integration/test_upstream_gtest.py",
-            "--bin-dir",
-            a.build_dir,
-            "--assets",
-            a.assets,
-            "--engraving-data",
-            a.engine_source / "src/engraving/tests",
-            "--output",
-            a.output / "gtest",
-            # Keep engraving_playback_tests serial relative to mpe_tests for its 2.5 ms timing check.
-            "--jobs",
-            "1",
-        ],
+    return _compare_goldens(
+        a,
+        sources,
+        platform,
+        suffix,
+        run,
+        start,
+        tasks=tasks,
+        core_shard_names=core_shard_names,
+        mnx_schema_task=mnx_schema_task,
     )
-    return _compare_goldens(a, sources, platform, suffix, run, start)
 
 
-def _compare_goldens(a, sources, platform, suffix, run, start):
+def _compare_goldens(
+    a,
+    sources,
+    platform,
+    suffix,
+    run,
+    start,
+    *,
+    tasks=(),
+    core_shard_names=frozenset(),
+    mnx_schema_task=None,
+):
     golden_root = REPO_ROOT / "tests/data/golden" / platform
     inventory = golden_inventory(golden_root, no_audio=a.no_audio)
     allow = g.load_allow(REPO_ROOT / "tests/data/golden/allow.json", context="engine-gate-archive")
@@ -601,6 +605,13 @@ def _compare_goldens(a, sources, platform, suffix, run, start):
     soundfonts = [] if a.no_audio else [a.soundfont]
     probe = a.build_dir / ("engrave_output_probe" + suffix)
     semantic_dump = a.build_dir / ("semantic_dump" + suffix)
+
+    def run_task(task):
+        try:
+            record = run(task["name"], task["command"], task.get("cwd"), task.get("env"), quiet=True)
+            return task["name"], record, None
+        except Exception as exc:
+            return task["name"], None, exc
 
     def capture_worker(source: Path):
         raw = a.output / "raw" / source.name
@@ -630,7 +641,7 @@ def _compare_goldens(a, sources, platform, suffix, run, start):
         )
         g.write_json(out / "semantic.json", json.loads(dump))
         # PyMuPDF initializes as single-threaded; PDF normalization runs on the
-        # main thread in finalize_capture after the worker pool drains.
+        # main thread as captures complete.
         names = ["semantic.json", *describe_render(raw, out, include_pdf=False)]
         if not a.no_audio:
             names.extend(describe_audio_file(raw / "score.wav", out))
@@ -660,9 +671,9 @@ def _compare_goldens(a, sources, platform, suffix, run, start):
         for record in produced:
             print(f"{record['name']}: {record['exit']} ({record['seconds']}s)", flush=True)
 
-    def finalize_capture(item) -> None:
-        source, raw, out, _produced, names = item
-        names = [*names, *describe_render_pdf(raw, out)]
+    def finalize_capture(item, extra_pdf_names) -> None:
+        source, _raw, out, _produced, names = item
+        names = [*names, *extra_pdf_names]
         validate_actual(source.name, out, names, inventory)
         compare(
             golden_root,
@@ -676,7 +687,96 @@ def _compare_goldens(a, sources, platform, suffix, run, start):
             inventory=inventory,
         )
 
-    run_capture_pipeline(sources, capture_worker, finalize_capture, a.test_jobs, on_captured=print_produced)
+    task_order = [task["name"] for task in tasks]
+    if mnx_schema_task is not None:
+        task_order.append(mnx_schema_task["name"])
+    task_outcomes: dict[str, tuple[dict | None, Exception | None]] = {}
+    captured: dict[Path, tuple] = {}
+    pdf_names: dict[Path, list[str]] = {}
+    capture_errors: dict[Path, Exception] = {}
+    pdf_errors: dict[Path, Exception] = {}
+    remaining_core_shards = set(core_shard_names)
+    core_shards_ok = True
+    mnx_submitted = False
+
+    with ThreadPoolExecutor(max_workers=a.test_jobs) as pool:
+        future_kind: dict = {}
+        pending = set()
+        for task in tasks:
+            fut = pool.submit(run_task, task)
+            future_kind[fut] = ("task", task["name"])
+            pending.add(fut)
+        if mnx_schema_task is not None and not remaining_core_shards:
+            fut = pool.submit(run_task, mnx_schema_task)
+            future_kind[fut] = ("task", mnx_schema_task["name"])
+            pending.add(fut)
+            mnx_submitted = True
+        for source in sources:
+            fut = pool.submit(capture_worker, source)
+            future_kind[fut] = ("capture", source)
+            pending.add(fut)
+
+        while pending:
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            done_tasks = []
+            done_captures = []
+            for fut in done:
+                kind, payload = future_kind.pop(fut)
+                if kind == "task":
+                    done_tasks.append((fut, payload))
+                else:
+                    done_captures.append((fut, payload))
+            for fut, _name in done_tasks:
+                name, record, error = fut.result()
+                task_outcomes[name] = (record, error)
+                if name in remaining_core_shards:
+                    remaining_core_shards.remove(name)
+                    if error is not None:
+                        core_shards_ok = False
+                    if (
+                        not remaining_core_shards
+                        and core_shards_ok
+                        and mnx_schema_task is not None
+                        and not mnx_submitted
+                    ):
+                        mnx_fut = pool.submit(run_task, mnx_schema_task)
+                        future_kind[mnx_fut] = ("task", mnx_schema_task["name"])
+                        pending.add(mnx_fut)
+                        mnx_submitted = True
+            for fut, source in done_captures:
+                try:
+                    item = fut.result()
+                except Exception as exc:
+                    capture_errors[source] = exc
+                else:
+                    captured[source] = item
+                    try:
+                        pdf_names[source] = describe_render_pdf(item[1], item[2])
+                    except Exception as exc:
+                        pdf_errors[source] = exc
+
+    # Report buffered task results in submission order, never completion order.
+    for name in task_order:
+        if name in task_outcomes:
+            record, _error = task_outcomes[name]
+            if record is not None:
+                print(f"{name}: {record['exit']} ({record['seconds']}s)", flush=True)
+    for name in task_order:
+        if name in task_outcomes:
+            _record, error = task_outcomes[name]
+            if error is not None:
+                raise error
+
+    for source in sources:
+        if source in captured:
+            print_produced(captured[source])
+    for source in sources:
+        if source in capture_errors:
+            raise capture_errors[source]
+    for source in sources:
+        if source in pdf_errors:
+            raise pdf_errors[source]
+        finalize_capture(captured[source], pdf_names[source])
     if {p.name for p in (a.output / "actual").iterdir()} != set(inventory):
         raise RuntimeError("gate fixture inventory mismatch")
     # Entries are only expected to match on the platforms they pin.

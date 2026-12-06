@@ -33,7 +33,6 @@ def _engrave_config_impl(rctx):
         '#define MUSE_APP_BUILD_NUMBER "1"',
         '#define MUSE_APP_NAME_HUMAN_READABLE "%s"' % human,
         '#define MUSE_APP_NAME_MACHINE_READABLE "%s"' % machine,
-        '#define MUSE_APP_REVISION "%s"' % revision,
         '#define MUSE_APP_VERSION "%s.%s.%s"' % (major, minor, patch),
         '#define MUSE_APP_VERSION_MAJOR "%s"' % major,
         '#define MUSE_APP_VERSION_MINOR "%s"' % minor,
@@ -42,11 +41,23 @@ def _engrave_config_impl(rctx):
     if label:
         base_lines.append('#define MUSE_APP_VERSION_LABEL "%s"' % label)
 
-    release_header = "\n".join(sorted(base_lines)) + "\n"
-    unstable_header = "\n".join(sorted(base_lines + ["#define MUSE_APP_UNSTABLE 1"])) + "\n"
+    revision_decl = """\
+#ifdef __cplusplus
+extern "C" const char *engrave_app_revision() noexcept;
+#else
+const char *engrave_app_revision(void);
+#endif
+"""
+
+    release_header = "\n".join(sorted(base_lines)) + "\n\n" + revision_decl
+    unstable_header = "\n".join(sorted(base_lines + ["#define MUSE_APP_UNSTABLE 1"])) + "\n\n" + revision_decl
 
     rctx.file("release/engrave_version.h", release_header)
     rctx.file("unstable/engrave_version.h", unstable_header)
+    rctx.file(
+        "engrave_revision.cc",
+        'extern "C" const char *engrave_app_revision() noexcept { return "%s"; }\n' % revision,
+    )
     rctx.file(
         "defs.bzl",
         'ENGRAVE_SOURCE_ROOT = "%s"\nENGRAVING_TESTS_DATA_ROOT = "%s/src/engraving/tests"\n' % (source_root, source_root),
@@ -55,6 +66,11 @@ def _engrave_config_impl(rctx):
         "BUILD.bazel",
         """\
 load("@rules_cc//cc:defs.bzl", "cc_library")
+
+cc_library(
+    name = "app_revision",
+    srcs = ["engrave_revision.cc"],
+)
 
 cc_library(
     name = "release_version",
@@ -71,7 +87,7 @@ cc_library(
 cc_library(
     name = "muse_generated",
     visibility = ["//visibility:public"],
-    deps = select({
+    deps = [":app_revision"] + select({
         "@engrave//bazel:opt_mode": [":release_version"],
         "//conditions:default": [":unstable_version"],
     }),

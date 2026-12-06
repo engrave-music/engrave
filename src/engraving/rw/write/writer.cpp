@@ -63,7 +63,7 @@ bool Writer::write_score(Score *score, io::IODevice *device, rw::WriteInOutData 
 
     if (!MScore::test_mode) {
         xml.tag("programVersion", muse::text_ops::from_ascii(MUSE_APP_VERSION));
-        xml.tag("programRevision", muse::text_ops::from_ascii(MUSE_APP_REVISION));
+        xml.tag("programRevision", muse::text_ops::from_ascii(engrave_app_revision()));
     }
 
     write(score, xml, ctx, ctx.inline_style());
@@ -111,7 +111,7 @@ bool Writer::write_score_470(Score *score, io::IODevice *device, const Write470P
 
     if (!MScore::test_mode) {
         xml.tag("programVersion", muse::text_ops::from_ascii(MUSE_APP_VERSION));
-        xml.tag("programRevision", muse::text_ops::from_ascii(MUSE_APP_REVISION));
+        xml.tag("programRevision", muse::text_ops::from_ascii(engrave_app_revision()));
     }
 
     write(score, xml, ctx, inline_master_chord_list);
