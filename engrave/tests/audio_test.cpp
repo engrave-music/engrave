@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 
 #include <gtest/gtest.h>
@@ -30,8 +31,11 @@
 #include <loia/vec.h>
 
 #include "engrave/src/api/state.h"
+#include "engrave/src/audio/score_audio.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/rendering/score/scorerenderer.h"
+#include "global/io/buffer.h"
+#include "global/serialization/zipwriter.h"
 #include "output_fixture.h"
 #include <engrave/engrave.h>
 
@@ -41,11 +45,11 @@ loia::Vec<loia::u8> read_file(loia::StrView path) { return engrave::fs::read_fil
 
 loia::String text_of(loia::Span<const loia::u8> bytes) { return loia::String(reinterpret_cast<const char *>(bytes.data()), bytes.size()); }
 
-loia::u32 little32(const loia::u8 *bytes) {
-    return loia::u32(bytes[0]) | (loia::u32(bytes[1]) << 8) | (loia::u32(bytes[2]) << 16) | (loia::u32(bytes[3]) << 24);
+loia::u32 little32(const loia::u8 *b) {
+    return loia::u32(b[0]) | (loia::u32(b[1]) << 8) | (loia::u32(b[2]) << 16) | (loia::u32(b[3]) << 24);
 }
 
-loia::u16 little16(const loia::u8 *bytes) { return loia::u16(bytes[0] | (loia::u16(bytes[1]) << 8)); }
+loia::u16 little16(const loia::u8 *b) { return loia::u16(b[0] | (loia::u16(b[1]) << 8)); }
 
 struct Wav {
     loia::u16 format = 0; // 3 = IEEE float
@@ -57,45 +61,34 @@ struct Wav {
     double rms() const {
         if (samples.empty()) return 0.0;
         double sum = 0.0;
-        for (const float sample : samples) sum += double(sample) * sample;
+        for (const float s : samples) sum += double(s) * s;
         return loia::sqrt(sum / double(samples.size()));
     }
 };
 
-loia::Optional<Wav> decode_wav(loia::Span<const loia::u8> bytes, loia::String &error) {
-    if (bytes.size() < 12 || text_of(bytes.first(4)) != "RIFF" || text_of(bytes.subspan(8, 4)) != "WAVE") {
-        error = "not a RIFF/WAVE file";
-        return loia::nullopt;
-    }
+loia::Optional<Wav> decode_wav(loia::Span<const loia::u8> bytes) {
+    if (bytes.size() < 12 || text_of(bytes.first(4)) != "RIFF" || text_of(bytes.subspan(8, 4)) != "WAVE") return loia::nullopt;
     Wav wav;
     loia::Span<const loia::u8> data;
-    for (loia::usize offset = 12; offset + 8 <= bytes.size();) {
-        const loia::String type = text_of(bytes.subspan(offset, 4));
-        const loia::u32 size = little32(bytes.data() + offset + 4);
-        if (offset + 8 + size > bytes.size()) {
-            error = "a truncated WAV chunk";
-            return loia::nullopt;
-        }
+    for (loia::usize off = 12; off + 8 <= bytes.size();) {
+        const loia::String type = text_of(bytes.subspan(off, 4));
+        const loia::u32 size = little32(bytes.data() + off + 4);
+        if (off + 8 + size > bytes.size()) return loia::nullopt;
         if (type == "fmt ") {
-            wav.format = little16(bytes.data() + offset + 8);
-            wav.channels = little16(bytes.data() + offset + 10);
-            wav.sample_rate = little32(bytes.data() + offset + 12);
-            wav.bits = little16(bytes.data() + offset + 22);
+            wav.format = little16(bytes.data() + off + 8);
+            wav.channels = little16(bytes.data() + off + 10);
+            wav.sample_rate = little32(bytes.data() + off + 12);
+            wav.bits = little16(bytes.data() + off + 22);
         } else if (type == "data") {
-            data = bytes.subspan(offset + 8, size);
+            data = bytes.subspan(off + 8, size);
         }
-        offset += 8 + size + (size & 1);
+        off += 8 + size + (size & 1);
     }
-    if (wav.channels == 0 || wav.sample_rate == 0 || data.empty()) {
-        error = "a WAV without fmt or data";
-        return loia::nullopt;
+    if (wav.channels == 0 || wav.sample_rate == 0 || data.empty()) return loia::nullopt;
+    if (wav.format == 3 && wav.bits == 32) {
+        wav.samples.resize(data.size() / 4);
+        std::memcpy(wav.samples.data(), data.data(), wav.samples.size() * 4);
     }
-    if (wav.format != 3 || wav.bits != 32) {
-        // Only the float32 form is decoded; the others are checked by header.
-        return wav;
-    }
-    wav.samples.resize(data.size() / 4);
-    std::memcpy(wav.samples.data(), data.data(), wav.samples.size() * 4);
     return wav;
 }
 
@@ -119,13 +112,32 @@ loia::Optional<loia::Box<engrave::Document>> open_score(loia::StrView name) {
     const loia::String path = corpus_file(name);
     if (path.empty()) return loia::nullopt;
     auto document = g_engine->open(path);
-    if (!document) return loia::nullopt;
-    return loia::move(*document);
+    return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
 
 loia::String temp_file(loia::StrView name) {
     static int counter = 0;
     return engrave::fs::join(engrave::fs::temp_directory_path().value(), loia::format("engrave-audio-test-{}-{}", ++counter, name));
+}
+
+int run_audio_probe(loia::StrView score_path, loia::StrView out_path, loia::Vec<loia::String> extra = {}, bool with_soundfonts = true) {
+    auto args = loia::Vec<loia::String>::of("--assets=" + g_assets, "--audio=" + loia::String(score_path), loia::String("--format=wav"),
+                                            "--out=" + loia::String(out_path));
+    if (with_soundfonts) {
+        for (const auto &sf : g_soundfonts) args.push_back("--soundfont=" + sf);
+    }
+    for (auto &arg : extra) args.push_back(loia::move(arg));
+    return run_probe(args);
+}
+
+loia::String make_audiosettings_zip(loia::StrView json) {
+    loia::Vec<loia::u8> zip_bytes;
+    muse::io::Buffer buf(&zip_bytes);
+    EXPECT_TRUE(buf.open(muse::io::IODevice::WRITE_ONLY));
+    muse::ZipWriter writer(&buf);
+    writer.add_file("audiosettings.json", loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(json.data()), json.size()));
+    writer.close();
+    return loia::String(reinterpret_cast<const char *>(zip_bytes.data()), zip_bytes.size());
 }
 
 const loia::String &audio_score() {
@@ -272,9 +284,8 @@ TEST(Audio, EachEncoderWritesItsContainer) {
         EXPECT_GT(rendered.result.bytes, 0u) << entry.name;
         EXPECT_NEAR(rendered.result.seconds, double(rendered.result.frames) / 44100.0, 0.01) << entry.name;
         if (entry.format == engrave::AudioFormat::WAV) {
-            loia::String error;
-            const auto wav = detail::decode_wav(rendered.bytes, error);
-            ASSERT_TRUE(wav) << error.c_str();
+            const auto wav = detail::decode_wav(rendered.bytes);
+            ASSERT_TRUE(wav);
             EXPECT_EQ(wav->channels, 2);
             EXPECT_EQ(wav->sample_rate, 44100u);
             EXPECT_EQ(wav->samples.size(), rendered.result.frames * 2);
@@ -286,137 +297,104 @@ TEST(Audio, EachEncoderWritesItsContainer) {
 TEST(Audio, TheSinkReceivesTheStreamInChunks) {
     auto document = detail::open_score(detail::audio_score());
     ASSERT_TRUE(document);
-    engrave::AudioOptions options;
-    options.format = engrave::AudioFormat::WAV;
-    const detail::Rendered rendered = detail::render_audio(**document, options);
+    const detail::Rendered rendered = detail::render_audio(**document, {.format = engrave::AudioFormat::WAV});
     ASSERT_GT(rendered.bytes.size(), 0u);
-    // A 4.8 s float32 stereo WAV is about 1.7 MiB, so the 1 MiB chunk size shows.
-    EXPECT_GE(rendered.chunks.size(), 2u) << "the sink saw one chunk for " << rendered.bytes.size() << " bytes";
+    EXPECT_GE(rendered.chunks.size(), 2u);
     loia::usize total = 0;
     for (const loia::usize chunk : rendered.chunks) total += chunk;
     EXPECT_EQ(total, rendered.bytes.size());
     EXPECT_EQ(rendered.result.bytes, rendered.bytes.size());
 }
 
-TEST(Audio, EncodedFileBudgetDoesNotPublishPartialAudio) {
+TEST(Audio, ByteBudgetsRejectWithoutPublishingAndIncludeHeaderPatches) {
     auto document = detail::open_score(detail::audio_score());
     ASSERT_TRUE(document);
+    const auto expect_limit = [&](const engrave::AudioOptions &options) {
+        loia::usize delivered = 0;
+        const auto failed =
+            (*document)->render_audio(options, [&delivered](loia::Span<const loia::u8> chunk) { delivered += chunk.size(); });
+        ASSERT_FALSE(failed);
+        EXPECT_EQ(failed.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
+        EXPECT_EQ(delivered, 0u);
+    };
+
     for (const auto format :
          {engrave::AudioFormat::WAV, engrave::AudioFormat::FLAC, engrave::AudioFormat::OPUS, engrave::AudioFormat::MP3}) {
         const auto fmt_sv = engrave::to_string(format);
         SCOPED_TRACE(std::string_view(fmt_sv.data(), fmt_sv.size()));
-        engrave::AudioOptions options;
-        options.format = format;
+        engrave::AudioOptions options{.format = format};
         const auto original = detail::render_audio(**document, options);
         ASSERT_FALSE(original.bytes.empty());
         options.max_bytes = original.bytes.size() + 1;
-        const auto bounded = detail::render_audio(**document, options);
-        EXPECT_EQ(bounded.bytes, original.bytes);
-        EXPECT_EQ(bounded.result.bytes, original.bytes.size());
-
+        EXPECT_EQ(detail::render_audio(**document, options).bytes, original.bytes);
         for (const loia::usize limit : {original.bytes.size() / 2, original.bytes.size() - 1}) {
             options.max_bytes = limit;
-            loia::usize delivered = 0;
-            const auto failed =
-                (*document)->render_audio(options, [&delivered](loia::Span<const loia::u8> chunk) { delivered += chunk.size(); });
-            ASSERT_FALSE(failed);
-            EXPECT_EQ(failed.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
-            EXPECT_EQ(delivered, 0u);
+            expect_limit(options);
         }
         options.max_bytes.reset();
         EXPECT_EQ(detail::render_audio(**document, options).bytes, original.bytes);
     }
-}
 
-TEST(Audio, IntegerWavStopsAtTheByteLimit) {
-    auto document = detail::open_score(detail::audio_score());
-    ASSERT_TRUE(document);
+    // Integer WAV (16/24-bit) stops at the byte limit without publishing partial audio.
     for (const int depth : {16, 24}) {
-        engrave::AudioOptions options;
-        options.bit_depth = depth;
-        options.max_bytes = 64;
-        loia::usize delivered = 0;
-        const auto failed =
-            (*document)->render_audio(options, [&delivered](loia::Span<const loia::u8> bytes) { delivered += bytes.size(); });
-        ASSERT_FALSE(failed);
-        EXPECT_EQ(failed.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
-        EXPECT_EQ(delivered, 0u);
-        options.max_bytes.reset();
+        engrave::AudioOptions options{.bit_depth = depth};
         const auto original = detail::render_audio(**document, options);
         ASSERT_FALSE(original.bytes.empty());
+        options.max_bytes = 64;
+        expect_limit(options);
         options.max_bytes = original.bytes.size() + 1;
         EXPECT_EQ(detail::render_audio(**document, options).bytes, original.bytes);
     }
+
+    // max_write_bytes accounts for the 8-byte WAV header patch in end().
+    engrave::AudioOptions wav_opts;
+    const auto wav = detail::render_audio(**document, wav_opts);
+    ASSERT_FALSE(wav.bytes.empty());
+    wav_opts.max_bytes = wav.bytes.size();
+    wav_opts.max_write_bytes = wav.bytes.size();
+    expect_limit(wav_opts);
+    wav_opts.max_write_bytes = wav.bytes.size() + 8;
+    EXPECT_EQ(detail::render_audio(**document, wav_opts).bytes, wav.bytes);
 }
 
-TEST(Audio, TotalWriteBudgetIncludesWavHeaderPatches) {
-    auto document = detail::open_score(detail::audio_score());
-    ASSERT_TRUE(document);
-    engrave::AudioOptions options;
-    const auto original = detail::render_audio(**document, options);
-    ASSERT_FALSE(original.bytes.empty());
-    options.max_bytes = original.bytes.size();
-    options.max_write_bytes = original.bytes.size();
-    loia::usize delivered = 0;
-    const auto failed = (*document)->render_audio(options, [&delivered](loia::Span<const loia::u8> bytes) { delivered += bytes.size(); });
-    ASSERT_FALSE(failed);
-    EXPECT_EQ(failed.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
-    EXPECT_EQ(delivered, 0u);
-    options.max_write_bytes = original.bytes.size() + 8;
-    EXPECT_EQ(detail::render_audio(**document, options).bytes, original.bytes);
-}
-
-// D4: the engine keeps state between renders (tracks, synthesizer instances,
-// reverb tails). render_audio drops it before every render, so the second
-// render in this process must equal a render in a fresh process.
+// D4: render_audio drops per-render state between renders, so a failed sink
+// does not poison the next render and a second render equals a fresh process.
 TEST(Audio, FailedSinkDoesNotPoisonNextRender) {
     auto document = detail::open_score(detail::audio_score());
     ASSERT_TRUE(document);
-    engrave::AudioOptions options;
-    options.format = engrave::AudioFormat::WAV;
+    const engrave::AudioOptions options{.format = engrave::AudioFormat::WAV};
     const auto expected = detail::render_audio(**document, options);
     ASSERT_FALSE(expected.bytes.empty());
     EXPECT_THROW(loia::ignore = (*document)->render_audio(
                      options, [](loia::Span<const loia::u8>) { throw std::runtime_error("deliberate sink failure"); }),
                  std::runtime_error);
-    const auto recovered = detail::render_audio(**document, options);
-    EXPECT_EQ(expected.bytes, recovered.bytes);
+    EXPECT_EQ(expected.bytes, detail::render_audio(**document, options).bytes);
 }
 
 TEST(Audio, OutputOpenFailureReturnsIoAndNextRenderSucceeds) {
     const auto cache = detail::temp_file("blocked-output-cache");
-    auto arguments =
-        loia::Vec<loia::String>::of("--assets=" + music::test::g_assets, "--audio=" + music::test::corpus_file(detail::audio_score()),
-                                    loia::String("--format=wav"), "--out=" + cache, loia::String("--test-output-open-failure"));
-    for (const auto &soundfont : g_soundfonts) arguments.push_back("--soundfont=" + soundfont);
-    EXPECT_EQ(music::test::run_probe(arguments), 0);
+    EXPECT_EQ(detail::run_audio_probe(music::test::corpus_file(detail::audio_score()), cache,
+                                      loia::Vec<loia::String>::of(loia::String("--test-output-open-failure"))),
+              0);
     EXPECT_FALSE(engrave::fs::exists(cache));
 }
 
 TEST(Audio, SecondRenderEqualsAFreshProcess) {
     auto document = detail::open_score(detail::audio_score());
-    ASSERT_TRUE(document) << "the corpus has no " << detail::audio_score().c_str();
-    engrave::AudioOptions options;
-    options.format = engrave::AudioFormat::WAV;
-
+    ASSERT_TRUE(document);
+    const engrave::AudioOptions options{.format = engrave::AudioFormat::WAV};
     const detail::Rendered first = detail::render_audio(**document, options);
     const detail::Rendered second = detail::render_audio(**document, options);
     ASSERT_FALSE(first.bytes.empty());
-    ASSERT_EQ(second.bytes.size(), first.bytes.size());
-    EXPECT_EQ(second.bytes, first.bytes) << "the second render in one process differs from the first";
+    EXPECT_EQ(second.bytes, first.bytes);
 
-    ASSERT_TRUE(engrave::fs::is_regular_file(music::test::probe_binary())) << "no probe at " << music::test::probe_binary().c_str();
+    ASSERT_TRUE(engrave::fs::is_regular_file(music::test::probe_binary()));
     const auto out = detail::temp_file("fresh.wav");
-    auto arguments = loia::Vec<loia::String>::of("--assets=" + music::test::g_assets);
-    for (const auto &soundfont : g_soundfonts) arguments.push_back("--soundfont=" + soundfont);
-    arguments.push_back("--audio=" + music::test::corpus_file(detail::audio_score()));
-    arguments.push_back("--format=wav");
-    arguments.push_back("--out=" + out);
-    ASSERT_EQ(music::test::run_probe(arguments), 0) << "the probe failed";
+    ASSERT_EQ(detail::run_audio_probe(music::test::corpus_file(detail::audio_score()), out), 0);
     const loia::Vec<loia::u8> fresh = detail::read_file(out);
     loia::ignore = engrave::fs::remove(out);
     ASSERT_FALSE(fresh.empty());
-    EXPECT_EQ(fresh, second.bytes) << "the second in-process render differs from a fresh-process render";
+    EXPECT_EQ(fresh, second.bytes);
 }
 
 // Gate coverage without capture hooks: the process-wide Engine survives both orderings.
@@ -427,10 +405,7 @@ TEST(Audio, MixedScoreOrdersEqualFreshProcesses) {
     loia::Array<loia::Vec<loia::u8>, 2> fresh;
     for (loia::usize i = 0; i < paths.size(); ++i) {
         const auto out = detail::temp_file("mixed-fresh.wav");
-        auto args = loia::Vec<loia::String>::of("--assets=" + music::test::g_assets, "--audio=" + paths[i], loia::String("--format=wav"),
-                                                "--out=" + out);
-        for (const auto &font : g_soundfonts) args.push_back("--soundfont=" + font);
-        ASSERT_EQ(music::test::run_probe(args), 0);
+        ASSERT_EQ(detail::run_audio_probe(paths[i], out), 0);
         fresh[i] = detail::read_file(out);
         loia::ignore = engrave::fs::remove(out);
         ASSERT_FALSE(fresh[i].empty());
@@ -441,9 +416,7 @@ TEST(Audio, MixedScoreOrdersEqualFreshProcesses) {
             SCOPED_TRACE(paths[i].c_str());
             auto opened = music::test::g_engine->open(paths[i]);
             ASSERT_TRUE(opened) << opened.error().message.c_str();
-            const auto actual = detail::render_audio(**opened, {});
-            ASSERT_FALSE(actual.bytes.empty());
-            EXPECT_EQ(actual.bytes, fresh[i]);
+            EXPECT_EQ(detail::render_audio(**opened, {}).bytes, fresh[i]);
         }
     }
 }
@@ -455,31 +428,24 @@ TEST(Audio, TheSoundFontListSelectsTheDefaultAndPerTrack) {
     const auto track_list = (*document)->audio_tracks();
     ASSERT_TRUE(track_list) << track_list.error().message.c_str();
     ASSERT_FALSE(track_list->tracks.empty());
-    const loia::i32 track = track_list->tracks.front().track;
 
-    engrave::AudioOptions options;
-    options.format = engrave::AudioFormat::WAV;
+    const engrave::AudioOptions options{.format = engrave::AudioFormat::WAV};
     const detail::Rendered defaults = detail::render_audio(**document, options);
     ASSERT_FALSE(defaults.bytes.empty());
+    if (g_soundfonts.size() < 2) GTEST_SKIP() << "pass --soundfont= twice to compare two SoundFonts";
 
-    if (g_soundfonts.size() < 2) {
-        GTEST_SKIP() << "pass --soundfont= twice to compare two SoundFonts";
-    }
     engrave::AudioOptions per_track = options;
     engrave::AudioTrackOptions choice;
-    choice.track = track;
+    choice.track = track_list->tracks.front().track;
     choice.soundfont = 1;
     per_track.tracks.push_back(choice);
     const detail::Rendered alternate = detail::render_audio(**document, per_track);
     ASSERT_FALSE(alternate.bytes.empty());
-    EXPECT_NE(alternate.bytes, defaults.bytes) << "the per-track SoundFont did not reach the render";
+    EXPECT_NE(alternate.bytes, defaults.bytes);
 
-    engrave::AudioTrackOptions by_name = choice;
-    by_name.soundfont = loia::String(engrave::fs::stem(music::test::g_engine->capabilities().soundfonts[1]));
-    per_track.tracks.front() = by_name;
-    const detail::Rendered named = detail::render_audio(**document, per_track);
-    ASSERT_FALSE(named.bytes.empty());
-    EXPECT_EQ(named.bytes, alternate.bytes) << "selecting the SoundFont by name differs from its index";
+    choice.soundfont = loia::String(engrave::fs::stem(music::test::g_engine->capabilities().soundfonts[1]));
+    per_track.tracks.front() = choice;
+    EXPECT_EQ(detail::render_audio(**document, per_track).bytes, alternate.bytes);
 
     choice.soundfont = loia::String("no such font");
     per_track.tracks.front() = choice;
@@ -497,118 +463,65 @@ TEST(Audio, TheSoundFontListSelectsTheDefaultAndPerTrack) {
 TEST(Audio, TheReverbSwitchChangesTheMix) {
     auto document = detail::open_score(detail::audio_score());
     ASSERT_TRUE(document);
-    engrave::AudioOptions wet;
-    wet.format = engrave::AudioFormat::WAV;
-    engrave::AudioOptions dry = wet;
-    dry.reverb = false;
-    const detail::Rendered reverb = detail::render_audio(**document, wet);
-    const detail::Rendered direct = detail::render_audio(**document, dry);
+    const detail::Rendered reverb = detail::render_audio(**document, {.format = engrave::AudioFormat::WAV});
+    const detail::Rendered direct = detail::render_audio(**document, {.format = engrave::AudioFormat::WAV, .reverb = false});
     ASSERT_FALSE(reverb.bytes.empty());
     ASSERT_EQ(direct.bytes.size(), reverb.bytes.size());
-    EXPECT_NE(direct.bytes, reverb.bytes) << "the reverb switch did not change the render";
-    loia::String error;
-    const auto wav = detail::decode_wav(direct.bytes, error);
-    ASSERT_TRUE(wav) << error.c_str();
-    EXPECT_GT(wav->rms(), 1e-4) << "the dry render is silent";
+    EXPECT_NE(direct.bytes, reverb.bytes);
+    const auto wav = detail::decode_wav(direct.bytes);
+    ASSERT_TRUE(wav);
+    EXPECT_GT(wav->rms(), 1e-4);
 }
 
 TEST(Audio, EncoderSettingsReachTheEncoder) {
     auto document = detail::open_score(detail::audio_score());
     ASSERT_TRUE(document);
-    engrave::AudioOptions options;
-    options.format = engrave::AudioFormat::WAV;
-    const detail::Rendered float32 = detail::render_audio(**document, options);
-
-    options.bit_depth = 16;
-    const detail::Rendered int16 = detail::render_audio(**document, options);
-    ASSERT_FALSE(int16.bytes.empty());
-    loia::String error;
-    const auto wav = detail::decode_wav(int16.bytes, error);
-    ASSERT_TRUE(wav) << error.c_str();
+    const detail::Rendered float32 = detail::render_audio(**document, {.format = engrave::AudioFormat::WAV});
+    const detail::Rendered int16 = detail::render_audio(**document, {.format = engrave::AudioFormat::WAV, .bit_depth = 16});
+    const auto wav = detail::decode_wav(int16.bytes);
+    ASSERT_TRUE(wav);
     EXPECT_EQ(wav->bits, 16);
-    EXPECT_EQ(wav->format, 1) << "16-bit WAV is not integer PCM";
+    EXPECT_EQ(wav->format, 1);
     EXPECT_LT(int16.bytes.size(), float32.bytes.size());
 
-    engrave::AudioOptions lossy;
-    lossy.format = engrave::AudioFormat::MP3;
-    lossy.bitrate_kbps = 64;
-    const detail::Rendered small = detail::render_audio(**document, lossy);
-    lossy.bitrate_kbps = 320;
-    const detail::Rendered large = detail::render_audio(**document, lossy);
+    const detail::Rendered small = detail::render_audio(**document, {.format = engrave::AudioFormat::MP3, .bitrate_kbps = 64});
+    const detail::Rendered large = detail::render_audio(**document, {.format = engrave::AudioFormat::MP3, .bitrate_kbps = 320});
     ASSERT_FALSE(small.bytes.empty());
-    ASSERT_FALSE(large.bytes.empty());
-    EXPECT_LT(small.bytes.size(), large.bytes.size()) << "a higher bitrate did not make a larger MP3";
-}
-
-TEST(Audio, UnrecognizedFormatWritesNoBytes) {
-    auto document = detail::open_score(detail::audio_score());
-    ASSERT_TRUE(document);
-    engrave::AudioOptions options;
-    options.format = static_cast<engrave::AudioFormat>(4);
-    loia::usize bytes_written = 0;
-    const auto result = (*document)->render_audio(options, [&](loia::Span<const loia::u8> bytes) { bytes_written += bytes.size(); });
-    EXPECT_EQ(bytes_written, 0u);
-    ASSERT_FALSE(result);
-    EXPECT_EQ(result.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
+    EXPECT_LT(small.bytes.size(), large.bytes.size());
 }
 
 TEST(Audio, OptionsAreValidated) {
     auto document = detail::open_score(detail::audio_score());
     ASSERT_TRUE(document);
-    const auto sink = [](loia::Span<const loia::u8>) {};
-    const auto code_of = [&document, &sink](engrave::AudioOptions options) -> loia::Optional<engrave::ErrorCode> {
-        const auto result = (*document)->render_audio(options, sink);
+    const auto code_of = [&document](const engrave::AudioOptions &options,
+                                     loia::usize *written = nullptr) -> loia::Optional<engrave::ErrorCode> {
+        const auto result = (*document)->render_audio(options, [written](loia::Span<const loia::u8> b) {
+            if (written) *written += b.size();
+        });
         return result ? loia::nullopt : loia::Optional<engrave::ErrorCode>(result.error().code);
     };
 
-    engrave::AudioOptions options;
-    options.sample_rate = 48000;
-    EXPECT_EQ(code_of(options), engrave::ErrorCode::UNSUPPORTED) << "a sample rate other than the engine's";
-    options.sample_rate = 44100;
-    EXPECT_EQ(code_of(options), loia::nullopt) << "the engine's own sample rate";
-
-    options = {};
-    engrave::AudioTrackOptions track;
-    track.preset = "Grand Piano";
-    options.tracks.push_back(track);
-    EXPECT_EQ(code_of(options), engrave::ErrorCode::UNSUPPORTED) << "a preset";
-
-    options = {};
-    options.tracks.push_back(engrave::AudioTrackOptions{.track = 99});
-    EXPECT_EQ(code_of(options), engrave::ErrorCode::INVALID_ARGUMENT) << "a track that does not exist";
-    options = {};
-    options.tracks.push_back(engrave::AudioTrackOptions{.track = 0});
-    options.tracks.push_back(engrave::AudioTrackOptions{.track = 0});
-    EXPECT_EQ(code_of(options), engrave::ErrorCode::INVALID_ARGUMENT) << "a track named twice";
-
-    options = {};
-    options.bit_depth = 16;
-    options.format = engrave::AudioFormat::FLAC;
-    EXPECT_EQ(code_of(options), loia::nullopt) << "FLAC takes 16 bits";
-    options.bit_depth = 32;
-    EXPECT_EQ(code_of(options), engrave::ErrorCode::INVALID_ARGUMENT) << "FLAC takes no float samples";
-    options = {};
-    options.bit_depth = 16;
-    options.format = engrave::AudioFormat::MP3;
-    EXPECT_EQ(code_of(options), engrave::ErrorCode::INVALID_ARGUMENT) << "a bit depth for a lossy format";
-    options = {};
-    options.bitrate_kbps = 192;
-    options.format = engrave::AudioFormat::WAV;
-    EXPECT_EQ(code_of(options), engrave::ErrorCode::INVALID_ARGUMENT) << "a bitrate for a lossless format";
-    options = {};
-    options.bitrate_kbps = 1000;
-    options.format = engrave::AudioFormat::MP3;
-    EXPECT_EQ(code_of(options), engrave::ErrorCode::INVALID_ARGUMENT) << "a bitrate above the range";
-
-    options = {};
-    options.reverb_send = 1.5;
-    EXPECT_EQ(code_of(options), engrave::ErrorCode::INVALID_ARGUMENT) << "a reverb send above 1";
-    options = {};
-    options.master_volume_db = 25.0;
-    EXPECT_EQ(code_of(options), engrave::ErrorCode::INVALID_ARGUMENT) << "a master volume above 24 dB";
-    options = {};
-    options.tracks.push_back(engrave::AudioTrackOptions{.track = 0, .balance = 2.0});
-    EXPECT_EQ(code_of(options), engrave::ErrorCode::INVALID_ARGUMENT) << "a balance outside [-1, 1]";
+    loia::usize written = 0;
+    EXPECT_EQ(code_of({.format = static_cast<engrave::AudioFormat>(4)}, &written), engrave::ErrorCode::INVALID_ARGUMENT);
+    EXPECT_EQ(written, 0u);
+    EXPECT_EQ(code_of({.sample_rate = 48000}), engrave::ErrorCode::UNSUPPORTED);
+    EXPECT_EQ(code_of({.sample_rate = 44100}), loia::nullopt);
+    EXPECT_EQ(code_of({.tracks = loia::Vec<engrave::AudioTrackOptions>::of(engrave::AudioTrackOptions{.preset = "Grand Piano"})}),
+              engrave::ErrorCode::UNSUPPORTED);
+    EXPECT_EQ(code_of({.tracks = loia::Vec<engrave::AudioTrackOptions>::of(engrave::AudioTrackOptions{.track = 99})}),
+              engrave::ErrorCode::INVALID_ARGUMENT);
+    EXPECT_EQ(code_of({.tracks = loia::Vec<engrave::AudioTrackOptions>::of(engrave::AudioTrackOptions{.track = 0},
+                                                                           engrave::AudioTrackOptions{.track = 0})}),
+              engrave::ErrorCode::INVALID_ARGUMENT);
+    EXPECT_EQ(code_of({.format = engrave::AudioFormat::FLAC, .bit_depth = 16}), loia::nullopt);
+    EXPECT_EQ(code_of({.format = engrave::AudioFormat::FLAC, .bit_depth = 32}), engrave::ErrorCode::INVALID_ARGUMENT);
+    EXPECT_EQ(code_of({.format = engrave::AudioFormat::MP3, .bit_depth = 16}), engrave::ErrorCode::INVALID_ARGUMENT);
+    EXPECT_EQ(code_of({.format = engrave::AudioFormat::WAV, .bitrate_kbps = 192}), engrave::ErrorCode::INVALID_ARGUMENT);
+    EXPECT_EQ(code_of({.format = engrave::AudioFormat::MP3, .bitrate_kbps = 1000}), engrave::ErrorCode::INVALID_ARGUMENT);
+    EXPECT_EQ(code_of({.reverb_send = 1.5}), engrave::ErrorCode::INVALID_ARGUMENT);
+    EXPECT_EQ(code_of({.master_volume_db = 25.0}), engrave::ErrorCode::INVALID_ARGUMENT);
+    EXPECT_EQ(code_of({.tracks = loia::Vec<engrave::AudioTrackOptions>::of(engrave::AudioTrackOptions{.track = 0, .balance = 2.0})}),
+              engrave::ErrorCode::INVALID_ARGUMENT);
 }
 
 TEST(Audio, AudioTracksReportTheDefaultsAndTheExcerpt) {
@@ -650,32 +563,72 @@ TEST(Audio, AudioTracksReportTheDefaultsAndTheExcerpt) {
     EXPECT_FALSE(excerpt_tracks->tracks.front().mix.mute) << "the Violin excerpt kept the master's mute instead of its own audiosettings";
 }
 
+TEST(Audio, ScoreAudioMixDefaultsDosGuardsForceMuteAndInstrumentChange) {
+    // 1. Empty / non-zip and malformed audiosettings.json partial recovery.
+    EXPECT_TRUE(music::score_audio_mix_defaults("").is_neutral());
+    EXPECT_TRUE(music::score_audio_mix_defaults("not a zip archive").is_neutral());
+    constexpr loia::StrView partial = R"({
+        "master":{"volumeDb":"-6","balance":0.25},
+        "tracks":[
+            {"partId":1,"instrumentId":"piano"},
+            {"partId":"1","instrumentId":"piano","out":{"volumeDb":-6.125,"balance":2},
+             "soloMuteState":{"solo":1,"mute":true}},
+            {"partId":"1","instrumentId":"piano","out":{"volumeDb":12}}
+        ]
+    })";
+    const auto mix = music::score_audio_mix_defaults(detail::make_audiosettings_zip(partial));
+    EXPECT_EQ(mix.master.volume_db, 0.0);
+    EXPECT_EQ(mix.master.balance, 0.25);
+    ASSERT_EQ(mix.tracks.size(), 1u);
+    const auto &output = mix.tracks.at({"1", "piano"});
+    EXPECT_EQ(output.volume_db, -6.125);
+    EXPECT_EQ(output.balance, 0.0);
+    EXPECT_TRUE(output.muted);
+    EXPECT_FALSE(output.solo);
+
+    // 2. Hostile 100-deep JSON and >1 MiB uncompressed entry DoS guards.
+    const std::string nested = std::string(100, '[') + std::string(100, ']');
+    EXPECT_TRUE(music::score_audio_mix_defaults(detail::make_audiosettings_zip({nested.data(), nested.size()})).is_neutral());
+    const std::string huge(1024 * 1024 + 16, ' ');
+    EXPECT_TRUE(music::score_audio_mix_defaults(detail::make_audiosettings_zip({huge.data(), huge.size()})).is_neutral());
+
+    // 3. derive_force_mute silences non-solo tracks and marks mix non-neutral.
+    music::AudioMix forced;
+    forced.tracks.push_back({0, music::AudioOutputParams{.solo = true}});
+    forced.tracks.push_back({1, music::AudioOutputParams{}});
+    music::derive_force_mute(forced);
+    EXPECT_FALSE(forced.tracks[0].output.force_mute);
+    EXPECT_TRUE(forced.tracks[1].output.force_mute);
+    EXPECT_FALSE(music::is_neutral_mix(forced));
+
+    // 4. Instrument changes expose one track per instrument sharing the part identity.
+    const auto changed_path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/engraving/tests/instrumentchange_data/change-ref.mscx");
+    auto changed = music::test::g_engine->open(changed_path);
+    ASSERT_TRUE(changed) << changed.error().message.c_str();
+    const auto tracks = music::score_audio_track_info(engrave::DocumentAccess::master_score(**changed));
+    ASSERT_EQ(tracks.size(), 3u);
+    EXPECT_EQ(tracks[0].part_id, tracks[1].part_id);
+    EXPECT_NE(tracks[0].instrument_id, tracks[1].instrument_id);
+}
+
 // EngineOptions::audio_sample_rate is the engine's fixed rate: the probe in a
-// fresh process renders at 48000 Hz and the stream says so, with the same
-// duration as the 44100 Hz render here.
+// fresh process renders at 48000 Hz with the same duration as the 44100 Hz render.
 TEST(Audio, TheEngineSampleRateReachesTheEncoder) {
     const auto out = detail::temp_file("48k.wav");
-    auto arguments = loia::Vec<loia::String>::of("--assets=" + music::test::g_assets);
-    for (const auto &soundfont : g_soundfonts) arguments.push_back("--soundfont=" + soundfont);
-    arguments.push_back("--audio=" + music::test::corpus_file(detail::audio_score()));
-    arguments.push_back("--format=wav");
-    arguments.push_back("--sample-rate=48000");
-    arguments.push_back("--out=" + out);
-    ASSERT_EQ(music::test::run_probe(arguments), 0) << "the 48 kHz probe failed";
+    ASSERT_EQ(detail::run_audio_probe(music::test::corpus_file(detail::audio_score()), out,
+                                      loia::Vec<loia::String>::of(loia::String("--sample-rate=48000"))),
+              0);
     const auto bytes = detail::read_file(out);
     loia::ignore = engrave::fs::remove(out);
-    loia::String error;
-    const auto wav = detail::decode_wav(bytes, error);
-    ASSERT_TRUE(wav) << error.c_str();
+    const auto wav = detail::decode_wav(bytes);
+    ASSERT_TRUE(wav);
     EXPECT_EQ(wav->sample_rate, 48000u);
 
     auto document = detail::open_score(detail::audio_score());
     ASSERT_TRUE(document);
-    engrave::AudioOptions options;
-    const detail::Rendered base = detail::render_audio(**document, options);
+    const detail::Rendered base = detail::render_audio(**document, {});
     ASSERT_GT(base.result.frames, 0u);
-    EXPECT_NEAR(double(wav->samples.size() / 2) / 48000.0, double(base.result.frames) / 44100.0, 0.002)
-        << "the 48 kHz render has a different duration";
+    EXPECT_NEAR(double(wav->samples.size() / 2) / 48000.0, double(base.result.frames) / 44100.0, 0.002);
 }
 
 // An excerpt renders as the master with the parts the excerpt does not have
@@ -687,31 +640,24 @@ TEST(Audio, AnExcerptRendersAsTheMasterWithItsOwnParts) {
     ASSERT_TRUE(outline);
     ASSERT_GE(outline->excerpts.size(), 2u);
 
-    engrave::AudioOptions master;
-    master.format = engrave::AudioFormat::WAV;
-    engrave::AudioOptions excerpt = master;
-    excerpt.score = engrave::ScoreSel{outline->excerpts.front().id};
-
-    const detail::Rendered full = detail::render_audio(**document, master);
-    const detail::Rendered part = detail::render_audio(**document, excerpt);
+    const detail::Rendered full = detail::render_audio(**document, {.format = engrave::AudioFormat::WAV});
+    const detail::Rendered part =
+        detail::render_audio(**document, {.score = engrave::ScoreSel{outline->excerpts.front().id}, .format = engrave::AudioFormat::WAV});
     ASSERT_FALSE(full.bytes.empty());
     ASSERT_FALSE(part.bytes.empty());
-    EXPECT_EQ(part.result.frames, full.result.frames) << "the excerpt has a different length";
-    EXPECT_NE(part.bytes, full.bytes) << "the excerpt rendered as the full score";
+    EXPECT_EQ(part.result.frames, full.result.frames);
+    EXPECT_NE(part.bytes, full.bytes);
 }
 
 TEST(Audio, AnEngineWithoutSoundFontsCannotRender) {
     const auto out = detail::temp_file("nosf.wav");
-    auto arguments =
-        loia::Vec<loia::String>::of("--assets=" + music::test::g_assets, "--audio=" + music::test::corpus_file(detail::audio_score()),
-                                    loia::String("--format=wav"), "--out=" + out);
-    EXPECT_EQ(music::test::run_probe(arguments), 2) << "a SoundFont-less Engine rendered audio";
+    EXPECT_EQ(detail::run_audio_probe(music::test::corpus_file(detail::audio_score()), out, {}, false), 2);
     loia::ignore = engrave::fs::remove(out);
 }
 
 } // namespace
 
-TEST(RuntimeAssets, SoundFontReplacementChangesTheNextRenderAndIsAtomic) {
+TEST(RuntimeAssets, SoundFontReplacementChangesTheNextRenderIsAtomicAndABAIdentical) {
     using namespace music::test;
     if (g_soundfonts.size() < 2) GTEST_SKIP() << "pass two different SoundFonts";
     auto document = detail::open_score(detail::audio_score());
@@ -720,8 +666,10 @@ TEST(RuntimeAssets, SoundFontReplacementChangesTheNextRenderAndIsAtomic) {
     const auto mix_before = (*document)->audio_tracks();
     ASSERT_TRUE(mix_before);
 
-    // This also exercises setting a font before the first audio render has
-    // created the live audio services.
+    struct Restore {
+        ~Restore() { loia::ignore = g_engine->set_soundfonts(g_soundfonts); }
+    } restore;
+
     ASSERT_TRUE(g_engine->set_soundfonts(loia::Vec<loia::String>::of(g_soundfonts[0])));
     const auto first = detail::render_audio(**document, {});
     ASSERT_FALSE(first.bytes.empty());
@@ -736,12 +684,10 @@ TEST(RuntimeAssets, SoundFontReplacementChangesTheNextRenderAndIsAtomic) {
     const auto second = detail::render_audio(**document, {});
     ASSERT_FALSE(second.bytes.empty());
     EXPECT_NE(first.bytes, second.bytes);
-    engrave::AudioOptions by_path;
-    engrave::AudioTrackOptions track;
-    track.track = 0;
-    track.soundfont = selection[0];
-    by_path.tracks.push_back(track);
-    EXPECT_EQ(detail::render_audio(**document, by_path).bytes, second.bytes);
+    engrave::AudioTrackOptions by_path_track;
+    by_path_track.track = 0;
+    by_path_track.soundfont = selection[0];
+    EXPECT_EQ(detail::render_audio(**document, {.tracks = loia::Vec<engrave::AudioTrackOptions>::of(by_path_track)}).bytes, second.bytes);
 
     auto missing = g_engine->set_soundfonts(loia::Vec<loia::String>::of(g_soundfonts[0], copy));
     ASSERT_FALSE(missing);
@@ -754,10 +700,16 @@ TEST(RuntimeAssets, SoundFontReplacementChangesTheNextRenderAndIsAtomic) {
     EXPECT_EQ(invalid.error().code, engrave::ErrorCode::INVALID_INPUT);
     EXPECT_EQ(g_engine->capabilities().soundfonts, selection);
     EXPECT_EQ(detail::render_audio(**document, {}).bytes, second.bytes);
+
     ASSERT_TRUE(g_engine->set_soundfonts({}));
     auto disabled = (*document)->render_audio({}, [](loia::Span<const loia::u8>) {});
     ASSERT_FALSE(disabled);
     EXPECT_EQ(disabled.error().code, engrave::ErrorCode::UNSUPPORTED);
+
+    // Returning to SoundFont A must match the initial A render bit-for-bit.
+    ASSERT_TRUE(g_engine->set_soundfonts(loia::Vec<loia::String>::of(g_soundfonts[0])));
+    EXPECT_EQ(detail::render_audio(**document, {}).bytes, first.bytes);
+
     ASSERT_TRUE(g_engine->set_soundfonts(g_soundfonts));
     EXPECT_EQ((*document)->revision(), revision);
     const auto mix_after = (*document)->audio_tracks();
@@ -771,25 +723,4 @@ TEST(RuntimeAssets, SoundFontReplacementChangesTheNextRenderAndIsAtomic) {
         EXPECT_EQ(mix_after->tracks[i].mix.mute, mix_before->tracks[i].mix.mute);
         EXPECT_EQ(mix_after->tracks[i].mix.solo, mix_before->tracks[i].mix.solo);
     }
-}
-
-TEST(Audio, SoundFontABAIsByteIdentical) {
-    if (g_soundfonts.size() < 2) GTEST_SKIP() << "requires two distinct SoundFonts";
-    auto document = detail::open_score(detail::audio_score());
-    ASSERT_TRUE(document);
-
-    struct Restore {
-        ~Restore() { loia::ignore = music::test::g_engine->set_soundfonts(g_soundfonts); }
-    } restore;
-
-    ASSERT_TRUE(music::test::g_engine->set_soundfonts(loia::Vec<loia::String>::of(g_soundfonts[0])));
-    const auto a = detail::render_audio(**document, {});
-    ASSERT_FALSE(a.bytes.empty());
-    ASSERT_TRUE(music::test::g_engine->set_soundfonts(loia::Vec<loia::String>::of(g_soundfonts[1])));
-    const auto b = detail::render_audio(**document, {});
-    ASSERT_FALSE(b.bytes.empty());
-    ASSERT_TRUE(music::test::g_engine->set_soundfonts(loia::Vec<loia::String>::of(g_soundfonts[0])));
-    const auto again = detail::render_audio(**document, {});
-    EXPECT_EQ(a.bytes, again.bytes);
-    EXPECT_NE(a.bytes, b.bytes);
 }

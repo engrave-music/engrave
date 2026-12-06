@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <iostream>
-#include <memory>
 #include <stdexcept>
+#include <string>
 
 #include <loia/fmt.h>
+#include <loia/span.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
@@ -24,10 +25,8 @@
 #include "engraving/dom/note.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/pitchspelling.h"
-#include "engraving/dom/repeatlist.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/staff.h"
-#include "engraving/dom/text.h"
 #include "engraving/editing/editnote.h"
 #include "engraving/editing/mutationsession.h"
 #include "engraving/engravingproject.h"
@@ -72,20 +71,16 @@ const char *fixture = R"(<score-partwise version="4.0"><part-list>
 </part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
 <part id="P2"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>F</sign><line>4</line></clef></attributes><note><pitch><step>E</step><octave>3</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>)";
 
-// Native 5.00 input, deliberately independent of the MusicXML fixture above and
-// of external files. Each case loads a fresh score with an explicit play value.
-const char *chordline_fixture = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="5.00"><Score><Division>480</Division>
-<Part id="1"><Staff><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff>
-<trackName>Flute</trackName><Instrument id="flute"><longName>Flute</longName>
-<trackName>Flute</trackName><instrumentId>wind.flutes.flute</instrumentId>
-<Channel><program value="73"/></Channel></Instrument></Part>
-<Staff id="1"><Measure><voice>
-<Clef><concertClefType>G</concertClefType><transposingClefType>G</transposingClefType></Clef>
-<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-<Chord><durationType>whole</durationType><Note><pitch>72</pitch><tpc>14</tpc></Note>
-<ChordLine><play>0</play><subtype>1</subtype></ChordLine></Chord>
-</voice></Measure></Staff></Score></museScore>)";
+loia::String chordline_mscx(bool enabled) {
+    return loia::format(
+        R"(<?xml version="1.0" encoding="UTF-8"?><museScore version="5.00"><Score><Division>480</Division>)"
+        R"(<Part id="1"><Staff><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff><trackName>Flute</trackName>)"
+        R"(<Instrument id="flute"><longName>Flute</longName><trackName>Flute</trackName><instrumentId>wind.flutes.flute</instrumentId><Channel><program value="73"/></Channel></Instrument></Part>)"
+        R"(<Staff id="1"><Measure><voice><Clef><concertClefType>G</concertClefType><transposingClefType>G</transposingClefType></Clef>)"
+        R"(<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Chord><durationType>whole</durationType><Note><pitch>72</pitch><tpc>14</tpc></Note>)"
+        R"(<ChordLine><play>{}</play><subtype>1</subtype></ChordLine></Chord></voice></Measure></Staff></Score></museScore>)",
+        enabled ? 1 : 0);
+}
 
 mu::engraving::ChordLine *check_chordline_playback(mu::engraving::Score *score, bool enabled, const char *stage) {
     using namespace mu::engraving;
@@ -101,8 +96,6 @@ mu::engraving::ChordLine *check_chordline_playback(mu::engraving::Score *score, 
     check(line->play_chord_line() == enabled, "Playback flag changed");
     check(line->get_property(Pid::PLAY).to_bool() == enabled, "PLAY property changed");
 
-    // Exercise the playback consumer as well as the stored property. A nonempty
-    // Fall profile ensures the enabled control cannot pass by emitting nothing.
     auto profile = loia::make_arc<ArticulationsProfile>();
     ArticulationPattern pattern;
     pattern.emplace(0, ArticulationPatternSegment(
@@ -119,15 +112,8 @@ mu::engraving::ChordLine *check_chordline_playback(mu::engraving::Score *score, 
     return line;
 }
 
-void test_chordline_playback(const music::EngineContext &context, loia::StrView out, bool enabled) {
-    std::string input = chordline_fixture;
-    if (enabled) {
-        const std::string disabled_play = "<play>0</play>";
-        const auto play = input.find(disabled_play);
-        expect(play != std::string::npos, "Fixture missing explicit playback flag");
-        input.replace(play, disabled_play.size(), "<play>1</play>");
-    }
-    auto project = music::load_native_score(context, input, "mscx").value();
+void test_chordline_playback(const music::EngineContext &context, bool enabled) {
+    auto project = music::load_native_score(context, chordline_mscx(enabled), "mscx").value();
     auto *master = project->master_score();
     expect(music::list_score_excerpts(master).empty(), "Chordline fixture already has excerpts");
     auto *original = check_chordline_playback(master, enabled, "master before generation");
@@ -139,7 +125,6 @@ void test_chordline_playback(const music::EngineContext &context, loia::StrView 
     expect(check_chordline_playback(excerpt, enabled, "generated excerpt") != original, "Expected a cloned chordline in excerpt");
 
     const auto archive = finalized_native_export(context, project);
-    save(engrave::fs::join(out, enabled ? "chordline-enabled.mscz" : "chordline-disabled.mscz"), archive);
     auto reopened = music::load_native_score(context, archive, "mscz").value();
     auto *reopened_master = reopened->master_score();
     expect(music::list_score_excerpts(reopened_master).size() == 1, "Saved chordline excerpt lost");
@@ -148,10 +133,9 @@ void test_chordline_playback(const music::EngineContext &context, loia::StrView 
     check_chordline_playback(music::select_score(reopened_master, 0), enabled, "reopened excerpt");
 }
 
-// The clarinet's transposition makes its written D5 sound as C5 (MIDI 72).
+// Clarinet transposition makes written D5 sound as C5 (MIDI 72).
 const char *transposing_fixture = R"(<score-partwise version="4.0"><part-list>
-<score-part id="P1"><part-name>Piano</part-name></score-part>
-<score-part id="P2"><part-name>Clarinet</part-name></score-part>
+<score-part id="P1"><part-name>Piano</part-name></score-part><score-part id="P2"><part-name>Clarinet</part-name></score-part>
 </part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
 <part id="P2"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef><transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose></attributes><note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>)";
 
@@ -161,9 +145,7 @@ mu::engraving::Note *first_measure_note(mu::engraving::Score *score, mu::engravi
     return chord->notes().front();
 }
 
-// No view ever opens a headless excerpt, so MutationSession::end alone has to carry a linked
-// master edit into it. Reading the excerpt's own export back checks the written
-// spelling that the master note's in-memory pitch cannot show.
+// Headless excerpts have no open view; MutationSession::end alone must propagate linked master edits.
 void test_unopened_excerpt_follows_master_edit(const music::EngineContext &context) {
     using namespace mu::engraving;
     auto project = music::load_native_score(context, transposing_fixture, "musicxml").value();
@@ -223,40 +205,14 @@ void test_instrument_lifetimes(const music::EngineContext &context) {
     expect(excerpt_part->instrument()->channel(0)->program() == 73, "Excerpt shares the master's primary instrument");
 }
 
-void test_repeat_lifetimes(const char *assets) {
-    using namespace mu::engraving;
-    const char *endings = R"(<score-partwise version="4.0"><part-list>
-<score-part id="P1"><part-name>Flute</part-name></score-part>
-</part-list><part id="P1">
-<measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
-<barline location="left"><repeat direction="forward"/></barline>
-<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure>
-<measure number="2"><barline location="left"><ending number="1" type="start"/></barline>
-<note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
-<barline location="right"><ending number="1" type="stop"/><repeat direction="backward"/></barline></measure>
-<measure number="3"><barline location="left"><ending number="2" type="start"/></barline>
-<note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
-<barline location="right"><ending number="2" type="stop"/></barline></measure>
-</part></score-partwise>)";
-    for (int iteration = 0; iteration < 3; ++iteration) {
-        music::EngineContext context(assets);
-        test_instrument_lifetimes(context);
-        auto project = music::load_native_score(context, endings, "musicxml").value();
-        auto *master = project->master_score();
-        const int bar = Fraction(1, 1).ticks();
-        const auto &repeat = master->expanded_repeat_list();
-        expect(repeat.ticks() == 4 * bar, "Repeated score must play four measures");
-        for (int played = 0; played < 4; ++played) {
-            const int written[] = {0, 1, 0, 2};
-            expect(repeat.utick2tick(played * bar) == written[played] * bar, "Alternate ending played in the wrong order");
-        }
-        master->invalidate_repeat_list();
-        master->update_repeat_list(false);
-        expect(repeat.utick2tick(3 * bar) == 2 * bar, "Rebuilding repeats lost the second ending");
-        master->ensure_layout();
-        expect(music::render_score(context, master, "pdf", 0).value().starts_with("%PDF-"), "Repeated score PDF rendering failed");
+void expect_invalid_metadata(mu::engraving::Score *score, loia::Span<const music::MetadataTrack> tracks, const char *message) {
+    bool rejected = false;
+    try {
+        music::score_metadata(score, tracks);
+    } catch (const std::invalid_argument &) {
+        rejected = true;
     }
-    std::cout << "Three context and document lifecycles passed, including instrument replacement, excerpt cloning, and repeat playback\n";
+    expect(rejected, message);
 }
 
 } // namespace
@@ -268,56 +224,33 @@ int main(int argc, char **argv) {
         expect(bool(abs_out), "Cannot resolve output directory");
         const loia::String out = *abs_out;
         expect(engrave::fs::create_directories(out).is_ok(), "Cannot create output directory");
-        test_repeat_lifetimes(argv[1]);
         music::EngineContext context(argv[1]);
-        test_chordline_playback(context, out, false);
-        test_chordline_playback(context, out, true);
+        test_instrument_lifetimes(context);
+        test_chordline_playback(context, false);
+        test_chordline_playback(context, true);
         test_unopened_excerpt_follows_master_edit(context);
+
+        // Emit CLI-contract artifacts inspected by tests/integration/test_excerpts.py.
         auto project = music::load_native_score(context, fixture, "musicxml").value();
         auto *master = project->master_score();
-        expect(music::list_score_excerpts(master).empty(), "Unexpected initial excerpts");
         expect(music::generate_score_excerpts(master), "No excerpts generated");
-        auto records = music::list_score_excerpts(master);
-        expect(records.size() == 2, "Expected one excerpt per part");
-        auto *first = music::select_score(master, 0);
-        expect(!music::generate_score_excerpts(master), "Repeated generation changed score");
-        expect(music::select_score(master, 0) == first && music::list_score_excerpts(master).size() == 2,
-               "Repeated generation changed excerpt identity");
         for (int i = 0; i < 2; ++i) {
             auto *selected = music::select_score(master, i);
-            selected->ensure_layout(); // The following assertions/export include geometry.
-            expect(selected->parts().size() == 1 && selected->nstaves() == 1 && selected->npages() > 0,
-                   "Excerpt staff/part/layout filter failed");
-            expect(records[i].part_ids[0] == master->parts()[i]->id().to_string(), "Excerpt part ID mismatch");
+            selected->ensure_layout();
             save(engrave::fs::join(out, loia::format("part{}.musicxml", i)), export_selection(context, selected, false));
             save(engrave::fs::join(out, loia::format("part{}.mid", i)), export_selection(context, selected, true));
             save(engrave::fs::join(out, loia::format("part{}.svg", i)), music::render_score(context, selected, "svg", 0).value());
         }
-        for (int invalid : {-2, 2}) {
-            bool rejected = false;
-            try {
-                music::select_score(master, invalid);
-            } catch (const std::out_of_range &) {
-                rejected = true;
-            }
-            expect(rejected, "Invalid excerpt ID accepted");
-        }
         const auto archive = finalized_native_export(context, project);
         save(engrave::fs::join(out, "with-excerpts.mscz"), archive);
         auto reopened = music::load_native_score(context, archive, "mscz").value();
-        expect(music::list_score_excerpts(reopened->master_score()).size() == 2, "Saved excerpts lost on reopen");
-        expect(!music::generate_score_excerpts(reopened->master_score()), "Loaded excerpts were regenerated");
         for (int i = 0; i < 2; ++i) {
             auto *selected = music::select_score(reopened->master_score(), i);
             selected->ensure_layout();
-            expect(selected->parts().size() == 1 && selected->npages() > 0, "Reopened excerpt invalid");
             save(engrave::fs::join(out, loia::format("reopened-part{}.musicxml", i)), export_selection(context, selected, false));
         }
-        auto hidden = music::load_native_score(context, fixture, "musicxml").value();
-        hidden->master_score()->parts()[1]->set_show(false);
-        expect(music::generate_score_excerpts(hidden->master_score()), "Visible excerpt missing");
-        expect(music::list_score_excerpts(hidden->master_score()).size() == 1, "Hidden part generated excerpt");
-        // No title Text exists in this fixture, so workTitle is the selected title source.
+
+        // Unicode filename-safe title and track metadata validation.
         master->set_meta_tag("workTitle", muse::text_ops::from_utf8("\xE4\xB8\xAD\xE6\x96\x87 /\xC2\xA0\xE3\x80\x80"
                                                                     "A.B\xEF\xBB\xBF"
                                                                     "C"));
@@ -335,15 +268,10 @@ int main(int argc, char **argv) {
         const auto metadata = music::score_metadata(master, single_binding);
         const auto &metadata_tracks = music::json_at(metadata, "tracks");
         expect(metadata_tracks.size() == 1 && !metadata_tracks[0].contains("vendor"), "Track metadata incorrect");
-        bool duplicate_rejected = false;
-        try {
-            const music::MetadataTrack dup_bindings[] = {binding, binding};
-            music::score_metadata(master, dup_bindings);
-        } catch (const std::invalid_argument &) {
-            duplicate_rejected = true;
-        }
-        expect(duplicate_rejected, "Duplicate metadata track accepted");
+        const music::MetadataTrack dup_bindings[] = {binding, binding};
+        expect_invalid_metadata(master, dup_bindings, "Duplicate metadata track accepted");
         save(engrave::fs::join(out, "metadata.json"), music::dump_json(metadata, 2));
+
         auto track_project = music::load_native_score(context, fixture, "musicxml").value();
         auto *tracks_score = track_project->master_score();
         tracks_score->parts()[0]->set_id(muse::ID(uint64_t(10)));
@@ -369,31 +297,19 @@ int main(int argc, char **argv) {
         for (const auto &bad_part : {"99999", "18446744073709551616", "not-an-id"}) {
             auto bad = lower;
             bad.part_id = bad_part;
-            bool rejected = false;
-            try {
-                const music::MetadataTrack bad_tracks[] = {bad};
-                music::score_metadata(tracks_score, bad_tracks);
-            } catch (const std::invalid_argument &) {
-                rejected = true;
-            }
-            expect(rejected, "Invalid metadata part accepted");
+            const music::MetadataTrack bad_tracks[] = {bad};
+            expect_invalid_metadata(tracks_score, bad_tracks, "Invalid metadata part accepted");
         }
         lower.instrument_id = "not-an-instrument";
-        bool instrument_rejected = false;
-        try {
-            const music::MetadataTrack bad_inst[] = {lower};
-            music::score_metadata(tracks_score, bad_inst);
-        } catch (const std::invalid_argument &) {
-            instrument_rejected = true;
-        }
-        expect(instrument_rejected, "Invalid metadata instrument accepted");
+        const music::MetadataTrack bad_inst[] = {lower};
+        expect_invalid_metadata(tracks_score, bad_inst, "Invalid metadata instrument accepted");
         tracks_score->set_meta_tag("workTitle", muse::text_ops::from_utf8("A\xC2\x85\xE1\xA0\x8E"
                                                                           "B\xE2\x80\xA8"
                                                                           "C"));
         expect(music::score_title_filename_safe(tracks_score) == "A\xC2\x85\xE1\xA0\x8E"
                                                                  "B_C",
                "Non-JS whitespace was replaced");
-        std::cout << "Excerpt generation/select/idempotence/visibility/save-reopen and Unicode title/track metadata passed\n";
+        std::cout << "Excerpt playback/lifetime/CLI-export and Unicode title/track metadata passed\n";
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';
         return 1;

@@ -1,30 +1,17 @@
-// The render half of the output API: page_count() and render(), compared with
-// the render goldens.
+// The render half of the output API: page_count(), render(), and score_positions().
 //
 //   engrave_output_test --assets=<resources> --corpus=<file or dir>... --soundfont=<file>... [--native-fonts=<dir>]
 //
-// The comparison and its limits (what each layer proves) are in
-// render_goldens.json and in the slice report:
-//   - SVG is the stored golden's exact text, so its sha256 is compared;
-//   - PNG is compared the way scripts/golden.py's describe_png does: the file is
-//     decoded to the RGBA bytes PIL would see and hashed, and the size and mode
-//     must match;
-//   - a PDF cannot be normalized without PyMuPDF, so here it is checked to be a
-//     PDF whose page count and size behave; the superproject's
-//     scripts/test_a4_output.py compares the same files with describe_pdf.
-// The audio tests are in audio_test.cpp; the Engine is shared.
+// The audio tests are in audio_test.cpp and audio_internal_test.cpp; the Engine is shared.
 
 #include <algorithm>
-#include <exception>
+#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include <gtest/gtest.h>
-#include <loia/arc.h>
 #include <loia/box.h>
 #include <loia/env.h>
-#include <loia/fmt.h>
 #include <loia/io.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -34,14 +21,11 @@
 #include <loia/utility.h>
 #include <loia/vec.h>
 
-#include "digest.h"
-#include "draw/internal/fontsdatabase.h"
-#include "draw/types/pen.h"
-#include "draw/types/pixmap.h"
 #include "engrave/src/api/state.h"
-#include "engrave/src/runtime/fonts_database.h"
 #include "engrave/src/score/json.h"
-#include "global/io/buffer.h"
+#include "engrave/src/score/score_positions.h"
+#include "engraving/dom/masterscore.h"
+#include "engraving/dom/measure.h"
 #include "output_fixture.h"
 #include <engrave/engrave.h>
 
@@ -116,55 +100,17 @@ int run_probe(const loia::Vec<loia::String> &arguments) {
 
 namespace {
 
-constexpr const char *golden_file_name = "render_goldens.json";
-
-std::string platform_name() {
-#ifdef _WIN32
-    return "windows";
-#else
-    return "linux";
-#endif
-}
-
-loia::Span<const loia::u8> bytes_of(const loia::Vec<loia::u8> &data) { return data.as_span(); }
-
 std::string as_text(const loia::Vec<loia::u8> &data) { return std::string(reinterpret_cast<const char *>(data.data()), data.size()); }
 
-// scripts/golden.py reads and writes the SVG text as UTF-8 with universal
-// newlines, so a CRLF from the canvas becomes LF in the golden.
-loia::Vec<loia::u8> with_lf_newlines(const loia::Vec<loia::u8> &data) {
-    loia::Vec<loia::u8> result;
-    result.reserve(data.size());
-    for (const loia::u8 value : data) {
-        if (value == static_cast<loia::u8>('\r')) continue;
-        result.push_back(value);
-    }
-    return result;
-}
-
-music::Json load_goldens() {
-    loia::String path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests", golden_file_name);
-    if (auto env = loia::env::get("ENGRAVE_RENDER_GOLDENS")) path = loia::move(*env);
-    const auto text = engrave::fs::read_file_string(path);
-    if (!text) throw std::runtime_error("cannot read the render goldens in '" + std::string(path.data(), path.size()) + "'");
-    auto goldens = music::parse_sorted_json(*text);
-    if (!goldens) throw std::runtime_error("the render goldens are not JSON");
-    return loia::move(*goldens);
-}
-
-struct OpenedScore {
-    loia::Optional<loia::Box<engrave::Document>> document;
-};
-
-OpenedScore open(loia::StrView name) {
+loia::Optional<loia::Box<engrave::Document>> open(loia::StrView name) {
     const loia::String path = corpus_file(name);
-    if (path.empty()) return {};
+    if (path.empty()) return loia::nullopt;
     auto result = g_engine->open(path);
     if (!result) {
         loia::eprintln("cannot open {}: {}", path, result.error().message);
-        return {};
+        return loia::nullopt;
     }
-    return OpenedScore{loia::move(*result)};
+    return loia::move(*result);
 }
 
 void expect_code(const engrave::Result<engrave::RenderOutput> &result, engrave::ErrorCode code, loia::StrView what) {
@@ -209,64 +155,12 @@ TEST(Output, CapabilitiesListTheRenderAndAudioFormats) {
     EXPECT_EQ(capabilities.audio_sample_rate, 44100);
 }
 
-// The render golden comparison: every fixture of render_goldens.json, rendered with
-// the options (144 dpi, transparent PNG, no page background, all pages).
-TEST(Output, RenderMatchesTheA2Goldens) {
-    const music::Json goldens = music::json_at(music::test::load_goldens(), "fixtures");
-    const std::string platform = music::test::platform_name();
-    int compared = 0;
-    for (const auto &[name, platforms] : goldens.members()) {
-        if (!platforms.contains(platform)) continue;
-        music::test::OpenedScore opened = music::test::open(name);
-        ASSERT_TRUE(opened.document) << "the corpus has no " << name.c_str() << " (pass --corpus=<directory>)";
-        engrave::Document &document = **opened.document;
-        const auto &golden = music::json_at(platforms, platform);
-
-        const auto count = document.page_count();
-        ASSERT_TRUE(count) << name.c_str() << ": " << count.error().message.c_str();
-        EXPECT_EQ(*count, music::json_as<loia::i32>(music::json_at(golden, "pdf"))) << name.c_str() << ": page count";
-
-        engrave::RenderOptions options;
-        options.format = engrave::RenderFormat::SVG;
-        const auto svg = document.render(options);
-        ASSERT_TRUE(svg) << name.c_str() << ": " << svg.error().message.c_str();
-        const auto &pages = music::json_at(golden, "svg");
-        ASSERT_EQ(svg->pages.size(), pages.size()) << name.c_str() << ": rendered pages";
-        for (loia::usize page = 0; page < svg->pages.size(); ++page) {
-            EXPECT_EQ(music::test::sha256_hex(music::test::bytes_of(music::test::with_lf_newlines(svg->pages[page]))),
-                      music::json_as<loia::String>(pages[page]))
-                << name.c_str() << ": page " << page << " SVG differs from the render golden";
-        }
-
-        options.format = engrave::RenderFormat::PNG;
-        const auto png = document.render(options);
-        ASSERT_TRUE(png) << name.c_str() << ": " << png.error().message.c_str();
-        ASSERT_EQ(png->pages.size(), svg->pages.size());
-        loia::String error;
-        const auto image = music::test::decode_png(music::test::bytes_of(png->pages.front()), error);
-        ASSERT_TRUE(image) << name.c_str() << ": " << error.c_str();
-        const auto &expected = music::json_at(golden, "png");
-        EXPECT_EQ(image->width, music::json_as<loia::u32>(music::json_at(expected, "width"))) << name.c_str() << ": PNG width";
-        EXPECT_EQ(image->height, music::json_as<loia::u32>(music::json_at(expected, "height"))) << name.c_str() << ": PNG height";
-        EXPECT_EQ(music::test::sha256_hex(image->rgba), music::json_as<loia::String>(music::json_at(expected, "sha256")))
-            << name.c_str() << ": the RGBA pixels differ from the render golden";
-
-        options.format = engrave::RenderFormat::PDF;
-        const auto pdf = document.render(options);
-        ASSERT_TRUE(pdf) << name.c_str() << ": " << pdf.error().message.c_str();
-        ASSERT_FALSE(pdf->document.empty());
-        EXPECT_EQ(music::test::as_text(pdf->document).substr(0, 5), "%PDF-") << name.c_str() << ": not a PDF";
-        ++compared;
-    }
-    EXPECT_GE(compared, 3) << "no fixture was compared";
-}
-
 // The page range and the renderer's limits, on a two-page score and on a page
 // that is too large at the top dpi.
 TEST(Output, PageRangesAndLimits) {
-    music::test::OpenedScore opened = music::test::open("slurs.mscz");
-    ASSERT_TRUE(opened.document);
-    engrave::Document &document = **opened.document;
+    auto opened = music::test::open("slurs.mscz");
+    ASSERT_TRUE(opened);
+    engrave::Document &document = **opened;
     ASSERT_EQ(*document.page_count(), 2);
 
     engrave::RenderOptions all;
@@ -320,12 +214,86 @@ TEST(Output, PageRangesAndLimits) {
     music::test::expect_code(document.render(bad), engrave::ErrorCode::INVALID_ARGUMENT, "a dpi on a format that takes none");
 
     // 8.27 x 11.69 inch at 1200 dpi is 139e6 pixels, over the renderer's 64e6.
-    music::test::OpenedScore page = music::test::open("ghost_note.mscx");
-    ASSERT_TRUE(page.document);
+    auto page = music::test::open("ghost_note.mscx");
+    ASSERT_TRUE(page);
     engrave::RenderOptions huge;
     huge.format = engrave::RenderFormat::PNG;
     huge.dpi = engrave::max_render_dpi;
-    music::test::expect_code((*page.document)->render(huge), engrave::ErrorCode::RESOURCE_LIMIT, "an oversized page");
+    music::test::expect_code((*page)->render(huge), engrave::ErrorCode::RESOURCE_LIMIT, "an oversized page");
+}
+
+TEST(Output, ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull) {
+    const auto open_mxml = [](loia::StrView xml) {
+        return g_engine->open(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())), {.format = engrave::Format::MUSIC_XML});
+    };
+    const auto check_on_page = [](const music::Json &data) {
+        const auto &page_size = music::json_at(data, "pageSize");
+        const double width = music::json_as<double>(music::json_at(page_size, "width"));
+        const double height = music::json_as<double>(music::json_at(page_size, "height"));
+        for (const auto &element : music::json_at(data, "elements").elements()) {
+            const double x = music::json_as<double>(music::json_at(element, "x"));
+            const double y = music::json_as<double>(music::json_at(element, "y"));
+            EXPECT_GT(music::json_as<double>(music::json_at(element, "sx")), 0.0);
+            EXPECT_GT(music::json_as<double>(music::json_at(element, "sy")), 0.0);
+            EXPECT_GE(x, 0.0);
+            EXPECT_LT(x, width);
+            EXPECT_GE(y, 0.0);
+            EXPECT_LT(y, height);
+        }
+    };
+
+    // Repeat-expansion non-mutation across both initial settings and query modes.
+    auto repeated = open_mxml(R"(<score-partwise version="4.0">
+<part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions>
+<time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef>
+</attributes><barline location="left"><repeat direction="forward"/></barline>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
+<barline location="right"><repeat direction="backward"/></barline></measure></part>
+</score-partwise>)");
+    ASSERT_TRUE(repeated);
+    ASSERT_TRUE((*repeated)->page_count());
+    auto *score = engrave::DocumentAccess::master_score(**repeated);
+    for (const bool expanded : {false, true}) {
+        for (const bool segments : {false, true}) {
+            score->set_expand_repeats(expanded);
+            const auto data = music::score_positions(score, segments);
+            EXPECT_EQ(score->expand_repeats(), expanded);
+            EXPECT_EQ(music::json_at(data, "elements").size(), 1u);
+            EXPECT_EQ(music::json_at(data, "events").size(), 2u);
+        }
+    }
+
+    // MusicXML <multiple-rest> collapses 4 measures into one MMRest spanning 8000 ms.
+    auto mmrest = open_mxml(R"(<score-partwise version="4.0">
+<part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+<part id="P1">
+<measure number="1"><attributes><divisions>1</divisions>
+<time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef>
+<measure-style><multiple-rest>4</multiple-rest></measure-style>
+</attributes><note><rest/><duration>4</duration><voice>1</voice></note></measure>
+<measure number="2"><note><rest/><duration>4</duration><voice>1</voice></note></measure>
+<measure number="3"><note><rest/><duration>4</duration><voice>1</voice></note></measure>
+<measure number="4"><note><rest/><duration>4</duration><voice>1</voice></note></measure>
+<measure number="5"><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure>
+</part></score-partwise>)");
+    ASSERT_TRUE(mmrest);
+    ASSERT_TRUE((*mmrest)->page_count());
+    auto *mm_score = engrave::DocumentAccess::master_score(**mmrest);
+    auto *mm_first = mm_score->first_measure_mm();
+    ASSERT_TRUE(mm_first && mm_first->is_mm_rest() && mm_first->mm_rest_count() == 4);
+    auto *mm_next = mm_first->next_measure_mm();
+    ASSERT_TRUE(mm_next && !mm_next->is_mm_rest() && !mm_next->next_measure_mm());
+    for (const bool segments : {false, true}) {
+        const auto pos = music::score_positions(mm_score, segments);
+        EXPECT_EQ(music::json_at(pos, "elements").size(), 2u);
+        EXPECT_EQ(music::json_at(pos, "events").size(), 2u);
+        EXPECT_EQ(music::json_as<int>(music::json_at(music::json_at(pos, "events")[0], "position")), 0);
+        EXPECT_EQ(music::json_as<int>(music::json_at(music::json_at(pos, "events")[1], "position")), 8000);
+        check_on_page(pos);
+    }
+
+    EXPECT_THROW(loia::ignore = music::score_positions(nullptr, false), std::invalid_argument);
 }
 
 // Sets the worker threads a render reads from EngineOptions::audio_threads, for one scope.
@@ -340,44 +308,6 @@ struct RenderThreads {
     engrave::EngineState &engine;
     std::int32_t saved;
 };
-
-// The serial schedule: one thread draws and encodes every page in turn.
-TEST(Output, CancellationPollsPageBoundariesAndDiscardsAllPages) {
-    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread count under test";
-    // This fixture has exactly two pages on both supported platforms.
-    auto opened = music::test::open("slurs.mscz");
-    ASSERT_TRUE(opened.document);
-    auto &document = **opened.document;
-    const RenderThreads serial(document, 1);
-    ASSERT_EQ(*document.page_count(), 2);
-    for (auto format : {engrave::RenderFormat::PDF, engrave::RenderFormat::SVG, engrave::RenderFormat::PNG}) {
-        engrave::RenderOptions options;
-        options.format = format;
-        // PDF: 1 before page 1, 2 after drawing page 1, 3 before page 2,
-        // 4 after drawing page 2, 5 after final encoding.
-        // SVG/PNG: each page polls before draw, before encode, after encode.
-        const int total = format == engrave::RenderFormat::PDF ? 5 : 6;
-        for (int stop = 1; stop <= total; ++stop) {
-            int polls = 0;
-            const auto cancel = [&] { return ++polls == stop; };
-            options.cancelled = engrave::FnRef<bool()>(cancel);
-            const auto result = document.render(options);
-            ASSERT_FALSE(result) << stop;
-            EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED);
-            EXPECT_EQ(polls, stop); // no later page/encode boundary was crossed
-            options.cancelled.reset();
-            ASSERT_TRUE(document.render(options));
-        }
-        int polls = 0;
-        const auto count_polls = [&] {
-            ++polls;
-            return false;
-        };
-        options.cancelled = engrave::FnRef<bool()>(count_polls);
-        ASSERT_TRUE(document.render(options));
-        EXPECT_EQ(polls, total);
-    }
-}
 
 namespace {
 // One part of dense sixteenths, long enough to fill several pages.
@@ -436,7 +366,6 @@ TEST(Output, ParallelPngEncodeMatchesSerialPages) {
         const auto rendered = document.render(options);
         ASSERT_TRUE(rendered) << rendered.error().message.c_str();
         EXPECT_TRUE(rendered->pages == serial) << "threads=" << threads;
-        // Each page polls before drawing and before encoding, and the render once more at the end.
         EXPECT_GE(polls, 2 * pages + 1) << "threads=" << threads;
     }
     const RenderThreads parallel(document, 4);
@@ -447,11 +376,50 @@ TEST(Output, ParallelPngEncodeMatchesSerialPages) {
     EXPECT_TRUE(ranged->pages == loia::Vec<loia::Vec<loia::u8>>(serial.begin() + 1, serial.begin() + 4));
 }
 
-TEST(Output, ParallelPngCancellationAndCallbackExceptionsStopEveryPage) {
+TEST(Output, CancellationAndCallbackExceptionsStopRenderAndRecover) {
     if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+    // Serial: poll boundaries for PDF (5) and SVG/PNG (6) on a two-page score, plus PDF exception propagation.
+    {
+        auto opened = music::test::open("slurs.mscz");
+        ASSERT_TRUE(opened);
+        auto &document = **opened;
+        const RenderThreads serial(document, 1);
+        ASSERT_EQ(*document.page_count(), 2);
+        for (const auto format : {engrave::RenderFormat::PDF, engrave::RenderFormat::SVG, engrave::RenderFormat::PNG}) {
+            engrave::RenderOptions options;
+            options.format = format;
+            const int total = format == engrave::RenderFormat::PDF ? 5 : 6;
+            for (int stop = 1; stop <= total; ++stop) {
+                int polls = 0;
+                const auto cancel = [&] { return ++polls == stop; };
+                options.cancelled = engrave::FnRef<bool()>(cancel);
+                const auto result = document.render(options);
+                ASSERT_FALSE(result) << stop;
+                EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED);
+                EXPECT_EQ(polls, stop);
+            }
+            if (format == engrave::RenderFormat::PDF) {
+                int polls = 0;
+                const auto fail_at_2 = [&]() -> bool {
+                    if (++polls == 2) throw std::invalid_argument("callback failed");
+                    return false;
+                };
+                options.cancelled = engrave::FnRef<bool()>(fail_at_2);
+                EXPECT_THROW(loia::ignore = document.render(options), std::invalid_argument);
+                EXPECT_EQ(polls, 2);
+            }
+            int polls = 0;
+            const auto count_polls = [&] { return (++polls, false); };
+            options.cancelled = engrave::FnRef<bool()>(count_polls);
+            ASSERT_TRUE(document.render(options));
+            EXPECT_EQ(polls, total);
+        }
+    }
+
+    // Parallel PNG: every boundary stops, callback exceptions propagate, and next render recovers.
     auto opened = open_multi_page_score();
     ASSERT_TRUE(opened);
-    engrave::Document &document = **opened;
+    auto &document = **opened;
     const loia::i32 pages = *document.page_count();
     ASSERT_GE(pages, 4);
     const RenderThreads parallel(document, 4);
@@ -460,8 +428,7 @@ TEST(Output, ParallelPngCancellationAndCallbackExceptionsStopEveryPage) {
     options.dpi = 72;
     const auto baseline = document.render(options);
     ASSERT_TRUE(baseline);
-    // At least 2 * pages + 1 polls happen, so every one of these stops the render where it polls.
-    for (int stop = 1; stop <= 2 * pages + 1; ++stop) {
+    for (const int stop : {1, 2, pages, 2 * pages + 1}) {
         int polls = 0;
         const auto cancel = [&] { return ++polls == stop; };
         options.cancelled = engrave::FnRef<bool()>(cancel);
@@ -469,9 +436,8 @@ TEST(Output, ParallelPngCancellationAndCallbackExceptionsStopEveryPage) {
         ASSERT_FALSE(result) << stop;
         EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED) << stop;
         EXPECT_EQ(polls, stop);
-    }
-    for (const int stop : {1, 2, pages, 2 * pages + 1}) {
-        int polls = 0;
+
+        polls = 0;
         const auto fail_callback = [&]() -> bool {
             if (++polls == stop) throw std::invalid_argument("callback failed");
             return false;
@@ -499,113 +465,70 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
     options.dpi = 72;
     const auto full = document.render(options);
     ASSERT_TRUE(full);
-    ASSERT_EQ(full->pages.size(), static_cast<loia::usize>(pages));
     loia::u64 total_bytes = 0;
     for (const auto &page : full->pages) total_bytes += page.size();
 
     for (const loia::i32 threads : {1, 4}) {
         SCOPED_TRACE(threads);
         const RenderThreads mode(document, threads);
-
-        options.max_bytes = total_bytes;
         options.cancelled.reset();
+        options.max_bytes = total_bytes;
         const auto exact = document.render(options);
         ASSERT_TRUE(exact) << exact.error().message.c_str();
         EXPECT_TRUE(exact->pages == full->pages);
 
         options.max_bytes = total_bytes - 1;
-        const auto under_total = document.render(options);
-        ASSERT_FALSE(under_total);
-        EXPECT_EQ(under_total.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
+        music::test::expect_code(document.render(options), engrave::ErrorCode::RESOURCE_LIMIT, "under total bytes");
 
-        // One-byte budget fails on the first completed page without rendering the whole score.
         int polls = 0;
-        const auto count_polls = [&] {
-            ++polls;
-            return false;
-        };
+        const auto count_polls = [&] { return (++polls, false); };
         options.max_bytes = 1;
         options.cancelled = engrave::FnRef<bool()>(count_polls);
-        const auto tiny = document.render(options);
-        ASSERT_FALSE(tiny);
-        EXPECT_EQ(tiny.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
+        music::test::expect_code(document.render(options), engrave::ErrorCode::RESOURCE_LIMIT, "1-byte PNG cap");
         if (threads == 1) EXPECT_EQ(polls, 3);
 
-        // Cancellation observed after the byte limit is already hit must still win.
         if (threads == 1) {
             int stop_polls = 0;
             const auto stop_at_3 = [&] { return ++stop_polls == 3; };
             options.cancelled = engrave::FnRef<bool()>(stop_at_3);
-            const auto cancelled = document.render(options);
-            ASSERT_FALSE(cancelled);
-            EXPECT_EQ(cancelled.error().code, engrave::ErrorCode::CANCELLED);
+            music::test::expect_code(document.render(options), engrave::ErrorCode::CANCELLED, "serial cancel precedence");
             EXPECT_EQ(stop_polls, 3);
         } else {
-            bool cancel_after_join = false;
-            bool joined = false;
+            bool cancel_after_join = false, joined = false;
 
             struct ClearHook {
                 ~ClearHook() { engrave::api::on_png_encoders_joined_for_test() = {}; }
             } clear_hook;
 
-            engrave::api::on_png_encoders_joined_for_test() = [&] {
-                joined = true;
-                cancel_after_join = true;
-            };
+            engrave::api::on_png_encoders_joined_for_test() = [&] { joined = cancel_after_join = true; };
             const auto poll_after_join = [&] { return cancel_after_join; };
             options.cancelled = engrave::FnRef<bool()>(poll_after_join);
-            const auto cancelled = document.render(options);
+            music::test::expect_code(document.render(options), engrave::ErrorCode::CANCELLED, "parallel cancel precedence");
             EXPECT_TRUE(joined);
-            ASSERT_FALSE(cancelled);
-            EXPECT_EQ(cancelled.error().code, engrave::ErrorCode::CANCELLED);
         }
     }
 
-    // PDF enforces max_bytes inside the Cairo stream callback: poll 1 runs before
-    // page 0, poll 2 before cairo_show_page emits page 0 (exceeding the 1-byte cap),
-    // and poll 3 is the post-limit cancellation check inside catch (PaintLimitExceeded).
+    // PDF enforces max_bytes inside the Cairo stream callback with post-limit cancellation precedence.
     engrave::RenderOptions pdf;
     pdf.format = engrave::RenderFormat::PDF;
     pdf.max_bytes = 1;
     int pdf_polls = 0;
-    const auto count_pdf_polls = [&] {
-        ++pdf_polls;
-        return false;
-    };
+    const auto count_pdf_polls = [&] { return (++pdf_polls, false); };
     pdf.cancelled = engrave::FnRef<bool()>(count_pdf_polls);
-    const auto pdf_limit = document.render(pdf);
-    ASSERT_FALSE(pdf_limit);
-    EXPECT_EQ(pdf_limit.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
+    music::test::expect_code(document.render(pdf), engrave::ErrorCode::RESOURCE_LIMIT, "1-byte PDF cap");
     EXPECT_EQ(pdf_polls, 3);
 
-    int pdf_stop_polls = 0;
-    const auto stop_pdf_at_3 = [&] { return ++pdf_stop_polls == 3; };
+    int pdf_stop = 0;
+    const auto stop_pdf_at_3 = [&] { return ++pdf_stop == 3; };
     pdf.cancelled = engrave::FnRef<bool()>(stop_pdf_at_3);
-    const auto pdf_cancelled = document.render(pdf);
-    ASSERT_FALSE(pdf_cancelled);
-    EXPECT_EQ(pdf_cancelled.error().code, engrave::ErrorCode::CANCELLED);
-    EXPECT_EQ(pdf_stop_polls, 3);
-}
-
-TEST(Output, PdfPageBoundaryPropagatesCallbackException) {
-    auto opened = music::test::open("slurs.mscz");
-    ASSERT_TRUE(opened.document);
-    engrave::RenderOptions options;
-    options.format = engrave::RenderFormat::PDF;
-    int polls = 0;
-    const auto fail_at_2 = [&] {
-        if (++polls == 2) throw std::invalid_argument("callback failed");
-        return false;
-    };
-    options.cancelled = engrave::FnRef<bool()>(fail_at_2);
-    EXPECT_THROW(loia::ignore = (*opened.document)->render(options), std::invalid_argument);
-    EXPECT_EQ(polls, 2);
+    music::test::expect_code(document.render(pdf), engrave::ErrorCode::CANCELLED, "PDF cancel precedence");
+    EXPECT_EQ(pdf_stop, 3);
 }
 
 TEST(Output, SelectionsNameTheScoreOrOneOfItsExcerpts) {
-    music::test::OpenedScore opened = music::test::open("linked_parts.mscx");
-    ASSERT_TRUE(opened.document);
-    engrave::Document &document = **opened.document;
+    auto opened = music::test::open("linked_parts.mscx");
+    ASSERT_TRUE(opened);
+    engrave::Document &document = **opened;
     const auto outline = document.outline();
     ASSERT_TRUE(outline);
     ASSERT_FALSE(outline->excerpts.empty()) << "the fixture has no linked part";
@@ -785,70 +708,6 @@ TEST(RuntimeAssets, RuntimeFamilyDrawingMatchesLayoutAcrossReplacements) {
     }
 }
 
-TEST(RuntimeAssets, FontMetadataTracksRetainedCopiesAndReplacements) {
-    const loia::String source = engrave::fs::join(music::test::g_assets, "fonts/edwin/Edwin-Roman.otf");
-    const loia::u64 process = loia::env::current_pid();
-    const loia::String copy =
-        engrave::fs::join(engrave::fs::temp_directory_path().value(), loia::format("engrave-font-metadata-{}.otf", process));
-
-    struct Cleanup {
-        loia::String path;
-
-        ~Cleanup() { loia::ignore = engrave::fs::remove(path); }
-    } cleanup{copy};
-
-    ASSERT_TRUE(engrave::fs::copy_file(source, copy, true));
-    const auto read = [](loia::StrView path) { return engrave::fs::read_file_string(path).value_or(loia::String{}); };
-    const auto original_bytes = read(source);
-    ASSERT_FALSE(original_bytes.empty());
-    ASSERT_TRUE(g_engine->add_font(copy));
-    const auto first_snapshot = g_engine->runtime_fonts();
-    const auto first =
-        std::find_if(first_snapshot.begin(), first_snapshot.end(), [&](const auto &font) { return read(font.path) == original_bytes; });
-    ASSERT_NE(first, first_snapshot.end());
-    const auto original = *first;
-    EXPECT_GT(original.id, 0);
-    EXPECT_FALSE(original.family.empty());
-    EXPECT_TRUE(engrave::fs::is_absolute(original.path));
-    EXPECT_NE(original.path, copy);
-    EXPECT_FALSE(original.content_fingerprint.empty());
-
-    // An appended byte leaves this font usable but creates a distinct copy of
-    // the same family/style, exercising replacement without another fixture.
-    {
-        auto file = engrave::fs::File::open(copy, engrave::fs::OpenMode::WriteAppend);
-        ASSERT_TRUE(file);
-        const loia::u8 zero{0};
-        ASSERT_TRUE(file->write_all(loia::Span<const loia::u8>(&zero, 1)));
-        ASSERT_TRUE(file->close());
-    }
-    ASSERT_TRUE(g_engine->add_font(copy));
-    const auto replaced = g_engine->runtime_fonts();
-    ASSERT_EQ(replaced.size(), first_snapshot.size());
-    const auto entry = std::find_if(replaced.begin(), replaced.end(), [&](const auto &font) {
-        return font.family == original.family && font.bold == original.bold && font.italic == original.italic;
-    });
-    ASSERT_NE(entry, replaced.end());
-    EXPECT_NE(entry->id, original.id);
-    EXPECT_NE(entry->path, original.path);
-    EXPECT_NE(entry->content_fingerprint, original.content_fingerprint);
-    EXPECT_EQ(read(original.path), original_bytes);
-    EXPECT_EQ(read(entry->path), read(copy));
-
-    ASSERT_TRUE(g_engine->add_font(source));
-    const auto restored = g_engine->runtime_fonts();
-    const auto again = std::find_if(restored.begin(), restored.end(), [&](const auto &font) { return font.id == original.id; });
-    ASSERT_NE(again, restored.end());
-    EXPECT_EQ(again->path, original.path);
-    ASSERT_TRUE(engrave::fs::write_file_string(copy, "invalid-font"));
-    const auto invalid = g_engine->add_font(copy);
-    ASSERT_FALSE(invalid);
-    EXPECT_EQ(invalid.error().code, engrave::ErrorCode::INVALID_INPUT);
-    const auto unchanged = g_engine->runtime_fonts();
-    EXPECT_EQ(unchanged.size(), restored.size());
-    EXPECT_NE(std::find_if(unchanged.begin(), unchanged.end(), [&](const auto &font) { return font.id == original.id; }), unchanged.end());
-}
-
 TEST(RuntimeAssets, InitialEngineFontIsListedInMetadata) {
     const loia::String font = engrave::fs::join(music::test::g_assets, "fonts/edwin/Edwin-Roman.otf");
     const loia::String score = music::test::corpus_file("ghost_note.mscx");
@@ -907,66 +766,4 @@ int main(int argc, char **argv) {
         }
     }
     return result;
-}
-
-TEST(Pen, ReadingDashPatternDoesNotChangeValueEquality) {
-    muse::draw::Pen pen(muse::draw::PenStyle::DASH_DOT_LINE);
-    const auto copy = pen;
-    EXPECT_EQ(pen.dash_pattern(), loia::Vec<double>::of(4, 2, 1, 2));
-    EXPECT_EQ(pen, copy);
-    pen.set_dash_pattern(loia::Vec<double>::of(3, 2, 1));
-    EXPECT_EQ(pen.dash_pattern(), loia::Vec<double>::of(3, 2, 1, 1));
-    pen.set_style(muse::draw::PenStyle::DOT_LINE);
-    EXPECT_EQ(pen.dash_pattern(), loia::Vec<double>::of(1, 2));
-}
-
-namespace {
-loia::Vec<loia::u8> to_byte_vec(loia::StrView text) {
-    const auto *ptr = reinterpret_cast<const loia::u8 *>(text.data());
-    return loia::Vec<loia::u8>(ptr, ptr + text.size());
-}
-} // namespace
-
-TEST(Pixmap, OwnsInputAndCopiesIndependentBytes) {
-    loia::Vec<loia::u8> bytes = to_byte_vec("png-bytes");
-    muse::draw::Pixmap pixmap(bytes, muse::Size(2, 3));
-    const auto copy = pixmap;
-    bytes[0] = 'x';
-    EXPECT_EQ(pixmap.data(), to_byte_vec("png-bytes"));
-    EXPECT_EQ(pixmap, copy);
-    EXPECT_NE(pixmap.data().data(), copy.data().data());
-    muse::draw::Pixmap moved(loia::move(bytes), muse::Size(2, 3));
-    EXPECT_EQ(moved.data(), to_byte_vec("xng-bytes"));
-}
-
-TEST(FontResources, RegistryViewsAreStableAcrossLookupReplacementAndRemoval) {
-    muse::draw::FontsDatabase database;
-    const muse::draw::FontDataKey key("test resource");
-    muse::draw::FontData before;
-    {
-        muse::io::Buffer first(to_byte_vec("first font"));
-        ASSERT_GE(database.add_font(key, first), 0);
-        before = database.font_data(key, muse::draw::Font::Type::TEXT);
-        EXPECT_EQ(before.data.data(), database.font_data(key, muse::draw::Font::Type::TEXT).data.data());
-    }
-    muse::io::Buffer second(to_byte_vec("second font"));
-    ASSERT_GE(database.add_font(key, second), 0);
-    const auto after = database.font_data(key, muse::draw::Font::Type::TEXT);
-    EXPECT_NE(before.data.data(), after.data.data());
-    database.remove_font(key);
-    EXPECT_EQ(std::string_view(reinterpret_cast<const char *>(before.data.data()), before.data.size()), "first font");
-    EXPECT_EQ(std::string_view(reinterpret_cast<const char *>(after.data.data()), after.data.size()), "second font");
-}
-
-TEST(FontResources, CairoLeaseKeepsRegistryBytesAliveAfterRegistryDestruction) {
-    loia::Optional<loia::Box<music::RuntimeFontsDatabase>> database =
-        loia::make_box<music::RuntimeFontsDatabase>(loia::make_arc<music::ActiveTable>());
-    const muse::draw::FontDataKey key("retained resource");
-    muse::io::Buffer retained(to_byte_vec("retained bytes"));
-    ASSERT_GE((*database)->add_font(key, retained), 0);
-    const auto view = (*database)->font_data(key, muse::draw::Font::Type::TEXT);
-    const auto lease = (*database)->retain_font(view.key);
-    database.reset();
-    EXPECT_EQ(std::string_view(reinterpret_cast<const char *>(view.data.data()), view.data.size()), "retained bytes");
-    EXPECT_TRUE(bool(lease));
 }

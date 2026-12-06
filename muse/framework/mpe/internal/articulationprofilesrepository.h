@@ -38,7 +38,6 @@ struct ArticulationProfilesRepository {
     ArticulationsProfilePtr create_new() const;
     ArticulationsProfilePtr default_profile(const ArticulationFamily family) const;
     ArticulationsProfilePtr load_profile(loia::StrView path) const;
-    void save_profile(loia::StrView path, const ArticulationsProfilePtr profile_ptr);
 
 private:
     io::NativeFileSystem *file_system() const { return &file_system_; }

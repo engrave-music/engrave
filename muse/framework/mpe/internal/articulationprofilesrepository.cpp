@@ -22,13 +22,10 @@
 
 #include "articulationprofilesrepository.h"
 
-#include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/io_error.h>
 #include <loia/json.h>
-#include <loia/span.h>
 #include <loia/str_view.h>
-#include <loia/string.h>
 #include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -71,50 +68,6 @@ ArticulationPattern read_pattern(loia::JsonRef source) {
         pattern.emplace(integer(entry, "patternPosition"), loia::move(segment));
     }
     return pattern;
-}
-
-void write_offsets(loia::JsonWriter &writer, const auto &source) {
-    writer.begin_array();
-    for (const auto &[position, value] : source) {
-        writer.begin_object();
-        writer.key("offsetPosition");
-        writer.write_int(static_cast<int>(position));
-        writer.key("offsetValue");
-        writer.write_int(static_cast<int>(value));
-        writer.end_object();
-    }
-    writer.end_array();
-}
-
-void write_pattern(loia::JsonWriter &writer, const ArticulationPattern &pattern) {
-    writer.begin_array();
-    for (const auto &[position, segment] : pattern) {
-        writer.begin_object();
-        writer.key("arrangementPattern");
-        writer.begin_object();
-        writer.key("durationFactor");
-        writer.write_int(static_cast<int>(segment.arrangement_pattern.duration_factor_value));
-        writer.key("timestampOffset");
-        writer.write_int(static_cast<int>(segment.arrangement_pattern.timestamp_offset_value));
-        writer.end_object();
-
-        writer.key("expressionPattern");
-        writer.begin_object();
-        writer.key("dynamicOffsets");
-        write_offsets(writer, segment.expression_pattern.dynamic_offset_map);
-        writer.end_object();
-
-        writer.key("patternPosition");
-        writer.write_int(static_cast<int>(position));
-
-        writer.key("pitchPattern");
-        writer.begin_object();
-        writer.key("pitchOffsets");
-        write_offsets(writer, segment.pitch_pattern.pitch_offset_map);
-        writer.end_object();
-        writer.end_object();
-    }
-    writer.end_array();
 }
 
 } // namespace
@@ -168,44 +121,4 @@ ArticulationsProfilePtr ArticulationProfilesRepository::load_profile(loia::StrVi
         result->set_pattern(articulation_type_from_string(name), read_pattern(pattern));
     }
     return result;
-}
-
-void ArticulationProfilesRepository::save_profile(loia::StrView path, const ArticulationsProfilePtr profile_ptr) {
-    IF_ASSERT_FAILED(profile_ptr) { return; }
-
-    loia::Vec<loia::Pair<loia::String, const ArticulationPattern *>> patterns;
-    for (const auto &[type, pattern] : (*profile_ptr)->data()) {
-        if (pattern) {
-            patterns.emplace_back(articulation_type_to_string(type), pattern->get());
-        }
-    }
-    loia::stable_sort(patterns.begin(), patterns.end(), [](const auto &a, const auto &b) noexcept { return a.first < b.first; });
-
-    loia::JsonWriter writer(muse::json::k_pretty_archive_opts);
-    writer.begin_object();
-    writer.key("patterns");
-    writer.begin_object();
-    for (loia::usize i = 0; i < patterns.size(); ++i) {
-        if (i + 1 < patterns.size() && patterns[i].first == patterns[i + 1].first) {
-            continue;
-        }
-        writer.key(patterns[i].first.view());
-        write_pattern(writer, *patterns[i].second);
-    }
-    writer.end_object();
-    writer.key("supportedFamilies");
-    writer.begin_array();
-    for (const auto family : (*profile_ptr)->supported_families) {
-        writer.write_string(articulation_family_to_string(family).view());
-    }
-    writer.end_array();
-    writer.end_object();
-
-    loia::String text = writer.take();
-    text.push_back('\n');
-    const loia::IoResult<void> result =
-        file_system()->write_file(path, loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(text.data()), text.size()));
-    if (!result) {
-        LOGE() << "Unable to write MPE Articulation Profile, err: " << result.error().message;
-    }
 }

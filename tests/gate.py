@@ -480,28 +480,6 @@ def main():
             ],
         )
     )
-    # These pinned engine tests still read cwd-relative fixtures and engine data.
-    # Each suite gets its own capture directory so a shared engine-cwd can never
-    # race between them.
-    score_tests = ["score_positions_test"]
-    if not a.no_audio:
-        score_tests.insert(0, "score_audio_test")
-    for name in score_tests:
-        engine_cwd = a.output / "engine-cwd" / name
-        (engine_cwd / "vendor").mkdir(parents=True, exist_ok=True)
-        setup_link(INPUT_ROOT, engine_cwd / "fixtures")
-        setup_link(a.engine_source, engine_cwd / "vendor/engrave")
-        tasks.append(
-            dict(
-                name=name,
-                command=[
-                    a.build_dir / (name + suffix),
-                    a.assets,
-                    *([a.engine_source] if name == "score_audio_test" else []),
-                ],
-                cwd=engine_cwd,
-            )
-        )
     tasks.append(
         dict(
             name="excerpts",

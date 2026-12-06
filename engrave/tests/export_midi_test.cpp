@@ -14,7 +14,6 @@
 #include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/span.h>
-#include <loia/str_view.h>
 #include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -45,11 +44,36 @@ using namespace mu::iex::midi;
 
 engrave::Engine &engine() { return *engrave::test::core_env().engine; }
 
-loia::Optional<loia::Box<engrave::Document>> open_mscx(loia::StrView xml) {
+loia::Optional<loia::Box<engrave::Document>> open_mscx(std::string_view xml) {
     const loia::Span<const loia::u8> bytes(reinterpret_cast<const loia::u8 *>(xml.data()), xml.size());
     auto opened = engine().open(bytes, {.format = engrave::Format::MSCX});
     EXPECT_TRUE(opened) << (opened ? "" : opened.error().message.c_str());
     return opened ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*opened)) : loia::nullopt;
+}
+
+std::string mscx_score(std::string_view name, std::string_view instr_id, std::string_view instr_body, std::string_view measures) {
+    std::string xml = R"(<?xml version="1.0" encoding="UTF-8"?><museScore version="4.60"><Score><Division>480</Division>)"
+                      R"(<Part id="1"><Staff id="1"><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff><trackName>)";
+    xml += name;
+    xml += R"(</trackName><Instrument id=")";
+    xml += instr_id;
+    xml += R"("><trackName>)";
+    xml += name;
+    xml += "</trackName>";
+    xml += instr_body;
+    xml += R"(</Instrument></Part><Staff id="1">)";
+    xml += measures;
+    xml += "</Staff></Score></museScore>";
+    return xml;
+}
+
+std::string piano_score(std::string_view measures) {
+    return mscx_score("Piano", "piano", R"(<Channel><program value="0"/></Channel>)", measures);
+}
+
+std::string violin_score(std::string_view measures) {
+    return mscx_score("Violin", "violin",
+                      R"(<Channel><program value="40"/></Channel><Channel name="pizzicato"><program value="45"/></Channel>)", measures);
 }
 
 MidiFile parse_smf(loia::Span<const loia::u8> bytes) {
@@ -59,6 +83,12 @@ MidiFile parse_smf(loia::Span<const loia::u8> bytes) {
     MidiFile mf;
     EXPECT_TRUE(mf.read(&buf));
     return mf;
+}
+
+MidiFile export_smf(engrave::Document &doc, bool midi_rpns = true) {
+    const auto exported = doc.export_score({.format = engrave::Format::MIDI, .midi_rpns = midi_rpns});
+    EXPECT_TRUE(exported) << (exported ? "" : exported.error().message.c_str());
+    return exported ? parse_smf(*exported) : MidiFile{};
 }
 
 int track_port(const MidiTrack &track) {
@@ -106,62 +136,27 @@ TEST(ExportMidi, OverlappingSamePitchUnisonsDoNotCutOffEarly) {
     // Measure 1: staggered overlap C4 [0..960] + C4 [480..1440]
     // Measure 2: nested overlap D4 [1920..3840] + D4 [2400..2880]
     // Measure 3: simultaneous unison E4 [3840..4320] + E4 [3840..4800]
-    constexpr std::string_view mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.60">
-  <Score>
-    <Division>480</Division>
-    <Part id="1">
-      <Staff id="1"><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff>
-      <trackName>Piano</trackName>
-      <Instrument id="piano">
-        <trackName>Piano</trackName>
-        <Channel><program value="0"/></Channel>
-      </Instrument>
-    </Part>
-    <Staff id="1">
+    const std::string mscx = piano_score(R"(
       <Measure>
-        <voice>
-          <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-          <Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-          <Rest><durationType>half</durationType></Rest>
-        </voice>
-        <voice>
-          <Rest><durationType>quarter</durationType></Rest>
-          <Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-          <Rest><durationType>quarter</durationType></Rest>
-        </voice>
+        <voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+          <Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord><Rest><durationType>half</durationType></Rest></voice>
+        <voice><Rest><durationType>quarter</durationType></Rest>
+          <Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord><Rest><durationType>quarter</durationType></Rest></voice>
       </Measure>
       <Measure>
-        <voice>
-          <Chord><durationType>whole</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
-        </voice>
-        <voice>
-          <Rest><durationType>quarter</durationType></Rest>
-          <Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
-          <Rest><durationType>half</durationType></Rest>
-        </voice>
+        <voice><Chord><durationType>whole</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord></voice>
+        <voice><Rest><durationType>quarter</durationType></Rest>
+          <Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord><Rest><durationType>half</durationType></Rest></voice>
       </Measure>
       <Measure>
-        <voice>
-          <Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
-          <Rest><durationType>half</durationType></Rest>
-          <Rest><durationType>quarter</durationType></Rest>
-        </voice>
-        <voice>
-          <Chord><durationType>half</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
-          <Rest><durationType>half</durationType></Rest>
-        </voice>
-      </Measure>
-    </Staff>
-  </Score>
-</museScore>)";
+        <voice><Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+          <Rest><durationType>half</durationType></Rest><Rest><durationType>quarter</durationType></Rest></voice>
+        <voice><Chord><durationType>half</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord><Rest><durationType>half</durationType></Rest></voice>
+      </Measure>)");
 
     auto doc = open_mscx(mscx);
     ASSERT_TRUE(doc);
-    const auto exported = (*doc)->export_score({.format = engrave::Format::MIDI});
-    ASSERT_TRUE(exported) << exported.error().message.c_str();
-
-    const MidiFile mf = parse_smf(*exported);
+    const MidiFile mf = export_smf(**doc);
     ASSERT_EQ(mf.tracks().size(), 1u);
     const std::vector<NoteSpan> spans = collect_note_spans(mf.tracks()[0]);
 
@@ -195,68 +190,22 @@ TEST(ExportMidi, OverlappingSamePitchUnisonsDoNotCutOffEarly) {
 TEST(ExportMidi, ConcurrentGuitarBendsIsolateOnDynamicMelodicChannelsAndScaleWithRpns) {
     // Measure 1: Voice 1 holds unbent E4 (64) across the measure while Voice 2 bends G3 (55) up +2 semitones.
     // Measure 2: Voice 1 bends G3 (55) up +2 semitones while Voice 2 simultaneously bends B3 (59) up +1 semitone.
-    constexpr std::string_view mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.60">
-  <Score>
-    <Division>480</Division>
-    <Part id="1">
-      <Staff id="1"><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff>
-      <trackName>Guitar</trackName>
-      <Instrument id="guitar-steel">
-        <trackName>Guitar</trackName>
-        <StringData>
-          <frets>19</frets>
-          <string>40</string><string>45</string><string>50</string>
-          <string>55</string><string>59</string><string>64</string>
-        </StringData>
-        <Channel><program value="25"/><volume value="100"/><pan value="64"/></Channel>
-      </Instrument>
-    </Part>
-    <Staff id="1">
-      <Measure>
-        <voice>
-          <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-          <Chord>
-            <durationType>whole</durationType>
-            <Note><pitch>64</pitch><tpc>18</tpc><string>0</string><fret>0</fret></Note>
-          </Chord>
-        </voice>
-        <voice>
-          <Chord>
-            <durationType>half</durationType>
-            <Note><pitch>55</pitch><tpc>15</tpc><string>2</string><fret>0</fret></Note>
-          </Chord>
-          <Chord>
-            <durationType>half</durationType>
-            <Note><pitch>57</pitch><tpc>17</tpc><string>2</string><fret>2</fret></Note>
-          </Chord>
-        </voice>
+    const std::string mscx = mscx_score(
+        "Guitar", "guitar-steel",
+        R"(<StringData><frets>19</frets><string>40</string><string>45</string><string>50</string><string>55</string><string>59</string><string>64</string></StringData>)"
+        R"(<Channel><program value="25"/><volume value="100"/><pan value="64"/></Channel>)",
+        R"(<Measure>
+        <voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+          <Chord><durationType>whole</durationType><Note><pitch>64</pitch><tpc>18</tpc><string>0</string><fret>0</fret></Note></Chord></voice>
+        <voice><Chord><durationType>half</durationType><Note><pitch>55</pitch><tpc>15</tpc><string>2</string><fret>0</fret></Note></Chord>
+          <Chord><durationType>half</durationType><Note><pitch>57</pitch><tpc>17</tpc><string>2</string><fret>2</fret></Note></Chord></voice>
       </Measure>
       <Measure>
-        <voice>
-          <Chord>
-            <durationType>half</durationType>
-            <Note><pitch>55</pitch><tpc>15</tpc><string>2</string><fret>0</fret></Note>
-          </Chord>
-          <Chord>
-            <durationType>half</durationType>
-            <Note><pitch>57</pitch><tpc>17</tpc><string>2</string><fret>2</fret></Note>
-          </Chord>
-        </voice>
-        <voice>
-          <Chord>
-            <durationType>half</durationType>
-            <Note><pitch>59</pitch><tpc>19</tpc><string>1</string><fret>0</fret></Note>
-          </Chord>
-          <Chord>
-            <durationType>half</durationType>
-            <Note><pitch>60</pitch><tpc>14</tpc><string>1</string><fret>1</fret></Note>
-          </Chord>
-        </voice>
-      </Measure>
-    </Staff>
-  </Score>
-</museScore>)";
+        <voice><Chord><durationType>half</durationType><Note><pitch>55</pitch><tpc>15</tpc><string>2</string><fret>0</fret></Note></Chord>
+          <Chord><durationType>half</durationType><Note><pitch>57</pitch><tpc>17</tpc><string>2</string><fret>2</fret></Note></Chord></voice>
+        <voice><Chord><durationType>half</durationType><Note><pitch>59</pitch><tpc>19</tpc><string>1</string><fret>0</fret></Note></Chord>
+          <Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc><string>1</string><fret>1</fret></Note></Chord></voice>
+      </Measure>)");
 
     auto doc = open_mscx(mscx);
     ASSERT_TRUE(doc);
@@ -272,13 +221,8 @@ TEST(ExportMidi, ConcurrentGuitarBendsIsolateOnDynamicMelodicChannelsAndScaleWit
     ASSERT_NE(master->add_guitar_bend(GuitarBendType::BEND, note_at(1920, 0), note_at(2880, 0)), nullptr);
     ASSERT_NE(master->add_guitar_bend(GuitarBendType::BEND, note_at(1920, 1), note_at(2880, 1)), nullptr);
 
-    const auto rpn_on = (*doc)->export_score({.format = engrave::Format::MIDI, .midi_rpns = true});
-    const auto rpn_off = (*doc)->export_score({.format = engrave::Format::MIDI, .midi_rpns = false});
-    ASSERT_TRUE(rpn_on) << rpn_on.error().message.c_str();
-    ASSERT_TRUE(rpn_off) << rpn_off.error().message.c_str();
-
-    const MidiFile mf_on = parse_smf(*rpn_on);
-    const MidiFile mf_off = parse_smf(*rpn_off);
+    const MidiFile mf_on = export_smf(**doc, true);
+    const MidiFile mf_off = export_smf(**doc, false);
     ASSERT_EQ(mf_on.tracks().size(), 1u);
     ASSERT_EQ(mf_off.tracks().size(), 1u);
 
@@ -389,12 +333,12 @@ TEST(ExportMidi, WriteBudgetRejectsDuringPlaybackScoreConstruction) {
     std::uint64_t first_charge = 0;
     int charge_calls = 0;
     PlaybackScoreBuilder builder;
-    EXPECT_THROW(std::ignore = builder.build(master, {},
-                                             [&](std::uint64_t bytes) {
-                                                 ++charge_calls;
-                                                 first_charge = bytes;
-                                                 throw BudgetHit{};
-                                             }),
+    EXPECT_THROW(loia::ignore = builder.build(master, {},
+                                              [&](std::uint64_t bytes) {
+                                                  ++charge_calls;
+                                                  first_charge = bytes;
+                                                  throw BudgetHit{};
+                                              }),
                  BudgetHit);
     EXPECT_EQ(charge_calls, 1);
     EXPECT_GT(first_charge, 0u);
@@ -402,56 +346,21 @@ TEST(ExportMidi, WriteBudgetRejectsDuringPlaybackScoreConstruction) {
 
 TEST(ExportMidi, ExpressionCC11TracksArticulationChannelSwitches) {
     // Violin (supports single-note dynamics) switching from arco (ch 0) to pizzicato (ch 1) across a crescendo.
-    constexpr std::string_view mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.60">
-  <Score>
-    <Division>480</Division>
-    <Part id="1">
-      <Staff id="1"><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff>
-      <trackName>Violin</trackName>
-      <Instrument id="violin">
-        <trackName>Violin</trackName>
-        <Channel><program value="40"/></Channel>
-        <Channel name="pizzicato"><program value="45"/></Channel>
-      </Instrument>
-    </Part>
-    <Staff id="1">
-      <Measure>
-        <voice>
-          <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-          <Dynamic><subtype>p</subtype></Dynamic>
-          <Spanner type="HairPin">
-            <HairPin><subtype>0</subtype></HairPin>
-            <next><location><measures>1</measures><fractions>1/2</fractions></location></next>
-          </Spanner>
-          <Chord><durationType>half</durationType><Note><pitch>69</pitch><tpc>17</tpc></Note></Chord>
-          <Chord><durationType>half</durationType><Note><pitch>71</pitch><tpc>19</tpc></Note></Chord>
-        </voice>
-      </Measure>
-      <Measure>
-        <voice>
-          <PlayTechAnnotation>
-            <playTechType>pizzicato</playTechType>
-            <text>pizz.</text>
-          </PlayTechAnnotation>
-          <Chord><durationType>half</durationType><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>
-          <Spanner type="HairPin">
-            <prev><location><measures>-1</measures><fractions>-1/2</fractions></location></prev>
-          </Spanner>
-          <Dynamic><subtype>ff</subtype></Dynamic>
-          <Chord><durationType>half</durationType><Note><pitch>74</pitch><tpc>16</tpc></Note></Chord>
-        </voice>
-      </Measure>
-    </Staff>
-  </Score>
-</museScore>)";
+    const std::string mscx = violin_score(R"(
+      <Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Dynamic><subtype>p</subtype></Dynamic>
+        <Spanner type="HairPin"><HairPin><subtype>0</subtype></HairPin>
+          <next><location><measures>1</measures><fractions>1/2</fractions></location></next></Spanner>
+        <Chord><durationType>half</durationType><Note><pitch>69</pitch><tpc>17</tpc></Note></Chord>
+        <Chord><durationType>half</durationType><Note><pitch>71</pitch><tpc>19</tpc></Note></Chord></voice></Measure>
+      <Measure><voice><PlayTechAnnotation><playTechType>pizzicato</playTechType><text>pizz.</text></PlayTechAnnotation>
+        <Chord><durationType>half</durationType><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>
+        <Spanner type="HairPin"><prev><location><measures>-1</measures><fractions>-1/2</fractions></location></prev></Spanner>
+        <Dynamic><subtype>ff</subtype></Dynamic>
+        <Chord><durationType>half</durationType><Note><pitch>74</pitch><tpc>16</tpc></Note></Chord></voice></Measure>)");
 
     auto doc = open_mscx(mscx);
     ASSERT_TRUE(doc);
-    const auto exported = (*doc)->export_score({.format = engrave::Format::MIDI});
-    ASSERT_TRUE(exported) << exported.error().message.c_str();
-
-    const MidiFile mf = parse_smf(*exported);
+    const MidiFile mf = export_smf(**doc);
     ASSERT_EQ(mf.tracks().size(), 1u);
 
     loia::BTreeSet<uint8_t> note_channels;
@@ -474,49 +383,19 @@ TEST(ExportMidi, ExpressionCC11TracksArticulationChannelSwitches) {
 TEST(ExportMidi, NestedSostenutoSpansReleaseAtOuterEnd) {
     // Voice 1 whole note at tick 0 with LaissezVib spans [192..4032];
     // Voice 2 quarter note at tick 480 with LaissezVib spans [528..3888] (strictly nested inside Voice 1).
-    constexpr std::string_view mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.60">
-  <Score>
-    <Division>480</Division>
-    <Part id="1">
-      <Staff id="1"><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff>
-      <trackName>Piano</trackName>
-      <Instrument id="piano">
-        <trackName>Piano</trackName>
-        <Channel><program value="0"/></Channel>
-      </Instrument>
-    </Part>
-    <Staff id="1">
+    const std::string mscx = piano_score(R"(
       <Measure>
-        <voice>
-          <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-          <Chord>
-            <durationType>whole</durationType>
-            <Note><pitch>60</pitch><tpc>14</tpc><LaissezVib/></Note>
-          </Chord>
-        </voice>
-        <voice>
-          <Rest><durationType>quarter</durationType></Rest>
-          <Chord>
-            <durationType>quarter</durationType>
-            <Note><pitch>64</pitch><tpc>18</tpc><LaissezVib/></Note>
-          </Chord>
-          <Rest><durationType>half</durationType></Rest>
-        </voice>
+        <voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+          <Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc><LaissezVib/></Note></Chord></voice>
+        <voice><Rest><durationType>quarter</durationType></Rest>
+          <Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc><LaissezVib/></Note></Chord>
+          <Rest><durationType>half</durationType></Rest></voice>
       </Measure>
-      <Measure>
-        <voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice>
-      </Measure>
-    </Staff>
-  </Score>
-</museScore>)";
+      <Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>)");
 
     auto doc = open_mscx(mscx);
     ASSERT_TRUE(doc);
-    const auto exported = (*doc)->export_score({.format = engrave::Format::MIDI});
-    ASSERT_TRUE(exported) << exported.error().message.c_str();
-
-    const MidiFile mf = parse_smf(*exported);
+    const MidiFile mf = export_smf(**doc);
     ASSERT_EQ(mf.tracks().size(), 1u);
 
     std::vector<std::pair<int, int>> cc66;
@@ -534,31 +413,11 @@ TEST(ExportMidi, NestedSostenutoSpansReleaseAtOuterEnd) {
 }
 
 TEST(ExportMidi, TempoMultiplierMatchesTempoTimelineElapsedTime) {
-    constexpr std::string_view mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.60">
-  <Score>
-    <Division>480</Division>
-    <Part id="1">
-      <Staff id="1"><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff>
-      <trackName>Piano</trackName>
-      <Instrument id="piano">
-        <trackName>Piano</trackName>
-        <Channel><program value="0"/></Channel>
-      </Instrument>
-    </Part>
-    <Staff id="1">
-      <Measure>
-        <voice>
-          <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-          <Tempo><tempo>2</tempo><text>120</text></Tempo>
-          <Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-          <Breath><symbol>caesura</symbol><pause>2</pause></Breath>
-          <Chord><durationType>half</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
-        </voice>
-      </Measure>
-    </Staff>
-  </Score>
-</museScore>)";
+    const std::string mscx = piano_score(R"(
+      <Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Tempo><tempo>2</tempo><text>120</text></Tempo>
+        <Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+        <Breath><symbol>caesura</symbol><pause>2</pause></Breath>
+        <Chord><durationType>half</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord></voice></Measure>)");
 
     auto doc = open_mscx(mscx);
     ASSERT_TRUE(doc);
@@ -570,9 +429,7 @@ TEST(ExportMidi, TempoMultiplierMatchesTempoTimelineElapsedTime) {
     // Nominal time before caesura (2 beats at 2 bps = 1.0s) + 2.0s pause = 3.0s; at 2x multiplier = 1.5s.
     EXPECT_NEAR(expected_second_note_secs, 1.5, 1e-3);
 
-    const auto exported = (*doc)->export_score({.format = engrave::Format::MIDI});
-    ASSERT_TRUE(exported) << exported.error().message.c_str();
-    const MidiFile mf = parse_smf(*exported);
+    const MidiFile mf = export_smf(**doc);
     ASSERT_EQ(mf.tracks().size(), 1u);
 
     std::vector<std::pair<int, int>> tempo_us_events;
@@ -608,38 +465,11 @@ TEST(ExportMidi, TempoMultiplierMatchesTempoTimelineElapsedTime) {
 }
 
 TEST(ExportMidi, MultiPortArticulationChannelRoutesToMatchingPortTrack) {
-    constexpr std::string_view mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.60">
-  <Score>
-    <Division>480</Division>
-    <Part id="1">
-      <Staff id="1"><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff>
-      <trackName>Violin</trackName>
-      <Instrument id="violin">
-        <trackName>Violin</trackName>
-        <Channel><program value="40"/></Channel>
-        <Channel name="pizzicato"><program value="45"/></Channel>
-      </Instrument>
-    </Part>
-    <Staff id="1">
-      <Measure>
-        <voice>
-          <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-          <Chord><durationType>whole</durationType><Note><pitch>69</pitch><tpc>17</tpc></Note></Chord>
-        </voice>
-      </Measure>
-      <Measure>
-        <voice>
-          <PlayTechAnnotation>
-            <playTechType>pizzicato</playTechType>
-            <text>pizz.</text>
-          </PlayTechAnnotation>
-          <Chord><durationType>whole</durationType><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord>
-        </voice>
-      </Measure>
-    </Staff>
-  </Score>
-</museScore>)";
+    const std::string mscx = violin_score(R"(
+      <Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+        <Chord><durationType>whole</durationType><Note><pitch>69</pitch><tpc>17</tpc></Note></Chord></voice></Measure>
+      <Measure><voice><PlayTechAnnotation><playTechType>pizzicato</playTechType><text>pizz.</text></PlayTechAnnotation>
+        <Chord><durationType>whole</durationType><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord></voice></Measure>)");
 
     auto doc = open_mscx(mscx);
     ASSERT_TRUE(doc);
@@ -654,10 +484,7 @@ TEST(ExportMidi, MultiPortArticulationChannelRoutesToMatchingPortTrack) {
     ASSERT_NE(pizz, nullptr);
     master->update_midi_mapping(pizz, part, /*midi_port=*/1, /*midi_channel=*/2);
 
-    const auto exported = (*doc)->export_score({.format = engrave::Format::MIDI});
-    ASSERT_TRUE(exported) << exported.error().message.c_str();
-
-    const MidiFile mf = parse_smf(*exported);
+    const MidiFile mf = export_smf(**doc);
     ASSERT_EQ(mf.tracks().size(), 2u) << "pizzicato channel on port 1 must route to a track with META_PORT_CHANGE(1)";
     EXPECT_EQ(track_port(mf.tracks()[0]), 0);
     EXPECT_EQ(track_port(mf.tracks()[1]), 1);
@@ -699,40 +526,27 @@ TEST(MidiTupletVoice, SetVoicesFromPrevBarsPropagatesToPrecedingEntryAndTerminat
     const ReducedFraction basic_quant(1, 4);
 
     MidiTimeline<MidiChord> chords;
+    auto add_chord = [&](ReducedFraction on, ReducedFraction off, int pitch, int voice, int bar) {
+        MidiChord c;
+        c.voice = voice;
+        c.bar_index = bar;
+        c.notes.push_back(mu::iex::midi::MidiNote{.pitch = pitch, .velo = 80, .off_time = off});
+        return chords.insert(on, c);
+    };
+    const auto prev_id = add_chord({3, 4}, {5, 4}, 60, 1, 0);
+    const auto t1_id = add_chord({1, 1}, {3, 2}, 64, 0, 1);
+    const auto t2_id = add_chord({3, 2}, {2, 1}, 67, 0, 1);
 
-    MidiChord prev_chord;
-    prev_chord.voice = 1;
-    prev_chord.bar_index = 0;
-    prev_chord.notes.push_back(mu::iex::midi::MidiNote{.pitch = 60, .velo = 80, .off_time = ReducedFraction(5, 4)});
-    const auto prev_id = chords.insert(ReducedFraction(3, 4), prev_chord);
-
-    MidiChord t1_chord;
-    t1_chord.voice = 0;
-    t1_chord.bar_index = 1;
-    t1_chord.notes.push_back(mu::iex::midi::MidiNote{.pitch = 64, .velo = 80, .off_time = ReducedFraction(3, 2)});
-    const auto t1_id = chords.insert(ReducedFraction(1, 1), t1_chord);
-
-    MidiChord t2_chord;
-    t2_chord.voice = 0;
-    t2_chord.bar_index = 1;
-    t2_chord.notes.push_back(mu::iex::midi::MidiNote{.pitch = 67, .velo = 80, .off_time = ReducedFraction(2, 1)});
-    const auto t2_id = chords.insert(ReducedFraction(3, 2), t2_chord);
-
-    MidiTuplet::TupletInfo tuplet1;
-    tuplet1.id = 1;
-    tuplet1.on_time = ReducedFraction(1, 1);
-    tuplet1.len = ReducedFraction(1, 2);
-    tuplet1.tuplet_number = 3;
-    tuplet1.chords.insert({chords.tick(t1_id), t1_id});
-
-    MidiTuplet::TupletInfo tuplet2;
-    tuplet2.id = 2;
-    tuplet2.on_time = ReducedFraction(3, 2);
-    tuplet2.len = ReducedFraction(1, 2);
-    tuplet2.tuplet_number = 3;
-    tuplet2.chords.insert({chords.tick(t2_id), t2_id});
-
-    auto tuplets = loia::Vec<MidiTuplet::TupletInfo>::of(tuplet1, tuplet2);
+    auto make_tuplet = [&](int id, ReducedFraction on, MidiEventId cid) {
+        MidiTuplet::TupletInfo t;
+        t.id = id;
+        t.on_time = on;
+        t.len = ReducedFraction(1, 2);
+        t.tuplet_number = 3;
+        t.chords.insert({chords.tick(cid), cid});
+        return t;
+    };
+    auto tuplets = loia::Vec<MidiTuplet::TupletInfo>::of(make_tuplet(1, {1, 1}, t1_id), make_tuplet(2, {3, 2}, t2_id));
     const int pending_ids[] = {1, 2};
     auto pending_tuplets = loia::BTreeSet<int>::from_span(pending_ids);
     loia::HashSet<mu::iex::midi::MidiEventId> pending_non_tuplets;

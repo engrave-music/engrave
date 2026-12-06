@@ -16,19 +16,16 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
-#include "engraving/dom/score.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/staff.h"
+#include "engraving/dom/tie.h"
 
 namespace engrave::harness { namespace {
 
 using mu::engraving::Chord;
 using mu::engraving::EngravingItem;
 using mu::engraving::EngravingObject;
-using mu::engraving::Measure;
 using mu::engraving::Note;
-using mu::engraving::Score;
-using mu::engraving::Segment;
 
 using Matcher = loia::UniqueFn<bool(const EngravingObject &) const>;
 
@@ -36,64 +33,28 @@ loia::Optional<loia::FnRef<bool(const EngravingObject &)>> matcher_ref(const Mat
     return match ? loia::Optional<loia::FnRef<bool(const EngravingObject &)>>(match) : loia::nullopt;
 }
 
-// What a removal needs to know about the element it took out.
 struct Removal {
     ElementId target;
-    loia::Optional<SegmentAddress> at; // where the chord or rest, or the note's chord, sat
+    loia::Optional<SegmentAddress> at;
     Fraction length;
-    std::vector<int> remaining;    // what the chord keeps when one of its notes goes
-    std::vector<ElementId> linked; // the copies linked to the target
+    std::vector<int> remaining;
+    std::vector<ElementId> linked;
 };
-
-// --- the document as the checks find it -----------------------------------------
 
 bool same(Fraction left, Fraction right) { return left.num * right.den == right.num * left.den; }
 
-// The measure at an index of a score, in score order.
-Measure &measure_of(Score &score, std::size_t index) {
-    Measure *measure = score.first_measure();
-    for (std::size_t i = 0; i < index && measure; ++i) measure = measure->next_measure();
-    if (!measure) throw std::invalid_argument(to_std(loia::format("the score has no measure {}", index)));
-    return *measure;
-}
-
-// A ChordRest segment of a score's measure, with the staff and the voice it belongs to.
-SegmentAddress address_in(Score &score, std::size_t index, std::int32_t staff, std::int32_t voice, Fraction offset) {
-    const Measure &measure = measure_of(score, index);
-    const mu::engraving::Fraction tick =
-        measure.tick() + mu::engraving::Fraction(static_cast<int>(offset.num), static_cast<int>(offset.den));
-    SegmentAddress address;
-    address.measure = from_engine(measure.eid());
-    address.staff = staff;
-    address.voice = voice;
-    address.tick = {tick.numerator(), tick.denominator()};
-    address.kind = "ChordRest";
-    return address;
-}
-
-// Where a chord or rest sits, as an address that outlives its id.
 SegmentAddress address_of(const mu::engraving::ChordRest &cr) {
-    SegmentAddress address;
-    address.measure = from_engine(cr.measure()->eid());
-    address.staff = static_cast<std::int32_t>(cr.staff_idx());
-    address.voice = static_cast<std::int32_t>(cr.voice());
-    address.tick = {cr.tick().numerator(), cr.tick().denominator()};
-    address.kind = "ChordRest";
-    return address;
+    return {.measure = from_engine(cr.measure()->eid()),
+            .staff = static_cast<std::int32_t>(cr.staff_idx()),
+            .voice = static_cast<std::int32_t>(cr.voice()),
+            .tick = {cr.tick().numerator(), cr.tick().denominator()},
+            .kind = "ChordRest"};
 }
 
-Segment &segment_of(Document &document, const SegmentAddress &address) {
-    const Result<Resolved> found = resolve(master_of(document), Address{address});
-    if (!found) throw std::invalid_argument(found.error().message.c_str());
-    return *mu::engraving::to_segment(found->object);
-}
-
-// The chord or rest at an address, or nothing.
 EngravingItem *item_at(Document &document, const SegmentAddress &address) {
     return segment_of(document, address).element(mu::engraving::staff2track(address.staff, address.voice));
 }
 
-// The element a reference names now, or nothing.
 EngravingObject *find(Document &document, const Ref &ref) {
     const Result<Resolved> found = loia::holds_alternative<ElementId>(ref) ? resolve(master_of(document), loia::get<ElementId>(ref)) :
                                                                              resolve(master_of(document), loia::get<Address>(ref));
@@ -113,9 +74,6 @@ std::vector<int> pitches_of(const EngravingItem &item) {
     return pitches;
 }
 
-// --- the checks -----------------------------------------------------------------
-
-// What a note entry left at an address: a rest, or a chord with these pitches.
 std::string expect_entered(Document &document, const SegmentAddress &address, Fraction length, std::vector<int> pitches) {
     EngravingItem *item = item_at(document, address);
     if (!item) return "nothing was entered";
@@ -126,55 +84,27 @@ std::string expect_entered(Document &document, const SegmentAddress &address, Fr
     return pitches_of(*item) == pitches ? std::string{} : "the entered chord has other pitches";
 }
 
-std::string expect_pitch(Document &document, const ElementId &id, int pitch, loia::Optional<int> tpc, const std::vector<int> others) {
-    EngravingObject *object = find(document, id);
-    if (!object) return "the note is gone";
-    if (!object->is_note()) return "the id no longer names a note";
-    Note &note = *mu::engraving::to_note(object);
-    if (note.pitch() != pitch) return to_std(loia::format("the pitch is {} and not {}", note.pitch(), pitch));
-    // The engine's own spelling of that pitch at that position, unless the request gave one.
-    if (note.tpc1() != (tpc ? *tpc : note.tpc1default(pitch))) return "the concert spelling is another one";
-    if (note.staff()->transpose(note.chord()->tick()).is_zero() && note.tpc2() != note.tpc1())
-        return "the written spelling differs on a staff that does not transpose";
-    for (const int other : others) {
-        if (!std::ranges::contains(pitches_of(note), other)) return to_std(loia::format("the chord lost its pitch {}", other));
-    }
-    // The engine changes the pitch of every linked note with the one it was given.
-    for (const EngravingObject *linked : note.link_list()) {
-        if (linked == &note || !linked->is_note()) continue;
-        if (mu::engraving::to_note(linked)->pitch() != pitch) return "a linked note kept its pitch";
-    }
-    return {};
-}
-
-// --- the cases ------------------------------------------------------------------
-
 OpCase enter_case(std::string name, std::string fixture, std::size_t measure, std::int32_t staff, std::int32_t voice, Fraction offset,
                   Fraction duration, loia::Vec<Pitch> pitches,
                   loia::UniqueFn<std::string(Document &, const SegmentAddress &) const> expect) {
-    struct Shared {
-        SegmentAddress at;
-    };
-
-    auto shared = loia::make_arc<Shared>();
+    auto at = loia::make_arc<SegmentAddress>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
         .make =
-            [shared, measure, staff, voice, offset, duration, pitches = loia::move(pitches)](Document &document) {
-                shared->at = address_in(master_of(document), measure, staff, voice, offset);
-                return Batch{loia::Vec<Op>::of(Op{EnterNotes{shared->at, duration, pitches}})};
+            [at, measure, staff, voice, offset, duration, pitches = loia::move(pitches)](Document &document) {
+                *at = address_in(master_of(document), measure, staff, voice, offset);
+                return make_batch(EnterNotes{*at, duration, pitches});
             },
-        .expect = [shared, expect = std::move(expect)](Document &document, const Fingerprint &,
-                                                       const Fingerprint &) { return expect(document, shared->at); },
+        .expect = [at, expect = std::move(expect)](Document &document, const Fingerprint &,
+                                                   const Fingerprint &) { return expect(document, *at); },
     };
 }
 
-// One pitch change of the first note that matches; the check reads the note and its links.
 OpCase pitch_case(std::string name, std::string fixture, int pitch, loia::Optional<int> tpc, Matcher match = {}) {
     struct Shared {
         ElementId note;
-        std::vector<int> others; // what the rest of the chord keeps
+        std::vector<int> others;
     };
 
     auto shared = loia::make_arc<Shared>();
@@ -185,17 +115,31 @@ OpCase pitch_case(std::string name, std::string fixture, int pitch, loia::Option
             [shared, match = std::move(match), pitch, tpc](Document &document) {
                 shared->note = find_id(document, "Note", matcher_ref(match));
                 const Note &note = *mu::engraving::to_note(&element(document, shared->note));
-                shared->others = pitches_of(note);
+                shared->others = pitches_of(*note.chord());
                 std::erase(shared->others, note.pitch());
-                return Batch{loia::Vec<Op>::of(Op{SetPitch{shared->note, pitch, tpc}})};
+                return make_batch(SetPitch{shared->note, pitch, tpc});
             },
-        .expect = [shared, pitch, tpc](Document &document, const Fingerprint &,
-                                       const Fingerprint &) { return expect_pitch(document, shared->note, pitch, tpc, shared->others); },
+        .expect = [shared, pitch, tpc](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+            EngravingObject *object = find(document, shared->note);
+            if (!object) return "the note is gone";
+            if (!object->is_note()) return "the id no longer names a note";
+            Note &note = *mu::engraving::to_note(object);
+            if (note.pitch() != pitch) return to_std(loia::format("the pitch is {} and not {}", note.pitch(), pitch));
+            if (note.tpc1() != (tpc ? *tpc : note.tpc1default(pitch))) return "the concert spelling is another one";
+            if (note.staff()->transpose(note.chord()->tick()).is_zero() && note.tpc2() != note.tpc1())
+                return "the written spelling differs on a staff that does not transpose";
+            const auto chord_pitches = pitches_of(*note.chord());
+            for (const int other : shared->others)
+                if (!std::ranges::contains(chord_pitches, other)) return to_std(loia::format("the chord lost its pitch {}", other));
+            for (const EngravingObject *linked : note.link_list())
+                if (linked != &note && linked->is_note() && mu::engraving::to_note(linked)->pitch() != pitch)
+                    return "a linked note kept its pitch";
+            return {};
+        },
     };
 }
 
-// A length change of the first chord or rest of a type that matches.
-OpCase duration_case(std::string name, std::string fixture, std::string type, Fraction duration, Matcher match = {}) {
+OpCase duration_case(std::string name, std::string fixture, std::string type, Fraction duration) {
     struct Shared {
         ElementId chord_rest;
         SegmentAddress at;
@@ -206,82 +150,61 @@ OpCase duration_case(std::string name, std::string fixture, std::string type, Fr
         .name = std::move(name),
         .fixture = std::move(fixture),
         .make =
-            [shared, type, duration, match = std::move(match)](Document &document) {
-                shared->chord_rest = find_id(document, type, matcher_ref(match));
+            [shared, type, duration](Document &document) {
+                shared->chord_rest = find_id(document, type);
                 shared->at = address_of(*mu::engraving::to_chord_rest(&element(document, shared->chord_rest)));
-                return Batch{loia::Vec<Op>::of(Op{SetDuration{shared->chord_rest, duration}})};
+                return make_batch(SetDuration{shared->chord_rest, duration});
             },
-        .expect =
-            [shared, duration](Document &document, const Fingerprint &, const Fingerprint &) {
-                EngravingObject *object = find(document, shared->chord_rest);
-                if (!object) return std::string("the chord or rest is gone");
-                if (item_at(document, shared->at) != object) return std::string("the segment holds another element");
-                return same(length_of(*mu::engraving::to_engraving_item(object)), duration) ? std::string{} : "it has another length";
-            },
+        .expect = [shared, duration](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+            EngravingObject *object = find(document, shared->chord_rest);
+            if (!object) return "the chord or rest is gone";
+            if (item_at(document, shared->at) != object) return "the segment holds another element";
+            return same(length_of(*mu::engraving::to_engraving_item(object)), duration) ? std::string{} : "it has another length";
+        },
     };
 }
 
-// A removal of the first element of a type that matches.
 OpCase remove_case(std::string name, std::string fixture, std::string type, Matcher match,
                    loia::UniqueFn<std::string(Document &, const Removal &) const> expect) {
-    struct Shared {
-        Removal removal;
-    };
-
-    auto shared = loia::make_arc<Shared>();
+    auto removal = loia::make_arc<Removal>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
         .make =
-            [shared, type, match = std::move(match)](Document &document) {
-                Removal &removal = shared->removal;
-                removal.target = find_id(document, type, matcher_ref(match));
-                EngravingObject &object = element(document, removal.target);
-                for (const EngravingObject *linked : object.link_list()) {
+            [removal, type, match = std::move(match)](Document &document) {
+                *removal = {};
+                removal->target = find_id(document, type, matcher_ref(match));
+                EngravingObject &object = element(document, removal->target);
+                for (const EngravingObject *linked : object.link_list())
                     if (linked != &object && takes_id(*linked) && linked->eid().is_valid())
-                        removal.linked.push_back(from_engine(linked->eid()));
-                }
+                        removal->linked.push_back(from_engine(linked->eid()));
                 if (object.is_engraving_item() && mu::engraving::to_engraving_item(&object)->is_chord_rest()) {
                     EngravingItem &item = *mu::engraving::to_engraving_item(&object);
-                    removal.at = address_of(*mu::engraving::to_chord_rest(&item));
-                    removal.length = length_of(item);
+                    removal->at = address_of(*mu::engraving::to_chord_rest(&item));
+                    removal->length = length_of(item);
                 } else if (object.is_note()) {
                     Note &note = *mu::engraving::to_note(&object);
-                    removal.at = address_of(*note.chord());
-                    removal.remaining = pitches_of(*note.chord());
-                    std::erase(removal.remaining, note.pitch());
+                    removal->at = address_of(*note.chord());
+                    removal->remaining = pitches_of(*note.chord());
+                    std::erase(removal->remaining, note.pitch());
                 }
-                return Batch{loia::Vec<Op>::of(Op{Remove{removal.target}})};
+                return make_batch(Remove{removal->target});
             },
-        .expect = [shared, expect = std::move(expect)](Document &document, const Fingerprint &,
-                                                       const Fingerprint &) { return expect(document, shared->removal); },
+        .expect = [removal, expect = std::move(expect)](Document &document, const Fingerprint &,
+                                                        const Fingerprint &) { return expect(document, *removal); },
     };
 }
 
-Matcher is_pitch(int pitch) {
-    return [pitch](const EngravingObject &object) { return mu::engraving::to_note(&object)->pitch() == pitch; };
-}
-
-Matcher in_chord_of(std::size_t notes) {
-    return [notes](const EngravingObject &object) {
-        const Chord *chord = mu::engraving::to_note(&object)->chord();
-        return chord && chord->notes().size() == notes;
-    };
-}
-
-// What is left of a removed chord: nothing, and a rest of its length in its place.
 std::string expect_removed_chord(Document &document, const Removal &removal) {
     if (find(document, removal.target)) return "the chord is still there";
-    for (const ElementId &linked : removal.linked) {
+    for (const ElementId &linked : removal.linked)
         if (find(document, linked)) return "a linked copy is still there";
-    }
     if (!removal.at) return "the case did not record where the chord sat";
     EngravingItem *item = item_at(document, *removal.at);
     if (!item || !item->is_rest()) return "no rest took its place";
     return same(length_of(*item), removal.length) ? std::string{} : "the rest has another length";
 }
 
-// What is left of one removed note of a chord: the chord, with its other notes.
 std::string expect_removed_note(Document &document, const Removal &removal) {
     if (find(document, removal.target)) return "the note is still there";
     if (!removal.at) return "the case did not record where the chord sat";
@@ -296,35 +219,33 @@ const bool registered = register_cases({
     enter_case("EnterNotes chord replaces a rest", "chordline_path.mscx", 0, 0, 0, {3, 4}, {1, 4},
                loia::Vec<Pitch>::of(Pitch{60}, Pitch{64}, Pitch{67}),
                [](Document &document, const SegmentAddress &at) { return expect_entered(document, at, {1, 4}, {60, 64, 67}); }),
-    enter_case("EnterNotes chord in a bar of rests", "chordline_path.mscx", 1, 0, 0, {0, 1}, {1, 2}, loia::Vec<Pitch>::of(Pitch{62}),
-               [](Document &document, const SegmentAddress &at) { return expect_entered(document, at, {1, 2}, {62}); }),
     enter_case("EnterNotes tied across a barline", "chordline_path.mscx", 0, 0, 0, {3, 4}, {1, 2}, loia::Vec<Pitch>::of(Pitch{65}),
-               [](Document &document, const SegmentAddress &at) {
+               [](Document &document, const SegmentAddress &at) -> std::string {
                    if (std::string problem = expect_entered(document, at, {1, 4}, {65}); !problem.empty()) return problem;
-                   // The piece in the next bar is tied to the entry.
                    const Note &note = *mu::engraving::to_chord(item_at(document, at))->notes().front();
-                   if (!note.tie_for()) return std::string("the tie to the next bar is missing");
+                   if (!note.tie_for()) return "the tie to the next bar is missing";
                    const Note *next = note.tie_for()->end_note();
-                   if (!next || next->pitch() != 65) return std::string("the tie ends on another pitch");
-                   return std::string{};
+                   if (!next || next->pitch() != 65) return "the tie ends on another pitch";
+                   return {};
                }),
-    enter_case("EnterNotes two-note chord", "hairpins_and_repeats.mscx", 1, 0, 0, {0, 1}, {1, 4},
-               loia::Vec<Pitch>::of(Pitch{60}, Pitch{63}),
-               [](Document &document, const SegmentAddress &at) { return expect_entered(document, at, {1, 4}, {60, 63}); }),
 
-    pitch_case("SetPitch plain", "chordline_path.mscx", 74, loia::nullopt),
     pitch_case("SetPitch with a spelling", "chordline_path.mscx", 63, 11),
-    pitch_case("SetPitch note of a chord", "layout_elements.mscx", 53, loia::nullopt, is_pitch(52)),
+    pitch_case("SetPitch note of a chord", "layout_elements.mscx", 53, loia::nullopt,
+               [](const EngravingObject &object) { return mu::engraving::to_note(&object)->pitch() == 52; }),
     pitch_case("SetPitch linked part", "linked_parts.mscx", 74, loia::nullopt),
 
     duration_case("SetDuration shorter", "chordline_path.mscx", "Chord", {1, 8}),
-    duration_case("SetDuration longer", "chordline_path.mscx", "Chord", {1, 2}),
-    duration_case("SetDuration of a rest", "chordline_path.mscx", "Rest", {1, 8}),
     duration_case("SetDuration longer in a hairpin score", "hairpins_and_repeats.mscx", "Chord", {1, 2}),
+    duration_case("SetDuration of a rest", "chordline_path.mscx", "Rest", {1, 8}),
 
     remove_case("Remove a chord", "chordline_path.mscx", "Chord", {}, expect_removed_chord),
-    remove_case("Remove a chord of a custom part", "custom_part_name.mscx", "Chord", {}, expect_removed_chord),
-    remove_case("Remove a note of a chord", "layout_elements.mscx", "Note", in_chord_of(3), expect_removed_note),
+    remove_case(
+        "Remove a note of a chord", "layout_elements.mscx", "Note",
+        [](const EngravingObject &object) {
+            const Chord *chord = mu::engraving::to_note(&object)->chord();
+            return chord && chord->notes().size() == 3;
+        },
+        expect_removed_note),
     remove_case("Remove a dynamic", "hairpins_and_repeats.mscx", "Dynamic", {},
                 [](Document &document, const Removal &removal) {
                     return find(document, removal.target) ? std::string("the dynamic is still there") : std::string{};

@@ -6,71 +6,55 @@
 #include <string_view>
 #include <vector>
 
+#include <loia/box.h>
 #include <loia/fmt.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
-#include <loia/traits.h>
 #include <loia/unique_fn.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "engrave/src/api/batch.h"
-#include "engrave/src/score/json.h"
-#include "global/flatmap.h"
 #include <engrave/engrave.h>
 
 namespace mu::engraving {
 struct EngravingObject;
 struct MasterScore;
+struct Measure;
+struct Score;
+struct Segment;
 } // namespace mu::engraving
 
 namespace engrave::harness {
-
-using music::array_push;
-using music::Json;
-using music::json_equal;
-using music::make_array;
-using music::make_object;
-using music::parse_json;
 
 inline std::string to_std(loia::StrView text) { return std::string(text.data(), text.size()); }
 
 inline std::string to_std(const loia::String &text) { return std::string(text.data(), text.size()); }
 
+template <typename... Ops>
+Batch make_batch(Ops &&...ops) {
+    return Batch{loia::Vec<Op>::of(Op{loia::forward<Ops>(ops)}...)};
+}
+
 // Native interop observations around a committed edit.
 struct Fingerprint {
-    muse::FlatMap<std::string, std::string> files; // every file of an in-memory MSCZ: scores, excerpts, styles
-    std::string semantic;                          // the semantic dump (no layout, no ids)
-    std::vector<std::string> ids;                  // "<id> <type> <score>/<tick>/<track>", sorted
+    std::string semantic;         // semantic dump (no layout, no ids)
+    std::vector<std::string> ids; // "<id> <type> <score>/<tick>/<track>", sorted
     std::uint64_t revision = 0;
-    int engine_error = 0;
-    std::vector<std::string> layout;                 // per laid-out score: its pages and segment positions,
-                                                     // equal to within a unit of 1/1200 inch
-    std::string externals;                           // MIDI mapping and every score's meta tags
-    std::size_t registered = 0;                      // entries in the id register
-    muse::FlatMap<std::string, std::size_t> objects; // what the document owns (not layout's), per type
 };
 
 Fingerprint fingerprint(Document &document);
 
-// The fields in which two fingerprints differ, by name; `ignore` lists fields to skip.
-std::vector<std::string> differences(const Fingerprint &before, const Fingerprint &after, const std::vector<std::string_view> &ignore = {});
-// The first difference in the text fields, with some context, for a failure message.
-std::string explain(const Fingerprint &before, const Fingerprint &after);
-
 struct OpCase {
     std::string name;    // unique across all groups
     std::string fixture; // a corpus file name
-    // The batch, built against the freshly opened fixture.
     loia::UniqueFn<Batch(Document &) const> make;
-    // After the commit: what is wrong with the result, or "" when it is right.
     loia::UniqueFn<std::string(Document &after, const Fingerprint &before, const Fingerprint &committed) const> expect;
 };
 
-// Registers a group's cases; call it from a namespace-scope initializer.
 bool register_cases(loia::Span<OpCase> cases);
 
 template <size_t N>
@@ -82,18 +66,24 @@ const std::vector<OpCase> &registered_cases();
 
 std::string run_case(Engine &engine, const OpCase &op_case, loia::StrView fixture);
 
-// --- helpers for cases ------------------------------------------------------
+// --- helpers for cases and harness tests ------------------------------------
 
 mu::engraving::MasterScore &master_of(Document &document);
-// The id of the first element of an MSCX type (in document order) that has one
-// and matches; throws when there is none, so a case fails on a fixture that lacks it.
+std::vector<mu::engraving::Score *> scores_of(Document &document);
+std::vector<mu::engraving::Measure *> measures_of(mu::engraving::Score *score);
+mu::engraving::Measure *measure_at(mu::engraving::Score *score, int index);
+mu::engraving::Measure &measure_of(mu::engraving::Score &score, std::size_t index);
+ElementId id_of(const mu::engraving::EngravingObject &object);
 ElementId find_id(Document &document, std::string_view type,
                   loia::Optional<loia::FnRef<bool(const mu::engraving::EngravingObject &)>> match = loia::nullopt);
-// The element an id names; throws when it names nothing live.
+ElementId nth_id(Document &document, std::string_view type, std::size_t index);
 mu::engraving::EngravingObject &element(Document &document, const ElementId &id);
-// A property of an element, by its catalogue name.
 Value property(Document &document, const ElementId &id, std::string_view name);
-// The index-th excerpt of the score.
 ScoreSel excerpt(Document &document, std::size_t index);
+SegmentAddress address_in(mu::engraving::Score &score, std::size_t index, std::int32_t staff, std::int32_t voice, Fraction offset);
+mu::engraving::Segment &segment_of(Document &document, const SegmentAddress &address);
+
+loia::Optional<loia::Box<Document>> open_golden(std::string_view name);
+loia::Optional<loia::Box<Document>> reopen_doc(Document &document, Format format, ScoreSel score = {}, CaptureOptions capture = {});
 
 } // namespace engrave::harness

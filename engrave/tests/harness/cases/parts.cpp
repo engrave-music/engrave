@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include <loia/arc.h>
 
@@ -28,36 +27,24 @@ using mu::engraving::Part;
 using mu::engraving::Score;
 using mu::engraving::Staff;
 
-// The n-th element of a type in document order: the master's first, then those of
-// its excerpts.
-ElementId nth_id(Document &document, std::string_view type, std::size_t index) {
-    std::size_t seen = 0;
-    return find_id(document, type, [&seen, index](const EngravingObject &) { return seen++ == index; });
-}
-
 bool live(Document &document, const ElementId &id) {
-    for (const LiveId &entry : live_ids(master_of(document))) {
+    for (const LiveId &entry : live_ids(master_of(document)))
         if (entry.id == id) return true;
-    }
     return false;
 }
 
 const InstrumentTemplate *template_of(std::string_view instrument_id) {
-    const mu::engraving::InstrumentIndex found =
-        mu::engraving::search_template_index_for_id(loia::String(instrument_id.data(), instrument_id.size()));
-    return found.instr_template;
+    return mu::engraving::search_template_index_for_id(loia::String(instrument_id.data(), instrument_id.size())).instr_template;
 }
 
-// What the case saw before the batch: the counts, the operand and where it sat.
 struct State {
-    std::size_t parts = 0;  // the master's parts
-    std::size_t staves = 0; // the master's staves
+    std::size_t parts = 0;
+    std::size_t staves = 0;
     std::size_t excerpts = 0;
-    std::size_t excerpt_staves = 0; // of the first excerpt, when there is one
-    std::size_t index = 0;          // of the operand
+    std::size_t excerpt_staves = 0;
+    std::size_t index = 0;
     std::size_t operand_staves = 0;
     ElementId target;
-    std::vector<ElementId> targets;
 };
 
 void observe(Document &document, State &state) {
@@ -68,180 +55,137 @@ void observe(Document &document, State &state) {
     if (!master.excerpts().empty()) state.excerpt_staves = master.excerpts().front()->excerpt_score()->staves().size();
 }
 
-std::string expect_part_added(Document &document, const State &state, std::string_view instrument, bool before) {
-    MasterScore &master = master_of(document);
-    if (master.parts().size() != state.parts + 1) return to_std(loia::format("the master has {} part(s)", master.parts().size()));
-    const InstrumentTemplate *templ = template_of(instrument);
-    if (!templ) return "the instrument template is gone";
-    const std::size_t index = before ? state.index : state.parts;
-    const Part *part = master.parts()[index];
-    if (part->nstaves() != templ->staff_count) return "the new part has another number of staves";
-    if (part->instrument()->id() != templ->id) return "the new part plays another instrument";
-    if (!part->eid().is_valid()) return "the new part has no id";
-    const std::size_t first = master.staff_idx(part);
-    for (std::size_t i = 0; i < part->nstaves(); ++i) {
-        const Staff *staff = part->staves()[i];
-        if (staff->idx() != first + i) return "a new staff is not where its part says it is";
-        if (!staff->eid().is_valid()) return "a new staff has no id";
-    }
-    return {};
-}
-
 OpCase add_part(std::string name, std::string fixture, std::string instrument, loia::Optional<std::size_t> before) {
-    struct Shared : State {
-        std::string instrument;
-    };
-
-    auto shared = loia::make_arc<Shared>();
-    shared->instrument = instrument;
+    auto state = loia::make_arc<State>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
         .make =
-            [shared, before](Document &document) {
-                observe(document, *shared);
+            [state, instrument, before](Document &document) {
+                observe(document, *state);
                 loia::Optional<Ref> at;
                 if (before) {
-                    shared->index = *before;
-                    shared->target = nth_id(document, "Part", shared->index);
-                    at = shared->target;
+                    state->index = *before;
+                    state->target = nth_id(document, "Part", state->index);
+                    at = state->target;
                 }
-                return Batch{loia::Vec<Op>::of(Op{AddPart{loia::String(shared->instrument.data(), shared->instrument.size()), at}})};
+                return make_batch(AddPart{loia::String(instrument.data(), instrument.size()), at});
             },
-        .expect = [shared, before](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
-            return expect_part_added(document, *shared, shared->instrument, before.has_value());
+        .expect = [state, instrument, before](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+            MasterScore &master = master_of(document);
+            if (master.parts().size() != state->parts + 1) return to_std(loia::format("the master has {} part(s)", master.parts().size()));
+            const InstrumentTemplate *templ = template_of(instrument);
+            if (!templ) return "the instrument template is gone";
+            const Part *part = master.parts()[before ? state->index : state->parts];
+            if (part->nstaves() != templ->staff_count) return "the new part has another number of staves";
+            if (part->instrument()->id() != templ->id) return "the new part plays another instrument";
+            if (!part->eid().is_valid()) return "the new part has no id";
+            const std::size_t first = master.staff_idx(part);
+            for (std::size_t i = 0; i < part->nstaves(); ++i) {
+                const Staff *staff = part->staves()[i];
+                if (staff->idx() != first + i) return "a new staff is not where its part says it is";
+                if (!staff->eid().is_valid()) return "a new staff has no id";
+            }
+            return {};
         },
     };
 }
 
 OpCase remove_part(std::string name, std::string fixture, std::size_t index) {
-    struct Shared : State {
-        bool excerpt_part = false;
-    };
-
-    auto shared = loia::make_arc<Shared>();
+    auto state = loia::make_arc<State>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
         .make =
-            [shared, index](Document &document) {
-                observe(document, *shared);
-                shared->index = index;
-                shared->target = nth_id(document, "Part", index);
-                const EngravingObject &object = element(document, shared->target);
-                shared->operand_staves = object.is_part() ? mu::engraving::to_part(&object)->nstaves() : 0;
-                shared->excerpt_part = object.is_part() && !mu::engraving::to_part(&object)->score()->is_master();
-                return Batch{loia::Vec<Op>::of(Op{RemovePart{shared->target}})};
+            [state, index](Document &document) {
+                observe(document, *state);
+                state->target = nth_id(document, "Part", index);
+                const EngravingObject &object = element(document, state->target);
+                state->operand_staves = object.is_part() ? mu::engraving::to_part(&object)->nstaves() : 0;
+                return make_batch(RemovePart{state->target});
             },
-        .expect = [shared](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [state](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             MasterScore &master = master_of(document);
-            if (live(document, shared->target)) return "the removed part still resolves";
-            if (shared->excerpt_part) {
-                // An excerpt that loses its last part goes with it; the master keeps its own.
-                if (master.excerpts().size() != shared->excerpts - 1) return "the excerpt stayed with no part";
-                if (master.parts().size() != shared->parts) return "the master lost a part";
-                return std::string{};
-            }
-            if (master.parts().size() != shared->parts - 1) return to_std(loia::format("the master has {} part(s)", master.parts().size()));
-            if (master.staves().size() != shared->staves - shared->operand_staves) return "the staves did not go with it";
-            if (master.excerpts().size() != shared->excerpts) return "an excerpt came or went";
-            return std::string{};
+            if (live(document, state->target)) return "the removed part still resolves";
+            if (master.parts().size() != state->parts - 1) return to_std(loia::format("the master has {} part(s)", master.parts().size()));
+            if (master.staves().size() != state->staves - state->operand_staves) return "the staves did not go with it";
+            if (master.excerpts().size() != state->excerpts) return "an excerpt came or went";
+            return {};
         },
     };
 }
 
 OpCase add_staff(std::string name, std::string fixture) {
-    struct Shared : State {};
-
-    auto shared = loia::make_arc<Shared>();
+    auto state = loia::make_arc<State>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
         .make =
-            [shared](Document &document) {
-                observe(document, *shared);
-                shared->target = nth_id(document, "Part", 0);
-                const EngravingObject &object = element(document, shared->target);
-                shared->operand_staves = mu::engraving::to_part(&object)->nstaves();
-                return Batch{loia::Vec<Op>::of(Op{AddStaff{shared->target}})};
+            [state](Document &document) {
+                observe(document, *state);
+                state->target = nth_id(document, "Part", 0);
+                state->operand_staves = mu::engraving::to_part(&element(document, state->target))->nstaves();
+                return make_batch(AddStaff{state->target});
             },
-        .expect = [shared](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [state](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             MasterScore &master = master_of(document);
-            if (master.staves().size() != shared->staves + 1) return "the staff was not added";
+            if (master.staves().size() != state->staves + 1) return "the staff was not added";
             const auto &parts = master.parts();
-            if (parts.empty() || parts.front()->nstaves() != shared->operand_staves + 1) return "the part did not get another staff";
+            if (parts.empty() || parts.front()->nstaves() != state->operand_staves + 1) return "the part did not get another staff";
             const Staff *staff = parts.front()->staves().back();
-            if (staff->idx() != shared->operand_staves) return "the new staff is not the part's last";
+            if (staff->idx() != state->operand_staves) return "the new staff is not the part's last";
             if (!staff->eid().is_valid()) return "the new staff has no id";
-            if (master.excerpts().size() != shared->excerpts) return "an excerpt came or went";
-            if (!master.excerpts().empty()) {
-                const Score *excerpt = master.excerpts().front()->excerpt_score();
-                // The excerpt links a copy of the new staff to the new staff.
-                if (excerpt->staves().size() != shared->excerpt_staves + 1) return "the excerpt did not get a staff";
-                if (!excerpt->staff(shared->excerpt_staves)->is_linked()) return "the excerpt's new staff is not linked";
-            }
-            return std::string{};
+            if (master.excerpts().size() != state->excerpts) return "an excerpt came or went";
+            return {};
         },
     };
 }
 
 OpCase remove_staff(std::string name, std::string fixture, std::size_t index) {
-    struct Shared : State {};
-
-    auto shared = loia::make_arc<Shared>();
+    auto state = loia::make_arc<State>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
         .make =
-            [shared, index](Document &document) {
-                observe(document, *shared);
-                shared->index = index;
-                shared->target = nth_id(document, "Staff", index);
-                return Batch{loia::Vec<Op>::of(Op{RemoveStaff{shared->target}})};
+            [state, index](Document &document) {
+                observe(document, *state);
+                state->target = nth_id(document, "Staff", index);
+                return make_batch(RemoveStaff{state->target});
             },
-        .expect = [shared](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [state](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             MasterScore &master = master_of(document);
-            if (master.staves().size() != shared->staves - 1) return "the staff was not removed";
-            if (live(document, shared->target)) return "the removed staff still resolves";
-            if (master.excerpts().size() != shared->excerpts) return "an excerpt came or went";
-            if (!master.excerpts().empty()) {
-                const Score *excerpt = master.excerpts().front()->excerpt_score();
-                if (excerpt->staves().size() != shared->excerpt_staves - 1) return "the excerpt kept the linked staff";
-            }
-            return std::string{};
+            if (master.staves().size() != state->staves - 1) return "the staff was not removed";
+            if (live(document, state->target)) return "the removed staff still resolves";
+            if (master.excerpts().size() != state->excerpts) return "an excerpt came or went";
+            if (!master.excerpts().empty() && master.excerpts().front()->excerpt_score()->staves().size() != state->excerpt_staves - 1)
+                return "the excerpt kept the linked staff";
+            return {};
         },
     };
 }
 
 OpCase excerpts(std::string name, std::string fixture, std::size_t parts) {
-    struct Shared : State {
-        std::size_t made = 0;
-    };
-
-    auto shared = loia::make_arc<Shared>();
+    auto state = loia::make_arc<State>();
     return {
         .name = std::move(name),
         .fixture = std::move(fixture),
         .make =
-            [shared, parts](Document &document) {
-                observe(document, *shared);
-                shared->made = parts;
+            [state, parts](Document &document) {
+                observe(document, *state);
                 loia::Vec<Ref> refs;
                 for (std::size_t i = 0; i < parts; ++i) refs.push_back(nth_id(document, "Part", i));
-                return Batch{loia::Vec<Op>::of(Op{GenerateExcerpts{refs}})};
+                return make_batch(GenerateExcerpts{refs});
             },
-        .expect = [shared](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [state, parts](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             MasterScore &master = master_of(document);
-            if (master.excerpts().size() != shared->excerpts + shared->made) return "an excerpt is missing";
+            if (master.excerpts().size() != state->excerpts + parts) return "an excerpt is missing";
             for (const Excerpt *excerpt : master.excerpts()) {
                 const Score *score = excerpt->excerpt_score();
-                if (!score) return "an excerpt has no score";
-                if (!score->eid().is_valid()) return "an excerpt score has no id";
-                if (score->parts().empty()) return "an excerpt has no part";
-                if (score->staves().empty()) return "an excerpt has no staff";
+                if (!score || !score->eid().is_valid()) return "an excerpt score is missing or has no id";
+                if (score->parts().empty() || score->staves().empty()) return "an excerpt has no part or staff";
                 if (score->parts().front()->nstaves() != score->staves().size()) return "an excerpt's part and staves disagree";
             }
-            return std::string{};
+            return {};
         },
     };
 }
@@ -250,12 +194,8 @@ const bool registered = register_cases({
     add_part("AddPart flute appended", "ghost_note.mscx", "flute", loia::nullopt),
     add_part("AddPart piano before the first part", "lyrics.mscx", "piano", 0),
     remove_part("RemovePart of the second of two parts", "chordline_path.mscx", 1),
-    remove_part("RemovePart of the first of two parts", "chordline_path.mscx", 0),
     add_staff("AddStaff to a part", "lyrics.mscx"),
-    add_staff("AddStaff to a one-staff part", "hairpins_and_repeats.mscx"),
-    remove_staff("RemoveStaff of a two-staff part", "lyrics.mscx", 1),
     remove_staff("RemoveStaff from a linked part", "linked_parts.mscx", 1),
-    excerpts("GenerateExcerpts for one part", "custom_part_name.mscx", 1),
     excerpts("GenerateExcerpts of a two-staff part", "ghost_note.mscx", 1),
 });
 

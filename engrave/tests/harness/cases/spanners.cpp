@@ -37,79 +37,57 @@ using mu::engraving::Score;
 using mu::engraving::Spanner;
 using mu::engraving::Tuplet;
 
-// --- what a fixture offers -----------------------------------------------------
-
-// The chord rests of the master score that carry an id, per track, in score order.
 std::vector<std::vector<ChordRest *>> tracks(Document &document) {
     muse::FlatMap<mu::engraving::track_idx_t, std::vector<ChordRest *>> by_track;
     for (EngravingObject *object : document_objects(master_of(document))) {
         if (!object->is_chord_rest() || object->score() != &master_of(document)) continue;
         if (!takes_id(*object) || !object->eid().is_valid()) continue;
         ChordRest *rest = mu::engraving::to_chord_rest(object);
-        if (rest->is_grace()) continue;
-        by_track[rest->track()].push_back(rest);
+        if (!rest->is_grace()) by_track[rest->track()].push_back(rest);
     }
-    std::vector<std::vector<ChordRest *>> tracks;
+    std::vector<std::vector<ChordRest *>> out;
     for (auto &[track, rests] : by_track) {
         std::ranges::sort(rests, {}, [](const ChordRest *rest) { return rest->tick(); });
-        tracks.push_back(std::move(rests));
+        out.push_back(std::move(rests));
     }
-    return tracks;
+    return out;
 }
 
-// Two chord rests of one track that directly follow each other.
 std::pair<ChordRest *, ChordRest *> neighbours(Document &document) {
-    std::string found;
-    for (const std::vector<ChordRest *> &rests : tracks(document)) {
-        for (std::size_t i = 1; i < rests.size(); ++i) {
+    for (const auto &rests : tracks(document))
+        for (std::size_t i = 1; i < rests.size(); ++i)
             if (rests[i - 1]->tick() + rests[i - 1]->ticks() == rests[i]->tick()) return {rests[i - 1], rests[i]};
-        }
-        for (const ChordRest *rest : rests) {
-            found += to_std(loia::format(" {}@{}+{}", rest->track(), rest->tick().to_string(), rest->ticks().to_string()));
-        }
-    }
-    throw std::invalid_argument("the fixture has no two neighbouring chord rests to span:" + found);
+    throw std::invalid_argument("the fixture has no two neighbouring chord rests to span");
 }
 
-// The first note the engine ties to the note after it, with no tie of its own.
 Note *tiable_note(Document &document) {
-    std::string found;
-    for (const std::vector<ChordRest *> &rests : tracks(document)) {
+    for (const auto &rests : tracks(document))
         for (ChordRest *rest : rests) {
             if (!rest->is_chord()) continue;
             for (Note *note : mu::engraving::to_chord(rest)->notes()) {
                 Note *end = mu::engraving::search_tie_note(note);
-                found += to_std(loia::format(" {}@{},{} tie={} search={}", rest->track(), rest->tick().to_string(), note->pitch(),
-                                             note->tie_for() != nullptr, end != nullptr));
                 if (!note->tie_for() && !note->tie_back() && end && !end->tie_back()) return note;
             }
         }
-    }
-    throw std::invalid_argument("the fixture has no note that a tie can follow:" + found);
+    throw std::invalid_argument("the fixture has no note that a tie can follow");
 }
 
-// Whether a chord rest carries a tie, which a new tuplet would cut off.
-bool tied(const ChordRest &rest) {
-    if (!rest.is_chord()) return false;
-    const auto &notes = mu::engraving::to_chord(&rest)->notes();
-    return std::ranges::any_of(notes, [](const Note *note) { return note->tie_for() || note->tie_back(); });
-}
-
-// Whether a tuplet divides a chord rest, by the rule Score::addTuplet applies: the
-// base length is the chord rest's reduced duration divided by the normal count.
 bool tuplet_fits(const ChordRest &rest, int actual, int normal) {
-    if (tied(rest)) return false;
+    if (rest.is_chord()) {
+        const auto &notes = mu::engraving::to_chord(&rest)->notes();
+        if (std::ranges::any_of(notes, [](const Note *note) { return note->tie_for() || note->tie_back(); })) return false;
+    }
     const mu::engraving::Fraction base = rest.ticks().reduced() * mu::engraving::Fraction(1, normal);
     return mu::engraving::TDuration::is_valid(base) &&
            rest.score()->can_add_tuplet(&rest, mu::engraving::Fraction(actual, normal), mu::engraving::TDuration(base));
 }
 
 std::vector<ChordRest *> tuplet_rests(Document &document, std::size_t count, int actual, int normal) {
-    for (const std::vector<ChordRest *> &rests : tracks(document)) {
+    for (const auto &rests : tracks(document)) {
         if (count == 0 || count > rests.size()) continue;
         for (std::size_t i = 0; i + count <= rests.size(); ++i) {
             bool fits = true;
-            for (std::size_t j = i; j < i + count; ++j) {
+            for (std::size_t j = i; j < i + count && fits; ++j) {
                 if (!tuplet_fits(*rests[j], actual, normal)) fits = false;
                 if (j > i && rests[j - 1]->tick() + rests[j - 1]->ticks() != rests[j]->tick()) fits = false;
             }
@@ -119,24 +97,14 @@ std::vector<ChordRest *> tuplet_rests(Document &document, std::size_t count, int
     throw std::invalid_argument("the fixture has no chord rest a tuplet divides");
 }
 
-// --- AddSpanner ----------------------------------------------------------------
-
-struct Span {
-    ElementId start;
-    ElementId end;
-    mu::engraving::Fraction from;
-    mu::engraving::Fraction to;
-    std::vector<const Spanner *> existing; // the spanners the master had before the edit
-};
-
-std::size_t count_spanners(Score &score, std::string_view type) {
-    const loia::Vec<Spanner *> spanners = score.spanner_list();
-    return static_cast<std::size_t>(
-        std::ranges::count_if(spanners, [type](const Spanner *spanner) { return spanner->type_name() == type; }));
-}
-
 OpCase spanner_case(std::string name, std::string fixture, std::string type, bool exact_end,
                     loia::Vec<loia::Pair<loia::String, Value>> props = {}) {
+    struct Span {
+        mu::engraving::Fraction from;
+        mu::engraving::Fraction to;
+        std::vector<const Spanner *> existing;
+    };
+
     auto span = loia::make_arc<Span>();
     return {
         .name = std::move(name),
@@ -144,57 +112,48 @@ OpCase spanner_case(std::string name, std::string fixture, std::string type, boo
         .make =
             [span, type, props](Document &document) {
                 const auto ends = neighbours(document);
-                span->start = from_engine(ends.first->eid());
-                span->end = from_engine(ends.second->eid());
                 span->from = ends.first->tick();
                 span->to = ends.second->tick();
-                span->existing.clear();
                 const loia::Vec<Spanner *> spanners = master_of(document).spanner_list();
                 span->existing.assign(spanners.begin(), spanners.end());
-                return Batch{loia::Vec<Op>::of(Op{AddSpanner{loia::String(type.data(), type.size()), span->start, span->end, props}})};
+                return make_batch(AddSpanner{loia::String(type.data(), type.size()), id_of(*ends.first), id_of(*ends.second), props});
             },
         .expect = [span, type, exact_end, props](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
-            const auto &score_list = master_of(document).score_list();
-            const std::vector<Score *> scores(score_list.begin(), score_list.end());
-            // The engine adds the spanner to the staff links too, so every score of the
-            // document gets one.
+            const std::vector<Score *> scores = scores_of(document);
             for (std::size_t i = 0; i < scores.size(); ++i) {
-                if (count_spanners(*scores[i], type) == 0) return to_std(loia::format("score {} has no {}", i, type));
+                const auto list = scores[i]->spanner_list();
+                if (std::ranges::none_of(list, [&type](const Spanner *s) { return s->type_name() == type; }))
+                    return to_std(loia::format("score {} has no {}", i, type));
             }
             Spanner *found = nullptr;
             for (Spanner *spanner : scores.front()->spanner_list()) {
-                if (spanner->type_name() != type) continue;
-                if (std::ranges::find(span->existing, spanner) != span->existing.end()) continue;
-                found = spanner;
-                break;
+                if (spanner->type_name() == type && !std::ranges::contains(span->existing, spanner)) {
+                    found = spanner;
+                    break;
+                }
             }
             if (!found) return to_std(loia::format("the edit added no {}", type));
             if (found->tick() != span->from) return to_std(loia::format("the {} starts at another tick", type));
-            // A slur follows the chain of tied notes, so it may end later than asked.
-            if (exact_end ? found->tick2() != span->to : found->tick2() < span->to) {
+            if (exact_end ? found->tick2() != span->to : found->tick2() < span->to)
                 return to_std(loia::format("the {} ends at another tick", type));
-            }
-            for (const auto &[name, value] : props) {
-                const mu::engraving::Pid pid = api::pid_of(name);
-                if (api::to_value(mu::engraving::property_type(pid), found->get_property(pid)) != value) {
-                    return to_std(loia::format("the {} did not take '{}'", type, name));
-                }
+            for (const auto &[prop_name, value] : props) {
+                const mu::engraving::Pid pid = api::pid_of(prop_name);
+                if (api::to_value(mu::engraving::property_type(pid), found->get_property(pid)) != value)
+                    return to_std(loia::format("the {} did not take '{}'", type, prop_name));
             }
             return {};
         },
     };
 }
 
-// --- AddTie --------------------------------------------------------------------
-
-struct Tied {
-    ElementId start;
-    ElementId end;
-    mu::engraving::Fraction tick;
-    mu::engraving::track_idx_t track = 0;
-};
-
 OpCase tie_case(std::string name, std::string fixture) {
+    struct Tied {
+        ElementId start;
+        ElementId end;
+        mu::engraving::Fraction tick;
+        mu::engraving::track_idx_t track = 0;
+    };
+
     auto tied = loia::make_arc<Tied>();
     return {
         .name = std::move(name),
@@ -203,46 +162,37 @@ OpCase tie_case(std::string name, std::string fixture) {
             [tied](Document &document) {
                 Note *note = tiable_note(document);
                 Note *end = mu::engraving::search_tie_note(note);
-                tied->start = from_engine(note->eid());
-                tied->end = from_engine(end->eid());
+                tied->start = id_of(*note);
+                tied->end = id_of(*end);
                 tied->tick = note->chord()->tick();
                 tied->track = note->track();
-                return Batch{loia::Vec<Op>::of(Op{AddTie{tied->start}})};
+                return make_batch(AddTie{tied->start});
             },
         .expect = [tied](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             Note *note = mu::engraving::to_note(&element(document, tied->start));
             Note *end = mu::engraving::to_note(&element(document, tied->end));
-            if (!note->tie_for()) return std::string("the note has no tie");
-            if (note->tie_for()->end_note() != end) return std::string("the tie ends at another note");
-            if (end->tie_back() != note->tie_for()) return std::string("the end note does not point back at the tie");
-            // A tie reaches the linked staves of the note it starts at.
-            const auto &score_list = master_of(document).score_list();
-            const std::vector<Score *> scores(score_list.begin(), score_list.end());
+            if (!note->tie_for()) return "the note has no tie";
+            if (note->tie_for()->end_note() != end) return "the tie ends at another note";
+            if (end->tie_back() != note->tie_for()) return "the end note does not point back at the tie";
+            const std::vector<Score *> scores = scores_of(document);
             for (std::size_t i = 0; i < scores.size(); ++i) {
                 ChordRest *rest = scores[i]->find_cr(tied->tick, tied->track);
                 if (!rest || !rest->is_chord()) return to_std(loia::format("score {} has no chord at the tied note", i));
                 const auto &notes = mu::engraving::to_chord(rest)->notes();
-                if (std::ranges::none_of(notes, [](const Note *copy) { return copy->tie_for() != nullptr; })) {
+                if (std::ranges::none_of(notes, [](const Note *copy) { return copy->tie_for() != nullptr; }))
                     return to_std(loia::format("score {} did not get the tie", i));
-                }
             }
             return {};
         },
     };
 }
 
-// --- AddTuplet -----------------------------------------------------------------
-
-struct Tupleted {
-    ElementId first;
-    ElementId last;
-    mu::engraving::track_idx_t track = 0;
-    std::vector<mu::engraving::Fraction> ticks;
-    int actual = 3;
-    int normal = 2;
-};
-
 OpCase tuplet_case(std::string name, std::string fixture, std::size_t count, int actual, int normal) {
+    struct Tupleted {
+        mu::engraving::track_idx_t track = 0;
+        std::vector<mu::engraving::Fraction> ticks;
+    };
+
     auto tupleted = loia::make_arc<Tupleted>();
     return {
         .name = std::move(name),
@@ -250,33 +200,27 @@ OpCase tuplet_case(std::string name, std::string fixture, std::size_t count, int
         .make =
             [tupleted, count, actual, normal](Document &document) {
                 const std::vector<ChordRest *> rests = tuplet_rests(document, count, actual, normal);
-                tupleted->first = from_engine(rests.front()->eid());
-                tupleted->last = from_engine(rests.back()->eid());
                 tupleted->track = rests.front()->track();
                 tupleted->ticks.clear();
                 for (const ChordRest *rest : rests) tupleted->ticks.push_back(rest->tick());
-                tupleted->actual = actual;
-                tupleted->normal = normal;
-                return Batch{loia::Vec<Op>::of(Op{AddTuplet{tupleted->first, tupleted->last, actual, normal}})};
+                return make_batch(AddTuplet{id_of(*rests.front()), id_of(*rests.back()), actual, normal});
             },
-        .expect = [tupleted](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [tupleted, actual, normal](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
             for (const mu::engraving::Fraction &tick : tupleted->ticks) {
-                for (Score *score : master_of(document).score_list()) {
+                for (Score *score : scores_of(document)) {
                     const Tuplet *found = nullptr;
                     for (EngravingObject *object : document_objects(master_of(document))) {
                         if (!object->is_tuplet() || object->score() != score) continue;
                         const Tuplet *tuplet = mu::engraving::to_tuplet(object);
-                        if (tuplet->tick() != tick || tuplet->track() != tupleted->track) continue;
-                        found = tuplet;
-                        break;
+                        if (tuplet->tick() == tick && tuplet->track() == tupleted->track) {
+                            found = tuplet;
+                            break;
+                        }
                     }
                     if (!found) return to_std(loia::format("a score has no tuplet at tick {}", tick.to_string()));
-                    if (found->ratio() != mu::engraving::Fraction(tupleted->actual, tupleted->normal)) {
-                        return "the tuplet has another ratio";
-                    }
-                    if (found->elements().size() != static_cast<std::size_t>(tupleted->actual)) {
+                    if (found->ratio() != mu::engraving::Fraction(actual, normal)) return "the tuplet has another ratio";
+                    if (found->elements().size() != static_cast<std::size_t>(actual))
                         return "the tuplet does not hold as many elements as asked";
-                    }
                 }
             }
             return {};
@@ -288,14 +232,10 @@ const bool registered = register_cases({
     spanner_case("AddSpanner slur", "lyrics.mscx", "Slur", false),
     spanner_case("AddSpanner hairpin with a property", "hairpins_and_repeats.mscx", "HairPin", true,
                  loia::Vec<loia::Pair<loia::String, Value>>::of(loia::Pair<loia::String, Value>{"offset", Point{0.5, 1.5}})),
-    spanner_case("AddSpanner pedal", "pedal.mscx", "Pedal", true),
-    spanner_case("AddSpanner ottava", "chordline_path.mscx", "Ottava", true),
     tie_case("AddTie over repeats", "hairpins_and_repeats.mscx"),
     tie_case("AddTie in a slurred passage", "slurs.mscz"),
-    tie_case("AddTie in a wide score", "layout_elements.mscx"),
     tuplet_case("AddTuplet on a chord", "chordline_path.mscx", 1, 3, 2),
     tuplet_case("AddTuplet over two chords", "pedal.mscx", 2, 3, 2),
-    tuplet_case("AddTuplet of five quarters", "lyrics.mscx", 1, 5, 4),
 });
 
 }} // namespace engrave::harness

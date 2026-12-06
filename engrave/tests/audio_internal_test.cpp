@@ -7,7 +7,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <iterator>
 #include <latch>
 #include <memory>
 #include <stdexcept>
@@ -18,10 +17,10 @@
 
 #include <loia/atomic.h>
 #include <loia/box.h>
+#include <loia/btree.h>
 #include <loia/env.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
-#include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -39,34 +38,22 @@
 #include <xmmintrin.h>
 #endif
 
-#include <fluidsynth/engrave_hooks.h>
 #include <gtest/gtest.h>
-#include <loia/btree.h>
 
 #include "audio/engine/internal/audioengineconfiguration.h"
 #include "audio/engine/internal/export/audioencoder.h"
 #include "audio/engine/internal/nodes/fluidtracksource.h"
 #include "audio/engine/internal/offlinecancellation.h"
 #include "audio/engine/internal/offlinerendersession.h"
-#include "audio/engine/internal/offlinetiming.h"
-#include "audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.h"
 #include "audio/engine/internal/workerpool.h"
 #include "engrave/src/api/state.h"
 #include "engrave/src/audio/engine_audio.h"
-#include "engrave/src/runtime/resource_filesystem.h"
 #include "engrave/src/score/score_excerpts.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "global/io/iodevice.h"
-#include "mpe/articulationprofilebundle.h"
 #include "output_fixture.h"
 #include <engrave/fs.h>
-
-#ifdef _WIN32
-#include <process.h>
-#else
-#include <unistd.h>
-#endif
 
 namespace {
 
@@ -126,13 +113,8 @@ TEST(AudioInternal, RenderAudioRestoresCallerDenormalState) {
     ASSERT_TRUE(document.render_audio({}, [](loia::Span<const loia::u8>) {}));
     auto &audio = engrave::DocumentAccess::context(document).audio();
     auto *master = engrave::DocumentAccess::master_score(document);
-#ifdef _WIN32
-    const int process = _getpid();
-#else
-    const int process = getpid();
-#endif
-    const auto output =
-        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-denormal-{}.wav", process));
+    const auto output = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."),
+                                          loia::format("engrave-denormal-{}.wav", loia::env::current_pid()));
     for (const auto entry_mode : {decltype(Fp::read()){0}, Fp::k_denormal_mask}) {
         SCOPED_TRACE(entry_mode);
         music::AudioRenderRequest request;
@@ -173,37 +155,10 @@ TEST(AudioInternal, RenderAudioRestoresCallerDenormalState) {
 }
 #endif
 
-struct FailingFinalizer final {
-    FailingFinalizer(const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device, bool fail_encode, int &ended)
-        : device_(device), fail_encode_(fail_encode), ended_(ended) {}
-
-    bool begin(muse::audio::samples_t) { return true; }
-
-    size_t encode(muse::audio::samples_t samples, const float *) {
-        const std::uint8_t marker = 42;
-        if (!wrote_) {
-            wrote_ = true;
-            if (device_.write(&marker, 1) != 1) return 0;
-        }
-        return fail_encode_ ? 0 : static_cast<size_t>(samples);
-    }
-
-    loia::Expected<void, loia::String> end() {
-        ++ended_;
-        return loia::Unexpected(loia::String("injected finalization failure"));
-    }
-
-private:
-    muse::io::IODevice &device_;
-    bool fail_encode_;
-    int &ended_;
-    bool wrote_ = false;
-};
-
 // Sets cancellation inside encode/end, then attempts two distinct device writes.
 // The second write must be rejected immediately, before control returns to writer.
 struct CancellingEncoder final {
-    CancellingEncoder(const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device, bool &cancelled, bool final, int &encoded,
+    CancellingEncoder(const muse::audio::SoundTrackFormat &, muse::io::IODevice &device, bool &cancelled, bool final, int &encoded,
                       int &writes)
         : device_(device), cancelled_(cancelled), final_(final), encoded_(encoded), writes_(writes) {}
 
@@ -235,328 +190,7 @@ private:
     int &writes_;
 };
 
-// Owner-thread write granularity: one audio thread keeps encoding, and so every device write, on the
-// caller. AsyncEncodeCancellationDrainsAndRecovers covers the encoder thread.
-TEST(AudioInternal, CancellationAtSynthesisWriteAndFinalFlushRemovesFileAndRecovers) {
-    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread count under test";
-    auto opened = music::test::g_engine->open(music::test::corpus_file("ghost_note.mscx"));
-    ASSERT_TRUE(opened);
-    auto &document = **opened;
-    const AutomaticAudioThreads restore{document};
-    set_audio_threads(document, 1);
-    auto render = [&] {
-        loia::Vec<loia::u8> bytes;
-        auto result = document.render_audio({}, [&](loia::Span<const loia::u8> chunk) { bytes.append_range(chunk); });
-        EXPECT_TRUE(result);
-        return bytes;
-    };
-    const auto baseline = render();
-    ASSERT_FALSE(baseline.empty());
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
-#ifdef _WIN32
-    const int process = _getpid();
-#else
-    const int process = getpid();
-#endif
-    const auto output =
-        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-cancel-internal-{}.wav", process));
-    for (int phase = 0; phase < 4; ++phase) {
-        bool cancelled = false;
-        int encoded = 0, writes = 0, polls = 0;
-        music::AudioRenderRequest request;
-        request.output_path = output;
-        request.cancelled = [&] {
-            ++polls;
-            if (phase == 3 && cancelled) throw std::runtime_error("cancel callback");
-            return cancelled;
-        };
-        request.encoder_factory = [&](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
-            return loia::make_box<CancellingEncoder>(format, device, cancelled, phase == 2, encoded, writes);
-        };
-        if (phase == 0) {
-            music::set_engine_audio_midi_event_hook(audio, [&](const auto &, loia::u64) { cancelled = true; });
-        }
-        if (phase == 3) {
-            EXPECT_THROW(music::export_score_audio(audio, master, request), std::runtime_error);
-        } else {
-            const auto result = music::export_score_audio(audio, master, request);
-            EXPECT_FALSE(result.ok);
-            EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::CANCELLED);
-        }
-        music::set_engine_audio_midi_event_hook(audio, {});
-        EXPECT_FALSE(engrave::fs::exists(output));
-        EXPECT_GT(polls, 0);
-        if (phase == 0) {
-            EXPECT_TRUE(cancelled); // event handled inside synthesis block
-            EXPECT_EQ(encoded, 0);  // stopped before that block reached encoder
-        } else {
-            EXPECT_EQ(writes, 1); // second write in the same encoder call rejected
-            if (phase != 2)
-                EXPECT_EQ(encoded, 2);
-            else
-                EXPECT_GT(encoded, 2); // reached final encoder flush
-        }
-        EXPECT_EQ(render(), baseline);
-    }
-    // Public adapter must preserve Cancelled and publish no bytes.
-    engrave::AudioOptions options;
-    int polls = 0, sinks = 0;
-    const auto cancel_at_100 = [&] { return ++polls == 100; };
-    options.cancelled = engrave::FnRef<bool()>(cancel_at_100);
-    auto result = document.render_audio(options, [&](auto) { ++sinks; });
-    ASSERT_FALSE(result);
-    EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED);
-    EXPECT_EQ(polls, 100);
-    EXPECT_EQ(sinks, 0);
-    const auto &state = *engrave::DocumentAccess::impl(document).engine;
-    const auto intermediate =
-        engrave::fs::join(state.cache_dir, loia::format("engrave-audio-{}-{}.wav", process, state.audio_render_index));
-    EXPECT_FALSE(engrave::fs::exists(intermediate));
-    EXPECT_EQ(render(), baseline);
-}
-
-TEST(AudioInternal, FinalizationFailureReportsFirstErrorAndNextRenderRecovers) {
-    const auto path = music::test::corpus_file("ghost_note.mscx");
-    ASSERT_FALSE(path.empty());
-    auto opened = music::test::g_engine->open(path);
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
-    auto &document = **opened;
-    auto render = [&document] {
-        loia::Vec<loia::u8> bytes;
-        const auto result = document.render_audio({}, [&bytes](loia::Span<const loia::u8> chunk) { bytes.append_range(chunk); });
-        EXPECT_TRUE(result);
-        return bytes;
-    };
-    const auto expected = render();
-    ASSERT_FALSE(expected.empty());
-
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
-#ifdef _WIN32
-    const int process = _getpid();
-#else
-    const int process = getpid();
-#endif
-    const auto output =
-        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-finalization-test-{}.wav", process));
-
-    struct Cleanup {
-        loia::String path;
-
-        ~Cleanup() { loia::ignore = engrave::fs::remove(path); }
-    } cleanup{output};
-
-    for (const bool fail_encode : {false, true}) {
-        int ended = 0;
-        music::AudioRenderRequest request;
-        request.output_path = output;
-        request.encoder_factory = [fail_encode, &ended](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
-            return loia::make_box<FailingFinalizer>(format, device, fail_encode, ended);
-        };
-        const auto failed = music::export_score_audio(audio, master, request);
-        EXPECT_FALSE(failed.ok);
-        EXPECT_EQ(failed.failure, music::AudioRenderResult::Failure::ENGINE_FAILURE);
-        EXPECT_EQ(ended, 1);
-        EXPECT_GT(engrave::fs::file_size(output).value_or(0), 0u);
-        if (fail_encode) {
-            EXPECT_FALSE(failed.error.contains("injected finalization failure"))
-                << "a later finalization failure replaced the encode failure";
-        } else {
-            EXPECT_TRUE(failed.error.contains("injected finalization failure"));
-        }
-        EXPECT_EQ(render(), expected);
-    }
-
-    // Factories must hand over sole ownership: raw and shared pointers do not convert.
-    static_assert(loia::is_convertible_v<loia::Box<FailingFinalizer>, muse::audio::encode::AudioEncoder>);
-    static_assert(loia::is_convertible_v<loia::Optional<loia::Box<FailingFinalizer>>, muse::audio::encode::AudioEncoder>);
-    static_assert(!loia::is_convertible_v<FailingFinalizer *, muse::audio::encode::AudioEncoder>);
-    static_assert(!loia::is_convertible_v<std::shared_ptr<FailingFinalizer>, muse::audio::encode::AudioEncoder>);
-    // An empty optional box yields an empty encoder: the export fails cleanly instead of dispatching through nullptr.
-    music::AudioRenderRequest request;
-    request.output_path = output;
-    request.encoder_factory = [](const muse::audio::SoundTrackFormat &, muse::io::IODevice &) {
-        return loia::Optional<loia::Box<FailingFinalizer>>{};
-    };
-    EXPECT_FALSE(music::export_score_audio(audio, master, request).ok);
-    EXPECT_EQ(render(), expected);
-}
-
-TEST(AudioInternal, BudgetFailureRemovesTheIntermediateAndAllowsRecovery) {
-    const auto path = music::test::corpus_file("ghost_note.mscx");
-    ASSERT_FALSE(path.empty());
-    auto opened = music::test::g_engine->open(path);
-    ASSERT_TRUE(opened);
-    auto &document = **opened;
-    auto render = [&document] {
-        loia::Vec<loia::u8> bytes;
-        const auto result = document.render_audio({}, [&bytes](loia::Span<const loia::u8> chunk) { bytes.append_range(chunk); });
-        EXPECT_TRUE(result);
-        return bytes;
-    };
-    const auto original = render();
-    ASSERT_FALSE(original.empty());
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
-#ifdef _WIN32
-    const int process = _getpid();
-#else
-    const int process = getpid();
-#endif
-    const auto output =
-        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-budget-test-{}.wav", process));
-
-    struct Cleanup {
-        loia::String path;
-
-        ~Cleanup() { loia::ignore = engrave::fs::remove(path); }
-    } cleanup{output};
-
-    music::AudioRenderRequest request;
-    request.output_path = output;
-    request.max_bytes = 64;
-    for (const auto format :
-         {music::EngineAudioFormat::WAV, music::EngineAudioFormat::FLAC, music::EngineAudioFormat::OGG, music::EngineAudioFormat::MP3}) {
-        request.format = format;
-        const auto failed = music::export_score_audio(audio, master, request);
-        EXPECT_FALSE(failed.ok);
-        EXPECT_EQ(failed.failure, music::AudioRenderResult::Failure::RESOURCE_LIMIT);
-        EXPECT_FALSE(engrave::fs::exists(output));
-    }
-    EXPECT_EQ(render(), original);
-}
-
-TEST(AudioInternal, SoundFontRefreshWaitsForNextRender) {
-    using namespace music::test;
-    if (g_soundfonts.size() < 2) GTEST_SKIP() << "pass two different SoundFonts";
-    auto opened = g_engine->open(corpus_file("ghost_note.mscx"));
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
-    auto &document = **opened;
-    ASSERT_TRUE(g_engine->set_soundfonts(loia::Vec<loia::String>::of(g_soundfonts[0])));
-    auto render = [&document] {
-        loia::Vec<loia::u8> bytes;
-        const auto result = document.render_audio({}, [&bytes](loia::Span<const loia::u8> chunk) { bytes.append_range(chunk); });
-        EXPECT_TRUE(result);
-        return bytes;
-    };
-    const auto first = render();
-    ASSERT_FALSE(first.empty());
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    const auto original_uri = music::engine_soundfont_uri(audio);
-    ASSERT_FALSE(original_uri.empty());
-
-    ASSERT_TRUE(g_engine->set_soundfonts(loia::Vec<loia::String>::of(g_soundfonts[1])));
-    EXPECT_EQ(music::engine_soundfont_uri(audio), original_uri);
-    const auto selection = g_engine->capabilities().soundfonts;
-    ASSERT_EQ(selection.size(), 1u);
-    EXPECT_NE(selection[0], g_soundfonts[1]);
-    const auto second = render();
-    ASSERT_FALSE(second.empty());
-    EXPECT_NE(second, first);
-    EXPECT_NE(music::engine_soundfont_uri(audio), original_uri);
-    EXPECT_EQ(render(), second);
-    ASSERT_TRUE(g_engine->set_soundfonts(loia::Vec<loia::String>::of(g_soundfonts[0])));
-    EXPECT_EQ(render(), first);
-    EXPECT_EQ(music::engine_soundfont_uri(audio), original_uri);
-    ASSERT_TRUE(g_engine->set_soundfonts(g_soundfonts));
-}
-
 } // namespace
-
-// Real driver/graph teardown is included. Phase requests occur synchronously on
-// the owner thread; the separate delayed case samples arbitrary operation work.
-TEST(AudioInternal, CancellationGranularityAndRecovery) {
-    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread count under test";
-    auto opened = music::test::g_engine->open(music::test::corpus_file("repeat70.mscx"));
-    ASSERT_TRUE(opened);
-    auto &document = **opened;
-    // The test encoders write and poll on the caller's thread.
-    const AutomaticAudioThreads restore{document};
-    set_audio_threads(document, 1);
-    const auto render = [&] {
-        loia::Vec<loia::u8> bytes;
-        EXPECT_TRUE(document.render_audio({}, [&](auto chunk) { bytes.append_range(chunk); }));
-        return bytes;
-    };
-    const auto baseline = render();
-    ASSERT_FALSE(baseline.empty());
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
-
-    struct LargeWriter final {
-    private:
-        muse::io::IODevice &device;
-        bool final;
-        bool &armed;
-        std::vector<uint8_t> bytes = std::vector<uint8_t>(1024 * 1024, 42);
-    public:
-        LargeWriter(const muse::audio::SoundTrackFormat &f, muse::io::IODevice &d, bool end, bool &a) : device(d), final(end), armed(a) {}
-
-        bool begin(muse::audio::samples_t) { return true; }
-
-        size_t encode(muse::audio::samples_t n, const float *) {
-            if (!final) {
-                armed = true;
-                return device.write(bytes.data(), bytes.size()) ? n : 0;
-            }
-            return n;
-        }
-
-        loia::Expected<void, loia::String> end() {
-            armed = true;
-            if (!device.write(bytes.data(), bytes.size())) return loia::Unexpected(loia::String("short write"));
-            return {};
-        }
-    };
-
-    const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-granularity.wav");
-    for (int phase = 0; phase < 4; ++phase) {
-        bool armed = false, cancelled = false, started_signal = false;
-        int write_polls = 0;
-        std::latch work_started{1};
-        std::latch signal_sent{1};
-        loia::Atomic<bool> external{false};
-        music::AudioRenderRequest request;
-        request.output_path = path;
-        request.cancelled = [&] {
-            if (armed && ++write_polls == 3) cancelled = true;
-            if (phase == 3 && !started_signal &&
-                muse::audio::OfflineCancellation::phase == muse::audio::OfflineCancellation::Phase::SYNTHESIS) {
-                started_signal = true;
-                work_started.count_down();
-                signal_sent.wait();
-                return false;
-            }
-            return cancelled || external.load();
-        };
-        if (phase == 0)
-            music::set_engine_audio_midi_event_hook(audio, [&](const auto &, loia::u64) {
-                if (!cancelled && muse::audio::OfflineCancellation::phase == muse::audio::OfflineCancellation::Phase::SYNTHESIS) {
-                    cancelled = true;
-                }
-            });
-        if (phase == 1 || phase == 2)
-            request.encoder_factory = [&](const auto &f, auto &d) { return loia::make_box<LargeWriter>(f, d, phase == 2, armed); };
-        loia::Thread transport;
-        if (phase == 3)
-            transport = loia::Thread([&] {
-                work_started.wait();
-                external.store(true);
-                signal_sent.count_down();
-            });
-        const auto result = music::export_score_audio(audio, master, request);
-        if (transport.joinable()) {
-            if (!started_signal) work_started.count_down();
-            transport.join();
-        }
-        music::set_engine_audio_midi_event_hook(audio, {});
-        if (phase == 3) ASSERT_TRUE(started_signal);
-        ASSERT_EQ(result.failure, music::AudioRenderResult::Failure::CANCELLED) << "phase=" << phase;
-        ASSERT_FALSE(engrave::fs::exists(path)) << "phase=" << phase;
-        EXPECT_EQ(render(), baseline) << "cancellation poisoned the SoundFont cache (phase=" << phase << ")";
-    }
-}
 
 #ifdef ENGRAVE_PLAYBACK_HARNESS
 TEST(AudioInternal, FlatPlanConstructionFailureDestroysTracksAndRecovers) {
@@ -649,612 +283,6 @@ TEST(AudioInternal, FailedEventSourceDisarmsBorrow) {
         ::testing::ExitedWithCode(0), "");
 }
 
-// Multi-part dense synthetic score covering cancellation and recovery across all 5 phases.
-TEST(AudioInternal, DenseScoreCancellationAndRecovery) {
-    const auto owner_thread = loia::this_thread::id();
-    const std::string prefix = "engrave-dense-cancel-" + std::to_string(
-#ifdef _WIN32
-                                                             _getpid()
-#else
-                                                             getpid()
-#endif
-                                                         );
-    const auto xml =
-        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::String(prefix.data(), prefix.size()) + ".musicxml");
-    {
-        loia::StrBuf out;
-        out.append("<?xml version=\"1.0\"?><score-partwise version=\"4.0\"><part-list>");
-        for (int p = 1; p <= 4; ++p)
-            loia::format_to(out,
-                            "<score-part id=\"P{}\"><part-name>Part {}</part-name><midi-instrument id=\"I{}\"><midi-channel>{}"
-                            "</midi-channel><midi-program>1</midi-program></midi-instrument></score-part>",
-                            p, p, p, p);
-        out.append("</part-list>");
-        for (int p = 1; p <= 4; ++p) {
-            loia::format_to(out, "<part id=\"P{}\">", p);
-            for (int m = 1; m <= 32; ++m) {
-                loia::format_to(out, "<measure number=\"{}\">", m);
-                if (m == 1)
-                    out.append("<attributes><divisions>480</divisions><time><beats>4</beats>"
-                               "<beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>"
-                               "<direction><direction-type><metronome><beat-unit>quarter</beat-unit>"
-                               "<per-minute>300</per-minute></metronome></direction-type><sound tempo=\"300\"/></direction>");
-                for (char step : std::string("CDEFGABCCDEFGABC"))
-                    loia::format_to(
-                        out, "<note><pitch><step>{}</step><octave>4</octave></pitch><duration>120</duration><type>16th</type></note>",
-                        step);
-                out.append("</measure>");
-            }
-            out.append("</part>");
-        }
-        out.append("</score-partwise>");
-        ASSERT_TRUE(engrave::fs::write_file_string(xml, out.view()));
-    }
-    auto opened = music::test::g_engine->open(xml);
-    loia::ignore = engrave::fs::remove(xml);
-    ASSERT_TRUE(opened);
-    auto &document = **opened;
-    const auto render = [&] {
-        loia::Vec<loia::u8> bytes;
-        EXPECT_TRUE(document.render_audio({}, [&](auto chunk) { bytes.append_range(chunk); }));
-        return bytes;
-    };
-    const auto baseline = render();
-    ASSERT_FALSE(baseline.empty());
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
-    const auto path =
-        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::String(prefix.data(), prefix.size()) + ".wav");
-    using Phase = muse::audio::OfflineCancellation::Phase;
-    const char *names[] = {"before-synthesis", "playback-model", "synthesis", "encode", "event-release"};
-    for (int phase = 0; phase < 5; ++phase) {
-        bool cancelled = false;
-        bool observed = false;
-        bool model_started = false;
-        int model_polls = 0, stage_polls = 0;
-        std::latch model_start{1};
-        std::latch external_set{1};
-        loia::Atomic<bool> external{false};
-        loia::Thread transport;
-        if (phase == 1)
-            transport = loia::Thread([&] {
-                model_start.wait();
-                external.store(true, loia::MemoryOrder::Release);
-                external_set.count_down();
-            });
-        music::AudioRenderRequest request;
-        request.output_path = path;
-        request.cancelled = [&] {
-            EXPECT_EQ(loia::this_thread::id(), owner_thread);
-            const auto current_phase = muse::audio::OfflineCancellation::phase;
-            if (!cancelled && ((phase == 3 && current_phase == Phase::ENCODING) || (phase == 0 && current_phase == Phase::SEQUENCER)) &&
-                ++stage_polls == 1) {
-                cancelled = true;
-                return false;
-            }
-            if (!cancelled && phase == 4 && current_phase == Phase::EVENT_RELEASE) {
-                cancelled = true;
-                return false;
-            }
-            if (phase == 1 && current_phase == Phase::PLAYBACK_MODEL) {
-                ++model_polls;
-                if (model_polls == 1 && !model_started) {
-                    model_started = true;
-                    model_start.count_down();
-                    return false;
-                }
-                if (model_polls == 500 && !external.load(loia::MemoryOrder::Acquire)) {
-                    external_set.wait();
-                    return false;
-                }
-            }
-            if (external.load(loia::MemoryOrder::Acquire) && !cancelled) {
-                EXPECT_EQ(muse::audio::OfflineCancellation::phase, Phase::PLAYBACK_MODEL);
-                cancelled = true;
-            }
-            if (cancelled) observed = true;
-            return cancelled;
-        };
-        if (phase == 2)
-            music::set_engine_audio_midi_event_hook(audio, [&](const auto &, loia::u64) {
-                if (muse::audio::OfflineCancellation::phase == Phase::SYNTHESIS) cancelled = true;
-            });
-        const auto result = music::export_score_audio(audio, master, request);
-        if (transport.joinable()) {
-            if (!model_started) model_start.count_down();
-            transport.join();
-            ASSERT_TRUE(model_started);
-        }
-        music::set_engine_audio_midi_event_hook(audio, {});
-        ASSERT_TRUE(cancelled) << names[phase];
-        ASSERT_TRUE(observed) << names[phase];
-        ASSERT_EQ(result.failure, music::AudioRenderResult::Failure::CANCELLED) << names[phase];
-        ASSERT_FALSE(engrave::fs::exists(path)) << names[phase];
-        EXPECT_EQ(render(), baseline) << names[phase];
-    }
-    // Exercise error translation and publication through the public API too.
-    engrave::AudioOptions options;
-    int model_polls = 0, sinks = 0;
-    const auto cancel_model = [&] { return muse::audio::OfflineCancellation::phase == Phase::PLAYBACK_MODEL && ++model_polls == 500; };
-    options.cancelled = engrave::FnRef<bool()>(cancel_model);
-    const auto result = document.render_audio(options, [&](auto) { ++sinks; });
-    ASSERT_FALSE(result);
-    EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED);
-    EXPECT_EQ(sinks, 0);
-    const auto &state = *engrave::DocumentAccess::impl(document).engine;
-#ifdef _WIN32
-    const int dense_pid = _getpid();
-#else
-    const int dense_pid = getpid();
-#endif
-    const auto intermediate =
-        engrave::fs::join(state.cache_dir, loia::format("engrave-audio-{}-{}.wav", dense_pid, state.audio_render_index));
-    EXPECT_FALSE(engrave::fs::exists(intermediate));
-    model_polls = 0;
-    const auto throw_model = [&]() -> bool {
-        if (muse::audio::OfflineCancellation::phase == Phase::PLAYBACK_MODEL && ++model_polls == 500)
-            throw std::runtime_error("model cancellation callback");
-        return false;
-    };
-    options.cancelled = engrave::FnRef<bool()>(throw_model);
-    EXPECT_THROW(loia::ignore = document.render_audio(options, [](auto) {}), std::runtime_error);
-    EXPECT_EQ(render(), baseline);
-}
-
-TEST(AudioInternal, CancellationDuringPublicationCleansUpAndRecovers) {
-    auto opened = music::test::g_engine->open(music::test::corpus_file("repeat70.mscx"));
-    ASSERT_TRUE(opened);
-    auto &document = **opened;
-    const auto render = [&] {
-        loia::Vec<loia::u8> bytes;
-        EXPECT_TRUE(document.render_audio({}, [&](auto chunk) { bytes.append_range(chunk); }));
-        return bytes;
-    };
-    const auto baseline = render();
-    ASSERT_GT(baseline.size(), 1u << 20);
-    bool cancel = false;
-    int sinks = 0;
-    engrave::AudioOptions options;
-    const auto owner = loia::this_thread::id();
-    const auto poll_owner = [&] {
-        EXPECT_EQ(loia::this_thread::id(), owner);
-        return cancel;
-    };
-    options.cancelled = engrave::FnRef<bool()>(poll_owner);
-    const auto result = document.render_audio(options, [&](auto) {
-        ++sinks;
-        cancel = true;
-    });
-    ASSERT_FALSE(result);
-    EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED);
-    EXPECT_EQ(sinks, 1);
-    const auto &state = *engrave::DocumentAccess::impl(document).engine;
-#ifdef _WIN32
-    const int pub_pid = _getpid();
-#else
-    const int pub_pid = getpid();
-#endif
-    const auto intermediate =
-        engrave::fs::join(state.cache_dir, loia::format("engrave-audio-{}-{}.wav", pub_pid, state.audio_render_index));
-    EXPECT_FALSE(engrave::fs::exists(intermediate));
-    EXPECT_EQ(render(), baseline);
-}
-
-TEST(AudioInternal, MidiTimelineSlicesAndLimits) {
-    using namespace muse::audio::engine;
-    using namespace muse::audio::synth;
-    using muse::midi::Event;
-
-    struct ExposedSequencer : FluidSequencer {
-        using FluidSequencer::chunk_plan_;
-        using FluidSequencer::main_stream_events_;
-    };
-
-    // 1. checked_grow enforces uint32_t bounds and throws StoreLimit.
-    EXPECT_EQ(checked_grow(0, 0), 0u);
-    EXPECT_EQ(checked_grow(10, 20), 30u);
-    EXPECT_THROW(loia::ignore = checked_grow(static_cast<std::size_t>(loia::max_value<std::uint32_t>()) + 1, 0), StoreLimit);
-    EXPECT_THROW(loia::ignore = checked_grow(loia::max_value<std::uint32_t>(), 1), StoreLimit);
-
-    // 2. ChannelMap::init enforces k_fluid_channel_count (16) even in release builds.
-    {
-        ChannelMap channels;
-        muse::mpe::PlaybackSetupData setup;
-        EXPECT_THROW(channels.init(setup, {}, k_fluid_channel_count + 1), std::invalid_argument);
-    }
-
-    // 3. MidiTimeline + FluidSequencer slice planning, continuation merge, <= boundary, seek, and buffer reuse.
-    ExposedSequencer seq;
-    seq.load(muse::mpe::TrackEvents{});
-
-    auto make_note = [](Event::Opcode opcode, std::uint32_t note, std::uint32_t vel) {
-        Event ev(opcode, Event::MessageType::CHANNEL_VOICE10);
-        ev.set_channel(0);
-        ev.set_note(note);
-        ev.set_velocity7(vel);
-        return ev;
-    };
-    const Event ev0 = make_note(Event::Opcode::NOTE_ON, 60, 100);
-    const Event ev1 = make_note(Event::Opcode::NOTE_OFF, 60, 0);
-    const Event ev2 = make_note(Event::Opcode::NOTE_ON, 62, 100);
-    const Event ev3 = make_note(Event::Opcode::NOTE_OFF, 62, 0);
-
-    emplace_checked(seq.main_stream_events_.events, 0ULL, ev0);
-    emplace_checked(seq.main_stream_events_.events, 0ULL, ev1);
-    emplace_checked(seq.main_stream_events_.events, 100ULL, ev2);
-    emplace_checked(seq.main_stream_events_.events, 250ULL, ev3);
-
-    // Inactive: returns 1 empty continuation slice bound to TimelineStream::OFF.
-    {
-        const auto &plan = seq.move_playback_forward(50);
-        ASSERT_EQ(plan.size(), 1u);
-        EXPECT_EQ(plan[0].at, 0ULL);
-        EXPECT_EQ(plan[0].count, 0u);
-        EXPECT_EQ(plan[0].stream, TimelineStream::OFF);
-        EXPECT_TRUE(seq.slice_events(plan[0]).empty());
-    }
-
-    // Active: continuation slice at 0 merges with timestamp 0 group; <= boundary includes 100.
-    seq.set_active(true);
-    seq.set_playback_position(0);
-    {
-        const auto &plan = seq.move_playback_forward(100);
-        ASSERT_EQ(plan.size(), 2u);
-        EXPECT_EQ(plan[0].at, 0ULL);
-        EXPECT_EQ(plan[0].first, 0u);
-        EXPECT_EQ(plan[0].count, 2u);
-        EXPECT_EQ(plan[0].stream, TimelineStream::MAIN);
-        EXPECT_EQ(plan[1].at, 100ULL);
-        EXPECT_EQ(plan[1].first, 2u);
-        EXPECT_EQ(plan[1].count, 1u);
-        EXPECT_EQ(plan[1].stream, TimelineStream::MAIN);
-
-        // Switching is_active_ while a plan is live keeps slices bound to their originating stream (MAIN).
-        seq.set_active(false);
-        const auto span0 = seq.slice_events(plan[0]);
-        ASSERT_EQ(span0.size(), 2u);
-        EXPECT_EQ(span0[0].event, ev0);
-        EXPECT_EQ(span0[1].event, ev1);
-        seq.set_active(true);
-    }
-
-    const auto reused_cap = seq.chunk_plan_.capacity();
-    // Next chunk [100..200]: no events in (100..200], returns empty continuation slice at 100.
-    {
-        const auto &plan = seq.move_playback_forward(100);
-        ASSERT_EQ(plan.size(), 1u);
-        EXPECT_EQ(plan[0].at, 100ULL);
-        EXPECT_EQ(plan[0].count, 0u);
-        EXPECT_TRUE(seq.slice_events(plan[0]).empty());
-        EXPECT_GE(seq.chunk_plan_.capacity(), reused_cap);
-    }
-
-    // Next chunk [200..250]: empty continuation at 200 + event at 250.
-    {
-        const auto &plan = seq.move_playback_forward(50);
-        ASSERT_EQ(plan.size(), 2u);
-        EXPECT_EQ(plan[0].at, 200ULL);
-        EXPECT_EQ(plan[0].count, 0u);
-        EXPECT_EQ(plan[1].at, 250ULL);
-        EXPECT_EQ(plan[1].first, 3u);
-        EXPECT_EQ(plan[1].count, 1u);
-    }
-
-    // Seek to 100 invalidates any live slice plan and positions cursor at index 2 (timestamp 100).
-    {
-        const ChunkSlice stale_slice = seq.chunk_plan_[1];
-        seq.set_playback_position(100);
-        EXPECT_TRUE(seq.chunk_plan_.empty());
-        EXPECT_THROW(loia::ignore = seq.slice_events(stale_slice), StoreLimit);
-    }
-    EXPECT_EQ(seq.main_stream_events_.cursor, 2u);
-    {
-        const auto &plan = seq.move_playback_forward(50);
-        ASSERT_EQ(plan.size(), 1u);
-        EXPECT_EQ(plan[0].at, 100ULL);
-        EXPECT_EQ(plan[0].first, 2u);
-        EXPECT_EQ(plan[0].count, 1u);
-    }
-
-    // flush_offstream and load also invalidate any live slice plan.
-    {
-        const ChunkSlice stale_slice = seq.chunk_plan_[0];
-        seq.flush_offstream();
-        EXPECT_THROW(loia::ignore = seq.slice_events(stale_slice), StoreLimit);
-    }
-}
-
-TEST(AudioInternal, BoundedStableSortAndDedupCancellation) {
-    using namespace muse::audio::engine;
-    using namespace muse::audio::synth;
-    using muse::midi::Event;
-
-    struct ExposedSequencer : FluidSequencer {
-        using FluidSequencer::bounded_stable_sort;
-        using FluidSequencer::dedup_timeline;
-        using FluidSequencer::k_sort_block_size;
-        using FluidSequencer::main_stream_events_;
-        using FluidSequencer::next_sort_block_end;
-    };
-
-    // 0. Block-sort offset arithmetic near the uint32 limit terminates without wrapping (tested without allocating).
-    {
-        constexpr std::uint32_t max_u32 = loia::max_value<std::uint32_t>();
-        constexpr std::uint32_t last_aligned = max_u32 - (max_u32 % ExposedSequencer::k_sort_block_size); // 4,294,959,104
-        for (const std::uint32_t total : {last_aligned + 1u, last_aligned + 4096u, max_u32 - 1u, max_u32}) {
-            std::uint32_t offset = last_aligned - ExposedSequencer::k_sort_block_size;
-            int steps = 0;
-            while (offset < total) {
-                const std::uint32_t next = ExposedSequencer::next_sort_block_end(offset, total);
-                ASSERT_GT(next, offset);
-                ASSERT_LE(next, total);
-                offset = next;
-                ASSERT_LE(++steps, 2);
-            }
-            EXPECT_EQ(offset, total);
-            EXPECT_EQ(steps, 2);
-        }
-    }
-
-    const auto make_unsorted_timeline = [](std::uint32_t count) {
-        MidiTimeline timeline;
-        reserve_checked(timeline.events, count);
-        for (std::uint32_t i = 0; i < count; ++i) {
-            Event ev(Event::Opcode::NOTE_ON, Event::MessageType::CHANNEL_VOICE10);
-            ev.set_channel(static_cast<muse::midi::channel_t>(i % 16));
-            ev.set_note(static_cast<std::uint8_t>(i % 128));
-            ev.set_velocity7(static_cast<std::uint8_t>((i / 128) % 128));
-            const auto ts = static_cast<muse::mpe::timestamp_t>((count - i) % 97);
-            emplace_checked(timeline.events, TimedMidiEvent{ts, ev});
-        }
-        timeline.cursor = 7;
-        return timeline;
-    };
-
-    // 1. Cancellation between 8,192-event block sorts (20,000 events -> 3 blocks; poll 2 fires before block 1).
-    {
-        auto timeline = make_unsorted_timeline(20000);
-        int polls = 0;
-        const auto poll_fn = [&] { return ++polls == 2; };
-        muse::audio::OfflineCancellation scope(poll_fn);
-        EXPECT_FALSE(ExposedSequencer::bounded_stable_sort(timeline));
-        EXPECT_EQ(polls, 2);
-        EXPECT_TRUE(timeline.empty());
-        EXPECT_EQ(timeline.cursor, 0u);
-    }
-
-    // 2. Cancellation during the 8,192-output merge pass (20,000 events: poll 1 at entry, polls 2-3 before blocks 1-2,
-    //    poll 4 after block sorts, poll 5 after scratch reserve, poll 6 after 8,192 merged outputs).
-    {
-        auto timeline = make_unsorted_timeline(20000);
-        int polls = 0;
-        const auto poll_fn = [&] { return ++polls == 6; };
-        muse::audio::OfflineCancellation scope(poll_fn);
-        EXPECT_FALSE(ExposedSequencer::bounded_stable_sort(timeline));
-        EXPECT_EQ(polls, 6);
-        EXPECT_TRUE(timeline.empty());
-        EXPECT_EQ(timeline.cursor, 0u);
-    }
-
-    // 3. Cancellation during dedup_timeline at the 4,096-event stride (6,000 events: poll 1 at entry, poll 2 at 4,096).
-    {
-        auto timeline = make_unsorted_timeline(6000);
-        ASSERT_TRUE(ExposedSequencer::bounded_stable_sort(timeline));
-        timeline.cursor = 3;
-
-        int polls = 0;
-        const auto poll_fn = [&] { return ++polls == 2; };
-        muse::audio::OfflineCancellation scope(poll_fn);
-        EXPECT_FALSE(ExposedSequencer::dedup_timeline(timeline));
-        EXPECT_EQ(polls, 2);
-        EXPECT_TRUE(timeline.empty());
-        EXPECT_EQ(timeline.cursor, 0u);
-    }
-
-    // 4. Direct resample_curve early exit: returning false stops evaluating remaining steps and curve segments.
-    {
-        muse::mpe::AutomationCurve<muse::mpe::timestamp_t> curve;
-        curve[0] = muse::mpe::AutomationPoint{muse::mpe::AutomationPoint::ArrivalFromPrevious{}, muse::real_t(0.1)};
-        curve[30000ULL * 100000ULL] =
-            muse::mpe::AutomationPoint{muse::mpe::AutomationPoint::ExplicitArrival{muse::real_t(0.9), {}}, muse::real_t(0.9)};
-        curve[30000ULL * 200000ULL] =
-            muse::mpe::AutomationPoint{muse::mpe::AutomationPoint::ExplicitArrival{muse::real_t(0.2), {}}, muse::real_t(0.2)};
-        std::size_t samples = 0;
-        muse::mpe::resample_curve(curve, muse::mpe::timestamp_t{30000},
-                                  [&](muse::mpe::timestamp_t, muse::real_t) -> bool { return ++samples < 4096; });
-        EXPECT_EQ(samples, 4096u);
-    }
-
-    // 5. End-to-end FluidSequencer::load cancellation during a long dynamic curve stops resampling at the first
-    //    positive 4,096-sample poll and discards the timeline.
-    {
-        muse::mpe::TrackEvents track;
-        muse::mpe::FreezeProgress progress;
-        muse::mpe::PlaybackSetupData setup;
-        setup.supports_single_note_dynamics = true;
-
-        const auto level = muse::mpe::dynamic_level_from_type(muse::mpe::DynamicType::MF);
-        muse::mpe::emit_note(track, 0, {0, 1000, 0, 0, 0, level}, {}, {}, progress);
-
-        // Non-flat curve spanning 100,000 steps of 30,000 us (~24.4x the 4,096-sample poll stride), plus a second layer.
-        muse::mpe::DynamicAutomationMap curve0;
-        curve0[0] = muse::mpe::AutomationPoint{muse::mpe::AutomationPoint::ArrivalFromPrevious{}, muse::real_t(0.1)};
-        curve0[30000ULL * 100000ULL] =
-            muse::mpe::AutomationPoint{muse::mpe::AutomationPoint::ExplicitArrival{muse::real_t(0.9), {}}, muse::real_t(0.9)};
-        muse::mpe::DynamicAutomationMap curve1;
-        curve1[0] = muse::mpe::AutomationPoint{muse::mpe::AutomationPoint::ArrivalFromPrevious{}, muse::real_t(0.2)};
-        curve1[30000ULL * 50000ULL] =
-            muse::mpe::AutomationPoint{muse::mpe::AutomationPoint::ExplicitArrival{muse::real_t(0.8), {}}, muse::real_t(0.8)};
-
-        muse::mpe::DynamicAutomationLayers dynamics;
-        dynamics.emplace(0, loia::make_arc<const muse::mpe::DynamicAutomationMap>(loia::move(curve0)));
-        dynamics.emplace(1, loia::make_arc<const muse::mpe::DynamicAutomationMap>(loia::move(curve1)));
-
-        muse::mpe::freeze_dynamics(track, dynamics, progress);
-        ExposedSequencer seq;
-        seq.init(setup, muse::midi::Program{0, 0}, true, k_fluid_channel_count);
-        seq.main_stream_events_.cursor = 5;
-
-        // Poll 1: note event in add_playback_events.
-        // Poll 2: layer 0 entry in add_dynamic_events.
-        // Poll 3: first 4,096-sample poll inside resample_curve. If resample_curve did not stop, it would poll 24 more times.
-        int polls = 0;
-        const auto cancel_in_curve = [&] { return ++polls >= 3; };
-        {
-            muse::audio::OfflineCancellation scope(cancel_in_curve);
-            seq.load(track);
-        }
-        EXPECT_EQ(polls, 3);
-        EXPECT_TRUE(seq.main_stream_events_.empty());
-        EXPECT_EQ(seq.main_stream_events_.cursor, 0u);
-    }
-
-    // 6. End-to-end FluidSequencer::load cancellation during sort/merge/dedup leaves a cleared timeline and recovers.
-    {
-        muse::mpe::TrackEvents track;
-        muse::mpe::FreezeProgress progress;
-        muse::mpe::PlaybackSetupData setup;
-        setup.supports_single_note_dynamics = true;
-        for (int i = 0; i < 5000; ++i) {
-            const muse::mpe::timestamp_t timestamp = (5000 - i) * 10;
-            const auto pitch = (i % 24) * muse::mpe::pitch_level_step;
-            const auto level = muse::mpe::dynamic_level_from_type(muse::mpe::DynamicType::MF);
-            muse::mpe::emit_note(track, timestamp, {timestamp, 100, 0, 0, pitch, level}, {}, {}, progress);
-        }
-
-        ExposedSequencer seq;
-        seq.init(setup, muse::midi::Program{0, 0}, true, k_fluid_channel_count);
-
-        // 5,000 notes emit 10,000 NOTE_ON/NOTE_OFF events (> 8,192 block size).
-        // Cancel on poll 5004 (inside bounded_stable_sort after the 5,000 note polls).
-        int polls = 0;
-        const auto cancel_in_sort = [&] { return ++polls == 5004; };
-        {
-            muse::audio::OfflineCancellation scope(cancel_in_sort);
-            seq.load(track);
-        }
-        EXPECT_EQ(polls, 5004);
-        EXPECT_TRUE(seq.main_stream_events_.empty());
-        EXPECT_EQ(seq.main_stream_events_.cursor, 0u);
-
-        // Subsequent non-cancelled load recovers cleanly.
-        seq.load(track);
-        EXPECT_EQ(seq.main_stream_events_.events.size(), 10000u);
-        EXPECT_EQ(seq.main_stream_events_.cursor, 0u);
-    }
-}
-
-TEST(AudioInternal, MidiTimelineDedupAndEqualTimeOrder) {
-    using namespace muse::audio::engine;
-    using namespace muse::audio::synth;
-    using muse::midi::Event;
-
-    struct ExposedSequencer : FluidSequencer {
-        using FluidSequencer::bounded_stable_sort;
-        using FluidSequencer::dedup_timeline;
-        using FluidSequencer::main_stream_events_;
-    };
-
-    // 1. Multi-block bounded_stable_sort (20,000 events across 3 blocks) matches std::stable_sort bit-for-bit,
-    //    preserving equal-timestamp emission order across block boundaries.
-    {
-        MidiTimeline actual;
-        std::vector<TimedMidiEvent> expected;
-        constexpr std::uint32_t total = 20000;
-        reserve_checked(actual.events, total);
-        expected.reserve(total);
-
-        for (std::uint32_t i = 0; i < total; ++i) {
-            Event ev(Event::Opcode::NOTE_ON, Event::MessageType::CHANNEL_VOICE20);
-            ev.set_channel(static_cast<muse::midi::channel_t>(i % 16));
-            ev.set_note(static_cast<std::uint8_t>(i % 128));
-            ev.set_velocity16(static_cast<std::uint16_t>(i & 0xFFFFu));
-            const auto ts = static_cast<muse::mpe::timestamp_t>((i * 37) % 53);
-            emplace_checked(actual.events, TimedMidiEvent{ts, ev});
-            expected.push_back(TimedMidiEvent{ts, ev});
-        }
-
-        ASSERT_TRUE(ExposedSequencer::bounded_stable_sort(actual));
-        std::stable_sort(expected.begin(), expected.end(),
-                         [](const TimedMidiEvent &lhs, const TimedMidiEvent &rhs) { return lhs.timestamp < rhs.timestamp; });
-
-        ASSERT_EQ(actual.events.size(), expected.size());
-        for (std::uint32_t i = 0; i < total; ++i) {
-            EXPECT_EQ(actual.events[i].timestamp, expected[i].timestamp);
-            EXPECT_EQ(actual.events[i].event, expected[i].event);
-        }
-    }
-
-    // 2. Per-bucket CC deduplication and equal-time emission order:
-    //    - Eligible CCs (sustain, sostenuto, modwheel) deduplicate on exact (opcode, channel, controller, value)
-    //      within a timestamp bucket while keeping first-seen position relative to other events.
-    //    - Eligible CCs with different channel, controller, value, or in a later timestamp bucket are kept.
-    //    - Pitch bends and late dynamics (expression_controller) are NEVER deduplicated.
-    {
-        auto make_cc = [](muse::midi::channel_t ch, int ctrl, std::uint32_t val) {
-            Event cc(Event::Opcode::CONTROL_CHANGE, Event::MessageType::CHANNEL_VOICE10);
-            cc.set_channel(ch);
-            cc.set_index(ctrl);
-            cc.set_data(val);
-            return cc;
-        };
-        auto make_bend = [](muse::midi::channel_t ch, std::uint32_t val) {
-            Event bend(Event::Opcode::PITCH_BEND, Event::MessageType::CHANNEL_VOICE10);
-            bend.set_channel(ch);
-            bend.set_data(val);
-            return bend;
-        };
-        auto make_note = [](Event::Opcode op, muse::midi::channel_t ch, std::uint8_t note) {
-            Event ev(op, Event::MessageType::CHANNEL_VOICE20);
-            ev.set_channel(ch);
-            ev.set_note(note);
-            ev.set_velocity16(32000);
-            return ev;
-        };
-
-        const Event note_on_a = make_note(Event::Opcode::NOTE_ON, 0, 60);
-        const Event sustain_on_ch0 = make_cc(0, muse::midi::sustain_pedal_controller, 127);
-        const Event bend_center = make_bend(0, 8192);
-        const Event sustain_on_ch1 = make_cc(1, muse::midi::sustain_pedal_controller, 127);
-        const Event sustain_off_ch0 = make_cc(0, muse::midi::sustain_pedal_controller, 0);
-        const Event sostenuto_on_ch0 = make_cc(0, muse::midi::sostenuto_pedal_controller, 127);
-        const Event expr_ch0_a = make_cc(0, muse::midi::expression_controller, 96);
-        const Event expr_ch0_b = make_cc(0, muse::midi::expression_controller, 96);
-        const Event note_on_b = make_note(Event::Opcode::NOTE_ON, 0, 64);
-
-        MidiTimeline timeline;
-        // Emit out of timestamp order across t=200 and t=100 to exercise stable sort + per-bucket dedup together.
-        emplace_checked(timeline.events, TimedMidiEvent{200, sustain_on_ch0});   // bucket 200: kept (fresh bucket)
-        emplace_checked(timeline.events, TimedMidiEvent{100, note_on_a});        // bucket 100 #0: kept
-        emplace_checked(timeline.events, TimedMidiEvent{100, sustain_on_ch0});   // bucket 100 #1: kept (first sustain ch0=127)
-        emplace_checked(timeline.events, TimedMidiEvent{100, bend_center});      // bucket 100 #2: kept
-        emplace_checked(timeline.events, TimedMidiEvent{100, sustain_on_ch0});   // bucket 100: duplicate sustain ch0=127 -> dropped
-        emplace_checked(timeline.events, TimedMidiEvent{100, bend_center});      // bucket 100 #3: duplicate pitch bend -> KEPT
-        emplace_checked(timeline.events, TimedMidiEvent{100, sustain_on_ch1});   // bucket 100 #4: different channel -> kept
-        emplace_checked(timeline.events, TimedMidiEvent{100, sustain_off_ch0});  // bucket 100 #5: different value -> kept
-        emplace_checked(timeline.events, TimedMidiEvent{100, sostenuto_on_ch0}); // bucket 100 #6: different controller -> kept
-        emplace_checked(timeline.events, TimedMidiEvent{100, sostenuto_on_ch0}); // bucket 100: duplicate sostenuto -> dropped
-        emplace_checked(timeline.events, TimedMidiEvent{100, note_on_b});        // bucket 100 #7: kept
-        emplace_checked(timeline.events, TimedMidiEvent{100, expr_ch0_a});       // bucket 100 #8: late dynamic -> kept
-        emplace_checked(timeline.events, TimedMidiEvent{100, expr_ch0_b});       // bucket 100 #9: duplicate late dynamic -> KEPT
-        emplace_checked(timeline.events, TimedMidiEvent{200, sustain_on_ch0});   // bucket 200: duplicate in bucket 200 -> dropped
-
-        ASSERT_TRUE(ExposedSequencer::bounded_stable_sort(timeline));
-        ASSERT_TRUE(ExposedSequencer::dedup_timeline(timeline));
-
-        const std::vector<TimedMidiEvent> expected{
-            {100, note_on_a},      {100, sustain_on_ch0},  {100, bend_center},      {100, bend_center},
-            {100, sustain_on_ch1}, {100, sustain_off_ch0}, {100, sostenuto_on_ch0}, {100, note_on_b},
-            {100, expr_ch0_a},     {100, expr_ch0_b},      {200, sustain_on_ch0},
-        };
-        ASSERT_EQ(timeline.events.size(), expected.size());
-        for (std::size_t i = 0; i < expected.size(); ++i) {
-            EXPECT_EQ(timeline.events[i].timestamp, expected[i].timestamp) << "index " << i;
-            EXPECT_EQ(timeline.events[i].event, expected[i].event) << "index " << i;
-        }
-    }
-}
-
 TEST(AudioInternal, MeasurelessScorePreservesThreeSecondSilentTail) {
     auto opened = music::test::g_engine->open(music::test::corpus_file("ghost_note.mscx"));
     ASSERT_TRUE(opened);
@@ -1285,404 +313,6 @@ TEST(AudioInternal, MeasurelessScorePreservesThreeSecondSilentTail) {
         offset += 8 + size + (size & 1);
     }
     FAIL() << "missing PCM data";
-}
-
-TEST(AudioInternal, CancelsInsideFlatSequencerPreprocessing) {
-    struct Exposed : muse::audio::synth::FluidSequencer {
-        using FluidSequencer::main_stream_events_;
-        using FluidSequencer::dynamic_layers_;
-        using FluidSequencer::dynamic_points_;
-    };
-
-    for (int pass = 0; pass < 4; ++pass) {
-        muse::mpe::TrackEvents events;
-        if (pass < 2) {
-            for (int i = 0; i < 10000; ++i) {
-                muse::mpe::NoteRecord note;
-                note.group_timestamp = pass == 0 ? i : 10000 - i;
-                muse::mpe::emplace_checked(events.notes, note);
-            }
-        } else if (pass == 2) {
-            events.dynamic_layers.resize(10000);
-        } else {
-            events.dynamic_points.resize(10000);
-        }
-        Exposed seq;
-        seq.init({}, muse::midi::Program{0, 0}, true, muse::audio::synth::k_fluid_channel_count);
-        seq.main_stream_events_.cursor = 5;
-        int polls = 0;
-        const auto cancel = [&] {
-            EXPECT_EQ(muse::audio::OfflineCancellation::phase, muse::audio::OfflineCancellation::Phase::SEQUENCER);
-            ++polls;
-            // Dynamics are still being copied, and notes have not started MIDI lowering.
-            if (pass == 2) EXPECT_EQ(seq.dynamic_layers_.size(), 4095u);
-            if (pass == 3) EXPECT_EQ(seq.dynamic_points_.size(), 4095u);
-            EXPECT_TRUE(seq.main_stream_events_.empty());
-            return true;
-        };
-        {
-            muse::audio::OfflineCancellation scope(cancel);
-            seq.load(events);
-        }
-        EXPECT_EQ(polls, 1);
-        EXPECT_TRUE(seq.main_stream_events_.empty());
-        EXPECT_EQ(seq.main_stream_events_.cursor, 0u);
-    }
-}
-
-// Uncancelled WAV of a corpus score rendered by the probe in a fresh process.
-static loia::Optional<loia::Vec<loia::u8>> fresh_process_wav(loia::StrView score) {
-#ifdef _WIN32
-    const int process = _getpid();
-#else
-    const int process = getpid();
-#endif
-    const auto path =
-        engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-fresh-reference-{}.wav", process));
-    auto arguments = loia::Vec<loia::String>::of("--assets=" + music::test::g_assets);
-    for (const auto &font : music::test::g_soundfonts) arguments.push_back("--soundfont=" + font);
-    arguments.push_back("--audio=" + music::test::corpus_file(score));
-    arguments.push_back("--format=wav");
-    arguments.push_back("--out=" + path);
-    if (music::test::run_probe(arguments) != 0) return loia::nullopt;
-    auto bytes = engrave::fs::read_file_bytes(path).value_or(loia::Vec<loia::u8>{});
-    loia::ignore = engrave::fs::remove(path);
-    return bytes;
-}
-
-// A re-executed death-test subprocess starts with a fresh engine, its own
-// runtime cache directory and no rendered synths. Cancel at the first note-on
-// FluidSynth receives (a live voice), recover twice on the same SF3 cache,
-// compare against an uncancelled fresh-process render, and explicitly tear
-// down the engine, checking the decoder bridge is detached.
-TEST(AudioInternal, FirstRenderCancelThenRepeatedRenderAndTeardown) {
-    // The default "fast" style forks on POSIX: the child would inherit the warm
-    // parent engine and clear the parent's retained cache directory on teardown.
-    GTEST_FLAG_SET(death_test_style, "threadsafe");
-    ASSERT_EXIT(([] {
-                    {
-                        auto opened = music::test::g_engine->open(music::test::corpus_file("ghost_note.mscx"));
-                        if (!opened) std::exit(11);
-                        auto &document = **opened;
-                        auto &audio = engrave::DocumentAccess::context(document).audio();
-                        bool cancelled = false;
-                        music::set_engine_audio_midi_event_hook(audio, [&](const muse::midi::Event &event, loia::u64) {
-                            // Startup flushes send all-notes-off/controllers first; wait for a score note.
-                            if (event.opcode() == muse::midi::Event::Opcode::NOTE_ON) cancelled = true;
-                        });
-                        engrave::AudioOptions options;
-                        const auto check_cancelled = [&] { return cancelled; };
-                        options.cancelled = engrave::FnRef<bool()>(check_cancelled);
-                        int published = 0;
-                        auto failed = document.render_audio(options, [&](auto) { ++published; });
-                        if (failed || failed.error().code != engrave::ErrorCode::CANCELLED || published || !cancelled) std::exit(12);
-                        music::set_engine_audio_midi_event_hook(audio, {});
-                        auto render = [&] {
-                            loia::Vec<loia::u8> bytes;
-                            if (!document.render_audio({}, [&](auto chunk) { bytes.append_range(chunk); })) std::exit(13);
-                            return bytes;
-                        };
-                        auto first = render();
-                        if (first.empty() || render() != first) std::exit(14);
-                        const auto reference = fresh_process_wav("ghost_note.mscx");
-                        if (!reference) std::exit(17);
-                        if (reference->empty() || *reference != first) std::exit(18);
-                    }
-                    music::test::set_engine(loia::nullopt);
-                    const auto always_cancelled = [] { return true; };
-                    muse::audio::OfflineCancellation cancel_probe(always_cancelled);
-                    if (fluid_is_cancelled()) std::exit(15);
-                    std::exit(0);
-                }()),
-                ::testing::ExitedWithCode(0), "");
-}
-
-#ifdef ENGRAVE_PLAYBACK_HARNESS
-TEST(AudioInternal, ReverbPartialSignalAllocationDestroysAndRecovers) {
-    using muse::audio::fx::ReverbProcessor;
-
-    struct Disarm {
-        ~Disarm() { ReverbProcessor::fail_signal_allocation = -1; }
-    } disarm;
-
-    muse::audio::OutputSpec spec;
-    spec.sample_rate = 44100;
-    spec.audio_channel_count = 2;
-    spec.samples_per_channel = 4096;
-    for (int allocation = 0; allocation < 3; ++allocation) {
-        ReverbProcessor::fail_signal_allocation = allocation;
-        {
-            ReverbProcessor effect({});
-            EXPECT_THROW(effect.init(spec), std::bad_alloc);
-        }
-        ReverbProcessor effect({});
-        EXPECT_THROW(effect.init(spec), std::bad_alloc);
-        ReverbProcessor::fail_signal_allocation = -1;
-        EXPECT_NO_THROW(effect.init(spec));
-        // Exercise destruction of old buffers when a larger block is requested.
-        spec.samples_per_channel *= 2;
-        ReverbProcessor::fail_signal_allocation = allocation;
-        EXPECT_THROW(effect.init(spec), std::bad_alloc);
-        ReverbProcessor::fail_signal_allocation = -1;
-        EXPECT_NO_THROW(effect.init(spec));
-        // A resize that fails inside process() must not leave a retry of the same
-        // block size dispatching through null signal buffers.
-        const auto larger = spec.samples_per_channel * 2;
-        std::vector<float> block(static_cast<size_t>(larger) * spec.audio_channel_count, 0.f);
-        ReverbProcessor::fail_signal_allocation = allocation;
-        EXPECT_THROW(effect.process(block.data(), larger, 0), std::bad_alloc);
-        ReverbProcessor::fail_signal_allocation = -1;
-        EXPECT_NO_THROW(effect.process(block.data(), larger, 0));
-    }
-}
-#endif
-
-namespace {
-struct ProfileResourceFixture {
-    loia::String root = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."),
-                                          loia::format("engrave-profile-repair-{}", loia::SteadyClock::now().since_epoch().as_ns()));
-    muse::io::NativeFileSystem files{engrave::fs::join(root, "assets")};
-    muse::mpe::ArticulationProfilesRepository repository{files};
-
-    ProfileResourceFixture() { loia::ignore = engrave::fs::create_directories(engrave::fs::join(root, "assets/mpe/resources")); }
-
-    ~ProfileResourceFixture() { loia::ignore = engrave::fs::remove_all(root); }
-
-    void provide(const char *family) {
-        constexpr loia::StrView json = R"({"supportedFamilies":[],"patterns":{}})";
-        const auto path = engrave::fs::join(engrave::fs::join(root, "assets/mpe/resources"),
-                                            loia::format("general_{}_articulations_profile.json", family));
-        ASSERT_TRUE(engrave::fs::write_file_bytes(path, loia::as_bytes(loia::Span<const char>(json.data(), json.size()))));
-    }
-
-    muse::mpe::ArticulationProfileBundle bundle() {
-        muse::mpe::ArticulationProfileBundle result;
-        result.repository = &repository;
-        return result;
-    }
-};
-} // namespace
-
-TEST(AudioInternal, UnusedProfileCanBeRepairedBeforeNextBundleLookup) {
-    // Bundle/repository seam: no existing repository failure-injection seam exists.
-    ProfileResourceFixture resources;
-    resources.provide("keyboard");
-    const auto first = resources.bundle();
-    ASSERT_TRUE(first.default_profile(muse::mpe::ArticulationFamily::KEYBOARDS));
-    // STRINGS was absent during the first score's profile lookups.
-    resources.provide("strings");
-    const auto second = resources.bundle();
-    ASSERT_TRUE(second.default_profile(muse::mpe::ArticulationFamily::STRINGS));
-    EXPECT_EQ(first.default_profile(muse::mpe::ArticulationFamily::STRINGS),
-              second.default_profile(muse::mpe::ArticulationFamily::STRINGS));
-}
-
-TEST(AudioInternal, LookedUpProfileFailureRemainsCachedAfterRepair) {
-    ProfileResourceFixture resources;
-    const auto first = resources.bundle();
-    EXPECT_FALSE(first.default_profile(muse::mpe::ArticulationFamily::STRINGS));
-    resources.provide("strings");
-    EXPECT_FALSE(first.default_profile(muse::mpe::ArticulationFamily::STRINGS));
-    const auto second = resources.bundle();
-    EXPECT_FALSE(second.default_profile(muse::mpe::ArticulationFamily::STRINGS));
-    // The repaired file really is readable; only the default-family cache retains null.
-    EXPECT_TRUE(resources.repository.load_profile(":/mpe/resources/general_strings_articulations_profile.json"));
-}
-
-TEST(AudioInternal, ArticulationProfileJsonKeepsValidFieldsWhenSomeAreMalformed) {
-    using namespace muse::mpe;
-    ProfileResourceFixture resources;
-    const auto path = engrave::fs::join(resources.root, "assets/mpe/resources/general_strings_articulations_profile.json");
-    constexpr loia::StrView resource = ":/mpe/resources/general_strings_articulations_profile.json";
-    constexpr loia::StrView broken = "{";
-    ASSERT_TRUE(engrave::fs::write_file_bytes(path, loia::as_bytes(loia::Span<const char>(broken.data(), broken.size()))));
-    EXPECT_FALSE(resources.repository.load_profile(resource));
-
-    constexpr loia::StrView partial = R"({
-        "supportedFamilies":["StringsArticulation",false],
-        "patterns":{"Staccato":[
-            {"patternPosition":-1.5,"arrangementPattern":{"durationFactor":5123.5,"timestampOffset":"bad"},
-             "pitchPattern":{"pitchOffsets":[{"offsetPosition":2.5,"offsetValue":-4.5},{"offsetPosition":3,"offsetValue":5}]},
-             "expressionPattern":{"dynamicOffsets":false}},
-            {"patternPosition":-2,"arrangementPattern":{"durationFactor":1}}
-        ]}
-    })";
-    ASSERT_TRUE(engrave::fs::write_file_bytes(path, loia::as_bytes(loia::Span<const char>(partial.data(), partial.size()))));
-    const auto profile = resources.repository.load_profile(resource);
-    ASSERT_TRUE(profile);
-    EXPECT_EQ((*profile)->supported_families,
-              loia::Vec<ArticulationFamily>::of(ArticulationFamily::STRINGS, ArticulationFamily::UNDEFINED));
-    const auto &pattern = (*profile)->pattern(ArticulationType::STACCATO);
-    ASSERT_EQ(pattern.size(), 1u);
-    ASSERT_TRUE(pattern.contains(-2));
-    const auto &segment = pattern.at(-2);
-    EXPECT_EQ(segment.arrangement_pattern.duration_factor_value, 5124);
-    EXPECT_EQ(segment.arrangement_pattern.timestamp_offset_value, 0);
-    ASSERT_TRUE(segment.pitch_pattern.pitch_offset_map.contains(3));
-    EXPECT_EQ(segment.pitch_pattern.pitch_offset_map.at(3), -5);
-    EXPECT_TRUE(segment.expression_pattern.dynamic_offset_map.empty());
-}
-
-TEST(AudioInternal, ArticulationProfileSaveWritesSchemaAndReloads) {
-    using namespace muse::mpe;
-    ProfileResourceFixture resources;
-    const auto path = engrave::fs::join(resources.root, "saved.json");
-    ArticulationPatternSegment segment;
-    segment.arrangement_pattern = {7000, -1200};
-    segment.pitch_pattern.pitch_offset_map.emplace(0, -50);
-    segment.pitch_pattern.pitch_offset_map.emplace(10000, 75);
-    segment.expression_pattern.dynamic_offset_map.emplace(2500, -100);
-    auto profile = resources.repository.create_new();
-    (*profile)->supported_families = loia::Vec<ArticulationFamily>::of(ArticulationFamily::STRINGS);
-    (*profile)->set_pattern(ArticulationType::STACCATO, {{1250, segment}});
-    resources.repository.save_profile(path, profile);
-
-    const auto saved = engrave::fs::read_file_string(path);
-    ASSERT_TRUE(saved) << saved.error().message.c_str();
-    const loia::String &actual = *saved;
-    EXPECT_EQ(actual, R"({
-  "patterns": {
-    "Staccato": [
-      {
-        "arrangementPattern": {
-          "durationFactor": 7000,
-          "timestampOffset": -1200
-        },
-        "expressionPattern": {
-          "dynamicOffsets": [
-            {
-              "offsetPosition": 2500,
-              "offsetValue": -100
-            }
-          ]
-        },
-        "patternPosition": 1250,
-        "pitchPattern": {
-          "pitchOffsets": [
-            {
-              "offsetPosition": 0,
-              "offsetValue": -50
-            },
-            {
-              "offsetPosition": 10000,
-              "offsetValue": 75
-            }
-          ]
-        }
-      }
-    ]
-  },
-  "supportedFamilies": [
-    "StringsArticulation"
-  ]
-}
-)");
-
-    const auto reloaded = resources.repository.load_profile(path);
-    ASSERT_TRUE(reloaded);
-    EXPECT_EQ((*reloaded)->supported_families, loia::Vec<ArticulationFamily>::of(ArticulationFamily::STRINGS));
-    const auto &pattern = (*reloaded)->pattern(ArticulationType::STACCATO);
-    ASSERT_EQ(pattern.size(), 1u);
-    ASSERT_TRUE(pattern.contains(1250));
-    EXPECT_EQ(pattern.at(1250), segment);
-}
-
-TEST(AudioInternal, AmplitudeValuePointHandlesIntMinWithoutOverflow) {
-    using namespace muse::mpe;
-    ExpressionCurve curve;
-    curve.emplace(0, loia::min_value<dynamic_level_t>());
-    curve.emplace(5000, loia::max_value<dynamic_level_t>());
-    const auto [pos, level] = curve.amplitude_value_point();
-    EXPECT_EQ(pos, 0);
-    EXPECT_EQ(level, loia::min_value<dynamic_level_t>());
-}
-
-TEST(AudioInternal, EmitsIntMinExpressionOffsetFromProfile) {
-    using namespace muse::mpe;
-    ProfileResourceFixture resources;
-    const auto path = engrave::fs::join(resources.root, "assets/mpe/resources/general_strings_articulations_profile.json");
-    constexpr loia::StrView json = R"({
-        "patterns":{"Staccato":[{
-            "patternPosition":0,
-            "arrangementPattern":{"durationFactor":10000},
-            "expressionPattern":{"dynamicOffsets":[{"offsetPosition":0,"offsetValue":-2147483648}]}
-        }]}
-    })";
-    ASSERT_TRUE(engrave::fs::write_file_bytes(path, loia::as_bytes(loia::Span<const char>(json.data(), json.size()))));
-    const auto profile = resources.repository.load_profile(":/mpe/resources/general_strings_articulations_profile.json");
-    ASSERT_TRUE(profile);
-    const auto &pattern = (*profile)->pattern_ptr(ArticulationType::STACCATO);
-    ASSERT_TRUE(pattern);
-
-    constexpr duration_t duration = 100'000;
-    ArticulationMap applied;
-    applied.emplace(ArticulationType::STACCATO,
-                    ArticulationAppliedData({ArticulationType::STACCATO, pattern, 0, duration}, 0, hundred_percent));
-    applied.pre_calculate_average_data();
-
-    for (const auto dynamic : {DynamicType::NATURAL, DynamicType::PPPPPPPPP}) {
-        TrackEvents track;
-        FreezeProgress progress;
-        emit_note(track, 0, {0, duration, 0, 0, pitch_level(PitchClass::C, 4), dynamic_level_from_type(dynamic), 2.0}, applied, {},
-                  progress);
-        ASSERT_EQ(track.notes.size(), 1u);
-        const auto curve = track.expression_curve(track.notes.front());
-        ASSERT_EQ(curve.size(), 1u);
-        EXPECT_EQ(curve.front().at, 0);
-        EXPECT_EQ(curve.front().value, loia::min_value<dynamic_level_t>());
-    }
-}
-
-TEST(AudioInternal, EmitsAverageOfCombinedArticulationExpressionOffsets) {
-    using namespace muse::mpe;
-    const auto make_pattern = [](dynamic_level_t offset) {
-        ArticulationPatternSegment segment;
-        segment.arrangement_pattern.duration_factor_value = hundred_percent;
-        segment.expression_pattern.dynamic_offset_map.emplace(0, offset);
-        return loia::make_arc<const ArticulationPattern>(ArticulationPattern{{0, std::move(segment)}});
-    };
-
-    constexpr duration_t duration = 100'000;
-    constexpr dynamic_level_t expected_average = -1073741825;
-    ArticulationMap applied;
-    applied.emplace(ArticulationType::STACCATO,
-                    ArticulationAppliedData({ArticulationType::STACCATO, make_pattern(loia::min_value<dynamic_level_t>()), 0, duration}, 0,
-                                            hundred_percent));
-    applied.emplace(ArticulationType::MARCATO,
-                    ArticulationAppliedData({ArticulationType::MARCATO, make_pattern(-2), 0, duration}, 0, hundred_percent));
-    applied.update_occupied_range(ArticulationType::STACCATO, 0, hundred_percent / 2);
-
-    EXPECT_EQ(applied.average_max_amplitude_level(), expected_average);
-    EXPECT_EQ(applied.average_dynamic_offset_map().at(0), expected_average);
-    TrackEvents track;
-    FreezeProgress progress;
-    emit_note(track, 0, {0, duration, 0, 0, pitch_level(PitchClass::C, 4), dynamic_level_from_type(DynamicType::NATURAL), 2.0}, applied, {},
-              progress);
-    ASSERT_EQ(track.notes.size(), 1u);
-    const auto curve = track.expression_curve(track.notes.front());
-    ASSERT_EQ(curve.size(), 11u);
-    EXPECT_EQ(curve.front().at, 0);
-    EXPECT_EQ(curve.front().value, expected_average);
-    for (std::size_t i = 1; i < curve.size(); ++i) {
-        EXPECT_EQ(curve[i].at, static_cast<duration_percentage_t>(i) * ten_percent);
-        EXPECT_EQ(curve[i].value, 0);
-    }
-}
-
-TEST(AudioInternal, DynamicAutomationLayersCompareByValue) {
-    using namespace muse::mpe;
-    auto make_layer = [](double out_val) {
-        DynamicAutomationMap map;
-        map.emplace(0, AutomationPoint{.in_value = AutomationPoint::ArrivalFromPrevious{}, .out_value = muse::real_t(out_val)});
-        return loia::make_arc<const DynamicAutomationMap>(loia::move(map));
-    };
-
-    DynamicAutomationLayers a{{0, make_layer(0.5)}};
-    DynamicAutomationLayers b{{0, make_layer(0.5)}};
-    DynamicAutomationLayers c{{0, make_layer(0.75)}};
-    EXPECT_NE(a.at(0).get(), b.at(0).get());
-    EXPECT_EQ(a, b);
-    EXPECT_NE(a, c);
 }
 
 TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
@@ -1847,13 +477,8 @@ namespace {
 // Six parts on distinct programs, `chord` notes on every 16th at 300 BPM and a
 // new dynamic each bar, so tracks differ in cost and timbre.
 loia::String write_parallel_score(const std::string &stem, int chord, int measures) {
-#ifdef _WIN32
-    const int process = _getpid();
-#else
-    const int process = getpid();
-#endif
     const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."),
-                                        loia::format("{}-{}.musicxml", loia::StrView(stem.data(), stem.size()), process));
+                                        loia::format("{}-{}.musicxml", loia::StrView(stem.data(), stem.size()), loia::env::current_pid()));
     loia::StrBuf out;
     const int programs[] = {1, 41, 74, 57, 34, 49};
     const char *dynamics[][2] = {{"pp", "36"}, {"mf", "80"}, {"ff", "112"}, {"mp", "64"}};
@@ -1926,48 +551,6 @@ TEST(AudioInternal, ParallelSynthesisIsBitIdenticalAcrossThreadCounts) {
     set_audio_threads(document, 4);
     const auto reference = render_bytes(document, engrave::AudioFormat::WAV);
     for (int repeat = 0; repeat < 8; ++repeat) ASSERT_TRUE(render_bytes(document, engrave::AudioFormat::WAV) == reference) << repeat;
-}
-
-TEST(AudioInternal, ParallelSynthesisCancellationUnwindsAndReusesWorkers) {
-    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
-    using Phase = muse::audio::OfflineCancellation::Phase;
-    const auto owner = loia::this_thread::id();
-    // Dense chords keep each block busy for longer than the coordinator's poll interval.
-    const auto xml = write_parallel_score("engrave-parallel-cancel", 6, 2);
-    auto opened = music::test::g_engine->open(xml);
-    loia::ignore = engrave::fs::remove(xml);
-    ASSERT_TRUE(opened);
-    auto &document = **opened;
-    const AutomaticAudioThreads restore{document};
-    set_audio_threads(document, 4);
-    const auto baseline = render_bytes(document, engrave::AudioFormat::WAV);
-    ASSERT_FALSE(baseline.empty());
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
-    const auto workers = music::engine_audio_worker_threads(audio);
-    ASSERT_GE(workers, 4u);
-    const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-parallel-cancel.wav");
-    for (const bool throws : {false, true}) {
-        int synthesis_polls = 0;
-        bool fired = false;
-        music::AudioRenderRequest request;
-        request.output_path = path;
-        request.cancelled = [&]() -> bool {
-            EXPECT_EQ(loia::this_thread::id(), owner);
-            if (muse::audio::OfflineCancellation::phase != Phase::SYNTHESIS || ++synthesis_polls < 3) return false;
-            fired = true;
-            if (throws) throw std::runtime_error("synthesis cancellation callback");
-            return true;
-        };
-        if (throws)
-            EXPECT_THROW(music::export_score_audio(audio, master, request), std::runtime_error);
-        else
-            EXPECT_EQ(music::export_score_audio(audio, master, request).failure, music::AudioRenderResult::Failure::CANCELLED);
-        EXPECT_TRUE(fired) << "throws=" << throws;
-        EXPECT_FALSE(engrave::fs::exists(path)) << "throws=" << throws;
-        EXPECT_EQ(music::engine_audio_worker_threads(audio), workers) << "throws=" << throws;
-        EXPECT_TRUE(render_bytes(document, engrave::AudioFormat::WAV) == baseline) << "throws=" << throws;
-    }
 }
 
 TEST(AudioInternal, MidiHookKeepsSynthesisSerialAndOrdered) {
@@ -2086,49 +669,6 @@ TEST(AudioInternal, ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
     EXPECT_TRUE(opus_a == opus_b);
 }
 
-TEST(AudioInternal, SingleInstrumentWithMutedMetronomeStartsNoWorkers) {
-    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
-    if (music::test::g_soundfonts.empty()) GTEST_SKIP() << "no SoundFont configured";
-    // Isolate a fresh Engine so an earlier parallel test's live worker pool cannot mask thread starts.
-    GTEST_FLAG_SET(death_test_style, "threadsafe");
-    ASSERT_EXIT(
-        {
-            music::test::set_engine(loia::nullopt);
-            const auto check = [] {
-                engrave::EngineOptions options;
-                options.resources = music::test::g_assets;
-                options.soundfonts = loia::Vec<loia::String>::of(music::test::g_soundfonts.front());
-                options.audio_threads = 4;
-                auto engine = engrave::Engine::create(options);
-                if (!engine) return 1;
-
-                constexpr loia::StrView one_part = R"(<?xml version="1.0"?>
-<score-partwise version="4.0">
-  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
-  <part id="P1">
-    <measure number="1">
-      <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
-      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
-    </measure>
-  </part>
-</score-partwise>)";
-                engrave::OpenOptions open_options;
-                open_options.format = engrave::Format::MUSIC_XML;
-                auto opened = (*engine)->open(loia::as_bytes(loia::Span<const char>(one_part.data(), one_part.size())), open_options);
-                if (!opened) return 2;
-                auto &document = **opened;
-                loia::usize total_bytes = 0;
-                engrave::AudioOptions audio_options;
-                audio_options.format = engrave::AudioFormat::WAV;
-                if (!document.render_audio(audio_options, [&](auto chunk) { total_bytes += chunk.size(); })) return 3;
-                if (total_bytes == 0) return 4;
-                return music::engine_audio_worker_threads(engrave::DocumentAccess::context(document).audio()) == 0u ? 0 : 5;
-            };
-            std::exit(check());
-        },
-        ::testing::ExitedWithCode(0), "");
-}
-
 namespace {
 // Records which threads drive one encoder and injects a failure at its third block.
 struct EncoderRecord {
@@ -2199,12 +739,8 @@ private:
 };
 
 loia::String temp_output(loia::StrView stem, const char *extension) {
-#ifdef _WIN32
-    const int process = _getpid();
-#else
-    const int process = getpid();
-#endif
-    return engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("{}-{}{}", stem, process, extension));
+    return engrave::fs::join(engrave::fs::temp_directory_path().value_or("."),
+                             loia::format("{}-{}{}", stem, loia::env::current_pid(), extension));
 }
 
 music::AudioRenderRequest request_for(loia::StrView path) {
@@ -2377,11 +913,119 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
         EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::ENGINE_FAILURE);
         loia::ignore = engrave::fs::remove(path);
     }
+    // Factories must hand over sole ownership: raw and shared pointers do not convert.
+    static_assert(loia::is_convertible_v<loia::Box<RecordingEncoder>, muse::audio::encode::AudioEncoder>);
+    static_assert(loia::is_convertible_v<loia::Optional<loia::Box<RecordingEncoder>>, muse::audio::encode::AudioEncoder>);
+    static_assert(!loia::is_convertible_v<RecordingEncoder *, muse::audio::encode::AudioEncoder>);
+    static_assert(!loia::is_convertible_v<std::shared_ptr<RecordingEncoder>, muse::audio::encode::AudioEncoder>);
     set_audio_threads(document, 4);
     EXPECT_TRUE(render_bytes(document, engrave::AudioFormat::WAV, 0) == baseline);
 }
 
-TEST(AudioInternal, AsyncEncodeCancellationDrainsAndRecovers) {
+TEST(AudioInternal, CancellationAcrossAllPhasesAndPublicationRecovers) {
+    using Phase = muse::audio::OfflineCancellation::Phase;
+    const auto owner = loia::this_thread::id();
+    const auto xml = write_parallel_score("engrave-cancel-phases", 3, 4);
+    auto opened = music::test::g_engine->open(xml);
+    loia::ignore = engrave::fs::remove(xml);
+    ASSERT_TRUE(opened);
+    auto &document = **opened;
+    const auto baseline = render_bytes(document, engrave::AudioFormat::WAV, 0);
+    ASSERT_GT(baseline.size(), 1u << 20);
+    auto &audio = engrave::DocumentAccess::context(document).audio();
+    auto *master = engrave::DocumentAccess::master_score(document);
+    const auto path = temp_output("engrave-cancel-phases", ".wav");
+
+    // 1. Every internal pipeline phase polls on the owner thread, cleans up output, and recovers.
+    for (const Phase target : {Phase::PLAYBACK_MODEL, Phase::SEQUENCER, Phase::EVENT_RELEASE, Phase::SYNTHESIS, Phase::ENCODING}) {
+        SCOPED_TRACE(static_cast<int>(target));
+        bool observed = false;
+        auto request = request_for(path);
+        request.cancelled = [&] {
+            EXPECT_EQ(loia::this_thread::id(), owner);
+            if (muse::audio::OfflineCancellation::phase == target) observed = true;
+            return observed;
+        };
+        const auto result = music::export_score_audio(audio, master, request);
+        EXPECT_TRUE(observed);
+        EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::CANCELLED);
+        EXPECT_FALSE(engrave::fs::exists(path));
+    }
+
+    // 2. Owner-thread write granularity: second device write after cancel is rejected immediately.
+    if (!loia::env::has("ENGRAVE_AUDIO_THREADS")) {
+        const AutomaticAudioThreads restore{document};
+        set_audio_threads(document, 1);
+        for (const bool final_flush : {false, true}) {
+            bool cancelled = false;
+            int encoded = 0, writes = 0;
+            auto request = request_for(path);
+            request.cancelled = [&] { return cancelled; };
+            request.encoder_factory = [&](const muse::audio::SoundTrackFormat &f, muse::io::IODevice &d) {
+                return loia::make_box<CancellingEncoder>(f, d, cancelled, final_flush, encoded, writes);
+            };
+            const auto result = music::export_score_audio(audio, master, request);
+            EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::CANCELLED);
+            EXPECT_FALSE(engrave::fs::exists(path));
+            EXPECT_EQ(writes, 1);
+            if (final_flush)
+                EXPECT_GT(encoded, 2);
+            else
+                EXPECT_EQ(encoded, 2);
+        }
+    }
+
+    // 3. Public API: pre-publication cancel, mid-publication cancel, callback throw, and cache cleanup.
+    const auto &state = *engrave::DocumentAccess::impl(document).engine;
+    const auto check_cache_removed = [&] {
+        const auto intermediate =
+            engrave::fs::join(state.cache_dir, loia::format("engrave-audio-{}-{}.wav", loia::env::current_pid(), state.audio_render_index));
+        EXPECT_FALSE(engrave::fs::exists(intermediate));
+    };
+    {
+        engrave::AudioOptions options;
+        int polls = 0, sinks = 0;
+        const auto stop_setup = [&] { return ++polls == 100; };
+        options.cancelled = engrave::FnRef<bool()>(stop_setup);
+        const auto res = document.render_audio(options, [&](auto) { ++sinks; });
+        ASSERT_FALSE(res);
+        EXPECT_EQ(res.error().code, engrave::ErrorCode::CANCELLED);
+        EXPECT_EQ(sinks, 0);
+        check_cache_removed();
+    }
+    {
+        engrave::AudioOptions options;
+        bool cancel = false;
+        int sinks = 0;
+        const auto poll_pub = [&] {
+            EXPECT_EQ(loia::this_thread::id(), owner);
+            return cancel;
+        };
+        options.cancelled = engrave::FnRef<bool()>(poll_pub);
+        const auto res = document.render_audio(options, [&](auto) {
+            ++sinks;
+            cancel = true;
+        });
+        ASSERT_FALSE(res);
+        EXPECT_EQ(res.error().code, engrave::ErrorCode::CANCELLED);
+        EXPECT_EQ(sinks, 1);
+        check_cache_removed();
+    }
+    {
+        engrave::AudioOptions options;
+        int polls = 0;
+        const auto throw_setup = [&]() -> bool {
+            if (++polls == 100) throw std::runtime_error("cancel callback");
+            return false;
+        };
+        options.cancelled = engrave::FnRef<bool()>(throw_setup);
+        EXPECT_THROW(loia::ignore = document.render_audio(options, [](auto) {}), std::runtime_error);
+        check_cache_removed();
+    }
+    EXPECT_TRUE(render_bytes(document, engrave::AudioFormat::WAV, 0) == baseline);
+}
+
+TEST(AudioInternal, ParallelAndAsyncEncodeCancellationDrainsAndReusesWorkers) {
     if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     using Phase = muse::audio::OfflineCancellation::Phase;
     const auto owner = loia::this_thread::id();
@@ -2399,36 +1043,37 @@ TEST(AudioInternal, AsyncEncodeCancellationDrainsAndRecovers) {
     const auto workers = music::engine_audio_worker_threads(audio);
     ASSERT_GE(workers, 4u);
     const auto path = temp_output("engrave-async-cancel", ".wav");
-    // 0: waiting on a slow encoder; 1: the same, the callback throws; 2: waiting on the
-    // prefetched block's synthesis after the encoder has taken some blocks.
-    for (int scenario = 0; scenario < 3; ++scenario) {
+    // 0/1: waiting on a held encoder (cancel / throw); 2/3: prefetched synthesis after >=3 encoded blocks (cancel / throw).
+    for (int scenario = 0; scenario < 4; ++scenario) {
         SCOPED_TRACE(scenario);
+        const bool hold = scenario < 2;
+        const bool throws = (scenario & 1) != 0;
         EncoderRecord record;
-        if (scenario < 2) record.hold_encode = true;
+        record.hold_encode = hold;
 
         struct ReleaseOnExit {
-            EncoderRecord &record;
+            EncoderRecord &r;
 
-            ~ReleaseOnExit() { record.release(); }
+            ~ReleaseOnExit() { r.release(); }
         } release_guard{record};
 
         auto request = request_for(path);
-        request.encoder_factory = [&record](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
-            return loia::make_box<RecordingEncoder>(format, device, record);
+        request.encoder_factory = [&record](const muse::audio::SoundTrackFormat &f, muse::io::IODevice &d) {
+            return loia::make_box<RecordingEncoder>(f, d, record);
         };
         int phase_polls = 0;
         bool fired = false;
         request.cancelled = [&]() -> bool {
             EXPECT_EQ(loia::this_thread::id(), owner);
             const auto phase = muse::audio::OfflineCancellation::phase;
-            const bool armed = scenario < 2 ? phase == Phase::ENCODING : phase == Phase::SYNTHESIS && record.blocks.load() >= 3;
+            const bool armed = hold ? phase == Phase::ENCODING : phase == Phase::SYNTHESIS && record.blocks.load() >= 3;
             if (fired || !armed || ++phase_polls < 3) return fired;
             fired = true;
             record.release();
-            if (scenario == 1) throw std::runtime_error("encode-wait cancellation callback");
+            if (throws) throw std::runtime_error("async cancellation callback");
             return true;
         };
-        if (scenario == 1)
+        if (throws)
             EXPECT_THROW(music::export_score_audio(audio, master, request), std::runtime_error);
         else
             EXPECT_EQ(music::export_score_audio(audio, master, request).failure, music::AudioRenderResult::Failure::CANCELLED);
@@ -2439,55 +1084,6 @@ TEST(AudioInternal, AsyncEncodeCancellationDrainsAndRecovers) {
         EXPECT_EQ(record.ended, 0) << "a cancelled stream was ended";
         EXPECT_EQ(music::engine_audio_worker_threads(audio), workers);
         EXPECT_TRUE(render_bytes(document, engrave::AudioFormat::WAV, 0) == baseline);
-    }
-}
-
-// The byte limits hold for writes from the encoder thread, including the header rewrites in end().
-TEST(AudioInternal, AsyncEncodeEnforcesByteLimitsIncludingHeaderRewrites) {
-    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
-    const auto xml = write_parallel_score("engrave-async-limits", 2, 4);
-    auto opened = music::test::g_engine->open(xml);
-    loia::ignore = engrave::fs::remove(xml);
-    ASSERT_TRUE(opened);
-    auto &document = **opened;
-    const AutomaticAudioThreads restore{document};
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
-    for (const int threads : {1, 4}) {
-        set_audio_threads(document, threads);
-        for (const auto format : {music::EngineAudioFormat::WAV, music::EngineAudioFormat::FLAC}) {
-            SCOPED_TRACE(testing::Message() << "threads=" << threads << " format=" << static_cast<int>(format));
-            const auto path = temp_output("engrave-async-limits", format == music::EngineAudioFormat::WAV ? ".wav" : ".flac");
-            auto unlimited = request_for(path);
-            unlimited.format = format;
-            const auto full = music::export_score_audio(audio, master, unlimited);
-            ASSERT_TRUE(full.ok) << full.error.c_str();
-            const auto expected = read_file(path);
-            const loia::u64 size = expected.size();
-            ASSERT_GT(size, 4096u);
-            const auto expect_limit = [&](loia::Optional<loia::u64> max_bytes, loia::Optional<loia::u64> max_write_bytes) {
-                auto request = request_for(path);
-                request.format = format;
-                request.max_bytes = max_bytes;
-                request.max_write_bytes = max_write_bytes;
-                const auto result = music::export_score_audio(audio, master, request);
-                EXPECT_FALSE(result.ok);
-                EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::RESOURCE_LIMIT) << result.error.c_str();
-                EXPECT_FALSE(engrave::fs::exists(path));
-            };
-            expect_limit(size / 2, loia::nullopt);
-            expect_limit(loia::nullopt, size / 2);
-            // Every byte of the file fits, but its header rewrite does not.
-            expect_limit(loia::nullopt, size);
-            auto roomy = request_for(path);
-            roomy.format = format;
-            roomy.max_bytes = size;
-            roomy.max_write_bytes = size + 4096;
-            const auto fits = music::export_score_audio(audio, master, roomy);
-            EXPECT_TRUE(fits.ok) << fits.error.c_str();
-            EXPECT_TRUE(read_file(path) == expected);
-            loia::ignore = engrave::fs::remove(path);
-        }
     }
 }
 

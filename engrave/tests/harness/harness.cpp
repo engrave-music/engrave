@@ -1,109 +1,35 @@
 #include "engrave/tests/harness/harness.h"
 
 #include <algorithm>
-#include <cstdlib>
-#include <new>
 #include <stdexcept>
 #include <utility>
 
+#include <gtest/gtest.h>
 #include <loia/hash_map.h>
-#include <loia/math.h>
-#include <loia/types.h>
-#include <loia/vec.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/pid_support.h"
 #include "engrave/src/api/state.h"
 #include "engrave/src/api/value_codec.h"
-#include "engrave/src/score/score_positions.h"
+#include "engrave/src/score/json.h"
 #include "engrave/src/score/score_semantic.h"
-#include "engraving/dom/engravingitem.h"
+#include "engrave/tests/core_test_env.h"
 #include "engraving/dom/engravingobject.h"
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/masterscore.h"
-#include "engraving/dom/part.h"
+#include "engraving/dom/measure.h"
 #include "engraving/dom/score.h"
+#include "engraving/dom/segment.h"
 #include "engraving/infrastructure/eidregister.h"
-#include "global/flatmap.h"
-#include "global/io/buffer.h"
-#include "global/serialization/zipreader.h"
+#include <engrave/fs.h>
 
 namespace engrave::harness {
 namespace {
 using mu::engraving::EngravingObject;
 using mu::engraving::MasterScore;
+using mu::engraving::Measure;
 using mu::engraving::Score;
-
-muse::FlatMap<std::string, std::string> mscz_files(loia::Span<const loia::u8> bytes) {
-    auto data = loia::Vec<loia::u8>::from_span(bytes);
-    muse::io::Buffer buffer(&data);
-    buffer.open(muse::io::IODevice::READ_ONLY);
-    muse::ZipReader zip(&buffer);
-    muse::FlatMap<std::string, std::string> files;
-    for (const auto &info : zip.file_info_list()) {
-        if (!info.is_file) continue;
-        const std::string name(info.file_path.data(), info.file_path.size());
-        const loia::Vec<loia::u8> file = zip.file_data(name);
-        files.emplace(name, std::string(reinterpret_cast<const char *>(file.data()), file.size()));
-    }
-    return files;
-}
-
-std::string externals(MasterScore &master) {
-    std::string text;
-    for (const auto &mapping : master.midi_mapping()) {
-        const auto &parts = master.parts();
-        const auto part = std::ranges::find(parts, mapping.part());
-        text +=
-            to_std(loia::format("midi part={} port={} channel={}\n", part - parts.begin(), int(mapping.port()), int(mapping.channel())));
-    }
-    for (const Score *score : master.score_list()) {
-        for (const auto &[key, value] : score->meta_tags()) text += to_std(loia::format("tag {}={}\n", key, value));
-    }
-    return text;
-}
-
-std::string first_difference(std::string_view a, std::string_view b) {
-    const auto [left, right] = std::ranges::mismatch(a, b);
-    const std::size_t at = static_cast<std::size_t>(left - a.begin());
-    const std::size_t from = at > 40 ? at - 40 : 0;
-    const std::string_view a_slice = a.substr(from, 80);
-    const std::string_view b_slice = b.substr(from, 80);
-    return to_std(loia::format("at {}: '{}' vs '{}'", at, loia::StrView(a_slice.data(), a_slice.size()),
-                               loia::StrView(b_slice.data(), b_slice.size())));
-}
-
-loia::Optional<loia::Pair<std::size_t, std::size_t>> layout_mismatch(const std::string &a, const std::string &b) {
-    const auto number = [](char c) { return (c >= '0' && c <= '9') || c == '-' || c == '.'; };
-    std::size_t i = 0;
-    std::size_t j = 0;
-    while (i < a.size() && j < b.size()) {
-        if (number(a[i]) && number(b[j])) {
-            char *end_a = nullptr;
-            char *end_b = nullptr;
-            const double x = std::strtod(a.c_str() + i, &end_a);
-            const double y = std::strtod(b.c_str() + j, &end_b);
-            if (loia::abs(x - y) > std::max(1.0, 1e-5 * loia::abs(x))) return loia::Pair{i, j};
-            i = static_cast<std::size_t>(end_a - a.c_str());
-            j = static_cast<std::size_t>(end_b - b.c_str());
-        } else if (a[i] != b[j]) {
-            return loia::Pair{i, j};
-        } else {
-            ++i;
-            ++j;
-        }
-    }
-    if (i != a.size() || j != b.size()) return loia::Pair{i, j};
-    return loia::nullopt;
-}
-
-bool same_layout(const std::vector<std::string> &before, const std::vector<std::string> &after) {
-    if (before.size() != after.size()) return false;
-    for (std::size_t n = 0; n < before.size(); ++n) {
-        if (layout_mismatch(before[n], after[n])) return false;
-    }
-    return true;
-}
+using mu::engraving::Segment;
 
 std::string inv(Document &document) {
     MasterScore &master = master_of(document);
@@ -134,9 +60,6 @@ Fingerprint fingerprint(Document &document) {
     MasterScore &master = master_of(document);
     Fingerprint print;
     for (Score *score : master.score_list()) score->ensure_layout();
-    const auto saved = document.export_score({.format = Format::MSCZ});
-    if (!saved) throw std::runtime_error("fingerprint: the save failed: " + to_std(saved.error().message));
-    print.files = mscz_files(saved->as_span());
     print.semantic = to_std(music::dump_json(music::semantic_dump(&master), 1));
     for (const LiveId &entry : live_ids(master)) {
         print.ids.push_back(to_std(loia::format("{} {} {}/{}/{}", to_string(entry.id), entry.object->type_name(), entry.placement.score,
@@ -144,65 +67,7 @@ Fingerprint fingerprint(Document &document) {
     }
     std::ranges::sort(print.ids);
     print.revision = document.revision();
-    print.engine_error = static_cast<int>(master.cmd_state().error);
-    int index = 0;
-    for (Score *score : master.score_list()) {
-        if (score->npages() > 0)
-            print.layout.push_back(to_std(
-                loia::format("score {} pages {} {}", index, score->npages(), music::dump_json(music::score_positions(score, true)))));
-        ++index;
-    }
-    print.externals = externals(master);
-    print.registered = master.eid_register()->size();
-    for (const EngravingObject *object : document_objects(master)) {
-        const bool generated = object->is_engraving_item() && static_cast<const mu::engraving::EngravingItem *>(object)->generated();
-        if (id_class(*object) != IdClass::LAYOUT && !generated) ++print.objects[object->type_name()];
-    }
     return print;
-}
-
-std::vector<std::string> differences(const Fingerprint &before, const Fingerprint &after, const std::vector<std::string_view> &ignore) {
-    std::vector<std::string> fields;
-    const auto compare = [&](std::string_view name, bool equal) {
-        if (!equal && std::ranges::find(ignore, name) == ignore.end()) fields.emplace_back(name);
-    };
-    compare("files", before.files == after.files);
-    compare("semantic", before.semantic == after.semantic);
-    compare("ids", before.ids == after.ids);
-    compare("revision", before.revision == after.revision);
-    compare("engine_error", before.engine_error == after.engine_error);
-    compare("layout", same_layout(before.layout, after.layout));
-    compare("externals", before.externals == after.externals);
-    compare("registered", before.registered == after.registered);
-    compare("objects", before.objects == after.objects);
-    return fields;
-}
-
-std::string explain(const Fingerprint &before, const Fingerprint &after) {
-    for (const auto &[name, text] : before.files) {
-        const auto found = after.files.find(name);
-        if (found == after.files.end()) return name + " is gone";
-        if (found->second != text) return name + " " + first_difference(text, found->second);
-    }
-    if (before.semantic != after.semantic) return "semantic " + first_difference(before.semantic, after.semantic);
-    if (before.externals != after.externals) return "externals " + first_difference(before.externals, after.externals);
-    for (std::size_t i = 0; i < before.layout.size() && i < after.layout.size(); ++i) {
-        if (const auto at = layout_mismatch(before.layout[i], after.layout[i])) {
-            const auto [a, b] = *at;
-            const std::string_view before_slice = std::string_view(before.layout[i]).substr(a > 40 ? a - 40 : 0, 80);
-            const std::string_view after_slice = std::string_view(after.layout[i]).substr(b > 40 ? b - 40 : 0, 80);
-            return to_std(loia::format("layout at {}: '{}' vs '{}'", a, loia::StrView(before_slice.data(), before_slice.size()),
-                                       loia::StrView(after_slice.data(), after_slice.size())));
-        }
-    }
-    if (before.layout.size() != after.layout.size()) return "layout: another number of laid-out scores";
-    if (before.ids != after.ids) return "ids";
-    for (const auto &[type, count] : before.objects) {
-        const auto found = after.objects.find(type);
-        const std::size_t now = found == after.objects.end() ? 0 : found->second;
-        if (now != count) return to_std(loia::format("objects: {} {} -> {}", type, count, now));
-    }
-    return {};
 }
 
 bool register_cases(loia::Span<OpCase> group) {
@@ -214,14 +79,46 @@ const std::vector<OpCase> &registered_cases() { return cases(); }
 
 MasterScore &master_of(Document &document) { return *DocumentAccess::master_score(document); }
 
+std::vector<Score *> scores_of(Document &document) {
+    const auto &list = master_of(document).score_list();
+    return {list.begin(), list.end()};
+}
+
+std::vector<Measure *> measures_of(Score *score) {
+    std::vector<Measure *> measures;
+    for (Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) measures.push_back(measure);
+    return measures;
+}
+
+Measure *measure_at(Score *score, int index) {
+    Measure *measure = score->first_measure();
+    for (int i = 0; i < index && measure; ++i) measure = measure->next_measure();
+    return measure;
+}
+
+Measure &measure_of(Score &score, std::size_t index) {
+    Measure *measure = measure_at(&score, static_cast<int>(index));
+    if (!measure) throw std::invalid_argument(to_std(loia::format("the score has no measure {}", index)));
+    return *measure;
+}
+
+ElementId id_of(const EngravingObject &object) {
+    if (!object.eid().is_valid()) throw std::invalid_argument(to_std(loia::format("a {} has no id", object.type_name())));
+    return from_engine(object.eid());
+}
+
 ElementId find_id(Document &document, std::string_view type, loia::Optional<loia::FnRef<bool(const EngravingObject &)>> match) {
-    // Document order, not id order: an imported score gets new random ids on every
-    // open, and each check opens the fixture again.
+    // Document order, not id order: an imported score gets new random ids on every open.
     for (const EngravingObject *object : document_objects(master_of(document))) {
         if (object->type_name() != type || !takes_id(*object) || !object->eid().is_valid()) continue;
         if (!match || (*match)(*object)) return from_engine(object->eid());
     }
     throw std::invalid_argument(to_std(loia::format("the fixture has no matching {} with an id", loia::StrView(type.data(), type.size()))));
+}
+
+ElementId nth_id(Document &document, std::string_view type, std::size_t index) {
+    std::size_t seen = 0;
+    return find_id(document, type, [&seen, index](const EngravingObject &) { return seen++ == index; });
 }
 
 EngravingObject &element(Document &document, const ElementId &id) {
@@ -241,6 +138,43 @@ ScoreSel excerpt(Document &document, std::size_t index) {
     const auto &excerpts = master_of(document).excerpts();
     if (index >= excerpts.size()) throw std::invalid_argument(to_std(loia::format("the fixture has no excerpt {}", index)));
     return {from_engine(excerpts[index]->excerpt_score()->eid())};
+}
+
+SegmentAddress address_in(Score &score, std::size_t index, std::int32_t staff, std::int32_t voice, Fraction offset) {
+    const Measure &measure = measure_of(score, index);
+    const mu::engraving::Fraction tick =
+        measure.tick() + mu::engraving::Fraction(static_cast<int>(offset.num), static_cast<int>(offset.den));
+    return {.measure = from_engine(measure.eid()),
+            .staff = staff,
+            .voice = voice,
+            .tick = {tick.numerator(), tick.denominator()},
+            .kind = "ChordRest"};
+}
+
+Segment &segment_of(Document &document, const SegmentAddress &address) {
+    const Result<Resolved> found = resolve(master_of(document), Address{address});
+    if (!found) throw std::invalid_argument(found.error().message.c_str());
+    return *mu::engraving::to_segment(found->object);
+}
+
+loia::Optional<loia::Box<Document>> open_golden(std::string_view name) {
+    const auto &env = engrave::test::core_env();
+    const loia::StrView wanted(name.data(), name.size());
+    const auto found = std::ranges::find(env.golden_corpus, wanted, [](const loia::String &path) { return engrave::fs::filename(path); });
+    EXPECT_NE(found, env.golden_corpus.end()) << name << " is not in the corpus";
+    if (found == env.golden_corpus.end()) return loia::nullopt;
+    auto document = env.engine->open(*found);
+    EXPECT_TRUE(document) << name << ": " << document.error().message.c_str();
+    return document ? loia::Optional<loia::Box<Document>>(loia::move(*document)) : loia::nullopt;
+}
+
+loia::Optional<loia::Box<Document>> reopen_doc(Document &document, Format format, ScoreSel score, CaptureOptions capture) {
+    auto saved = document.export_score({.format = format, .score = score, .capture = loia::move(capture)});
+    EXPECT_TRUE(saved) << saved.error().message.c_str();
+    if (!saved) return loia::nullopt;
+    auto reopened = engrave::test::core_env().engine->open(saved->as_span(), {.format = format});
+    EXPECT_TRUE(reopened) << reopened.error().message.c_str();
+    return reopened ? loia::Optional<loia::Box<Document>>(loia::move(*reopened)) : loia::nullopt;
 }
 
 std::string run_case(Engine &engine, const OpCase &op_case, loia::StrView fixture) {

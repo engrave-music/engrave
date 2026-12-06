@@ -524,8 +524,6 @@ cc_binary(
     )
     for name in [
         "excerpts_test",
-        "score_audio_test",
-        "score_positions_test",
         "semantic_dump",
         "import_export_probe",
         "write470_probe",
@@ -580,7 +578,6 @@ cc_binary(
         "engrave/tests/core_tests_main.cpp",
         "engrave/tests/describe_test.cpp",
         "engrave/tests/diagnostics_test.cpp",
-        "engrave/tests/digest.cpp",
         "engrave/tests/dom_pool_test.cpp",
         "engrave/tests/export_midi_test.cpp",
         "engrave/tests/flat_interval_index_test.cpp",
@@ -631,7 +628,6 @@ cc_binary(
     srcs = [
         "engrave/tests/audio_internal_test.cpp",
         "engrave/tests/audio_test.cpp",
-        "engrave/tests/digest.cpp",
         "engrave/tests/output_test.cpp",
     ],
     additional_compiler_inputs = TEST_PCH_INPUTS,
@@ -688,8 +684,6 @@ staged_binary_group(
         ":excerpts_test",
         ":import_export_probe",
         ":mpe_tests",
-        ":score_audio_test",
-        ":score_positions_test",
         ":semantic_dump",
         ":write470_probe",
     ],

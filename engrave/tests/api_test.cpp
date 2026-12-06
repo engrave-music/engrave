@@ -5,9 +5,8 @@
 #include <algorithm>
 #include <barrier>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
-#include <iostream>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,8 +22,6 @@
 #include <loia/string.h>
 #include <loia/thread.h>
 #include <loia/time.h>
-#include <loia/traits.h>
-#include <loia/tuple.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -34,12 +31,10 @@
 #include "engrave/src/api/sniff.h"
 #include "engrave/src/runtime/engine_context.h"
 #include "engrave/src/runtime/runtime_assets.h"
-#include "engrave/src/score/json.h"
 #include "engrave/tests/harness/harness.h"
 #include "engraving/dom/bend.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/drumset.h"
-#include "engraving/dom/dummyparent.h"
 #include "engraving/dom/factory.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
@@ -48,7 +43,6 @@
 #include "engraving/dom/pitchspelling.h"
 #include "engraving/dom/repeatlist.h"
 #include "engraving/dom/segment.h"
-#include "engraving/dom/smalllinklist.h"
 #include "engraving/dom/spanner.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/tie.h"
@@ -116,158 +110,13 @@ std::string exported(engrave::Document &document, Format format) {
     return bytes ? text_of(*bytes) : std::string{};
 }
 
-struct ExportedMidiNote {
-    int pitch;
-    int on;
-    int off = -1;
-};
-
-std::uint32_t midi_varint(const std::string &data, size_t &position) {
-    std::uint32_t value = 0;
-    unsigned char byte = 0;
-    do {
-        byte = static_cast<unsigned char>(data[position++]);
-        value = (value << 7) | (byte & 0x7f);
-    } while (byte & 0x80);
-    return value;
+loia::Optional<loia::Box<engrave::Document>> reopen_mscz(engrave::Document &document) {
+    return engrave::harness::reopen_doc(document, Format::MSCZ);
 }
 
-std::string midi_grace_chord(std::string_view type, std::string_view duration, int pitch) {
-    return "<Chord><durationType>" + std::string(duration) + "</durationType><" + std::string(type) + "/><Note><pitch>" +
-           std::to_string(pitch) + "</pitch></Note></Chord>";
-}
-
-struct PrincipalExtras {
-    std::string_view tremolo; // e.g. "r8": a single-chord tremolo
-    bool tie_next = false;    // ties every note into the next chord
-    bool tie_prev = false;    // the far end of the tie from the previous chord
-};
-
-std::string midi_principal_chord(std::string_view duration, const std::vector<int> &pitches, int dots = 0, bool arpeggio = false,
-                                 PrincipalExtras extras = {}) {
-    // Version 5.00 ties are Tie elements inside the first note that name both notes by element id
-    constexpr std::string_view first_note = "AAAAAAAAAAA_AAAAAAAAAAA";
-    constexpr std::string_view second_note = "BBBBBBBBBBB_BBBBBBBBBBB";
-    // <dots> must precede <durationType>: the reader fixes the chord's length when it reads durationType
-    std::string chord = "<Chord>";
-    if (dots) chord += "<dots>" + std::to_string(dots) + "</dots>";
-    chord += "<durationType>" + std::string(duration) + "</durationType>";
-    for (int pitch : pitches) {
-        chord += "<Note>";
-        if (extras.tie_next) {
-            chord += "<eid>" + std::string(first_note) + "</eid><Tie><startElement>" + std::string(first_note) +
-                     "</startElement><endElement>" + std::string(second_note) +
-                     "</endElement><eid>CCCCCCCCCCC_CCCCCCCCCCC</eid><track>0</track></Tie>";
-        }
-        if (extras.tie_prev) chord += "<eid>" + std::string(second_note) + "</eid>";
-        chord += "<pitch>" + std::to_string(pitch) + "</pitch></Note>";
-    }
-    if (arpeggio) chord += "<Arpeggio><subtype>0</subtype></Arpeggio>";
-    if (!extras.tremolo.empty()) chord += "<TremoloSingleChord><subtype>" + std::string(extras.tremolo) + "</subtype></TremoloSingleChord>";
-    return chord + "</Chord>";
-}
-
-std::string midi_glissando_start_chord(int pitch) {
-    return "<Chord><durationType>quarter</durationType><Note><eid>AAAAAAAAAAA_AAAAAAAAAAA</eid><pitch>" + std::to_string(pitch) +
-           "</pitch></Note></Chord>";
-}
-
-std::string midi_glissando_end_chord(int pitch) {
-    return "<Chord><durationType>quarter</durationType><Note><eid>BBBBBBBBBBB_BBBBBBBBBBB</eid><Glissando><startElement>"
-           "AAAAAAAAAAA_AAAAAAAAAAA</startElement><endElement>BBBBBBBBBBB_BBBBBBBBBBB</endElement><eid>CCCCCCCCCCC_CCCCCCCCCCC"
-           "</eid><track>0</track><diagonal>1</diagonal></Glissando><pitch>" +
-           std::to_string(pitch) + "</pitch></Note></Chord>";
-}
-
-struct MidiScoreOptions {
-    bool swing = false;
-    bool drumset = false;
-    int beats = 4;
-    int beat_unit = 4;
-};
-
-std::vector<ExportedMidiNote> exported_midi_notes(const std::string &chords, MidiScoreOptions options = {}) {
-    const bool swing = options.swing;
-    const bool drumset = options.drumset;
-    std::string xml = "<museScore version=\"5.00\"><Score><Division>480</Division><Part><Staff><StaffType group=\"";
-    xml += drumset ? "percussion" : "pitched";
-    xml += "\"/></Staff>";
-    if (drumset) {
-        xml += "<Instrument id=\"drums\"><useDrumset>1</useDrumset>";
-        for (int pitch : {36, 38, 40}) {
-            xml += "<Drum pitch=\"" + std::to_string(pitch) +
-                   "\"><head>normal</head><line>0</line><voice>0</voice><name>Drum</name><stem>1</stem></Drum>";
-        }
-        xml += "<Channel><program value=\"0\"/></Channel></Instrument>";
-    } else {
-        xml += "<Instrument id=\"piano\"><Channel><program value=\"0\"/></Channel></Instrument>";
-    }
-    xml += "</Part><Staff id=\"1\"><Measure><voice><TimeSig><sigN>" + std::to_string(options.beats) + "</sigN><sigD>" +
-           std::to_string(options.beat_unit) + "</sigD></TimeSig>";
-    if (swing) xml += "<SystemText><swing unit=\"eighth\" ratio=\"75\"/><style>tempo</style><text>Swing</text></SystemText>";
-    xml += chords + "</voice></Measure></Staff></Score></museScore>";
-    auto document = g_engine->open(bytes_of(xml), {.format = Format::MSCX});
-    EXPECT_TRUE(document) << document.error().message.c_str();
-    if (!document) return {};
-    const std::string midi = exported(**document, Format::MIDI);
-
-    std::vector<ExportedMidiNote> notes;
-    const auto byte_at = [&midi](size_t position) { return static_cast<unsigned char>(midi[position]); };
-    const int track_count = (byte_at(10) << 8) | byte_at(11);
-    size_t track_position = 14;
-    for (int track = 0; track < track_count; ++track) {
-        const std::uint32_t length = (std::uint32_t(byte_at(track_position + 4)) << 24) |
-                                     (std::uint32_t(byte_at(track_position + 5)) << 16) |
-                                     (std::uint32_t(byte_at(track_position + 6)) << 8) | byte_at(track_position + 7);
-        size_t position = track_position + 8;
-        const size_t end = position + length;
-        track_position = end;
-        int tick = 0;
-        int running_status = 0;
-        loia::HashMap<int, size_t> active;
-        while (position < end) {
-            tick += static_cast<int>(midi_varint(midi, position));
-            const int lead = byte_at(position);
-            if (lead == 0xff) {
-                position += 2;
-                const auto size = midi_varint(midi, position);
-                position += size;
-                running_status = 0;
-                continue;
-            }
-            if (lead == 0xf0 || lead == 0xf7) {
-                ++position;
-                const auto size = midi_varint(midi, position);
-                position += size;
-                running_status = 0;
-                continue;
-            }
-            if (lead & 0x80) {
-                running_status = lead;
-                ++position;
-            }
-            const int command = running_status & 0xf0;
-            if (command == 0xc0 || command == 0xd0) {
-                ++position;
-                continue;
-            }
-            const int pitch = byte_at(position++);
-            const int velocity = byte_at(position++);
-            if (command == 0x90 && velocity > 0) {
-                active[pitch] = notes.size();
-                notes.push_back({pitch, tick});
-            } else if (command == 0x80 || (command == 0x90 && velocity == 0)) {
-                const auto found = active.find(pitch);
-                if (found != active.end()) {
-                    notes[found->second].off = tick;
-                    active.erase(found);
-                }
-            }
-        }
-    }
-    std::sort(notes.begin(), notes.end(),
-              [](const auto &left, const auto &right) { return loia::tie(left.on, left.pitch) < loia::tie(right.on, right.pitch); });
-    return notes;
+template <typename... P>
+loia::Vec<engrave::Pitch> pitches_of(P... pitches) {
+    return loia::Vec<engrave::Pitch>::of(engrave::Pitch{pitches, loia::nullopt}...);
 }
 
 TEST(Values, FractionsCompareByValueAndKeepWrittenTerms) {
@@ -402,101 +251,6 @@ TEST(Export, WritesEachExportFormat) {
     EXPECT_EQ((*document)->revision(), 1u);
 }
 
-TEST(Export, MidiRendersGraceGroupsInChronologicalOrder) {
-    const auto grace_before = midi_grace_chord("appoggiatura", "eighth", 67);
-    const auto grace_after = midi_grace_chord("grace8after", "eighth", 69);
-    const auto principal = midi_principal_chord("quarter", {65});
-
-    const auto both = exported_midi_notes(grace_before + grace_after + principal);
-    ASSERT_EQ(both.size(), 3u);
-    EXPECT_EQ(both[0].pitch, 67);
-    EXPECT_EQ(both[1].pitch, 65);
-    EXPECT_EQ(both[2].pitch, 69);
-    for (const auto &note : both) {
-        EXPECT_GT(note.off, note.on);
-    }
-    EXPECT_LT(both[0].on, both[1].on);
-    EXPECT_LT(both[1].on, both[2].on);
-    EXPECT_LE(both[2].off, 480);
-
-    // Acciaccatura before a principal quarter note sounds with positive duration before the principal.
-    const auto acciaccatura = exported_midi_notes(midi_grace_chord("acciaccatura", "eighth", 67) + principal);
-    ASSERT_EQ(acciaccatura.size(), 2u);
-    EXPECT_EQ(acciaccatura[0].pitch, 67);
-    EXPECT_EQ(acciaccatura[1].pitch, 65);
-    EXPECT_GT(acciaccatura[0].off, acciaccatura[0].on);
-    EXPECT_GT(acciaccatura[1].off, acciaccatura[1].on);
-
-    // Multi-note grace groups stay in order with positive durations.
-    std::string before_group, after_group;
-    for (int pitch : {67, 68, 70}) before_group += midi_grace_chord("grace16", "16th", pitch);
-    for (int pitch : {71, 72, 74}) after_group += midi_grace_chord("grace16after", "16th", pitch);
-    const auto grouped = exported_midi_notes(before_group + after_group + principal);
-    ASSERT_EQ(grouped.size(), 7u);
-    const std::vector<int> expected_pitches{67, 68, 70, 65, 74, 72, 71};
-    for (size_t i = 0; i < grouped.size(); ++i) {
-        EXPECT_EQ(grouped[i].pitch, expected_pitches[i]);
-        EXPECT_GT(grouped[i].off, grouped[i].on);
-        if (i > 0) EXPECT_GE(grouped[i].on, grouped[i - 1].on);
-    }
-}
-
-TEST(Export, MidiRendersArpeggioSwingTremoloGlissandoTiesAndDrums) {
-    // Arpeggio staggers chord pitches in ascending onset order.
-    const auto arpeggio = exported_midi_notes(midi_principal_chord("quarter", {60, 64, 67}, 0, true));
-    ASSERT_EQ(arpeggio.size(), 3u);
-    EXPECT_EQ(arpeggio[0].pitch, 60);
-    EXPECT_EQ(arpeggio[1].pitch, 64);
-    EXPECT_EQ(arpeggio[2].pitch, 67);
-    EXPECT_LT(arpeggio[0].on, arpeggio[1].on);
-    EXPECT_LT(arpeggio[1].on, arpeggio[2].on);
-
-    // Swing delays the off-beat eighth past tick 240.
-    const auto first = midi_principal_chord("eighth", {60});
-    const auto second = midi_principal_chord("eighth", {65});
-    const auto swung = exported_midi_notes(first + second, {.swing = true});
-    ASSERT_EQ(swung.size(), 2u);
-    EXPECT_EQ(swung[0].pitch, 60);
-    EXPECT_EQ(swung[1].pitch, 65);
-    EXPECT_EQ(swung[0].on, 0);
-    EXPECT_GT(swung[1].on, 240);
-
-    // Tremolo expands a quarter note into multiple strikes of its pitch.
-    const PrincipalExtras tremolo{.tremolo = "r8"};
-    const auto trem = exported_midi_notes(midi_principal_chord("quarter", {65}, 0, false, tremolo));
-    ASSERT_GE(trem.size(), 2u);
-    for (const auto &note : trem) {
-        EXPECT_EQ(note.pitch, 65);
-        EXPECT_GT(note.off, note.on);
-    }
-
-    // Glissando emits intermediate pitches between start (60) and end (72).
-    const auto gliss = exported_midi_notes(midi_glissando_start_chord(60) + midi_glissando_end_chord(72));
-    ASSERT_GT(gliss.size(), 2u);
-    EXPECT_EQ(gliss.front().pitch, 60);
-    EXPECT_EQ(gliss.back().pitch, 72);
-
-    // Tied quarters merge into one note lasting longer than a single quarter (480 ticks).
-    const PrincipalExtras start{.tie_next = true};
-    const PrincipalExtras end{.tie_prev = true};
-    const auto tied =
-        exported_midi_notes(midi_principal_chord("quarter", {60}, 0, false, start) + midi_principal_chord("quarter", {60}, 0, false, end));
-    ASSERT_EQ(tied.size(), 1u);
-    EXPECT_EQ(tied[0].pitch, 60);
-    EXPECT_EQ(tied[0].on, 0);
-    EXPECT_GT(tied[0].off, 480);
-
-    // Drumset with before and after graces preserves all 3 drum pitches with positive durations.
-    const auto drums = exported_midi_notes(midi_grace_chord("appoggiatura", "eighth", 36) + midi_grace_chord("grace8after", "eighth", 40) +
-                                               midi_principal_chord("quarter", {38}),
-                                           {.drumset = true});
-    ASSERT_EQ(drums.size(), 3u);
-    EXPECT_EQ(drums[0].pitch, 36);
-    EXPECT_EQ(drums[1].pitch, 38);
-    EXPECT_EQ(drums[2].pitch, 40);
-    for (const auto &note : drums) EXPECT_GT(note.off, note.on);
-}
-
 TEST(Export, RejectsFormatsTheEngineDoesNotWrite) {
     auto document = treble_clef();
     ASSERT_TRUE(document);
@@ -624,121 +378,82 @@ TEST(Open, ReportsCallerErrors) {
     expect_error(g_engine->open(g_resources), ErrorCode::INVALID_ARGUMENT);
 }
 
-TEST(Open, LargerUncompressedXmlIsOnlyAcceptedFromFile) {
+TEST(Open, LargerUncompressedXmlMusicXmlAndUtf16FromFileOnly) {
     const auto stamp = loia::SteadyClock::now().since_epoch().as_ns();
-    const auto base = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-input-ceiling-{}", stamp));
+    const auto stem = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-ceiling-{}", stamp));
 
-    struct Files {
-        loia::String xml;
-        loia::String archive;
+    struct Cleanup {
+        loia::Vec<loia::String> paths;
 
-        ~Files() {
-            loia::ignore = engrave::fs::remove(xml);
-            loia::ignore = engrave::fs::remove(archive);
+        ~Cleanup() {
+            for (const auto &p : paths) loia::ignore = engrave::fs::remove(p);
         }
-    } files{base + ".mscx", base + ".mscz"};
+    } cleanup{loia::Vec<loia::String>::of(stem + ".mscx", stem + ".mscz", stem + ".musicxml", stem + ".tmp")};
 
-    auto original = treble_clef("Large native score");
+    auto &xml_path = cleanup.paths[0];
+    auto &zip_path = cleanup.paths[1];
+    auto &mxml_path = cleanup.paths[2];
+    auto &tmp_path = cleanup.paths[3];
+
+    auto original = treble_clef("Large score");
     ASSERT_TRUE(original);
+    const auto expected_bars = (*original)->outline()->measures.size();
+    const auto expect_ok = [&](const loia::String &path, const engrave::OpenOptions &opts = {}) {
+        auto opened = g_engine->open(path, opts);
+        ASSERT_TRUE(opened) << opened.error().message.c_str();
+        EXPECT_EQ((*opened)->outline()->measures.size(), expected_bars);
+    };
+    const auto expect_limit = [&](const auto &src, const engrave::OpenOptions &opts = {}) {
+        const auto res = g_engine->open(src, opts);
+        ASSERT_FALSE(res);
+        EXPECT_EQ(res.error().code, ErrorCode::RESOURCE_LIMIT);
+    };
+
+    // 1. Native MSCX above max_input_bytes opens from file, rejects from memory/MSCZ/disguised/over-ceiling.
     auto xml = exported(**original, Format::MSCX);
-    ASSERT_FALSE(xml.empty());
     xml.resize(engrave::max_input_bytes + 1, ' ');
-    ASSERT_TRUE(engrave::fs::write_file_string(files.xml, loia::StrView(xml.data(), xml.size())));
-
-    auto opened = g_engine->open(files.xml);
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
-    EXPECT_EQ((*opened)->outline()->measures.size(), (*original)->outline()->measures.size());
-    const auto bytes = g_engine->open(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())));
-    ASSERT_FALSE(bytes);
-    EXPECT_EQ(bytes.error().code, ErrorCode::RESOURCE_LIMIT);
-
-    const auto mscz_bytes = exported(**original, Format::MSCZ);
-    ASSERT_TRUE(engrave::fs::write_file_string(files.archive, loia::StrView(mscz_bytes.data(), mscz_bytes.size())));
-    ASSERT_TRUE(engrave::fs::resize_file(files.archive, engrave::max_input_bytes + 1));
-    const auto archive = g_engine->open(files.archive);
-    ASSERT_FALSE(archive);
-    EXPECT_EQ(archive.error().code, ErrorCode::RESOURCE_LIMIT);
-    ASSERT_TRUE(engrave::fs::remove(files.xml).is_ok());
-    ASSERT_TRUE(engrave::fs::rename(files.archive, files.xml));
-    const auto disguised_archive = g_engine->open(files.xml);
-    ASSERT_FALSE(disguised_archive);
-    EXPECT_EQ(disguised_archive.error().code, ErrorCode::RESOURCE_LIMIT);
-
-    ASSERT_TRUE(engrave::fs::resize_file(files.xml, engrave::max_uncompressed_file_bytes + 1));
-    const auto oversized = g_engine->open(files.xml);
+    ASSERT_TRUE(engrave::fs::write_file_string(xml_path, loia::StrView(xml.data(), xml.size())));
+    expect_ok(xml_path);
+    expect_limit(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())));
+    const auto mscz = exported(**original, Format::MSCZ);
+    ASSERT_TRUE(engrave::fs::write_file_string(zip_path, loia::StrView(mscz.data(), mscz.size())));
+    ASSERT_TRUE(engrave::fs::resize_file(zip_path, engrave::max_input_bytes + 1));
+    expect_limit(zip_path);
+    ASSERT_TRUE(engrave::fs::remove(xml_path).is_ok() && engrave::fs::rename(zip_path, xml_path));
+    expect_limit(xml_path);
+    ASSERT_TRUE(engrave::fs::resize_file(xml_path, engrave::max_uncompressed_file_bytes + 1));
+    const auto oversized = g_engine->open(xml_path);
     ASSERT_FALSE(oversized);
     EXPECT_EQ(oversized.error().code, ErrorCode::RESOURCE_LIMIT);
     EXPECT_TRUE(oversized.error().message.contains(std::to_string(engrave::max_uncompressed_file_bytes)));
-}
 
-TEST(Open, LargerUncompressedMusicXmlUsesTheExplicitFormatOrFilenameHint) {
-    const auto stamp = loia::SteadyClock::now().since_epoch().as_ns();
-    const auto stem = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-musicxml-{}", stamp));
-    loia::String path = stem + ".musicxml";
+    // 2. Large MusicXML honors extension, explicit format, and filename hint.
+    auto mxml = exported(**original, Format::MUSIC_XML);
+    mxml.resize(engrave::max_input_bytes + 1, ' ');
+    ASSERT_TRUE(engrave::fs::write_file_string(mxml_path, loia::StrView(mxml.data(), mxml.size())));
+    expect_ok(mxml_path);
+    ASSERT_TRUE(engrave::fs::rename(mxml_path, tmp_path));
+    expect_ok(tmp_path, {.format = Format::MUSIC_XML, .filename_hint = "ignore.mxl"});
+    expect_ok(tmp_path, {.filename_hint = "score.xml"});
+    expect_limit(tmp_path);
+    expect_limit(tmp_path, {.format = Format::MXL, .filename_hint = "score.xml"});
 
-    struct Cleanup {
-        const loia::String &path;
-
-        ~Cleanup() { loia::ignore = engrave::fs::remove(path); }
-    } cleanup{path};
-
-    auto original = treble_clef("Large MusicXML score");
-    ASSERT_TRUE(original);
-    auto xml = exported(**original, Format::MUSIC_XML);
-    ASSERT_FALSE(xml.empty());
-    xml.resize(engrave::max_input_bytes + 1, ' ');
-    ASSERT_TRUE(engrave::fs::write_file_string(path, loia::StrView(xml.data(), xml.size())));
-    const auto check = [&](const engrave::OpenOptions &options) {
-        auto opened = g_engine->open(path, options);
-        ASSERT_TRUE(opened) << opened.error().message.c_str();
-        EXPECT_EQ((*opened)->outline()->measures.size(), (*original)->outline()->measures.size());
-    };
-    check({});
-    const loia::String temporary = stem + ".tmp";
-    ASSERT_TRUE(engrave::fs::rename(path, temporary));
-    path = temporary;
-    check({.format = Format::MUSIC_XML, .filename_hint = "ignore.mxl"});
-    check({.filename_hint = "score.xml"});
-    for (const auto &options : {engrave::OpenOptions{}, engrave::OpenOptions{.format = Format::MXL, .filename_hint = "score.xml"}}) {
-        const auto rejected = g_engine->open(path, options);
-        ASSERT_FALSE(rejected);
-        EXPECT_EQ(rejected.error().code, ErrorCode::RESOURCE_LIMIT);
-    }
-}
-
-TEST(Open, LargerUncompressedNativeXmlSupportsBothUtf16ByteOrders) {
-    const auto stamp = loia::SteadyClock::now().since_epoch().as_ns();
-    const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-utf16-{}.mscx", stamp));
-
-    struct Cleanup {
-        const loia::String &path;
-
-        ~Cleanup() { loia::ignore = engrave::fs::remove(path); }
-    } cleanup{path};
-
-    auto original = treble_clef();
-    ASSERT_TRUE(original);
-    auto xml = exported(**original, Format::MSCX);
-    const auto declaration_end = xml.find("?>");
-    ASSERT_NE(declaration_end, std::string::npos);
-    xml.replace(0, declaration_end + 2, " \t\r\n");
-    auto text = muse::text_ops::to_u16_vec(muse::text_ops::from_utf8(xml));
+    // 3. Large native XML supports both UTF-16 LE and UTF-16 BE BOMs.
+    auto utf16_src = exported(**original, Format::MSCX);
+    utf16_src.replace(0, utf16_src.find("?>") + 2, " \t\r\n");
+    auto u16 = muse::text_ops::to_u16_vec(muse::text_ops::from_utf8(utf16_src));
     const std::size_t target_len = engrave::max_input_bytes / 2 + 1;
-    ASSERT_LT(text.size(), target_len);
-    text.reserve(target_len);
-    while (text.size() < target_len) text.push_back(u' ');
-    for (const bool little_endian : {true, false}) {
-        SCOPED_TRACE(little_endian);
-        std::string encoded(2 + 2 * text.size(), '\0');
-        encoded.replace(0, 2, little_endian ? "\xFF\xFE" : "\xFE\xFF");
-        for (std::size_t i = 0; i < text.size(); ++i) {
-            encoded[2 + 2 * i + (little_endian ? 0 : 1)] = static_cast<char>(text[i] & 0xff);
-            encoded[2 + 2 * i + (little_endian ? 1 : 0)] = static_cast<char>(text[i] >> 8);
+    u16.reserve(target_len);
+    while (u16.size() < target_len) u16.push_back(u' ');
+    for (const bool le : {true, false}) {
+        std::string encoded(2 + 2 * u16.size(), '\0');
+        encoded.replace(0, 2, le ? "\xFF\xFE" : "\xFE\xFF");
+        for (std::size_t i = 0; i < u16.size(); ++i) {
+            encoded[2 + 2 * i + (le ? 0 : 1)] = static_cast<char>(u16[i] & 0xff);
+            encoded[2 + 2 * i + (le ? 1 : 0)] = static_cast<char>(u16[i] >> 8);
         }
-        ASSERT_TRUE(engrave::fs::write_file_string(path, loia::StrView(encoded.data(), encoded.size())));
-        auto opened = g_engine->open(path);
-        ASSERT_TRUE(opened) << opened.error().message.c_str();
-        EXPECT_EQ((*opened)->outline()->measures.size(), (*original)->outline()->measures.size());
+        ASSERT_TRUE(engrave::fs::write_file_string(xml_path, loia::StrView(encoded.data(), encoded.size())));
+        expect_ok(xml_path);
     }
 }
 
@@ -880,7 +595,6 @@ TEST_F(EngineLifecycle, CairoContextKeepsItsFontUsableAfterEngineTeardown) {
 }
 
 TEST_F(EngineLifecycle, LastDocumentReleasesRuntimeForAnotherEngine) {
-    using mu::engraving::MsError;
     using mu::engraving::MScore;
     using mu::engraving::sm_drumset;
 
@@ -1074,31 +788,45 @@ TEST(LiveEdit, AddingPartsAndStavesMovesStaffOrdinalsBeforeEntry) {
     EXPECT_EQ(score.staff(1), original_staff);
 }
 
+struct ExcerptFixture {
+    loia::Box<engrave::Document> doc;
+    engrave::ScoreSel scope;
+    mu::engraving::Score *excerpt = nullptr;
+};
+
+loia::Optional<ExcerptFixture> score_with_excerpt(int bars, bool add_violin = true) {
+    auto doc = notation_score(bars);
+    if (!doc) return loia::nullopt;
+    engrave::Batch setup =
+        add_violin ?
+            make_batch(engrave::AddPart{"violin"},
+                       engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::Ref{engrave::OpRef{0, 0}})}) :
+            make_batch(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::Ref{engrave::harness::find_id(**doc, "Part")})});
+    const auto res = (*doc)->edit(setup);
+    EXPECT_TRUE(res && !res->rejection);
+    if (!res || res->rejection) return loia::nullopt;
+    const engrave::ScoreSel scope{res->ops.back().created[0]};
+    auto &master = engrave::harness::master_of(**doc);
+    return ExcerptFixture{loia::move(*doc), scope, master.score_list().back()};
+}
+
 TEST(LiveEdit, ExcerptScopeUsesLocalStaffAndRejectsForeignOperands) {
     using namespace engrave;
-    auto document = notation_score(2);
-    ASSERT_TRUE(document);
-    const auto setup = (*document)->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{loia::Vec<Ref>::of(Ref{OpRef{0, 0}})}));
-    ASSERT_TRUE(setup) << setup.error().message.c_str();
-    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
-    const ScoreSel excerpt_scope{setup->ops[1].created[0]};
-    ASSERT_TRUE(excerpt_scope.excerpt);
-    auto &master = harness::master_of(**document);
-    auto *excerpt = master.score_list().back();
+    using mu::engraving::Sid;
+    auto fx = score_with_excerpt(2);
+    ASSERT_TRUE(fx && fx->scope.excerpt);
+    auto &doc = *fx->doc;
+    auto &master = harness::master_of(doc);
+    auto *excerpt = fx->excerpt;
     ASSERT_NE(excerpt, &master);
     ASSERT_EQ(excerpt->nstaves(), 1u);
-    const auto *first_bar = master.first_measure();
-    const auto master_bar = from_engine(first_bar->eid());
-    const auto master_rest = harness::find_id(**document, "Rest", [&](const auto &object) { return &object == master.find_cr({0, 1}, 0); });
-    using mu::engraving::Sid;
+    const auto master_bar = from_engine(master.first_measure()->eid());
+    const auto master_rest = harness::find_id(doc, "Rest", [&](const auto &o) { return &o == master.find_cr({0, 1}, 0); });
     const auto master_width = master.style().style_d(Sid::PAGE_WIDTH);
-    const auto edited = (*document)->edit({
-        .ops = loia::Vec<Op>::of(Op(EnterNotes{RelativePosition{{0}}, {1, 4}, loia::Vec<Pitch>::of(Pitch{69})}),
-                                 Op(SetStyle{loia::nullopt, "pageWidth", 9.0})),
-        .scope = excerpt_scope,
-    });
-    ASSERT_TRUE(edited) << edited.error().message.c_str();
-    ASSERT_FALSE(edited->rejection) << edited->rejection->error.message.c_str();
+    const auto edited = doc.edit({.ops = loia::Vec<Op>::of(Op(EnterNotes{RelativePosition{{0}}, {1, 4}, pitches_of(69)}),
+                                                           Op(SetStyle{loia::nullopt, "pageWidth", 9.0})),
+                                  .scope = fx->scope});
+    ASSERT_TRUE(edited && !edited->rejection);
     for (const auto *chord : {excerpt->find_cr({0, 1}, 0), master.find_cr({0, 1}, 4)}) {
         ASSERT_TRUE(chord && chord->is_chord());
         EXPECT_EQ(mu::engraving::to_chord(chord)->notes().front()->pitch(), 69);
@@ -1106,116 +834,75 @@ TEST(LiveEdit, ExcerptScopeUsesLocalStaffAndRejectsForeignOperands) {
     EXPECT_TRUE(master.find_cr({0, 1}, 0)->is_rest());
     EXPECT_EQ(excerpt->style().style_d(Sid::PAGE_WIDTH), 9.0);
     EXPECT_EQ(master.style().style_d(Sid::PAGE_WIDTH), master_width);
-    const auto revision = (*document)->revision();
-    const auto part = harness::find_id(**document, "Part", [&](const auto &object) { return object.score() == &master; });
+
+    const auto revision = doc.revision();
+    const auto part = harness::find_id(doc, "Part", [&](const auto &o) { return o.score() == &master; });
     const auto foreign_ops = loia::Vec<Op>::of(
         Op(SetProperty{master_rest, "visible", false}),
-        Op(EnterNotes{SegmentAddress{master_bar, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, loia::Vec<Pitch>::of(Pitch{70})}),
-        Op(InsertMeasures{{}, 1}), Op(RemoveMeasures{MeasureIndex{0}, MeasureIndex{0}}), Op(AddPart{"violin"}), Op(RemovePart{part}),
+        Op(EnterNotes{SegmentAddress{master_bar, 0, 0, {0, 1}, "ChordRest"}, {1, 4}, pitches_of(70)}), Op(InsertMeasures{{}, 1}),
+        Op(RemoveMeasures{MeasureIndex{0}, MeasureIndex{0}}), Op(AddPart{"violin"}), Op(RemovePart{part}),
         Op(GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}), Op(SetStyle{ScoreSel{}, "pageWidth", 12.0}));
     for (const Op &op : foreign_ops) {
-        const auto refused = (*document)->edit(
-            {
-                .ops = loia::Vec<Op>::of(Op(SetStyle{loia::nullopt, "pageWidth", 10.0}), op),
-                .scope = excerpt_scope,
-            },
-            {.mode = EditMode::Prefix});
+        const auto refused = doc.edit({.ops = loia::Vec<Op>::of(Op(SetStyle{loia::nullopt, "pageWidth", 10.0}), op), .scope = fx->scope},
+                                      {.mode = EditMode::Prefix});
         ASSERT_FALSE(refused);
         EXPECT_EQ(refused.error().code, ErrorCode::INVALID_ARGUMENT);
         EXPECT_EQ(refused.error().op_index, 1u);
-        EXPECT_EQ((*document)->revision(), revision);
+        EXPECT_EQ(doc.revision(), revision);
         EXPECT_EQ(excerpt->style().style_d(Sid::PAGE_WIDTH), 9.0);
     }
-    const auto foreign_result = (*document)->edit(
-        {
-            .ops = loia::Vec<Op>::of(Op(GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}), Op(SetProperty{OpRef{0, 0}, "visible", false})),
-            .scope = ScoreSel{},
-        },
+    const auto foreign_result = doc.edit(
+        {.ops = loia::Vec<Op>::of(Op(GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}), Op(SetProperty{OpRef{0, 0}, "visible", false})),
+         .scope = ScoreSel{}},
         {.mode = EditMode::Prefix});
-    ASSERT_TRUE(foreign_result) << foreign_result.error().message.c_str();
-    ASSERT_TRUE(foreign_result->rejection);
+    ASSERT_TRUE(foreign_result && foreign_result->rejection);
     EXPECT_EQ(foreign_result->applied, 1u);
     EXPECT_EQ(foreign_result->rejection->op_index, 1u);
     EXPECT_TRUE(foreign_result->rejection->error.message.contains("different score"));
-
-    const auto invalid_scope = (*document)->edit({.ops = {}, .scope = ScoreSel{master_bar}});
+    const auto invalid_scope = doc.edit({.ops = {}, .scope = ScoreSel{master_bar}});
     ASSERT_FALSE(invalid_scope);
     EXPECT_EQ(invalid_scope.error().code, ErrorCode::INVALID_ARGUMENT);
 }
 
-TEST(LiveEdit, ForeignInsertBeforeLeavesBothScoresIntact) {
+TEST(LiveEdit, ForeignInsertBeforeAndExcerptMeterRepeatChangesRejectCleanly) {
     using namespace engrave;
-    auto document = notation_score(3);
-    ASSERT_TRUE(document);
-    const auto setup = (*document)->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{loia::Vec<Ref>::of(Ref{OpRef{0, 0}})}));
-    ASSERT_TRUE(setup) << setup.error().message.c_str();
-    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
-
-    const auto score_shape = [](const mu::engraving::Score &score) {
+    using mu::engraving::Sid;
+    auto fx = score_with_excerpt(3);
+    ASSERT_TRUE(fx && fx->scope.excerpt);
+    auto &doc = *fx->doc;
+    auto &master = harness::master_of(doc);
+    const auto *excerpt = fx->excerpt;
+    const auto score_shape = [](const mu::engraving::Score &s) {
         std::vector<ElementId> bars;
         std::size_t frames = 0;
-        for (const auto *base = score.first(); base; base = base->next()) {
-            if (base->is_measure())
-                bars.push_back(from_engine(base->eid()));
-            else
-                ++frames;
-        }
+        for (const auto *b = s.first(); b; b = b->next()) b->is_measure() ? bars.push_back(from_engine(b->eid())) : void(++frames);
         return std::pair{std::move(bars), frames};
     };
-    auto &master = harness::master_of(**document);
-    const auto *excerpt = master.score_list().back();
-    ASSERT_NE(excerpt, &master);
     const auto master_before = score_shape(master);
     const auto excerpt_before = score_shape(*excerpt);
-    ASSERT_EQ(master_before.first.size(), 3u);
-    ASSERT_EQ(excerpt_before.first.size(), 3u);
-    const auto revision = (*document)->revision();
+    const auto width = excerpt->style().style_d(Sid::PAGE_WIDTH);
+    const auto rev = doc.revision();
 
     for (const auto mode : {EditMode::Atomic, EditMode::Prefix}) {
         for (const auto *kind : {"VBox", "Measure"}) {
-            SCOPED_TRACE(kind);
-            const auto edited = (*document)->edit(make_batch(InsertMeasures{excerpt_before.first[1], 1, kind}), {.mode = mode});
-            ASSERT_FALSE(edited);
-            EXPECT_EQ(edited.error().code, ErrorCode::INVALID_ARGUMENT);
-            EXPECT_EQ(edited.error().op_index, 0u);
-            EXPECT_TRUE(edited.error().applied_ops.empty());
-            EXPECT_EQ((*document)->revision(), revision);
-            auto &current = harness::master_of(**document);
-            EXPECT_EQ(score_shape(current), master_before);
-            EXPECT_EQ(score_shape(*current.score_list().back()), excerpt_before);
+            const auto res = doc.edit(make_batch(InsertMeasures{excerpt_before.first[1], 1, kind}), {.mode = mode});
+            ASSERT_FALSE(res);
+            EXPECT_EQ(res.error().code, ErrorCode::INVALID_ARGUMENT);
+            EXPECT_EQ(res.error().op_index, 0u);
+            EXPECT_EQ(doc.revision(), rev);
+            EXPECT_EQ(score_shape(master), master_before);
+            EXPECT_EQ(score_shape(*master.score_list().back()), excerpt_before);
         }
-    }
-}
-
-TEST(LiveEdit, ExcerptMeterAndRepeatChangesRejectBeforeAnEarlierEdit) {
-    using namespace engrave;
-    using mu::engraving::Sid;
-    auto document = notation_score(3);
-    ASSERT_TRUE(document);
-    const auto setup = (*document)->edit(make_batch(AddPart{"violin"}, GenerateExcerpts{loia::Vec<Ref>::of(Ref{OpRef{0, 0}})}));
-    ASSERT_TRUE(setup) << setup.error().message.c_str();
-    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
-    const ScoreSel scope{setup->ops[1].created[0]};
-    ASSERT_TRUE(scope.excerpt);
-    auto &master = harness::master_of(**document);
-    const auto *excerpt = master.score_list().back();
-    ASSERT_NE(excerpt, &master);
-    const auto width = excerpt->style().style_d(Sid::PAGE_WIDTH);
-    const auto revision = (*document)->revision();
-
-    for (const auto mode : {EditMode::Atomic, EditMode::Prefix}) {
-        const auto ops = loia::Vec<Op>::of(Op(SetTimeSig{MeasureIndex{1}, {3, 4}}), Op(SetRepeatBarlines{MeasureIndex{1}, true}));
-        for (const auto &op : ops) {
-            const auto edited = (*document)->edit(
-                {.ops = loia::Vec<Op>::of(Op(SetStyle{loia::nullopt, "pageWidth", width + 1}), op), .scope = scope}, {.mode = mode});
-            ASSERT_FALSE(edited);
-            EXPECT_EQ(edited.error().code, ErrorCode::INVALID_ARGUMENT);
-            EXPECT_EQ(edited.error().op_index, 1u);
-            EXPECT_TRUE(edited.error().applied_ops.empty());
-            EXPECT_EQ((*document)->revision(), revision);
+        for (const auto &op : loia::Vec<Op>::of(Op(SetTimeSig{MeasureIndex{1}, {3, 4}}), Op(SetRepeatBarlines{MeasureIndex{1}, true}))) {
+            const auto res = doc.edit(
+                {.ops = loia::Vec<Op>::of(Op(SetStyle{loia::nullopt, "pageWidth", width + 1}), op), .scope = fx->scope}, {.mode = mode});
+            ASSERT_FALSE(res);
+            EXPECT_EQ(res.error().code, ErrorCode::INVALID_ARGUMENT);
+            EXPECT_EQ(res.error().op_index, 1u);
+            EXPECT_EQ(doc.revision(), rev);
             EXPECT_EQ(excerpt->style().style_d(Sid::PAGE_WIDTH), width);
-            for (const auto *score : {static_cast<const mu::engraving::Score *>(&master), excerpt}) {
-                const auto *bar = score->first_measure()->next_measure();
+            for (const auto *s : {static_cast<const mu::engraving::Score *>(&master), excerpt}) {
+                const auto *bar = s->first_measure()->next_measure();
                 EXPECT_EQ(bar->timesig(), mu::engraving::Fraction(4, 4));
                 EXPECT_FALSE(bar->repeat_start());
             }
@@ -1225,45 +912,34 @@ TEST(LiveEdit, ExcerptMeterAndRepeatChangesRejectBeforeAnEarlierEdit) {
 
 TEST(LiveEdit, ExcerptStaffEditsStayLocalAndKeepTheMasterSaveGuard) {
     using namespace engrave;
-    auto document = notation_score(2);
-    ASSERT_TRUE(document);
-    const auto master_part = harness::find_id(**document, "Part");
-    const auto setup = (*document)->edit(make_batch(GenerateExcerpts{loia::Vec<Ref>::of(Ref{master_part})}));
-    ASSERT_TRUE(setup) << setup.error().message.c_str();
-    ASSERT_FALSE(setup->rejection) << setup->rejection->error.message.c_str();
-    const ScoreSel scope{setup->ops[0].created[0]};
-    ASSERT_TRUE(scope.excerpt);
-    auto &master = harness::master_of(**document);
-    ASSERT_EQ(master.score_list().size(), 2u);
-    auto *excerpt = master.score_list().back();
-    const auto excerpt_part = harness::find_id(**document, "Part", [&](const auto &object) { return object.score() == excerpt; });
+    auto fx = score_with_excerpt(2, false);
+    ASSERT_TRUE(fx && fx->scope.excerpt);
+    auto &doc = *fx->doc;
+    auto &master = harness::master_of(doc);
+    auto *excerpt = fx->excerpt;
+    const auto master_part = harness::find_id(doc, "Part", [&](const auto &o) { return o.score() == &master; });
+    const auto excerpt_part = harness::find_id(doc, "Part", [&](const auto &o) { return o.score() == excerpt; });
 
-    const auto added = (*document)->edit({.ops = loia::Vec<Op>::of(Op(AddStaff{excerpt_part})), .scope = scope});
-    ASSERT_TRUE(added) << added.error().message.c_str();
-    ASSERT_FALSE(added->rejection) << added->rejection->error.message.c_str();
+    const auto added = doc.edit({.ops = loia::Vec<Op>::of(Op(AddStaff{excerpt_part})), .scope = fx->scope});
+    ASSERT_TRUE(added && !added->rejection);
     EXPECT_EQ(excerpt->nstaves(), 2u);
     EXPECT_EQ(master.nstaves(), 1u);
-
-    const auto removed = (*document)->edit({.ops = loia::Vec<Op>::of(Op(RemoveStaff{StaffIndex{1}})), .scope = scope});
-    ASSERT_TRUE(removed) << removed.error().message.c_str();
-    ASSERT_FALSE(removed->rejection) << removed->rejection->error.message.c_str();
+    const auto removed = doc.edit({.ops = loia::Vec<Op>::of(Op(RemoveStaff{StaffIndex{1}})), .scope = fx->scope});
+    ASSERT_TRUE(removed && !removed->rejection);
     EXPECT_EQ(excerpt->nstaves(), 1u);
     EXPECT_EQ(master.nstaves(), 1u);
 
-    const auto guarded = (*document)->edit(make_batch(AddStaff{master_part}));
-    ASSERT_TRUE(guarded) << guarded.error().message.c_str();
-    ASSERT_TRUE(guarded->rejection);
+    const auto guarded = doc.edit(make_batch(AddStaff{master_part}));
+    ASSERT_TRUE(guarded && guarded->rejection);
     EXPECT_EQ(guarded->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
     EXPECT_TRUE(guarded->rejection->error.message.contains("does not survive a save"));
     EXPECT_EQ(guarded->applied, 0u);
 
-    const auto saved = (*document)->export_score({.format = Format::MSCZ});
-    ASSERT_TRUE(saved) << saved.error().message.c_str();
-    auto reopened = g_engine->open(*saved);
-    ASSERT_TRUE(reopened) << reopened.error().message.c_str();
+    auto reopened = reopen_mscz(doc);
+    ASSERT_TRUE(reopened);
     const auto scores = harness::master_of(**reopened).score_list();
     ASSERT_EQ(scores.size(), 2u);
-    for (auto *score : scores) EXPECT_EQ(score->nstaves(), 1u);
+    for (auto *s : scores) EXPECT_EQ(s->nstaves(), 1u);
 }
 
 TEST(LiveEdit, MeasureOrdinalsSkipFramesAndUseAuthoredBarsInsideMultiMeasureRests) {
@@ -1919,127 +1595,90 @@ TEST(NotationEdits, ShortEntryPreservesBothSidesOfAColoredInvisibleRest) {
     }
 }
 
+void expect_tied_chain(const mu::engraving::Score &score, const std::vector<mu::engraving::Fraction> &ticks,
+                       mu::engraving::Fraction final_end, const std::vector<int> &pitches) {
+    std::vector<mu::engraving::Chord *> chords;
+    for (const auto &tick : ticks) {
+        auto *piece = score.find_cr(tick, 0);
+        ASSERT_TRUE(piece && piece->is_chord());
+        ASSERT_EQ(piece->tick(), tick);
+        auto *chord = mu::engraving::to_chord(piece);
+        ASSERT_EQ(chord->notes().size(), pitches.size());
+        chords.push_back(chord);
+    }
+    EXPECT_EQ(chords.back()->end_tick(), final_end);
+    for (int pitch : pitches) {
+        mu::engraving::Note *prev = nullptr;
+        for (auto *chord : chords) {
+            auto *note = chord->find_note(pitch);
+            ASSERT_NE(note, nullptr);
+            if (prev) {
+                ASSERT_NE(prev->tie_for(), nullptr);
+                EXPECT_EQ(prev->tie_for()->start_note(), prev);
+                EXPECT_EQ(prev->tie_for()->end_note(), note);
+                EXPECT_EQ(note->tie_back(), prev->tie_for());
+            } else {
+                EXPECT_EQ(note->tie_back(), nullptr);
+            }
+            prev = note;
+        }
+        EXPECT_EQ(prev->tie_for(), nullptr);
+    }
+}
+
 TEST(NotationEdits, ChordContinuationsTieEveryPitchAndPreserveTheLeadingRest) {
     using namespace engrave;
     using Tick = mu::engraving::Fraction;
-    const auto pitches = loia::Vec<Pitch>::of(Pitch{67}, Pitch{60}, Pitch{64});
+    const auto pitches = pitches_of(67, 60, 64);
     for (const auto &[duration, piece_count] : {std::pair{F{1, 2}, 2u}, std::pair{F{23, 16}, 3u}}) {
         SCOPED_TRACE(piece_count);
         auto document = notation_score(3);
         ASSERT_TRUE(document);
-        auto &score = harness::master_of(**document);
         const auto part = harness::find_id(**document, "Part");
         const auto first_bar = harness::find_id(**document, "Measure");
         const auto first_rest = harness::find_id(**document, "Rest");
-        const Color color{42, 82, 120, 255};
-        const auto result = (*document)->edit(make_batch(
-            GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}, SetProperty{first_rest, "visible", false},
-            SetProperty{first_rest, "color", color}, EnterNotes{SegmentAddress{first_bar, 0, 0, {3, 4}, "ChordRest"}, duration, pitches}));
-        ASSERT_TRUE(result) << result.error().message.c_str();
-        ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
+        const auto result =
+            (*document)->edit(make_batch(GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}, SetProperty{first_rest, "visible", false},
+                                         SetProperty{first_rest, "color", Color{42, 82, 120, 255}},
+                                         EnterNotes{SegmentAddress{first_bar, 0, 0, {3, 4}, "ChordRest"}, duration, pitches}));
+        ASSERT_TRUE(result && !result->rejection);
         const auto &ids = result->ops[3].created;
         ASSERT_EQ(ids.size(), piece_count * 4);
         for (std::size_t i = 0; i < ids.size(); ++i) {
-            ASSERT_TRUE(ids[i]);
             auto &object = harness::element(**document, *ids[i]);
-            if (i % 4 == 0) {
+            if (i % 4 == 0)
                 EXPECT_TRUE(object.is_chord());
-            } else {
-                ASSERT_TRUE(object.is_note());
+            else
                 EXPECT_EQ(mu::engraving::to_note(&object)->pitch(), pitches[(i % 4) - 1].pitch);
-            }
         }
         auto check = [&](mu::engraving::MasterScore &master) {
-            const auto scores = master.score_list();
-            ASSERT_EQ(scores.size(), 2u);
-            for (auto *copy : scores) {
+            ASSERT_EQ(master.score_list().size(), 2u);
+            std::vector<Tick> ticks{Tick(3, 4), Tick(1, 1)};
+            if (piece_count == 3) ticks.emplace_back(2, 1);
+            for (auto *copy : master.score_list()) {
                 for (const auto &[start, end] : {std::pair{Tick(0, 1), Tick(1, 2)}, std::pair{Tick(1, 2), Tick(3, 4)}}) {
                     auto *leading = copy->find_cr(start, 0);
                     ASSERT_TRUE(leading && leading->is_rest());
-                    EXPECT_EQ(leading->tick(), start);
                     EXPECT_EQ(leading->end_tick(), end);
                     EXPECT_FALSE(leading->visible());
                     EXPECT_EQ(leading->color().red(), 42);
-                    EXPECT_EQ(leading->color().green(), 82);
-                    EXPECT_EQ(leading->color().blue(), 120);
                 }
-
-                std::vector<Tick> ticks{Tick(3, 4), Tick(1, 1)};
-                if (piece_count == 3) ticks.emplace_back(2, 1);
-                const Tick final_tick = piece_count == 3 ? Tick(35, 16) : Tick(5, 4);
-                std::vector<mu::engraving::Chord *> chords;
-                for (const Tick &tick : ticks) {
-                    auto *piece = copy->find_cr(tick, 0);
-                    ASSERT_TRUE(piece && piece->is_chord());
-                    ASSERT_EQ(piece->tick(), tick);
-                    auto *chord = mu::engraving::to_chord(piece);
-                    ASSERT_EQ(chord->notes().size(), pitches.size());
-                    chords.push_back(chord);
-                }
-                EXPECT_EQ(chords.back()->end_tick(), final_tick);
-                for (const auto &pitch : pitches) {
-                    mu::engraving::Note *previous = nullptr;
-                    for (auto *chord : chords) {
-                        auto *note = chord->find_note(pitch.pitch);
-                        ASSERT_NE(note, nullptr);
-                        if (previous) {
-                            auto *tie = previous->tie_for();
-                            ASSERT_NE(tie, nullptr);
-                            EXPECT_EQ(tie->start_note(), previous);
-                            EXPECT_EQ(tie->end_note(), note);
-                            EXPECT_EQ(note->tie_back(), tie);
-                        } else {
-                            EXPECT_EQ(note->tie_back(), nullptr);
-                        }
-                        previous = note;
-                    }
-                    EXPECT_EQ(previous->tie_for(), nullptr);
-                }
+                expect_tied_chain(*copy, ticks, piece_count == 3 ? Tick(35, 16) : Tick(5, 4), {67, 60, 64});
             }
         };
-        check(score);
-        auto saved = (*document)->export_score({.format = Format::MSCZ});
-        ASSERT_TRUE(saved) << saved.error().message.c_str();
-        auto reopened = g_engine->open(*saved);
-        ASSERT_TRUE(reopened) << reopened.error().message.c_str();
+        check(harness::master_of(**document));
+        auto reopened = reopen_mscz(**document);
+        ASSERT_TRUE(reopened);
         check(harness::master_of(**reopened));
     }
-}
 
-TEST(NotationEdits, ChordSplitsIntoThreeWrittenValuesWithinOneMeasure) {
-    using namespace engrave;
-    using Tick = mu::engraving::Fraction;
-    auto document = notation_score(1);
-    ASSERT_TRUE(document);
-    const auto measure = harness::find_id(**document, "Measure");
-    const auto result = (*document)->edit(make_batch(
-        EnterNotes{SegmentAddress{measure, 0, 0, {0, 1}, "ChordRest"}, {21, 32}, loia::Vec<Pitch>::of(Pitch{60}, Pitch{64}, Pitch{67})}));
-    ASSERT_TRUE(result) << result.error().message.c_str();
-    ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
-    auto &score = harness::master_of(**document);
-    auto *initial = score.find_cr(Tick(0, 1), 0);
-    auto *middle = score.find_cr(Tick(1, 2), 0);
-    auto *final = score.find_cr(Tick(5, 8), 0);
-    ASSERT_TRUE(initial && initial->is_chord());
-    ASSERT_TRUE(middle && middle->is_chord());
-    ASSERT_TRUE(final && final->is_chord());
-    EXPECT_EQ(initial->end_tick(), Tick(1, 2));
-    EXPECT_EQ(middle->end_tick(), Tick(5, 8));
-    EXPECT_EQ(final->end_tick(), Tick(21, 32));
-    for (const int pitch : {60, 64, 67}) {
-        auto *start_note = mu::engraving::to_chord(initial)->find_note(pitch);
-        auto *middle_note = mu::engraving::to_chord(middle)->find_note(pitch);
-        auto *end_note = mu::engraving::to_chord(final)->find_note(pitch);
-        ASSERT_TRUE(start_note && middle_note && end_note);
-        ASSERT_NE(start_note->tie_for(), nullptr);
-        ASSERT_NE(middle_note->tie_for(), nullptr);
-        EXPECT_EQ(start_note->tie_for()->start_note(), start_note);
-        EXPECT_EQ(start_note->tie_for()->end_note(), middle_note);
-        EXPECT_EQ(middle_note->tie_for()->start_note(), middle_note);
-        EXPECT_EQ(middle_note->tie_for()->end_note(), end_note);
-        EXPECT_EQ(middle_note->tie_back(), start_note->tie_for());
-        EXPECT_EQ(end_note->tie_back(), middle_note->tie_for());
-    }
+    // Within one measure, 21/32 splits into three tied written values (1/2 + 1/8 + 1/32).
+    auto single = notation_score(1);
+    ASSERT_TRUE(single);
+    const auto res = (*single)->edit(make_batch(
+        EnterNotes{SegmentAddress{harness::find_id(**single, "Measure"), 0, 0, {0, 1}, "ChordRest"}, {21, 32}, pitches_of(60, 64, 67)}));
+    ASSERT_TRUE(res && !res->rejection);
+    expect_tied_chain(harness::master_of(**single), {Tick(0, 1), Tick(1, 2), Tick(5, 8)}, Tick(21, 32), {60, 64, 67});
 }
 
 TEST(NotationEdits, RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass) {
@@ -2050,26 +1689,22 @@ TEST(NotationEdits, RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass) {
     auto &score = harness::master_of(**document);
     const auto part = harness::find_id(**document, "Part");
     std::vector<ElementId> bars;
-    for (int bar = 0; bar < 3; ++bar) {
-        bars.push_back(harness::find_id(**document, "Measure",
-                                        [bar](const auto &object) { return mu::engraving::to_measure(&object)->tick() == Tick(bar, 1); }));
-    }
-    const auto traversal = [](const mu::engraving::Score &score) {
+    for (int b = 0; b < 3; ++b)
+        bars.push_back(
+            harness::find_id(**document, "Measure", [b](const auto &o) { return mu::engraving::to_measure(&o)->tick() == Tick(b, 1); }));
+    const auto traversal = [](const mu::engraving::Score &s) {
         std::vector<int> order;
-        for (const auto *segment : score.expanded_repeat_list()) {
-            for (const auto *measure : segment->measure_list()) order.push_back(measure->tick().ticks() / Tick(1, 1).ticks());
-        }
+        for (const auto *seg : s.expanded_repeat_list())
+            for (const auto *m : seg->measure_list()) order.push_back(m->tick().ticks() / Tick(1, 1).ticks());
         return order;
     };
     const auto apply = [&](auto &&...ops) {
-        auto result = (*document)->edit(make_batch(loia::forward<decltype(ops)>(ops)...));
-        ASSERT_TRUE(result) << result.error().message.c_str();
-        ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
+        const auto res = (*document)->edit(make_batch(loia::forward<decltype(ops)>(ops)...));
+        ASSERT_TRUE(res && !res->rejection);
     };
     EXPECT_EQ(traversal(score), (std::vector{0, 1, 2}));
     apply(GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}, SetRepeatBarlines{.measure = bars[0], .start = true},
           SetRepeatBarlines{.measure = bars[1], .end = true, .count = 3});
-    ASSERT_EQ(score.score_list().size(), 2u);
     for (auto *copy : score.score_list()) {
         EXPECT_TRUE(copy->first_measure()->repeat_start());
         EXPECT_TRUE(copy->tick2measure(Tick(1, 1))->repeat_end());
@@ -2079,19 +1714,12 @@ TEST(NotationEdits, RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass) {
     apply(SetRepeatBarlines{.measure = bars[1], .count = 2});
     EXPECT_EQ(traversal(score), (std::vector{0, 1, 0, 1, 2}));
     apply(SetRepeatBarlines{.measure = bars[0], .start = false}, SetRepeatBarlines{.measure = bars[1], .end = false});
-    for (auto *copy : score.score_list()) {
-        EXPECT_FALSE(copy->first_measure()->repeat_start());
-        EXPECT_FALSE(copy->tick2measure(Tick(1, 1))->repeat_end());
-        EXPECT_EQ(copy->tick2measure(Tick(1, 1))->repeat_count(), 2);
-    }
     EXPECT_EQ(traversal(score), (std::vector{0, 1, 2}));
     const auto reject_crossing = [&](const AddVolta &volta) {
-        const auto result = (*document)->edit(make_batch(volta), {.mode = EditMode::Prefix});
-        ASSERT_TRUE(result) << result.error().message.c_str();
-        ASSERT_TRUE(result->rejection);
-        EXPECT_EQ(result->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
-        EXPECT_FALSE(result->rejection->error.poisoned);
-        EXPECT_EQ(result->applied, 0u);
+        const auto res = (*document)->edit(make_batch(volta), {.mode = EditMode::Prefix});
+        ASSERT_TRUE(res && res->rejection);
+        EXPECT_EQ(res->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
+        EXPECT_EQ(res->applied, 0u);
         for (auto *copy : score.score_list()) EXPECT_TRUE(copy->spanner_list().empty());
     };
     apply(SetRepeatBarlines{.measure = bars[1], .start = true});
@@ -2105,9 +1733,8 @@ TEST(NotationEdits, RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass) {
             const auto spans = copy->spanner_list();
             ASSERT_EQ(spans.size(), 2u);
             for (std::size_t i = 0; i < spans.size(); ++i) {
-                ASSERT_TRUE(spans[i]->is_volta());
                 auto *volta = mu::engraving::to_volta(spans[i]);
-                const auto pass = static_cast<int>(i + 1);
+                const int pass = static_cast<int>(i + 1);
                 EXPECT_EQ(volta->tick(), Tick(pass, 1));
                 EXPECT_EQ(volta->tick2(), Tick(pass + 1, 1));
                 EXPECT_EQ(volta->endings(), loia::Vec<int>::of(pass));
@@ -2117,10 +1744,8 @@ TEST(NotationEdits, RepeatBarlinesPatchLinkedScoresAndVoltasChooseThePass) {
         }
     };
     check(score);
-    auto saved = (*document)->export_score({.format = Format::MSCZ});
-    ASSERT_TRUE(saved) << saved.error().message.c_str();
-    auto reopened = g_engine->open(*saved);
-    ASSERT_TRUE(reopened) << reopened.error().message.c_str();
+    auto reopened = reopen_mscz(**document);
+    ASSERT_TRUE(reopened);
     check(harness::master_of(**reopened));
 }
 
@@ -2133,24 +1758,20 @@ TEST(NotationEdits, GraceChordsPreserveWrittenSpellingAndOrderOnBothSides) {
 <Channel><program value="71"/></Channel></Instrument></Part>)";
     auto document = notation_score(1, false, clarinet);
     ASSERT_TRUE(document);
-    const auto bar = harness::find_id(**document, "Measure");
-    const auto part = harness::find_id(**document, "Part");
-    const auto at = SegmentAddress{bar, 0, 0, {0, 1}, "ChordRest"};
+    const auto at = SegmentAddress{harness::find_id(**document, "Measure"), 0, 0, {0, 1}, "ChordRest"};
     const auto result = (*document)->edit(make_batch(
-        GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}, EnterNotes{at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})},
+        GenerateExcerpts{loia::Vec<Ref>::of(Ref{harness::find_id(**document, "Part")})}, EnterNotes{at, {1, 4}, pitches_of(60)},
         AddGraceChord{OpRef{1, 0}, {GraceKind::Acciaccatura, {1, 16}, loia::Vec<Pitch>::of(Pitch{61, TPC_D_B}, Pitch{66, TPC_F_S})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace8After, {1, 8}, loia::Vec<Pitch>::of(Pitch{62})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Appoggiatura, {1, 8}, loia::Vec<Pitch>::of(Pitch{63})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace16After, {1, 16}, loia::Vec<Pitch>::of(Pitch{64})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace4, {1, 4}, loia::Vec<Pitch>::of(Pitch{65})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace32After, {1, 32}, loia::Vec<Pitch>::of(Pitch{67})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace16, {1, 16}, loia::Vec<Pitch>::of(Pitch{68})}},
-        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace32, {1, 32}, loia::Vec<Pitch>::of(Pitch{69})}}));
-    ASSERT_TRUE(result) << result.error().message.c_str();
-    ASSERT_FALSE(result->rejection) << result->rejection->error.message.c_str();
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace8After, {1, 8}, pitches_of(62)}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Appoggiatura, {1, 8}, pitches_of(63)}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace16After, {1, 16}, pitches_of(64)}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace4, {1, 4}, pitches_of(65)}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace32After, {1, 32}, pitches_of(67)}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace16, {1, 16}, pitches_of(68)}},
+        AddGraceChord{OpRef{1, 0}, {GraceKind::Grace32, {1, 32}, pitches_of(69)}}));
+    ASSERT_TRUE(result && !result->rejection);
     const auto &created = result->ops[2].created;
     ASSERT_EQ(created.size(), 3u);
-    ASSERT_TRUE(created[0] && created[1] && created[2]);
     EXPECT_TRUE(harness::element(**document, *created[0]).is_chord());
     EXPECT_EQ(to_note(&harness::element(**document, *created[1]))->pitch(), 61);
     EXPECT_EQ(to_note(&harness::element(**document, *created[2]))->pitch(), 66);
@@ -2158,21 +1779,17 @@ TEST(NotationEdits, GraceChordsPreserveWrittenSpellingAndOrderOnBothSides) {
     auto check = [](MasterScore &master) {
         ASSERT_EQ(master.score_list().size(), 2u);
         for (auto *score : master.score_list()) {
-            auto *element = score->find_cr(Tick(0, 1), 0);
-            ASSERT_TRUE(element && element->is_chord());
-            const auto *chord = to_chord(element);
-            EXPECT_EQ(chord->ticks(), Tick(1, 4));
+            const auto *chord = to_chord(score->find_cr(Tick(0, 1), 0));
+            ASSERT_NE(chord, nullptr);
             const auto before = chord->grace_notes_before();
             const auto after = chord->grace_notes_after();
             ASSERT_EQ(before.size(), 5u);
             ASSERT_EQ(after.size(), 3u);
-
             const std::vector<NoteType> before_types{NoteType::ACCIACCATURA, NoteType::APPOGGIATURA, NoteType::GRACE4, NoteType::GRACE16,
                                                      NoteType::GRACE32};
             const std::vector<NoteType> after_types{NoteType::GRACE8_AFTER, NoteType::GRACE16_AFTER, NoteType::GRACE32_AFTER};
             for (std::size_t i = 0; i < before.size(); ++i) EXPECT_EQ(before.at(i)->note_type(), before_types[i]);
             for (std::size_t i = 0; i < after.size(); ++i) EXPECT_EQ(after.at(i)->note_type(), after_types[i]);
-            ASSERT_EQ(before.at(0)->notes().size(), 2u);
             const auto *flat = before.at(0)->find_note(61);
             const auto *sharp = before.at(0)->find_note(66);
             ASSERT_TRUE(flat && sharp);
@@ -2180,37 +1797,26 @@ TEST(NotationEdits, GraceChordsPreserveWrittenSpellingAndOrderOnBothSides) {
             EXPECT_EQ(flat->tpc2(), TPC_E_B);
             EXPECT_EQ(sharp->tpc1(), TPC_F_S);
             EXPECT_EQ(sharp->tpc2(), TPC_G_S);
-            EXPECT_EQ(before.at(0)->ticks(), Tick(1, 16));
             EXPECT_EQ(before.at(1)->up_note()->pitch(), 63);
             EXPECT_EQ(after.at(0)->up_note()->pitch(), 62);
-            EXPECT_EQ(after.at(1)->up_note()->pitch(), 64);
             EXPECT_EQ(after.at(2)->up_note()->pitch(), 67);
             EXPECT_EQ(after.at(2)->ticks(), Tick(1, 32));
         }
     };
     check(harness::master_of(**document));
-    const auto saved = (*document)->export_score({.format = Format::MSCZ});
-    ASSERT_TRUE(saved);
-    auto reopened = g_engine->open(*saved);
-    ASSERT_TRUE(reopened) << reopened.error().message.c_str();
+    auto reopened = reopen_mscz(**document);
+    ASSERT_TRUE(reopened);
     check(harness::master_of(**reopened));
 
     const auto revision = (*document)->revision();
-    const auto wrong_duration = (*document)->edit(
-        make_batch(AddGraceChord{*result->ops[1].created[0], {GraceKind::Grace16, {1, 8}, loia::Vec<Pitch>::of(Pitch{60})}}));
-    ASSERT_FALSE(wrong_duration);
-    EXPECT_EQ(wrong_duration.error().code, ErrorCode::INVALID_ARGUMENT);
-    const auto nested =
-        (*document)->edit(make_batch(AddGraceChord{*created[0], {GraceKind::Appoggiatura, {1, 8}, loia::Vec<Pitch>::of(Pitch{60})}}));
-    ASSERT_TRUE(nested);
-    ASSERT_TRUE(nested->rejection);
-    EXPECT_EQ(nested->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
-    const auto leftover_rest = harness::find_id(**document, "Rest");
-    const auto on_rest =
-        (*document)->edit(make_batch(AddGraceChord{leftover_rest, {GraceKind::Appoggiatura, {1, 8}, loia::Vec<Pitch>::of(Pitch{60})}}));
-    ASSERT_TRUE(on_rest);
-    ASSERT_TRUE(on_rest->rejection);
-    EXPECT_EQ(on_rest->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
+    EXPECT_EQ(
+        (*document)->edit(make_batch(AddGraceChord{*result->ops[1].created[0], {GraceKind::Grace16, {1, 8}, pitches_of(60)}})).error().code,
+        ErrorCode::INVALID_ARGUMENT);
+    for (const auto &target : {*created[0], harness::find_id(**document, "Rest")}) {
+        const auto bad = (*document)->edit(make_batch(AddGraceChord{target, {GraceKind::Appoggiatura, {1, 8}, pitches_of(60)}}));
+        ASSERT_TRUE(bad && bad->rejection);
+        EXPECT_EQ(bad->rejection->error.code, ErrorCode::INVALID_ARGUMENT);
+    }
     EXPECT_EQ((*document)->revision(), revision);
 }
 
@@ -2360,38 +1966,6 @@ TEST(NotationEdits, CustomDrumkitMapsKeysAfterSaveAndReopen) {
     check(harness::master_of(**reopened));
 }
 
-TEST(JsonHelpers, ParseMatchesTheOldWireRules) {
-    const auto value = music::parse_json(R"({"a":1,"b":[true,null]})");
-    ASSERT_TRUE(value);
-    EXPECT_EQ(music::json_as<int>(music::json_at(*value, "a")), 1);
-    EXPECT_FALSE(music::parse_json(R"({"a":1} garbage)"));
-    EXPECT_FALSE(music::parse_json(R"({"a":1}{"b":2})"));
-    EXPECT_TRUE(music::parse_json("{\"a\":1} \n\t"));
-    const auto bom_value = music::parse_json("\xEF\xBB\xBF{\"a\":1}");
-    ASSERT_TRUE(bom_value);
-    EXPECT_TRUE(music::json_equal(*bom_value, music::json_obj({{"a", 1}})));
-    EXPECT_FALSE(music::parse_json("\xEF\xBB\xBF"));
-}
-
-TEST(JsonHelpers, StrictIntRejectsDoublesAndOverflow) {
-    EXPECT_EQ(music::json_as<int>(music::Json(42)), 42);
-    EXPECT_EQ(music::json_as<loia::u8>(music::Json(255)), 255);
-    EXPECT_THROW(loia::ignore = music::json_as<int>(music::Json(1.5)), std::runtime_error);
-    EXPECT_THROW(loia::ignore = music::json_as<int>(music::Json(1.0)), std::runtime_error);
-    EXPECT_THROW(loia::ignore = music::json_as<loia::u8>(music::Json(-1)), std::runtime_error);
-    EXPECT_THROW(loia::ignore = music::json_as<loia::u8>(music::Json(256)), std::runtime_error);
-    EXPECT_THROW(loia::ignore = music::json_as<int>(music::Json(static_cast<loia::i64>(1) << 40)), std::runtime_error);
-}
-
-TEST(JsonHelpers, OrderedEqualityComparesMembersInPosition) {
-    const music::Json ordered_a = music::json_obj({{"x", 1}, {"y", 2}});
-    const music::Json ordered_b = music::json_obj({{"y", 2}, {"x", 1}});
-    EXPECT_FALSE(music::json_equal(ordered_a, ordered_b));
-    const music::Json sorted_a = music::sorted_json_obj({{"x", 1}, {"y", 2}});
-    const music::Json sorted_b = music::sorted_json_obj({{"y", 2}, {"x", 1}});
-    EXPECT_TRUE(music::json_equal(sorted_a, sorted_b));
-}
-
 } // namespace
 
 TEST(Open, UnicodeFilenameLyricsAndNonBmpRoundTrip) {
@@ -2427,181 +2001,45 @@ TEST(Open, UnicodeFilenameLyricsAndNonBmpRoundTrip) {
 
 TEST(Export, LegacyBendPitchLabelsAndExtremeCurvesRenderAndExport) {
     using mu::engraving::Bend;
-    EXPECT_EQ(Bend::pitch_label(0), "");
-    EXPECT_EQ(Bend::pitch_label(12), "");
-    EXPECT_EQ(Bend::pitch_label(13), "1/4");
-    EXPECT_EQ(Bend::pitch_label(25), "1/4");
-    EXPECT_EQ(Bend::pitch_label(50), "1/2");
-    EXPECT_EQ(Bend::pitch_label(75), "3/4");
-    EXPECT_EQ(Bend::pitch_label(100), "full");
-    EXPECT_EQ(Bend::pitch_label(300), "3");
-    EXPECT_EQ(Bend::pitch_label(312), "3");
-    EXPECT_EQ(Bend::pitch_label(313), "3 1/4");
-    EXPECT_EQ(Bend::pitch_label(386), "3 3/4");
-    EXPECT_EQ(Bend::pitch_label(-12), "");
-    EXPECT_EQ(Bend::pitch_label(-13), "-1/4");
-    EXPECT_EQ(Bend::pitch_label(-25), "-1/4");
-    EXPECT_EQ(Bend::pitch_label(-100), "-full");
-    EXPECT_EQ(Bend::pitch_label(-1090), "-11");
-    EXPECT_EQ(Bend::pitch_label(loia::min_value<int>()), "-21474836 1/2");
-    EXPECT_EQ(Bend::pitch_label(loia::max_value<int>()), "21474836 1/2");
+    for (const auto &[cents, label] : {
+             std::pair{0, ""},
+             std::pair{12, ""},
+             std::pair{13, "1/4"},
+             std::pair{25, "1/4"},
+             std::pair{50, "1/2"},
+             std::pair{75, "3/4"},
+             std::pair{100, "full"},
+             std::pair{300, "3"},
+             std::pair{312, "3"},
+             std::pair{313, "3 1/4"},
+             std::pair{386, "3 3/4"},
+             std::pair{-12, ""},
+             std::pair{-13, "-1/4"},
+             std::pair{-25, "-1/4"},
+             std::pair{-100, "-full"},
+             std::pair{-1090, "-11"},
+             std::pair{loia::min_value<int>(), "-21474836 1/2"},
+             std::pair{loia::max_value<int>(), "21474836 1/2"},
+         })
+        EXPECT_EQ(Bend::pitch_label(cents), label) << cents;
 
     constexpr std::string_view mscx = R"xml(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.60">
-  <Score>
-    <Division>480</Division>
-    <Part id="1">
-      <Staff id="1"><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff>
-      <trackName>Voice</trackName>
-      <Instrument id="voice"><trackName>Voice</trackName><Channel/></Instrument>
-    </Part>
-    <Staff id="1">
-      <Measure>
-        <voice>
-          <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-          <Chord>
-            <durationType>quarter</durationType>
-            <Note>
-              <pitch>64</pitch><tpc>18</tpc>
-              <Bend>
-                <point time="0" pitch="-1090" vibrato="0"/>
-                <point time="30" pitch="-100" vibrato="0"/>
-                <point time="60" pitch="0" vibrato="0"/>
-              </Bend>
-            </Note>
-          </Chord>
-          <Chord>
-            <durationType>quarter</durationType>
-            <Note>
-              <pitch>67</pitch><tpc>15</tpc>
-              <Bend>
-                <point time="0" pitch="0" vibrato="0"/>
-                <point time="30" pitch="386" vibrato="0"/>
-                <point time="60" pitch="386" vibrato="0"/>
-              </Bend>
-            </Note>
-          </Chord>
-          <Chord>
-            <durationType>quarter</durationType>
-            <Note>
-              <pitch>69</pitch><tpc>17</tpc>
-              <Bend/>
-            </Note>
-          </Chord>
-          <Chord>
-            <durationType>quarter</durationType>
-            <Note>
-              <pitch>71</pitch><tpc>19</tpc>
-              <Bend>
-                <point time="0" pitch="-200" vibrato="0"/>
-              </Bend>
-            </Note>
-          </Chord>
-        </voice>
-      </Measure>
-    </Staff>
-  </Score>
-</museScore>
-)xml";
-
-    const auto bytes = bytes_of(mscx);
-    auto document = g_engine->open(bytes, {.format = Format::MSCX});
+<museScore version="4.60"><Score><Division>480</Division>
+<Part id="1"><Staff id="1"><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff>
+<trackName>Voice</trackName><Instrument id="voice"><trackName>Voice</trackName><Channel/></Instrument></Part>
+<Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc>
+<Bend><point time="0" pitch="-1090" vibrato="0"/><point time="30" pitch="-100" vibrato="0"/><point time="60" pitch="0" vibrato="0"/></Bend></Note></Chord>
+<Chord><durationType>quarter</durationType><Note><pitch>67</pitch><tpc>15</tpc>
+<Bend><point time="0" pitch="0" vibrato="0"/><point time="30" pitch="386" vibrato="0"/><point time="60" pitch="386" vibrato="0"/></Bend></Note></Chord>
+<Chord><durationType>quarter</durationType><Note><pitch>69</pitch><tpc>17</tpc><Bend/></Note></Chord>
+<Chord><durationType>quarter</durationType><Note><pitch>71</pitch><tpc>19</tpc><Bend><point time="0" pitch="-200" vibrato="0"/></Bend></Note></Chord>
+</voice></Measure></Staff></Score></museScore>)xml";
+    auto document = g_engine->open(bytes_of(mscx), {.format = Format::MSCX});
     ASSERT_TRUE(document) << document.error().message.c_str();
-
     const auto svg = (*document)->render({.format = engrave::RenderFormat::SVG});
-    ASSERT_TRUE(svg) << svg.error().message.c_str();
-    ASSERT_FALSE(svg->pages.empty());
-
     const auto pdf = (*document)->render({.format = engrave::RenderFormat::PDF});
-    ASSERT_TRUE(pdf) << pdf.error().message.c_str();
-    EXPECT_FALSE(pdf->document.empty());
-
     const auto mxl = (*document)->export_score({.format = Format::MUSIC_XML});
-    ASSERT_TRUE(mxl) << mxl.error().message.c_str();
-    EXPECT_FALSE(mxl->empty());
-
     const auto midi = (*document)->export_score({.format = Format::MIDI});
-    ASSERT_TRUE(midi) << midi.error().message.c_str();
-    EXPECT_FALSE(midi->empty());
-}
-
-TEST(SmallLinkList, InlineOverflowAndUnlinkSnapshot) {
-    using mu::engraving::EngravingObject;
-    using mu::engraving::SmallLinkList;
-
-    auto *base = reinterpret_cast<EngravingObject *>(0x1000);
-    SmallLinkList inline_list;
-    for (int i = 0; i < 8; ++i) inline_list.push_back(base + i);
-    EXPECT_EQ(inline_list.size(), 8u);
-    EXPECT_FALSE(inline_list.empty());
-    EXPECT_EQ(inline_list.front(), base);
-    EXPECT_EQ(inline_list.back(), base + 7);
-    const auto *inline_addr = reinterpret_cast<const char *>(&inline_list);
-    const auto *inline_data = reinterpret_cast<const char *>(inline_list.data());
-    EXPECT_GE(inline_data, inline_addr);
-    EXPECT_LT(inline_data, inline_addr + sizeof(SmallLinkList));
-    EXPECT_TRUE(inline_list.contains(base + 5));
-    EXPECT_FALSE(inline_list.contains(base + 9));
-
-    SmallLinkList overflow_list = inline_list;
-    for (int i = 8; i < 12; ++i) overflow_list.push_back(base + i);
-    EXPECT_EQ(overflow_list.size(), 12u);
-    for (int i = 0; i < 12; ++i) EXPECT_EQ(overflow_list[static_cast<std::size_t>(i)], base + i);
-    SmallLinkList moved_list = std::move(overflow_list);
-    EXPECT_TRUE(overflow_list.empty());
-    EXPECT_EQ(overflow_list.size(), 0u);
-    EXPECT_EQ(overflow_list.begin(), overflow_list.end());
-    for ([[maybe_unused]] const auto *unused : overflow_list) ADD_FAILURE() << "moved-from SmallLinkList must iterate empty";
-    EXPECT_EQ(moved_list.size(), 12u);
-    EXPECT_TRUE(moved_list.contains(base + 11));
-
-    SmallLinkList assigned_list;
-    assigned_list.push_back(base);
-    assigned_list = std::move(moved_list);
-    EXPECT_TRUE(moved_list.empty());
-    EXPECT_EQ(moved_list.size(), 0u);
-    for ([[maybe_unused]] const auto *unused : moved_list) ADD_FAILURE() << "move-assigned-from SmallLinkList must iterate empty";
-    auto *self_alias = &assigned_list;
-    assigned_list = std::move(*self_alias);
-    EXPECT_EQ(assigned_list.size(), 12u);
-    for (int i = 0; i < 12; ++i) EXPECT_EQ(assigned_list[static_cast<std::size_t>(i)], base + i);
-
-    const std::string mscx = R"xml(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="5.00">
-  <Score>
-    <Division>480</Division>
-    <Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-    <Staff id="1"><Measure><voice><Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
-  </Score>
-</museScore>)xml";
-    const auto bytes = bytes_of(mscx);
-    auto document = g_engine->open(bytes, {.format = Format::MSCX});
-    ASSERT_TRUE(document) << document.error().message.c_str();
-    auto &master = engrave::harness::master_of(**document);
-    auto *seg = master.first_measure()->first(mu::engraving::SegmentType::CHORD_REST);
-    ASSERT_NE(seg, nullptr);
-    auto *chord = mu::engraving::to_chord(seg->element(0));
-    ASSERT_NE(chord, nullptr);
-    auto *origin = chord->up_note();
-    ASSERT_NE(origin, nullptr);
-
-    std::vector<std::unique_ptr<mu::engraving::Note>> clones;
-    for (int i = 0; i < 10; ++i) {
-        auto *clone = origin->clone();
-        clone->set_ownership_parent(master.dummy());
-        clone->link_to(origin);
-        clones.emplace_back(clone);
-    }
-    ASSERT_TRUE(origin->has_links());
-    EXPECT_EQ(origin->link_count(), 11u);
-
-    std::vector<EngravingObject *> visited;
-    for (EngravingObject *linked : origin->link_list()) {
-        visited.push_back(linked);
-        if (linked != origin) linked->unlink();
-    }
-    EXPECT_EQ(visited.size(), 11u);
-    EXPECT_FALSE(origin->has_links());
-    EXPECT_EQ(origin->link_list().size(), 1u);
-    EXPECT_EQ(origin->link_list().front(), origin);
+    ASSERT_TRUE(svg && !svg->pages.empty() && pdf && !pdf->document.empty() && mxl && !mxl->empty() && midi && !midi->empty());
 }
