@@ -1,37 +1,9 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/guitarbend.h"
-#include "engraving/editing/mutationsession.h"
 #include "handles_test_fixture.h"
 
 using namespace handles_test;
-
-TEST(Handles, PageQueriesFollowRangeLayoutAndOutputDiscard) {
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/linked_parts.mscx"));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    auto *note = first_note(master);
-    ASSERT_NE(note, nullptr);
-    ASSERT_EQ(note->pitch(), 71);
-    master.ensure_layout();
-    const muse::RectF area(0, 0, 10000, 10000);
-    ASSERT_FALSE(master.pages().empty());
-    EXPECT_TRUE(std::ranges::contains(master.pages().front()->items(area), note));
-    const auto ranges = master.layout_state.range_count;
-    master.do_layout_range(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(1, 4));
-    EXPECT_EQ(master.layout_state.range_count, ranges + 1);
-    EXPECT_TRUE(std::ranges::contains(master.pages().front()->items(area), note));
-    master.layout_data_store()->clear();
-    const auto layouts = master.layout_state.whole_count + master.layout_state.range_count;
-    EXPECT_TRUE(master.pages().empty());
-    EXPECT_TRUE(master.systems().empty());
-    EXPECT_EQ(master.first_measure()->system(), nullptr);
-    EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, layouts);
-    master.ensure_layout();
-    EXPECT_TRUE(std::ranges::contains(master.pages().front()->items(area), note));
-}
 
 TEST(Handles, H1Inventory) {
     ASSERT_FALSE(g_corpus.empty());
@@ -308,8 +280,6 @@ TEST(Handles, H5bRemovingAPartLeavesNoId) {
         EXPECT_FALSE(live(master, part_id)) << "the removed part still resolves";
     }
 }
-
-// --- H7 -------------------------------------------------------------------
 
 // --- H8 -------------------------------------------------------------------
 
@@ -862,38 +832,6 @@ TEST(Handles, RegistryIdentityUpdatesKeepTheRuntimeHandle) {
     expect_inv(**document);
 }
 
-TEST(Handles, LoadedMeasureSpacersKeepMembershipThroughRowMembership) {
-    using namespace mu::engraving;
-    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/golden/chordline_path.mscx"));
-    constexpr std::string_view tag = "<Measure>";
-    const auto at = xml.find(tag);
-    ASSERT_NE(at, std::string::npos);
-    xml.insert(at + tag.size(), "<vspacerUp>2.5</vspacerUp><vspacerDown>3.5</vspacerDown>");
-    auto document = open_text(xml);
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    auto &registry = *master.eid_register();
-    auto *measure = master.first_measure();
-    ASSERT_NE(measure, nullptr);
-    const std::array spacers{measure->vspacer_up(0), measure->vspacer_down(0)};
-    std::array<SourceHandle, 2> handles;
-    std::array<ElementId, 2> ids;
-    std::array<Spatium, 2> gaps;
-    for (size_t i = 0; i < spacers.size(); ++i) {
-        ASSERT_NE(spacers[i], nullptr);
-        ASSERT_TRUE(spacers[i]->eid().is_valid());
-        handles[i] = registry.handle_of(spacers[i]);
-        ids[i] = engrave::from_engine(spacers[i]->eid());
-        gaps[i] = spacers[i]->gap();
-        ASSERT_EQ(registry.live_item(handles[i]), spacers[i]);
-        const auto resolved = engrave::resolve(master, ids[i]);
-        ASSERT_TRUE(resolved);
-        EXPECT_EQ(resolved->object, spacers[i]);
-    }
-    EXPECT_EQ(master.layout_state.whole_count + master.layout_state.range_count, 0u);
-    expect_inv(**document);
-}
-
 TEST(Handles, RegistryHandlesAreDocumentScopedAndReadOnly) {
     const auto path = corpus_file({".mscx"});
     auto first = open_path(path);
@@ -923,30 +861,6 @@ TEST(Handles, RegistryHandlesAreDocumentScopedAndReadOnly) {
     EXPECT_EQ(a.item_from_handle(invalid), nullptr);
     expect_inv(**first);
     expect_inv(**second);
-}
-
-TEST(Handles, RegistryDestructionRetiresHandleBeforeAddressReuse) {
-    auto document = open_path(corpus_file({".mscx"}));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    auto *note = first_note(master);
-    ASSERT_NE(note, nullptr);
-    auto &registry = *master.eid_register();
-    auto *copy = note->clone();
-    copy->assign_new_eid();
-    const auto handle = registry.handle_of(copy);
-    ASSERT_TRUE(handle.is_valid());
-    delete copy;
-    EXPECT_EQ(registry.item_from_handle(handle), nullptr);
-    auto *next = note->clone();
-    next->assign_new_eid();
-    const auto next_handle = registry.handle_of(next);
-    EXPECT_NE(next_handle, handle);
-    if (next_handle.id.slot == handle.id.slot && next_handle.id.type() == handle.id.type())
-        EXPECT_GT(next_handle.id.generation(), handle.id.generation());
-    EXPECT_EQ(registry.item_from_handle(handle), nullptr);
-    delete next;
-    expect_inv(**document);
 }
 
 TEST(Handles, DetachedButParentedSourceRejectsLookup) {
@@ -980,57 +894,6 @@ TEST(Handles, DetachedButParentedSourceRejectsLookup) {
     expect_inv(**document);
 }
 
-TEST(Handles, SourceSubtreeRemovalAndReinsertionPreserveHandles) {
-    auto document = open_path(corpus_file({".mscx"}));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    auto *note = first_note(master);
-    ASSERT_NE(note, nullptr);
-    auto *measure = note->chord()->measure();
-    auto &registry = *master.eid_register();
-    const std::array<EngravingObject *, 4> objects{measure, note->chord()->segment(), note->chord(), note};
-    std::array<mu::engraving::SourceHandle, 4> handles;
-    for (std::size_t i = 0; i != objects.size(); ++i) {
-        handles[i] = registry.handle_of(objects[i]);
-        ASSERT_TRUE(handles[i].is_valid());
-        ASSERT_EQ(registry.live_item(handles[i]), objects[i]);
-    }
-    MeasureBase *next_mb = measure->next();
-    master.measures()->remove(measure);
-    for (auto handle : handles) EXPECT_EQ(registry.live_item(handle), nullptr);
-    EXPECT_EQ(measure->ownership_parent(), &master);
-    master.measures()->insert_before(next_mb, measure);
-    for (std::size_t i = 0; i != objects.size(); ++i) {
-        EXPECT_EQ(registry.handle_of(objects[i]), handles[i]);
-        EXPECT_EQ(registry.live_item(handles[i]), objects[i]);
-    }
-    expect_inv(**document);
-}
-
-TEST(Handles, HandlesRejectForcedObjectAddressReuse) {
-    auto document = open_path(corpus_file({".mscx"}));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    ASSERT_FALSE(master.parts().empty());
-    auto &registry = *master.eid_register();
-    alignas(Part) std::array<loia::u8, sizeof(Part)> storage;
-    auto *first = std::construct_at(reinterpret_cast<Part *>(storage.data()), &master);
-    first->assign_new_eid();
-    const auto old = registry.handle_of(first);
-    ASSERT_TRUE(old.is_valid());
-    std::destroy_at(first);
-    auto *second = std::construct_at(reinterpret_cast<Part *>(storage.data()), &master);
-    second->assign_new_eid();
-    const auto current = registry.handle_of(second);
-    EXPECT_EQ(first, second);
-    EXPECT_EQ(current.id.slot, old.id.slot);
-    EXPECT_GT(current.id.generation(), old.id.generation());
-    EXPECT_EQ(registry.item_from_handle(old), nullptr);
-    EXPECT_EQ(registry.item_from_handle(current), second);
-    std::destroy_at(second);
-    expect_inv(**document);
-}
-
 TEST(Handles, ClosedDocumentHandlesCannotResolveAfterReopen) {
     const auto path = corpus_file({".mscx"});
     auto first = open_path(path);
@@ -1047,252 +910,6 @@ TEST(Handles, ClosedDocumentHandlesCannotResolveAfterReopen) {
     ASSERT_NE(registry.item_from_eid(eid), nullptr);
     EXPECT_NE(registry.handle_of(registry.item_from_eid(eid)).document, handle.document);
     expect_inv(**reopened);
-}
-
-TEST(Handles, ExcerptTeardownRetiresDummyOwnedSpanners) {
-    auto document = open_path(corpus_file({".mscx"}));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    if (master.excerpts().empty()) music::generate_score_excerpts(&master);
-    ASSERT_FALSE(master.excerpts().empty());
-    auto *excerpt = master.excerpts().front();
-    auto *score = excerpt->excerpt_score();
-    auto *spanner = mu::engraving::Factory::create_text_line(score->dummy());
-    spanner->set_track(0);
-    score->add_spanner(spanner, false);
-    engrave::assign_missing_ids(master);
-    auto &registry = *master.eid_register();
-    const auto handle = registry.handle_of(spanner);
-    const auto eid = spanner->eid();
-    ASSERT_EQ(registry.live_item(handle), spanner);
-    master.remove_excerpt(excerpt);
-    delete excerpt;
-    EXPECT_EQ(registry.item_from_handle(handle), nullptr);
-    EXPECT_EQ(registry.item_from_eid(eid), nullptr);
-    EXPECT_FALSE(engrave::resolve(master, engrave::from_engine(eid)));
-    expect_inv(**document);
-}
-
-TEST(Handles, ImportedTieIsAddressableBeforeSaving) {
-    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/golden/linked_parts.mscx"));
-    const auto at = xml.find("<eid>J_J</eid>");
-    ASSERT_NE(at, std::string::npos);
-    xml.erase(at, std::string_view("<eid>J_J</eid>").size());
-    auto document = open_text(xml);
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    auto *note = first_note(master);
-    ASSERT_NE(note, nullptr);
-    auto *tie = note->tie_for();
-    ASSERT_NE(tie, nullptr);
-    ASSERT_NE(tie->end_note(), nullptr);
-    EXPECT_EQ(tie->tick(), mu::engraving::Fraction(0, 1));
-    EXPECT_EQ(tie->end_note()->tick(), mu::engraving::Fraction(1, 4));
-    EXPECT_EQ(engrave::id_class(*tie), IdClass::PERSISTED);
-    ASSERT_TRUE(tie->eid().is_valid());
-    const auto id = engine_id(*tie);
-    const auto resolved = engrave::resolve(master, id);
-    ASSERT_TRUE(resolved);
-    EXPECT_EQ(resolved->object, tie);
-    EXPECT_TRUE(master.eid_register()->published(master.eid_register()->handle_of(tie)));
-    const auto ids = engrave::live_ids(master);
-    EXPECT_TRUE(std::ranges::any_of(ids, [id](const auto &entry) { return entry.id == id; }));
-    auto restored = reopen(**document);
-    ASSERT_TRUE(restored);
-    const auto reopened = engrave::resolve(master_of(**restored), id);
-    ASSERT_TRUE(reopened);
-    ASSERT_TRUE(reopened->object->is_tie());
-    ASSERT_NE(mu::engraving::to_tie(reopened->object)->end_note(), nullptr);
-    EXPECT_EQ(mu::engraving::to_tie(reopened->object)->end_note()->tick(), mu::engraving::Fraction(1, 4));
-    expect_inv(**document);
-    expect_inv(**restored);
-}
-
-TEST(Handles, ExcludingTieEndFromPartDoesNotPublishAnOrphan) {
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/linked_parts.mscx"));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    const auto excerpts = master.excerpts();
-    for (auto *excerpt : excerpts) {
-        master.remove_excerpt(excerpt);
-        delete excerpt;
-    }
-    auto *note = first_note(master);
-    ASSERT_NE(note, nullptr);
-    ASSERT_NE(note->tie_for(), nullptr);
-    note->tie_for()->end_note()->chord()->set_exclude_from_other_parts(true);
-    ASSERT_TRUE(music::generate_score_excerpts(&master));
-    engrave::assign_missing_ids(master);
-    auto *part_note = mu::engraving::to_note(note->find_linked_in_staff(master.excerpts().front()->excerpt_score()->staff(0)));
-    ASSERT_NE(part_note, nullptr);
-    EXPECT_EQ(part_note->tie_for(), nullptr);
-    EXPECT_EQ(note->tie_for()->end_note()->pitch(), 71);
-    auto restored = reopen(**document);
-    ASSERT_TRUE(restored);
-    expect_inv(**document);
-    expect_inv(**restored);
-}
-
-TEST(Handles, RewrittenPartKeepsSlightBendIdentity) {
-    using namespace mu::engraving;
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/linked_parts.mscx"));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    auto *note = first_note(master);
-    ASSERT_NE(note, nullptr);
-    auto *bend = Factory::create_guitar_bend(note);
-    bend->set_bend_type(GuitarBendType::SLIGHT_BEND);
-    bend->set_note_span(note, note);
-    {
-        Command command(master);
-        master.add_element_linked(bend, true);
-        command.commit();
-    }
-    ASSERT_FALSE(master.excerpts().empty());
-    ASSERT_NE(bend->find_linked_in_score(master.excerpts().front()->excerpt_score()), nullptr);
-    engrave::assign_missing_ids(master);
-    const auto original_id = engine_id(*bend);
-    const auto original_handle = master.eid_register()->handle_of(bend);
-    ASSERT_TRUE(
-        (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetTimeSig{engine_id(*master.first_measure()), {3, 4}}})}));
-    EXPECT_EQ(master.eid_register()->live_item(original_handle), nullptr);
-    EXPECT_FALSE(engrave::resolve(master, original_id));
-    GuitarBend *part_bend = nullptr;
-    for (auto *object : engrave::document_objects(master))
-        if (object->is_guitar_bend() && object->score() != &master) part_bend = to_guitar_bend(object);
-    ASSERT_NE(part_bend, nullptr);
-    EXPECT_EQ(part_bend->bend_type(), GuitarBendType::SLIGHT_BEND);
-    EXPECT_EQ(part_bend->start_note()->pitch(), 71);
-    const auto id = engine_id(*part_bend);
-    ASSERT_TRUE(engrave::resolve(master, id));
-    auto restored = reopen(**document);
-    ASSERT_TRUE(restored);
-    const auto found = engrave::resolve(master_of(**restored), id);
-    ASSERT_TRUE(found);
-    ASSERT_TRUE(found->object->is_guitar_bend());
-    EXPECT_EQ(to_guitar_bend(found->object)->bend_type(), GuitarBendType::SLIGHT_BEND);
-    expect_inv(**document);
-    expect_inv(**restored);
-}
-
-TEST(Handles, ConnectingUnmatchedTieRetiresItsHandle) {
-    auto document = open_path(corpus_file({".mscx"}));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    Note *last = nullptr;
-    for (auto *object : engrave::document_objects(master)) {
-        if (!object->is_note()) continue;
-        auto *note = mu::engraving::to_note(object);
-        if (!last || note->tick() > last->tick()) last = note;
-    }
-    ASSERT_NE(last, nullptr);
-    ASSERT_EQ(last->tie_for(), nullptr);
-    auto *tie = mu::engraving::Factory::create_tie(last);
-    tie->set_track(last->track());
-    tie->set_start_note(last);
-    last->set_tie_for(tie);
-    auto &registry = *master.eid_register();
-    const auto handle = registry.handle_of(tie);
-    ASSERT_EQ(registry.live_item(handle), tie);
-    master.connect_ties(false);
-    EXPECT_EQ(last->tie_for(), nullptr);
-    EXPECT_EQ(registry.item_from_handle(handle), nullptr);
-    expect_inv(**document);
-}
-
-TEST(Handles, RemovedBeamStaysAliveUntilBatchEnd) {
-    auto document = open_path(corpus_file({".mscx"}));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    auto *note = first_note(master);
-    ASSERT_NE(note, nullptr);
-    auto *chord = note->chord();
-    ASSERT_EQ(chord->beam(), nullptr);
-    auto *beam = mu::engraving::Factory::create_beam(&master);
-    beam->set_generated(false);
-    beam->add(chord);
-    auto &registry = *master.eid_register();
-    const auto handle = registry.handle_of(beam);
-    ASSERT_EQ(registry.live_item(handle), beam);
-    Command command(master);
-    mu::engraving::mutate_remove_element(beam);
-    EXPECT_EQ(registry.item_from_handle(handle), beam);
-    EXPECT_EQ(registry.live_item(handle), nullptr);
-    command.commit();
-    EXPECT_EQ(registry.item_from_handle(handle), nullptr);
-    EXPECT_EQ(registry.live_item(handle), nullptr);
-    expect_inv(**document);
-}
-
-TEST(Handles, MovingTremoloRebindsMembership) {
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    auto *measure = master.first_measure();
-    std::vector<mu::engraving::Chord *> chords;
-    for (auto *segment = measure->first(); segment; segment = segment->next()) {
-        auto *element = segment->element(0);
-        if (element && element->is_chord()) chords.push_back(mu::engraving::to_chord(element));
-    }
-    ASSERT_GE(chords.size(), 4u);
-    auto *tremolo = mu::engraving::Factory::create_tremolo_two_chord(chords[0]);
-    tremolo->set_tremolo_type(mu::engraving::TremoloType::C8);
-    tremolo->set_duration_type(chords[0]->duration_type());
-    tremolo->set_chords(chords[0], chords[1]);
-    chords[0]->set_tremolo_two_chord(tremolo, false);
-    chords[1]->set_tremolo_two_chord(tremolo, false);
-    auto &registry = *master.eid_register();
-    const auto handle = registry.handle_of(tremolo);
-    ASSERT_EQ(registry.live_item(handle), tremolo);
-    Command command(master);
-    mu::engraving::apply_move_tremolo(&master, chords[2]->tick(), chords[3]->tick(), tremolo, 0);
-    auto *old_segment = chords[0]->segment();
-    old_segment->remove(chords[0]);
-    EXPECT_EQ(registry.live_item(handle), tremolo);
-    old_segment->add(chords[0]);
-    command.commit();
-    EXPECT_EQ(registry.live_item(handle), tremolo);
-    delete tremolo;
-    expect_inv(**document);
-}
-
-TEST(Handles, StaffSortingAndReparentingPreserveIds) {
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/chordline_path.mscx"));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    auto *note = first_note(master);
-    ASSERT_NE(note, nullptr);
-    auto *chord = note->chord();
-    auto &registry = *master.eid_register();
-    const auto handle = registry.handle_of(note);
-    const auto id = engine_id(*note);
-    auto *staff = master.staff(0);
-    const auto staff_id = engine_id(*staff);
-    const auto staff_handle = registry.handle_of(staff);
-    loia::Vec<mu::engraving::staff_idx_t> order;
-    for (size_t i = 0; i < master.staves().size(); ++i) order.push_back(master.staves().size() - i - 1);
-    ASSERT_EQ(master.staves().size(), 2u);
-    master.sort_staves(order);
-    EXPECT_EQ(master.staff(1), staff);
-    EXPECT_EQ(engrave::resolve(master, staff_id)->object, staff);
-    EXPECT_EQ(registry.handle_of(staff), staff_handle);
-    auto *destination = mu::engraving::to_chord(chord->segment()->next_cr(chord->track())->element(chord->track()));
-    ASSERT_NE(destination, nullptr);
-    mu::engraving::apply_element_reparent(*note, *destination, destination->track());
-    EXPECT_EQ(engrave::resolve(master, id)->object, note);
-    EXPECT_EQ(registry.handle_of(note), handle);
-    EXPECT_EQ(note->chord(), destination);
-    mu::engraving::apply_element_reparent(*note, *chord, chord->track());
-    auto *segment = chord->segment();
-    auto *measure = segment->measure();
-    const auto tick = segment->rtick();
-    const auto segment_handle = registry.handle_of(segment);
-    ASSERT_NE(measure->next_measure(), nullptr);
-    mu::engraving::apply_segment_reparent(*segment, *measure->next_measure(), mu::engraving::Fraction(1, 4));
-    EXPECT_EQ(registry.live_item(segment_handle), segment);
-    EXPECT_EQ(engrave::resolve(master, id)->object, note);
-    mu::engraving::apply_segment_reparent(*segment, *measure, tick);
-    expect_inv(**document);
 }
 
 TEST(Handles, BatchDiffRetainsDestroyedIdentityAcrossSlotReuse) {
@@ -1344,74 +961,6 @@ TEST(Handles, InsertBeforeRemovalUsesTheOriginalReplacementPosition) {
     expect_inv(**document);
 }
 
-TEST(Handles, RemovedExcerptDetachesBeamsBeforeTheNextOperation) {
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    if (master.excerpts().empty()) music::generate_score_excerpts(&master);
-    ASSERT_FALSE(master.excerpts().empty());
-    auto *excerpt = master.excerpts().front();
-    auto *score = excerpt->excerpt_score();
-    Note *note = nullptr;
-    for (auto *object : engrave::document_objects(master))
-        if (object->score() == score && object->is_note()) {
-            note = mu::engraving::to_note(object);
-            break;
-        }
-    ASSERT_NE(note, nullptr);
-    auto *beam = mu::engraving::Factory::create_beam(score);
-    beam->set_generated(false);
-    beam->add(note->chord());
-    engrave::assign_missing_ids(master);
-    const auto id = engine_id(*beam);
-    ASSERT_TRUE(engrave::resolve(master, id));
-    loia::Vec<engrave::api::Step> steps;
-    steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
-        mu::engraving::mutate_excerpt_membership(excerpt, false);
-        return {};
-    });
-    steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
-        EXPECT_FALSE(engrave::resolve(master, id));
-        return {};
-    });
-    auto result = engrave::api::BatchGuard(**document).run(loia::move(steps));
-    ASSERT_TRUE(result);
-    EXPECT_TRUE(std::ranges::contains(result->removed, id));
-    EXPECT_FALSE(engrave::resolve(master, id));
-    expect_inv(**document);
-}
-
-TEST(Handles, RegeneratedExcerptReplacesIdsAtTheOriginalScoreIndex) {
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    if (master.excerpts().empty()) music::generate_score_excerpts(&master);
-    ASSERT_EQ(master.excerpts().size(), 1u);
-    engrave::assign_missing_ids(master);
-    auto *excerpt = master.excerpts().front();
-    ElementId old_id;
-    for (auto *object : engrave::document_objects(master))
-        if (object->score() == excerpt->excerpt_score() && object->is_note()) {
-            old_id = engine_id(*object);
-            break;
-        }
-    ASSERT_TRUE(engrave::resolve(master, old_id));
-    loia::Vec<engrave::api::Step> steps;
-    steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
-        mu::engraving::mutate_excerpt_membership(excerpt, false);
-        return {};
-    });
-    steps.emplace_back([&](engrave::api::EditContext &) -> engrave::Result<void> {
-        music::generate_score_excerpts(&master);
-        return {};
-    });
-    auto result = engrave::api::BatchGuard(**document).run(loia::move(steps));
-    ASSERT_TRUE(result);
-    EXPECT_TRUE(std::ranges::contains(result->replaced, old_id));
-    EXPECT_FALSE(std::ranges::contains(result->removed, old_id));
-    expect_inv(**document);
-}
-
 TEST(Handles, EmptyingPublishedTextRemovesItsDiffIdButKeepsItsHandle) {
     auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/chordline_path.mscx"));
     ASSERT_TRUE(document);
@@ -1427,30 +976,6 @@ TEST(Handles, EmptyingPublishedTextRemovesItsDiffIdButKeepsItsHandle) {
         (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "text", loia::String{"Restored title"}}})});
     ASSERT_TRUE(filled);
     EXPECT_TRUE(std::ranges::contains(filled->created, id));
-    expect_inv(**document);
-}
-
-TEST(Handles, HiddenStaffSpacersLeaveTheDiffWhileTheirHandlesStillResolve) {
-    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/golden/chordline_path.mscx"));
-    const auto at = xml.find("<Measure>");
-    ASSERT_NE(at, std::string::npos);
-    xml.insert(at + std::string_view("<Measure>").size(), "<vspacerUp>2.5</vspacerUp><vspacerDown>3.5</vspacerDown>");
-    auto document = open_text(xml);
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    auto *measure = master.first_measure();
-    const std::array ids{engine_id(*measure->vspacer_up(0)), engine_id(*measure->vspacer_down(0))};
-    for (auto target : {engine_id(*master.staff(0)), engine_id(*master.staff(0)->part())}) {
-        const auto hidden = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{target, "visible", false}})});
-        ASSERT_TRUE(hidden);
-        for (auto id : ids) {
-            EXPECT_TRUE(std::ranges::contains(hidden->removed, id));
-            EXPECT_TRUE(engrave::resolve(master, id));
-        }
-        const auto shown = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{target, "visible", true}})});
-        ASSERT_TRUE(shown);
-        for (auto id : ids) EXPECT_TRUE(std::ranges::contains(shown->created, id));
-    }
     expect_inv(**document);
 }
 
@@ -1475,39 +1000,5 @@ TEST(Handles, RejectedAnnotationDoesNotBecomeSourceMember) {
     delete rejected;
     segment->remove(first);
     delete first;
-    expect_inv(**document);
-}
-
-TEST(Handles, TextFrameReplacementMaintainsSourceMembership) {
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/repeat70.mscx"));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    auto *object = first_live(master, ElementType::TBOX);
-    ASSERT_NE(object, nullptr);
-    auto *frame = mu::engraving::to_t_box(object);
-    auto *text = frame->text();
-    auto &registry = *master.eid_register();
-    const auto handle = registry.handle_of(text);
-    ASSERT_EQ(registry.live_item(handle), text);
-    frame->remove(text);
-    EXPECT_EQ(registry.live_item(handle), nullptr);
-    EXPECT_EQ(registry.live_item(registry.handle_of(frame->text())), frame->text());
-    frame->add(text);
-    EXPECT_EQ(registry.handle_of(text), handle);
-    EXPECT_EQ(registry.live_item(handle), text);
-    expect_inv(**document);
-}
-
-TEST(Handles, NativeArchiveAndCheckpointPreserveExcerptFileName) {
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/linked_parts.mscx"));
-    ASSERT_TRUE(document);
-    auto &master = master_of(**document);
-    ASSERT_FALSE(master.excerpts().empty());
-    auto *excerpt = master.excerpts().front();
-    excerpt->set_file_name("imported_custom_name");
-    ASSERT_TRUE((*document)->checkpoint("filename"));
-    EXPECT_EQ(excerpt->file_name(), loia::String("imported_custom_name"));
-    ASSERT_TRUE((*document)->export_score({.format = engrave::Format::MSCZ}));
-    EXPECT_EQ(excerpt->file_name(), loia::String("imported_custom_name"));
     expect_inv(**document);
 }

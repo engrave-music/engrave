@@ -180,7 +180,6 @@ inline std::string_view to_std_view(loia::StrView text) { return {text.data(), t
 std::string read_text(loia::StrView path);
 loia::Vec<loia::u8> as_bytes(loia::StrView text);
 std::string_view as_text(loia::Span<const loia::u8> bytes);
-std::string normalize_lf(std::string_view text);
 loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path);
 MasterScore &master_of(engrave::Document &document);
 std::int64_t ticks_of(const engrave::Fraction &value);
@@ -199,9 +198,6 @@ struct ItemLayoutSpy {
 
 std::string formatted_text_fixture();
 mu::engraving::TextBase *staff_text_of(MasterScore &master);
-std::string mmr_source(bool prefix_note = false);
-// Inspect ownership rather than scan_elements(), which omits layout-only groups.
-size_t grace_group_count(const mu::engraving::EngravingObject *object);
 mu::engraving::Chord *add_test_grace(mu::engraving::Chord *chord, mu::engraving::NoteType type);
 
 /// Checks the error a call must fail with, without reading .error() of a success.
@@ -291,45 +287,14 @@ loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::
 
 std::string chordline_offset_fixture();
 std::vector<mu::engraving::ChordLine *> offset_test_lines(mu::engraving::Score &score);
-std::string offset_test_write(const mu::engraving::ChordLine *line);
-std::string legacy_override_write(const mu::engraving::EngravingItem *item, bool standalone = false);
 std::string legacy_segment_fixture(std::string_view spanners);
-std::string split_spanner_fixture(std::string_view overrides = "");
-void break_first_measure(MasterScore &master);
 std::string cross_staff_grace_beam_fixture(bool after, int anchor_index);
 std::string s18_break_fixture(const std::string &breaks);
 std::string s18_break_xml(const std::string &type);
 void expect_s18_breaks(mu::engraving::Measure *measure, const std::vector<mu::engraving::LayoutBreakType> &expected);
-void render_s20_scores(engrave::Document &document);
-
-template <typename Check>
-void check_s20_roundtrips(engrave::Document &document, const Check &check) {
-    ASSERT_NO_FATAL_FAILURE(check(document));
-    ASSERT_NO_FATAL_FAILURE(render_s20_scores(document));
-    ASSERT_NO_FATAL_FAILURE(check(document));
-    ASSERT_TRUE(document.checkpoint("section propagation"));
-    ASSERT_TRUE(document.restore_checkpoint("section propagation"));
-    ASSERT_NO_FATAL_FAILURE(check(document));
-    ASSERT_NO_FATAL_FAILURE(render_s20_scores(document));
-    ASSERT_NO_FATAL_FAILURE(check(document));
-    for (const auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
-        SCOPED_TRACE(static_cast<int>(format));
-        const auto saved = document.export_score({.format = format});
-        ASSERT_TRUE(saved);
-        auto reopened = g_engine->open(*saved, {.format = format});
-        ASSERT_TRUE(reopened) << reopened.error().message.c_str();
-        ASSERT_NO_FATAL_FAILURE(check(**reopened));
-        ASSERT_NO_FATAL_FAILURE(render_s20_scores(**reopened));
-        ASSERT_NO_FATAL_FAILURE(check(**reopened));
-    }
-}
-
-std::string s17_beam_fixture(const std::string &voice);
 // Compare the output across an explicit ownership boundary, not only a reflow
 // which can reuse surviving payloads. Source shells remain transitional L3-L6.
 void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::Score &score, const engrave::ScoreSel &selection = {},
                                    bool require_chord_overrides = false);
-std::string parenthesis_link_fixture();
-std::string s11_triplet_fixture(bool stem_offset = false);
 
 } // namespace read_test

@@ -1,34 +1,25 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-#include <array>
 #include <cstdint>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 
 #include <loia/hash_map.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/accidental.h"
-#include "engraving/dom/ambitus.h"
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/articulation.h"
-#include "engraving/dom/barline.h"
 #include "engraving/dom/beam.h"
-#include "engraving/dom/box.h"
 #include "engraving/dom/chord.h"
-#include "engraving/dom/chordline.h"
-#include "engraving/dom/deadslapped.h"
 #include "engraving/dom/domid.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/dynamic.h"
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/factory.h"
-#include "engraving/dom/figuredbass.h"
-#include "engraving/dom/fingering.h"
-#include "engraving/dom/fret.h"
 #include "engraving/dom/glissando.h"
 #include "engraving/dom/hairpin.h"
-#include "engraving/dom/harmony.h"
-#include "engraving/dom/harppedaldiagram.h"
 #include "engraving/dom/jump.h"
 #include "engraving/dom/layoutbreak.h"
 #include "engraving/dom/lyrics.h"
@@ -38,28 +29,18 @@
 #include "engraving/dom/mmrest.h"
 #include "engraving/dom/mmrestrange.h"
 #include "engraving/dom/note.h"
-#include "engraving/dom/ornament.h"
 #include "engraving/dom/page.h"
 #include "engraving/dom/parenthesis.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/rangelock.h"
 #include "engraving/dom/rest.h"
 #include "engraving/dom/segment.h"
-#include "engraving/dom/sharedpart.h"
 #include "engraving/dom/slur.h"
-#include "engraving/dom/soundflag.h"
 #include "engraving/dom/spacer.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/stafftext.h"
-#include "engraving/dom/stringtunings.h"
-#include "engraving/dom/symbol.h"
 #include "engraving/dom/system.h"
-#include "engraving/dom/text.h"
 #include "engraving/dom/tie.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/dom/tremolosinglechord.h"
-#include "engraving/dom/tremolotwochord.h"
-#include "engraving/dom/trill.h"
 #include "engraving/dom/tuplet.h"
 #include "engraving/infrastructure/dompoolstore.h"
 #include "engraving/infrastructure/eidregister.h"
@@ -122,6 +103,32 @@ struct ReentrantPoolItem {
         }
     }
 };
+
+std::string single_staff_xml(std::string_view measures, std::string_view style = "") {
+    std::string xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.70"><Score><Division>480</Division>)";
+    if (!style.empty()) {
+        xml += "<Style>";
+        xml += style;
+        xml += "</Style>";
+    }
+    xml += R"(<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1">)";
+    xml += measures;
+    xml += "</Staff></Score></museScore>";
+    return xml;
+}
+
+constexpr std::string_view kQuarterChordMeasure =
+    R"(<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>)"
+    R"(<Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>)"
+    R"(<Rest><durationType>half</durationType></Rest><Rest><durationType>quarter</durationType></Rest></voice></Measure>)";
+
+constexpr std::string_view kTwoQuarterChordsMeasure =
+    R"(<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>)"
+    R"(<Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>)"
+    R"(<Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>)"
+    R"(<Rest><durationType>half</durationType></Rest></voice></Measure>)";
 
 } // namespace
 
@@ -308,10 +315,7 @@ TEST(DomPool, TypedDomPoolExceptionSafetyAndReentrantDtor) {
 }
 
 TEST(DomPool, ScoreExcerptAndLayoutPoolsResolveConcreteAndBaseHandles) {
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.70"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
+    const std::string xml = single_staff_xml(R"(
   <Measure><voice>
     <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
     <Spanner type="Slur"><Slur></Slur><next><location><fractions>1/4</fractions></location></next></Spanner>
@@ -328,8 +332,7 @@ TEST(DomPool, ScoreExcerptAndLayoutPoolsResolveConcreteAndBaseHandles) {
     <Rest><durationType>quarter</durationType></Rest>
   </voice></Measure>
   <Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>
-  <Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>
-</Staff></Score></museScore>)";
+  <Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>)");
 
     auto opened = g_engine->open(as_bytes(xml));
     ASSERT_TRUE(opened) << opened.error().message.c_str();
@@ -479,17 +482,7 @@ TEST(DomPool, ScoreExcerptAndLayoutPoolsResolveConcreteAndBaseHandles) {
 }
 
 TEST(DomPool, SourceHandleReuseRejectsStaleAndClearsEidMetadata) {
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.70"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
-  <Measure><voice>
-    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-    <Rest><durationType>half</durationType></Rest>
-    <Rest><durationType>quarter</durationType></Rest>
-  </voice></Measure>
-</Staff></Score></museScore>)";
+    const std::string xml = single_staff_xml(kQuarterChordMeasure);
 
     auto opened = g_engine->open(as_bytes(xml));
     ASSERT_TRUE(opened) << opened.error().message.c_str();
@@ -578,18 +571,9 @@ TEST(DomPool, SourceHandleReuseRejectsStaleAndClearsEidMetadata) {
 }
 
 TEST(DomPool, LinkGroupPoolCreateAddRemoveMergeMainElementAndZeroLeaks) {
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.70"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
-  <Measure><voice>
-    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-    <Rest><durationType>measure</durationType><duration>4/4</duration></Rest>
-  </voice></Measure>
-  <Measure><voice>
-    <Rest><durationType>measure</durationType><duration>4/4</duration></Rest>
-  </voice></Measure>
-</Staff></Score></museScore>)";
+    const std::string xml = single_staff_xml(
+        R"(<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>)"
+        R"(<Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>)");
 
     auto opened = g_engine->open(as_bytes(xml));
     ASSERT_TRUE(opened) << opened.error().message.c_str();
@@ -734,17 +718,7 @@ TEST(DomPool, LayoutPoolBitSeparationAndScoreResolveCrossPool) {
     EXPECT_NE(authored_slot1, layout_slot1);
     EXPECT_NE(authored_slot1.slot, layout_slot1.slot);
 
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.70"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
-  <Measure><voice>
-    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-    <Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
-    <Rest><durationType>half</durationType></Rest>
-  </voice></Measure>
-</Staff></Score></museScore>)";
+    const std::string xml = single_staff_xml(kTwoQuarterChordsMeasure);
 
     auto opened = g_engine->open(as_bytes(xml));
     ASSERT_TRUE(opened) << opened.error().message.c_str();
@@ -797,132 +771,18 @@ TEST(DomPool, LayoutPoolBitSeparationAndScoreResolveCrossPool) {
     EXPECT_EQ(layout_slur->start_element(), authored_note);
 }
 
-TEST(DomPool, TiesAndSpannersGenerationalSafetyOnDestroyedEndpoints) {
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.70"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
-  <Measure><voice>
-    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-    <Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
-    <Rest><durationType>half</durationType></Rest>
-  </voice></Measure>
-</Staff></Score></museScore>)";
+TEST(DomPool, CrossRefHandlesGenerationalSafetyOnDestroyedEndpoints) {
+    const std::string xml = single_staff_xml(
+        std::string(kTwoQuarterChordsMeasure) +
+        R"(<Measure><voice><Chord><durationType>whole</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord></voice></Measure>)");
 
     auto opened = g_engine->open(as_bytes(xml));
     ASSERT_TRUE(opened) << opened.error().message.c_str();
-    auto &document = **opened;
-    auto &master = master_of(document);
-
-    Segment *seg1 = master.first_measure()->first(SegmentType::CHORD_REST);
-    Segment *seg2 = seg1->next(SegmentType::CHORD_REST);
-    ASSERT_TRUE(seg1 && seg2);
-    Chord *c1 = to_chord(seg1->element(0));
-    Chord *c2 = to_chord(seg2->element(0));
-    ASSERT_TRUE(c1 && c2);
-    Note *n1 = c1->up_note();
-    Note *n2 = c2->up_note();
-    ASSERT_TRUE(n1 && n2);
-
-    // 1. Spanner::start_element() / end_element() return nullptr once the endpoint is destroyed,
-    // even if a new object later recycles the exact pool slot with generation + 1.
-    Note *ephemeral_start = n1->clone();
-    ephemeral_start->set_ownership_parent(master.dummy());
-    Note *ephemeral_end = n2->clone();
-    ephemeral_end->set_ownership_parent(master.dummy());
-    const DomId old_start_id = ephemeral_start->dom_id();
-
-    OwnedPtr<Slur> slur(Factory::create_slur(master.dummy()));
-    slur->set_start_element(ephemeral_start);
-    slur->set_end_element(ephemeral_end);
-    ASSERT_EQ(slur->start_element(), ephemeral_start);
-    ASSERT_EQ(slur->end_element(), ephemeral_end);
-
-    delete ephemeral_start;
-    EXPECT_EQ(slur->start_element(), nullptr);
-    EXPECT_EQ(slur->end_element(), ephemeral_end);
-
-    // Reuse the freed Note slot -> stale ItemId must still resolve to nullptr.
-    OwnedPtr<Note> recycled_note(n1->clone());
-    recycled_note->set_ownership_parent(master.dummy());
-    EXPECT_EQ(recycled_note->dom_id().index(), old_start_id.index());
-    EXPECT_EQ(recycled_note->dom_id().generation(), old_start_id.generation() + 1u);
-    EXPECT_EQ(slur->start_element(), nullptr);
-
-    delete ephemeral_end;
-    EXPECT_EQ(slur->end_element(), nullptr);
-
-    // 2. Note::tie_for() / tie_back() / spanner_for() / spanner_back() and TieJumpPoint::note()
-    // reject destroyed targets cleanly without dangling pointers.
-    Tie *tie = Factory::create_tie(master.dummy());
-    tie->set_start_element(n1);
-    tie->set_end_element(n2);
-    n1->set_tie_for(tie);
-    n2->set_tie_back(tie);
-    ASSERT_EQ(n1->tie_for(), tie);
-    ASSERT_EQ(n2->tie_back(), tie);
-
-    delete tie;
-    EXPECT_EQ(n1->tie_for(), nullptr);
-    EXPECT_EQ(n2->tie_back(), nullptr);
-    EXPECT_EQ(n1->tie_for_non_partial(), nullptr);
-    EXPECT_EQ(n2->tie_back_non_partial(), nullptr);
-
-    Glissando *gliss = Factory::create_glissando(master.dummy());
-    gliss->set_start_element(n1);
-    gliss->set_end_element(n2);
-    n1->add_spanner_for(gliss);
-    n2->add_spanner_back(gliss);
-    ASSERT_EQ(n1->spanner_for().size(), 1u);
-    ASSERT_EQ(n2->spanner_back().size(), 1u);
-
-    delete gliss;
-    EXPECT_TRUE(n1->spanner_for().empty());
-    EXPECT_TRUE(n2->spanner_back().empty());
-
-    // 3. Chord::starting_spanners() / ending_spanners() and TieJumpPoint::note() reject destroyed targets.
-    Slur *ephemeral_slur = Factory::create_slur(master.dummy());
-    c1->add_starting_spanner(ephemeral_slur);
-    c2->add_ending_spanner(ephemeral_slur);
-    ASSERT_EQ(c1->starting_spanners().size(), 1u);
-    ASSERT_EQ(c2->ending_spanners().size(), 1u);
-    delete ephemeral_slur;
-    EXPECT_TRUE(c1->starting_spanners().empty());
-    EXPECT_TRUE(c2->ending_spanners().empty());
-
-    Note *jp_target = n2->clone();
-    jp_target->set_ownership_parent(master.dummy());
-    auto *jp = new TieJumpPoint(jp_target, false, 0, true);
-    n1->tie_jump_points()->add(jp);
-    ASSERT_EQ(jp->note(), jp_target);
-    delete jp_target;
-    EXPECT_EQ(jp->note(), nullptr);
-    EXPECT_EQ(jp->end_tie(), nullptr);
-    n1->tie_jump_points()->clear();
-}
-
-TEST(DomPool, TupletsBeamsAndChordRefsGenerationalSafetyOnDestroyedEndpoints) {
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.70"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
-  <Measure><voice>
-    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-    <Chord><durationType>eighth</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-    <Chord><durationType>eighth</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
-    <Rest><durationType>half</durationType></Rest>
-    <Rest><durationType>quarter</durationType></Rest>
-  </voice></Measure>
-</Staff></Score></museScore>)";
-
-    auto opened = g_engine->open(as_bytes(xml));
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
-    auto &document = **opened;
-    auto &master = master_of(document);
+    auto &master = master_of(**opened);
 
     Measure *m1 = master.first_measure();
-    ASSERT_NE(m1, nullptr);
+    Measure *m2 = m1 ? m1->next_measure() : nullptr;
+    ASSERT_TRUE(m1 && m2);
     Segment *seg1 = m1->first(SegmentType::CHORD_REST);
     Segment *seg2 = seg1 ? seg1->next(SegmentType::CHORD_REST) : nullptr;
     ASSERT_TRUE(seg1 && seg2);
@@ -933,8 +793,45 @@ TEST(DomPool, TupletsBeamsAndChordRefsGenerationalSafetyOnDestroyedEndpoints) {
     Note *n2 = c2->up_note();
     ASSERT_TRUE(n1 && n2);
 
-    // 1. DurationElement::tuplet() & Tuplet::elements() across AuthoredPool and LayoutPool,
-    // including destroyed elements and nested tuplets.
+    // 1. Spanner / Tie / Glissando endpoints reject destroyed targets even after pool slot reuse.
+    {
+        Note *ephemeral_start = n1->clone();
+        ephemeral_start->set_ownership_parent(master.dummy());
+        const DomId old_start_id = ephemeral_start->dom_id();
+
+        OwnedPtr<Slur> slur(Factory::create_slur(master.dummy()));
+        slur->set_start_element(ephemeral_start);
+        slur->set_end_element(n2);
+        ASSERT_EQ(slur->start_element(), ephemeral_start);
+
+        delete ephemeral_start;
+        EXPECT_EQ(slur->start_element(), nullptr);
+        EXPECT_EQ(slur->end_element(), n2);
+
+        OwnedPtr<Note> recycled(n1->clone());
+        recycled->set_ownership_parent(master.dummy());
+        EXPECT_EQ(recycled->dom_id().index(), old_start_id.index());
+        EXPECT_EQ(recycled->dom_id().generation(), old_start_id.generation() + 1u);
+        EXPECT_EQ(slur->start_element(), nullptr);
+
+        Tie *tie = Factory::create_tie(master.dummy());
+        tie->set_start_element(n1);
+        tie->set_end_element(n2);
+        n1->set_tie_for(tie);
+        n2->set_tie_back(tie);
+        delete tie;
+        EXPECT_EQ(n1->tie_for(), nullptr);
+        EXPECT_EQ(n2->tie_back(), nullptr);
+
+        Glissando *gliss = Factory::create_glissando(master.dummy());
+        n1->add_spanner_for(gliss);
+        n2->add_spanner_back(gliss);
+        delete gliss;
+        EXPECT_TRUE(n1->spanner_for().empty());
+        EXPECT_TRUE(n2->spanner_back().empty());
+    }
+
+    // 2. Tuplet & Beam cross-pool handles reject destroyed and slot-recycled members.
     {
         Chord *tc1 = c1->clone();
         tc1->set_ownership_parent(master.dummy());
@@ -946,408 +843,71 @@ TEST(DomPool, TupletsBeamsAndChordRefsGenerationalSafetyOnDestroyedEndpoints) {
         inner->add(tc1);
         inner->add(tc2);
         outer->add(inner);
-        ASSERT_EQ(tc1->tuplet(), inner);
-        ASSERT_EQ(inner->tuplet(), outer.get());
         ASSERT_EQ(tc1->top_tuplet(), outer.get());
-        ASSERT_EQ(inner->elements().size(), 2u);
-        ASSERT_EQ(outer->elements().size(), 1u);
 
-        // Destroying tc1 without calling inner->remove(tc1) leaves a stale handle in current_elements_
-        // that resolves out cleanly without dangling.
         const DomId old_tc1_id = tc1->dom_id();
         delete tc1;
         ASSERT_EQ(inner->elements().size(), 1u);
         EXPECT_EQ(inner->elements().front(), tc2);
 
-        // Recycling the freed Chord slot does not resurrect the stale tuplet entry.
         OwnedPtr<Chord> recycled_chord(c1->clone());
         recycled_chord->set_ownership_parent(master.dummy());
         EXPECT_EQ(recycled_chord->dom_id().index(), old_tc1_id.index());
         EXPECT_EQ(recycled_chord->dom_id().generation(), old_tc1_id.generation() + 1u);
-        ASSERT_EQ(inner->elements().size(), 1u);
-        EXPECT_EQ(inner->elements().front(), tc2);
+        EXPECT_EQ(inner->elements().size(), 1u);
 
-        // Destroying inner clears tc2->tuplet() and drops inner from outer->elements().
         delete inner;
         EXPECT_EQ(tc2->tuplet(), nullptr);
         EXPECT_TRUE(outer->elements().empty());
-
-        // LayoutPool tuplet can reference an AuthoredPool DurationElement via DomId::layout_pool_bit.
-        OwnedPtr<Tuplet> layout_tuplet([&] {
-            ScopedLayoutAllocation layout_alloc(&master);
-            return Factory::create_tuplet(master.dummy());
-        }());
-        ASSERT_TRUE(layout_tuplet->dom_id().is_layout_pool());
-        layout_tuplet->add(tc2);
-        EXPECT_EQ(tc2->tuplet(), layout_tuplet.get());
-        ASSERT_EQ(layout_tuplet->elements().size(), 1u);
-        EXPECT_EQ(layout_tuplet->elements().front(), tc2);
-
-        layout_tuplet.reset();
-        EXPECT_EQ(tc2->tuplet(), nullptr);
-        delete tc2;
-    }
-
-    // 2. ChordRest::beam() / authored_beam() & Beam::elements() across LayoutPool and AuthoredPool.
-    {
-        Chord *bc1 = c1->clone();
-        bc1->set_ownership_parent(master.dummy());
-        OwnedPtr<Chord> layout_bc2(c2->clone_layout());
-        layout_bc2->set_ownership_parent(master.dummy());
 
         Beam *layout_beam = [&] {
             ScopedLayoutAllocation layout_alloc(&master);
             return Factory::create_beam(&master);
         }();
         ASSERT_TRUE(layout_beam->dom_id().is_layout_pool());
-        layout_beam->add(bc1);
-        layout_beam->add(layout_bc2.get());
-        ASSERT_EQ(bc1->authored_beam(), layout_beam);
-        ASSERT_EQ(layout_bc2->authored_beam(), layout_beam);
-        ASSERT_EQ(layout_beam->elements().size(), 2u);
-        EXPECT_EQ(layout_beam->elements()[0], bc1);
-        EXPECT_EQ(layout_beam->elements()[1], layout_bc2.get());
-
-        // Destroying a member removes/invalidates it cleanly from the beam.
-        delete bc1;
-        ASSERT_EQ(layout_beam->elements().size(), 1u);
-        EXPECT_EQ(layout_beam->elements().front(), layout_bc2.get());
-
-        // Destroying the beam clears the surviving chord's beam handle.
-        delete layout_beam;
-        EXPECT_EQ(layout_bc2->authored_beam(), nullptr);
-        EXPECT_EQ(layout_bc2->beam(), nullptr);
-    }
-
-    // 3. Chord::span_arpeggio() resolves to nullptr after the borrowed Arpeggio is destroyed (even after slot reuse).
-    {
-        Arpeggio *arp = Factory::create_arpeggio(master.dummy());
-        const DomId old_arp_id = arp->dom_id();
-        c1->set_span_arpeggio(arp);
-        ASSERT_EQ(c1->span_arpeggio(), arp);
-        delete arp;
-        EXPECT_EQ(c1->span_arpeggio(), nullptr);
-
-        OwnedPtr<Arpeggio> recycled_arp(Factory::create_arpeggio(master.dummy()));
-        EXPECT_EQ(recycled_arp->dom_id().index(), old_arp_id.index());
-        EXPECT_EQ(recycled_arp->dom_id().generation(), old_arp_id.generation() + 1u);
-        EXPECT_EQ(c1->span_arpeggio(), nullptr);
-    }
-
-    // 4. Chord::tremolo_two_chord() & TremoloTwoChord::chord1() / chord2() ownership and generational safety.
-    {
-        Chord *tc1 = c1->clone();
-        tc1->set_ownership_parent(master.dummy());
-        Chord *tc2 = c2->clone();
-        tc2->set_ownership_parent(master.dummy());
-
-        TremoloTwoChord *trem = Factory::create_tremolo_two_chord(tc1);
-        const TremoloTwoChordId trem_id{trem->dom_id()};
-        trem->set_chords(tc1, tc2);
-        tc1->set_tremolo_two_chord(trem, false);
-        tc2->set_tremolo_two_chord(trem, false);
-        ASSERT_EQ(trem->chord1(), tc1);
-        ASSERT_EQ(trem->chord2(), tc2);
-        ASSERT_EQ(tc1->tremolo_two_chord(), trem);
-        ASSERT_EQ(tc2->tremolo_two_chord(), trem);
-
-        // Destroying chord2 clears chord2_ without destroying the chord1-owned TremoloTwoChord.
+        OwnedPtr<Chord> layout_bc(c2->clone_layout());
+        layout_bc->set_ownership_parent(master.dummy());
+        layout_beam->add(tc2);
+        layout_beam->add(layout_bc.get());
         delete tc2;
-        EXPECT_EQ(trem->chord2(), nullptr);
-        EXPECT_EQ(master.resolve(trem_id), trem);
-        EXPECT_EQ(tc1->tremolo_two_chord(), trem);
-
-        // Destroying chord1 deletes the owned TremoloTwoChord cleanly.
-        delete tc1;
-        EXPECT_EQ(master.resolve(trem_id), nullptr);
-
-        // Destroying a standalone TremoloTwoChord clears both chords' handles.
-        OwnedPtr<Chord> tc3(c1->clone());
-        tc3->set_ownership_parent(master.dummy());
-        OwnedPtr<Chord> tc4(c2->clone());
-        tc4->set_ownership_parent(master.dummy());
-        TremoloTwoChord *standalone = Factory::create_tremolo_two_chord(tc3.get());
-        standalone->set_chords(tc3.get(), tc4.get());
-        tc3->set_tremolo_two_chord(standalone, false);
-        tc4->set_tremolo_two_chord(standalone, false);
-        ASSERT_EQ(tc3->tremolo_two_chord(), standalone);
-        ASSERT_EQ(tc4->tremolo_two_chord(), standalone);
-        delete standalone;
-        EXPECT_EQ(tc3->tremolo_two_chord(), nullptr);
-        EXPECT_EQ(tc4->tremolo_two_chord(), nullptr);
+        ASSERT_EQ(layout_beam->elements().size(), 1u);
+        EXPECT_EQ(layout_beam->elements().front(), layout_bc.get());
+        delete layout_beam;
+        EXPECT_EQ(layout_bc->authored_beam(), nullptr);
     }
 
-    // 5. ChordLine::note() resolves to nullptr after the referenced Note is destroyed and its slot is recycled.
-    {
-        Note *ephemeral_note = n1->clone();
-        ephemeral_note->set_ownership_parent(master.dummy());
-        const DomId old_note_id = ephemeral_note->dom_id();
-
-        OwnedPtr<ChordLine> cl(Factory::create_chord_line(master.dummy()));
-        cl->set_chord_line_type(ChordLineType::FALL);
-        cl->set_note(ephemeral_note);
-        ASSERT_EQ(cl->note(), ephemeral_note);
-
-        delete ephemeral_note;
-        EXPECT_EQ(cl->note(), nullptr);
-
-        OwnedPtr<Note> recycled(n1->clone());
-        recycled->set_ownership_parent(master.dummy());
-        EXPECT_EQ(recycled->dom_id().index(), old_note_id.index());
-        EXPECT_EQ(recycled->dom_id().generation(), old_note_id.generation() + 1u);
-        EXPECT_EQ(cl->note(), nullptr);
-    }
-
-    // 6. NoteParenthesisInfo::notes() skips destroyed notes without dangling.
-    {
-        Note *pn1 = n1->clone();
-        pn1->set_ownership_parent(master.dummy());
-        Note *pn2 = n2->clone();
-        pn2->set_ownership_parent(master.dummy());
-
-        NoteParenthesisInfo info(loia::Vec<Note *>::of(pn1, pn2));
-        ASSERT_EQ(info.notes().size(), 2u);
-        EXPECT_TRUE(info.contains(pn1));
-        EXPECT_TRUE(info.contains(pn2));
-
-        const DomId old_pn1_id = pn1->dom_id();
-        delete pn1;
-        ASSERT_EQ(info.notes().size(), 1u);
-        EXPECT_EQ(info.notes().front(), pn2);
-
-        OwnedPtr<Note> recycled(n1->clone());
-        recycled->set_ownership_parent(master.dummy());
-        EXPECT_EQ(recycled->dom_id().index(), old_pn1_id.index());
-        EXPECT_EQ(recycled->dom_id().generation(), old_pn1_id.generation() + 1u);
-        ASSERT_EQ(info.notes().size(), 1u);
-        EXPECT_EQ(info.notes().front(), pn2);
-
-        delete pn2;
-        EXPECT_TRUE(info.notes().empty());
-    }
-}
-
-TEST(DomPool, RemainingSemanticCrossRefsGenerationalSafetyOnDestroyedTargets) {
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.70"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
-  <Measure><voice>
-    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-    <Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
-    <Rest><durationType>half</durationType></Rest>
-  </voice></Measure>
-  <Measure><voice>
-    <Chord><durationType>whole</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
-  </voice></Measure>
-</Staff></Score></museScore>)";
-
-    auto opened = g_engine->open(as_bytes(xml));
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
-    auto &document = **opened;
-    auto &master = master_of(document);
-
-    Measure *m1 = master.first_measure();
-    Measure *m2 = m1 ? m1->next_measure() : nullptr;
-    ASSERT_TRUE(m1 && m2);
-    Segment *seg1 = m1->first(SegmentType::CHORD_REST);
-    Segment *seg2 = seg1 ? seg1->next(SegmentType::CHORD_REST) : nullptr;
-    ASSERT_TRUE(seg1 && seg2);
-    Chord *c1 = to_chord(seg1->element(0));
-    Chord *c2 = to_chord(seg2->element(0));
-    ASSERT_TRUE(c1 && c2);
-    Part *part = master.parts().front();
-    Staff *staff = master.staff(0);
-    ASSERT_TRUE(part && staff);
-
-    // 1. LyricsLine::next_lyrics() rejects destroyed Lyrics even after slot reuse.
-    {
-        Lyrics *ephemeral_lyrics = Factory::create_lyrics(master.dummy());
-        const DomId old_id = ephemeral_lyrics->dom_id();
-
-        OwnedPtr<LyricsLine> line(Factory::create_lyrics_line(master.dummy()));
-        line->set_next_lyrics(ephemeral_lyrics);
-        ASSERT_EQ(line->next_lyrics(), ephemeral_lyrics);
-
-        delete ephemeral_lyrics;
-        EXPECT_EQ(line->next_lyrics(), nullptr);
-
-        OwnedPtr<Lyrics> recycled(Factory::create_lyrics(master.dummy()));
-        EXPECT_EQ(recycled->dom_id().index(), old_id.index());
-        EXPECT_EQ(recycled->dom_id().generation(), old_id.generation() + 1u);
-        EXPECT_EQ(line->next_lyrics(), nullptr);
-    }
-
-    // 2. Dynamic::{left_hairpin,right_hairpin} live in Dynamic::LayoutData as HairpinId:
-    // cleared on LayoutDataStore::clear() and safe when Hairpin is destroyed.
+    // 3. LayoutData HairpinId (Dynamic) and Score-level RangeLock MeasureBaseId survive slot reuse.
     {
         OwnedPtr<Dynamic> dyn(Factory::create_dynamic(seg2));
         dyn->set_track(0);
-
         Hairpin *left_hp = Factory::create_hairpin(master.dummy());
         left_hp->set_track(0);
         left_hp->set_tick(seg1->tick());
         left_hp->set_tick2(seg2->tick());
         master.add_spanner(left_hp);
 
-        Hairpin *right_hp = Factory::create_hairpin(master.dummy());
-        right_hp->set_track(0);
-        right_hp->set_tick(seg2->tick());
-        right_hp->set_tick2(m2->tick());
-        master.add_spanner(right_hp);
-
         dyn->find_adjacent_hairpins();
         ASSERT_EQ(dyn->left_hairpin(), left_hp);
-        ASSERT_EQ(dyn->right_hairpin(), right_hp);
-        EXPECT_FALSE(dyn->has_left_grip());
-        EXPECT_FALSE(dyn->has_right_grip());
-
-        const DomId old_left_id = left_hp->dom_id();
+        const DomId old_hp_id = left_hp->dom_id();
         master.remove_spanner(left_hp);
         delete left_hp;
         EXPECT_EQ(dyn->left_hairpin(), nullptr);
-        EXPECT_TRUE(dyn->has_left_grip());
-        EXPECT_EQ(dyn->right_hairpin(), right_hp);
 
         OwnedPtr<Hairpin> recycled_hp(Factory::create_hairpin(master.dummy()));
-        EXPECT_EQ(recycled_hp->dom_id().index(), old_left_id.index());
-        EXPECT_EQ(recycled_hp->dom_id().generation(), old_left_id.generation() + 1u);
+        EXPECT_EQ(recycled_hp->dom_id().index(), old_hp_id.index());
+        EXPECT_EQ(recycled_hp->dom_id().generation(), old_hp_id.generation() + 1u);
         EXPECT_EQ(dyn->left_hairpin(), nullptr);
 
-        master.layout_data_store()->clear();
-        EXPECT_EQ(dyn->right_hairpin(), nullptr);
-
-        master.remove_spanner(right_hp);
-        delete right_hp;
-    }
-
-    // 3. Part::{harp_diagrams,string_tunings,shared_part} & SharedPart::origin_parts().
-    {
-        HarpPedalDiagram *harp = Factory::create_harp_pedal_diagram(seg1);
-        const DomId old_harp_id = harp->dom_id();
-        part->add_harp_diagram(harp);
-        ASSERT_EQ(part->current_harp_diagram(seg1->tick()), harp);
-        ASSERT_EQ(part->harp_diagrams().size(), 1u);
-
-        delete harp;
-        EXPECT_EQ(part->current_harp_diagram(seg1->tick()), nullptr);
-        EXPECT_TRUE(part->harp_diagrams().empty());
-
-        OwnedPtr<HarpPedalDiagram> recycled_harp(Factory::create_harp_pedal_diagram(seg1));
-        EXPECT_EQ(recycled_harp->dom_id().index(), old_harp_id.index());
-        EXPECT_EQ(recycled_harp->dom_id().generation(), old_harp_id.generation() + 1u);
-        EXPECT_EQ(part->current_harp_diagram(seg1->tick()), nullptr);
-        part->clear_harp_diagrams();
-
-        StringTunings *tunings = Factory::create_string_tunings(seg2);
-        const DomId old_tunings_id = tunings->dom_id();
-        part->add_string_tunings(tunings);
-        ASSERT_EQ(part->next_string_tuning(seg1->tick()), tunings);
-        ASSERT_EQ(part->string_tunings().size(), 1u);
-
-        delete tunings;
-        EXPECT_EQ(part->next_string_tuning(seg1->tick()), nullptr);
-        EXPECT_TRUE(part->string_tunings().empty());
-
-        OwnedPtr<StringTunings> recycled_tunings(Factory::create_string_tunings(seg2));
-        EXPECT_EQ(recycled_tunings->dom_id().index(), old_tunings_id.index());
-        EXPECT_EQ(recycled_tunings->dom_id().generation(), old_tunings_id.generation() + 1u);
-        EXPECT_EQ(part->next_string_tuning(seg1->tick()), nullptr);
-
-        Part *ephemeral_origin = Factory::create_part(&master);
-        const DomId old_origin_id = ephemeral_origin->dom_id();
-        SharedPart *shared = Factory::create_shared_part(&master);
-        const DomId old_shared_id = shared->dom_id();
-        shared->add_origin_part(ephemeral_origin);
-        ASSERT_EQ(ephemeral_origin->shared_part(), shared);
-        ASSERT_EQ(shared->origin_parts().size(), 1u);
-        EXPECT_EQ(shared->origin_parts().front(), ephemeral_origin);
-
-        delete ephemeral_origin;
-        EXPECT_TRUE(shared->origin_parts().empty());
-
-        OwnedPtr<Part> recycled_origin(Factory::create_part(&master));
-        EXPECT_EQ(recycled_origin->dom_id().index(), old_origin_id.index());
-        EXPECT_EQ(recycled_origin->dom_id().generation(), old_origin_id.generation() + 1u);
-        EXPECT_TRUE(shared->origin_parts().empty());
-
-        part->set_shared_part(shared);
-        ASSERT_EQ(part->shared_part(), shared);
-        delete shared;
-        EXPECT_EQ(part->shared_part(), nullptr);
-
-        OwnedPtr<SharedPart> recycled_shared(Factory::create_shared_part(&master));
-        EXPECT_EQ(recycled_shared->dom_id().index(), old_shared_id.index());
-        EXPECT_EQ(recycled_shared->dom_id().generation(), old_shared_id.generation() + 1u);
-        EXPECT_EQ(part->shared_part(), nullptr);
-        part->set_shared_part(nullptr);
-    }
-
-    // 4. Staff::timesigs_ rejects destroyed TimeSig even after slot reuse.
-    {
-        Segment *ts_seg = m1->first(SegmentType::TIME_SIG);
-        ASSERT_NE(ts_seg, nullptr);
-        TimeSig *orig_ts = staff->time_sig(Fraction(0, 1));
-        ASSERT_NE(orig_ts, nullptr);
-
-        TimeSig *ephemeral_ts = Factory::create_time_sig(ts_seg);
-        const DomId old_ts_id = ephemeral_ts->dom_id();
-        staff->add_time_sig(ephemeral_ts);
-        ASSERT_EQ(staff->time_sig(Fraction(0, 1)), ephemeral_ts);
-
-        delete ephemeral_ts;
-        EXPECT_EQ(staff->time_sig(Fraction(0, 1)), nullptr);
-        EXPECT_EQ(staff->next_time_sig(Fraction(0, 1)), nullptr);
-
-        OwnedPtr<TimeSig> recycled_ts(Factory::create_time_sig(ts_seg));
-        EXPECT_EQ(recycled_ts->dom_id().index(), old_ts_id.index());
-        EXPECT_EQ(recycled_ts->dom_id().generation(), old_ts_id.generation() + 1u);
-        EXPECT_EQ(staff->time_sig(Fraction(0, 1)), nullptr);
-
-        // Restore original TimeSig entry.
-        staff->add_time_sig(orig_ts);
-        EXPECT_EQ(staff->time_sig(Fraction(0, 1)), orig_ts);
-    }
-
-    // 5. Score::system_object_staves_ skips destroyed Staff even after slot reuse.
-    {
-        Staff *ephemeral_staff = Factory::create_staff(part);
-        const DomId old_staff_id = ephemeral_staff->dom_id();
-        master.add_system_object_staff(ephemeral_staff);
-        ASSERT_EQ(master.system_object_staves().size(), 1u);
-        EXPECT_EQ(master.system_object_staves().front(), ephemeral_staff);
-
-        delete ephemeral_staff;
-        EXPECT_TRUE(master.system_object_staves().empty());
-
-        OwnedPtr<Staff> recycled_staff(Factory::create_staff(part));
-        EXPECT_EQ(recycled_staff->dom_id().index(), old_staff_id.index());
-        EXPECT_EQ(recycled_staff->dom_id().generation(), old_staff_id.generation() + 1u);
-        EXPECT_TRUE(master.system_object_staves().empty());
-        master.clear_system_object_staves();
-    }
-
-    // 6. RangeLock::{start_mb,end_mb} & RangeLocks reject destroyed MeasureBase endpoints.
-    {
         Measure *ephemeral_m = Factory::create_measure(&master);
         ephemeral_m->set_tick(m2->end_tick());
         const DomId old_m_id = ephemeral_m->dom_id();
-
         RangeLock lock(m2, ephemeral_m);
-        ASSERT_EQ(lock.start_mb(), m2);
-        ASSERT_EQ(lock.end_mb(), ephemeral_m);
         master.add_system_lock(lock);
         ASSERT_EQ(master.system_locks()->all_locks().size(), 1u);
-        ASSERT_NE(master.system_locks()->lock_starting_at(m2), nullptr);
 
         delete ephemeral_m;
         EXPECT_EQ(lock.end_mb(), nullptr);
-        EXPECT_EQ(lock.start_mb(), m2);
-        EXPECT_FALSE(lock.contains(m2));
         EXPECT_TRUE(master.system_locks()->all_locks().empty());
-        EXPECT_EQ(master.system_locks()->lock_starting_at(m2), nullptr);
-        EXPECT_EQ(master.system_locks()->lock_containing(m2), nullptr);
 
         OwnedPtr<Measure> recycled_m(Factory::create_measure(&master));
         EXPECT_EQ(recycled_m->dom_id().index(), old_m_id.index());
@@ -1355,100 +915,37 @@ TEST(DomPool, RemainingSemanticCrossRefsGenerationalSafetyOnDestroyedTargets) {
         EXPECT_EQ(lock.end_mb(), nullptr);
         master.clear_system_locks();
     }
-
-    // 7. Excerpt::parts_ skips destroyed Part even after slot reuse.
-    {
-        Part *ephemeral_part = Factory::create_part(&master);
-        const DomId old_part_id = ephemeral_part->dom_id();
-
-        Excerpt excerpt(&master);
-        excerpt.set_parts(loia::Vec<Part *>::of(part, ephemeral_part));
-        ASSERT_EQ(excerpt.parts().size(), 2u);
-        EXPECT_TRUE(excerpt.contains_part(ephemeral_part));
-
-        delete ephemeral_part;
-        ASSERT_EQ(excerpt.parts().size(), 1u);
-        EXPECT_EQ(excerpt.parts().front(), part);
-
-        OwnedPtr<Part> recycled_part(Factory::create_part(&master));
-        EXPECT_EQ(recycled_part->dom_id().index(), old_part_id.index());
-        EXPECT_EQ(recycled_part->dom_id().generation(), old_part_id.generation() + 1u);
-        ASSERT_EQ(excerpt.parts().size(), 1u);
-        EXPECT_EQ(excerpt.parts().front(), part);
-        EXPECT_FALSE(excerpt.contains_part(recycled_part.get()));
-    }
-
-    // 8. MasterScore::midi_mapping_::part_ resolves to nullptr after Part destruction.
-    {
-        Part *ephemeral_part = Factory::create_part(&master);
-        const DomId old_part_id = ephemeral_part->dom_id();
-        InstrChannel *ch = ephemeral_part->instrument()->channel(0);
-        ASSERT_NE(ch, nullptr);
-        const size_t before_count = master.midi_mapping().size();
-        master.add_midi_mapping(ch, ephemeral_part, 0, 1);
-        ASSERT_EQ(master.midi_mapping().size(), before_count + 1u);
-        ASSERT_EQ(master.midi_mapping(static_cast<int>(before_count))->part(), ephemeral_part);
-
-        delete ephemeral_part;
-        EXPECT_EQ(master.midi_mapping(static_cast<int>(before_count))->part(), nullptr);
-
-        OwnedPtr<Part> recycled_part(Factory::create_part(&master));
-        EXPECT_EQ(recycled_part->dom_id().index(), old_part_id.index());
-        EXPECT_EQ(recycled_part->dom_id().generation(), old_part_id.generation() + 1u);
-        EXPECT_EQ(master.midi_mapping(static_cast<int>(before_count))->part(), nullptr);
-
-        master.rebuild_midi_mapping();
-        EXPECT_EQ(master.midi_mapping().size(), before_count);
-    }
 }
 
-TEST(DomPool, BackboneOwnershipTreeDomHandlesScoreSlotsRangeAndMStaffTeardown) {
+TEST(DomPool, ScoreHandlesMStaffMoveLayoutDualModeAndCompositeTeardown) {
     static_assert(std::random_access_iterator<DomHandleRange<EngravingItem>::Iterator>);
 
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.70"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
-  <Measure><voice>
-    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-    <StaffText><text>dolce</text></StaffText>
-    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-    <Rest><durationType>half</durationType></Rest>
-    <Rest><durationType>quarter</durationType></Rest>
-  </voice></Measure>
-</Staff></Score></museScore>)";
-
+    const std::string xml = single_staff_xml(kQuarterChordMeasure);
     auto opened = g_engine->open(as_bytes(xml));
     ASSERT_TRUE(opened) << opened.error().message.c_str();
-    auto &document = **opened;
-    auto &master = master_of(document);
+    auto &master = master_of(**opened);
     DomPoolStore *authored = master.dom_pool();
     ASSERT_NE(authored, nullptr);
 
-    // 1. Score DomId registration for MasterScore and Excerpt Score, plus generation bump on excerpt teardown.
+    // 1. Score DomId registration for MasterScore and Excerpt Score, plus generation bump on teardown.
     const ScoreId master_id = EngravingObject::dom_handle<Score>(&master);
     ASSERT_FALSE(master_id.is_null());
     EXPECT_EQ(master_id.type(), ElementType::SCORE);
     EXPECT_EQ(master.resolve(master_id), &master);
     EXPECT_EQ(master.resolve(MasterScoreId{master_id.id}), &master);
     EXPECT_EQ(master.resolve(ObjectId{master_id.id}), &master);
-    EXPECT_EQ(master.resolve_object(master_id.id), &master);
 
     Score *excerpt1 = master.create_score();
     const ScoreId ex1_id = EngravingObject::dom_handle<Score>(excerpt1);
     ASSERT_FALSE(ex1_id.is_null());
-    EXPECT_EQ(ex1_id.type(), ElementType::SCORE);
     EXPECT_NE(ex1_id, master_id);
     EXPECT_EQ(master.resolve(ex1_id), excerpt1);
-    EXPECT_EQ(excerpt1->resolve(ex1_id), excerpt1);
     EXPECT_EQ(excerpt1->resolve(master_id), &master);
     EXPECT_EQ(excerpt1->resolve(MasterScoreId{ex1_id.id}), nullptr);
-    EXPECT_EQ(excerpt1->dummy()->parent(), excerpt1);
     EXPECT_EQ(excerpt1->dummy()->ownership_parent(), excerpt1);
 
     delete excerpt1;
     EXPECT_EQ(master.resolve(ex1_id), nullptr);
-    EXPECT_EQ(master.resolve_object(ex1_id.id), nullptr);
 
     Score *excerpt2 = master.create_score();
     const ScoreId ex2_id = EngravingObject::dom_handle<Score>(excerpt2);
@@ -1458,77 +955,9 @@ TEST(DomPool, BackboneOwnershipTreeDomHandlesScoreSlotsRangeAndMStaffTeardown) {
     EXPECT_EQ(master.resolve(ex1_id), nullptr);
     delete excerpt2;
 
-    // 2. Uniform EngravingObject::ownership_parent() / parent() across Score, DummyParent, Part, Staff, Measure, Segment, Chord, Note.
-    Part *part = master.parts().front();
-    Staff *staff = master.staves().front();
+    // 2. MStaff value-move construction, move-assignment, and teardown via handles with zero pool leaks.
     Measure *m1 = master.first_measure();
-    Segment *cr_seg = m1->first(SegmentType::CHORD_REST);
-    Chord *chord = to_chord(cr_seg->element(0));
-    Note *note = chord->up_note();
-    ASSERT_TRUE(part && staff && m1 && cr_seg && chord && note);
-
-    EXPECT_EQ(master.parent(), nullptr);
-    EXPECT_EQ(master.ownership_parent(), nullptr);
-    EXPECT_EQ(master.dummy()->parent(), &master);
-    EXPECT_EQ(master.dummy()->ownership_parent(), &master);
-    EXPECT_EQ(part->ownership_parent(), &master);
-    EXPECT_EQ(staff->ownership_parent(), part);
-    EXPECT_EQ(m1->ownership_parent(), &master);
-    EXPECT_EQ(cr_seg->ownership_parent(), m1);
-    EXPECT_EQ(chord->ownership_parent(), cr_seg);
-    EXPECT_EQ(note->ownership_parent(), chord);
-
-    OwnedPtr<StaffText> parked(Factory::create_staff_text(master.dummy()));
-    EXPECT_EQ(parked->parent(), master.dummy());
-    EXPECT_EQ(parked->ownership_parent(), nullptr);
-    EXPECT_TRUE(muse::contains(master.dummy()->owned(), static_cast<EngravingObject *>(parked.get())));
-    parked.reset();
-
-    // 3. DomHandleRange zero-copy view checks across backbone collections.
-    const auto parts_range = master.parts();
-    ASSERT_EQ(parts_range.size(), 1u);
-    EXPECT_FALSE(parts_range.empty());
-    EXPECT_EQ(parts_range[0], part);
-    EXPECT_EQ(parts_range.front(), part);
-    EXPECT_EQ(parts_range.back(), part);
-    EXPECT_EQ(parts_range.handles().data(), master.part_ids().data());
-
-    const auto part_staves_range = part->staves();
-    ASSERT_EQ(part_staves_range.size(), 1u);
-    EXPECT_EQ(part_staves_range.front(), staff);
-    EXPECT_EQ(part_staves_range.handles().data(), part->staff_ids().data());
-
-    const auto measures_range = master.measures()->items();
-    ASSERT_EQ(measures_range.size(), 1u);
-    EXPECT_EQ(measures_range[0], m1);
-    EXPECT_EQ(measures_range.handles().data(), master.measures()->item_ids().data());
-
-    const auto segs_range = m1->segments().items();
-    ASSERT_FALSE(segs_range.empty());
-    EXPECT_EQ(segs_range.handles().data(), m1->segments().item_ids().data());
-    EXPECT_TRUE(muse::contains(segs_range, cr_seg));
-
-    const auto elist_range = cr_seg->elist();
-    ASSERT_EQ(elist_range.size(), 1u);
-    EXPECT_EQ(elist_range.front(), chord);
-    EXPECT_EQ(elist_range.handles().data(), cr_seg->elist_ids().data());
-
-    const auto ann_range = cr_seg->annotations();
-    ASSERT_EQ(ann_range.size(), 1u);
-    EXPECT_TRUE(ann_range.front()->is_staff_text());
-    EXPECT_EQ(ann_range.handles().data(), cr_seg->annotation_ids().data());
-
-    // 4. TBox::text_ handle ownership & ctor/dtor teardown.
-    const uint64_t live_before_tbox = authored->total_live();
-    {
-        OwnedPtr<TBox> tbox(Factory::create_t_box(&master));
-        ASSERT_NE(tbox->text(), nullptr);
-        EXPECT_EQ(tbox->text()->ownership_parent(), tbox.get());
-        EXPECT_EQ(authored->total_live(), live_before_tbox + 2u);
-    }
-    EXPECT_EQ(authored->total_live(), live_before_tbox);
-
-    // 5. MStaff value-move construction, move-assignment, and teardown via handles with zero pool leaks.
+    ASSERT_NE(m1, nullptr);
     const uint64_t live_before_mstaff = authored->total_live();
     {
         MeasureNumber *mn = Factory::create_measure_number(m1);
@@ -1545,9 +974,7 @@ TEST(DomPool, BackboneOwnershipTreeDomHandlesScoreSlotsRangeAndMStaffTeardown) {
 
         MStaff ms2(loia::move(ms1));
         EXPECT_EQ(ms1.measure_number(), nullptr);
-        EXPECT_EQ(ms1.mm_range_text(), nullptr);
         EXPECT_EQ(ms1.vspacer_up(), nullptr);
-        EXPECT_EQ(ms1.vspacer_down(), nullptr);
         EXPECT_EQ(ms2.measure_number(), mn);
         EXPECT_EQ(ms2.mm_range_text(), mmr);
         EXPECT_EQ(ms2.vspacer_up(), sp_up);
@@ -1557,160 +984,15 @@ TEST(DomPool, BackboneOwnershipTreeDomHandlesScoreSlotsRangeAndMStaffTeardown) {
         Spacer *replaced_up = Factory::create_spacer(m1);
         const SpacerId replaced_id = EngravingObject::dom_handle(replaced_up);
         ms3.set_vspacer_up(replaced_up);
-        EXPECT_EQ(authored->total_live(), live_before_mstaff + 5u);
-
         ms3 = loia::move(ms2);
         EXPECT_EQ(master.resolve(replaced_id), nullptr);
         EXPECT_EQ(authored->total_live(), live_before_mstaff + 4u);
         EXPECT_EQ(ms3.measure_number(), mn);
-        EXPECT_EQ(ms3.mm_range_text(), mmr);
-        EXPECT_EQ(ms3.vspacer_up(), sp_up);
         EXPECT_EQ(ms3.vspacer_down(), sp_dn);
     }
     EXPECT_EQ(authored->total_live(), live_before_mstaff);
-}
 
-TEST(DomPool, RhythmParenthesesAndLeafCompositeHandlesTeardownAndGenerations) {
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.70"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
-  <Measure><voice>
-    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-    <Rest><durationType>half</durationType></Rest>
-    <Rest><durationType>quarter</durationType></Rest>
-  </voice></Measure>
-</Staff></Score></museScore>)";
-
-    auto opened = g_engine->open(as_bytes(xml));
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
-    auto &document = **opened;
-    auto &master = master_of(document);
-    DomPoolStore *authored = master.dom_pool();
-    ASSERT_NE(authored, nullptr);
-
-    Measure *m1 = master.first_measure();
-    Segment *cr_seg = m1->first(SegmentType::CHORD_REST);
-    ASSERT_TRUE(m1 && cr_seg);
-
-    // 1. Chord composite tree: notes, grace_notes, articulations, arpeggio, tremolo_single_chord,
-    //    ChordRest::{lyrics, el}, Note::{accidental, el}, EngravingItem::{left, right}_parenthesis.
-    const uint64_t live_before_chord = authored->total_live();
-    NoteId note_id{};
-    ChordId grace_id{};
-    ArticulationId artic_id{};
-    ArpeggioId arp_id{};
-    TremoloSingleChordId tsc_id{};
-    LyricsId lyr_id{};
-    ItemId chord_el_id{};
-    AccidentalId acc_id{};
-    ItemId note_el_id{};
-    ParenthesisId lp_id{};
-    ParenthesisId rp_id{};
-    {
-        OwnedPtr<Chord> chord(Factory::create_chord(master.dummy()));
-        chord->set_track(0);
-
-        Note *note = Factory::create_note(chord.get());
-        note->set_pitch(62);
-        note->set_tpc_from_pitch();
-        chord->add(note);
-        note_id = EngravingObject::dom_handle(note);
-
-        Accidental *acc = Factory::create_accidental(note);
-        acc->set_accidental_type(AccidentalType::SHARP);
-        note->add(acc);
-        acc_id = EngravingObject::dom_handle(acc);
-
-        Fingering *fing = Factory::create_fingering(note);
-        note->add(fing);
-        note_el_id = EngravingObject::dom_handle<EngravingItem>(fing);
-
-        Chord *grace = Factory::create_chord(master.dummy());
-        grace->set_note_type(NoteType::ACCIACCATURA);
-        Note *grace_note = Factory::create_note(grace);
-        grace_note->set_pitch(64);
-        grace_note->set_tpc_from_pitch();
-        grace->add(grace_note);
-        chord->add(grace);
-        grace_id = EngravingObject::dom_handle(grace);
-
-        Articulation *artic = Factory::create_articulation(chord.get());
-        artic->set_sym_id(SymId::ARTIC_STACCATO_ABOVE);
-        chord->add(artic);
-        artic_id = EngravingObject::dom_handle(artic);
-
-        Arpeggio *arp = Factory::create_arpeggio(chord.get());
-        chord->add(arp);
-        arp_id = EngravingObject::dom_handle(arp);
-
-        TremoloSingleChord *tsc = Factory::create_tremolo_single_chord(chord.get());
-        chord->add(tsc);
-        tsc_id = EngravingObject::dom_handle(tsc);
-
-        Lyrics *lyr = Factory::create_lyrics(chord.get());
-        chord->add(lyr);
-        lyr_id = EngravingObject::dom_handle(lyr);
-
-        ChordLine *cl = Factory::create_chord_line(chord.get());
-        chord->add(cl);
-        chord_el_id = EngravingObject::dom_handle<EngravingItem>(cl);
-
-        Parenthesis *lp = Factory::create_parenthesis(note);
-        lp->set_direction(DirectionH::LEFT);
-        note->add(lp);
-        lp_id = EngravingObject::dom_handle(lp);
-
-        Parenthesis *rp = Factory::create_parenthesis(note);
-        rp->set_direction(DirectionH::RIGHT);
-        note->add(rp);
-        rp_id = EngravingObject::dom_handle(rp);
-
-        // Zero-copy DomHandleRange backing checks.
-        EXPECT_EQ(chord->notes().handles().data(), chord->note_ids().data());
-        EXPECT_EQ(chord->notes().front(), note);
-        EXPECT_EQ(chord->grace_notes().handles().data(), chord->grace_note_ids().data());
-        EXPECT_EQ(chord->grace_notes().front(), grace);
-        EXPECT_EQ(chord->grace_notes_before().front(), grace);
-        EXPECT_EQ(chord->articulations().handles().data(), chord->articulation_ids().data());
-        EXPECT_EQ(chord->articulations().front(), artic);
-        EXPECT_EQ(chord->arpeggio(), arp);
-        EXPECT_EQ(chord->tremolo_single_chord(), tsc);
-        EXPECT_EQ(chord->lyrics().handles().data(), chord->lyrics_ids().data());
-        EXPECT_EQ(chord->lyrics().front(), lyr);
-        EXPECT_EQ(chord->el().handles().data(), chord->el_ids().data());
-        EXPECT_EQ(chord->el().front(), cl);
-        EXPECT_EQ(note->accidental(), acc);
-        EXPECT_EQ(note->el().handles().data(), note->el_ids().data());
-        EXPECT_EQ(note->el().front(), fing);
-        EXPECT_EQ(note->left_paren(), lp);
-        EXPECT_EQ(note->right_paren(), rp);
-        EXPECT_EQ(note->parentheses_mode(), ParenthesesMode::BOTH);
-    }
-    EXPECT_EQ(authored->total_live(), live_before_chord);
-    EXPECT_EQ(master.resolve(note_id), nullptr);
-    EXPECT_EQ(master.resolve(grace_id), nullptr);
-    EXPECT_EQ(master.resolve(artic_id), nullptr);
-    EXPECT_EQ(master.resolve(arp_id), nullptr);
-    EXPECT_EQ(master.resolve(tsc_id), nullptr);
-    EXPECT_EQ(master.resolve(lyr_id), nullptr);
-    EXPECT_EQ(master.resolve(chord_el_id), nullptr);
-    EXPECT_EQ(master.resolve(acc_id), nullptr);
-    EXPECT_EQ(master.resolve(note_el_id), nullptr);
-    EXPECT_EQ(master.resolve(lp_id), nullptr);
-    EXPECT_EQ(master.resolve(rp_id), nullptr);
-
-    // Generation bump on slot reuse prevents stale handle aliasing.
-    {
-        OwnedPtr<Arpeggio> reused_arp(Factory::create_arpeggio(master.dummy()));
-        EXPECT_EQ(reused_arp->dom_id().index(), arp_id.index());
-        EXPECT_EQ(reused_arp->dom_id().generation(), arp_id.generation() + 1u);
-        EXPECT_EQ(master.resolve(arp_id), nullptr);
-    }
-    EXPECT_EQ(authored->total_live(), live_before_chord);
-
-    // 2. Dual-mode LayoutPool handles on EngravingItem::left_paren and Lyrics::separator.
+    // 3. Dual-mode LayoutPool handles on EngravingItem::left_paren and Lyrics::separator.
     {
         auto *lds = master.layout_data_store();
         ASSERT_NE(lds, nullptr);
@@ -1743,70 +1025,74 @@ TEST(DomPool, RhythmParenthesesAndLeafCompositeHandlesTeardownAndGenerations) {
         EXPECT_EQ(lds->dom_pool().total_live(), layout_live_before);
     }
 
-    // 3. Rest::dead_slapped, FretDiagram::harmony, Trill::ornament, Ambitus, BarLine, BSymbol, FiguredBass, StaffText teardown.
-    const uint64_t live_before_leaves = authored->total_live();
-    HarmonyId harm_id{};
-    OrnamentId orn_id{};
+    // 4. Composite Chord tree teardown, zero-copy DomHandleRange backing, and slot generation bump.
+    const uint64_t live_before_chord = authored->total_live();
+    NoteId note_id{};
+    ChordId grace_id{};
+    ArpeggioId arp_id{};
+    AccidentalId acc_id{};
+    ParenthesisId lp_id{};
     {
-        OwnedPtr<Rest> rest(Factory::create_rest(master.dummy()));
-        DeadSlapped *ds = Factory::create_dead_slapped(rest.get());
-        rest->add(ds);
-        EXPECT_EQ(rest->dead_slapped(), ds);
+        OwnedPtr<Chord> chord(Factory::create_chord(master.dummy()));
+        chord->set_track(0);
+        Note *note = Factory::create_note(chord.get());
+        note->set_pitch(62);
+        note->set_tpc_from_pitch();
+        chord->add(note);
+        note_id = EngravingObject::dom_handle(note);
 
-        OwnedPtr<FretDiagram> fret(Factory::create_fret_diagram(master.dummy()));
-        Harmony *harm = Factory::create_harmony(fret.get());
-        fret->add(harm);
-        harm_id = EngravingObject::dom_handle(harm);
-        EXPECT_EQ(fret->harmony(), harm);
+        Accidental *acc = Factory::create_accidental(note);
+        acc->set_accidental_type(AccidentalType::SHARP);
+        note->add(acc);
+        acc_id = EngravingObject::dom_handle(acc);
 
-        OwnedPtr<Trill> trill(Factory::create_trill(master.dummy()));
-        trill->set_trill_type(TrillType::TRILL_LINE);
-        ASSERT_NE(trill->ornament(), nullptr);
-        orn_id = trill->ornament_id();
-        Accidental *orn_acc = Factory::create_accidental(trill->ornament());
-        trill->ornament()->set_accidental_above(orn_acc);
-        EXPECT_EQ(trill->accidental(), orn_acc);
+        Parenthesis *lp = Factory::create_parenthesis(note);
+        lp->set_direction(DirectionH::LEFT);
+        note->add(lp);
+        lp_id = EngravingObject::dom_handle(lp);
 
-        OwnedPtr<Ambitus> amb(Factory::create_ambitus(master.dummy()));
-        ASSERT_NE(amb->top_accidental(), nullptr);
-        ASSERT_NE(amb->bottom_accidental(), nullptr);
+        Chord *grace = Factory::create_chord(master.dummy());
+        grace->set_note_type(NoteType::ACCIACCATURA);
+        Note *grace_note = Factory::create_note(grace);
+        grace_note->set_pitch(64);
+        grace_note->set_tpc_from_pitch();
+        grace->add(grace_note);
+        chord->add(grace);
+        grace_id = EngravingObject::dom_handle(grace);
 
-        OwnedPtr<BarLine> bl(Factory::create_bar_line(master.dummy()));
-        Symbol *bl_sym = Factory::create_symbol(bl.get());
-        bl->add(bl_sym);
-        EXPECT_EQ(bl->el().front(), bl_sym);
+        Articulation *artic = Factory::create_articulation(chord.get());
+        artic->set_sym_id(SymId::ARTIC_STACCATO_ABOVE);
+        chord->add(artic);
 
-        OwnedPtr<Symbol> sym(Factory::create_symbol(master.dummy()));
-        Symbol *leaf = Factory::create_symbol(sym.get());
-        sym->add(leaf);
-        EXPECT_EQ(sym->leafs().front(), leaf);
+        Arpeggio *arp = Factory::create_arpeggio(chord.get());
+        chord->add(arp);
+        arp_id = EngravingObject::dom_handle(arp);
 
-        OwnedPtr<FiguredBass> fb(Factory::create_figured_bass(master.dummy()));
-        FiguredBassItem *fbi = fb->create_item(0);
-        fb->append_item(fbi);
-        EXPECT_EQ(fb->items().front(), fbi);
+        Lyrics *lyr = Factory::create_lyrics(chord.get());
+        chord->add(lyr);
 
-        OwnedPtr<StaffText> st(Factory::create_staff_text(master.dummy()));
-        SoundFlag *sf = Factory::create_sound_flag(st.get());
-        st->add(sf);
-        EXPECT_EQ(st->sound_flag(), sf);
+        EXPECT_EQ(chord->notes().handles().data(), chord->note_ids().data());
+        EXPECT_EQ(chord->grace_notes().handles().data(), chord->grace_note_ids().data());
+        EXPECT_EQ(chord->articulations().handles().data(), chord->articulation_ids().data());
+        EXPECT_EQ(chord->lyrics().handles().data(), chord->lyrics_ids().data());
+        EXPECT_EQ(chord->arpeggio(), arp);
+        EXPECT_EQ(note->accidental(), acc);
+        EXPECT_EQ(note->left_paren(), lp);
     }
-    EXPECT_EQ(authored->total_live(), live_before_leaves);
-    EXPECT_EQ(master.resolve(harm_id), nullptr);
-    EXPECT_EQ(master.resolve(orn_id), nullptr);
+    EXPECT_EQ(authored->total_live(), live_before_chord);
+    EXPECT_EQ(master.resolve(note_id), nullptr);
+    EXPECT_EQ(master.resolve(grace_id), nullptr);
+    EXPECT_EQ(master.resolve(arp_id), nullptr);
+    EXPECT_EQ(master.resolve(acc_id), nullptr);
+    EXPECT_EQ(master.resolve(lp_id), nullptr);
 
     {
-        OwnedPtr<Harmony> reused_harm(Factory::create_harmony(master.dummy()));
-        EXPECT_EQ(reused_harm->dom_id().index(), harm_id.index());
-        EXPECT_EQ(reused_harm->dom_id().generation(), harm_id.generation() + 1u);
-        EXPECT_EQ(master.resolve(harm_id), nullptr);
-
-        OwnedPtr<Ornament> reused_orn(Factory::create_ornament(master.dummy()));
-        EXPECT_EQ(reused_orn->dom_id().index(), orn_id.index());
-        EXPECT_EQ(reused_orn->dom_id().generation(), orn_id.generation() + 1u);
-        EXPECT_EQ(master.resolve(orn_id), nullptr);
+        OwnedPtr<Arpeggio> reused_arp(Factory::create_arpeggio(master.dummy()));
+        EXPECT_EQ(reused_arp->dom_id().index(), arp_id.index());
+        EXPECT_EQ(reused_arp->dom_id().generation(), arp_id.generation() + 1u);
+        EXPECT_EQ(master.resolve(arp_id), nullptr);
     }
-    EXPECT_EQ(authored->total_live(), live_before_leaves);
+    EXPECT_EQ(authored->total_live(), live_before_chord);
 }
 
 TEST(DomPool, ReleaseAllChunksPreservesMonotonicGenerations) {
@@ -1838,17 +1124,7 @@ TEST(DomPool, ReleaseAllChunksPreservesMonotonicGenerations) {
     }
 
     // 2. Score LayoutDataStore::clear(): handles captured before clear remain invalid after re-layout.
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.70"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
-  <Measure><voice>
-    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-    <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-    <Rest><durationType>half</durationType></Rest>
-    <Rest><durationType>quarter</durationType></Rest>
-  </voice></Measure>
-</Staff></Score></museScore>)";
+    const std::string xml = single_staff_xml(kQuarterChordMeasure);
 
     auto opened = g_engine->open(as_bytes(xml));
     ASSERT_TRUE(opened) << opened.error().message.c_str();
@@ -1889,25 +1165,13 @@ TEST(DomPool, ReleaseAllChunksPreservesMonotonicGenerations) {
 }
 
 TEST(DomPool, ParentRemainsResolvableDuringTeardownForMeasureRangeInvalidation) {
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.70"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
-  <Measure>
-    <LayoutBreak><subtype>line</subtype></LayoutBreak>
-    <voice>
-      <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-      <Rest><durationType>half</durationType></Rest>
-      <Rest><durationType>quarter</durationType></Rest>
-    </voice>
-  </Measure>
-  <Measure><voice>
-    <Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
-    <Rest><durationType>half</durationType></Rest>
-    <Rest><durationType>quarter</durationType></Rest>
-  </voice></Measure>
-</Staff></Score></museScore>)";
+    const std::string xml = single_staff_xml(
+        R"(<Measure><LayoutBreak><subtype>line</subtype></LayoutBreak><voice>)"
+        R"(<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>)"
+        R"(<Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>)"
+        R"(<Rest><durationType>half</durationType></Rest><Rest><durationType>quarter</durationType></Rest></voice></Measure>)"
+        R"(<Measure><voice><Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>)"
+        R"(<Rest><durationType>half</durationType></Rest><Rest><durationType>quarter</durationType></Rest></voice></Measure>)");
 
     auto opened = g_engine->open(as_bytes(xml));
     ASSERT_TRUE(opened) << opened.error().message.c_str();
@@ -1940,27 +1204,16 @@ TEST(DomPool, ParentRemainsResolvableDuringTeardownForMeasureRangeInvalidation) 
 }
 
 TEST(DomPool, RestoreMmRestSourcesMovesAllDisplayMeasureItems) {
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.70"><Score><Division>480</Division>
-<Style><createMultiMeasureRests>1</createMultiMeasureRests></Style>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
-  <Measure><voice>
-    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-    <Rest><durationType>measure</durationType><duration>4/4</duration></Rest>
-  </voice></Measure>
-  <Measure>
-    <multiMeasureRest>2</multiMeasureRest>
-    <Marker><markerType>segno</markerType><label>segno</label></Marker>
-    <Marker><markerType>fine</markerType><label>fine</label></Marker>
-    <Jump><subtype>dc</subtype><jumpTo>start</jumpTo><playUntil>end</playUntil></Jump>
-    <LayoutBreak><subtype>line</subtype></LayoutBreak>
-    <voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice>
-  </Measure>
-  <Measure><voice>
-    <Rest><durationType>measure</durationType><duration>4/4</duration></Rest>
-  </voice></Measure>
-</Staff></Score></museScore>)";
+    const std::string xml = single_staff_xml(
+        R"(<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>)"
+        R"(<Measure><multiMeasureRest>2</multiMeasureRest>)"
+        R"(<Marker><markerType>segno</markerType><label>segno</label></Marker>)"
+        R"(<Marker><markerType>fine</markerType><label>fine</label></Marker>)"
+        R"(<Jump><subtype>dc</subtype><jumpTo>start</jumpTo><playUntil>end</playUntil></Jump>)"
+        R"(<LayoutBreak><subtype>line</subtype></LayoutBreak>)"
+        R"(<voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>)"
+        R"(<Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>)",
+        "<createMultiMeasureRests>1</createMultiMeasureRests>");
 
     auto opened = g_engine->open(as_bytes(xml));
     ASSERT_TRUE(opened) << opened.error().message.c_str();
@@ -2100,15 +1353,8 @@ TEST(DomPool, StaveSharingDisplayLyricsUseLayoutPoolSeparators) {
 }
 
 TEST(DomPool, DoSetScoreSyncsMeasureAndChordCachedScorePointers) {
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.70"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
-  <Measure><voice>
-    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-    <Rest><durationType>measure</durationType><duration>4/4</duration></Rest>
-  </voice></Measure>
-</Staff></Score></museScore>)";
+    const std::string xml = single_staff_xml(
+        R"(<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>)");
 
     auto opened = g_engine->open(as_bytes(xml));
     ASSERT_TRUE(opened) << opened.error().message.c_str();

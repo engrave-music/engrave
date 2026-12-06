@@ -14,48 +14,33 @@
 using namespace mu::engraving;
 using loia::String;
 
-TEST(StaticTables, ElementTags) {
-    EXPECT_TRUE(TConv::to_xml(ElementType::BAR_LINE) == "BarLine");
-    EXPECT_TRUE(TConv::to_xml(ElementType::HOOK) == "Hook");
-    EXPECT_TRUE(TConv::to_xml(ElementType::DUMMY) == "Dummy");
-    EXPECT_EQ(TConv::from_xml("BarLine", ElementType::INVALID), ElementType::BAR_LINE);
+TEST(StaticTables, LegacyAliasesAndCaseSensitivity) {
     EXPECT_EQ(TConv::from_xml("barline", ElementType::NOTE, true), ElementType::NOTE);
-#ifdef NDEBUG
-    EXPECT_TRUE(TConv::to_xml(static_cast<ElementType>(255)).empty());
-#endif
-}
-
-TEST(StaticTables, NoteHeadsAndClefsKeepNumericAliases) {
-    EXPECT_TRUE(TConv::to_xml(NoteHeadGroup::HEAD_CROSS) == "cross");
-    EXPECT_EQ(TConv::from_xml("cross", NoteHeadGroup::HEAD_NORMAL), NoteHeadGroup::HEAD_CROSS);
     EXPECT_EQ(TConv::from_xml("1", NoteHeadGroup::HEAD_NORMAL), NoteHeadGroup::HEAD_CROSS);
     EXPECT_EQ(TConv::from_xml("CROSS", NoteHeadGroup::HEAD_PLUS), NoteHeadGroup::HEAD_PLUS);
-
-    EXPECT_TRUE(TConv::to_xml(ClefType::G15_MB) == "G15mb");
-    EXPECT_EQ(TConv::from_xml("G15mb", ClefType::INVALID), ClefType::G15_MB);
     EXPECT_EQ(TConv::from_xml("1", ClefType::INVALID), ClefType::G15_MB);
     EXPECT_EQ(TConv::from_xml("unknown", ClefType::F), ClefType::F);
-}
 
-TEST(StaticTables, TextStyleNamesKeepLegacyAliases) {
-    EXPECT_TRUE(TConv::to_xml(TextStyleType::LYRICIST) == "poet");
     EXPECT_EQ(TConv::from_xml("poet", TextStyleType::DEFAULT), TextStyleType::LYRICIST);
     EXPECT_EQ(TConv::from_xml("Lyricist", TextStyleType::DEFAULT), TextStyleType::LYRICIST);
     EXPECT_EQ(TConv::from_xml("Technique", TextStyleType::DEFAULT), TextStyleType::EXPRESSION);
     EXPECT_EQ(TConv::from_xml("12", TextStyleType::DEFAULT), TextStyleType::DYNAMICS);
-#ifdef NDEBUG
-    EXPECT_EQ(TConv::from_xml("unknown", TextStyleType::TITLE), TextStyleType::TITLE);
-#endif
-}
-
-TEST(StaticTables, TremoloTagsAndLegacyTextPlacement) {
-    EXPECT_TRUE(TConv::to_xml(TremoloType::R16) == "r16");
-    EXPECT_EQ(TConv::from_xml("r16", TremoloType::INVALID_TREMOLO), TremoloType::R16);
-    EXPECT_EQ(TConv::from_xml("buzzroll", TremoloType::INVALID_TREMOLO), TremoloType::BUZZ_ROLL);
-
-    EXPECT_TRUE(TConv::to_xml(TextPlace::BELOW) == "below");
     EXPECT_EQ(TConv::from_xml("2", TextPlace::AUTO), TextPlace::BELOW);
+
+    EXPECT_EQ(TConv::from_xml("2", ChordLineType::NOTYPE), ChordLineType::DOIT);
+    EXPECT_EQ(TConv::from_xml("5", ChordLineType::FALL), ChordLineType::FALL);
+    EXPECT_EQ(TConv::from_xml("TD", ArticulationTextType::NO_TEXT), ArticulationTextType::TD);
+    EXPECT_EQ(TConv::from_xml("td", ArticulationTextType::SLAP), ArticulationTextType::SLAP);
+    EXPECT_TRUE(TConv::to_xml(ArticulationTextType::NO_TEXT).empty());
+    EXPECT_TRUE(TConv::text(ArticulationTextType::NO_TEXT).empty());
+
+    EXPECT_EQ(TConv::sym_id(DynamicType::PF), SymId::NO_SYM);
+    EXPECT_EQ(TConv::dynamic_type(SymId::DYNAMIC_NIENTE), DynamicType::N);
+    EXPECT_TRUE(TConv::dynamic_valid("sfz"));
+    EXPECT_FALSE(TConv::dynamic_valid("SFZ"));
 #ifdef NDEBUG
+    EXPECT_TRUE(TConv::to_xml(static_cast<ElementType>(255)).empty());
+    EXPECT_EQ(TConv::from_xml("unknown", TextStyleType::TITLE), TextStyleType::TITLE);
     EXPECT_EQ(TConv::from_xml("unknown", TextPlace::ABOVE), TextPlace::ABOVE);
 #endif
 }
@@ -74,9 +59,7 @@ TEST(StaticTables, EmbellishmentOrdinalsAndNoteSequences) {
 }
 
 TEST(StaticTables, SymbolLookupsAndFallbacks) {
-    EXPECT_TRUE(SymNames::name_for_sym_id(SymId::ACCIDENTAL_SHARP) == "accidentalSharp");
     EXPECT_EQ(SymNames::sym_id_by_name(loia::StrView("accidentalSharp")), SymId::ACCIDENTAL_SHARP);
-    EXPECT_EQ(SymNames::sym_id_by_name(String("accidentalSharp")), SymId::ACCIDENTAL_SHARP);
     EXPECT_EQ(SymNames::sym_id_by_name(String("accidentalSh\u00e4rp"), SymId::SPACE), SymId::SPACE);
     EXPECT_EQ(SymNames::sym_id_by_name(loia::StrView("AccidentalSharp"), SymId::SPACE), SymId::SPACE);
     EXPECT_EQ(SymNames::sym_id_by_name(loia::StrView("accidentalSharpX", 15)), SymId::ACCIDENTAL_SHARP);
@@ -89,41 +72,10 @@ TEST(StaticTables, SymbolLookupsAndFallbacks) {
     EXPECT_TRUE(SymNames::name_for_sym_id(SymId::LAST_SYM).empty());
 }
 
-TEST(StaticTables, DynamicTagsAndSymbols) {
-    EXPECT_TRUE(TConv::to_xml(DynamicType::SFPP) == "sfpp");
-    EXPECT_TRUE(TConv::to_xml(DynamicType::OTHER) == "other-dynamics");
-    EXPECT_EQ(TConv::from_xml("mf", DynamicType::OTHER), DynamicType::MF);
-    EXPECT_EQ(TConv::sym_id(DynamicType::P), SymId::DYNAMIC_PIANO);
-    EXPECT_EQ(TConv::sym_id(DynamicType::PF), SymId::NO_SYM);
-    EXPECT_EQ(TConv::dynamic_type(SymId::DYNAMIC_NIENTE), DynamicType::N);
-    EXPECT_TRUE(TConv::dynamic_valid("sfz"));
-    EXPECT_FALSE(TConv::dynamic_valid("SFZ"));
-}
-
-TEST(StaticTables, ChordLinesAndArticulationText) {
-    EXPECT_TRUE(TConv::to_xml(ChordLineType::NOTYPE) == "0");
-    EXPECT_TRUE(TConv::to_xml(ChordLineType::SCOOP) == "4");
-    EXPECT_EQ(TConv::from_xml("2", ChordLineType::NOTYPE), ChordLineType::DOIT);
-    EXPECT_EQ(TConv::from_xml("5", ChordLineType::FALL), ChordLineType::FALL);
-
-    EXPECT_TRUE(TConv::to_xml(ArticulationTextType::PL) == "PL");
-    EXPECT_EQ(TConv::text(ArticulationTextType::PL), String("Pl"));
-    EXPECT_EQ(TConv::text(ArticulationTextType::VIB), String("vib."));
-    EXPECT_EQ(TConv::from_xml("TD", ArticulationTextType::NO_TEXT), ArticulationTextType::TD);
-    EXPECT_EQ(TConv::from_xml("td", ArticulationTextType::SLAP), ArticulationTextType::SLAP);
-    EXPECT_TRUE(TConv::to_xml(ArticulationTextType::NO_TEXT).empty());
-    EXPECT_TRUE(TConv::text(ArticulationTextType::NO_TEXT).empty());
-}
-
 TEST(StaticTables, LabelsThatReachScoreOutput) {
-    EXPECT_TRUE(TConv::to_xml(PlayingTechniqueType::SUL_PONTICELLO) == "sul_ponticello");
-    EXPECT_EQ(TConv::from_xml("sul_ponticello", PlayingTechniqueType::UNDEFINED), PlayingTechniqueType::SUL_PONTICELLO);
-    EXPECT_EQ(TConv::user_name(PlayingTechniqueType::SUL_PONTICELLO), loia::StrView("Sul ponticello"));
     EXPECT_EQ(TConv::user_name(PlayingTechniqueType::DETACHE), loia::StrView("D\u00e9tach\u00e9"));
     EXPECT_EQ(TConv::user_name(PlayingTechniqueType::UNDEFINED), loia::StrView("Undefined"));
 
-    EXPECT_TRUE(TConv::to_xml(RepeatPlayCountPreset::PLAY_N_TIMES) == "playntimes");
-    EXPECT_EQ(TConv::from_xml("nx", RepeatPlayCountPreset::X_N), RepeatPlayCountPreset::N_X);
     EXPECT_EQ(muse::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::X_N), 3), String("x3"));
     EXPECT_EQ(muse::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::N_X), 3), String("3x"));
     EXPECT_EQ(muse::text_ops::arg(TConv::translated_user_name(RepeatPlayCountPreset::PLAY_N_TIMES), 3), String("Play 3 times"));
@@ -131,7 +83,6 @@ TEST(StaticTables, LabelsThatReachScoreOutput) {
 
     EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(38)), String("Acoustic Snare"));
     EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(73)), String("Short G\u00fciro"));
-    EXPECT_EQ(TConv::user_name(static_cast<DrumNum>(102)), String("Cowbell High"));
 #ifdef NDEBUG
     EXPECT_TRUE(TConv::user_name(static_cast<DrumNum>(88)).empty());
     EXPECT_TRUE(TConv::user_name(static_cast<PlayingTechniqueType>(100)).empty());

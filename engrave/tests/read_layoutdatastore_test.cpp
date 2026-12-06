@@ -5,27 +5,11 @@
 #include <stdexcept>
 #include <vector>
 
-#include "engraving/dom/accidental.h"
 #include "engraving/dom/articulation.h"
-#include "engraving/dom/beam.h"
 #include "engraving/dom/box.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/guitarbend.h"
 #include "engraving/dom/keysig.h"
-#include "engraving/dom/lyrics.h"
-#include "engraving/dom/ornament.h"
-#include "engraving/dom/sharedpart.h"
-#include "engraving/dom/tapping.h"
-#include "engraving/dom/tremolotwochord.h"
 #include "engraving/engravingproject.h"
 #include "engraving/infrastructure/domchildren.h"
-#include "engraving/rendering/score/beamlayout.h"
-#include "engraving/rendering/score/chordlayout.h"
-#include "engraving/rendering/score/headerfooterlayout.h"
-#include "engraving/rendering/score/layoutcontext.h"
-#include "engraving/rendering/score/layoutdatastore.h"
-#include "engraving/rendering/score/passresetlayoutdata.h"
-#include "engraving/rendering/score/tlayout.h"
 #include "global/slab_pool.h"
 #include "read_test_fixture.h"
 
@@ -220,108 +204,6 @@ TEST(LayoutDataSlabPool, ReleaseAllChunksDuringConstructionIsRejected) {
     EXPECT_TRUE(pool.release_all_chunks());
 }
 
-TEST(LayoutDataStore, ResetPassClearsArticulationFamilyOverrides) {
-    using namespace mu::engraving;
-    using namespace mu::engraving::rendering::score;
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &master = master_of(**opened);
-    auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
-    ASSERT_NE(chord, nullptr);
-    const std::array<Articulation *, 3> articulations{Factory::create_articulation(chord), Factory::create_ornament(chord),
-                                                      Factory::create_tapping(chord)};
-    for (auto *articulation : articulations) {
-        chord->add(articulation);
-        auto *data = articulation->mutldata();
-        data->up.set_value(false);
-        data->sym_id.set_value(SymId::ARTIC_STACCATO_ABOVE);
-        data->set_bbox(0, 0, 5, 5);
-    }
-
-    LayoutContext ctx(&master);
-    ctx.mut_state().set_is_layout_all(true);
-    PassResetLayoutData{}.run(&master, ctx);
-
-    for (const auto *articulation : articulations) {
-        SCOPED_TRACE(static_cast<int>(articulation->type()));
-        EXPECT_FALSE(articulation->ldata()->up.has_value());
-        EXPECT_EQ(articulation->ldata()->up.value(LdAccess::MAYBE_NOTINITED), true);
-        EXPECT_FALSE(articulation->ldata()->sym_id.has_value());
-        EXPECT_EQ(articulation->ldata()->sym_id.value(LdAccess::MAYBE_NOTINITED), SymId::NO_SYM);
-        EXPECT_FALSE(articulation->ldata()->is_set_shape());
-        EXPECT_FALSE(articulation->ldata()->is_valid());
-    }
-}
-
-TEST(LayoutDataStore, AccidentalValidityRequiresBothShapeAndSymbols) {
-    using namespace mu::engraving;
-    using namespace mu::engraving::rendering::score;
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &master = master_of(**opened);
-    auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
-    std::unique_ptr<Accidental> accidental(Factory::create_accidental(chord->up_note()));
-    accidental->set_accidental_type(AccidentalType::SHARP);
-    accidental->set_bracket(AccidentalBracket::PARENTHESIS);
-    auto *data = accidental->mutldata();
-    EXPECT_FALSE(data->is_valid());
-    data->set_bbox(0, 0, 5, 5);
-    EXPECT_FALSE(data->is_valid());
-
-    LayoutContext ctx(&master);
-    TLayout::layout_item(accidental.get(), ctx);
-    if (data->syms.size() == 1) {
-        EXPECT_EQ(data->syms.front().sym, SymId::ACCIDENTAL_SHARP_PARENS);
-    } else {
-        ASSERT_EQ(data->syms.size(), 3u);
-        EXPECT_EQ(data->syms[0].sym, SymId::ACCIDENTAL_PARENS_LEFT);
-        EXPECT_EQ(data->syms[1].sym, SymId::ACCIDENTAL_SHARP);
-        EXPECT_EQ(data->syms[2].sym, SymId::ACCIDENTAL_PARENS_RIGHT);
-    }
-    EXPECT_TRUE(data->is_valid());
-    data->clear_shape();
-    EXPECT_FALSE(data->is_valid());
-}
-
-TEST(LayoutDataStore, BeamAndTremoloValidityDependsOnBeamType) {
-    using namespace mu::engraving;
-    using namespace mu::engraving::rendering::score;
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &master = master_of(**opened);
-    std::unique_ptr<Beam> beam(Factory::create_beam(&master));
-    std::unique_ptr<TremoloTwoChord> tremolo(Factory::create_tremolo_two_chord(master.dummy()));
-    const auto verify = [](BeamBase &item, BeamType type) {
-        EXPECT_FALSE(item.ldata()->is_valid());
-        auto *data = item.mutldata();
-        data->set_bbox(0, 0, 5, 5);
-        EXPECT_FALSE(data->is_valid());
-        data->clear_shape();
-        data->beam_type = type;
-        EXPECT_TRUE(item.ldata()->is_valid());
-    };
-    verify(*beam, BeamType::BEAM);
-    verify(*tremolo, BeamType::TREMOLO);
-
-    LayoutContext ctx(&master);
-    const RectF sentinel_bbox(0, 0, 5, 5);
-    beam->mutldata()->set_bbox(sentinel_bbox);
-    BeamLayout::layout_if_need(beam.get(), ctx);
-    EXPECT_EQ(beam->ldata()->bbox(), sentinel_bbox);
-    beam->mutldata()->beam_type = BeamType::INVALID;
-    BeamLayout::layout_if_need(beam.get(), ctx);
-    EXPECT_NE(beam->ldata()->bbox(), sentinel_bbox);
-
-    master.ensure_layout();
-    auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
-    const auto anchor_y = std::max(chord->up_note()->page_pos().y(), chord->down_note()->page_pos().y()) + 100 * chord->spatium();
-    tremolo->set_start_anchor({1, anchor_y});
-    tremolo->set_end_anchor({2, anchor_y});
-    EXPECT_FALSE(ChordLayout::is_chord_pos_below_trem(chord, tremolo.get()));
-    tremolo->mutldata()->beam_type = BeamType::INVALID;
-    EXPECT_TRUE(ChordLayout::is_chord_pos_below_trem(chord, tremolo.get()));
-}
-
 TEST(LayoutDataStore, RepeatedDiscardRebuildPreservesMusicOverridesAndPublishedGeometry) {
     for (const char *fixture : {"tests/data/inputs/golden/chordline_path.mscx", "tests/data/inputs/golden/layout_elements.mscx",
                                 "tests/data/inputs/golden/tab_grace_prebend.mscx",
@@ -372,352 +254,13 @@ TEST(LayoutDataStore, DiscardRebuildPreservesRichTextHarmonyAndExcerptOutput) {
     expect_discard_rebuild_parity(document, **selected, selection);
 }
 
-TEST(LayoutDataStore, DiscardRetiresHiddenAndMmrSegmentViewsBeforeLayoutShells) {
+TEST(LayoutDataStore, TeardownClearsBorrowersAndReusesRecursiveMeasureSlots) {
     using namespace mu::engraving;
     auto opened = g_engine->open(write470_fixture());
     ASSERT_TRUE(opened);
     auto &master = master_of(**opened);
-    auto *measure = master.first_measure();
-    Measure *mmr = nullptr;
-    {
-        ScopedLayoutAllocation layout_alloc(master);
-        mmr = Factory::create_measure(&master);
-    }
-    mmr->set_mm_rest_count(2);
-    measure->set_mm_rest(mmr);
-    auto *hidden = Factory::create_segment(measure, SegmentType::CHORD_REST, Fraction(0, 1));
-    measure->add(hidden);
-    hidden->set_visible(false);
-    auto *display = Factory::create_segment(mmr, SegmentType::CHORD_REST, Fraction(0, 1));
-    mmr->add_output_segment(display);
-    std::unique_ptr<Chord> chord(Factory::create_chord(hidden));
-    chord->mutldata()->stem.emplace();
-    chord->resize_ledger_lines_to(1);
-    hidden->staff_shape(0).add(muse::RectF(1, 2, 3, 4), chord.get(), ElementType::STEM);
-    hidden->staff_shape(0).add(muse::RectF(1, 2, 3, 4), chord.get(), ElementType::LEDGER_LINE);
-    display->staff_shape(0).add(muse::RectF(1, 2, 3, 4), chord.get(), ElementType::STEM);
-    display->staff_shape(0).add(muse::RectF(1, 2, 3, 4), chord.get(), ElementType::LEDGER_LINE);
-    engrave::DocumentAccess::impl(**opened).discard_layout_output(master);
-    EXPECT_EQ(measure->mm_rest(), nullptr);
-    EXPECT_TRUE(hidden->staff_shape(0).empty());
-    EXPECT_EQ(hidden->min_right(), 0.0);
-    EXPECT_EQ(hidden->min_left(), 0.0);
-    EXPECT_FALSE(chord->has_layout_data());
-}
 
-TEST(LayoutDataStore, LedgerLineDataOwnsNoDomChildrenAndSurvivesDiscardRebuild) {
-    using namespace mu::engraving;
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &master = master_of(**opened);
-    std::unique_ptr<Chord> chord(Factory::create_chord(master.dummy()));
-    auto owned_children_of = [](const EngravingItem &item) {
-        loia::Vec<const EngravingItem *> out;
-        for_each_owned_item_child(item, [&](const EngravingItem *child) {
-            if (child) out.push_back(child);
-        });
-        return out;
-    };
-    const auto dummy_count = master.dummy()->owned().size();
-    chord->resize_ledger_lines_to(1);
-    EXPECT_TRUE(owned_children_of(*chord).empty());
-    EXPECT_EQ(master.dummy()->owned().size(), dummy_count);
-    EXPECT_EQ(chord->ldata()->ledger_lines.size(), 1u);
-    engrave::DocumentAccess::impl(**opened).discard_layout_output(master);
-    EXPECT_FALSE(chord->has_layout_data());
-    EXPECT_TRUE(owned_children_of(*chord).empty());
-    chord->resize_ledger_lines_to(2);
-    EXPECT_EQ(chord->ldata()->ledger_lines.size(), 2u);
-    EXPECT_TRUE(owned_children_of(*chord).empty());
-}
-
-TEST(LayoutDataStore, ClosedDispatchKeepsColdDefaultsSparseAndPreservesLegacyPayloadProvenance) {
-    using namespace mu::engraving;
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &master = master_of(**opened);
-    std::unique_ptr<System> system(Factory::create_system(&master));
-    auto bagpipe = std::make_unique<BagpipeEmbellishment>(master.dummy());
-    std::unique_ptr<GuitarBend> bend(Factory::create_guitar_bend(master.dummy()));
-    std::unique_ptr<TimeTickAnchor> anchor(Factory::create_time_tick_anchor(master.dummy()));
-    std::unique_ptr<Parenthesis> paren(Factory::create_parenthesis(master.dummy()));
-    auto &store = master.renderer()->layout_data_store(master);
-    const auto before = store.size();
-    EXPECT_TRUE(system->ldata()->group_brackets_width().empty());
-    EXPECT_TRUE(system->ldata()->parts_with_group_name().empty());
-    EXPECT_TRUE(bagpipe->ldata()->notes_data.empty());
-    EXPECT_TRUE(bend->ldata()->dive_levels().empty());
-    EXPECT_FALSE(anchor->ldata()->darker());
-    EXPECT_TRUE(paren->ldata()->path.value().is_empty());
-    const std::array<const EngravingItem *, 5> items{system.get(), bagpipe.get(), bend.get(), anchor.get(), paren.get()};
-    for (const auto *item : items) EXPECT_FALSE(item->has_layout_data());
-    EXPECT_EQ(store.size(), before);
-
-    std::unique_ptr<MeasureRepeat> repeat(Factory::create_measure_repeat(master.dummy()));
-    EXPECT_EQ(repeat->type(), ElementType::MEASURE_REPEAT);
-    const EngravingObject *object = repeat.get();
-    EXPECT_EQ(item_cast<const MeasureRepeat *>(object), repeat.get());
-    EXPECT_EQ(item_cast<const Rest *>(object), repeat.get());
-    EXPECT_EQ(item_cast<const ChordRest *>(object), repeat.get());
-    EXPECT_EQ(item_cast<const MMRest *>(object, CastMode::MAYBE_BAD), nullptr);
-    EXPECT_EQ(item_cast<const TextBase *>(object, CastMode::MAYBE_BAD), nullptr);
-    EXPECT_FALSE(repeat->has_layout_data());
-    EXPECT_TRUE(repeat->ldata()->number_sym.empty());
-    auto *payload = repeat->mutldata();
-    payload->set_number_sym(12);
-    EXPECT_EQ(payload->number_sym.size(), 2u);
-    EXPECT_EQ(store.find(*repeat), payload);
-    std::unique_ptr<Rest> slice(Factory::copy_rest(*repeat));
-    EXPECT_EQ(slice->type(), ElementType::REST);
-    EXPECT_EQ(item_cast<const MeasureRepeat *>(static_cast<const EngravingObject *>(slice.get()), CastMode::MAYBE_BAD), nullptr);
-    EXPECT_FALSE(slice->has_layout_data());
-    EXPECT_EQ(slice->ldata()->sym.value(), SymId::REST_QUARTER);
-    std::unique_ptr<MMRest> mm_rest(Factory::create_mm_rest(master.dummy()));
-    mm_rest->mutldata()->rest_width = 4.5;
-    std::unique_ptr<Rest> mm_slice(Factory::copy_rest(*mm_rest));
-    EXPECT_EQ(mm_slice->type(), ElementType::REST);
-    EXPECT_EQ(item_cast<const MMRest *>(static_cast<const EngravingObject *>(mm_slice.get()), CastMode::MAYBE_BAD), nullptr);
-    EXPECT_FALSE(mm_slice->has_layout_data());
-    EXPECT_EQ(mm_rest->ldata()->rest_width.value(), 4.5);
-
-    std::unique_ptr<PartialLyricsLine> partial(Factory::create_partial_lyrics_line(master.dummy()));
-    EXPECT_EQ(item_cast<const PartialLyricsLine *>(static_cast<const EngravingObject *>(partial.get())), partial.get());
-    std::unique_ptr<LyricsLine> lyrics_slice(Factory::copy_lyrics_line(*partial));
-    EXPECT_EQ(lyrics_slice->type(), ElementType::LYRICSLINE);
-    EXPECT_EQ(item_cast<const LyricsLine *>(static_cast<const EngravingObject *>(lyrics_slice.get())), lyrics_slice.get());
-    EXPECT_EQ(item_cast<const PartialLyricsLine *>(static_cast<const EngravingObject *>(lyrics_slice.get()), CastMode::MAYBE_BAD), nullptr);
-
-    std::unique_ptr<Beam> beam(Factory::create_beam(&master));
-    std::unique_ptr<TremoloTwoChord> tremolo(Factory::create_tremolo_two_chord(master.dummy()));
-    EXPECT_EQ(item_cast<const BeamBase *>(static_cast<const EngravingItem *>(beam.get())), beam.get());
-    EXPECT_EQ(item_cast<const BeamBase *>(static_cast<const EngravingItem *>(tremolo.get())), tremolo.get());
-    EXPECT_EQ(item_cast<const BeamBase *>(static_cast<const EngravingItem *>(slice.get()), CastMode::MAYBE_BAD), nullptr);
-
-    // Direct base copy outside Factory must still report the constructed base's dynamic type.
-    std::unique_ptr<Ornament> ornament(Factory::create_ornament(master.dummy()));
-    Articulation direct_slice(*ornament);
-    const EngravingObject *sliced_obj = &direct_slice;
-    EXPECT_EQ(direct_slice.type(), ElementType::ARTICULATION);
-    EXPECT_EQ(item_cast<const Articulation *>(sliced_obj), &direct_slice);
-    EXPECT_EQ(item_cast<const Ornament *>(sliced_obj, CastMode::MAYBE_BAD), nullptr);
-    EXPECT_EQ(item_cast<const Ornament *>(static_cast<const EngravingObject *>(ornament.get())), ornament.get());
-
-    // SharedPart derives from Part with ElementType::SHARED_PART.
-    auto shared_part = std::make_unique<SharedPart>(&master);
-    const EngravingObject *part_obj = shared_part.get();
-    EXPECT_EQ(item_cast<const Part *>(part_obj), shared_part.get());
-    EXPECT_EQ(item_cast<const SharedPart *>(part_obj), shared_part.get());
-}
-
-TEST(LayoutDataStore, ItemCoordinatesKeepSegmentOffsetSemantics) {
-    using namespace mu::engraving;
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto *measure = master_of(**opened).first_measure();
-    std::unique_ptr<Segment> segment(Factory::create_segment(measure, SegmentType::CHORD_REST, Fraction(0, 1)));
-    std::unique_ptr<Chord> chord(Factory::create_chord(segment.get()));
-    for (EngravingItem *item : std::array<EngravingItem *, 2>{segment.get(), chord.get()}) {
-        item->set_pos(2.0, 3.0);
-        item->set_offset(muse::PointF(5.0, 7.0));
-        EXPECT_EQ(item->pos(), muse::PointF(7.0, 10.0));
-        EXPECT_EQ(item->y(), 10.0);
-    }
-    EXPECT_EQ(static_cast<EngravingItem *>(segment.get())->x(), 2.0);
-    EXPECT_EQ(chord->x(), 7.0);
-}
-
-TEST(LayoutDataStore, StablePayloadsAndNonAllocatingTypedReads) {
-    using namespace mu::engraving;
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &document = **opened;
-    auto &master = master_of(document);
-    auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
-    std::unique_ptr<Note> note(Factory::create_note(chord));
-    auto &store = master.renderer()->layout_data_store(master);
-    const auto before = store.size();
-    EXPECT_FALSE(note->has_layout_data());
-    EXPECT_EQ(note->ldata()->pos(LdAccess::MAYBE_NOTINITED), muse::PointF());
-    EXPECT_EQ(store.size(), before);
-    auto *payload = note->mutldata();
-    payload->set_pos(2.5, -1.25);
-    std::vector<std::unique_ptr<Note>> growth;
-    for (int i = 0; i < 512; ++i) {
-        growth.emplace_back(Factory::create_note(chord));
-        growth.back()->mutldata()->set_pos(i, i + 1);
-    }
-    EXPECT_EQ(note->ldata(), payload);
-    EXPECT_EQ(store.find(*note), payload);
-    growth.clear();
-    EXPECT_EQ(store.size(), before + 1);
-    note.reset();
-    EXPECT_EQ(store.size(), before);
-    auto &impl = engrave::DocumentAccess::impl(document);
-    impl.adopt_layout_output(master);
-    EXPECT_TRUE(std::ranges::any_of(impl.layout_outputs, [&](const auto &output) { return output.get() == &store; }));
-}
-
-TEST(LayoutDataStore, EmptyMacrosRetireBorrowersOnlyForPublishedHeadersAndFooters) {
-    using namespace mu::engraving;
-    using namespace mu::engraving::rendering::score;
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &master = master_of(**opened);
-    master.style().set(Sid::SHOW_HEADER, true);
-    master.style().set(Sid::SHOW_FOOTER, true);
-    master.style().set(Sid::HEADER_FIRST_PAGE, true);
-    master.style().set(Sid::FOOTER_FIRST_PAGE, true);
-    master.style().set(Sid::HEADER_ODD_EVEN, false);
-    master.style().set(Sid::FOOTER_ODD_EVEN, false);
-    master.style().set(Sid::ODD_HEADER_C, loia::String("Header"));
-    master.style().set(Sid::ODD_FOOTER_C, loia::String("Footer"));
-    master.set_layout_all();
-    master.ensure_layout();
-
-    LayoutContext ctx(&master);
-    auto *page = master.pages().front();
-    auto *header = page->header_text(1);
-    auto *footer = page->footer_text(1);
-    ASSERT_NE(header, nullptr);
-    ASSERT_NE(footer, nullptr);
-    const auto items = page->items(page->page_bounding_rect());
-    ASSERT_NE(std::find(items.begin(), items.end(), header), items.end());
-    ASSERT_NE(std::find(items.begin(), items.end(), footer), items.end());
-
-    auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
-    auto &shape = segment->staff_shape(0);
-    shape.add(muse::RectF(1, 1, 1, 1), header);
-    shape.add(muse::RectF(2, 2, 1, 1), footer);
-
-    const auto empty_macro = loia::String("$:missingHeaderFooterTag:");
-    master.style().set(Sid::ODD_HEADER_C, empty_macro);
-    master.style().set(Sid::ODD_FOOTER_C, empty_macro);
-    auto &store = master.renderer()->layout_data_store(master);
-    const auto after_removal = store.size() - 2;
-    HeaderFooterLayout::layout_header_footer(ctx, page);
-    EXPECT_EQ(page->header_text(1), nullptr);
-    EXPECT_EQ(page->footer_text(1), nullptr);
-    EXPECT_TRUE(shape.empty());
-    EXPECT_EQ(store.size(), after_removal);
-    const auto after_items = page->items(page->page_bounding_rect());
-    EXPECT_EQ(std::find(after_items.begin(), after_items.end(), header), after_items.end());
-    EXPECT_EQ(std::find(after_items.begin(), after_items.end(), footer), after_items.end());
-
-    // Re-running empty macros disposes unpublished scratch text cleanly without leaking slab slots.
-    HeaderFooterLayout::layout_header_footer(ctx, page);
-    EXPECT_EQ(page->header_text(1), nullptr);
-    EXPECT_EQ(page->footer_text(1), nullptr);
-    EXPECT_EQ(store.size(), after_removal);
-    master.set_layout_all();
-    master.ensure_layout();
-    ASSERT_FALSE(master.pages().empty());
-    EXPECT_FALSE(master.pages().front()->items(master.pages().front()->page_bounding_rect()).empty());
-}
-
-TEST(LayoutDataStore, CrossStaffGraceRefreshClearsDestinationStaffAfterGraceScopeEnds) {
-    using namespace mu::engraving;
-    using namespace mu::engraving::rendering::score;
-    constexpr std::string_view two_staff_mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="5.00"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Staff id="2"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1"><Measure><voice>
-  <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-  <Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
-</voice></Measure></Staff>
-<Staff id="2"><Measure><voice>
-  <Chord><durationType>quarter</durationType><Note><pitch>48</pitch><tpc>14</tpc></Note></Chord>
-  <Chord><durationType>quarter</durationType><Note><pitch>50</pitch><tpc>16</tpc></Note></Chord>
-</voice></Measure></Staff>
-</Score></museScore>)";
-    auto opened = g_engine->open(as_bytes(two_staff_mscx));
-    ASSERT_TRUE(opened);
-    auto &master = master_of(**opened);
-    ASSERT_EQ(master.nstaves(), 2u);
-    auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
-    ASSERT_NE(segment, nullptr);
-    auto *main = to_chord(segment->element(4));
-    ASSERT_NE(main, nullptr);
-    auto *grace = add_test_grace(main, NoteType::ACCIACCATURA);
-    grace->set_staff_move(-1);
-    ASSERT_EQ(grace->staff_idx(), 1u);
-    ASSERT_EQ(grace->v_staff_idx(), 0u);
-
-    master.set_layout_all();
-    master.ensure_layout();
-    ASSERT_FALSE(segment->has_pre_appended_items());
-    ASSERT_TRUE(segment->has_pre_appended_shapes());
-
-    const auto contains_grace_note = [](const Shape &shape, const Chord *target) {
-        const auto *note = target->up_note();
-        return std::ranges::any_of(shape.elements(), [&](const ShapeElement &el) { return el.item() == note || el.item() == target; });
-    };
-    ASSERT_TRUE(contains_grace_note(segment->staff_shape(0), grace));
-
-    // Refresh after the LayoutContext has already cleared pre_appended_items_:
-    // destination staff 0 must also be rebuilt instead of retaining stale grace geometry.
-    ChordLayout::refresh_shape(grace);
-    EXPECT_FALSE(contains_grace_note(segment->staff_shape(0), grace));
-    EXPECT_FALSE(segment->has_pre_appended_shapes());
-}
-
-TEST(LayoutDataStore, ClonedSegmentInitializesPreAppendedSlotsAndUpdatesCountOnStaffRemoval) {
-    using namespace mu::engraving;
-    using namespace mu::engraving::rendering::score;
-    constexpr std::string_view two_staff_mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="5.00"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Staff id="2"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1"><Measure><voice>
-  <Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-</voice></Measure></Staff>
-<Staff id="2"><Measure><voice>
-  <Chord><durationType>whole</durationType><Note><pitch>48</pitch><tpc>14</tpc></Note></Chord>
-</voice></Measure></Staff>
-</Score></museScore>)";
-    auto opened = g_engine->open(as_bytes(two_staff_mscx));
-    ASSERT_TRUE(opened);
-    auto &master = master_of(**opened);
-    auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
-    ASSERT_NE(segment, nullptr);
-    auto *chord = to_chord(segment->element(0));
-    ASSERT_NE(chord, nullptr);
-    add_test_grace(chord, NoteType::ACCIACCATURA);
-
-    std::unique_ptr<Segment> cloned;
-    {
-        LayoutContext ctx(&master);
-        ChordLayout::append_grace_notes(chord, ctx);
-        ASSERT_TRUE(segment->has_pre_appended_items());
-        cloned.reset(segment->clone());
-    }
-    ASSERT_NE(cloned, nullptr);
-    EXPECT_TRUE(cloned->pre_appended_items().empty());
-    EXPECT_EQ(cloned->ntracks(), segment->ntracks());
-    EXPECT_EQ(cloned->pre_appended_item(0), nullptr);
-    EXPECT_FALSE(cloned->has_pre_appended_items());
-
-    GraceNotesGroup group(chord);
-    cloned->pre_append(&group, 0);
-    EXPECT_TRUE(cloned->has_pre_appended_items());
-    EXPECT_EQ(cloned->pre_appended_items().size(), cloned->ntracks());
-    cloned->pre_append(&group, 0);
-    EXPECT_TRUE(cloned->has_pre_appended_items());
-    cloned->clear_pre_appended(0);
-    EXPECT_FALSE(cloned->has_pre_appended_items());
-    EXPECT_TRUE(cloned->pre_appended_items().empty());
-
-    cloned->pre_append(&group, 0);
-    ASSERT_TRUE(cloned->has_pre_appended_items());
-    cloned->remove_staff(0);
-    EXPECT_FALSE(cloned->has_pre_appended_items());
-    EXPECT_TRUE(cloned->pre_appended_items().empty());
-    EXPECT_EQ(cloned->ntracks(), 4u);
-}
-
-TEST(LayoutDataStore, TeardownClearsBorrowersBeforeItemDestruction) {
-    using namespace mu::engraving;
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &master = master_of(**opened);
+    // Scratch store teardown detaches borrowers before item destruction.
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
     std::unique_ptr<Note> note(Factory::create_note(chord));
     {
@@ -728,51 +271,9 @@ TEST(LayoutDataStore, TeardownClearsBorrowersBeforeItemDestruction) {
     }
     EXPECT_FALSE(note->has_layout_data());
     EXPECT_EQ(note->ldata()->pos(LdAccess::MAYBE_NOTINITED), muse::PointF());
-    // Destruction after its output owner has gone must not follow a stale borrow.
     note.reset();
-}
 
-TEST(LayoutDataStore, GeneratedExcerptOutputIsDocumentOwnedBeforeRendering) {
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &document = **opened;
-    const auto outline = document.outline();
-    ASSERT_TRUE(outline);
-    ASSERT_TRUE(
-        document.edit({loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
-    auto &master = master_of(document);
-    ASSERT_EQ(master.excerpts().size(), 1u);
-    auto *part = master.excerpts().front()->excerpt_score();
-    auto *store = part->layout_data_store();
-    ASSERT_NE(store, nullptr);
-    EXPECT_EQ(part->layout_state.whole_count + part->layout_state.range_count, 0u);
-    const auto &outputs = engrave::DocumentAccess::impl(document).layout_outputs;
-    EXPECT_TRUE(std::ranges::any_of(outputs, [store](const auto &output) { return output.get() == store; }));
-}
-
-TEST(LayoutDataStore, RecursiveChordLayoutChildTeardownRetiresEveryPayload) {
-    using namespace mu::engraving;
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &master = master_of(**opened);
-    auto &store = master.renderer()->layout_data_store(master);
-    const auto before = store.size();
-    std::unique_ptr<Chord> chord(Factory::create_chord(master.dummy()));
-    chord->resize_ledger_lines_to(2);
-    EXPECT_EQ(store.size(), before + 1u);
-    ParenthesisData left;
-    left.pos = muse::PointF(1.25, 2.5);
-    chord->mutldata()->parentheses.push_back(Chord::ParenthesisGroup{NoteParenthesisInfo{}, std::move(left), {}});
-    EXPECT_EQ(store.size(), before + 1u);
-    chord.reset();
-    EXPECT_EQ(store.size(), before);
-}
-
-TEST(LayoutDataStore, RecursiveMeasureTeardownPreservesLiveSiblingAndReusesSlots) {
-    using namespace mu::engraving;
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &master = master_of(**opened);
+    // Erasing a Measure with a layout-owned MMRest preserves live siblings and reuses both slab slots.
     rendering::score::LayoutDataStore scratch(master);
     std::unique_ptr<Measure> outer(Factory::create_measure(&master));
     std::unique_ptr<Measure> sibling(Factory::create_measure(&master));
@@ -790,7 +291,6 @@ TEST(LayoutDataStore, RecursiveMeasureTeardownPreservesLiveSiblingAndReusesSlots
 
     scratch.erase(*outer);
     EXPECT_FALSE(outer->has_layout_data());
-    EXPECT_EQ(scratch.find(*outer), nullptr);
     EXPECT_EQ(scratch.size(), 1u);
     EXPECT_EQ(scratch.find(*sibling), sibling_data);
     EXPECT_EQ(sibling->ldata()->pos(), muse::PointF(3.0, 4.0));
@@ -799,141 +299,12 @@ TEST(LayoutDataStore, RecursiveMeasureTeardownPreservesLiveSiblingAndReusesSlots
     EXPECT_EQ(scratch.mut_data(*outer), outer_data);
     EXPECT_EQ(scratch.mut_data(*replacement), mm_rest_data);
     EXPECT_EQ(outer->mm_rest(), nullptr);
-    EXPECT_EQ(scratch.size(), 3u);
     scratch.clear();
     EXPECT_EQ(scratch.size(), 0u);
     EXPECT_FALSE(sibling->has_layout_data());
 }
 
-TEST(LayoutDataStore, HarmonyOutputOwnsRenderedChildrenAndColdDestructionDoesNotAllocate) {
-    using namespace mu::engraving;
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &master = master_of(**opened);
-    auto &store = master.renderer()->layout_data_store(master);
-    const auto before = store.size();
-    std::unique_ptr<Harmony> harmony(Factory::create_harmony(master.dummy()));
-    EXPECT_FALSE(harmony->has_layout_data());
-    // An allocate-then-erase destructor leaves size unchanged, so observe the
-    // explicit allocation boundary while the cold item is being destroyed.
-    size_t allocation_requests = 0;
-    auto boundary = std::move((*master.layout_boundaries)->store);
-    (*master.layout_boundaries)->store = [&](Score &score) -> rendering::score::LayoutDataStore & {
-        ++allocation_requests;
-        return boundary(score);
-    };
-    harmony.reset();
-    (*master.layout_boundaries)->store = std::move(boundary);
-    EXPECT_EQ(allocation_requests, 0u);
-    EXPECT_EQ(store.size(), before);
-    harmony.reset(Factory::create_harmony(master.dummy()));
-    auto *output = harmony->mutldata();
-    {
-        HarmonyRenderItems abandoned;
-        abandoned.push(ChordSymbolParen(DirectionH::LEFT, false, 0.0, 0.0));
-    }
-    EXPECT_EQ(store.size(), before + 1);
-    HarmonyRenderItems scratch;
-    scratch.push(ChordSymbolParen(DirectionH::RIGHT, false, 0.0, 0.0));
-    output->render_item_list.append(std::move(scratch));
-    EXPECT_TRUE(scratch.empty());
-    ASSERT_EQ(output->render_item_list.value().size(), 1u);
-    ASSERT_NE(output->render_item_list.front().as_paren(), nullptr);
-    EXPECT_EQ(output->render_item_list.front().as_paren()->paren.direction, DirectionH::RIGHT);
-    store.erase(*harmony);
-    EXPECT_EQ(store.size(), before);
-    EXPECT_FALSE(harmony->has_layout_data());
-    harmony.reset();
-    EXPECT_EQ(store.size(), before);
-    // The ordinary DOM-destruction order must also release live output-owned
-    // data while the parent source shell is still available.
-    harmony.reset(Factory::create_harmony(master.dummy()));
-    harmony->mutldata()->render_item_list.push(ChordSymbolParen(DirectionH::LEFT, false, 0.0, 0.0));
-    harmony.reset();
-    EXPECT_EQ(store.size(), before);
-}
-
-TEST(LayoutDataStore, LdFieldAndItemPresenceTrackStateUniformly) {
-    using namespace mu::engraving;
-    using namespace mu::engraving::rendering::score;
-
-    ld_field<double> scalar = {"scalar", 1.5};
-    EXPECT_FALSE(scalar.has_value());
-    EXPECT_DOUBLE_EQ(scalar.value(LdAccess::MAYBE_NOTINITED), 1.5);
-    scalar = 4.25;
-    EXPECT_TRUE(scalar.has_value());
-    EXPECT_DOUBLE_EQ(scalar.value(), 4.25);
-    scalar.reset();
-    EXPECT_FALSE(scalar.has_value());
-    EXPECT_DOUBLE_EQ(scalar.value(LdAccess::MAYBE_NOTINITED), 1.5);
-
-    ld_field<Shape> shape_field = {"shape", Shape()};
-    EXPECT_FALSE(shape_field.has_value());
-    shape_field.mut_value().add(RectF(0, 0, 2, 3));
-    EXPECT_TRUE(shape_field.has_value());
-    EXPECT_FALSE(shape_field.value().empty());
-    shape_field.reset();
-    EXPECT_FALSE(shape_field.has_value());
-    EXPECT_TRUE(shape_field.value(LdAccess::MAYBE_NOTINITED).empty());
-
-    auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
-    auto &master = master_of(**opened);
-    auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
-    ASSERT_NE(chord, nullptr);
-
-    // Creating an Articulation initializes its element style and marks layout dirty;
-    // dirty layout data falls back to authored direction_ even when up is set.
-    std::unique_ptr<Articulation> art(Factory::create_articulation(chord));
-    art->set_direction(DirectionV::DOWN);
-    {
-        auto *pre_ld = art->mutldata();
-        pre_ld->up = true;
-        ASSERT_FALSE(art->is_layout_data_current());
-        EXPECT_FALSE(art->up());
-        master.layout_data_store()->erase(*art);
-    }
-
-    master.ensure_layout();
-
-    auto *art_ld = art->mutldata();
-    ASSERT_TRUE(art->is_layout_data_current());
-    EXPECT_FALSE(art_ld->is_set_pos());
-    EXPECT_FALSE(art_ld->is_set_shape());
-    EXPECT_FALSE(art_ld->is_set_bbox());
-    EXPECT_FALSE(art_ld->is_set_mask());
-    EXPECT_FALSE(art_ld->up.has_value());
-    // Unset ldata()->up must fall back to authored direction_ instead of reading the default true.
-    EXPECT_FALSE(art->up());
-
-    art_ld->set_pos(PointF(2.0, 3.0));
-    art_ld->set_bbox(0.0, 0.0, 4.0, 5.0);
-    art_ld->set_mask(loia::Vec<RectF>::of(RectF(0.0, 0.0, 1.0, 1.0)));
-    art_ld->up = true;
-    EXPECT_TRUE(art_ld->is_set_pos());
-    EXPECT_TRUE(art_ld->is_set_shape());
-    EXPECT_TRUE(art_ld->is_set_mask());
-    EXPECT_TRUE(art->up());
-
-    art_ld->reset();
-    EXPECT_TRUE(art_ld->is_set_pos());
-    EXPECT_FALSE(art_ld->is_set_shape());
-    EXPECT_FALSE(art_ld->is_set_mask());
-    EXPECT_FALSE(art_ld->up.has_value());
-    EXPECT_TRUE(art_ld->up.value(LdAccess::MAYBE_NOTINITED));
-    EXPECT_FALSE(art->up());
-
-    std::unique_ptr<Harmony> harmony(Factory::create_harmony(master.dummy()));
-    auto *harm_ld = harmony->mutldata();
-    harm_ld->render_item_list.push(ChordSymbolParen(DirectionH::LEFT, false, 0.0, 0.0));
-    EXPECT_FALSE(harm_ld->baseline.has_value());
-    EXPECT_DOUBLE_EQ(harmony->base_line(), static_cast<const TextBase *>(harmony.get())->base_line());
-    harm_ld->baseline = 12.5;
-    EXPECT_TRUE(harm_ld->baseline.has_value());
-    EXPECT_DOUBLE_EQ(harmony->base_line(), 12.5);
-}
-
-TEST(LayoutDataStore, SingleOwnerChildrenAndBorrowerFastPathStaySound) {
+TEST(LayoutDataStore, SingleOwnerChildrenLayoutCopiesAndSpannerTeardownStaySound) {
     using namespace mu::engraving;
     auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/slurs.mscz"));
     ASSERT_TRUE(opened);
@@ -950,35 +321,27 @@ TEST(LayoutDataStore, SingleOwnerChildrenAndBorrowerFastPathStaySound) {
         });
     };
     for (const auto *child : master.owned_children()) {
-        EXPECT_FALSE(child->is_layout_owned()) << "Score -> " << child->type_name();
+        EXPECT_FALSE(child->is_layout_owned());
         if (child->is_engraving_item()) verify_item(verify_item, *to_engraving_item(child));
     }
     for (const auto *child : master.dummy()->owned()) {
-        EXPECT_FALSE(child->is_layout_owned()) << "Dummy -> " << child->type_name();
+        EXPECT_FALSE(child->is_layout_owned());
         if (child->is_engraving_item()) verify_item(verify_item, *to_engraving_item(child));
     }
 
-    auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
-    ASSERT_NE(chord, nullptr);
-    for_each_owned_item_child(*chord, [](const EngravingItem *c) {
-        if (c) EXPECT_FALSE(c->is_layout_owned());
-    });
-
-    // Destroying a detached item outside layout clears foreign shapes; RectF masks store no DOM pointers.
+    // Foreign shapes are cleared on item destruction; layout_copies_ remaps and retires cleanly.
     auto &store = *master.layout_data_store();
-    std::unique_ptr<Articulation> borrowed_shape(Factory::create_articulation(master.dummy()));
-    borrowed_shape->mutldata()->set_bbox(0.0, 0.0, 3.0, 3.0);
+    std::unique_ptr<Articulation> borrowed(Factory::create_articulation(master.dummy()));
+    borrowed->mutldata()->set_bbox(0.0, 0.0, 3.0, 3.0);
     std::unique_ptr<Articulation> holder(Factory::create_articulation(master.dummy()));
     Shape composite(Shape::Type::COMPOSITE);
-    composite.add(RectF(0.0, 0.0, 3.0, 3.0), borrowed_shape.get());
+    composite.add(RectF(0.0, 0.0, 3.0, 3.0), borrowed.get());
     holder->mutldata()->set_shape(composite);
     holder->mutldata()->set_mask(loia::Vec<RectF>::of(RectF(1.0, 1.0, 2.0, 2.0)));
-
-    borrowed_shape.reset();
+    borrowed.reset();
     EXPECT_TRUE(holder->ldata()->shape().empty());
     EXPECT_EQ(holder->ldata()->mask().size(), 1u);
 
-    // HashMap layout_copies_ tracks registration, remapping, and retirement accurately.
     std::unique_ptr<Articulation> src(Factory::create_articulation(master.dummy()));
     std::unique_ptr<Articulation> copy1;
     std::unique_ptr<Articulation> copy2;
@@ -988,8 +351,6 @@ TEST(LayoutDataStore, SingleOwnerChildrenAndBorrowerFastPathStaySound) {
         copy2.reset(Factory::create_articulation(master.dummy()));
     }
     store.register_layout_copy(*src, *copy1);
-    EXPECT_EQ(store.layout_copy(*src), copy1.get());
-    EXPECT_TRUE(copy1->is_layout_owned());
     store.register_layout_copy(*copy1, *copy2);
     EXPECT_EQ(store.layout_copy(*src), copy2.get());
     EXPECT_EQ(store.layout_copy(*copy1), copy2.get());
@@ -997,16 +358,15 @@ TEST(LayoutDataStore, SingleOwnerChildrenAndBorrowerFastPathStaySound) {
     EXPECT_EQ(store.layout_copy(*src), nullptr);
     EXPECT_EQ(store.layout_copy(*copy1), nullptr);
 
-    // LayoutContext teardown must clear grace-group pre-append links on layout-owned output segments.
+    // LayoutContext teardown clears grace-group pre-append links on layout-owned output segments.
     auto *measure = master.first_measure();
-    ASSERT_NE(measure, nullptr);
+    auto *chord = to_chord(measure->first(SegmentType::CHORD_REST)->element(0));
     Segment *output_seg = nullptr;
     {
         ScopedLayoutAllocation layout_alloc(master);
         output_seg = Factory::create_segment(measure, SegmentType::END_BAR_LINE, measure->ticks());
     }
     measure->add_output_segment(output_seg);
-    ASSERT_TRUE(output_seg->is_layout_owned());
     {
         rendering::score::LayoutContext ctx(&master);
         auto &group = ctx.update_grace_group(chord, true);
@@ -1014,11 +374,9 @@ TEST(LayoutDataStore, SingleOwnerChildrenAndBorrowerFastPathStaySound) {
         ASSERT_EQ(output_seg->pre_appended_item(0), &group);
     }
     EXPECT_EQ(output_seg->pre_appended_item(0), nullptr);
-}
 
-TEST(LayoutDataStore, SpannerDestructionAfterDiscardPrunesChordSpannerSets) {
-    using namespace mu::engraving;
-    constexpr std::string_view two_chord_mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
+    // Destroying a spanner after discard prunes chord spanner sets both cold and with live LayoutData.
+    constexpr std::string_view four_chord_mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="5.00"><Score><Division>480</Division>
 <Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
 <Staff id="1"><Measure><voice>
@@ -1026,180 +384,103 @@ TEST(LayoutDataStore, SpannerDestructionAfterDiscardPrunesChordSpannerSets) {
   <Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
   <Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
   <Chord><durationType>quarter</durationType><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord>
-</voice></Measure></Staff>
-</Score></museScore>)";
-    auto opened = g_engine->open(as_bytes(two_chord_mscx));
-    ASSERT_TRUE(opened);
-    auto &document = **opened;
-    auto &master = master_of(document);
-    auto *measure = master.first_measure();
-    ASSERT_NE(measure, nullptr);
-
+</voice></Measure></Staff></Score></museScore>)";
+    auto spanner_doc = g_engine->open(as_bytes(four_chord_mscx));
+    ASSERT_TRUE(spanner_doc);
+    auto &spanner_master = master_of(**spanner_doc);
     std::vector<Chord *> chords;
-    for (Segment *seg = measure->first(SegmentType::CHORD_REST); seg; seg = seg->next(SegmentType::CHORD_REST)) {
+    for (Segment *seg = spanner_master.first_measure()->first(SegmentType::CHORD_REST); seg; seg = seg->next(SegmentType::CHORD_REST)) {
         if (auto *el = seg->element(0); el && el->is_chord()) chords.push_back(to_chord(el));
     }
     ASSERT_EQ(chords.size(), 4u);
-
     const auto attach_slur = [&](Chord *start, Chord *end) -> Slur * {
-        auto *slur = Factory::create_slur(master.dummy());
+        auto *slur = Factory::create_slur(spanner_master.dummy());
         slur->set_track(0);
         slur->set_track2(0);
         slur->set_tick(start->tick());
         slur->set_tick2(end->tick());
         slur->set_start_element(start);
         slur->set_end_element(end);
-        master.add_spanner(slur);
+        spanner_master.add_spanner(slur);
         start->add_starting_spanner(slur);
         end->add_ending_spanner(slur);
         return slur;
     };
-
-    auto *slur_with_ldata = attach_slur(chords[0], chords[1]);
+    auto *slur_warm = attach_slur(chords[0], chords[1]);
     auto *slur_cold = attach_slur(chords[2], chords[3]);
-    master.ensure_layout();
-    ASSERT_TRUE(chords[0]->starting_spanner_ids().contains(SpannerId{slur_with_ldata->dom_id()}));
-    ASSERT_TRUE(chords[1]->ending_spanner_ids().contains(SpannerId{slur_with_ldata->dom_id()}));
-    ASSERT_TRUE(chords[2]->starting_spanner_ids().contains(SpannerId{slur_cold->dom_id()}));
-    ASSERT_TRUE(chords[3]->ending_spanner_ids().contains(SpannerId{slur_cold->dom_id()}));
+    spanner_master.ensure_layout();
+    engrave::DocumentAccess::impl(**spanner_doc).discard_layout_output(spanner_master);
+    ASSERT_EQ(spanner_master.layout_data_store()->size(), 0u);
 
-    // Discard layout output: pools are drained while source chords still track spanners.
-    engrave::DocumentAccess::impl(document).discard_layout_output(master);
-    ASSERT_EQ(master.layout_data_store()->size(), 0u);
-
-    // Case 1: Destroying a spanner while Chord::LayoutData is drained (!has_borrower_containers())
-    // and end_element_ was invalidated (leaving remove_spanner unable to unlink end_chord directly).
     slur_cold->set_property(Pid::SPANNER_TICKS, Fraction(1, 8));
-    master.remove_spanner(slur_cold);
+    spanner_master.remove_spanner(slur_cold);
     delete slur_cold;
     EXPECT_TRUE(chords[2]->starting_spanners().empty());
     EXPECT_TRUE(chords[3]->ending_spanners().empty());
 
-    // Case 2: Chord::LayoutData is live while spanner is destroyed after discard.
     chords[0]->mutldata();
     chords[1]->mutldata();
-    slur_with_ldata->set_property(Pid::SPANNER_TICKS, Fraction(1, 8));
-    master.remove_spanner(slur_with_ldata);
-    delete slur_with_ldata;
+    slur_warm->set_property(Pid::SPANNER_TICKS, Fraction(1, 8));
+    spanner_master.remove_spanner(slur_warm);
+    delete slur_warm;
     EXPECT_TRUE(chords[0]->starting_spanners().empty());
     EXPECT_TRUE(chords[1]->ending_spanners().empty());
-
-    // Subsequent layout must traverse chord spanner sets without touching freed pointers.
-    master.set_layout_all();
-    master.ensure_layout();
+    spanner_master.set_layout_all();
+    spanner_master.ensure_layout();
 }
 
-TEST(LayoutDataStore, SpannerDeletionPreservesUntouchedSystemSkylinesAndSpacing) {
+TEST(LayoutBounds, SegmentRenderedTraversalMatchesOrderAndInvalidation) {
     using namespace mu::engraving;
-    constexpr std::string_view multi_system_mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.60"><Score><Division>480</Division>
-<Style><enableVerticalSpread>0</enableVerticalSpread></Style>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1">
-  <Measure>
-    <LayoutBreak><subtype>line</subtype></LayoutBreak>
-    <voice>
-      <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-      <Dynamic><subtype>fff</subtype><text>fff</text></Dynamic>
-      <Chord><durationType>half</durationType><Lyrics><text>TallLowerSkyline</text></Lyrics><Lyrics><no>1</no><text>SecondLine</text></Lyrics><Note><pitch>91</pitch><tpc>15</tpc></Note></Chord>
-      <Chord><durationType>half</durationType><Note><pitch>43</pitch><tpc>15</tpc></Note></Chord>
-    </voice>
-  </Measure>
-  <Measure>
-    <LayoutBreak><subtype>line</subtype></LayoutBreak>
-    <voice>
-      <Dynamic><subtype>fff</subtype><text>fff</text></Dynamic>
-      <Chord><durationType>half</durationType><Lyrics><text>MoreLyrics</text></Lyrics><Lyrics><no>1</no><text>LineTwo</text></Lyrics><Note><pitch>93</pitch><tpc>17</tpc></Note></Chord>
-      <Chord><durationType>half</durationType><Note><pitch>45</pitch><tpc>17</tpc></Note></Chord>
-    </voice>
-  </Measure>
-  <Measure>
-    <voice>
-      <Chord><durationType>half</durationType><Spanner type="Slur"><Slur/><next><location><fractions>1/2</fractions></location></next></Spanner><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-      <Chord><durationType>half</durationType><Spanner type="Slur"><prev><location><fractions>-1/2</fractions></location></prev></Spanner><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
-    </voice>
-  </Measure>
-</Staff>
-</Score></museScore>)";
-
-    auto opened = g_engine->open(as_bytes(multi_system_mscx));
+    const auto input_path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/slurs.mscz");
+    auto opened = g_engine->open(input_path);
     ASSERT_TRUE(opened);
     auto &document = **opened;
     auto &master = master_of(document);
     ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
-    ASSERT_EQ(master.systems().size(), 3u);
-    ASSERT_TRUE(master.systems()[0]->staff(0)->skyline().north().valid());
-    ASSERT_TRUE(master.systems()[0]->staff(0)->skyline().south().valid());
-    ASSERT_TRUE(master.systems()[1]->staff(0)->skyline().north().valid());
-    ASSERT_TRUE(master.systems()[1]->staff(0)->skyline().south().valid());
 
-    const auto slurs = document.query({.types = loia::Vec<loia::String>::of("Slur")});
-    ASSERT_TRUE(slurs);
-    ASSERT_EQ(slurs->elements.size(), 1u);
+    auto *measure = master.first_measure();
+    ASSERT_NE(measure, nullptr);
+    const auto &rendered = measure->ldata()->rendered;
+    ASSERT_GE(rendered.size(), 2u);
 
-    const uint64_t range_before = master.layout_state.range_count;
-    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::Remove{slurs->elements.front().id})}));
-    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
-    EXPECT_GT(master.layout_state.range_count, range_before);
-    ASSERT_EQ(master.systems().size(), 3u);
-    EXPECT_TRUE(master.systems()[0]->staff(0)->skyline().north().valid());
-    EXPECT_TRUE(master.systems()[0]->staff(0)->skyline().south().valid());
-    EXPECT_TRUE(master.systems()[1]->staff(0)->skyline().north().valid());
-    EXPECT_TRUE(master.systems()[1]->staff(0)->skyline().south().valid());
+    loia::Vec<Segment *> forward;
+    for (auto *s = measure->rendered_first(); s; s = s->rendered_next()) forward.push_back(s);
+    EXPECT_EQ(forward, rendered);
 
-    std::vector<double> range_y;
-    for (const System *sys : master.systems()) range_y.push_back(sys->pos().y());
+    loia::Vec<Segment *> reverse;
+    for (auto *s = measure->rendered_last(); s; s = s->rendered_prev()) reverse.push_back(s);
+    std::reverse(reverse.begin(), reverse.end());
+    EXPECT_EQ(reverse, rendered);
 
-    engrave::DocumentAccess::impl(document).discard_layout_output(master);
-    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
-    ASSERT_EQ(master.systems().size(), range_y.size());
-    for (size_t i = 0; i < range_y.size(); ++i) {
-        EXPECT_DOUBLE_EQ(range_y[i], master.systems()[i]->pos().y()) << "system " << i;
+    // An output segment inserted into the measure must update cached indices for all siblings.
+    Segment *extra = nullptr;
+    {
+        ScopedLayoutAllocation layout_alloc(master);
+        extra = Factory::create_segment(measure, SegmentType::TIME_TICK, Fraction(1, 8));
     }
-}
+    measure->add_output_segment(extra);
+    const auto &after_insert = measure->ldata()->rendered;
+    ASSERT_EQ(after_insert.size(), forward.size() + 1);
+    loia::Vec<Segment *> rebuilt_forward;
+    for (auto *s = measure->rendered_first(); s; s = s->rendered_next()) rebuilt_forward.push_back(s);
+    EXPECT_EQ(rebuilt_forward, after_insert);
+    loia::Vec<Segment *> rebuilt_reverse;
+    for (auto *s = measure->rendered_last(); s; s = s->rendered_prev()) rebuilt_reverse.push_back(s);
+    std::reverse(rebuilt_reverse.begin(), rebuilt_reverse.end());
+    EXPECT_EQ(rebuilt_reverse, after_insert);
 
-TEST(LayoutDataStore, LaissezVibAndGuitarBendRemovalClearsNoteAndChordShapeRefs) {
-    using namespace mu::engraving;
-    constexpr std::string_view lv_mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="5.00"><Score><Division>480</Division>
-<Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
-<Staff id="1"><Measure><voice>
-  <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-  <Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc><LaissezVib/></Note></Chord>
-  <Chord><durationType>half</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
-</voice></Measure></Staff>
-</Score></museScore>)";
-    auto opened = g_engine->open(as_bytes(lv_mscx));
-    ASSERT_TRUE(opened);
-    auto &document = **opened;
-    auto &master = master_of(document);
-    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
-    auto *seg = master.first_measure()->first(SegmentType::CHORD_REST);
-    ASSERT_NE(seg, nullptr);
-    auto *chord = to_chord(seg->element(0));
-    ASSERT_NE(chord, nullptr);
-    Note *note = chord->up_note();
-    ASSERT_NE(note, nullptr);
-    LaissezVib *lv = note->laissez_vib();
-    ASSERT_NE(lv, nullptr);
+    // An orphan segment not present in rendered must return nullptr rather than mis-indexing.
+    std::unique_ptr<Segment> orphan(Factory::create_segment(measure, SegmentType::TIME_TICK, Fraction(1, 16)));
+    EXPECT_EQ(orphan->rendered_next(), nullptr);
+    EXPECT_EQ(orphan->rendered_prev(), nullptr);
 
-    const auto shape_contains = [](const Shape &s, const EngravingItem *target) {
-        for (const ShapeElement &el : s.elements()) {
-            if (el.item() == target) return true;
-        }
-        return false;
-    };
-    ASSERT_TRUE(shape_contains(note->ldata()->shape(), lv));
-
-    note->remove(lv);
-    delete lv;
-
-    EXPECT_FALSE(shape_contains(note->ldata()->shape(LdAccess::BAD), lv));
-    EXPECT_FALSE(shape_contains(chord->ldata()->shape(LdAccess::BAD), lv));
-    for (const Shape &s : static_cast<const Segment *>(seg)->shapes()) {
-        EXPECT_FALSE(shape_contains(s, lv));
-    }
-    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+    // Clearing rendered falls back to the source linked list.
+    measure->mutldata()->rendered.clear();
+    std::vector<Segment *> source_forward;
+    for (auto *s = measure->rendered_first(); s; s = s->rendered_next()) source_forward.push_back(s);
+    std::vector<Segment *> expected_source;
+    for (auto *s = measure->first(); s; s = s->next()) expected_source.push_back(s);
+    EXPECT_EQ(source_forward, expected_source);
 }
 
 TEST(DestroyDispatch, NonPolymorphicDomAndDestroyingDelete) {

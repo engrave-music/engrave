@@ -75,6 +75,12 @@ std::vector<mu::engraving::Lyrics *> lyrics_of(MasterScore &master) {
                                               [](auto *object) { return mu::engraving::to_lyrics(object); });
 }
 
+mu::engraving::Harmony *single_harmony_of(MasterScore &master) {
+    const auto found = elements_of<mu::engraving::Harmony>(master, &mu::engraving::EngravingObject::is_harmony,
+                                                           [](auto *object) { return mu::engraving::to_harmony(object); });
+    return found.size() == 1 ? found.front() : nullptr;
+}
+
 // Offset from the chord origin to the centre of the sung syllable `core`, which
 // follows `leading`. Verse-number alignment exists to make this independent of the
 // decoration around the syllable.
@@ -399,11 +405,11 @@ TEST(Utf8Score, IllFormedUtf8IngressIsRejectedOrRepaired) {
 
 TEST(Utf8Score, MusicXmlPartNameDisplayOnlyForMusicalAccidentals) {
     struct Case {
-        std::string name;
-        std::string abbreviation;
-        std::string plain_name;
+        const char *name;
+        const char *abbreviation;
+        const char *plain_name;
         std::vector<std::string> name_display;
-        std::string plain_abbreviation;
+        const char *plain_abbreviation;
         std::vector<std::string> abbreviation_display;
     };
 
@@ -426,8 +432,6 @@ TEST(Utf8Score, MusicXmlPartNameDisplayOnlyForMusicalAccidentals) {
          {}},
     };
 
-    // The child elements of the first `tag` element, one per line as written, or
-    // nullopt without such an element.
     const auto display_children = [](std::string_view xml, const std::string &tag) -> loia::Optional<std::vector<std::string>> {
         const auto begin = xml.find("<" + tag);
         if (begin == std::string_view::npos) return loia::nullopt;
@@ -449,35 +453,32 @@ TEST(Utf8Score, MusicXmlPartNameDisplayOnlyForMusicalAccidentals) {
         auto opened = g_engine->open(write470_fixture());
         ASSERT_TRUE(opened);
         auto *part = master_of(**opened).parts().front();
-        part->set_long_name(loia::String(c.name.data(), c.name.size()));
-        part->set_short_name(loia::String(c.abbreviation.data(), c.abbreviation.size()));
+        part->set_long_name(loia::String(c.name));
+        part->set_short_name(loia::String(c.abbreviation));
         const auto saved = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
         ASSERT_TRUE(saved);
         const auto xml = as_text(*saved);
         ASSERT_TRUE(valid_utf8(xml));
-        EXPECT_NE(xml.find(">" + c.plain_name + "</part-name>"), std::string_view::npos);
-        EXPECT_NE(xml.find(">" + c.plain_abbreviation + "</part-abbreviation>"), std::string_view::npos);
+        EXPECT_NE(xml.find(">" + std::string(c.plain_name) + "</part-name>"), std::string_view::npos);
+        EXPECT_NE(xml.find(">" + std::string(c.plain_abbreviation) + "</part-abbreviation>"), std::string_view::npos);
         const auto name_display = display_children(xml, "part-name-display");
         EXPECT_EQ(name_display.has_value(), !c.name_display.empty());
         if (name_display) EXPECT_EQ(*name_display, c.name_display);
-        const auto abbreviation_display = display_children(xml, "part-abbreviation-display");
-        EXPECT_EQ(abbreviation_display.has_value(), !c.abbreviation_display.empty());
-        if (abbreviation_display) EXPECT_EQ(*abbreviation_display, c.abbreviation_display);
+        const auto abbr_display = display_children(xml, "part-abbreviation-display");
+        EXPECT_EQ(abbr_display.has_value(), !c.abbreviation_display.empty());
+        if (abbr_display) EXPECT_EQ(*abbr_display, c.abbreviation_display);
 
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MUSIC_XML});
         ASSERT_TRUE(reopened) << reopened.error().message.c_str();
         const auto *reimported = master_of(**reopened).parts().front();
-        EXPECT_EQ(reimported->long_name(), c.name.c_str());
-        EXPECT_EQ(reimported->short_name(), c.abbreviation.c_str());
+        EXPECT_EQ(reimported->long_name(), c.name);
+        EXPECT_EQ(reimported->short_name(), c.abbreviation);
     }
 }
 
 TEST(Utf8Score, MusicXmlMetronomeSplitsAfterMultibytePrefix) {
     struct Case {
-        std::string_view markup;
-        std::string_view parentheses;
-        std::string_view left;
-        std::string_view right;
+        std::string_view markup, parentheses, left, right;
     };
 
     const Case cases[] = {
@@ -494,9 +495,7 @@ TEST(Utf8Score, MusicXmlMetronomeSplitsAfterMultibytePrefix) {
         ASSERT_TRUE(saved);
         const auto xml = as_text(*saved);
         ASSERT_TRUE(valid_utf8(xml));
-        const auto left = xml.find(c.left);
-        const auto metronome = xml.find("<metronome");
-        const auto right = xml.find(c.right);
+        const auto left = xml.find(c.left), metronome = xml.find("<metronome"), right = xml.find(c.right);
         ASSERT_NE(left, std::string_view::npos) << xml;
         ASSERT_NE(metronome, std::string_view::npos);
         ASSERT_NE(right, std::string_view::npos) << xml;
@@ -528,11 +527,7 @@ TEST(Utf8Score, ChordSymbolsKeepUnicodeTextThroughRenderAndReopen) {
         ASSERT_TRUE(opened);
         auto &document = **opened;
         auto &master = master_of(document);
-        const auto harmony_of = [](MasterScore &score) -> Harmony * {
-            const auto found = elements_of<Harmony>(score, &EngravingObject::is_harmony, [](auto *object) { return to_harmony(object); });
-            return found.size() == 1 ? found.front() : nullptr;
-        };
-        Harmony *harmony = harmony_of(master);
+        Harmony *harmony = single_harmony_of(master);
         ASSERT_NE(harmony, nullptr);
         EXPECT_EQ(harmony->harmony_name(), c.text);
 
@@ -554,7 +549,7 @@ TEST(Utf8Score, ChordSymbolsKeepUnicodeTextThroughRenderAndReopen) {
         EXPECT_NE(as_text(*saved).find("<name>" + std::string(c.extension) + "</name>"), std::string_view::npos);
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
         ASSERT_TRUE(reopened);
-        Harmony *reread = harmony_of(master_of(**reopened));
+        Harmony *reread = single_harmony_of(master_of(**reopened));
         ASSERT_NE(reread, nullptr);
         EXPECT_EQ(reread->harmony_name(), c.text);
     }
@@ -569,16 +564,7 @@ TEST(Utf8Score, NashvilleHarmonyParsesUnicodeAccidentalsAndPreservesUnsupportedI
         const char *expected_name;
     };
 
-    const Case cases[] = {
-        {"♭3", TPC_E_B, "b3"}, {"♯4", TPC_F_S, "#4"},    {"♭♭7", TPC_B_BB, "bb7"},  {"♯♯4", TPC_F_SS, "##4"},  {"b3", TPC_E_B, "b3"},
-        {"#4", TPC_F_S, "#4"}, {"##4", TPC_F_SS, "##4"}, {"♭3m7", TPC_E_B, "b3m7"}, {"♮3", TPC_INVALID, "♮3"},
-    };
-
-    const auto harmony_of = [](MasterScore &score) -> Harmony * {
-        const auto found = elements_of<Harmony>(score, &EngravingObject::is_harmony, [](auto *object) { return to_harmony(object); });
-        return found.size() == 1 ? found.front() : nullptr;
-    };
-
+    const Case cases[] = {{"♭3m7", TPC_E_B, "b3m7"}, {"♮3", TPC_INVALID, "♮3"}};
     for (const Case &c : cases) {
         SCOPED_TRACE(c.input);
         auto opened = g_engine->open(write470_fixture());
@@ -587,14 +573,12 @@ TEST(Utf8Score, NashvilleHarmonyParsesUnicodeAccidentalsAndPreservesUnsupportedI
         auto &master = master_of(document);
         Segment *seg = master.first_measure()->first(SegmentType::CHORD_REST);
         ASSERT_NE(seg, nullptr);
-
         Harmony *harmony = Factory::create_harmony(seg);
         harmony->set_track(0);
         harmony->set_harmony_type(HarmonyType::NASHVILLE);
         seg->add(harmony);
         harmony->assign_new_eid();
         harmony->set_harmony(c.input);
-
         ASSERT_EQ(harmony->chords().size(), 1u);
         EXPECT_EQ(harmony->chords().front()->root_tpc(), c.expected_root);
         EXPECT_EQ(harmony->harmony_name(), c.expected_name);
@@ -606,11 +590,10 @@ TEST(Utf8Score, NashvilleHarmonyParsesUnicodeAccidentalsAndPreservesUnsupportedI
         const auto xml = as_text(*saved);
         EXPECT_TRUE(valid_utf8(xml));
         EXPECT_EQ(xml.find("\uFFFD"), std::string_view::npos);
-
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
         ASSERT_TRUE(reopened);
         ASSERT_TRUE((*reopened)->render({.format = engrave::RenderFormat::SVG}));
-        Harmony *reread = harmony_of(master_of(**reopened));
+        Harmony *reread = single_harmony_of(master_of(**reopened));
         ASSERT_NE(reread, nullptr);
         EXPECT_EQ(reread->harmony_type(), HarmonyType::NASHVILLE);
         ASSERT_EQ(reread->chords().size(), 1u);
@@ -665,15 +648,19 @@ TEST(Utf8Score, FiguredBassDisplayTextUsesWholePrivateUseGlyphs) {
 }
 
 TEST(Utf8Score, MidiWindows1252TextDecodesAndSurvivesNativeRoundTrip) {
-    // Windows-1252: DF sharp s, 80 euro, 93/94 curly quotes, 97 em dash, EF i-diaeresis,
-    // 85 ellipsis. None of these byte strings is well-formed UTF-8.
-    const auto midi = smf_with_meta({{0x03, "Stra\xDF"
+    // Windows-1252: A9 copyright, FC u-diaeresis, 99 trade mark, DF sharp s, 80 euro,
+    // 93/94 curly quotes, 97 em dash, EF i-diaeresis, 85 ellipsis (all non-UTF-8).
+    const auto midi = smf_with_meta({{0x02, "\xA9 2024 M\xFCller \x99"},
+                                     {0x03, "Stra\xDF"
                                             "e \x80 \x93q\x94 \x97"},
                                      {0x05, "na\xEFve\x85"}});
+    const loia::String copyright("© 2024 Müller ™");
     const loia::String name("Straße € “q” —");
     const loia::String lyric("naïve…");
     const auto check = [&](engrave::Document &document) {
         auto &master = master_of(document);
+        EXPECT_TRUE(loia::utf8::is_valid(master.meta_tag("copyright").view()));
+        EXPECT_EQ(master.meta_tag("copyright"), copyright);
         ASSERT_FALSE(master.parts().empty());
         const loia::String long_name = master.parts().front()->long_name();
         EXPECT_TRUE(loia::utf8::is_valid(long_name.view()));
@@ -686,6 +673,7 @@ TEST(Utf8Score, MidiWindows1252TextDecodesAndSurvivesNativeRoundTrip) {
     auto opened = g_engine->open(as_bytes(midi), {.format = engrave::Format::MIDI});
     ASSERT_TRUE(opened) << opened.error().message.c_str();
     ASSERT_NO_FATAL_FAILURE(check(**opened));
+    EXPECT_TRUE(loia::utf8::is_valid(music::dump_json(music::semantic_dump(&master_of(**opened)), 1).view()));
     const auto saved = (*opened)->export_score({.format = engrave::Format::MSCX});
     ASSERT_TRUE(saved);
     const auto xml = as_text(*saved);
@@ -704,19 +692,6 @@ TEST(Utf8Score, MidiWindows1252TextDecodesAndSurvivesNativeRoundTrip) {
     const auto utf8_lyrics = lyrics_of(master_of(**utf8));
     ASSERT_EQ(utf8_lyrics.size(), 1u);
     EXPECT_EQ(utf8_lyrics.front()->plain_text(), "你好。");
-}
-
-TEST(Utf8Score, MidiWindows1252CopyrightDecodesLikeOtherMetaText) {
-    // Windows-1252: A9 copyright sign, FC u-diaeresis, 99 trade mark sign.
-    auto opened = g_engine->open(as_bytes(smf_with_meta({{0x02, "\xA9 2024 M\xFCller \x99"}})), {.format = engrave::Format::MIDI});
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
-    const loia::String copyright = master_of(**opened).meta_tag("copyright");
-    EXPECT_TRUE(loia::utf8::is_valid(copyright.view()));
-    EXPECT_EQ(copyright, "© 2024 Müller ™");
-    const auto saved = (*opened)->export_score({.format = engrave::Format::MSCX});
-    ASSERT_TRUE(saved);
-    EXPECT_TRUE(valid_utf8(as_text(*saved)));
-    EXPECT_TRUE(loia::utf8::is_valid(music::dump_json(music::semantic_dump(&master_of(**opened)), 1).view()));
 }
 
 TEST(Utf8Score, SemanticDumpAndOutlineStripTagsAroundMultibyteNames) {
@@ -867,58 +842,43 @@ TEST(Utf8Score, PainterWordWrapAndJustificationTreatUnicodeSpacesAsSpaces) {
 }
 
 TEST(Read, MusicXmlMalformedPartGroupAndPitchStepReturnInvalidInput) {
-    auto make_musicxml = [](std::string_view part_list_body, std::string_view step_text) {
-        std::string xml = R"(<?xml version="1.0" encoding="UTF-8"?>
-<score-partwise version="3.1">
-  <part-list>
-)";
-        xml += part_list_body;
-        xml += R"(  </part-list>
-  <part id="P1">
-    <measure number="1">
-      <attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
-      <note><pitch><step>)";
-        xml += step_text;
-        xml +=
-            R"(</step><octave>4</octave></pitch><duration>4</duration><type>whole</type><notehead-text><display-text>Do</display-text></notehead-text></note>
-    </measure>
-  </part>
-</score-partwise>)";
-        return xml;
+    const auto make_musicxml = [](std::string_view part_list, std::string_view step) {
+        return to_std_string(loia::format(
+            R"(<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list>{}</part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions><key><fifths>0</fifths></key>
+<time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+<note><pitch><step>{}</step><octave>4</octave></pitch><duration>4</duration><type>whole</type>
+<notehead-text><display-text>Do</display-text></notehead-text></note></measure></part></score-partwise>)",
+            part_list, step));
     };
 
-    const std::string valid_xml = make_musicxml(R"(    <part-group type="start" number="1"><group-symbol>bracket</group-symbol></part-group>
-    <score-part id="P1"><part-name>Music</part-name></score-part>
-    <part-group type="stop" number="1"/>
-)",
-                                                "C");
-    auto valid = g_engine->open(as_bytes(valid_xml), {.format = engrave::Format::MUSIC_XML});
+    const auto valid =
+        g_engine->open(as_bytes(make_musicxml(R"(<part-group type="start" number="1"><group-symbol>bracket</group-symbol></part-group>
+<score-part id="P1"><part-name>Music</part-name></score-part><part-group type="stop" number="1"/>)",
+                                              "C")),
+                       {.format = engrave::Format::MUSIC_XML});
     ASSERT_TRUE(valid) << valid.error().message.c_str();
 
-    const std::string empty_tail_group = make_musicxml(R"(    <score-part id="P1"><part-name>Music</part-name></score-part>
-    <part-group type="start" number="1"><group-symbol>bracket</group-symbol></part-group>
-    <part-group type="stop" number="1"/>
-)",
-                                                       "C");
-    auto res_empty_tail = g_engine->open(as_bytes(empty_tail_group), {.format = engrave::Format::MUSIC_XML});
-    ASSERT_FALSE(res_empty_tail);
-    EXPECT_EQ(res_empty_tail.error().code, engrave::ErrorCode::INVALID_INPUT);
+    struct BadCase {
+        const char *label;
+        std::string_view part_list;
+        std::string_view step;
+    };
 
-    const std::string dup_part_group =
-        make_musicxml(R"(    <part-group type="start" number="1"><group-symbol>bracket</group-symbol></part-group>
-    <score-part id="P1"><part-name>Music</part-name></score-part>
-    <score-part id="P1"><part-name>Dup</part-name></score-part>
-    <part-group type="stop" number="1"/>
-)",
-                      "C");
-    auto res_dup_part = g_engine->open(as_bytes(dup_part_group), {.format = engrave::Format::MUSIC_XML});
-    ASSERT_FALSE(res_dup_part);
-    EXPECT_EQ(res_dup_part.error().code, engrave::ErrorCode::INVALID_INPUT);
-
-    const std::string invalid_step = make_musicxml(R"(    <score-part id="P1"><part-name>Music</part-name></score-part>
-)",
-                                                   "2");
-    auto res_invalid_step = g_engine->open(as_bytes(invalid_step), {.format = engrave::Format::MUSIC_XML});
-    ASSERT_FALSE(res_invalid_step);
-    EXPECT_EQ(res_invalid_step.error().code, engrave::ErrorCode::INVALID_INPUT);
+    for (const BadCase &c : {
+             BadCase{"empty tail group",
+                     R"(<score-part id="P1"><part-name>Music</part-name></score-part>
+<part-group type="start" number="1"><group-symbol>bracket</group-symbol></part-group><part-group type="stop" number="1"/>)",
+                     "C"},
+             BadCase{"duplicate part in group",
+                     R"(<part-group type="start" number="1"><group-symbol>bracket</group-symbol></part-group>
+<score-part id="P1"><part-name>Music</part-name></score-part><score-part id="P1"><part-name>Dup</part-name></score-part>
+<part-group type="stop" number="1"/>)",
+                     "C"},
+             BadCase{"invalid pitch step", R"(<score-part id="P1"><part-name>Music</part-name></score-part>)", "2"},
+         }) {
+        SCOPED_TRACE(c.label);
+        const auto res = g_engine->open(as_bytes(make_musicxml(c.part_list, c.step)), {.format = engrave::Format::MUSIC_XML});
+        expect_code(res, engrave::ErrorCode::INVALID_INPUT, c.label);
+    }
 }

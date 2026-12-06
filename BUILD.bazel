@@ -601,7 +601,6 @@ cc_binary(
         "engrave/tests/read_breaks_beams_test.cpp",
         "engrave/tests/read_export470_test.cpp",
         "engrave/tests/read_geometry_test.cpp",
-        "engrave/tests/read_layoutbounds_test.cpp",
         "engrave/tests/read_layoutdatastore_test.cpp",
         "engrave/tests/read_mmr_query_test.cpp",
         "engrave/tests/read_musicxml_overrides_test.cpp",

@@ -29,15 +29,6 @@ std::string_view as_text(loia::Span<const loia::u8> bytes) {
     return {reinterpret_cast<const char *>(bytes.data()), bytes.size()};
 }
 
-std::string normalize_lf(std::string_view text) {
-    std::string normalized;
-    normalized.reserve(text.size());
-    for (const char ch : text) {
-        if (ch != '\r') normalized.push_back(ch);
-    }
-    return normalized;
-}
-
 loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path) {
     auto document = g_engine->open(path);
     EXPECT_TRUE(document) << to_std_view(path) << ": " << document.error().message.c_str();
@@ -67,63 +58,6 @@ mu::engraving::TextBase *staff_text_of(MasterScore &master) {
         if (item->is_staff_text()) return mu::engraving::to_text_base(item);
     }
     return nullptr;
-}
-
-std::string mmr_source(bool prefix_note) {
-    auto source = read_text(write470_fixture());
-    source.insert(source.find("</Style>"), "<createMultiMeasureRests>1</createMultiMeasureRests>");
-    constexpr std::string_view rest = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
-    if (!prefix_note) {
-        const auto begin = source.find("<Chord>");
-        const auto end = source.find("</Chord>", begin) + std::string("</Chord>").size();
-        source.replace(begin, end - begin, "<Rest><durationType>measure</durationType></Rest>");
-    }
-    source.insert(source.find("</Staff>", source.find("<Measure>")),
-                  prefix_note ? std::string(rest) + std::string(rest) : std::string(rest));
-    return source;
-}
-
-// Inspect segment attachments after layout teardown; GraceNotesGroup is non-DOM.
-size_t grace_group_count(const mu::engraving::EngravingObject *object) {
-    using namespace mu::engraving;
-    if (!object) return 0;
-    size_t result = 0;
-    if (object->is_score()) {
-        const auto *sc = to_score(object);
-        for (const auto *mb = sc->first(); mb; mb = mb->next()) {
-            if (mb->parent() != sc) result += grace_group_count(mb);
-        }
-        for (const auto *child : sc->owned_children()) {
-            result += grace_group_count(child);
-        }
-        return result;
-    }
-    if (object->is_type(ElementType::DUMMY)) {
-        for (const auto *child : static_cast<const DummyParent *>(object)->owned()) {
-            result += grace_group_count(child);
-        }
-        return result;
-    }
-    if (object->is_segment()) {
-        const auto *segment = to_segment(object);
-        for (track_idx_t track = 0; track < segment->pre_appended_items().size(); ++track) {
-            if (segment->pre_appended_item(track)) {
-                ++result;
-            }
-        }
-    }
-    if (object->is_engraving_item()) {
-        const auto *item = to_engraving_item(object);
-        if (item->has_layout_data()) {
-            for_each_layout_payload_child(*item, *item->ldata(), [&](const EngravingItem *child) {
-                if (child) result += grace_group_count(child);
-            });
-        }
-        for_each_owned_item_child(*item, [&](const EngravingItem *child) {
-            if (child) result += grace_group_count(child);
-        });
-    }
-    return result;
 }
 
 mu::engraving::Chord *add_test_grace(mu::engraving::Chord *chord, mu::engraving::NoteType type) {
@@ -368,31 +302,6 @@ std::vector<mu::engraving::ChordLine *> offset_test_lines(mu::engraving::Score &
     return lines;
 }
 
-std::string offset_test_write(const mu::engraving::ChordLine *line) {
-    loia::Vec<loia::u8> bytes;
-    muse::io::Buffer buffer(&bytes);
-    buffer.open(muse::io::IODevice::WRITE_ONLY);
-    {
-        mu::engraving::XmlWriter xml(&buffer);
-        mu::engraving::write::WriteContext ctx(line->score());
-        mu::engraving::write::TWrite::write(line, xml, ctx);
-    }
-    return {reinterpret_cast<const char *>(bytes.data()), bytes.size()};
-}
-
-std::string legacy_override_write(const mu::engraving::EngravingItem *item, bool standalone) {
-    loia::Vec<loia::u8> bytes;
-    muse::io::Buffer buffer(&bytes);
-    buffer.open(muse::io::IODevice::WRITE_ONLY);
-    {
-        mu::engraving::XmlWriter xml(&buffer);
-        mu::engraving::write::WriteContext ctx(item->score());
-        ctx.set_standalone(standalone);
-        mu::engraving::write::TWrite::write_item(item, xml, ctx);
-    }
-    return {reinterpret_cast<const char *>(bytes.data()), bytes.size()};
-}
-
 std::string legacy_segment_fixture(std::string_view spanners) {
     return R"(<museScore version="5.00"><Score><Division>480</Division><Style><spatium>1.75</spatium></Style>
 <Part><Staff><StaffType group="pitched"/></Staff><Instrument id="piano"><Channel><program value="0"/></Channel></Instrument></Part>
@@ -401,25 +310,6 @@ std::string legacy_segment_fixture(std::string_view spanners) {
 <Chord><eid>C_C</eid><durationType>half</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
 </voice></Measure></Staff><SpannerMap>)" +
            std::string(spanners) + "</SpannerMap></Score></museScore>";
-}
-
-std::string split_spanner_fixture(std::string_view overrides) {
-    auto xml = legacy_segment_fixture(std::string(R"(<HairPin><eid>F_F</eid><track>0</track><subtype>0</subtype>
-<startTick>0/1</startTick><ticks>2/1</ticks><track2>0</track2>)") +
-                                      std::string(overrides) + "</HairPin>");
-    xml.insert(xml.find("</Staff><SpannerMap>"), R"(<Measure><voice>
-<Chord><durationType>half</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
-<Chord><durationType>half</durationType><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord>
-</voice></Measure>)");
-    return xml;
-}
-
-void break_first_measure(MasterScore &master) {
-    using namespace mu::engraving;
-    auto *line_break = Factory::create_layout_break(master.first_measure());
-    line_break->set_layout_break_type(LayoutBreakType::LINE);
-    master.first_measure()->add(line_break);
-    master.set_layout_all();
 }
 
 std::string cross_staff_grace_beam_fixture(bool after, int anchor_index) {
@@ -463,23 +353,6 @@ void expect_s18_breaks(mu::engraving::Measure *measure, const std::vector<mu::en
     EXPECT_EQ(measure->page_break(), contains(LayoutBreakType::PAGE));
     EXPECT_EQ(measure->section_break(), contains(LayoutBreakType::SECTION));
     EXPECT_EQ(measure->no_break(), contains(LayoutBreakType::NOBREAK));
-}
-
-void render_s20_scores(engrave::Document &document) {
-    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
-    for (auto *excerpt : master_of(document).excerpts()) {
-        const auto id = engrave::from_engine(excerpt->excerpt_score()->eid());
-        ASSERT_TRUE(document.render({.score = {id}, .format = engrave::RenderFormat::SVG}));
-    }
-}
-
-std::string s17_beam_fixture(const std::string &voice) {
-    return R"(<museScore version="5.00"><Score><Division>480</Division>
-<Part><Staff><StaffType group="pitched"/></Staff><Staff><StaffType group="pitched"/></Staff>
-<Instrument id="piano"><Channel/></Instrument></Part><Staff id="1"><Measure><voice>
-<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>)" +
-           voice + R"(</voice></Measure></Staff>
-<Staff id="2"><Measure><voice><Rest><durationType>whole</durationType></Rest></voice></Measure></Staff></Score></museScore>)";
 }
 
 // Compare the output across an explicit ownership boundary, not only a reflow
@@ -602,36 +475,6 @@ void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::S
         EXPECT_EQ(*saved, *native);
         check_source();
     }
-}
-
-std::string parenthesis_link_fixture() {
-    auto xml = chordline_offset_fixture();
-    const auto begin = xml.find("<ChordLine>");
-    xml.erase(begin, xml.find("</ChordLine>", begin) + 12 - begin);
-    xml.insert(xml.find("<Note>") + 6, "<eid>C_C</eid><parentheses>both</parentheses>");
-    xml.insert(xml.find("</Note>") + 7, "<Stem><eid>F_F</eid><userLen>0.5</userLen></Stem><NoteParenGroup><Parenthesis><eid>D_D</"
-                                        "eid><offset x=\"1\" y=\"2\"/></Parenthesis>"
-                                        "<Parenthesis><horizontalDirection>right</horizontalDirection><eid>E_E</eid></Parenthesis>"
-                                        "<Notes><NoteEID>C_C</NoteEID></Notes></NoteParenGroup>"
-                                        "<Note><eid>J_J</eid><pitch>64</pitch><tpc>18</tpc></Note>"
-                                        "<NoteParenGroup><Parenthesis><eid>G_G</eid></Parenthesis>"
-                                        "<Parenthesis><horizontalDirection>right</horizontalDirection><eid>H_H</eid></Parenthesis>"
-                                        "<Notes><NoteEID>J_J</NoteEID></Notes></NoteParenGroup>");
-    return xml;
-}
-
-std::string s11_triplet_fixture(bool stem_offset) {
-    std::string xml = R"(<museScore version="5.00"><Score><Division>480</Division>
-<Style><spatium>1.75</spatium><stemWidth>0.125</stemWidth></Style>
-<Part><Staff><StaffType group="pitched"/></Staff><Instrument id="piano"><Channel><program value="0"/></Channel></Instrument></Part>
-<Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-<Tuplet><eid>T_T</eid><normalNotes>2</normalNotes><actualNotes>3</actualNotes><baseNote>quarter</baseNote></Tuplet>
-<Chord><eid>C_C</eid><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
-<Chord><durationType>quarter</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
-<Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
-<endTuplet/><Rest><durationType>half</durationType></Rest></voice></Measure></Staff></Score></museScore>)";
-    if (stem_offset) xml.insert(xml.find("<Note>"), R"(<Stem><offset x="0.75" y="-0.5"/></Stem>)");
-    return xml;
 }
 
 } // namespace read_test

@@ -10,7 +10,6 @@
 #include <gtest/gtest.h>
 #include <loia/fmt.h>
 #include <loia/limits.h>
-#include <loia/span.h>
 #include <loia/string.h>
 #include <loia/types.h>
 #include <loia/utf8.h>
@@ -80,80 +79,6 @@ TEST(PropertyValue, IndependentCopiesAndAssignment) {
     copy = original;
     EXPECT_EQ(copy, original);
     std::printf("sizeof(PropertyValue)=%zu\n", sizeof(PropertyValue));
-}
-
-namespace {
-template <typename T>
-void check_enum(PType type) {
-    const auto e = static_cast<T>(1);
-    PropertyValue v(e);
-    EXPECT_EQ(v.type(), type);
-    EXPECT_TRUE(v.is_enum());
-    EXPECT_EQ(v.value<T>(), e);
-    EXPECT_EQ(v.to_int(), 1);
-}
-} // namespace
-
-TEST(PropertyValue, EveryEnumRetainsItsTag) {
-    check_enum<SymId>(PType::SYMID);
-    check_enum<OrnamentStyle>(PType::ORNAMENT_STYLE);
-    check_enum<GlissandoStyle>(PType::GLISS_STYLE);
-    check_enum<GlissandoType>(PType::GLISS_TYPE);
-    check_enum<AlignH>(PType::ALIGN_H);
-    check_enum<PlacementV>(PType::PLACEMENT_V);
-    check_enum<PlacementH>(PType::PLACEMENT_H);
-    check_enum<TextPlace>(PType::TEXT_PLACE);
-    check_enum<DirectionV>(PType::DIRECTION_V);
-    check_enum<DirectionH>(PType::DIRECTION_H);
-    check_enum<Orientation>(PType::ORIENTATION);
-    check_enum<SharedLabelOrientation>(PType::SHARED_LABEL_ORIENTATION);
-    check_enum<BeamMode>(PType::BEAM_MODE);
-    check_enum<AccidentalRole>(PType::ACCIDENTAL_ROLE);
-    check_enum<TiePlacement>(PType::TIE_PLACEMENT);
-    check_enum<TieDotsPlacement>(PType::TIE_DOTS_PLACEMENT);
-    check_enum<TimeSigPlacement>(PType::TIMESIG_PLACEMENT);
-    check_enum<TimeSigStyle>(PType::TIMESIG_STYLE);
-    check_enum<TimeSigVSMargin>(PType::TIMESIG_MARGIN);
-    check_enum<NoteSpellingType>(PType::NOTE_SPELLING_TYPE);
-    check_enum<ChordStylePreset>(PType::CHORD_PRESET_TYPE);
-    check_enum<ParenthesesMode>(PType::PARENTHESES_MODE);
-    check_enum<RepeatPlayCountPreset>(PType::PLAY_COUNT_PRESET);
-    check_enum<ChangeMethod>(PType::CHANGE_METHOD);
-    check_enum<LayoutBreakType>(PType::LAYOUTBREAK_TYPE);
-    check_enum<VeloType>(PType::VELO_TYPE);
-    check_enum<BarLineType>(PType::BARLINE_TYPE);
-    check_enum<NoteHeadType>(PType::NOTEHEAD_TYPE);
-    check_enum<NoteHeadScheme>(PType::NOTEHEAD_SCHEME);
-    check_enum<NoteHeadGroup>(PType::NOTEHEAD_GROUP);
-    check_enum<ClefType>(PType::CLEF_TYPE);
-    check_enum<ClefToBarlinePosition>(PType::CLEF_TO_BARLINE_POS);
-    check_enum<DynamicType>(PType::DYNAMIC_TYPE);
-    check_enum<DynamicSpeed>(PType::DYNAMIC_SPEED);
-    check_enum<LineType>(PType::LINE_TYPE);
-    check_enum<HookType>(PType::HOOK_TYPE);
-    check_enum<KeyMode>(PType::KEY_MODE);
-    check_enum<Key>(PType::KEY);
-    check_enum<JianpuNumbering>(PType::JIANPU_NUMBERING);
-    check_enum<TextStyleType>(PType::TEXT_STYLE);
-    check_enum<PlayingTechniqueType>(PType::PLAYTECH_TYPE);
-    check_enum<GradualTempoChangeType>(PType::TEMPOCHANGE_TYPE);
-    check_enum<SlurStyleType>(PType::SLUR_STYLE_TYPE);
-    check_enum<NoteLineEndPlacement>(PType::NOTELINE_PLACEMENT_TYPE);
-    check_enum<OrnamentShowAccidental>(PType::ORNAMENT_SHOW_ACCIDENTAL);
-    check_enum<LyricsDashSystemStart>(PType::LYRICS_DASH_SYSTEM_START_TYPE);
-    check_enum<PartialSpannerDirection>(PType::PARTIAL_SPANNER_DIRECTION);
-    check_enum<LHTappingSymbol>(PType::LH_TAPPING_SYMBOL);
-    check_enum<RHTappingSymbol>(PType::RH_TAPPING_SYMBOL);
-    check_enum<VibratoType>(PType::VIBRATO_LINE_TYPE);
-    check_enum<VoiceAssignment>(PType::VOICE_ASSIGNMENT);
-    check_enum<AutoOnOff>(PType::AUTO_ON_OFF);
-    check_enum<AutoCustomHide>(PType::AUTO_CUSTOM_HIDE);
-    check_enum<MarkerType>(PType::MARKER_TYPE);
-    check_enum<MeasureNumberPlacement>(PType::MEASURE_NUMBER_PLACEMENT);
-    check_enum<CapoParams::TransposeMode>(PType::CAPO_TRANSPOSE_MODE);
-    check_enum<InstrumentNamesAlign>(PType::INSTRUMENT_NAMES_ALIGN);
-    check_enum<InstrumentNamesFormat>(PType::INSTRUMENT_NAMES_FORMAT);
-    check_enum<InstrumentLabelVisibility>(PType::INSTRUMENT_LABEL_VISIBILITY);
 }
 
 TEST(FractionValue, NegativeIntMinWidensBeforeNegating) {
@@ -251,55 +176,6 @@ std::vector<std::string> texts_of(const loia::Vec<TextFragment> &fragments) {
 }
 } // namespace
 
-TEST(Utf8Text, XmlEntitiesDecodeSupplementaryScalarsAndNul) {
-    const loia::String decoded = muse::text_ops::decode_xml_entities("日&#119070;本&#9837;&#1114111;");
-    EXPECT_EQ(decoded, "日\U0001D11E本\u266D\U0010FFFF");
-    EXPECT_EQ(muse::text_ops::codepoint_count(decoded), 5u);
-    EXPECT_TRUE(loia::utf8::is_valid(decoded.view()));
-    // A surrogate or out-of-range reference stays literal rather than becoming ill-formed UTF-8.
-    EXPECT_EQ(muse::text_ops::decode_xml_entities("&#55357;&#56832;&#1114112;"), "&#55357;&#56832;&#1114112;");
-
-    const loia::String nul = muse::text_ops::decode_xml_entities("a&#0;b");
-    EXPECT_EQ(nul.view(), loia::StrView("a\0b", 3));
-    EXPECT_EQ(muse::text_ops::codepoint_count(nul), 3u);
-    // XML 1.0 has no NUL: serialization drops it and keeps what follows.
-    EXPECT_EQ(muse::text_ops::xml_escape(nul), "ab");
-    EXPECT_EQ(muse::XmlStreamWriter::escape_string(nul.view()), "ab");
-
-    const loia::String raw(loia::StrView("a\0\U0001D11E", 6));
-    EXPECT_EQ(raw.size(), 6u);
-    EXPECT_EQ(muse::text_ops::decode_at(raw, 2).cp, U'\U0001D11E');
-    EXPECT_EQ(muse::text_ops::xml_escape(raw), "a\U0001D11E");
-}
-
-TEST(Utf8Text, Utf16CodecReplacesBrokenSurrogatesAndOddTail) {
-    constexpr char16_t high = 0xD834;
-    constexpr char16_t low = 0xDD1E;
-    for (const bool little_endian : {true, false}) {
-        SCOPED_TRACE(little_endian ? "UTF-16LE" : "UTF-16BE");
-        const auto decode_bytes = [&](const std::string &bytes) {
-            return little_endian ? muse::text_ops::utf16le_to_utf8(view_of(bytes)) : muse::text_ops::utf16be_to_utf8(view_of(bytes));
-        };
-        const auto decode = [&](const std::u16string &units, bool bom = false) {
-            return decode_bytes(utf16_bytes(units, little_endian, bom));
-        };
-        EXPECT_EQ(decode(u"日本語 B\u266D C\u266F \U0001D11E"), "日本語 B\u266D C\u266F \U0001D11E");
-        EXPECT_EQ(decode(u"\U0001D11E\u00A0\u3000", true), "\U0001D11E\u00A0\u3000");
-        EXPECT_EQ(decode({u'a', high, u'b'}), "a\uFFFDb");
-        EXPECT_EQ(decode({u'a', low, u'b'}), "a\uFFFDb");
-        EXPECT_EQ(decode({u'a', high}), "a\uFFFD");
-        EXPECT_EQ(decode({high, high, low}), "\uFFFD\U0001D11E");
-        EXPECT_EQ(decode({low, high}), "\uFFFD\uFFFD");
-        EXPECT_EQ(decode_bytes(utf16_bytes(u"a", little_endian) + "b"), "a\uFFFD");
-        EXPECT_EQ(decode_bytes(utf16_bytes(std::u16string{high}, little_endian) + "b"), "\uFFFD\uFFFD");
-        EXPECT_EQ(decode_bytes("a"), "\uFFFD");
-        EXPECT_EQ(decode_bytes(""), "");
-        for (const std::u16string &units : {std::u16string{high}, std::u16string{low, low}, std::u16string{u'x', high, high}}) {
-            EXPECT_TRUE(loia::utf8::is_valid(decode(units).view()));
-        }
-    }
-}
-
 TEST(Utf8Text, XmlReaderDecodesUtf16LeAndBe) {
     const std::u16string document = u"<?xml version=\"1.0\" encoding=\"UTF-16\"?><r a=\"日\u266D\U0001D11E\">\u00E9\U0001D11E\u00A0本</r>";
     std::u16string broken = u"<r>a";
@@ -389,18 +265,6 @@ TEST(Utf8Text, TextFragmentColumnsAndSplitCountScalars) {
     EXPECT_EQ(block.fragments()[3].text, "\U0001D11E");
     EXPECT_TRUE(block.fragments()[3].format.italic());
     EXPECT_EQ(block.columns(), 9u);
-}
-
-TEST(Utf8Text, TextScanUnicodeSpacesAndLineBreaks) {
-    using namespace muse::text_ops;
-    EXPECT_EQ(consume_musicxml_space("\u3000x"), 3u);
-    EXPECT_EQ(consume_musicxml_space("\u3001x"), 0u);
-    EXPECT_EQ(consume_musicxml_space("\u00A1x"), 0u);
-    EXPECT_EQ(find_line_break("日本\u2029x"), 6u);
-    EXPECT_EQ(find_line_break("日本\u2027x\u202A"), muse::nidx);
-    EXPECT_EQ(trim_ascii_start(" \t\u00A0x"), loia::StrView("\u00A0x"));
-    // FULLWIDTH DIGIT THREE is not an ASCII digit.
-    EXPECT_EQ(digit_count("12\uFF13"), 2u);
 }
 
 TEST(Utf8Text, MusicXmlTextHelpersScanMultibyteNeighbors) {

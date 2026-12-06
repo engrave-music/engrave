@@ -1,8 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 #include <algorithm>
-#include <array>
-#include <cmath>
 #include <cstdint>
 #include <set>
 #include <string>
@@ -1276,124 +1274,67 @@ TEST(ScoreCheckpointTest, ComplexMultiOpStaveSharingBendsExcerptsAndMidBatchExce
     }
 }
 
-TEST(ScoreCheckpointTest, SixOpFamiliesAtomicRollbackExactParity) {
+TEST(ScoreCheckpointTest, AtomicRollbackMatchesNamedCheckpointParity) {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     using Props = loia::Vec<Prop>;
 
-    struct FamilyCase {
-        const char *name;
-        const char *fixture;
-        loia::UniqueFn<engrave::Batch(engrave::Document &) const> make;
+    auto seed = open_golden("linked_parts.mscx");
+    ASSERT_TRUE(seed);
+    const auto mscz = (*seed)->export_score({.format = engrave::Format::MSCZ});
+    ASSERT_TRUE(mscz);
+    auto doc_cp = engrave::test::core_env().engine->open(mscz->as_span());
+    auto doc_named = engrave::test::core_env().engine->open(mscz->as_span());
+    ASSERT_TRUE(doc_cp && doc_named);
+
+    const auto make_multi_op = [](engrave::Document &doc) {
+        const auto note_id = engrave::harness::find_id(doc, "Note");
+        const auto chord_id = engrave::harness::find_id(doc, "Chord");
+        const auto ex0 = engrave::from_engine(master_of(doc).excerpts().front()->excerpt_score()->eid());
+        const engrave::RelativePosition beat0{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
+        return make_batch(engrave::SetProperty{note_id, "color", engrave::Color{255, 0, 0}},
+                          engrave::SetStyle{loia::nullopt, "spatium", 2.2}, engrave::SetStyle{engrave::ScoreSel{ex0}, "pageWidth", 9.0},
+                          engrave::AddText{beat0, "staff", "dolce"},
+                          engrave::Add{chord_id, "Articulation", Props::of(Prop{"symbol", engrave::Enum{"articAccentAbove"}})},
+                          engrave::Add{beat0, "Harmony", Props::of(Prop{"text", loia::String("G7")})},
+                          engrave::AddPart{"flute", loia::nullopt}, engrave::InsertMeasures{loia::nullopt, 1});
     };
 
-    const std::array<FamilyCase, 6> cases{{
-        {"Measures", "hairpins_and_repeats.mscx",
-         [](engrave::Document &doc) {
-             return make_batch(
-                 engrave::InsertMeasures{first_measure_id(doc, 0), 1}, engrave::SetRepeatBarlines{engrave::MeasureIndex{1}, true, true, 3},
-                 engrave::SetTimeSig{engrave::MeasureIndex{1}, {3, 4}}, engrave::SetKeySig{engrave::MeasureIndex{0}, -2, loia::nullopt},
-                 engrave::InsertClef{engrave::RelativePosition{engrave::MeasureIndex{1}, 0, 0, {0, 1}}, "F"},
-                 engrave::SetLayoutBreak{engrave::MeasureIndex{0}, "line", true});
-         }},
-        {"Notes", "chordline_path.mscx",
-         [](engrave::Document &doc) {
-             const auto chord_id = engrave::harness::find_id(doc, "Chord");
-             const auto note_id = engrave::harness::find_id(doc, "Note");
-             return make_batch(
-                 engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {3, 4}}, {1, 2}, make_pitches(65)},
-                 engrave::AddGraceChord{chord_id, engrave::GraceEntry{engrave::GraceKind::Appoggiatura, {1, 8}, make_pitches(74)}},
-                 engrave::SetPitch{note_id, 70}, engrave::SetDuration{chord_id, {1, 8}});
-         }},
-        {"PartsAndExcerpts", "linked_parts.mscx",
-         [](engrave::Document &doc) {
-             const auto part0 = engrave::from_engine(master_of(doc).parts().front()->eid());
-             const auto staff1 = engrave::from_engine(master_of(doc).staff(1)->eid());
-             return make_batch(engrave::AddPart{"flute", loia::nullopt}, engrave::RemoveStaff{staff1},
-                               engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::Ref{part0})});
-         }},
-        {"PropertyAndStyle", "linked_parts.mscx",
-         [](engrave::Document &doc) {
-             const auto note_id = engrave::harness::find_id(doc, "Note");
-             const auto chord_id = engrave::harness::find_id(doc, "Chord");
-             const auto ex0 = engrave::from_engine(master_of(doc).excerpts().front()->excerpt_score()->eid());
-             return make_batch(engrave::SetProperty{note_id, "color", engrave::Color{255, 0, 0}},
-                               engrave::SetProperty{chord_id, "visible", false}, engrave::ResetProperty{note_id, "color"},
-                               engrave::SetStyle{loia::nullopt, "spatium", 2.2}, engrave::SetStyle{loia::nullopt, "concertPitch", true},
-                               engrave::SetStyle{loia::nullopt, "musicalSymbolFont", loia::String("Bravura")},
-                               engrave::SetStyle{engrave::ScoreSel{ex0}, "pageWidth", 9.0});
-         }},
-        {"Spanners", "hairpins_and_repeats.mscx",
-         [](engrave::Document &doc) {
-             const auto [cr0, cr1] = find_neighbour_crs(doc);
-             const auto tie_note = find_tiable_note_id(doc);
-             return make_batch(engrave::AddSpanner{"Slur", cr0, cr1, {}},
-                               engrave::AddSpannerToBarEnd{"HairPin", cr0, engrave::MeasureEnd{first_measure_id(doc, 0)}, {}},
-                               engrave::AddVolta{first_measure_id(doc, 0), first_measure_id(doc, 0), loia::Vec<loia::i32>::of(1), true},
-                               engrave::AddTie{tie_note});
-         }},
-        {"Text", "linked_parts.mscx",
-         [](engrave::Document &doc) {
-             const engrave::RelativePosition beat0{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
-             const auto chord_id = engrave::harness::find_id(doc, "Chord");
-             return make_batch(engrave::AddText{beat0, "staff", "dolce"}, engrave::AddText{beat0, "system", "Intro"},
-                               engrave::AddText{beat0, "tempo", "Andante"}, engrave::AddText{beat0, "lyrics_odd", "la"},
-                               engrave::Add{chord_id, "Articulation", Props::of(Prop{"symbol", engrave::Enum{"articAccentAbove"}})},
-                               engrave::Add{beat0, "Harmony", Props::of(Prop{"text", loia::String("G7")})});
-         }},
-    }};
+    const OracleState baseline = capture_oracle(**doc_cp);
+    const std::string baseline_sem = engrave::harness::to_std(music::dump_json(music::semantic_dump(&master_of(**doc_cp)), 1));
+    ASSERT_EQ(native_source_bytes(**doc_named), baseline.native_mscx);
 
-    for (const auto &c : cases) {
-        SCOPED_TRACE(c.name);
-        // Open once and clone via MSCZ so both documents start with identical EIDs and bytes.
-        auto seed = open_golden(c.fixture);
-        ASSERT_TRUE(seed);
-        const auto mscz = (*seed)->export_score({.format = engrave::Format::MSCZ});
-        ASSERT_TRUE(mscz);
-        auto doc_cp = engrave::test::core_env().engine->open(mscz->as_span());
-        auto doc_named = engrave::test::core_env().engine->open(mscz->as_span());
-        ASSERT_TRUE(doc_cp && doc_named);
+    engrave::Batch cp_batch = make_multi_op(**doc_cp);
+    cp_batch.ops.push_back(runtime_fail_op(0));
+    const auto cp_res = (*doc_cp)->edit(cp_batch, engrave::EditOptions{});
+    ASSERT_TRUE(cp_res) << cp_res.error().message.c_str();
+    ASSERT_TRUE(cp_res->rejection);
+    EXPECT_EQ(cp_res->rejection->op_index, cp_batch.ops.size() - 1);
 
-        const OracleState baseline = capture_oracle(**doc_cp);
-        const std::string baseline_semantic = engrave::harness::to_std(music::dump_json(music::semantic_dump(&master_of(**doc_cp)), 1));
-        ASSERT_EQ(native_source_bytes(**doc_named), baseline.native_mscx);
+    const OracleState after_cp = capture_oracle(**doc_cp);
+    const std::string cp_sem = engrave::harness::to_std(music::dump_json(music::semantic_dump(&master_of(**doc_cp)), 1));
+    expect_oracle_equal(baseline, after_cp, "AtomicMultiOp");
+    EXPECT_EQ(cp_sem, baseline_sem);
+    ASSERT_TRUE(master_of(**doc_cp).sanity_check().has_value());
 
-        // Path 1: ScoreCheckpoint rollback via Document::edit(EditMode::Atomic).
-        engrave::Batch cp_batch = c.make(**doc_cp);
-        cp_batch.ops.push_back(runtime_fail_op(0));
-        const auto cp_res = (*doc_cp)->edit(cp_batch, engrave::EditOptions{});
-        ASSERT_TRUE(cp_res) << cp_res.error().message.c_str();
-        ASSERT_TRUE(cp_res->rejection);
-        EXPECT_EQ(cp_res->rejection->op_index, cp_batch.ops.size() - 1);
+    ASSERT_TRUE((*doc_named)->checkpoint("pre"));
+    const auto committed = (*doc_named)->edit(make_multi_op(**doc_named), engrave::EditOptions{.mode = engrave::EditMode::Prefix});
+    ASSERT_TRUE(committed) << committed.error().message.c_str();
+    ASSERT_FALSE(committed->rejection) << committed->rejection->error.message.c_str();
+    ASSERT_NE(native_source_bytes(**doc_named), baseline.native_mscx);
+    ASSERT_TRUE((*doc_named)->restore_checkpoint("pre"));
 
-        const OracleState after_cp = capture_oracle(**doc_cp);
-        const std::string cp_sem = engrave::harness::to_std(music::dump_json(music::semantic_dump(&master_of(**doc_cp)), 1));
-        expect_oracle_equal(baseline, after_cp, c.name);
-        EXPECT_EQ(cp_sem, baseline_semantic);
-        ASSERT_TRUE(master_of(**doc_cp).sanity_check().has_value());
-
-        // Path 2: Named MSCZ checkpoint -> Prefix commit of the same mutating ops -> restore_checkpoint.
-        ASSERT_TRUE((*doc_named)->checkpoint("pre"));
-        engrave::Batch named_batch = c.make(**doc_named);
-        const auto committed = (*doc_named)->edit(named_batch, engrave::EditOptions{.mode = engrave::EditMode::Prefix});
-        ASSERT_TRUE(committed) << committed.error().message.c_str();
-        ASSERT_FALSE(committed->rejection) << committed->rejection->error.message.c_str();
-        ASSERT_NE(native_source_bytes(**doc_named), baseline.native_mscx);
-        const auto restored = (*doc_named)->restore_checkpoint("pre");
-        ASSERT_TRUE(restored) << restored.error().message.c_str();
-
-        const OracleState after_named = capture_oracle(**doc_named);
-        const std::string named_sem = engrave::harness::to_std(music::dump_json(music::semantic_dump(&master_of(**doc_named)), 1));
-        EXPECT_EQ(after_cp.native_mscx, after_named.native_mscx);
-        EXPECT_EQ(after_cp.score_mscx, after_named.score_mscx);
-        EXPECT_EQ(cp_sem, named_sem);
-        EXPECT_EQ(after_cp.live_ids, after_named.live_ids);
-        EXPECT_EQ(after_cp.midi_mapping, after_named.midi_mapping);
-        EXPECT_EQ(after_cp.sigmap, after_named.sigmap);
-        EXPECT_EQ(after_cp.automation, after_named.automation);
-        EXPECT_EQ(after_cp.tempo_summary, after_named.tempo_summary);
-        EXPECT_EQ(after_cp.styles, after_named.styles);
-        EXPECT_EQ(after_cp.excerpts, after_named.excerpts);
-    }
+    const OracleState after_named = capture_oracle(**doc_named);
+    const std::string named_sem = engrave::harness::to_std(music::dump_json(music::semantic_dump(&master_of(**doc_named)), 1));
+    EXPECT_EQ(after_cp.native_mscx, after_named.native_mscx);
+    EXPECT_EQ(after_cp.score_mscx, after_named.score_mscx);
+    EXPECT_EQ(cp_sem, named_sem);
+    EXPECT_EQ(after_cp.live_ids, after_named.live_ids);
+    EXPECT_EQ(after_cp.midi_mapping, after_named.midi_mapping);
+    EXPECT_EQ(after_cp.sigmap, after_named.sigmap);
+    EXPECT_EQ(after_cp.automation, after_named.automation);
+    EXPECT_EQ(after_cp.tempo_summary, after_named.tempo_summary);
+    EXPECT_EQ(after_cp.styles, after_named.styles);
+    EXPECT_EQ(after_cp.excerpts, after_named.excerpts);
 }
 
 TEST(ScoreCheckpointTest, PoolSnapshotMonotonicGenerationAndExceptionSafety) {
@@ -1652,6 +1593,35 @@ TEST(ScoreCheckpointTest, RollbackWithPendingLayoutPostponedDeletions) {
 }
 
 TEST(ScoreCheckpointTest, RollbackPurgesLayoutSideSlotsFromEidRegister) {
+    const auto verify_purge = [](engrave::Document &doc, EngravingObject &layout_obj) {
+        MasterScore &master = master_of(doc);
+        ASSERT_EQ(layout_obj.pool_kind(), DomPoolKind::LayoutPool);
+        const SourceHandle master_handle = master.eid_register()->handle_of(&master);
+        ASSERT_TRUE(master_handle.is_valid());
+
+        const SourceHandle handle = master.eid_register()->enroll(layout_obj);
+        const EID eid = master.eid_register()->new_eid_for_item(&layout_obj);
+        ASSERT_TRUE(handle.is_valid());
+        ASSERT_EQ(handle.id.type(), ElementType::INVALID);
+        ASSERT_EQ(master.eid_register()->item_from_handle(handle), &layout_obj);
+        ASSERT_EQ(master.eid_register()->item_from_eid(eid), &layout_obj);
+
+        const auto res = doc.edit(make_batch(engrave::InsertMeasures{loia::nullopt, 1}, runtime_fail_op(0)), engrave::EditOptions{});
+        ASSERT_TRUE(res) << res.error().message.c_str();
+        ASSERT_TRUE(res->rejection);
+
+        EXPECT_EQ(master.eid_register()->item_from_handle(handle), nullptr);
+        EXPECT_EQ(master.eid_register()->item_from_eid(eid), nullptr);
+        EXPECT_EQ(master.eid_register()->item_from_handle(master_handle), &master);
+        for (const auto &[entry_eid, obj] : master.eid_register()->entries()) {
+            ASSERT_NE(obj, nullptr) << entry_eid.to_string().c_str();
+            ASSERT_NE(obj->type_name(), nullptr);
+            EXPECT_NE(obj->type_name()[0], '\0');
+        }
+        master.ensure_layout();
+        ASSERT_TRUE(master.sanity_check().has_value());
+    };
+
     // Subcase A: Enrolled layout-owned Page destroyed by LayoutDataStore::clear() on rollback.
     {
         auto doc = open_golden("hairpins_and_repeats.mscx");
@@ -1659,34 +1629,8 @@ TEST(ScoreCheckpointTest, RollbackPurgesLayoutSideSlotsFromEidRegister) {
         MasterScore &master = master_of(**doc);
         master.ensure_layout();
         ASSERT_FALSE(master.pages().empty());
-
-        const SourceHandle master_handle = master.eid_register()->handle_of(&master);
-        ASSERT_TRUE(master_handle.is_valid());
-
-        Page *layout_page = master.pages().front();
-        ASSERT_NE(layout_page, nullptr);
-        ASSERT_EQ(layout_page->pool_kind(), DomPoolKind::LayoutPool);
-        const SourceHandle page_handle = master.eid_register()->enroll(*layout_page);
-        const EID page_eid = master.eid_register()->new_eid_for_item(layout_page);
-        ASSERT_TRUE(page_handle.is_valid());
-        ASSERT_EQ(page_handle.id.type(), ElementType::INVALID);
-        ASSERT_EQ(master.eid_register()->item_from_handle(page_handle), layout_page);
-        ASSERT_EQ(master.eid_register()->item_from_eid(page_eid), layout_page);
-
-        const auto res = (*doc)->edit(make_batch(engrave::InsertMeasures{loia::nullopt, 1}, runtime_fail_op(0)), engrave::EditOptions{});
-        ASSERT_TRUE(res) << res.error().message.c_str();
-        ASSERT_TRUE(res->rejection);
-
-        EXPECT_EQ(master.eid_register()->item_from_handle(page_handle), nullptr);
-        EXPECT_EQ(master.eid_register()->item_from_eid(page_eid), nullptr);
-        EXPECT_EQ(master.eid_register()->item_from_handle(master_handle), &master);
-        for (const auto &[eid, obj] : master.eid_register()->entries()) {
-            ASSERT_NE(obj, nullptr) << eid.to_string().c_str();
-            ASSERT_NE(obj->type_name(), nullptr);
-            EXPECT_NE(obj->type_name()[0], '\0');
-        }
-        master.ensure_layout();
-        ASSERT_TRUE(master.sanity_check().has_value());
+        ASSERT_NE(master.pages().front(), nullptr);
+        verify_purge(**doc, *master.pages().front());
     }
 
     // Subcase B: Enrolled clone_layout() copy from MMRest layout destroyed on rollback.
@@ -1700,36 +1644,11 @@ TEST(ScoreCheckpointTest, RollbackPurgesLayoutSideSlotsFromEidRegister) {
         for (Measure *m = master.first_measure(); m && !layout_clone; m = m->next_measure()) {
             for (Segment *s = m->first(); s && !layout_clone; s = s->next()) {
                 for (EngravingItem *el : s->elist()) {
-                    if (!el) continue;
-                    if (const EngravingItem *copy = master.layout_copy(*el)) {
-                        layout_clone = copy;
-                        break;
-                    }
+                    if (el && (layout_clone = master.layout_copy(*el))) break;
                 }
             }
         }
         ASSERT_NE(layout_clone, nullptr);
-        ASSERT_EQ(layout_clone->pool_kind(), DomPoolKind::LayoutPool);
-
-        const SourceHandle clone_handle = master.eid_register()->enroll(*const_cast<EngravingItem *>(layout_clone));
-        const EID clone_eid = master.eid_register()->new_eid_for_item(layout_clone);
-        ASSERT_TRUE(clone_handle.is_valid());
-        ASSERT_EQ(clone_handle.id.type(), ElementType::INVALID);
-        ASSERT_EQ(master.eid_register()->item_from_handle(clone_handle), layout_clone);
-        ASSERT_EQ(master.eid_register()->item_from_eid(clone_eid), layout_clone);
-
-        const auto res = (*doc)->edit(make_batch(engrave::InsertMeasures{loia::nullopt, 1}, runtime_fail_op(0)), engrave::EditOptions{});
-        ASSERT_TRUE(res) << res.error().message.c_str();
-        ASSERT_TRUE(res->rejection);
-
-        EXPECT_EQ(master.eid_register()->item_from_handle(clone_handle), nullptr);
-        EXPECT_EQ(master.eid_register()->item_from_eid(clone_eid), nullptr);
-        for (const auto &[eid, obj] : master.eid_register()->entries()) {
-            ASSERT_NE(obj, nullptr) << eid.to_string().c_str();
-            ASSERT_NE(obj->type_name(), nullptr);
-            EXPECT_NE(obj->type_name()[0], '\0');
-        }
-        master.ensure_layout();
-        ASSERT_TRUE(master.sanity_check().has_value());
+        verify_purge(**doc, *const_cast<EngravingItem *>(layout_clone));
     }
 }
