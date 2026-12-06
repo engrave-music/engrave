@@ -182,6 +182,9 @@ EngravingObject::EngravingObject(ElementType type, const EngravingObject &se)
 }
 
 EngravingObject::~EngravingObject() {
+    if (is_checkpoint_copy_active()) {
+        return;
+    }
     if (score_ && Score::is_alive(score_)) {
         MasterScore *master = score_->master_score();
         if (master && Score::is_alive(master)) master->eid_register()->on_item_destroyed(this);

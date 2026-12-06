@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cassert>
+#include <cstdint>
+
 #include <loia/fn.h>
 #include <loia/span.h>
 #include <loia/string.h>
@@ -90,10 +93,34 @@ struct MutationSession {
 
     bool is_active() const noexcept { return active_; }
 
+    bool is_cleanup_deferred() const noexcept { return defer_cleanup_depth_ > 0; }
+
     loia::Vec<DetachedRoot> detached_roots;
     loia::Vec<MStaff> detached_mstaves;
 private:
+    friend struct ScopedDeferCleanupDetached;
+
     MasterScore *master_score_;
     bool active_ = false;
+    uint32_t defer_cleanup_depth_ = 0;
+};
+
+struct ScopedDeferCleanupDetached {
+    explicit ScopedDeferCleanupDetached(MutationSession *session) noexcept : session_(session) {
+        if (session_) ++session_->defer_cleanup_depth_;
+    }
+
+    ~ScopedDeferCleanupDetached() noexcept {
+        if (session_) {
+            assert(session_->defer_cleanup_depth_ > 0);
+            --session_->defer_cleanup_depth_;
+        }
+    }
+
+    ScopedDeferCleanupDetached(const ScopedDeferCleanupDetached &) = delete;
+    ScopedDeferCleanupDetached &operator=(const ScopedDeferCleanupDetached &) = delete;
+
+private:
+    MutationSession *session_ = nullptr;
 };
 } // namespace mu::engraving

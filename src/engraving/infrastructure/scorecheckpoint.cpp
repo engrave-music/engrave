@@ -381,6 +381,13 @@ struct CheckpointAccess::Impl {
     }
 
     static void capture(MasterScore &master, State &data) {
+        // Flush deferred roots and postponed deletions before snapshotting pools so
+        // pre-existing detached objects cannot be captured as live and resurrected on rollback.
+        if (MutationSession *ms = master.mutation_session(); ms && !ms->is_cleanup_deferred()) {
+            ms->cleanup_detached();
+        }
+        master.cmd_state_.flush_postponed_deletions();
+
         DomPoolStore &dom_pool = *master.dom_pool();
 
         data.dom_pools = dom_pool.capture_snapshot();
@@ -404,6 +411,35 @@ struct CheckpointAccess::Impl {
             data.eid_register.membership_ready = reg.membership_ready_;
             data.eid_register.repairs = reg.repairs_;
             data.eid_register.max_val_test_mode = reg.max_val_test_mode_;
+
+            auto is_live_score_ptr = [&](const EngravingObject *obj) noexcept {
+                if (obj == &master) return true;
+                for (const Excerpt *ex : master.excerpts_) {
+                    if (ex && ex->excerpt_score_ == obj) return true;
+                }
+                return false;
+            };
+            // Purge non-Score side slots (e.g. layout-cloned items whose LayoutPool storage
+            // is destroyed on rollback) so restored EIDRegister never holds dangling pointers.
+            for (loia::usize i = 1; i < data.eid_register.side_slots.size(); ++i) {
+                EIDRegister::SideSlot &slot = data.eid_register.side_slots[i];
+                if (!slot.item || is_live_score_ptr(slot.item)) continue;
+                if (slot.eid.is_valid()) {
+                    data.eid_register.eid_to_id.erase(slot.eid);
+                }
+                data.eid_register.side_by_ptr.erase(slot.item);
+                slot.item = nullptr;
+                slot.eid = EID::invalid();
+                slot.flags = 0;
+                if (slot.generation < DomId::max_generation) {
+                    ++slot.generation;
+                    slot.next_free = data.eid_register.free_side_slot;
+                    data.eid_register.free_side_slot = static_cast<uint32_t>(i);
+                } else {
+                    slot.next_free = 0;
+                }
+            }
+            data.eid_register.non_score_side_count = 0;
         }
 
         // Index Instrument* and InstrChannel* owners for Part::instruments_ and MidiMapping rebind.
@@ -564,6 +600,21 @@ struct CheckpointAccess::Impl {
     static void rollback(MasterScore &master, State &&data) {
         DomPoolStore &dom_pool = *master.dom_pool();
 
+        // Delete non-AuthoredPool postponed deletions (LayoutPool / Heap) before Step 1
+        // clears LayoutDataStore so LayoutPool objects return to their LayoutDomPool cleanly;
+        // AuthoredPool objects are restored or torn down en bloc by Step 4.
+        auto drain_non_authored_postponed_deletions = [&]() {
+            for (auto batch = master.cmd_state_.take_postponed_deletions(); !batch.empty();
+                 batch = master.cmd_state_.take_postponed_deletions()) {
+                for (EngravingObject *obj : batch) {
+                    if (obj && obj->pool_kind() != DomPoolKind::AuthoredPool) {
+                        delete obj;
+                    }
+                }
+            }
+        };
+        drain_non_authored_postponed_deletions();
+
         // Step 1: Clear LayoutDataStore on master + all current, detached, and snapshotted excerpts.
         loia::Vec<Score *> scores_to_clear;
         auto push_unique_score = [&](Score *s) {
@@ -631,7 +682,7 @@ struct CheckpointAccess::Impl {
             }
             ms->detached_mstaves.clear();
         }
-        (void) master.cmd_state_.take_postponed_deletions();
+        drain_non_authored_postponed_deletions();
 
         // Step 4: Restore all 105 TypedDomPool<T>s, then re-attach ImageStoreItem references before Step 5's ~Score().
         dom_pool.restore_snapshot(loia::move(data.dom_pools));
@@ -658,6 +709,11 @@ struct CheckpointAccess::Impl {
 
         {
             EIDRegister &reg = master.eid_register_;
+            loia::Vec<uint32_t> prev_side_gens;
+            prev_side_gens.reserve(reg.side_slots_.size());
+            for (const EIDRegister::SideSlot &s : reg.side_slots_) {
+                prev_side_gens.push_back(s.generation);
+            }
             reg.pool_slots_ = loia::move(data.eid_register.pool_slots);
             reg.side_slots_ = loia::move(data.eid_register.side_slots);
             reg.free_side_slot_ = data.eid_register.free_side_slot;
@@ -667,6 +723,13 @@ struct CheckpointAccess::Impl {
             reg.membership_ready_ = data.eid_register.membership_ready;
             reg.repairs_ = data.eid_register.repairs;
             reg.max_val_test_mode_ = data.eid_register.max_val_test_mode;
+            for (loia::usize i = 1; i < reg.side_slots_.size() && i < prev_side_gens.size(); ++i) {
+                if (!reg.side_slots_[i].item && prev_side_gens[i] > reg.side_slots_[i].generation &&
+                    prev_side_gens[i] < DomId::max_generation) {
+                    reg.side_slots_[i].generation = prev_side_gens[i];
+                }
+            }
+            assert(reg.non_score_side_count_ == 0);
         }
 
         restore_score_core(master, data.master_score);

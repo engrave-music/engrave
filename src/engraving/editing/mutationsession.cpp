@@ -352,6 +352,7 @@ void defer_root(EngravingObject &owner, decltype(DetachedRoot::object) object) {
 MutationSession::~MutationSession() { cleanup_detached(); }
 
 void MutationSession::cleanup_detached() {
+    if (defer_cleanup_depth_ > 0) return;
     auto roots = std::move(detached_roots);
     detached_roots.clear();
     auto mstaves = loia::move(detached_mstaves);

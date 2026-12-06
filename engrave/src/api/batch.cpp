@@ -41,6 +41,7 @@ Result<EditResult> Document::edit(const Batch &batch, loia::Optional<loia::u64> 
 Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options) {
     impl_->engine->check_thread();
     loia::Optional<mu::engraving::ScoreCheckpoint> checkpoint;
+    loia::Optional<mu::engraving::ScopedDeferCleanupDetached> defer_cleanup;
     loia::u64 saved_revision = impl_->revision;
     const auto attempt = [&]() -> Result<EditResult> {
         api::BatchGuard guard(*this);
@@ -58,6 +59,7 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
             if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
             saved_revision = impl_->revision;
             checkpoint.emplace(mu::engraving::ScoreCheckpoint::capture(master));
+            defer_cleanup.emplace(master.mutation_session());
         }
         return guard.execute(loia::move(*steps), options.mode);
     };
@@ -71,7 +73,14 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
     } catch (...) {
         result.emplace(loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine threw an unknown exception"}));
     }
-    if (*result || !checkpoint) return loia::move(*result);
+    if (*result || !checkpoint) {
+        defer_cleanup.reset();
+        if (*result && checkpoint) {
+            checkpoint.reset();
+            impl_->project->master_score()->mutation_session()->cleanup_detached();
+        }
+        return loia::move(*result);
+    }
 
     // The guard, its closures and the registry diff must be gone before rollback
     // restores the DOM they reference.

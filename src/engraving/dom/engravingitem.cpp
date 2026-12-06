@@ -348,6 +348,9 @@ void EngravingItem::release_layout_data() {
 }
 
 EngravingItem::~EngravingItem() {
+    if (is_checkpoint_copy_active()) {
+        return;
+    }
     Parenthesis *lp = resolve(left_parenthesis_);
     left_parenthesis_ = {};
     delete lp;

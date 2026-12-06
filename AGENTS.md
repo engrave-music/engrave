@@ -33,9 +33,13 @@ from MuseScore core and consumed by `engrave-mcp` as `vendor/engrave`.
     importer ingress seams).
   - Collapse artificial adapter boundaries between `engrave/`, `muse/`, and
     `src/`.
-  - `EngravingObject`/`EngravingItem` virtual hierarchies, Phase 6B
-    layout-owned artifact DOM nodes, the Phase 6C dense score backbone, and
-    Phase 6D typed generational DOM pools & handles are complete:
+  - All 6 phases of the One-Engine Modernization Roadmap are complete —
+    `EngravingObject`/`EngravingItem` virtual hierarchies, Phase 6B layout-owned
+    artifact DOM nodes, the Phase 6C dense score backbone, Phase 6D typed
+    generational DOM pools & handles, and Phase 6E engine-level
+    `ScoreCheckpoint` shallow pool snapshot rollback with COW
+    `meta_tags_`/`automation_data_` (retiring `EditDeltaLog` +
+    `RollbackSnapshot` + `MscMemoryArchive`):
     `!__is_polymorphic(EngravingObject)` (`sizeof(EngravingObject) == 48`,
     `sizeof(EngravingItem) == 136`, `sizeof(Segment) == 360`,
     `sizeof(ItemLayoutData) <= 144`, `sizeof(SourceHandle) == 16`,
@@ -49,10 +53,8 @@ from MuseScore core and consumed by `engrave-mcp` as `vendor/engrave`.
     `PaintSortEntry` paint pipeline, `RetireScope`/`shape_borrowers_` deleted,
     value `Measure::mstaves_`, dense `MeasureBaseList` + 4 B `ticks_`, dense
     `SegmentList` + `SegmentKey`, and compact bitmask + `SmallVec`
-    `Segment::elist_` + lazy `pre_appended_items_`. Next milestone: Phase 6E
-    engine-level `ScoreCheckpoint` rollback retiring `EditDeltaLog` +
-    `RollbackSnapshot` (following the flat `TrackEvents` playback architecture
-    in [docs/playback.md](docs/playback.md)).
+    `Segment::elist_` + lazy `pre_appended_items_` (matching the flat
+    `TrackEvents` playback architecture in [docs/playback.md](docs/playback.md)).
 
 ## Build, Toolchain & Validation
 

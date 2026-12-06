@@ -29,7 +29,7 @@ enum struct EditMode { Atomic, Prefix };
 struct EditOptions {
     loia::Optional<loia::u64> expected_revision;
     EditMode mode = EditMode::Atomic;
-    // Polled during Atomic rollback capture on the document's thread.
+    // Polled on the document's thread after batch preparation, before checkpoint capture or execution begins.
     // The callable target must outlive the call and must not reenter the engine.
     loia::Optional<FnRef<bool()>> cancelled = loia::nullopt;
 };

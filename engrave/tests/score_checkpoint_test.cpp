@@ -27,6 +27,7 @@
 #include "engraving/dom/accidental.h"
 #include "engraving/dom/beam.h"
 #include "engraving/dom/chord.h"
+#include "engraving/dom/clef.h"
 #include "engraving/dom/domid.h"
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/factory.h"
@@ -39,6 +40,7 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
+#include "engraving/dom/page.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/realizedharmony.h"
 #include "engraving/dom/rest.h"
@@ -47,6 +49,7 @@
 #include "engraving/dom/sig.h"
 #include "engraving/dom/slur.h"
 #include "engraving/dom/staff.h"
+#include "engraving/dom/stafftext.h"
 #include "engraving/dom/stafftype.h"
 #include "engraving/dom/stafftypechange.h"
 #include "engraving/dom/tempotimeline.h"
@@ -1390,5 +1393,343 @@ TEST(ScoreCheckpointTest, SixOpFamiliesAtomicRollbackExactParity) {
         EXPECT_EQ(after_cp.tempo_summary, after_named.tempo_summary);
         EXPECT_EQ(after_cp.styles, after_named.styles);
         EXPECT_EQ(after_cp.excerpts, after_named.excerpts);
+    }
+}
+
+TEST(ScoreCheckpointTest, PoolSnapshotMonotonicGenerationAndExceptionSafety) {
+    // 1. Generations for dead slots (Case A, Case B) and popped extra chunks must never regress on rollback.
+    {
+        int clear_calls = 0;
+        int child_deletes = 0;
+        TypedDomPool<SnapshotPoolPayload, 8> pool(ElementType::NOTE);
+
+        // Fill 7 of 8 slots in chunk 0, leaving slot 7 unused and slot 2 freed (hole).
+        loia::Vec<DomId> base_ids;
+        for (int i = 0; i < 7; ++i) {
+            auto [id, ptr] = pool.emplace(&clear_calls, &child_deletes, loia::format("base_{}", i), loia::Vec<int>{});
+            ASSERT_NE(ptr, nullptr);
+            base_ids.push_back(id);
+        }
+        pool.destroy(pool.get(base_ids[2]), base_ids[2].index());
+        ASSERT_EQ(pool.chunk_count(), 1u);
+
+        auto snap = pool.capture_snapshot();
+
+        // Case A: allocate in hole (slot 2) and destroy it before rollback.
+        auto [case_a_id, case_a_ptr] = pool.emplace(&clear_calls, &child_deletes, "case_a", loia::Vec<int>{});
+        ASSERT_EQ(case_a_id.index(), 2u);
+        pool.destroy(case_a_ptr, case_a_id.index());
+
+        // Case B: allocate slot 2 again and slot 7 (still live at rollback).
+        auto [case_b_hole_id, case_b_hole_ptr] = pool.emplace(&clear_calls, &child_deletes, "case_b_hole", loia::Vec<int>{});
+        ASSERT_EQ(case_b_hole_id.index(), 2u);
+        ASSERT_NE(case_b_hole_ptr, nullptr);
+        auto [case_b_fresh_id, case_b_fresh_ptr] = pool.emplace(&clear_calls, &child_deletes, "case_b_fresh", loia::Vec<int>{});
+        ASSERT_EQ(case_b_fresh_id.index(), 7u);
+        ASSERT_NE(case_b_fresh_ptr, nullptr);
+
+        // Extra chunk (chunk 1): allocate slot 8, then roll back so chunk 1 is popped.
+        auto [extra_chunk_id, extra_chunk_ptr] = pool.emplace(&clear_calls, &child_deletes, "extra", loia::Vec<int>{});
+        ASSERT_EQ(extra_chunk_id.index(), 8u);
+        ASSERT_NE(extra_chunk_ptr, nullptr);
+        ASSERT_EQ(pool.chunk_count(), 2u);
+
+        pool.restore_snapshot(loia::move(snap));
+        ASSERT_EQ(pool.chunk_count(), 1u);
+
+        // Subsequent allocations reuse slot 2, slot 7, and chunk 1 slot 8, all with strictly higher generations.
+        auto [next_hole_id, next_hole_ptr] = pool.emplace(&clear_calls, &child_deletes, "after_hole", loia::Vec<int>{});
+        ASSERT_NE(next_hole_ptr, nullptr);
+        EXPECT_EQ(next_hole_id.index(), 2u);
+        EXPECT_GT(next_hole_id.generation(), case_a_id.generation());
+        EXPECT_GT(next_hole_id.generation(), case_b_hole_id.generation());
+        EXPECT_EQ(pool.get(case_a_id), nullptr);
+        EXPECT_EQ(pool.get(case_b_hole_id), nullptr);
+
+        auto [next_fresh_id, next_fresh_ptr] = pool.emplace(&clear_calls, &child_deletes, "after_fresh", loia::Vec<int>{});
+        ASSERT_NE(next_fresh_ptr, nullptr);
+        EXPECT_EQ(next_fresh_id.index(), 7u);
+        EXPECT_GT(next_fresh_id.generation(), case_b_fresh_id.generation());
+        EXPECT_EQ(pool.get(case_b_fresh_id), nullptr);
+
+        auto [next_extra_id, next_extra_ptr] = pool.emplace(&clear_calls, &child_deletes, "after_extra", loia::Vec<int>{});
+        ASSERT_NE(next_extra_ptr, nullptr);
+        EXPECT_EQ(next_extra_id.index(), 8u);
+        EXPECT_GT(next_extra_id.generation(), extra_chunk_id.generation());
+        EXPECT_EQ(pool.get(extra_chunk_id), nullptr);
+
+        loia::Vec<DomId> all_live;
+        pool.for_each_live([&](DomId id, SnapshotPoolPayload &) { all_live.push_back(id); });
+        for (DomId id : all_live) pool.destroy(pool.get(id), id.index());
+        EXPECT_TRUE(pool.empty());
+    }
+
+    // 2. Case C copy_construct throw must leave live_mask / live_count consistent so teardown never double-destroys.
+    {
+        struct ThrowingPayload {
+            int *throw_after = nullptr;
+            int *live_instances = nullptr;
+            int value = 0;
+
+            ThrowingPayload(int *ta, int *live, int v) : throw_after(ta), live_instances(live), value(v) { ++(*live_instances); }
+
+            ThrowingPayload(const ThrowingPayload &other)
+                : throw_after(other.throw_after), live_instances(other.live_instances), value(other.value) {
+                if (throw_after && *throw_after >= 0) {
+                    if (*throw_after == 0) throw std::bad_alloc();
+                    --(*throw_after);
+                }
+                ++(*live_instances);
+            }
+
+            ~ThrowingPayload() noexcept { --(*live_instances); }
+        };
+
+        int throw_after = -1;
+        int live_instances = 0;
+        TypedDomPool<ThrowingPayload, 8> pool(ElementType::NOTE);
+        for (int i = 0; i < 4; ++i) {
+            auto [id, ptr] = pool.emplace(&throw_after, &live_instances, i);
+            ASSERT_NE(ptr, nullptr);
+        }
+        auto snap = pool.capture_snapshot();
+        ASSERT_EQ(live_instances, 8);
+
+        // Throw on the 2nd Case C copy construction during restore_snapshot.
+        throw_after = 1;
+        EXPECT_THROW(pool.restore_snapshot(loia::move(snap)), std::bad_alloc);
+        snap.reset();
+
+        // Remaining live slots (slots 0, 2, 3) tear down cleanly with exact instance accounting.
+        EXPECT_EQ(pool.live_count(), 3u);
+        loia::Vec<DomId> remaining;
+        pool.for_each_live([&](DomId id, ThrowingPayload &) { remaining.push_back(id); });
+        EXPECT_EQ(remaining.size(), 3u);
+        for (DomId id : remaining) pool.destroy(pool.get(id), id.index());
+        EXPECT_TRUE(pool.empty());
+        EXPECT_EQ(live_instances, 0);
+    }
+}
+
+TEST(ScoreCheckpointTest, RollbackWithPreExistingDetachedRootsFromNormalization) {
+    // Subcase A: Pre-existing deferred root in MutationSession::detached_roots before a failing Atomic batch
+    // must be flushed prior to checkpoint capture so it is never resurrected orphaned on rollback.
+    {
+        auto doc = open_golden("hairpins_and_repeats.mscx");
+        ASSERT_TRUE(doc);
+        MasterScore &master = master_of(**doc);
+        master.ensure_layout();
+        ASSERT_TRUE(master.sanity_check().has_value());
+
+        const uint64_t baseline_live = master.dom_pool()->total_live();
+        const size_t baseline_eids = master.eid_register()->size();
+
+        StaffText *orphan = Factory::create_staff_text(master.dummy());
+        ASSERT_NE(orphan, nullptr);
+        ASSERT_EQ(orphan->pool_kind(), DomPoolKind::AuthoredPool);
+        const DomId orphan_id = orphan->dom_id();
+        defer_root(*orphan, master.eid_register()->enroll(*orphan));
+        ASSERT_EQ(master.dom_pool()->total_live(), baseline_live + 1);
+        ASSERT_FALSE(master.mutation_session()->detached_roots.empty());
+
+        const auto res = (*doc)->edit(make_batch(engrave::InsertMeasures{loia::nullopt, 1}, runtime_fail_op(0)), engrave::EditOptions{});
+        ASSERT_TRUE(res) << res.error().message.c_str();
+        ASSERT_TRUE(res->rejection);
+        EXPECT_FALSE(res->rejection->error.poisoned);
+
+        EXPECT_EQ(master.dom_pool()->get_object(orphan_id), nullptr);
+        EXPECT_EQ(master.dom_pool()->total_live(), baseline_live);
+        EXPECT_EQ(master.eid_register()->size(), baseline_eids);
+        EXPECT_TRUE(master.mutation_session()->detached_roots.empty());
+        master.ensure_layout();
+        ASSERT_TRUE(master.sanity_check().has_value());
+    }
+
+    // Subcase B: ScopedDeferCleanupDetached keeps a detached Excerpt* alive if layout triggers
+    // CmdStateLocker::~CmdStateLocker -> cleanup_detached() mid-batch before rollback.
+    {
+        auto doc = open_path(fixture_path("engrave/tests/data/write470/excerpts.mscx"));
+        ASSERT_TRUE(doc);
+        MasterScore &master = master_of(**doc);
+        master.ensure_layout();
+        ASSERT_FALSE(master.excerpts().empty());
+        Excerpt *orig_ex0 = master.excerpts().front();
+        Score *orig_ex0_score = orig_ex0->excerpt_score();
+        ASSERT_NE(orig_ex0_score, nullptr);
+        const size_t baseline_excerpts = master.excerpts().size();
+        const uint64_t baseline_live = master.dom_pool()->total_live();
+
+        ScoreCheckpoint cp = ScoreCheckpoint::capture(master);
+        {
+            ScopedDeferCleanupDetached defer_cleanup(master.mutation_session());
+            master.mutation_session()->begin();
+            mutate_excerpt_membership(orig_ex0, false);
+            ASSERT_EQ(master.excerpts().size(), baseline_excerpts - 1);
+            ASSERT_FALSE(master.mutation_session()->detached_roots.empty());
+
+            // Force a full layout pass mid-batch; CmdStateLocker::~CmdStateLocker calls cleanup_detached().
+            master.set_layout_all();
+            master.ensure_layout();
+            EXPECT_FALSE(master.mutation_session()->detached_roots.empty());
+
+            loia::move(cp).rollback(master);
+            master.mutation_session()->end_for_rollback();
+        }
+
+        ASSERT_EQ(master.excerpts().size(), baseline_excerpts);
+        EXPECT_EQ(master.excerpts().front(), orig_ex0);
+        EXPECT_EQ(master.excerpts().front()->excerpt_score(), orig_ex0_score);
+        EXPECT_EQ(master.dom_pool()->total_live(), baseline_live);
+        master.ensure_layout();
+        orig_ex0_score->ensure_layout();
+        ASSERT_TRUE(master.sanity_check().has_value());
+    }
+}
+
+TEST(ScoreCheckpointTest, RollbackWithPendingLayoutPostponedDeletions) {
+    auto doc = open_golden("hairpins_and_repeats.mscx");
+    ASSERT_TRUE(doc);
+    MasterScore &master = master_of(**doc);
+    master.ensure_layout();
+    ASSERT_TRUE(master.sanity_check().has_value());
+    auto *lds = master.layout_data_store();
+    ASSERT_NE(lds, nullptr);
+
+    const uint64_t baseline_authored_live = master.dom_pool()->total_live();
+
+    // Subcase A: LayoutPool item parked in postponed_deletions_ BEFORE capture is flushed cleanly.
+    {
+        Clef *pre_clef = nullptr;
+        {
+            ScopedLayoutAllocation layout_alloc(&master);
+            pre_clef = Factory::create_clef(master.dummy());
+        }
+        ASSERT_NE(pre_clef, nullptr);
+        ASSERT_EQ(pre_clef->pool_kind(), DomPoolKind::LayoutPool);
+        const DomId pre_id = pre_clef->dom_id();
+        pre_clef->delete_later();
+        ASSERT_EQ(lds->dom_pool().get_object(pre_id), pre_clef);
+
+        const auto res = (*doc)->edit(make_batch(engrave::InsertMeasures{loia::nullopt, 1}, runtime_fail_op(0)), engrave::EditOptions{});
+        ASSERT_TRUE(res) << res.error().message.c_str();
+        ASSERT_TRUE(res->rejection);
+        EXPECT_EQ(lds->dom_pool().get_object(pre_id), nullptr);
+        EXPECT_EQ(lds->dom_pool().total_live(), 0u);
+        EXPECT_EQ(master.dom_pool()->total_live(), baseline_authored_live);
+    }
+
+    // Subcase B: LayoutPool and AuthoredPool items parked in postponed_deletions_ MID-BATCH before rollback.
+    {
+        master.ensure_layout();
+        ScoreCheckpoint cp = ScoreCheckpoint::capture(master);
+        master.mutation_session()->begin();
+
+        Clef *mid_layout_clef = nullptr;
+        {
+            ScopedLayoutAllocation layout_alloc(&master);
+            mid_layout_clef = Factory::create_clef(master.dummy());
+        }
+        ASSERT_NE(mid_layout_clef, nullptr);
+        ASSERT_EQ(mid_layout_clef->pool_kind(), DomPoolKind::LayoutPool);
+        const DomId mid_layout_id = mid_layout_clef->dom_id();
+        mid_layout_clef->delete_later();
+
+        StaffText *mid_authored = Factory::create_staff_text(master.dummy());
+        ASSERT_NE(mid_authored, nullptr);
+        ASSERT_EQ(mid_authored->pool_kind(), DomPoolKind::AuthoredPool);
+        mid_authored->delete_later();
+
+        loia::move(cp).rollback(master);
+        master.mutation_session()->end_for_rollback();
+
+        EXPECT_EQ(lds->dom_pool().get_object(mid_layout_id), nullptr);
+        EXPECT_EQ(lds->dom_pool().total_live(), 0u);
+        EXPECT_EQ(master.dom_pool()->total_live(), baseline_authored_live);
+        EXPECT_TRUE(master.cmd_state().take_postponed_deletions().empty());
+        master.ensure_layout();
+        ASSERT_TRUE(master.sanity_check().has_value());
+    }
+}
+
+TEST(ScoreCheckpointTest, RollbackPurgesLayoutSideSlotsFromEidRegister) {
+    // Subcase A: Enrolled layout-owned Page destroyed by LayoutDataStore::clear() on rollback.
+    {
+        auto doc = open_golden("hairpins_and_repeats.mscx");
+        ASSERT_TRUE(doc);
+        MasterScore &master = master_of(**doc);
+        master.ensure_layout();
+        ASSERT_FALSE(master.pages().empty());
+
+        const SourceHandle master_handle = master.eid_register()->handle_of(&master);
+        ASSERT_TRUE(master_handle.is_valid());
+
+        Page *layout_page = master.pages().front();
+        ASSERT_NE(layout_page, nullptr);
+        ASSERT_EQ(layout_page->pool_kind(), DomPoolKind::LayoutPool);
+        const SourceHandle page_handle = master.eid_register()->enroll(*layout_page);
+        const EID page_eid = master.eid_register()->new_eid_for_item(layout_page);
+        ASSERT_TRUE(page_handle.is_valid());
+        ASSERT_EQ(page_handle.id.type(), ElementType::INVALID);
+        ASSERT_EQ(master.eid_register()->item_from_handle(page_handle), layout_page);
+        ASSERT_EQ(master.eid_register()->item_from_eid(page_eid), layout_page);
+
+        const auto res = (*doc)->edit(make_batch(engrave::InsertMeasures{loia::nullopt, 1}, runtime_fail_op(0)), engrave::EditOptions{});
+        ASSERT_TRUE(res) << res.error().message.c_str();
+        ASSERT_TRUE(res->rejection);
+
+        EXPECT_EQ(master.eid_register()->item_from_handle(page_handle), nullptr);
+        EXPECT_EQ(master.eid_register()->item_from_eid(page_eid), nullptr);
+        EXPECT_EQ(master.eid_register()->item_from_handle(master_handle), &master);
+        for (const auto &[eid, obj] : master.eid_register()->entries()) {
+            ASSERT_NE(obj, nullptr) << eid.to_string().c_str();
+            ASSERT_NE(obj->type_name(), nullptr);
+            EXPECT_NE(obj->type_name()[0], '\0');
+        }
+        master.ensure_layout();
+        ASSERT_TRUE(master.sanity_check().has_value());
+    }
+
+    // Subcase B: Enrolled clone_layout() copy from MMRest layout destroyed on rollback.
+    {
+        auto doc = open_path(fixture_path("tests/data/inputs/mmr-boundary.mscx"));
+        ASSERT_TRUE(doc);
+        MasterScore &master = master_of(**doc);
+        master.ensure_layout();
+
+        const EngravingItem *layout_clone = nullptr;
+        for (Measure *m = master.first_measure(); m && !layout_clone; m = m->next_measure()) {
+            for (Segment *s = m->first(); s && !layout_clone; s = s->next()) {
+                for (EngravingItem *el : s->elist()) {
+                    if (!el) continue;
+                    if (const EngravingItem *copy = master.layout_copy(*el)) {
+                        layout_clone = copy;
+                        break;
+                    }
+                }
+            }
+        }
+        ASSERT_NE(layout_clone, nullptr);
+        ASSERT_EQ(layout_clone->pool_kind(), DomPoolKind::LayoutPool);
+
+        const SourceHandle clone_handle = master.eid_register()->enroll(*const_cast<EngravingItem *>(layout_clone));
+        const EID clone_eid = master.eid_register()->new_eid_for_item(layout_clone);
+        ASSERT_TRUE(clone_handle.is_valid());
+        ASSERT_EQ(clone_handle.id.type(), ElementType::INVALID);
+        ASSERT_EQ(master.eid_register()->item_from_handle(clone_handle), layout_clone);
+        ASSERT_EQ(master.eid_register()->item_from_eid(clone_eid), layout_clone);
+
+        const auto res = (*doc)->edit(make_batch(engrave::InsertMeasures{loia::nullopt, 1}, runtime_fail_op(0)), engrave::EditOptions{});
+        ASSERT_TRUE(res) << res.error().message.c_str();
+        ASSERT_TRUE(res->rejection);
+
+        EXPECT_EQ(master.eid_register()->item_from_handle(clone_handle), nullptr);
+        EXPECT_EQ(master.eid_register()->item_from_eid(clone_eid), nullptr);
+        for (const auto &[eid, obj] : master.eid_register()->entries()) {
+            ASSERT_NE(obj, nullptr) << eid.to_string().c_str();
+            ASSERT_NE(obj->type_name(), nullptr);
+            EXPECT_NE(obj->type_name()[0], '\0');
+        }
+        master.ensure_layout();
+        ASSERT_TRUE(master.sanity_check().has_value());
     }
 }

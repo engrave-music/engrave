@@ -357,6 +357,8 @@ struct TypedDomPool {
     void restore_snapshot(PoolSnapshot &&snap) {
         assert(in_flight_count_ == 0);
 
+        const bool popped_extra_chunks = chunks_.size() > snap.chunks.size();
+
         // Tear down any chunks added beyond the snapshot's chunk count.
         for (loia::usize c = snap.chunks.size(); c < chunks_.size(); ++c) {
             Chunk &chunk = *chunks_[c];
@@ -364,17 +366,24 @@ struct TypedDomPool {
             for (uint64_t live = chunk.live_mask; live != 0; live &= live - 1) {
                 const loia::usize local = ctz64(live);
                 T *ptr = payload(chunk, local);
+                chunk.live_mask &= ~bit(local);
+                --live_count_;
                 DomPoolSnapshotTraits<T>::before_destroy(*ptr);
                 loia::destroy_at(ptr);
+                bump_gen(chunk, local);
             }
-            chunk.live_mask = 0;
+            assert(chunk.live_mask == 0);
             unpoison(chunk.storage, sizeof(chunk.storage));
         }
         while (chunks_.size() > snap.chunks.size()) {
             chunks_.pop_back();
         }
+        if (popped_extra_chunks && max_gen_ > min_gen_) {
+            min_gen_ = max_gen_;
+        }
+        const uint32_t init_chunk_gen = (min_gen_ > snap.min_gen) ? min_gen_ : snap.min_gen;
         while (chunks_.size() < snap.chunks.size()) {
-            chunks_.push_back(loia::make_box<Chunk>(snap.min_gen));
+            chunks_.push_back(loia::make_box<Chunk>(init_chunk_gen));
             poison(chunks_.back()->storage, sizeof(chunks_.back()->storage));
         }
 
@@ -390,9 +399,12 @@ struct TypedDomPool {
             for (uint64_t dead = cur_mask & ~snap_mask; dead != 0; dead &= dead - 1) {
                 const loia::usize local = ctz64(dead);
                 T *ptr = payload(chunk, local);
+                chunk.live_mask &= ~bit(local);
+                --live_count_;
                 DomPoolSnapshotTraits<T>::before_destroy(*ptr);
                 loia::destroy_at(ptr);
                 poison(&chunk.storage[local], sizeof(SlotStorage));
+                bump_gen(chunk, local);
             }
 
             // Cases C (live -> live) and D (dead -> live). Case A (dead -> dead) remains poisoned.
@@ -402,29 +414,60 @@ struct TypedDomPool {
                 assert(snap.entries[snap_cursor].slot_idx == static_cast<uint32_t>(c * ChunkSize + local));
                 if ((cur_mask & bit(local)) != 0) {
                     T *ptr = payload(chunk, local);
+                    chunk.live_mask &= ~bit(local);
+                    --live_count_;
                     DomPoolSnapshotTraits<T>::before_destroy(*ptr);
                     loia::destroy_at(ptr);
                 } else {
                     unpoison(&chunk.storage[local], sizeof(SlotStorage));
                 }
+
+                struct RestoreSlotGuard {
+                    SlotStorage &storage;
+                    bool constructed = false;
+
+                    ~RestoreSlotGuard() noexcept {
+                        if (!constructed) {
+                            poison(&storage, sizeof(SlotStorage));
+                        }
+                    }
+                } slot_guard{chunk.storage[local]};
+
                 DomPoolSnapshotTraits<T>::copy_construct(chunk.storage[local].bytes, *snap.entry_ptr(snap_cursor));
+                slot_guard.constructed = true;
+                chunk.live_mask |= bit(local);
+                ++live_count_;
                 ++snap_cursor;
             }
 
-            chunk.live_mask = snap_mask;
+            assert(chunk.live_mask == snap_mask);
             chunk.destroying_mask = 0;
             for (loia::usize i = 0; i < ChunkSize; ++i) {
-                chunk.gen[i] = meta.gen[i];
+                if ((snap_mask & bit(i)) != 0) {
+                    chunk.gen[i] = meta.gen[i];
+                } else if (meta.gen[i] > chunk.gen[i]) {
+                    chunk.gen[i] = meta.gen[i];
+                }
+                if (chunk.gen[i] > max_gen_) {
+                    max_gen_ = chunk.gen[i];
+                }
                 chunk.next_free[i] = meta.next_free[i];
             }
         }
         assert(snap_cursor == snap.constructed);
+        assert(live_count_ == snap.live_count);
 
-        live_count_ = snap.live_count;
         next_fresh_ = snap.next_fresh;
         free_head_ = snap.free_head;
-        min_gen_ = snap.min_gen;
-        max_gen_ = snap.max_gen;
+        if (snap.min_gen > min_gen_) {
+            min_gen_ = snap.min_gen;
+        }
+        if (snap.max_gen > max_gen_) {
+            max_gen_ = snap.max_gen;
+        }
+        if (min_gen_ > max_gen_) {
+            max_gen_ = min_gen_;
+        }
 
         snap.reset();
     }
