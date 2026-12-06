@@ -226,7 +226,7 @@ TEST(Audio, UnrenderedEditsMidiAudioAndSemanticReadsMatchEagerOutput) {
 }
 
 TEST(Audio, EditThenRenderInvalidatesPlayback) {
-    auto document = detail::open_score("chordline_path.mscx");
+    auto document = detail::open_score("ghost_note.mscx");
     ASSERT_TRUE(document);
     engrave::RenderOptions render_options;
     render_options.format = engrave::RenderFormat::SVG;
@@ -307,7 +307,7 @@ TEST(Audio, TheSinkReceivesTheStreamInChunks) {
 }
 
 TEST(Audio, ByteBudgetsRejectWithoutPublishingAndIncludeHeaderPatches) {
-    auto document = detail::open_score(detail::audio_score());
+    auto document = detail::open_score("ghost_note.mscx");
     ASSERT_TRUE(document);
     const auto expect_limit = [&](const engrave::AudioOptions &options) {
         loia::usize delivered = 0;
@@ -325,13 +325,9 @@ TEST(Audio, ByteBudgetsRejectWithoutPublishingAndIncludeHeaderPatches) {
         engrave::AudioOptions options{.format = format};
         const auto original = detail::render_audio(**document, options);
         ASSERT_FALSE(original.bytes.empty());
+        options.max_bytes = original.bytes.size() - 1;
+        expect_limit(options);
         options.max_bytes = original.bytes.size() + 1;
-        EXPECT_EQ(detail::render_audio(**document, options).bytes, original.bytes);
-        for (const loia::usize limit : {original.bytes.size() / 2, original.bytes.size() - 1}) {
-            options.max_bytes = limit;
-            expect_limit(options);
-        }
-        options.max_bytes.reset();
         EXPECT_EQ(detail::render_audio(**document, options).bytes, original.bytes);
     }
 

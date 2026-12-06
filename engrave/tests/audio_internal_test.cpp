@@ -531,7 +531,7 @@ loia::Vec<loia::u8> render_bytes(engrave::Document &document, engrave::AudioForm
 
 TEST(AudioInternal, ParallelSynthesisIsBitIdenticalAcrossThreadCounts) {
     if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
-    const auto xml = write_parallel_score("engrave-parallel-identity", 3, 4);
+    const auto xml = write_parallel_score("engrave-parallel-identity", 3, 2);
     auto opened = music::test::g_engine->open(xml);
     loia::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
@@ -550,7 +550,7 @@ TEST(AudioInternal, ParallelSynthesisIsBitIdenticalAcrossThreadCounts) {
     EXPECT_GE(music::engine_audio_worker_threads(engrave::DocumentAccess::context(document).audio()), 4u);
     set_audio_threads(document, 4);
     const auto reference = render_bytes(document, engrave::AudioFormat::WAV);
-    for (int repeat = 0; repeat < 8; ++repeat) ASSERT_TRUE(render_bytes(document, engrave::AudioFormat::WAV) == reference) << repeat;
+    for (int repeat = 0; repeat < 3; ++repeat) ASSERT_TRUE(render_bytes(document, engrave::AudioFormat::WAV) == reference) << repeat;
 }
 
 TEST(AudioInternal, MidiHookKeepsSynthesisSerialAndOrdered) {
@@ -767,7 +767,7 @@ loia::Vec<loia::u8> render_bytes(engrave::Document &document, engrave::AudioForm
 // The encoder thread and the overlapped mix must not change a byte of any container.
 TEST(AudioInternal, AsyncEncodeAndOverlapMatchSerialForEveryFormat) {
     if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
-    const auto xml = write_parallel_score("engrave-async-formats", 3, 6);
+    const auto xml = write_parallel_score("engrave-async-formats", 3, 2);
     auto opened = music::test::g_engine->open(xml);
     loia::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);

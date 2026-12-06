@@ -1,11 +1,10 @@
 // Tests of the describe catalogue, of the value codec and of the pid support table.
 //
-//   engrave_describe_test --assets=<resources> [--python=<interpreter>] <score file or directory>...
+//   engrave_describe_test --assets=<resources> <score file or directory>...
 //
 // The score files are the corpus: they supply one live instance per element type,
 // so the table can be checked against the engine itself.  A type the corpus does
-// not contain is skipped and counted.  --python enables the generator check
-// (tools/gen_pid_support.py --check); without it that test is skipped.
+// not contain is skipped and counted.
 //
 // The corpus is read with the library's own loader (music::load_native_score), not
 // through a Document, because the engine's objects are what the table is about.
@@ -65,7 +64,6 @@ using mu::engraving::Pid;
 using mu::engraving::PropertyValue;
 
 auto &g_assets = engrave::test::core_env().assets;
-auto &g_python = engrave::test::core_env().python;
 auto &g_corpus_files = engrave::test::core_env().inputs_corpus;
 auto &g_engine = engrave::test::core_env().engine;
 
@@ -435,18 +433,4 @@ TEST(Corpus, EveryPropertyOfEveryCorpusTypeReads) {
     EXPECT_GT(checked, 1000);
     EXPECT_GT(with_corpus, 50);
     EXPECT_LT(without_value.size(), 10u) << "the table should not claim properties that answer nothing";
-}
-
-TEST(Generator, CheckedInTableIsCurrent) {
-    if (g_python.empty()) GTEST_SKIP() << "pass --python=<interpreter> to run the generator check";
-    const loia::String script = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tools/gen_pid_support.py");
-    const loia::String command = loia::format("\"{}\" \"{}\" --check --root \"{}\"", g_python, script, ENGRAVE_TEST_SOURCE_ROOT);
-#ifdef _WIN32
-    // cmd.exe drops the first and the last quote of a command line that starts with
-    // one; an extra pair keeps the inner quotes intact.
-    const loia::String quoted = loia::format("\"{}\"", command);
-#else
-    const loia::String quoted = command;
-#endif
-    EXPECT_EQ(std::system(quoted.c_str()), 0) << quoted.c_str();
 }

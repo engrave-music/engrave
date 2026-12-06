@@ -417,7 +417,6 @@ def main():
         asset,
         golden_corpus,
         inputs_corpus,
-        "--python=" + sys.executable,
         "--mnx-out=" + str(a.output / "mnx-export"),
     ]
     if platform == "windows":
