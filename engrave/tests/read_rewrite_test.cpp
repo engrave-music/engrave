@@ -447,7 +447,7 @@ TEST(Read, NormalizeRepairsGraceTieTicksAndInvalidLyricMelismas) {
 
     // Inserting a measure shifts ticks; normalize_score repairs grace-tie and note-line ticks without layout.
     {
-        auto document = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "ties_mismatched.mscx"));
+        auto document = g_engine->open(as_bytes(legacy_segment_fixture("")));
         ASSERT_TRUE(document);
         auto &master = master_of(**document);
         auto *measure = master.first_measure();
