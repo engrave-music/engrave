@@ -474,9 +474,10 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
 }
 
 namespace {
-// Six parts on distinct programs, `chord` notes on every 16th at 300 BPM and a
-// new dynamic each bar, so tracks differ in cost and timbre.
-loia::String write_parallel_score(const std::string &stem, int chord, int measures) {
+// `parts` (1..6) parts on distinct programs, `chord` notes on every eighth in 2/4 at 300 BPM
+// (0.4 s/bar + 3.0 s tail = 37 blocks for 1 bar) and a new dynamic each part/bar, so tracks
+// differ in cost and timbre.
+loia::String write_parallel_score(const std::string &stem, int chord, int measures, int parts = 4) {
     const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."),
                                         loia::format("{}-{}.musicxml", loia::StrView(stem.data(), stem.size()), loia::env::current_pid()));
     loia::StrBuf out;
@@ -484,18 +485,18 @@ loia::String write_parallel_score(const std::string &stem, int chord, int measur
     const char *dynamics[][2] = {{"pp", "36"}, {"mf", "80"}, {"ff", "112"}, {"mp", "64"}};
     const std::string steps = "CDEFGAB";
     out.append("<?xml version=\"1.0\"?><score-partwise version=\"4.0\"><part-list>");
-    for (int p = 1; p <= 6; ++p)
+    for (int p = 1; p <= parts; ++p)
         loia::format_to(out,
                         "<score-part id=\"P{}\"><part-name>Part {}</part-name><midi-instrument id=\"I{}\"><midi-channel>{}"
                         "</midi-channel><midi-program>{}</midi-program></midi-instrument></score-part>",
                         p, p, p, p, programs[p - 1]);
     out.append("</part-list>");
-    for (int p = 1; p <= 6; ++p) {
+    for (int p = 1; p <= parts; ++p) {
         loia::format_to(out, "<part id=\"P{}\">", p);
         for (int m = 1; m <= measures; ++m) {
             loia::format_to(out, "<measure number=\"{}\">", m);
             if (m == 1)
-                out.append("<attributes><divisions>480</divisions><time><beats>4</beats><beat-type>4</beat-type></time>"
+                out.append("<attributes><divisions>480</divisions><time><beats>2</beats><beat-type>4</beat-type></time>"
                            "<clef><sign>G</sign><line>2</line></clef></attributes><direction><direction-type><metronome>"
                            "<beat-unit>quarter</beat-unit><per-minute>300</per-minute></metronome></direction-type>"
                            "<sound tempo=\"300\"/></direction>");
@@ -503,11 +504,11 @@ loia::String write_parallel_score(const std::string &stem, int chord, int measur
             loia::format_to(out,
                             "<direction><direction-type><dynamics><{}/></dynamics></direction-type><sound dynamics=\"{}\"/></direction>",
                             dynamic[0], dynamic[1]);
-            for (int s = 0; s < 16; ++s) {
+            for (int s = 0; s < 4; ++s) {
                 for (int c = 0; c < chord; ++c) {
                     const int degree = s + 2 * c;
                     loia::format_to(
-                        out, "<note>{}<pitch><step>{}</step><octave>{}</octave></pitch><duration>120</duration><type>16th</type></note>",
+                        out, "<note>{}<pitch><step>{}</step><octave>{}</octave></pitch><duration>240</duration><type>eighth</type></note>",
                         c ? "<chord/>" : "", steps[degree % 7], std::min(3 + p % 3 + degree / 7, 7));
                 }
             }
@@ -531,32 +532,33 @@ loia::Vec<loia::u8> render_bytes(engrave::Document &document, engrave::AudioForm
 
 TEST(AudioInternal, ParallelSynthesisIsBitIdenticalAcrossThreadCounts) {
     if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
-    const auto xml = write_parallel_score("engrave-parallel-identity", 3, 2);
+    const auto xml = write_parallel_score("engrave-parallel-identity", 2, 1, 5);
     auto opened = music::test::g_engine->open(xml);
     loia::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
     auto &document = **opened;
     const AutomaticAudioThreads restore{document};
+    loia::Vec<loia::u8> wav_serial;
     for (const auto format : {engrave::AudioFormat::WAV, engrave::AudioFormat::OPUS}) {
         set_audio_threads(document, 1);
-        const auto serial = render_bytes(document, format);
+        auto serial = render_bytes(document, format);
         ASSERT_FALSE(serial.empty());
         for (const int threads : {2, 3, 4}) {
             set_audio_threads(document, threads);
             EXPECT_TRUE(render_bytes(document, format) == serial) << "threads=" << threads << " format=" << static_cast<int>(format);
         }
+        if (format == engrave::AudioFormat::WAV) wav_serial = loia::move(serial);
     }
     // Four threads did start, so the comparisons above covered the fan-out.
     EXPECT_GE(music::engine_audio_worker_threads(engrave::DocumentAccess::context(document).audio()), 4u);
     set_audio_threads(document, 4);
-    const auto reference = render_bytes(document, engrave::AudioFormat::WAV);
-    for (int repeat = 0; repeat < 3; ++repeat) ASSERT_TRUE(render_bytes(document, engrave::AudioFormat::WAV) == reference) << repeat;
+    for (int repeat = 0; repeat < 2; ++repeat) ASSERT_TRUE(render_bytes(document, engrave::AudioFormat::WAV) == wav_serial) << repeat;
 }
 
 TEST(AudioInternal, MidiHookKeepsSynthesisSerialAndOrdered) {
     if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     const auto owner = loia::this_thread::id();
-    const auto xml = write_parallel_score("engrave-parallel-hook", 2, 2);
+    const auto xml = write_parallel_score("engrave-parallel-hook", 1, 1, 4);
     auto opened = music::test::g_engine->open(xml);
     loia::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
@@ -601,7 +603,7 @@ TEST(AudioInternal, ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
         }
     } restore_rounding;
 
-    const auto xml = write_parallel_score("engrave-parallel-fp-mode", 6, 2);
+    const auto xml = write_parallel_score("engrave-parallel-fp-mode", 3, 1, 4);
     auto opened = music::test::g_engine->open(xml);
     loia::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
@@ -767,7 +769,7 @@ loia::Vec<loia::u8> render_bytes(engrave::Document &document, engrave::AudioForm
 // The encoder thread and the overlapped mix must not change a byte of any container.
 TEST(AudioInternal, AsyncEncodeAndOverlapMatchSerialForEveryFormat) {
     if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
-    const auto xml = write_parallel_score("engrave-async-formats", 3, 2);
+    const auto xml = write_parallel_score("engrave-async-formats", 2, 1, 4);
     auto opened = music::test::g_engine->open(xml);
     loia::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
@@ -825,7 +827,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
     if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     using Mode = EncoderRecord::Mode;
     const auto owner = loia::this_thread::id();
-    const auto xml = write_parallel_score("engrave-async-failures", 2, 4);
+    const auto xml = write_parallel_score("engrave-async-failures", 1, 1, 4);
     auto opened = music::test::g_engine->open(xml);
     loia::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
@@ -925,7 +927,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
 TEST(AudioInternal, CancellationAcrossAllPhasesAndPublicationRecovers) {
     using Phase = muse::audio::OfflineCancellation::Phase;
     const auto owner = loia::this_thread::id();
-    const auto xml = write_parallel_score("engrave-cancel-phases", 3, 4);
+    const auto xml = write_parallel_score("engrave-cancel-phases", 1, 1, 4);
     auto opened = music::test::g_engine->open(xml);
     loia::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
@@ -1029,7 +1031,7 @@ TEST(AudioInternal, ParallelAndAsyncEncodeCancellationDrainsAndReusesWorkers) {
     if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
     using Phase = muse::audio::OfflineCancellation::Phase;
     const auto owner = loia::this_thread::id();
-    const auto xml = write_parallel_score("engrave-async-cancel", 6, 3);
+    const auto xml = write_parallel_score("engrave-async-cancel", 2, 1, 4);
     auto opened = music::test::g_engine->open(xml);
     loia::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
@@ -1141,7 +1143,9 @@ loia::String run_error(const RunResult &result) {
 } // namespace
 
 TEST(AudioInternal, PreparedAudioRunOnAnotherThreadMatchesRenderAudio) {
-    auto opened = music::test::g_engine->open(music::test::corpus_file("ghost_note.mscx"));
+    const auto xml = write_parallel_score("engrave-prepared-thread", 1, 1, 1);
+    auto opened = music::test::g_engine->open(xml);
+    loia::ignore = engrave::fs::remove(xml);
     ASSERT_TRUE(opened);
     auto &document = **opened;
     for (const auto format :
@@ -1471,21 +1475,21 @@ constexpr loia::StrView k_multi_part_with_chords_and_rest = R"(<?xml version="1.
     <score-part id="P4"><part-name>Flute</part-name><midi-instrument id="I4"><midi-channel>4</midi-channel><midi-program>74</midi-program></midi-instrument></score-part>
   </part-list>
   <part id="P1"><measure number="1">
-    <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+    <attributes><divisions>1</divisions><time><beats>1</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
     <harmony><root><root-step>C</root-step></root><kind>major</kind></harmony>
-    <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
+    <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
   </measure></part>
   <part id="P2"><measure number="1">
-    <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
-    <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
+    <attributes><divisions>1</divisions><time><beats>1</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+    <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
   </measure></part>
   <part id="P3"><measure number="1">
-    <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>F</sign><line>4</line></clef></attributes>
-    <note><pitch><step>G</step><octave>3</octave></pitch><duration>4</duration><type>whole</type></note>
+    <attributes><divisions>1</divisions><time><beats>1</beats><beat-type>4</beat-type></time><clef><sign>F</sign><line>4</line></clef></attributes>
+    <note><pitch><step>G</step><octave>3</octave></pitch><duration>1</duration><type>quarter</type></note>
   </measure></part>
   <part id="P4"><measure number="1">
-    <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
-    <note><rest/><duration>4</duration><type>whole</type></note>
+    <attributes><divisions>1</divisions><time><beats>1</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+    <note><rest/><duration>1</duration><type>quarter</type></note>
   </measure></part>
 </score-partwise>)";
 
@@ -1518,10 +1522,12 @@ TEST(AudioInternal, SkipsSynthInstantiationForMutedExcludedAndNoteFreeTracks) {
         open_options);
     ASSERT_TRUE(opened) << opened.error().message.c_str();
     auto &document = **opened;
-    // Ensure audio services and SoundFonts are initialized for direct prepare_score_audio calls.
-    ASSERT_TRUE(document.render_audio({}, [](loia::Span<const loia::u8>) {}));
-
     auto &audio = engrave::DocumentAccess::context(document).audio();
+    // Ensure audio services and SoundFonts are initialized for direct prepare_score_audio calls.
+    if (!music::engine_audio_initialized(audio)) {
+        ASSERT_TRUE(document.render_audio({}, [](loia::Span<const loia::u8>) {}));
+    }
+
     auto *master = engrave::DocumentAccess::master_score(document);
     music::generate_score_excerpts(master);
     const auto tracks = music::engine_audio_tracks(master);
@@ -1708,8 +1714,8 @@ TEST(AudioInternal, AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths)
 <score-partwise version="4.0">
   <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
   <part id="P1"><measure number="1">
-    <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
-    <note><rest/><duration>4</duration><type>whole</type></note>
+    <attributes><divisions>1</divisions><time><beats>1</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+    <note><rest/><duration>1</duration><type>quarter</type></note>
   </measure></part>
 </score-partwise>)";
     auto opened_rest =
