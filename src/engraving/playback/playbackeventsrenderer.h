@@ -48,10 +48,6 @@ struct PlaybackEventsRenderer {
                           const muse::mpe::ArticulationsProfilePtr profile, muse::mpe::TrackEvents &track,
                           muse::mpe::FreezeProgress &progress) const;
 
-    void render_count_in(const Score *score, const int tick, const muse::mpe::timestamp_t actual_timestamp,
-                         const muse::mpe::ArticulationsProfilePtr profile, muse::mpe::TrackEvents &track,
-                         muse::mpe::FreezeProgress &progress, muse::mpe::duration_t &count_in_duration) const;
-
 private:
     void render_note_events(const Chord *chord, const int tick_position_offset, const muse::mpe::ArticulationsProfilePtr profile,
                             const PlaybackContextPtr playback_ctx, muse::mpe::TrackEvents &track,

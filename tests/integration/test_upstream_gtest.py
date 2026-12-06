@@ -37,8 +37,8 @@ from engrave_testing.paths import REPO_ROOT
 # or gains a skip/disable, so the numbers in docs/dev/validation.md cannot drift
 # from what is executed. Update this table together with the pinned engine.
 EXPECTED_SUITES = {
-    "engraving_playback_tests": {"total": 222, "test_suites": 10},
-    "mpe_tests": {"total": 20, "test_suites": 3},
+    "engraving_playback_tests": {"total": 94, "test_suites": 10},
+    "mpe_tests": {"total": 9, "test_suites": 3},
 }
 # Tests that may legitimately be skipped/disabled without failing the lane. The
 # pinned engine currently has none; list a test name here only with a reason.

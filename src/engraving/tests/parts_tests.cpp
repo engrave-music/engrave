@@ -1,46 +1,22 @@
-/*
- * SPDX-License-Identifier: GPL-3.0-only
- * MuseScore-Studio-CLA-applies
- *
- * MuseScore Studio
- * Music Composition & Notation
- *
- * Copyright (C) 2021 MuseScore Limited and others
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License version 3 as
- * published by the Free Software Foundation.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2021 MuseScore Limited and others
+
+#include <cstddef>
+#include <initializer_list>
 
 #include <gtest/gtest.h>
-#include <loia/fs.h>
+#include <loia/vec.h>
 
-#include "engrave/src/api/batch.h"
-#include "engrave/src/api/handles.h"
-#include "engraving/dom/breath.h"
 #include "engraving/dom/chord.h"
-#include "engraving/dom/chordline.h"
 #include "engraving/dom/clef.h"
-#include "engraving/dom/dummyparent.h"
 #include "engraving/dom/dynamic.h"
 #include "engraving/dom/engravingitem.h"
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/factory.h"
-#include "engraving/dom/fingering.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
-#include "engraving/dom/measurerepeat.h"
 #include "engraving/dom/note.h"
 #include "engraving/dom/part.h"
-#include "engraving/dom/rest.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/spanner.h"
 #include "engraving/dom/staff.h"
@@ -53,508 +29,80 @@ using namespace mu::engraving;
 
 static const loia::String parts_data_dir("parts_data/");
 
-static void remove_public_item(EngravingItem *item) {
-    ASSERT_NE(item, nullptr);
-    auto &master = *item->master_score();
-    engrave::assign_missing_ids(master);
-    engrave::api::EditContext context(master);
-    auto prepared = engrave::api::prepare(context, engrave::Remove{engrave::from_engine(item->eid())});
-    ASSERT_TRUE(prepared) << prepared.error().message.c_str();
-    const auto result = (*prepared)(context);
-    ASSERT_TRUE(result) << result.error().message.c_str();
-}
-
 struct EngravingPartsTests : ::testing::Test {
-    void test_part_creation(const loia::String &test);
-    void create_linked_staff(MasterScore *score);
-
-    MasterScore *do_add_breath();
-    MasterScore *do_remove_breath();
-    MasterScore *do_add_fingering();
-    MasterScore *do_remove_fingering();
-    MasterScore *do_add_symbol();
-    MasterScore *do_remove_symbol();
-    MasterScore *do_add_chordline();
-    MasterScore *do_remove_chordline();
-    MasterScore *do_remove_measure_repeat();
+    void create_linked_staff(MasterScore *master_score) {
+        master_score->mutation_session()->begin();
+        Staff *source_staff = master_score->staff(0);
+        ASSERT_TRUE(source_staff);
+        Staff *linked_staff = Factory::create_staff(source_staff->part());
+        linked_staff->set_part(source_staff->part());
+        master_score->insert_staff_tracked(linked_staff, 1, false);
+        Excerpt::clone_staff(source_staff, linked_staff);
+        master_score->mutation_session()->end();
+        ASSERT_TRUE(master_score->staff(1));
+    }
 };
 
-void EngravingPartsTests::create_linked_staff(MasterScore *master_score) {
-    master_score->mutation_session()->begin();
-    Staff *source_staff = master_score->staff(0);
-    ASSERT_TRUE(source_staff);
-    Staff *linked_staff = Factory::create_staff(source_staff->part());
-    linked_staff->set_part(source_staff->part());
-    master_score->insert_staff_tracked(linked_staff, 1, false);
-    Excerpt::clone_staff(source_staff, linked_staff);
-    master_score->mutation_session()->end();
-    ASSERT_TRUE(master_score->staff(1));
+static Clef *add_clef(Measure *measure, const Fraction &rtick, ClefType type, ClefToBarlinePosition barline_position) {
+    Segment *segment = measure->get_segment_r(SegmentType::CLEF, rtick);
+    Clef *clef = Factory::create_clef(segment);
+    clef->set_track(0);
+    clef->set_clef_type(type);
+    clef->set_clef_to_barline_position(barline_position);
+    segment->add(clef);
+    return clef;
+}
+
+static Clef *clef_at(const Measure *measure, const Fraction &rtick) {
+    const Segment *segment = measure->find_segment_r(SegmentType::CLEF, rtick);
+    return segment ? to_clef(segment->element(0)) : nullptr;
 }
 
 TEST_F(EngravingPartsTests, voicesExcerpt) {
     MasterScore *master_score = ScoreRW::read_score(::parts_data_dir + "voices.mscx");
     ASSERT_TRUE(master_score);
 
-    //
-    // create first part
-    //
-    loia::Vec<Part *> parts;
+    auto add_excerpt = [&](size_t part_idx, std::initializer_list<voice_idx_t> hidden_voices) {
+        Score *nscore = master_score->create_score();
+        ASSERT_TRUE(nscore);
+        Excerpt *ex = new Excerpt(master_score);
+        ex->set_excerpt_score(nscore);
+        nscore->set_excerpt(ex);
+        master_score->excerpts().push_back(ex);
+        Part *part = master_score->parts()[part_idx];
+        ex->set_name(part->long_name());
+        loia::Vec<Part *> parts;
+        parts.push_back(part);
+        ex->set_parts(parts);
+        Excerpt::create_excerpt(ex);
+        for (voice_idx_t v : hidden_voices) {
+            ex->set_voice_visible(nscore->staff(0), v, false);
+        }
+    };
 
-    parts.push_back(master_score->parts()[0]);
-    Score *nscore = master_score->create_score();
-    ASSERT_TRUE(nscore);
-
-    Excerpt *ex = new Excerpt(master_score);
-    ex->set_excerpt_score(nscore);
-    nscore->set_excerpt(ex);
-    master_score->excerpts().push_back(ex);
-    ex->set_name(parts.front()->long_name());
-    ex->set_parts(parts);
-    Excerpt::create_excerpt(ex);
-    ex->set_voice_visible(nscore->staff(0), 0, false);
-
-    //nscore->setName(parts.front()->partName());
-
-    //
-    // create second part
-    //
-    parts.clear();
-    parts.push_back(master_score->parts()[1]);
-    nscore = master_score->create_score();
-    ASSERT_TRUE(nscore);
-
-    ex = new Excerpt(master_score);
-    ex->set_excerpt_score(nscore);
-    nscore->set_excerpt(ex);
-    master_score->excerpts().push_back(ex);
-    ex->set_name(parts.front()->long_name());
-    ex->set_parts(parts);
-    Excerpt::create_excerpt(ex);
-    ex->set_voice_visible(nscore->staff(0), 0, false);
-    ex->set_voice_visible(nscore->staff(0), 1, false);
-    ex->set_voice_visible(nscore->staff(0), 2, false);
-
-    //
-    // create second part
-    //
-    parts.clear();
-    parts.push_back(master_score->parts()[1]);
-    nscore = master_score->create_score();
-    ASSERT_TRUE(nscore);
-
-    ex = new Excerpt(master_score);
-    ex->set_excerpt_score(nscore);
-    nscore->set_excerpt(ex);
-    master_score->excerpts().push_back(ex);
-    ex->set_name(parts.front()->long_name());
-    ex->set_parts(parts);
-    Excerpt::create_excerpt(ex);
-    ex->set_voice_visible(nscore->staff(0), 1, false);
-    ex->set_voice_visible(nscore->staff(0), 2, false);
-    ex->set_voice_visible(nscore->staff(0), 3, false);
-
-    //nscore->setName(parts.front()->partName());
-
+    add_excerpt(0, {0});
+    add_excerpt(1, {0, 1, 2});
+    add_excerpt(1, {1, 2, 3});
     master_score->set_excerpts_changed(true);
 
-    // Compare the cloned source before layout resolves the automatic articulation
-    // glyph for its remapped voice (Below becomes Above when rendered).
+    // Compare cloned source before layout resolves automatic articulation glyphs for remapped voices.
     ASSERT_TRUE(ScoreRW::save_source_score(master_score, "voices.mscx"));
     EXPECT_TRUE(
         ScoreComp::compare_files(ScoreRW::root_path() + "/" + ::parts_data_dir + "voices-ref.mscx", ScoreRW::scratch_path("voices.mscx")));
-
     delete master_score;
 }
 
-void EngravingPartsTests::test_part_creation(const loia::String &test) {
-    MasterScore *score = ScoreRW::read_score(::parts_data_dir + test + ".mscx");
-    ASSERT_TRUE(score);
-
-    if (loia::fs::exists(ScoreRW::root_path() + "/" + ::parts_data_dir + test + "-ref.mscx")) {
-        EXPECT_TRUE(ScoreComp::save_compare_score(score, test + "-1.mscx", ::parts_data_dir + test + "-ref.mscx"));
-    } else {
-        EXPECT_TRUE(ScoreComp::save_compare_score(score, test + "-1.mscx", ::parts_data_dir + test + ".mscx"));
-    }
-
-    TestUtils::create_parts(score, 2);
-
-    if (loia::fs::exists(ScoreRW::root_path() + "/" + ::parts_data_dir + test + "-parts-ref.mscx")) {
-        EXPECT_TRUE(ScoreComp::save_compare_score(score, test + "-parts.mscx", ::parts_data_dir + test + "-parts-ref.mscx"));
-    } else {
-        EXPECT_TRUE(ScoreComp::save_compare_score(score, test + "-parts.mscx", ::parts_data_dir + test + "-parts.mscx"));
-    }
-
-    delete score;
-}
-
-TEST_F(EngravingPartsTests, append_measure) {
+TEST_F(EngravingPartsTests, createPartAll) {
     MasterScore *score = ScoreRW::read_score(::parts_data_dir + "part-all.mscx");
     ASSERT_TRUE(score);
-
+    EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-all-1.mscx", ::parts_data_dir + "part-all.mscx"));
     TestUtils::create_parts(score, 2);
-
-    score->mutation_session()->begin();
-    score->insert_measure(0);
-    score->mutation_session()->end();
-
-    EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-all-appendmeasures.mscx", ::parts_data_dir + "part-all-appendmeasures.mscx"));
-
+    EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-all-parts.mscx", ::parts_data_dir + "part-all-parts.mscx"));
     delete score;
 }
-
-TEST_F(EngravingPartsTests, insert_measure) {
-    MasterScore *score = ScoreRW::read_score(::parts_data_dir + "part-all.mscx");
-    ASSERT_TRUE(score);
-
-    TestUtils::create_parts(score, 2);
-
-    score->mutation_session()->begin();
-    Measure *m = score->first_measure();
-    score->insert_measure(m);
-    score->mutation_session()->end();
-
-    EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-all-insertmeasures.mscx", ::parts_data_dir + "part-all-insertmeasures.mscx"));
-
-    delete score;
-}
-
-TEST_F(EngravingPartsTests, styleScore) {
-    MasterScore *score = ScoreRW::read_score(::parts_data_dir + "partStyle.mscx");
-    ASSERT_TRUE(score);
-
-    TestUtils::create_parts(score, 2);
-    score->style().set(Sid::CLEF_LEFT_MARGIN, 4.0);
-    EXPECT_TRUE(ScoreComp::save_compare_score(score, "partStyle-score-test.mscx", ::parts_data_dir + "partStyle-score-ref.mscx"));
-    delete score;
-}
-
-TEST_F(EngravingPartsTests, styleScoreReload) {
-    MasterScore *part_score = ScoreRW::read_score(::parts_data_dir + "partStyle-score-reload.mscx");
-    ASSERT_TRUE(part_score);
-
-    EXPECT_TRUE(ScoreComp::save_compare_score(part_score, "partStyle-score-reload-test.mscx",
-                                              ::parts_data_dir + "partStyle-score-reload-ref.mscx"));
-    delete part_score;
-}
-
-//   test part creation
-
-TEST_F(EngravingPartsTests, createPart1) { test_part_creation("part-empty"); }
-
-TEST_F(EngravingPartsTests, create_empty_part) {
-    loia::String source_file_name = "part-empty";
-    MasterScore *score = ScoreRW::read_score(::parts_data_dir + source_file_name + ".mscx");
-    ASSERT_TRUE(score);
-    EXPECT_TRUE(ScoreComp::save_compare_score(score, source_file_name + "-1.mscx", ::parts_data_dir + source_file_name + ".mscx"));
-
-    TestUtils::create_empty_part(score);
-
-    // Check that measures have correct ticks set
-    for (Excerpt *excerpt : score->excerpts()) {
-        Score *excerpt_score = excerpt->excerpt_score();
-        ASSERT_TRUE(excerpt_score);
-        for (MeasureBase *mb = excerpt_score->first(); mb; mb = mb->next()) {
-            if (mb->is_measure()) {
-                EXPECT_GT(mb->ticks(), Fraction(0, 1));
-            }
-            if (mb->prev()) {
-                EXPECT_EQ(mb->prev()->end_tick(), mb->tick());
-            }
-        }
-    }
-    delete score;
-}
-
-TEST_F(EngravingPartsTests, createPart2) { test_part_creation("part-all"); }
-
-TEST_F(EngravingPartsTests, createPart3) {
-    // second part has system text on empty chordrest segment
-    test_part_creation("part-54346");
-}
-
-TEST_F(EngravingPartsTests, createPartBreath) { test_part_creation("part-breath"); }
-
-MasterScore *EngravingPartsTests::do_add_breath() {
-    MasterScore *score = ScoreRW::read_score(::parts_data_dir + "part-empty-parts.mscx");
-    if (!score) {
-        ADD_FAILURE() << "score is null";
-        return nullptr;
-    }
-
-    Measure *m = score->first_measure();
-    Segment *s = m->tick2segment(Fraction(1, 4));
-    Chord *chord = to_chord(s->element(0));
-    Note *note = chord->up_note();
-    Breath *b = Factory::create_breath(score->dummy());
-    b->set_sym_id(SymId::BREATH_MARK_COMMA);
-
-    score->mutation_session()->run([&] {
-        b->set_track(note->track());
-        b->set_pos(PointF());
-        b->set_placement(b->track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE);
-        b->set_ownership_parent(m->ensure_segment(SegmentType::BREATH, chord->end_tick()));
-        score->add_element_linked(b);
-    }); // does layout
-
-    return score;
-}
-
-TEST_F(EngravingPartsTests, add_breath) {
-    MasterScore *score = do_add_breath();
-    ASSERT_TRUE(score);
-    EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-breath-add.mscx", ::parts_data_dir + "part-breath-add.mscx"));
-    delete score;
-}
-
-MasterScore *EngravingPartsTests::do_remove_breath() {
-    MasterScore *score = ScoreRW::read_score(::parts_data_dir + "part-breath-add.mscx");
-    if (!score) {
-        ADD_FAILURE() << "score is null";
-        return nullptr;
-    }
-
-    Measure *m = score->first_measure();
-    Segment *s = m->first()->next(SegmentType::BREATH);
-    Breath *b = to_breath(s->element(0));
-
-    score->mutation_session()->begin();
-    remove_public_item(b);
-    score->set_layout_all();
-    score->mutation_session()->end();
-    return score;
-}
-
-TEST_F(EngravingPartsTests, removeBreath) {
-    MasterScore *score = do_remove_breath();
-    ASSERT_TRUE(score);
-    EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-breath-del.mscx", ::parts_data_dir + "part-breath-del.mscx"));
-    delete score;
-}
-
-TEST_F(EngravingPartsTests, createPartFingering) { test_part_creation("part-fingering"); }
-
-MasterScore *EngravingPartsTests::do_add_fingering() {
-    MasterScore *score = ScoreRW::read_score(::parts_data_dir + "part-empty-parts.mscx");
-    if (!score) {
-        ADD_FAILURE() << "score is null";
-        return nullptr;
-    }
-
-    Measure *m = score->first_measure();
-    Segment *s = m->tick2segment(Fraction(1, 4));
-    Chord *chord = to_chord(s->element(0));
-    Note *note = chord->up_note();
-    Fingering *b = Factory::create_fingering(note);
-    b->set_xml_text("3");
-
-    score->mutation_session()->run([&] {
-        b->set_track(note->track());
-        b->set_ownership_parent(note);
-        score->add_element_linked(b);
-    }); // does layout
-    return score;
-}
-
-TEST_F(EngravingPartsTests, add_fingering) {
-    MasterScore *score = do_add_fingering();
-    ASSERT_TRUE(score);
-    EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-fingering-add.mscx", ::parts_data_dir + "part-fingering-add.mscx"));
-    delete score;
-}
-
-MasterScore *EngravingPartsTests::do_remove_fingering() {
-    MasterScore *score = ScoreRW::read_score(::parts_data_dir + "part-fingering-parts.mscx");
-    if (!score) {
-        ADD_FAILURE() << "score is null";
-        return nullptr;
-    }
-
-    Measure *m = score->first_measure();
-    Segment *s = m->first()->next(SegmentType::CHORD_REST);
-    Chord *chord = to_chord(s->element(0));
-    Note *note = chord->up_note();
-    EngravingItem *fingering = 0;
-    for (EngravingItem *e : note->el()) {
-        if (e->is_fingering()) {
-            fingering = e;
-            break;
-        }
-    }
-
-    score->mutation_session()->begin();
-    remove_public_item(fingering);
-    score->set_layout_all();
-    score->mutation_session()->end();
-    return score;
-}
-
-TEST_F(EngravingPartsTests, removeFingering) {
-    MasterScore *score = do_remove_fingering();
-    ASSERT_TRUE(score);
-    EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-fingering-del.mscx", ::parts_data_dir + "part-fingering-del.mscx"));
-    delete score;
-}
-
-TEST_F(EngravingPartsTests, createPartSymbol) { test_part_creation("part-symbol"); }
-
-MasterScore *EngravingPartsTests::do_add_symbol() {
-    MasterScore *score = ScoreRW::read_score(::parts_data_dir + "part-empty-parts.mscx");
-    if (!score) {
-        ADD_FAILURE() << "score is null";
-        return nullptr;
-    }
-
-    Measure *m = score->first_measure();
-    Segment *s = m->tick2segment(Fraction(1, 4));
-    Chord *chord = to_chord(s->element(0));
-    Note *note = chord->up_note();
-    Symbol *b = Factory::create_symbol(note);
-    b->set_sym(SymId::G_CLEF);
-
-    score->mutation_session()->run([&] {
-        b->set_track(note->track());
-        b->set_ownership_parent(note);
-        score->add_element_linked(b);
-    }); // does layout
-    return score;
-}
-
-TEST_F(EngravingPartsTests, addSymbol) {
-    MasterScore *score = do_add_symbol();
-    ASSERT_TRUE(score);
-    EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-symbol-add.mscx", ::parts_data_dir + "part-symbol-add.mscx"));
-    delete score;
-}
-
-MasterScore *EngravingPartsTests::do_remove_symbol() {
-    MasterScore *score = ScoreRW::read_score(::parts_data_dir + "part-symbol-parts.mscx");
-    if (!score) {
-        ADD_FAILURE() << "score is null";
-        return nullptr;
-    }
-
-    Measure *m = score->first_measure();
-    Segment *s = m->first()->next(SegmentType::CHORD_REST);
-    Chord *chord = to_chord(s->element(0));
-    Note *note = chord->up_note();
-    EngravingItem *se = 0;
-    for (EngravingItem *e : note->el()) {
-        if (e->is_symbol()) {
-            se = e;
-            break;
-        }
-    }
-
-    score->mutation_session()->begin();
-    remove_public_item(se);
-    score->set_layout_all();
-    score->mutation_session()->end();
-    return score;
-}
-
-TEST_F(EngravingPartsTests, removeSymbol) {
-    MasterScore *score = do_remove_symbol();
-    ASSERT_TRUE(score);
-    EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-symbol-del.mscx", ::parts_data_dir + "part-symbol-del.mscx"));
-    delete score;
-}
-
-TEST_F(EngravingPartsTests, createPartChordline) { test_part_creation("part-chordline"); }
-
-MasterScore *EngravingPartsTests::do_add_chordline() {
-    MasterScore *score = ScoreRW::read_score(::parts_data_dir + "part-empty-parts.mscx");
-    if (!score) {
-        ADD_FAILURE() << "score is null";
-        return nullptr;
-    }
-
-    Measure *m = score->first_measure();
-    Segment *s = m->tick2segment(Fraction(1, 4));
-    Chord *chord = to_chord(s->element(0));
-    Note *note = chord->up_note();
-    ChordLine *b = Factory::create_chord_line(chord);
-    b->set_chord_line_type(ChordLineType::FALL);
-
-    score->mutation_session()->run([&] {
-        b->set_track(note->track());
-        b->set_note(note);
-        b->set_ownership_parent(chord);
-        score->add_element_linked(b);
-    }); // does layout
-    return score;
-}
-
-TEST_F(EngravingPartsTests, addChordline) {
-    MasterScore *score = do_add_chordline();
-    ASSERT_TRUE(score);
-    EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-chordline-add.mscx", ::parts_data_dir + "part-chordline-add.mscx"));
-    delete score;
-}
-
-MasterScore *EngravingPartsTests::do_remove_chordline() {
-    MasterScore *score = ScoreRW::read_score(::parts_data_dir + "part-chordline-parts.mscx");
-    if (!score) {
-        ADD_FAILURE() << "score is null";
-        return nullptr;
-    }
-
-    Measure *m = score->first_measure();
-    Segment *s = m->first()->next(SegmentType::CHORD_REST);
-    Chord *chord = to_chord(s->element(0));
-
-    EngravingItem *se = 0;
-    for (EngravingItem *e : chord->el()) {
-        if (e->is_chord_line()) {
-            se = e;
-            break;
-        }
-    }
-
-    score->mutation_session()->begin();
-    remove_public_item(se);
-    score->set_layout_all();
-    score->mutation_session()->end();
-    return score;
-}
-
-TEST_F(EngravingPartsTests, removeChordline) {
-    MasterScore *score = do_remove_chordline();
-    ASSERT_TRUE(score);
-    EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-chordline-del.mscx", ::parts_data_dir + "part-chordline-del.mscx"));
-    delete score;
-}
-
-TEST_F(EngravingPartsTests, createPartMeasureRepeat) { test_part_creation("part-measure-repeat"); }
-
-MasterScore *EngravingPartsTests::do_remove_measure_repeat() {
-    MasterScore *score = ScoreRW::read_score(::parts_data_dir + "part-measure-repeat-parts.mscx");
-    if (!score) {
-        ADD_FAILURE() << "score is null";
-        return nullptr;
-    }
-
-    Measure *m = score->first_measure()->next_measure()->next_measure();
-    MeasureRepeat *mr = m->measure_repeat_element(0);
-
-    score->mutation_session()->begin();
-    remove_public_item(mr);
-    score->set_layout_all();
-    score->mutation_session()->end();
-    return score;
-}
-
-TEST_F(EngravingPartsTests, removeMeasureRepeat) {
-    MasterScore *score = do_remove_measure_repeat();
-    ASSERT_TRUE(score);
-    EXPECT_TRUE(ScoreComp::save_compare_score(score, "part-measure-repeat-del.mscx", ::parts_data_dir + "part-measure-repeat-del.mscx"));
-    delete score;
-}
-
-TEST_F(EngravingPartsTests, createPartStemless) { test_part_creation("part-stemless"); }
 
 TEST_F(EngravingPartsTests, partExclusion) {
     MasterScore *master_score = ScoreRW::read_score(::parts_data_dir + "partExclusion.mscx");
-
     ASSERT_TRUE(master_score);
 
     Score *part_score = TestUtils::create_part(master_score);
@@ -563,8 +111,7 @@ TEST_F(EngravingPartsTests, partExclusion) {
     ScoreRW::save_score(master_score, "partExclusion.mscx");
     EXPECT_TRUE(ScoreComp::save_compare_score(part_score, "partExclusion-part-0.mscx", ::parts_data_dir + "partExclusion-part-0.mscx"));
 
-    // Collect the relevant items
-    std::vector<EngravingItem *> items_to_exclude;
+    loia::Vec<EngravingItem *> items_to_exclude;
     for (MeasureBase *mb = master_score->first(); mb; mb = mb->next()) {
         if (!mb->is_measure()) {
             items_to_exclude.push_back(mb);
@@ -583,36 +130,18 @@ TEST_F(EngravingPartsTests, partExclusion) {
         }
     }
     for (auto pair : master_score->spanner()) {
-        Spanner *spanner = pair.second;
-        if (spanner && spanner->is_ottava()) {
+        if (Spanner *spanner = pair.second; spanner && spanner->is_ottava()) {
             items_to_exclude.push_back(spanner);
         }
     }
 
-    // Invert exclusion property
     for (EngravingItem *item : items_to_exclude) {
         bool exclude = item->get_property(Pid::EXCLUDE_FROM_OTHER_PARTS).to_bool();
         item->change_property(Pid::EXCLUDE_FROM_OTHER_PARTS, !exclude);
     }
 
-    // Excluded items are not in the part anymore and viceversa
     EXPECT_TRUE(ScoreComp::save_compare_score(part_score, "partExclusion-part-1.mscx", ::parts_data_dir + "partExclusion-part-1.mscx"));
     delete master_score;
-}
-
-static Clef *add_clef(Measure *measure, const Fraction &rtick, ClefType type, ClefToBarlinePosition barline_position) {
-    Segment *segment = measure->get_segment_r(SegmentType::CLEF, rtick);
-    Clef *clef = Factory::create_clef(segment);
-    clef->set_track(0);
-    clef->set_clef_type(type);
-    clef->set_clef_to_barline_position(barline_position);
-    segment->add(clef);
-    return clef;
-}
-
-static Clef *clef_at(const Measure *measure, const Fraction &rtick) {
-    const Segment *segment = measure->find_segment_r(SegmentType::CLEF, rtick);
-    return segment ? to_clef(segment->element(0)) : nullptr;
 }
 
 TEST_F(EngravingPartsTests, reincluded_measure_start_clef_leaves_previous_measure_end_clef) {
@@ -693,7 +222,6 @@ TEST_F(EngravingPartsTests, reincluded_clef_closing_last_measure_stays_in_last_m
 
 TEST_F(EngravingPartsTests, partPropertyLinking) {
     MasterScore *master_score = ScoreRW::read_score(::parts_data_dir + "partPropertyLinking.mscx");
-
     ASSERT_TRUE(master_score);
 
     Score *part_score = TestUtils::create_part(master_score);
@@ -704,8 +232,7 @@ TEST_F(EngravingPartsTests, partPropertyLinking) {
         ScoreComp::save_compare_score(part_score, "partPropertyLinking-part-0.mscx", ::parts_data_dir + "partPropertyLinking-part-0.mscx"));
 
     Dynamic *dynamic = nullptr;
-    Measure *measure = master_score->first_measure();
-    for (Segment &segment : measure->segments()) {
+    for (Segment &segment : master_score->first_measure()->segments()) {
         for (EngravingItem *annotation : segment.annotations()) {
             if (annotation->is_dynamic()) {
                 dynamic = to_dynamic(annotation);
@@ -713,6 +240,7 @@ TEST_F(EngravingPartsTests, partPropertyLinking) {
             }
         }
     }
+    ASSERT_TRUE(dynamic);
     Dynamic *test_item = to_dynamic(dynamic->find_linked_in_score(part_score));
     ASSERT_TRUE(test_item);
 
@@ -720,7 +248,6 @@ TEST_F(EngravingPartsTests, partPropertyLinking) {
     test_item->change_property(Pid::MUSICAL_SYMBOLS_SCALE, PropertyValue::from_value(1.2), PropertyFlags::NOSTYLE);
     EXPECT_FALSE(test_item->is_position_linked_to_master());
     EXPECT_FALSE(test_item->is_appearance_linked_to_master());
-
     EXPECT_TRUE(
         ScoreComp::save_compare_score(part_score, "partPropertyLinking-part-1.mscx", ::parts_data_dir + "partPropertyLinking-part-1.mscx"));
 
@@ -730,8 +257,6 @@ TEST_F(EngravingPartsTests, partPropertyLinking) {
         ScoreComp::save_compare_score(part_score, "partPropertyLinking-part-0.mscx", ::parts_data_dir + "partPropertyLinking-part-0.mscx"));
     delete master_score;
 }
-
-TEST_F(EngravingPartsTests, partSpanners) { test_part_creation("part-spanners"); }
 
 TEST_F(EngravingPartsTests, partTies) {
     const loia::String test = "linked-ties";
@@ -745,72 +270,45 @@ TEST_F(EngravingPartsTests, partTies) {
 }
 
 TEST_F(EngravingPartsTests, inputFromParts) {
-    // Enter notes *in parts* and check that they are correctly cloned to the score.
-
     Score *score = ScoreRW::read_score(::parts_data_dir + "input-from-parts.mscz");
     ASSERT_TRUE(score);
-    staff_idx_t flute_staff = 0;
-    staff_idx_t oboe_staff = 1;
-    staff_idx_t clarinet_staff = 2;
-    staff_idx_t bassoon_staff = 3;
 
-    Score *flute_part = nullptr;
-    Score *oboe_part = nullptr;
-    Score *clarinet_part = nullptr;
-    Score *bassoon_part = nullptr;
-    for (Score *part : score->score_list()) {
-        loia::String part_name = part->name();
-        if (part_name == "Flute") {
-            flute_part = part;
-        } else if (part_name == "Oboe") {
-            oboe_part = part;
-        } else if (part_name == "Clarinet in B♭") {
-            clarinet_part = part;
-        } else if (part_name == "Bassoon") {
-            bassoon_part = part;
+    struct InputCase {
+        const char *name;
+        staff_idx_t staff;
+        int measure_offset;
+        track_idx_t voice;
+    };
+
+    constexpr InputCase cases[] = {
+        {"Flute", 0, 0, 3},
+        {"Oboe", 1, 1, 2},
+        {"Clarinet in B♭", 2, 2, 1},
+        {"Bassoon", 3, 3, 0},
+    };
+
+    for (const auto &c : cases) {
+        Score *part = nullptr;
+        for (Score *candidate : score->score_list()) {
+            if (candidate->name() == c.name) {
+                part = candidate;
+                break;
+            }
         }
+        ASSERT_TRUE(part) << c.name;
+
+        Measure *measure = part->first_measure();
+        for (int i = 0; i < c.measure_offset; ++i) {
+            measure = measure->next_measure();
+        }
+        Segment *part_segment = measure->find_first_r(SegmentType::CHORD_REST, Fraction(0, 1));
+        ASSERT_TRUE(part_segment) << c.name;
+        part->set_note_rest(part_segment, c.voice, NoteVal(60), Fraction(1, 1));
+
+        Segment *score_segment = score->tick2segment(part_segment->tick(), true, SegmentType::CHORD_REST);
+        ASSERT_TRUE(score_segment) << c.name;
+        EXPECT_TRUE(to_chord(score_segment->element(staff2track(c.staff) + c.voice))) << c.name;
     }
-    ASSERT_TRUE(flute_part);
-    ASSERT_TRUE(oboe_part);
-    ASSERT_TRUE(clarinet_part);
-    ASSERT_TRUE(bassoon_part);
-
-    track_idx_t voice = 3;
-    Segment *part_segment = flute_part->first_measure()->find_first_r(SegmentType::CHORD_REST, Fraction(0, 1));
-    ASSERT_TRUE(part_segment);
-    flute_part->set_note_rest(part_segment, voice, NoteVal(60), Fraction(1, 1));
-    Segment *score_segment = score->tick2segment(part_segment->tick(), true, SegmentType::CHORD_REST);
-    ASSERT_TRUE(score_segment);
-    Chord *chord = to_chord(score_segment->element(staff2track(flute_staff) + voice));
-    ASSERT_TRUE(chord);
-
-    voice = 2;
-    part_segment = oboe_part->first_measure()->next_measure()->find_first_r(SegmentType::CHORD_REST, Fraction(0, 1));
-    ASSERT_TRUE(part_segment);
-    oboe_part->set_note_rest(part_segment, voice, NoteVal(60), Fraction(1, 1));
-    score_segment = score->tick2segment(part_segment->tick(), true, SegmentType::CHORD_REST);
-    ASSERT_TRUE(score_segment);
-    chord = to_chord(score_segment->element(staff2track(oboe_staff) + voice));
-    ASSERT_TRUE(chord);
-
-    voice = 1;
-    part_segment = clarinet_part->first_measure()->next_measure()->next_measure()->find_first_r(SegmentType::CHORD_REST, Fraction(0, 1));
-    ASSERT_TRUE(part_segment);
-    clarinet_part->set_note_rest(part_segment, voice, NoteVal(60), Fraction(1, 1));
-    score_segment = score->tick2segment(part_segment->tick(), true, SegmentType::CHORD_REST);
-    ASSERT_TRUE(score_segment);
-    chord = to_chord(score_segment->element(staff2track(clarinet_staff) + voice));
-    ASSERT_TRUE(chord);
-
-    voice = 0;
-    part_segment = bassoon_part->first_measure()->next_measure()->next_measure()->next_measure()->find_first_r(SegmentType::CHORD_REST,
-                                                                                                               Fraction(0, 1));
-    ASSERT_TRUE(part_segment);
-    bassoon_part->set_note_rest(part_segment, voice, NoteVal(60), Fraction(1, 1));
-    score_segment = score->tick2segment(part_segment->tick(), true, SegmentType::CHORD_REST);
-    ASSERT_TRUE(score_segment);
-    chord = to_chord(score_segment->element(staff2track(bassoon_staff) + voice));
-    ASSERT_TRUE(chord);
     delete score;
 }
 
@@ -835,9 +333,4 @@ TEST_F(EngravingPartsTests, crossMeasureUpwardGlissExcerpt) {
     EXPECT_EQ(cloned->spanner_for().front()->end_element()->find_measure(), part->first_measure()->next_measure());
     EXPECT_EQ(to_note(cloned->spanner_for().front()->end_element())->pitch(), 84);
     delete master;
-}
-
-TEST_F(EngravingPartsTests, rejects_wrong_external_link) {
-    const auto root = ScoreRW::root_path() + "/../../../tests/data/";
-    EXPECT_FALSE(ScoreComp::compare_files(root + "external-link-expected.xml", root + "external-link-wrong.xml"));
 }

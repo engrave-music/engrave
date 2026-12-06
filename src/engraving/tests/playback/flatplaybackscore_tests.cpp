@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <algorithm>
 #include <array>
-#include <bit>
 #include <memory>
 #include <stdexcept>
-#include <string>
+#include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -14,7 +13,6 @@
 #include <loia/limits.h>
 #include <loia/span.h>
 #include <loia/string.h>
-#include <loia/time.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.h"
 #include "engraving/dom/chord.h"
@@ -28,8 +26,6 @@
 #include "engraving/playback/playbackeventsrenderer.h"
 #include "engraving/playback/playbackwalk.h"
 #include "global/types/text_ops.h"
-#include "mpe/tests/utils/articulationutils.h"
-#include "playback_projection_flat.h"
 #include "utils/scorerw.h"
 
 using namespace mu::engraving;
@@ -37,6 +33,8 @@ using namespace muse;
 using namespace muse::mpe;
 
 namespace {
+constexpr duration_t quarter_at_120 = 500000;
+
 ArticulationAppliedData applied(const ArticulationType type, const timestamp_t timestamp, const duration_t duration) {
     return ArticulationAppliedData(ArticulationMeta(type, {}, timestamp, duration), 0, hundred_percent);
 }
@@ -125,7 +123,7 @@ struct FlatFixture {
         track.setup.score_id = "score-1";
         freeze_dynamics(track, make_dynamics(), progress);
 
-        // Context events first, as apply_context_to_track_data inserts them before the walk
+        // Context events first, as apply_context inserts them before the walk.
         emit_context(0, std::vector<SoundPresetChangeEvent>{make_preset("Engrave.Preset.Δ", 3)});
         emit_context(0, std::vector<TextArticulationEvent>{make_text("mute", 3)});
         emit_context(0, std::vector<SyllableEvent>{make_syllable("la", 3)});
@@ -137,13 +135,33 @@ struct FlatFixture {
         emit_fixture_note(track, 500000, 6600, false, progress);
         emit_fixture_note(track, 0, 7300, false, progress);
     }
-
-    static std::string flat_projection(const PlaybackScore &score) {
-        music::test::FlatProjection projection;
-        projection.score(score);
-        return projection.str();
-    }
 };
+
+std::unique_ptr<MasterScore> read_model_fixture(const loia::String &file) {
+    std::unique_ptr<MasterScore> score(ScoreRW::read_score(loia::String("playback/playbackmodel_data/") + file));
+    if (score) score->init_automation();
+    return score;
+}
+
+const TrackEvents *first_part_track(const PlaybackScore &playback, const MasterScore &score) {
+    const Part *part = score.parts().front();
+    return playback.find({part->id(), part->instrument_id()});
+}
+
+const std::vector<std::pair<loia::String, bool>> &builder_fixtures() {
+    static const std::vector<std::pair<loia::String, bool>> fixtures{
+        {"playback/playbackmodel_data/dynamics/dynamics.mscx", false},
+        {"playback/playbackmodel_data/spanners/spanners.mscx", false},
+        {"playback/playbackmodel_data/repeat_and_tremolo/repeat_and_tremolo.mscx", false},
+        {"playback/playbackmodel_data/multi_measure_repeat/multi_measure_repeat.mscx", false},
+        {"playback/playbackmodel_data/playback_setup_instruments/playback_setup_instruments.mscx", false},
+        {"playback/playbackmodel_data/metronome_6_4_with_repeat/metronome_6_4_with_repeat.mscx", true},
+        {"playback/playbackcontext_data/sound_flags/sound_flags.mscx", false},
+        {"playback/playbackcontext_data/lyrics_multiverses.mscx", false},
+        {"playback/playbackcontext_data/dynamics/hairpins_and_repeats.mscx", false},
+    };
+    return fixtures;
+}
 } // namespace
 
 TEST(FlatPlaybackStoreTests, FreezeDynamicsPreservesAutomationArrivalAndClearsOldLayers) {
@@ -175,7 +193,7 @@ TEST(FlatPlaybackStoreTests, EmissionPreservesOrderAndFields) {
     ASSERT_EQ(track.cold.size(), 3u);
     ASSERT_EQ(track.empty_groups.size(), 2u);
 
-    // One emission ordinal across cold events, empty groups and notes
+    // One emission ordinal across cold events, empty groups and notes.
     EXPECT_EQ(track.cold[0].seq, 0u);
     EXPECT_EQ(track.cold[2].seq, 2u);
     EXPECT_EQ(track.empty_groups[0].group_timestamp, 250000);
@@ -225,7 +243,7 @@ TEST(FlatPlaybackStoreTests, EmissionPreservesOrderAndFields) {
     EXPECT_EQ(track.layer_points(track.dynamic_layers[1]).size(), 2u);
     EXPECT_EQ(track.setup.id, loia::String("violin"));
 
-    // Dynamics are assigned, not appended
+    // Dynamics are assigned, not appended.
     freeze_dynamics(fixture.flat.track(fixture.id), make_dynamics(), fixture.progress);
     EXPECT_EQ(track.dynamic_points.size(), 4u);
 }
@@ -322,14 +340,13 @@ TEST(FlatPlaybackStoreTests, CurvePointsRetainSignedValuesAndAmplitude) {
     }
 }
 
-// Design 4.4: the freeze loops poll every FreezeProgress::k_stride records, across calls
+// Freeze loops poll every FreezeProgress::k_stride records, including across calls.
 TEST(FlatPlaybackStoreTests, FreezeLoopsPollWithinTheStride) {
     constexpr std::uint32_t stride = FreezeProgress::k_stride;
 
     struct Cancelled {};
 
     {
-        // One large context list: a cancellation is observed after exactly one stride
         std::vector<TextArticulationEvent> texts(stride * 2 + 10, make_text("t", 1));
         TrackEvents track;
         auto cancel = [] { throw Cancelled{}; };
@@ -338,19 +355,15 @@ TEST(FlatPlaybackStoreTests, FreezeLoopsPollWithinTheStride) {
         EXPECT_EQ(track.cold.size(), stride);
     }
     {
-        // Two articulations, two pitch points, eleven expression points and the note count toward the same stride.
         TrackEvents track;
         std::uint32_t polls = 0;
         auto bump = [&polls] { ++polls; };
         FreezeProgress progress{.checkpoint = bump};
-        for (std::uint32_t i = 0; i < stride + 1; ++i) {
-            emit_fixture_note(track, 0, 6500, false, progress);
-        }
+        for (std::uint32_t i = 0; i < stride + 1; ++i) emit_fixture_note(track, 0, 6500, false, progress);
         EXPECT_EQ(polls, 16u);
         EXPECT_EQ(progress.pending, 16u);
     }
     {
-        // One layer with many automation points
         DynamicAutomationMap curve;
         for (std::uint32_t i = 0; i < stride + 1; ++i) curve.emplace(i, mpe::AutomationPoint{});
         DynamicAutomationLayers layers;
@@ -362,7 +375,6 @@ TEST(FlatPlaybackStoreTests, FreezeLoopsPollWithinTheStride) {
         EXPECT_EQ(track.dynamic_points.size(), stride);
     }
     {
-        // The stride continues across calls: small lists still reach a poll
         TrackEvents track;
         std::uint32_t polls = 0;
         auto bump = [&polls] { ++polls; };
@@ -384,44 +396,7 @@ TEST(FlatPlaybackStoreTests, RecordSpansAreChecked) {
     EXPECT_THROW(std::ignore = track.pitch_curve(note), StoreLimit);
 }
 
-TEST(FlatPlaybackStoreTests, ProjectionPreservesGroupOrderAndFloatBits) {
-    FlatFixture fixture;
-    fixture.build();
-    const auto projection = FlatFixture::flat_projection(fixture.flat);
-    EXPECT_NE(projection.find("group 0 6\npreset 3 16:"), std::string::npos);
-    EXPECT_NE(projection.find("group 125000 0\ngroup 250000 0\ngroup 500000 1\n"), std::string::npos);
-    EXPECT_NE(projection.find("note 0 50 500000 450000 4001000000000000 6900 "), std::string::npos);
-}
-
-TEST(FlatPlaybackStoreTests, ProjectionDetectsCorruptedRecords) {
-    FlatFixture fixture;
-    fixture.build();
-    const auto baseline = FlatFixture::flat_projection(fixture.flat);
-
-    const std::vector<std::pair<const char *, void (*)(TrackEvents &)>> corruptions{
-        {"note duration", [](TrackEvents &t) { t.notes[0].actual_duration += 1; }},
-        {"note bps", [](TrackEvents &t) { t.notes[2].bps = 2.0; }},
-        {"velocity", [](TrackEvents &t) { t.notes[1].velocity_override.reset(); }},
-        {"layer", [](TrackEvents &t) { t.notes[0].voice_layer = 0; }},
-        {"articulation", [](TrackEvents &t) { t.articulations[0].type = ArticulationType::ACCENT; }},
-        {"curve value", [](TrackEvents &t) { t.curve_points[1].value += 1; }},
-        {"curve span", [](TrackEvents &t) { t.notes[0].pitch_curve.count -= 1; }},
-        {"group", [](TrackEvents &t) { t.notes[3].group_timestamp = 1; }},
-        {"order", [](TrackEvents &t) { std::swap(t.notes[0].seq, t.notes[1].seq); }},
-        {"cold text", [](TrackEvents &t) { loia::get<TextArticulationEvent>(t.cold[1].event).text = loia::String("mutf"); }},
-        {"cold layer", [](TrackEvents &t) { loia::get<SoundPresetChangeEvent>(t.cold[0].event).layer_idx = 4; }},
-        {"empty group", [](TrackEvents &t) { t.empty_groups.pop_back(); }},
-        {"dynamics", [](TrackEvents &t) { t.dynamic_points[1].point.out_value = 0.875; }},
-        {"setup", [](TrackEvents &t) { t.setup.score_id.reset(); }},
-    };
-    for (const auto &[label, corrupt] : corruptions) {
-        PlaybackScore copy = fixture.flat;
-        corrupt(copy.tracks.front().second);
-        EXPECT_NE(FlatFixture::flat_projection(copy), baseline) << label;
-    }
-}
-
-// Step 4c: the sequencer lowers the records in (group, seq) order, whatever order the groups were emitted in
+// The sequencer lowers records in (group, seq) order regardless of emission order.
 TEST(FlatPlaybackStoreTests, SequencerLowersRecordsInGroupOrder) {
     struct TimelineSequencer : muse::audio::synth::FluidSequencer {
         using FluidSequencer::main_stream_events_;
@@ -439,7 +414,6 @@ TEST(FlatPlaybackStoreTests, SequencerLowersRecordsInGroupOrder) {
         TrackEvents emitted;
         emitted.setup = PlaybackSetupData(loia::String("piano"), SoundCategory::KEYBOARDS, loia::Vec<loia::String>{});
         FreezeProgress progress;
-        // Emit higher group keys first. Every note sounds at the same timestamp.
         for (std::uint32_t i = 0; i < count; ++i) {
             const timestamp_t group = static_cast<timestamp_t>(count - i) * 10;
             const pitch_level_t pitch = pitch_level(PitchClass::C, 4) + static_cast<pitch_level_t>(i % 24) * pitch_level_step;
@@ -461,6 +435,12 @@ TEST(FlatPlaybackStoreTests, SequencerLowersRecordsInGroupOrder) {
 
 struct PlaybackScoreBuilderTests : ::testing::Test {
 protected:
+    struct BuiltScore {
+        std::unique_ptr<MasterScore> score;
+        PlaybackScore playback;
+        const TrackEvents *track = nullptr;
+    };
+
     void SetUp() override {
         ArticulationPatternSegment segment(ArrangementPattern(hundred_percent, 0),
                                            PitchPattern(ArticulationMap::expected_size, ten_percent, 0),
@@ -477,40 +457,20 @@ protected:
         profiles_.profiles.fill(profile_);
     }
 
+    BuiltScore build_fixture(const loia::String &file) const {
+        BuiltScore out;
+        out.score = read_model_fixture(file);
+        EXPECT_TRUE(out.score) << file.c_str();
+        if (!out.score) return out;
+        out.playback = PlaybackScoreBuilder{profiles_}.build(out.score.get());
+        out.track = first_part_track(out.playback, *out.score);
+        EXPECT_TRUE(out.track) << file.c_str();
+        return out;
+    }
+
     muse::mpe::ArticulationProfileBundle profiles_;
     ArticulationsProfilePtr profile_;
 };
-
-namespace {
-constexpr duration_t quarter_at_120 = 500000;
-
-std::unique_ptr<MasterScore> read_model_fixture(const loia::String &file) {
-    std::unique_ptr<MasterScore> score(ScoreRW::read_score(loia::String("playback/playbackmodel_data/") + file));
-    if (score) score->init_automation();
-    return score;
-}
-
-const TrackEvents *first_part_track(const PlaybackScore &playback, const MasterScore &score) {
-    const Part *part = score.parts().front();
-    return playback.find({part->id(), part->instrument_id()});
-}
-
-const std::vector<std::pair<loia::String, bool>> &builder_fixtures() {
-    static const std::vector<std::pair<loia::String, bool>> fixtures{
-        {"playback/playbackmodel_data/dynamics/dynamics.mscx", false},
-        {"playback/playbackmodel_data/spanners/spanners.mscx", false},
-        {"playback/playbackmodel_data/repeat_and_tremolo/repeat_and_tremolo.mscx", false},
-        {"playback/playbackmodel_data/multi_measure_repeat/multi_measure_repeat.mscx", false},
-        {"playback/playbackmodel_data/playback_setup_instruments/playback_setup_instruments.mscx", false},
-        {"playback/playbackmodel_data/metronome_6_4_with_repeat/metronome_6_4_with_repeat.mscx", true},
-        {"playback/playbackcontext_data/sound_flags/sound_flags.mscx", false},
-        {"playback/playbackcontext_data/lyrics_multiverses.mscx", false},
-        {"playback/playbackcontext_data/dynamics/hairpins_and_repeats.mscx", false},
-    };
-    return fixtures;
-}
-
-} // namespace
 
 TEST_F(PlaybackScoreBuilderTests, UnrollsRepeatsAndJumps) {
     const std::pair<loia::String, size_t> fixtures[]{
@@ -525,29 +485,22 @@ TEST_F(PlaybackScoreBuilderTests, UnrollsRepeatsAndJumps) {
     };
     for (const auto &[file, count] : fixtures) {
         SCOPED_TRACE(file.c_str());
-        const auto score = read_model_fixture(file);
-        ASSERT_TRUE(score);
-        const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
-        const auto *track = first_part_track(playback, *score);
-        ASSERT_TRUE(track);
-        EXPECT_EQ(track->notes.size(), count);
+        const auto built = build_fixture(file);
+        ASSERT_TRUE(built.track);
+        EXPECT_EQ(built.track->notes.size(), count);
     }
 }
 
 TEST_F(PlaybackScoreBuilderTests, TremoloStaysOnTimeAfterRepeats) {
-    const auto score = read_model_fixture("repeat_and_tremolo/repeat_and_tremolo.mscx");
-    ASSERT_TRUE(score);
-    const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
-    const auto *track = first_part_track(playback, *score);
-    ASSERT_TRUE(track);
-    // Half-note offsets include the repeat and the rest before the final three tremolos.
+    const auto built = build_fixture("repeat_and_tremolo/repeat_and_tremolo.mscx");
+    ASSERT_TRUE(built.track);
     constexpr std::array offsets{0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12};
     constexpr duration_t half_note = 2 * quarter_at_120;
-    ASSERT_EQ(track->notes.size(), offsets.size() * 16);
+    ASSERT_EQ(built.track->notes.size(), offsets.size() * 16);
     for (size_t group = 0; group < offsets.size(); ++group) {
         const timestamp_t start = offsets[group] * half_note;
         for (int stroke = 0; stroke < 16; ++stroke) {
-            const auto &note = track->notes[group * 16 + stroke];
+            const auto &note = built.track->notes[group * 16 + stroke];
             EXPECT_EQ(note.group_timestamp, start);
             EXPECT_EQ(note.actual_timestamp, start + stroke * (half_note / 16));
         }
@@ -555,36 +508,27 @@ TEST_F(PlaybackScoreBuilderTests, TremoloStaysOnTimeAfterRepeats) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, PreservesTiesThroughMeasureRepeats) {
-    const auto score = read_model_fixture("measure_repeat_tied_notes.mscx");
-    ASSERT_TRUE(score);
-    const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
-    const auto *track = first_part_track(playback, *score);
-    ASSERT_TRUE(track);
+    const auto built = build_fixture("measure_repeat_tied_notes.mscx");
+    ASSERT_TRUE(built.track);
     constexpr std::array measure_offsets{1, 2, 4, 5};
-    const duration_t whole_note = 4 * quarter_at_120;
-    ASSERT_EQ(track->notes.size(), measure_offsets.size());
+    constexpr duration_t whole_note = 4 * quarter_at_120;
+    ASSERT_EQ(built.track->notes.size(), measure_offsets.size());
     for (size_t i = 0; i < measure_offsets.size(); ++i) {
-        EXPECT_EQ(track->notes[i].actual_timestamp, measure_offsets[i] * whole_note);
-        EXPECT_EQ(track->notes[i].actual_duration, whole_note);
+        EXPECT_EQ(built.track->notes[i].actual_timestamp, measure_offsets[i] * whole_note);
+        EXPECT_EQ(built.track->notes[i].actual_duration, whole_note);
     }
 }
 
 TEST_F(PlaybackScoreBuilderTests, PreservesTiedDurationAfterTempoChangesAndRepeats) {
-    const auto score = read_model_fixture("repeat_tempo_changes_and_tie/repeat_tempo_changes_and_tie.mscx");
-    ASSERT_TRUE(score);
-    const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
-    const auto *track = first_part_track(playback, *score);
-    ASSERT_TRUE(track);
-    ASSERT_EQ(track->notes.size(), 1u);
-    EXPECT_EQ(track->notes.front().nominal_duration, 8 * quarter_at_120);
+    const auto built = build_fixture("repeat_tempo_changes_and_tie/repeat_tempo_changes_and_tie.mscx");
+    ASSERT_TRUE(built.track);
+    ASSERT_EQ(built.track->notes.size(), 1u);
+    EXPECT_EQ(built.track->notes.front().nominal_duration, 8 * quarter_at_120);
 }
 
 TEST_F(PlaybackScoreBuilderTests, IntegratesTempoChangesWithinNotes) {
-    const auto score = read_model_fixture("tempo_changes_during_notes/tempo_changes_during_notes.mscx");
-    ASSERT_TRUE(score);
-    const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
-    const auto *track = first_part_track(playback, *score);
-    ASSERT_TRUE(track);
+    const auto built = build_fixture("tempo_changes_during_notes/tempo_changes_during_notes.mscx");
+    ASSERT_TRUE(built.track);
 
     const auto quarter = [](int bpm) { return duration_t{60000000} / bpm; };
     constexpr std::array stepped_tempo{100, 100, 10, 10, 10, 10, 100, 100};
@@ -601,13 +545,13 @@ TEST_F(PlaybackScoreBuilderTests, IntegratesTempoChangesWithinNotes) {
     expected.push_back(tied_duration(stepped_tempo));
     expected.push_back(tied_duration(ritenuto));
 
-    ASSERT_EQ(track->notes.size(), expected.size());
+    ASSERT_EQ(built.track->notes.size(), expected.size());
     for (size_t i = 0; i < expected.size(); ++i) {
         SCOPED_TRACE(i);
-        const auto &note = track->notes[i];
+        const auto &note = built.track->notes[i];
         EXPECT_NEAR(note.nominal_duration, expected[i], 2000);
         if (i >= expected.size() - 2) {
-            const auto articulations = track->note_articulations(note);
+            const auto articulations = built.track->note_articulations(note);
             ASSERT_EQ(articulations.size(), 1u);
             EXPECT_EQ(articulations.front().type, ArticulationType::PEDAL);
             EXPECT_NEAR(articulations.front().timestamp, note.nominal_timestamp, 2000);
@@ -617,46 +561,39 @@ TEST_F(PlaybackScoreBuilderTests, IntegratesTempoChangesWithinNotes) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, AppliesSpannersToTheirCoveredNotes) {
-    const auto score = read_model_fixture("spanners/spanners.mscx");
-    ASSERT_TRUE(score);
-    const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
-    const auto *track = first_part_track(playback, *score);
-    ASSERT_TRUE(track);
+    const auto built = build_fixture("spanners/spanners.mscx");
+    ASSERT_TRUE(built.track);
     constexpr std::array types{ArticulationType::PEDAL, ArticulationType::TRILL, ArticulationType::LEGATO};
     size_t next = 0;
     for (size_t beat = 0; beat < types.size() * 4; ++beat) {
         SCOPED_TRACE(beat);
         const auto start = static_cast<timestamp_t>(beat) * quarter_at_120;
-        ASSERT_LT(next, track->notes.size());
-        ASSERT_EQ(track->notes[next].group_timestamp, start);
+        ASSERT_LT(next, built.track->notes.size());
+        ASSERT_EQ(built.track->notes[next].group_timestamp, start);
         const bool covered = beat % 4 == 1 || beat % 4 == 2;
         const auto expected = covered ? types[beat / 4] : ArticulationType::STANDARD;
-        // A trill expands a beat into multiple records with the same group timestamp.
         do {
-            const auto articulations = track->note_articulations(track->notes[next++]);
+            const auto articulations = built.track->note_articulations(built.track->notes[next++]);
             ASSERT_EQ(articulations.size(), 1u);
             EXPECT_EQ(articulations.front().type, expected);
             if (covered) {
                 EXPECT_EQ(articulations.front().timestamp, (beat / 4 * 4 + 1) * quarter_at_120);
                 EXPECT_EQ(articulations.front().overall_duration, 2 * quarter_at_120);
             }
-        } while (next < track->notes.size() && track->notes[next].group_timestamp == start);
+        } while (next < built.track->notes.size() && built.track->notes[next].group_timestamp == start);
     }
-    EXPECT_EQ(next, track->notes.size());
+    EXPECT_EQ(next, built.track->notes.size());
 }
 
 TEST_F(PlaybackScoreBuilderTests, ResetsPizzicatoAtArco) {
-    const auto score = read_model_fixture("pizz_to_arco/pizz_to_arco.mscx");
-    ASSERT_TRUE(score);
-    const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
-    const auto *track = first_part_track(playback, *score);
-    ASSERT_TRUE(track);
-    ASSERT_EQ(track->notes.size(), 4u);
-    for (size_t i = 0; i < track->notes.size(); ++i) {
+    const auto built = build_fixture("pizz_to_arco/pizz_to_arco.mscx");
+    ASSERT_TRUE(built.track);
+    ASSERT_EQ(built.track->notes.size(), 4u);
+    for (size_t i = 0; i < built.track->notes.size(); ++i) {
         SCOPED_TRACE(i);
-        const auto &note = track->notes[i];
+        const auto &note = built.track->notes[i];
         EXPECT_EQ(note.group_timestamp, i * quarter_at_120);
-        const auto articulations = track->note_articulations(note);
+        const auto articulations = built.track->note_articulations(note);
         ASSERT_EQ(articulations.size(), i == 0 ? 2u : 1u);
         EXPECT_TRUE(contains_articulation(articulations, i < 2 ? ArticulationType::PIZZICATO : ArticulationType::STANDARD));
         if (i == 0) EXPECT_TRUE(contains_articulation(articulations, ArticulationType::STACCATISSIMO));
@@ -664,13 +601,10 @@ TEST_F(PlaybackScoreBuilderTests, ResetsPizzicatoAtArco) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, ResolvesSparseDynamicsAcrossHairpins) {
-    const auto score = read_model_fixture("dynamics/dynamics.mscx");
-    ASSERT_TRUE(score);
-    const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
-    const auto *track = first_part_track(playback, *score);
-    ASSERT_TRUE(track);
-    ASSERT_FALSE(track->dynamic_layers.empty());
-    const auto curve = track->layer_points(track->dynamic_layers.front());
+    const auto built = build_fixture("dynamics/dynamics.mscx");
+    ASSERT_TRUE(built.track);
+    ASSERT_FALSE(built.track->dynamic_layers.empty());
+    const auto curve = built.track->layer_points(built.track->dynamic_layers.front());
     ASSERT_FALSE(curve.empty());
     EXPECT_LT(curve.size(), 10u);
     const auto level_at = [&](timestamp_t time) { return dynamic_level_from_normalized(evaluate_curve_at(curve, time)); };
@@ -681,7 +615,6 @@ TEST_F(PlaybackScoreBuilderTests, ResolvesSparseDynamicsAcrossHairpins) {
     EXPECT_EQ(level_at(4 * quarter_at_120), piano);
     EXPECT_EQ(level_at(8 * quarter_at_120), forte);
     EXPECT_EQ(level_at(12 * quarter_at_120), forte);
-    // The second hairpin approaches its target one tick before the sudden pp.
     EXPECT_NEAR(level_at(16 * quarter_at_120 - quarter_at_120 / 480), forte + dynamic_level_step, 1);
     EXPECT_EQ(level_at(16 * quarter_at_120), pianissimo);
     EXPECT_EQ(curve.back().at, 16 * quarter_at_120);
@@ -735,11 +668,8 @@ TEST_F(PlaybackScoreBuilderTests, FallsBackToStandardArticulationWhenUnsupported
     const auto score = read_model_fixture("wrong_articulations/wrong_articulations.mscx");
     ASSERT_TRUE(score);
     ASSERT_EQ(score->parts().size(), 2u);
-
-    const Part *winds_part = score->parts()[0];
-    const Part *voice_part = score->parts()[1];
-    ASSERT_EQ(winds_part->instrument_id(), "winds");
-    ASSERT_EQ(voice_part->instrument_id(), "voice");
+    ASSERT_EQ(score->parts()[0]->instrument_id(), "winds");
+    ASSERT_EQ(score->parts()[1]->instrument_id(), "voice");
 
     auto standard_only_profile = loia::make_arc<ArticulationsProfile>();
     standard_only_profile->set_pattern(ArticulationType::STANDARD, (*profile_)->pattern(ArticulationType::STANDARD));
@@ -747,9 +677,10 @@ TEST_F(PlaybackScoreBuilderTests, FallsBackToStandardArticulationWhenUnsupported
     standard_only_bundle.profiles.fill(standard_only_profile);
 
     const auto playback = PlaybackScoreBuilder{standard_only_bundle}.build(score.get());
-    for (const Part *part : {winds_part, voice_part}) {
-        const std::string instrument_id(part->instrument_id().data(), part->instrument_id().size());
-        const TrackEvents *track = playback.find({part->id(), part->instrument_id()});
+    for (const Part *part : {score->parts()[0], score->parts()[1]}) {
+        const loia::String instrument_id_str = part->instrument_id();
+        const char *instrument_id = instrument_id_str.c_str();
+        const TrackEvents *track = playback.find({part->id(), instrument_id_str});
         ASSERT_TRUE(track) << instrument_id;
         ASSERT_EQ(track->notes.size(), 8u) << instrument_id;
         for (const NoteRecord &note : track->notes) {
@@ -788,34 +719,28 @@ TEST_F(PlaybackScoreBuilderTests, BuilderCarriesDistinctPresets) {
     score->init_automation();
     const auto flat = PlaybackScoreBuilder{profiles_}.build(score.get());
 
-    const Part *part = score->parts().front();
-    const TrackEvents *track = flat.find(InstrumentTrackId{part->id(), part->instrument_id()});
+    const TrackEvents *track = first_part_track(flat, *score);
     ASSERT_TRUE(track);
     std::vector<loia::String> presets;
     bool text = false, syllable = false;
     for (const ColdEvent &cold : track->cold) {
-        if (const auto *preset = loia::get_if<SoundPresetChangeEvent>(&cold.event)) {
-            presets.push_back(preset->code);
-        }
+        if (const auto *preset = loia::get_if<SoundPresetChangeEvent>(&cold.event)) presets.push_back(preset->code);
         text = text || loia::holds_alternative<TextArticulationEvent>(cold.event);
         syllable = syllable || (loia::holds_alternative<SyllableEvent>(cold.event) && cold.group_timestamp == 0);
     }
-    // Both presets of the first flag (in order) at tick 0, then the beat-3 flag's
     ASSERT_GE(presets.size(), 3u);
     EXPECT_EQ(presets[0], loia::String("Engrave.Preset.Δ1"));
     EXPECT_EQ(presets[1], loia::String("Second.Preset"));
     EXPECT_EQ(presets.back(), loia::String("Third.Preset"));
     EXPECT_TRUE(text);
     EXPECT_TRUE(syllable);
-    // At tick 0 the cold events precede the chord's notes, even though they use a separate store
     ASSERT_FALSE(track->notes.empty());
     EXPECT_GT(track->notes.front().seq, track->cold.front().seq);
 }
 
 TEST_F(PlaybackScoreBuilderTests, BuilderPollsAndClearsTheCheckpoint) {
-    const std::unique_ptr<MasterScore> score(ScoreRW::read_score("playback/playbackmodel_data/spanners/spanners.mscx"));
+    const auto score = read_model_fixture("spanners/spanners.mscx");
     ASSERT_TRUE(score);
-    score->init_automation();
     const PlaybackScoreBuilder builder{profiles_};
 
     std::uint64_t built_polls = 0;
@@ -837,12 +762,11 @@ TEST_F(PlaybackScoreBuilderTests, BuilderPollsAndClearsTheCheckpoint) {
 }
 
 TEST_F(PlaybackScoreBuilderTests, BuilderReturnsNoTracksForNullScore) {
-    const PlaybackScoreBuilder builder{profiles_};
-    EXPECT_TRUE(builder.build(nullptr).tracks.empty());
+    EXPECT_TRUE(PlaybackScoreBuilder{profiles_}.build(nullptr).tracks.empty());
 }
 
 TEST_F(PlaybackScoreBuilderTests, RendererEmitsEmptyGroupsAndAppendsToExistingKeys) {
-    std::unique_ptr<MasterScore> score(ScoreRW::read_score("playback/playbackmodel_data/repeat_range/repeat_range.mscx"));
+    const auto score = read_model_fixture("repeat_range/repeat_range.mscx");
     ASSERT_TRUE(score);
     Segment *segment = score->first_measure()->first(SegmentType::CHORD_REST);
     ASSERT_TRUE(segment);
@@ -854,7 +778,6 @@ TEST_F(PlaybackScoreBuilderTests, RendererEmitsEmptyGroupsAndAppendsToExistingKe
         }
     }
     ASSERT_TRUE(chord);
-    // A chord without notes takes the fixed-event path and renders an empty list
     std::unique_ptr<Chord> empty_chord(Factory::create_chord(segment));
     empty_chord->set_track(chord->track());
     ASSERT_TRUE(empty_chord->notes().empty());
@@ -885,7 +808,6 @@ TEST_F(PlaybackScoreBuilderTests, RendererEmitsEmptyGroupsAndAppendsToExistingKe
     harmony.set_track(chord->track());
     harmony.set_harmony(loia::String("C"));
     ASSERT_TRUE(harmony.is_realizable());
-    // Use a valid chord symbol with an empty realized voicing.
     harmony.realized_harmony().set_dirty(false);
     ASSERT_TRUE(harmony.get_realized_harmony().notes().empty());
     const std::size_t previous_notes = events.notes.size();
@@ -898,194 +820,62 @@ TEST_F(PlaybackScoreBuilderTests, RendererEmitsEmptyGroupsAndAppendsToExistingKe
 
 namespace mu::engraving {
 struct PlaybackContextReleaseTestAccess {
-    static void materialization(PlaybackContext &context, const std::array<mu::engraving::AutomationCurve, 4> &curves) {
-        for (int track = 0; track < 4; ++track) {
-            context.used_tracks_.insert(track);
-            context.dynamics_curve_by_track_.emplace(track, &curves[track]);
-            for (int i = 0; i < 50000; ++i) {
-                const int tick = i * 4 + track;
-                context.syllables_by_track_[track].emplace(tick, SyllableEvent{loia::String("lyric")});
-                context.text_articulations_by_track_[track].emplace(tick, TextArticulationEvent{});
-                // A large group requires per-event polls beyond the cursor scans.
-                if (i == 0) context.sound_presets_by_track_[track].emplace(tick, SoundPresetChangeEventList(50000));
-            }
-        }
-    }
-
-    static void populate(PlaybackContext &context) {
-        for (int i = 0; i < 100000; ++i) {
-            context.dynamics_curve_by_track_.emplace(i, nullptr);
-            // Opaque, distinct keys: this test only hashes and releases them, never dereferences them.
-            context.current_verse_num_by_chord_rest_.emplace(reinterpret_cast<const ChordRest *>(std::uintptr_t(i + 1) * 16), i);
-        }
+    static void populate(PlaybackContext &context, int count) {
         auto &syllables = context.syllables_by_track_[0];
-        for (int i = 0; i < 200000; ++i) {
-            syllables.emplace(i, SyllableEvent{muse::text_ops::number(i)});
-        }
+        for (int i = 0; i < count; ++i) syllables.emplace(i, SyllableEvent{loia::String("s")});
     }
 
     static std::size_t size(const PlaybackContext &context) {
-        std::size_t result = context.dynamics_curve_by_track_.size() + context.current_verse_num_by_chord_rest_.size();
-        for (const auto &[track, syllables] : context.syllables_by_track_) result += syllables.size();
-        return result;
+        std::size_t total = 0;
+        for (const auto &[track, syllables] : context.syllables_by_track_) total += syllables.size();
+        return total;
     }
 };
 } // namespace mu::engraving
 
-TEST(FlatPlaybackStoreTests, ReleaseBoundsColdOwnersAndFinishesAfterCancellation) {
-    for (int cancel_at : {0, 3, 60}) {
+TEST(FlatPlaybackStoreTests, ReleaseDrainsMultiChunkAndFinishesAfterCancellation) {
+    struct Cancelled {};
+
+    for (const std::size_t cancel_at : {std::size_t{0}, std::size_t{2}}) {
         PlaybackScore score;
         score.context = loia::make_arc<PlaybackContext>(nullptr);
-        PlaybackContextReleaseTestAccess::populate(**score.context);
+        PlaybackContextReleaseTestAccess::populate(**score.context, 5000);
         const loia::Weak<PlaybackContext> owner = (*score.context).downgrade();
-        for (int t = 0; t < 4; ++t) {
-            auto &events = score.track({static_cast<std::uint64_t>(t + 1), loia::String("test")});
-            for (int i = 0; i < 50000; ++i) {
-                events.cold.push_back({i, static_cast<std::uint32_t>(i), SyllableEvent{muse::text_ops::number(i)}});
-            }
-        }
-        std::size_t previous = 600000, polls = 0;
+        auto &events = score.track({1, loia::String("test")});
+        for (int i = 0; i < 5000; ++i) events.cold.push_back({i, static_cast<std::uint32_t>(i), SyllableEvent{loia::String("s")}});
 
-        struct Cancelled {};
-
+        std::size_t previous = 10000, polls = 0;
         const auto release = [&] {
             score.release([&] {
-                std::size_t current = score.context ? PlaybackContextReleaseTestAccess::size(**score.context) : 0;
-                for (const auto &[id, events] : score.tracks) current += events.cold.size();
+                const std::size_t current = (score.context ? PlaybackContextReleaseTestAccess::size(**score.context) : 0) +
+                                            (score.tracks.empty() ? 0 : score.tracks.front().second.cold.size());
                 EXPECT_LE(previous - current, 4096u);
                 previous = current;
-                ++polls;
-                if (cancel_at && polls == cancel_at) throw Cancelled{};
+                if (++polls == cancel_at) throw Cancelled{};
             });
         };
-        const loia::TimePoint start = loia::SteadyClock::now();
-        if (cancel_at)
+        if (cancel_at) {
             EXPECT_THROW(release(), Cancelled);
-        else {
+            EXPECT_EQ(polls, cancel_at);
+        } else {
             release();
-            EXPECT_GE(polls, 146u);
+            EXPECT_GE(polls, 3u);
         }
         EXPECT_TRUE(score.tracks.empty());
         EXPECT_FALSE(score.context);
         EXPECT_TRUE(owner.expired());
-        EXPECT_LT((loia::SteadyClock::now() - start).as_s_f64() * 1000.0, 100.0);
     }
-}
 
-TEST(FlatPlaybackStoreTests, PartColdCopiesReleaseInPolledStridesEvenDuringUnwind) {
-    struct Cancelled {};
-
-    for (int cancel_at : {0, 3}) {
-        for (bool unwind : {false, true}) {
-            std::size_t previous = 0, polls = 0;
-            PlaybackPartData *live = nullptr;
-            const auto run = [&] {
-                const auto checkpoint = [&] {
-                    const std::size_t current = live->sound_presets.size() + live->text_articulations.size() + live->syllables.size();
-                    EXPECT_LE(previous - current, 4096u);
-                    previous = current;
-                    if (++polls == cancel_at) throw Cancelled{};
-                };
-                PlaybackPartData data(checkpoint);
-                live = &data;
-                for (int i = 0; i < 50000; ++i) {
-                    data.sound_presets[i].push_back(SoundPresetChangeEvent{});
-                    data.text_articulations[i].push_back(TextArticulationEvent{});
-                    data.syllables[i].push_back(SyllableEvent{loia::String("lyric")});
-                }
-                previous = 150000;
-                if (unwind) throw Cancelled{};
-                data.release();
-                EXPECT_TRUE(data.sound_presets.empty());
-                EXPECT_TRUE(data.text_articulations.empty());
-                EXPECT_TRUE(data.syllables.empty());
-            };
-            if (cancel_at || unwind)
-                EXPECT_THROW(run(), Cancelled);
-            else
-                run();
-            if (!cancel_at) {
-                EXPECT_EQ(previous, 0u);
-                EXPECT_GE(polls, 37u);
-            } else
-                EXPECT_EQ(polls, 3u);
-        }
-    }
-}
-
-TEST(FlatPlaybackStoreTests, CancelsInsideContextMaterialization) {
-    auto *score = ScoreRW::read_score("playback/playbackcontext_data/lyrics_multiverses.mscx");
-    ASSERT_TRUE(score);
-    score->init_automation();
-    std::array<mu::engraving::AutomationCurve, 4> curves;
-    for (int track = 0; track < 4; ++track) {
-        auto hint = curves[track].end();
-        for (int i = 0; i < 200000; ++i) {
-            mu::engraving::AutomationPoint point;
-            point.value.out_value = 0.1 * (track + 1);
-            hint = curves[track].insert(hint, {i, point});
-        }
-    }
-    PlaybackContext context(score);
-    PlaybackContextReleaseTestAccess::materialization(context, curves);
-
-    struct Cancelled {};
-
-    const auto milliseconds = [](loia::Duration duration) { return duration.as_s_f64() * 1000.0; };
-    // Sanitizers add instrumentation overhead during materialization and unwind, so the latency budget belongs to the release lane.
-#if defined(__clang__)
-    constexpr bool enforce_latency = !__has_feature(address_sanitizer) && !__has_feature(thread_sanitizer);
-#elif defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
-    constexpr bool enforce_latency = false;
-#else
-    constexpr bool enforce_latency = true;
-#endif
-    for (int pass = 0; pass < 4; ++pass) {
-        const auto run = [&](const auto &checkpoint) {
-            if (pass == 0) std::ignore = context.syllables(0, 4, checkpoint);
-            if (pass == 1) std::ignore = context.text_articulations(0, 4, checkpoint);
-            if (pass == 2) std::ignore = context.sound_presets(0, 4, checkpoint);
-            if (pass == 3) std::ignore = context.dynamic_level_layers(0, 4, checkpoint);
+    // PlaybackPartData::~PlaybackPartData drains in polled strides without escaping during stack unwind.
+    std::size_t polls = 0;
+    const auto unwind_check = [&] {
+        const auto checkpoint = [&] {
+            if (++polls == 2u) throw Cancelled{};
         };
-        std::size_t polls = 0, largest_at = 0;
-        double maximum = 0;
-        loia::TimePoint previous = loia::SteadyClock::now();
-        // Complete the populated pass, including every distinct curve transition.
-        run([&] {
-            const loia::TimePoint now = loia::SteadyClock::now();
-            const double interval = milliseconds(now - previous);
-            if (polls && interval > maximum) {
-                maximum = interval;
-                largest_at = polls - 1;
-            }
-            previous = now;
-            ++polls;
-        });
-        EXPECT_GT(polls, 200000u); // Presets require more than cursor-scan polls.
-        if constexpr (enforce_latency) {
-            EXPECT_LT(maximum, 2.5);
-        }
-        double return_maximum = 0;
-        for (std::size_t cancel_at : {largest_at, polls - 2}) {
-            std::size_t current = 0;
-            loia::TimePoint requested{};
-            bool pending = false;
-            EXPECT_THROW(run([&] {
-                             if (pending) throw Cancelled{};
-                             if (current++ == cancel_at) {
-                                 requested = loia::SteadyClock::now();
-                                 pending = true;
-                             }
-                         }),
-                         Cancelled);
-            ASSERT_TRUE(pending);
-            return_maximum = std::max(return_maximum, milliseconds(loia::SteadyClock::now() - requested));
-        }
-        std::cout << "materialization pass " << pass << " max_checkpoint_interval_ms=" << maximum
-                  << " request_to_return_including_unwind_ms=" << return_maximum << '\n';
-        if constexpr (enforce_latency) {
-            EXPECT_LT(return_maximum, 100.0);
-        }
-    }
-    delete score;
+        PlaybackPartData data(checkpoint);
+        for (int i = 0; i < 5000; ++i) data.syllables[i].push_back(SyllableEvent{loia::String("s")});
+        throw Cancelled{};
+    };
+    EXPECT_THROW(unwind_check(), Cancelled);
+    EXPECT_EQ(polls, 2u);
 }

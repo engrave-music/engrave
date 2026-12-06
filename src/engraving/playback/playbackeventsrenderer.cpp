@@ -28,7 +28,6 @@
 #include "dom/note.h"
 #include "dom/sig.h"
 #include "dom/staff.h"
-#include "dom/utils.h"
 #include "filters/chordfilter.h"
 #include "log.h"
 #include "metaparsers/chordarticulationsparser.h"
@@ -185,56 +184,6 @@ void PlaybackEventsRenderer::render_metronome(const Score *score, const Measure 
         timestamp_t event_timestamp = timestamp_from_ticks(score, tick + ticks_position_offset);
         BeatType beat_type = time_signature_fraction.rtick2beat_type(rtick);
         emit_metronome(time_signature_fraction, bps.val, beat_type, event_timestamp, profile, track, progress);
-    }
-}
-
-void PlaybackEventsRenderer::render_count_in(const Score *score, const int start_tick, const muse::mpe::timestamp_t actual_timestamp,
-                                             const muse::mpe::ArticulationsProfilePtr profile, muse::mpe::TrackEvents &track,
-                                             muse::mpe::FreezeProgress &progress, muse::mpe::duration_t &count_in_duration) const {
-    using namespace muse;
-    using namespace muse::mpe;
-
-    const Measure *measure = score->tick2measure(Fraction::from_ticks(start_tick));
-    if (!measure) {
-        return;
-    }
-
-    int measure_start_tick = measure->tick().ticks();
-    TimeSigFrac time_signature_fraction = score->sigmap()->timesig(measure_start_tick).nominal();
-    BeatsPerSecond bps = score->multiplied_tempo(Fraction::from_ticks(measure_start_tick));
-    int ticks_per_measure = time_signature_fraction.ticks_per_measure();
-
-    int step =
-        time_signature_fraction.is_beated_compound(bps.val) ? time_signature_fraction.beat_ticks() : time_signature_fraction.d_unit_ticks();
-
-    duration_t step_duration = duration_from_tempo_and_ticks(bps.val, step);
-
-    // Add extra clicks if...
-    int end_tick = ticks_per_measure + (start_tick - measure_start_tick); // ... not starting playback at beginning of measure
-    int remaining_ticks = 0;
-
-    if (measure->is_anacrusis()) { // ... measure is incomplete (anacrusis)
-        int measure_ticks = measure->ticks().ticks();
-        end_tick += ticks_per_measure - measure_ticks;
-        remaining_ticks = measure_ticks % step;
-    }
-
-    MeasureBeat measure_beat = find_beat(score, start_tick);
-    int closest_main_beat_tick = score->sigmap()->bar2tick(measure_beat.measure_index, std::ceil(measure_beat.beat));
-    remaining_ticks += closest_main_beat_tick - start_tick;
-
-    timestamp_t event_timestamp = actual_timestamp;
-
-    for (int tick = 0; tick < end_tick; tick += step) {
-        int rtick = tick % ticks_per_measure;
-        BeatType beat_type = time_signature_fraction.rtick2beat_type(rtick);
-        emit_metronome(time_signature_fraction, bps.val, beat_type, event_timestamp, profile, track, progress);
-        event_timestamp += step_duration;
-    }
-
-    count_in_duration = event_timestamp - actual_timestamp;
-    if (remaining_ticks > 0) {
-        count_in_duration -= duration_from_tempo_and_ticks(bps.val, remaining_ticks);
     }
 }
 

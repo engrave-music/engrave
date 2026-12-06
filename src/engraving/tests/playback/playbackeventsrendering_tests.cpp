@@ -21,12 +21,17 @@
  */
 
 #include <algorithm>
+#include <cstdlib>
+#include <initializer_list>
+#include <memory>
 #include <vector>
 
 #include <gtest/gtest.h>
 #include <loia/arc.h>
+#include <loia/optional.h>
 #include <loia/span.h>
 
+#include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
 #include "engraving/dom/ornament.h"
@@ -42,45 +47,110 @@ using namespace mu::engraving;
 using namespace muse;
 using namespace muse::mpe;
 
-static const loia::String playback_events_rendering_dir("playback/playbackeventsrenderer_data/");
-static constexpr duration_t quarter_note_duration = 500000;                               // duration in microseconds for 4/4 120BPM
-static constexpr duration_t quaver_note_duration = ::quarter_note_duration / 2;           // duration in microseconds for 4/4 120BPM
-static constexpr duration_t semi_quaver_note_duration = ::quaver_note_duration / 2;       // duration in microseconds for 4/4 120BPM
-static constexpr duration_t demi_semi_quaver_note_duration = ::quarter_note_duration / 8; // duration in microseconds for 4/4 120BPM
-static constexpr duration_t half_note_duration = ::quarter_note_duration * 2;             // duration in microseconds for 1/2 120BPM
-static constexpr duration_t whole_note_duration = ::quarter_note_duration * 4;            // duration in microseconds for 4/4 120BPM
+namespace {
+const loia::String k_data_dir("playback/playbackeventsrenderer_data/");
+constexpr duration_t k_quarter = 500000; // 4/4 at 120 BPM
+constexpr duration_t k_quaver = k_quarter / 2;
+constexpr duration_t k_semiquaver = k_quaver / 2;
+constexpr duration_t k_demisemiquaver = k_quarter / 8;
+constexpr duration_t k_half = k_quarter * 2;
+constexpr duration_t k_whole = k_quarter * 4;
+
+struct ExpectedNote {
+    loia::Optional<timestamp_t> timestamp = loia::nullopt;
+    loia::Optional<duration_t> duration = loia::nullopt;
+    pitch_level_t pitch = 0;
+    loia::Optional<ArticulationType> articulation = loia::nullopt;
+};
+
+struct ExpectedTimedNote {
+    timestamp_t timestamp = 0;
+    duration_t duration = 0;
+    loia::Optional<pitch_level_t> pitch = loia::nullopt;
+};
+} // namespace
 
 struct EngravingPlaybackEventsRendererTests : ::testing::Test {
 protected:
     void SetUp() override {
-        dummy_pattern_segment_.arrangement_pattern =
-            tests::create_arrangement_pattern(::muse::mpe::hundred_percent /*duration_factor*/, 0 /*timestamp_offset*/);
-        dummy_pattern_segment_.pitch_pattern = tests::create_simple_pitch_pattern(0 /*increment_pitch_diff*/);
+        dummy_pattern_segment_.arrangement_pattern = tests::create_arrangement_pattern(hundred_percent, 0);
+        dummy_pattern_segment_.pitch_pattern = tests::create_simple_pitch_pattern(0);
         dummy_pattern_segment_.expression_pattern =
             tests::create_simple_expression_pattern(dynamic_level_from_type(mpe::DynamicType::NATURAL));
         dummy_pattern_.emplace(0, dummy_pattern_segment_);
-
         default_profile_ = loia::make_arc<ArticulationsProfile>();
     }
 
-    const Chord *find_chord(const Score *score, int tick, track_idx_t track = 0) const {
-        for (MeasureBase *mb = score->first(); mb; mb = mb->next()) {
-            if (!mb->is_measure()) {
-                continue;
-            }
+    void reset_profile(const std::vector<ArticulationType> &types) {
+        default_profile_ = loia::make_arc<ArticulationsProfile>();
+        for (const ArticulationType type : types) {
+            (*default_profile_)->set_pattern(type, dummy_pattern_);
+        }
+    }
 
-            const Chord *chord = to_measure(mb)->find_chord(Fraction::from_ticks(tick), track);
-            if (chord) {
-                return chord;
+    static std::unique_ptr<MasterScore> read_score(const char *rel_path) {
+        return std::unique_ptr<MasterScore>(ScoreRW::read_score(k_data_dir + rel_path));
+    }
+
+    static const ChordRest *first_chord_rest(const Score *score) {
+        const Measure *m = score->first_measure();
+        if (!m) return nullptr;
+        const Segment *seg = m->segments().first_cr_segment();
+        return seg ? seg->next_chord_rest(0) : nullptr;
+    }
+
+    static const Chord *find_chord(const Score *score, int tick, track_idx_t track = 0) {
+        for (const MeasureBase *mb = score->first(); mb; mb = mb->next()) {
+            if (mb->is_measure()) {
+                if (const Chord *chord = to_measure(mb)->find_chord(Fraction::from_ticks(tick), track)) {
+                    return chord;
+                }
             }
         }
-
         return nullptr;
     }
 
-    void render(const EngravingItem *item, const int tick_offset, const PlaybackContextPtr &ctx, TrackEvents &track) const {
+    void render(const EngravingItem *item, int tick_offset, const PlaybackContextPtr &ctx, TrackEvents &track) const {
         FreezeProgress progress;
         renderer_.render(item, tick_offset, default_profile_, ctx, track, progress);
+    }
+
+    TrackEvents render_first_chord(const char *rel_path, const std::vector<ArticulationType> &profile_types) {
+        reset_profile(profile_types);
+        const auto score = read_score(rel_path);
+        EXPECT_TRUE(score) << rel_path;
+        TrackEvents result;
+        if (!score) return result;
+        const ChordRest *chord = first_chord_rest(score.get());
+        EXPECT_TRUE(chord) << rel_path;
+        if (!chord) return result;
+        render(chord, 0, loia::make_arc<PlaybackContext>(score.get()), result);
+        return result;
+    }
+
+    TrackEvents render_all_chords(const Score *score, const PlaybackContextPtr &ctx, bool with_repeats) const {
+        TrackEvents result;
+        auto render_measure = [&](const Measure *m, int tick_offset) {
+            for (const Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
+                const EngravingItem *el = s->element(0);
+                if (el && el->is_chord()) {
+                    render(to_chord(el), tick_offset, ctx, result);
+                }
+            }
+        };
+        if (with_repeats) {
+            for (const RepeatSegment *repeat : score->repeat_list()) {
+                const int tick_offset = repeat->utick - repeat->tick;
+                for (const Measure *m : repeat->measure_list()) {
+                    render_measure(m, tick_offset);
+                }
+            }
+        } else {
+            for (const Measure *m = score->first_measure(); m; m = m->next_measure()) {
+                render_measure(m, 0);
+            }
+        }
+        return result;
     }
 
     static std::vector<loia::Span<const NoteRecord>> note_groups(const TrackEvents &track, bool allow_empty = false) {
@@ -103,3380 +173,822 @@ protected:
         return groups;
     }
 
-    ArticulationsProfilePtr default_profile_ = loia::nullopt;
+    static void expect_group_notes(const TrackEvents &result, const std::vector<ExpectedNote> &expected) {
+        for (const auto group : note_groups(result)) {
+            ASSERT_EQ(group.size(), expected.size());
+            for (size_t i = 0; i < group.size(); ++i) {
+                const NoteRecord &note = group[i];
+                if (expected[i].articulation) {
+                    EXPECT_EQ(result.note_articulations(note).size(), 1u);
+                    EXPECT_TRUE(contains_articulation(result.note_articulations(note), *expected[i].articulation));
+                }
+                if (expected[i].duration) {
+                    EXPECT_EQ(note.nominal_duration, *expected[i].duration);
+                }
+                if (expected[i].timestamp) {
+                    EXPECT_EQ(note.nominal_timestamp, *expected[i].timestamp);
+                }
+                EXPECT_EQ(note.nominal_pitch_level, expected[i].pitch);
+            }
+        }
+    }
 
+    static void expect_timed_sequence(const TrackEvents &result, std::initializer_list<ExpectedTimedNote> expected) {
+        EXPECT_FALSE(result.notes.empty());
+        const std::vector<ExpectedTimedNote> list(expected);
+        size_t idx = 0;
+        for (const auto group : note_groups(result)) {
+            for (const NoteRecord &note : group) {
+                ASSERT_LT(idx, list.size());
+                EXPECT_EQ(note.group_timestamp, list[idx].timestamp);
+                EXPECT_EQ(note.actual_timestamp, list[idx].timestamp);
+                EXPECT_EQ(note.actual_duration, list[idx].duration);
+                if (list[idx].pitch) {
+                    EXPECT_EQ(note.nominal_pitch_level, *list[idx].pitch);
+                }
+                ++idx;
+            }
+        }
+        EXPECT_EQ(idx, list.size());
+    }
+
+    ArticulationsProfilePtr default_profile_ = loia::nullopt;
     ArticulationPattern dummy_pattern_;
     ArticulationPatternSegment dummy_pattern_segment_;
-
     PlaybackEventsRenderer renderer_;
 };
 
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_TenutoAccent
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note marked by TENUTO-ACCENT articulation.
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_TenutoAccent) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_tenuto_accent/tenuto_accent.mscx");
+TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Basic) {
+    struct Case {
+        const char *file;
+        std::vector<ArticulationType> arts;
+    };
 
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
+    const Case cases[] = {
+        {"single_note_tenuto_accent/tenuto_accent.mscx", {ArticulationType::TENUTO, ArticulationType::ACCENT}},
+        {"single_note_no_articulations/no_articulations.mscx", {ArticulationType::STANDARD}},
+    };
 
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
+    for (const Case &c : cases) {
+        SCOPED_TRACE(c.file);
+        const TrackEvents result = render_first_chord(c.file, c.arts);
 
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::ACCENT, dummy_pattern_);
-    (*default_profile_)->set_pattern(ArticulationType::TENUTO, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    // [THEN] We expect that a single note event will be rendered from the chord
-    ASSERT_EQ(result.notes.size(), 1u);
-
-    const NoteRecord &event = result.notes.front();
-
-    // [THEN] We expect that the note event will match time expectations of the very first quarter note with 120BPM tempo
-    EXPECT_EQ(event.nominal_timestamp, 0);
-    EXPECT_EQ(event.nominal_duration, ::quarter_note_duration);
-
-    // [THEN] We expect that the note event will match pitch expectations of F4 quarter note
-    EXPECT_EQ(event.nominal_pitch_level, pitch_level(PitchClass::F, 4));
-
-    // [THEN] We expect that the note event will match expression expectations of our note
-    EXPECT_EQ(event.nominal_dynamic_level, dynamic_level_from_type(mpe::DynamicType::NATURAL));
-    EXPECT_EQ(result.note_articulations(event).size(), 2);
-    EXPECT_TRUE(contains_articulation(result.note_articulations(event), ArticulationType::TENUTO));
-    EXPECT_TRUE(contains_articulation(result.note_articulations(event), ArticulationType::ACCENT));
-    delete score;
+        ASSERT_EQ(result.notes.size(), 1u);
+        const NoteRecord &event = result.notes.front();
+        EXPECT_EQ(event.nominal_timestamp, 0);
+        EXPECT_EQ(event.nominal_duration, k_quarter);
+        EXPECT_EQ(event.nominal_pitch_level, pitch_level(PitchClass::F, 4));
+        EXPECT_EQ(event.nominal_dynamic_level, dynamic_level_from_type(mpe::DynamicType::NATURAL));
+        EXPECT_EQ(result.note_articulations(event).size(), c.arts.size());
+        for (const ArticulationType art : c.arts) {
+            EXPECT_TRUE(contains_articulation(result.note_articulations(event), art));
+        }
+    }
 }
 
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_NoArticulations
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note without any articulations applied
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_NoArticulations) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_no_articulations/no_articulations.mscx");
+TEST_F(EngravingPlaybackEventsRendererTests, Ornaments_Trills) {
+    constexpr pitch_level_t f4 = pitch_level(PitchClass::F, 4);
 
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    // [THEN] We expect that a single note event will be rendered from the chord
-    ASSERT_EQ(result.notes.size(), 1u);
-
-    const NoteRecord &event = result.notes.front();
-
-    // [THEN] We expect that the note event will match time expectations of the very first quarter note with 120BPM tempo
-    EXPECT_EQ(event.nominal_timestamp, 0);
-    EXPECT_EQ(event.nominal_duration, ::quarter_note_duration);
-
-    // [THEN] We expect that the note event will match pitch expectations of F4 quarter note
-    EXPECT_EQ(event.nominal_pitch_level, pitch_level(PitchClass::F, 4));
-
-    // [THEN] We expect that the note event will match expression expectations of our note
-    EXPECT_EQ(event.nominal_dynamic_level, dynamic_level_from_type(mpe::DynamicType::NATURAL));
-    EXPECT_EQ(result.note_articulations(event).size(), 1);
-    EXPECT_TRUE(contains_articulation(result.note_articulations(event), ArticulationType::STANDARD));
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_Trill_Modern
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note marked by Trill articulation.
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Trill_Modern) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_trill_default_tempo/single_note_trill_default_tempo.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected trill disclosure
-    int expected_trill_sub_notes_count = 8;
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::TRILL, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_trill_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied - Trill
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::TRILL));
-
-            // The trill opens on the principal note.
-            if (i == 0) {
-                EXPECT_EQ(note_event.nominal_pitch_level, pitch_level(PitchClass::F, 4));
-            }
-
-            // [THEN] In modern trills each even note should be higher than the principal one on a single diatonic step
-            if ((i + 1) % 2 == 0) {
-                EXPECT_EQ(note_event.nominal_pitch_level, pitch_level(PitchClass::F, 4) + 2 * ::muse::mpe::pitch_level_step);
+    // Modern trill: 8 sub-notes starting on F4 with even positions a diatonic step above.
+    {
+        const TrackEvents result =
+            render_first_chord("single_note_trill_default_tempo/single_note_trill_default_tempo.mscx", {ArticulationType::TRILL});
+        for (const auto group : note_groups(result)) {
+            EXPECT_EQ(group.size(), 8u);
+            for (size_t i = 0; i < group.size(); ++i) {
+                EXPECT_EQ(result.note_articulations(group[i]).size(), 1u);
+                EXPECT_TRUE(contains_articulation(result.note_articulations(group[i]), ArticulationType::TRILL));
+                if (i == 0) EXPECT_EQ(group[i].nominal_pitch_level, f4);
+                if ((i + 1) % 2 == 0) EXPECT_EQ(group[i].nominal_pitch_level, f4 + 2 * pitch_level_step);
             }
         }
     }
-    delete score;
-}
 
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_Unexpandable_Trill
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 32-nd note marked by Trill articulation.
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Unexpandable_Trill) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_unexpandable_trill/single_note_unexpandable_trill.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected trill disclosure
-    int expected_trill_sub_notes_count = 1;
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::TRILL, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    // [THEN] We expect that the only one note event will be rendered,
-    //        since Trill consists of 32-nd note, we can't break down 32-nd principal note into smaller sub-notes
-    EXPECT_EQ(note_groups(result).size(), expected_trill_sub_notes_count);
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_Trill_Baroque
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note marked by Trill(Baroque) articulation.
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Trill_Baroque) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_trill_baroque/single_note_trill_baroque.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected trill disclosure
-    int expected_trill_sub_notes_count = 10;
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::TRILL_BAROQUE, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_trill_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied - TrillBaroque
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::TRILL_BAROQUE));
-
-            // [THEN] The amount of trill alterations depends on various things, such as a tempo
-            //        However, there is a couple of general rules of this disclosure in Baroque style:
-            //        - Trill should start from a principal note + 1 diatonic step
-            //        - Trill should end up on a principal note. For that reasons is highly common to put a triplet on the last notes
-            if (i == 0) {
-                EXPECT_EQ(note_event.nominal_pitch_level, pitch_level(PitchClass::F, 4) + 2 * ::muse::mpe::pitch_level_step);
-            }
-
-            if (i == group.size() - 1) {
-                EXPECT_EQ(note_event.nominal_pitch_level, pitch_level(PitchClass::F, 4));
-            }
-
-            // [THEN] In baroque trills each odd note should be higher than the principal one on a single diatonic step
-            if (i % 2 == 0 && i < group.size() - 2) {
-                EXPECT_EQ(note_event.nominal_pitch_level, pitch_level(PitchClass::F, 4) + 2 * ::muse::mpe::pitch_level_step);
-            }
-
-            // [THEN] However, the note before the last should be lowe than the principal one on a single diatonic step
-            if (i == group.size() - 2) {
-                EXPECT_EQ(note_event.nominal_pitch_level, pitch_level(PitchClass::F, 4) - ::muse::mpe::pitch_level_step);
-            }
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_Turn_Regular
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note marked by Turn articulation.
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Turn_Regular) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_regular_turn/single_note_regular_turn.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 4;
-    duration_t expected_sub_note_duration = ::quaver_note_duration / expected_sub_notes_count;
-    duration_t expected_principal_note_duration = 312500;
-
-    std::vector<duration_t> expected_durations = {expected_sub_note_duration, expected_sub_note_duration, expected_sub_note_duration,
-                                                  expected_principal_note_duration};
-
-    std::vector<timestamp_t> expected_timestamps = {0, expected_sub_note_duration, expected_sub_note_duration * 2,
-                                                    expected_sub_note_duration * 3};
-
-    pitch_level_t nominal_pitch_level = pitch_level(PitchClass::F, 4);
-    pitch_level_t plus = nominal_pitch_level + 2 * ::muse::mpe::pitch_level_step;
-    pitch_level_t minus = nominal_pitch_level - ::muse::mpe::pitch_level_step;
-    std::vector<pitch_level_t> expected_pitches = {plus, nominal_pitch_level, minus, nominal_pitch_level};
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::TURN, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied - Turn
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::TURN));
-
-            // [THEN] We expect that each sub-note in Regular Turn articulation will be equal to 0.25 of the principal note
-            EXPECT_EQ(note_event.nominal_duration, expected_durations[i]);
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamps[i]);
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_Turn_Inverted
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note marked by Inverted Turn articulation.
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Turn_Inverted) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_inverted_turn/single_note_inverted_turn.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 4;
-    duration_t expected_sub_note_duration = ::quaver_note_duration / expected_sub_notes_count;
-    duration_t expected_principal_note_duration = 312500;
-
-    std::vector<duration_t> expected_durations = {expected_sub_note_duration, expected_sub_note_duration, expected_sub_note_duration,
-                                                  expected_principal_note_duration};
-
-    std::vector<timestamp_t> expected_timestamps = {0, expected_sub_note_duration, expected_sub_note_duration * 2,
-                                                    expected_sub_note_duration * 3};
-
-    pitch_level_t nominal_pitch_level = pitch_level(PitchClass::F, 4);
-    pitch_level_t plus = nominal_pitch_level + 2 * ::muse::mpe::pitch_level_step;
-    pitch_level_t minus = nominal_pitch_level - ::muse::mpe::pitch_level_step;
-    std::vector<pitch_level_t> expected_pitches = {minus, nominal_pitch_level, plus, nominal_pitch_level};
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::INVERTED_TURN, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied - InvertedTurn
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::INVERTED_TURN));
-
-            // [THEN] We expect that each sub-note in Inverted Turn articulation will be equal to 0.25 of the principal note
-            EXPECT_EQ(note_event.nominal_duration, expected_durations[i]);
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamps[i]);
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_Turn_Inverted_Slash_Variation
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note marked by "Turn with slash" articulation,
- *          which is just a variation of Inverted Turn articulation
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Turn_Inverted_Slash_Variation) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir +
-                                       "single_note_inverted_turn_slash_variation/single_note_inverted_turn_slash_variation.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 4;
-    duration_t expected_sub_note_duration = ::quaver_note_duration / expected_sub_notes_count;
-    duration_t expected_principal_note_duration = 312500;
-
-    std::vector<duration_t> expected_durations = {expected_sub_note_duration, expected_sub_note_duration, expected_sub_note_duration,
-                                                  expected_principal_note_duration};
-
-    std::vector<timestamp_t> expected_timestamps = {0, expected_sub_note_duration, expected_sub_note_duration * 2,
-                                                    expected_sub_note_duration * 3};
-
-    pitch_level_t nominal_pitch_level = pitch_level(PitchClass::F, 4);
-    pitch_level_t plus = nominal_pitch_level + 2 * ::muse::mpe::pitch_level_step;
-    pitch_level_t minus = nominal_pitch_level - ::muse::mpe::pitch_level_step;
-    std::vector<pitch_level_t> expected_pitches = {minus, nominal_pitch_level, plus, nominal_pitch_level};
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::INVERTED_TURN, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied - InvertedTurn
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::INVERTED_TURN));
-
-            // [THEN] We expect that each sub-note in Inverted Turn articulation will be equal to 0.25 of the principal note
-            EXPECT_EQ(note_event.nominal_duration, expected_durations[i]);
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamps[i]);
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_Upper_Mordent
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note marked by "Upper Mordent" articulation
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Upper_Mordent) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_upper_mordent/single_note_upper_mordent.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 3;
-
-    std::vector<duration_t> expected_durations = {::demi_semi_quaver_note_duration, ::demi_semi_quaver_note_duration,
-                                                  3 * ::quarter_note_duration / 4};
-
-    std::vector<timestamp_t> expected_timestamps = {0, ::demi_semi_quaver_note_duration, 2 * ::demi_semi_quaver_note_duration};
-
-    pitch_level_t nominal_pitch_level = pitch_level(PitchClass::F, 4);
-    pitch_level_t plus = nominal_pitch_level + 2 * ::muse::mpe::pitch_level_step;
-
-    std::vector<pitch_level_t> expected_pitches = {nominal_pitch_level, plus, nominal_pitch_level};
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::UPPER_MORDENT, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied - Upper Mordent
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::UPPER_MORDENT));
-
-            // [THEN] We expect that each sub-note in Upper Mordent articulation has expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamps.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_Lower_Mordent
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note marked by "Lower Mordent" articulation
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Lower_Mordent) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_lower_mordent/single_note_lower_mordent.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 3;
-
-    std::vector<duration_t> expected_durations = {::demi_semi_quaver_note_duration, ::demi_semi_quaver_note_duration,
-                                                  3 * ::quarter_note_duration / 4};
-
-    std::vector<timestamp_t> expected_timestamps = {0, ::demi_semi_quaver_note_duration, 2 * ::demi_semi_quaver_note_duration};
-
-    pitch_level_t nominal_pitch_level = pitch_level(PitchClass::F, 4);
-    pitch_level_t minus = nominal_pitch_level - ::muse::mpe::pitch_level_step;
-
-    std::vector<pitch_level_t> expected_pitches = {nominal_pitch_level, minus, nominal_pitch_level};
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::LOWER_MORDENT, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied - Lower Mordent
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::LOWER_MORDENT));
-
-            // [THEN] We expect that each sub-note has an expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamps.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_TwoNotes_Discrete_Chromatic_Glissando
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with F4 and B4 quarter notes connected by Discrete Glissando articulation.
- */
-TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Discrete_Glissando) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "two_notes_discrete_glissando/two_notes_discrete_glissando.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected glissando disclosure
-    size_t expected_sub_notes_count = pitch_steps_count(std::abs(pitch_level_diff(PitchClass::F, 4, PitchClass::B, 4)));
-
-    float expected_duration = static_cast<float>(::quarter_note_duration) / expected_sub_notes_count;
-
-    pitch_level_t nominal_pitch_level = pitch_level(PitchClass::F, 4);
-
-    std::vector<pitch_level_t> expected_pitches;
-    for (size_t i = 0; i < expected_sub_notes_count; ++i) {
-        expected_pitches.push_back(nominal_pitch_level + static_cast<int>(i) * ::muse::mpe::pitch_level_step);
+    // Unexpandable 32nd-note trill remains 1 group.
+    {
+        const TrackEvents result =
+            render_first_chord("single_note_unexpandable_trill/single_note_unexpandable_trill.mscx", {ArticulationType::TRILL});
+        EXPECT_EQ(note_groups(result).size(), 1u);
     }
 
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::DISCRETE_GLISSANDO, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied - Discrete Glissando
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::DISCRETE_GLISSANDO));
-
-            // [THEN] We expect that each sub-note in Discrete Glissando articulation has expected duration
-            EXPECT_EQ(note_event.nominal_duration, static_cast<int>(expected_duration));
-            EXPECT_EQ(note_event.nominal_timestamp, static_cast<int>(i * expected_duration));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_TwoNotes_Continuous_Glissando
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with F4 and B4 quarter notes connected by ContinuousGlissando articulation.
- *          This measure is then repeated, see: https://github.com/musescore/MuseScore/issues/27287
- */
-TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Continuous_Glissando) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + "two_notes_continuous_glissando/two_notes_continuous_glissando.mscx");
-
-    ASSERT_TRUE(score);
-    ASSERT_EQ(score->repeat_list().size(), 2);
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected glissando disclosure
-    int expected_sub_notes_count = 1;
-
-    duration_t expected_duration = ::quarter_note_duration;
-
-    pitch_level_t nominal_pitch_level = pitch_level(PitchClass::F, 4);
-
-    std::vector<pitch_level_t> expected_pitches;
-    for (int i = 0; i < expected_sub_notes_count; ++i) {
-        expected_pitches.push_back(nominal_pitch_level + i * ::muse::mpe::pitch_level_step);
-    }
-
-    std::vector<timestamp_t> expected_timestamps{
-        0,
-        ::whole_note_duration, // 2nd repeat segment
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::CONTINUOUS_GLISSANDO, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    for (const RepeatSegment *repeat_segment : score->repeat_list()) {
-        int tick_position_offset = repeat_segment->utick - repeat_segment->tick;
-        render(chord, tick_position_offset, ctx, result);
-    }
-
-    // [THEN] 2 events, as we have 2 repeat segments
-    EXPECT_EQ(note_groups(result).size(), 2);
-    ASSERT_EQ(expected_timestamps.size(), note_groups(result).size());
-
-    size_t note_event_num = 0;
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each sub-note has an expected duration
-            timestamp_t expected_timestamp = expected_timestamps.at(note_event_num);
-            EXPECT_EQ(note_event.nominal_duration, expected_duration);
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamp);
-
-            // [THEN] We expect that each note event has only one articulation applied - Continuous Glissando
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            const auto articulations = result.note_articulations(note_event);
-            auto gliss_it = std::ranges::find(articulations, ArticulationType::CONTINUOUS_GLISSANDO, &ArticulationRecord::type);
-            ASSERT_TRUE(gliss_it != articulations.end());
-
-            // [THEN] The articulation has the correct timestamp & duration
-            const ArticulationRecord &art_meta = *gliss_it;
-            EXPECT_EQ(art_meta.timestamp, expected_timestamp);
-            EXPECT_EQ(art_meta.overall_duration, expected_duration);
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-
-            note_event_num++;
-        }
-    }
-
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_TwoNotes_Glissando_NoPlay
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with F4 and B4 quarter notes connected by ContinuousGlissando articulation.
- *          However, the glissando has been marked as "no play", so we'll render the Standard articulation instead
- */
-TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Glissando_NoPlay) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir +
-                                       "two_notes_continuous_glissando_no_play/two_notes_continuous_glissando_no_play.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected glissando disclosure
-    int expected_sub_notes_count = 1;
-
-    duration_t expected_duration = ::quarter_note_duration;
-
-    pitch_level_t nominal_pitch_level = pitch_level(PitchClass::F, 4);
-
-    std::vector<pitch_level_t> expected_pitches;
-    for (int i = 0; i < expected_sub_notes_count; ++i) {
-        expected_pitches.push_back(nominal_pitch_level + i * ::muse::mpe::pitch_level_step);
-    }
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied - Standard articulation
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::STANDARD));
-
-            // [THEN] We expect that each sub-note has an expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_duration);
-            EXPECT_EQ(note_event.nominal_timestamp, static_cast<duration_t>(i) * expected_duration);
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_TwoNotes_Discrete_Harp_Glissando
- * @details Render a score with 3 measures containing whole notes (C4, C5, C4) and glissandos
- *          between them.  Add harp pedal diagrams to the first and second measures set to a
- *          whole tone scale, then back to Cmaj.  Check the glisses render as expected
- */
-TEST_F(EngravingPlaybackEventsRendererTests, TwoNotes_Discrete_Harp_Glissando) {
-    // [GIVEN]
-    Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + "TwoNotes_Discrete_Harp_Glissando/TwoNotes_Discrete_Harp_Glissando.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    Measure *second_measure = first_measure->next_measure();
-    ASSERT_TRUE(second_measure);
-
-    Segment *second_segment = second_measure->segments().first_cr_segment();
-    ASSERT_TRUE(second_segment);
-
-    ChordRest *second_chord = second_segment->next_chord_rest(0);
-    ASSERT_TRUE(second_chord);
-
-    // TEST FIRST GLISS
-
-    // [GIVEN] Expected glissando disclosure
-    size_t expected_sub_notes_count = 8;
-
-    float expected_duration = static_cast<float>(::whole_note_duration) / expected_sub_notes_count;
-
-    pitch_level_t nominal_pitch_level = pitch_level(PitchClass::C, 4);
-    std::vector<int> pitches_wt = {0, 0, 2, 4, 6, 8, 10, 12};
-
-    std::vector<pitch_level_t> expected_pitches;
-    for (size_t i = 0; i < expected_sub_notes_count; ++i) {
-        expected_pitches.push_back(nominal_pitch_level + pitches_wt.at(i) * ::muse::mpe::pitch_level_step);
-    }
-
-    (*default_profile_)->set_pattern(ArticulationType::DISCRETE_GLISSANDO, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied - Discrete Glissando
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::DISCRETE_GLISSANDO));
-
-            // [THEN] We expect that each sub-note in Discrete Glissando articulation has expected duration
-            EXPECT_EQ(note_event.nominal_duration, static_cast<int>(expected_duration));
-            EXPECT_EQ(note_event.nominal_timestamp, static_cast<int>(i * expected_duration));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-
-    // TEST SECOND GLISS
-
-    // [GIVEN] Expected glissando disclosure
-    expected_sub_notes_count = 4;
-    expected_duration = static_cast<float>(::whole_note_duration) / expected_sub_notes_count;
-
-    nominal_pitch_level = pitch_level(PitchClass::C, 5);
-    std::vector<int> pitches2 = {0, 1, 3, 6};
-
-    expected_pitches.clear();
-    for (size_t i = 0; i < expected_sub_notes_count; ++i) {
-        expected_pitches.push_back(nominal_pitch_level - pitches2.at(i) * ::muse::mpe::pitch_level_step);
-    }
-
-    (*default_profile_)->set_pattern(ArticulationType::DISCRETE_GLISSANDO, dummy_pattern_);
-
-    TrackEvents result2;
-    render(second_chord, 0, ctx, result2);
-
-    for (const auto group : note_groups(result2)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied - Discrete Glissando
-            EXPECT_EQ(result2.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result2.note_articulations(note_event), ArticulationType::DISCRETE_GLISSANDO));
-
-            // [THEN] We expect that each sub-note in Discrete Glissando articulation has expected duration
-            EXPECT_EQ(note_event.nominal_duration, static_cast<int>(expected_duration));
-
-            EXPECT_EQ(note_event.nominal_timestamp, ::whole_note_duration + static_cast<int>(i * expected_duration));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Glissando_on_tied_notes
- * @details Make sure we render discrete/continuous glissando on tied notes
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Glissando_on_tied_notes) {
-    // [GIVEN]
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "glissando_on_tied_notes/glissando_on_tied_notes.mscx");
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::DISCRETE_GLISSANDO, dummy_pattern_);
-    (*default_profile_)->set_pattern(ArticulationType::CONTINUOUS_GLISSANDO, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // ###################################################
-    // 1st case: Discrete glissando on a tied note
-    // ###################################################
-    const Chord *chord = find_chord(score, 960, 0); // first tied A4
-    ASSERT_TRUE(chord);
-    ASSERT_EQ(chord->notes().size(), 1);
-    ASSERT_TRUE(chord->notes().front()->tie_for());
-
-    // [WHEN] Request to render a chord with the A4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    // [THEN] Note event has the correct duration and standard articulation (no glissando)
-    pitch_level_t nominal_pitch_level = pitch_level(PitchClass::A, 4);
-    duration_t glissando_note_duration = ::quarter_note_duration / 4;
-
-    ASSERT_EQ(result.notes.size(), 1u);
-    const NoteRecord &resulting_note_event = result.notes[0];
-    EXPECT_EQ(result.note_articulations(resulting_note_event).size(), 1);
-    EXPECT_TRUE(contains_articulation(result.note_articulations(resulting_note_event), ArticulationType::STANDARD));
-    EXPECT_EQ(resulting_note_event.nominal_pitch_level, nominal_pitch_level);
-    EXPECT_EQ(resulting_note_event.nominal_duration,
-              ::quarter_note_duration + glissando_note_duration); // A4 + 1st glissando note
-
-    // [GIVEN] Tied A4 with discrete glissando
-    chord = find_chord(score, 1440, 0);
-    ASSERT_TRUE(chord);
-    ASSERT_EQ(chord->notes().size(), 1);
-    ASSERT_TRUE(chord->notes().front()->tie_back());
-
-    // [WHEN] Request to render a chord with the A4 note on it
-    result = {};
-    render(chord, 0, ctx, result);
-
-    // [THEN] Expected glissando disclosure
-    size_t expected_sub_notes_count = 3;
-    mpe::timestamp_t expected_timestamp = timestamp_from_ticks(score, chord->tick().ticks()) + glissando_note_duration;
-    std::vector<int> pitches_wt = {-1, -2, -3};
-
-    std::vector<pitch_level_t> expected_pitches;
-    for (size_t i = 0; i < expected_sub_notes_count; ++i) {
-        expected_pitches.push_back(nominal_pitch_level + pitches_wt.at(i) * ::muse::mpe::pitch_level_step);
-    }
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied - Discrete Glissando
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::DISCRETE_GLISSANDO));
-
-            // [THEN] We expect that each sub-note in Discrete Glissando articulation has expected duration
-            EXPECT_EQ(note_event.nominal_duration, glissando_note_duration);
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamp + static_cast<int>(i * glissando_note_duration));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-
-    // ###################################################
-    // 2nd case: Continuous glissando on a tied note
-    // ###################################################
-    chord = find_chord(score, 4800, 0); // tied A4 with continuous glissando
-    ASSERT_TRUE(chord);
-    ASSERT_FALSE(chord->notes().empty());
-    ASSERT_TRUE(chord->notes().front()->tie_for());
-
-    // [WHEN] Request to render a chord with the A4 note on it
-    result = {};
-    render(chord, 0, ctx, result);
-
-    // [THEN] Expected glissando disclosure
-    expected_sub_notes_count = 1;
-    expected_timestamp = timestamp_from_ticks(score, chord->tick().ticks());
-    glissando_note_duration = ::quarter_note_duration * 2;
-    nominal_pitch_level = pitch_level(PitchClass::A, 4);
-
-    expected_pitches.clear();
-    for (size_t i = 0; i < expected_sub_notes_count; ++i) {
-        expected_pitches.push_back(nominal_pitch_level + int(i) * ::muse::mpe::pitch_level_step);
-    }
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied - Continuous Glissando
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::CONTINUOUS_GLISSANDO));
-
-            // [THEN] We expect that each sub-note has an expected duration
-            EXPECT_EQ(note_event.nominal_duration, glissando_note_duration);
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamp + static_cast<duration_t>(i) * glissando_note_duration);
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_Acciaccatura
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note prepended with G4 8-th acciaccatura note
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Acciaccatura) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_acciaccatura/single_note_acciaccatura.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 2;
-
-    std::vector<duration_t> expected_durations = {::demi_semi_quaver_note_duration / 2,
-                                                  ::quarter_note_duration - (::demi_semi_quaver_note_duration / 2)};
-
-    std::vector<timestamp_t> expected_timestamps = {0, ::demi_semi_quaver_note_duration / 2};
-
-    std::vector<pitch_level_t> expected_pitches = {
-        pitch_level(PitchClass::G, 4),
-        pitch_level(PitchClass::F, 4),
-    };
-
-    std::vector<ArticulationType> expected_articulations = {
-        ArticulationType::ACCIACCATURA,
-        ArticulationType::STANDARD,
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::ACCIACCATURA, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that Acciaccatura is only applied to the grace note event
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), expected_articulations.at(i)));
-
-            // [THEN] We expect that each sub-note has expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamps.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_AcciaccaturaChord
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note prepended with G4 B4 D5 F5 8th acciaccatura chord
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_AcciaccaturaChord) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_acciaccatura_chord/single_note_acciaccatura_chord.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 5;
-
-    std::vector<duration_t> expected_durations = {::demi_semi_quaver_note_duration / 2, ::demi_semi_quaver_note_duration / 2,
-                                                  ::demi_semi_quaver_note_duration / 2, ::demi_semi_quaver_note_duration / 2,
-                                                  ::quarter_note_duration - (::demi_semi_quaver_note_duration / 2)};
-
-    std::vector<timestamp_t> expected_timestamps = {0, 0, 0, 0, ::demi_semi_quaver_note_duration / 2};
-
-    std::vector<pitch_level_t> expected_pitches = {
-        pitch_level(PitchClass::G, 4), pitch_level(PitchClass::B, 4), pitch_level(PitchClass::D, 5),
-        pitch_level(PitchClass::F, 5), pitch_level(PitchClass::F, 4),
-    };
-
-    std::vector<ArticulationType> expected_articulations = {
-        ArticulationType::ACCIACCATURA, ArticulationType::ACCIACCATURA, ArticulationType::ACCIACCATURA,
-        ArticulationType::ACCIACCATURA, ArticulationType::STANDARD,
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::ACCIACCATURA, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that Acciaccatura is only applied to the grace note events
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), expected_articulations.at(i)));
-
-            // [THEN] We expect that each sub-note has expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamps.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_MultiAcciaccatura
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note prepended with A4+G4 8-th acciaccatura notes
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_MultiAcciaccatura) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_multi_acciaccatura/single_note_multi_acciaccatura.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 3;
-
-    std::vector<duration_t> expected_durations = {::demi_semi_quaver_note_duration / 2, ::demi_semi_quaver_note_duration / 2,
-                                                  ::quarter_note_duration - ::demi_semi_quaver_note_duration};
-
-    std::vector<timestamp_t> expected_timestamps = {0, ::demi_semi_quaver_note_duration / 2, ::demi_semi_quaver_note_duration};
-
-    std::vector<pitch_level_t> expected_pitches = {
-        pitch_level(PitchClass::A, 4),
-        pitch_level(PitchClass::G, 4),
-        pitch_level(PitchClass::F, 4),
-    };
-
-    std::vector<ArticulationType> expected_articulations = {
-        ArticulationType::ACCIACCATURA,
-        ArticulationType::ACCIACCATURA,
-        ArticulationType::STANDARD,
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::ACCIACCATURA, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that Acciaccatura is only applied to the grace note events
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), expected_articulations.at(i)));
-
-            // [THEN] We expect that each sub-note has expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamps.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_GraceNoteWithTiedNotes
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter grace note, followed by the G4 half note and tied to another half note
- */
-TEST_F(EngravingPlaybackEventsRendererTests, GraceNoteWithTiedNotes) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "grace_note_with_tied_notes/grace_note_with_tied_notes.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 2;
-
-    std::vector<duration_t> expected_durations = {
-        ::half_note_duration / 2,                            // PreAppoggiatura, quarter note
-        2 * ::half_note_duration - ::half_note_duration / 2, // 2 * half note duration - grace note duration
-    };
-
-    std::vector<timestamp_t> expected_timestamps = {0, ::half_note_duration / 2};
-
-    std::vector<pitch_level_t> expected_pitches = {
-        pitch_level(PitchClass::F, 4),
-        pitch_level(PitchClass::G, 4),
-        pitch_level(PitchClass::G, 4),
-    };
-
-    std::vector<ArticulationType> expected_articulations = {
-        ArticulationType::PRE_APPOGGIATURA,
-        ArticulationType::STANDARD,
-        ArticulationType::STANDARD,
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::PRE_APPOGGIATURA, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord with the F4 note on it
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    // [THEN] The events map is not empty
-    EXPECT_FALSE(result.notes.empty());
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that PreAppoggiatura is only applied to the grace note event
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), expected_articulations.at(i)));
-
-            // [THEN] We expect that each sub-note has expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamps.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_Appoggiatura_Post
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note prepended with G4 8-th appoggiatura note
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Appoggiatura_Post) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_appoggiatura_post/single_note_appoggiatura_post.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 2;
-
-    std::vector<duration_t> expected_durations = {::quaver_note_duration, ::quaver_note_duration};
-
-    std::vector<timestamp_t> expected_timestamps = {0, ::quaver_note_duration};
-
-    std::vector<pitch_level_t> expected_pitches = {pitch_level(PitchClass::F, 4), pitch_level(PitchClass::G, 4)};
-
-    std::vector<ArticulationType> expected_articulations = {
-        ArticulationType::STANDARD,
-        ArticulationType::POST_APPOGGIATURA,
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::POST_APPOGGIATURA, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that PostAppoggiatura is only applied to the grace note event
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), expected_articulations.at(i)));
-
-            // [THEN] We expect that each sub-note has expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamps.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_AppoggiaturaChord_Post
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note prepended with G4 B4 D5 F5 8th appoggiatura chord
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_AppoggiaturaChord_Post) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir +
-                                       "single_note_appoggiatura_chord_post/single_note_appoggiatura_chord_post.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 5;
-
-    std::vector<duration_t> expected_durations = {::quaver_note_duration, ::quaver_note_duration, ::quaver_note_duration,
-                                                  ::quaver_note_duration, ::quaver_note_duration};
-
-    std::vector<timestamp_t> expected_timestamps = {0, ::quaver_note_duration, ::quaver_note_duration, ::quaver_note_duration,
-                                                    ::quaver_note_duration};
-
-    std::vector<pitch_level_t> expected_pitches = {
-        pitch_level(PitchClass::F, 4), pitch_level(PitchClass::G, 4), pitch_level(PitchClass::B, 4),
-        pitch_level(PitchClass::D, 5), pitch_level(PitchClass::F, 5),
-    };
-
-    std::vector<ArticulationType> expected_articulations = {
-        ArticulationType::STANDARD,          ArticulationType::POST_APPOGGIATURA, ArticulationType::POST_APPOGGIATURA,
-        ArticulationType::POST_APPOGGIATURA, ArticulationType::POST_APPOGGIATURA,
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::POST_APPOGGIATURA, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that PostAppoggiatura is only applied to the grace note events
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), expected_articulations.at(i)));
-
-            // [THEN] We expect that each sub-note has expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamps.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_SingleNote_MultiAppoggiatura_Post
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 quarter note prepended with G4 16-th and A4 32-nd appoggiatura notes
- */
-TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_MultiAppoggiatura_Post) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir +
-                                       "single_note_multi_appoggiatura_post/single_note_multi_appoggiatura_post.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 3;
-
-    std::vector<duration_t> expected_durations = {::quarter_note_duration - ::semi_quaver_note_duration - ::demi_semi_quaver_note_duration,
-                                                  ::semi_quaver_note_duration, ::demi_semi_quaver_note_duration};
-
-    std::vector<timestamp_t> expected_timestamps = {
-        0, ::quarter_note_duration - ::semi_quaver_note_duration - ::demi_semi_quaver_note_duration,
-        ::quarter_note_duration - ::demi_semi_quaver_note_duration};
-
-    std::vector<pitch_level_t> expected_pitches = {
-        pitch_level(PitchClass::F, 4),
-        pitch_level(PitchClass::G, 4),
-        pitch_level(PitchClass::A, 4),
-    };
-
-    std::vector<ArticulationType> expected_articulations = {
-        ArticulationType::STANDARD,
-        ArticulationType::POST_APPOGGIATURA,
-        ArticulationType::POST_APPOGGIATURA,
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::POST_APPOGGIATURA, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that PostAppoggiatura is only applied to the grace note events
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), expected_articulations.at(i)));
-
-            // [THEN] We expect that each sub-note has expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamps.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Chord_Arpeggio
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4+A4+C4 16th chord marked by the Arpeggio articulation
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio/chord_arpeggio.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 3;
-    int expected_offset = ::semi_quaver_note_duration / 3;
-
-    std::vector<timestamp_t> expected_timestamp = {
-        0,
-        expected_offset,
-        expected_offset * 2,
-    };
-
-    std::vector<duration_t> expected_durations = {::semi_quaver_note_duration, ::semi_quaver_note_duration - expected_offset,
-                                                  ::semi_quaver_note_duration - expected_offset * 2};
-
-    std::vector<pitch_level_t> expected_pitches = {pitch_level(PitchClass::F, 4), pitch_level(PitchClass::A, 4),
-                                                   pitch_level(PitchClass::C, 5)};
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::ARPEGGIO));
-
-            // [THEN] We expect that each sub-note has expected timestamp and duration
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamp.at(i));
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Chord_Arpeggio_Grace
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the E4 acciaccatura followed by the F4+A4+C5 quarter chord
- *          marked by the Arpeggio articulation. The grace chord has no arpeggio of its own,
- *          so it must be rendered as a plain chord
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Grace) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_grace/chord_arpeggio_grace.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure: 1 grace note + 3 arpeggiated notes
-    std::vector<pitch_level_t> expected_pitches = {pitch_level(PitchClass::E, 4), pitch_level(PitchClass::F, 4),
-                                                   pitch_level(PitchClass::A, 4), pitch_level(PitchClass::C, 5)};
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO, dummy_pattern_);
-    (*default_profile_)->set_pattern(ArticulationType::ACCIACCATURA, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] The grace note is rendered along with the arpeggiated notes
-        ASSERT_EQ(group.size(), expected_pitches.size());
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Chord_Arpeggio_Up
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4+A4+C4 quarter chord marked by the Arpeggio Up articulation
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Up) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_up/chord_arpeggio_up.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 3;
-    int expected_offset = 60000;
-
-    std::vector<timestamp_t> expected_timestamp = {
-        0,
-        expected_offset,
-        expected_offset * 2,
-    };
-
-    std::vector<duration_t> expected_durations = {::quarter_note_duration, ::quarter_note_duration - expected_offset,
-                                                  ::quarter_note_duration - expected_offset * 2};
-
-    std::vector<pitch_level_t> expected_pitches = {
-        pitch_level(PitchClass::F, 4),
-        pitch_level(PitchClass::A, 4),
-        pitch_level(PitchClass::C, 5),
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO_UP, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::ARPEGGIO_UP));
-
-            // [THEN] We expect that each sub-note has expected timestamp and duration
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamp.at(i));
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief Chord_Arpeggio_TiedNotes
- * @details In this case we're gonna render a simple piece of score with 3 measures,
- *          which starts with the B4+D5 half chord marked by the Arpeggio Up articulation
- *          Check that Arpeggio gets extended by tied notes
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Up_TiedNotes) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_with_tied_notes/chord_arpeggio_with_tied_notes.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 2;
-    int expected_offset = 60000;
-
-    std::vector<timestamp_t> expected_timestamp = {
-        0,
-        expected_offset,
-    };
-
-    std::vector<duration_t> expected_durations = {
-        ::half_note_duration * 3,                   // + 2 tied notes
-        ::half_note_duration * 3 - expected_offset, // + 2 tied notes
-    };
-
-    std::vector<pitch_level_t> expected_pitches = {
-        pitch_level(PitchClass::B, 4),
-        pitch_level(PitchClass::D, 5),
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO_UP, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::ARPEGGIO_UP));
-
-            // [THEN] We expect that each sub-note has expected duration
-            // [THEN] We expect that each sub-note has expected timestamp and duration
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamp.at(i));
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Chord_Arpeggio_Down
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4+A4+C4 quarter chord marked by the Arpeggio Down articulation
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Down) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_down/chord_arpeggio_down.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 3;
-    int expected_offset = 60000;
-
-    std::vector<timestamp_t> expected_timestamp = {
-        0,
-        expected_offset,
-        expected_offset * 2,
-    };
-
-    std::vector<duration_t> expected_durations = {::quarter_note_duration, ::quarter_note_duration - expected_offset,
-                                                  ::quarter_note_duration - expected_offset * 2};
-
-    std::vector<pitch_level_t> expected_pitches = {
-        pitch_level(PitchClass::C, 5),
-        pitch_level(PitchClass::A, 4),
-        pitch_level(PitchClass::F, 4),
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO_DOWN, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::ARPEGGIO_DOWN));
-
-            // [THEN] We expect that each sub-note has expected timestamp and duration
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamp.at(i));
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Chord_Arpeggio_Straight_Down
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4+A4+C4 quarter chord marked by the Arpeggio Straight Down articulation
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Straight_Down) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_straight_down/chord_arpeggio_straight_down.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 3;
-    int expected_offset = 60000;
-
-    std::vector<timestamp_t> expected_timestamp = {
-        0,
-        expected_offset,
-        expected_offset * 2,
-    };
-
-    std::vector<duration_t> expected_durations = {::quarter_note_duration, ::quarter_note_duration - expected_offset,
-                                                  ::quarter_note_duration - expected_offset * 2};
-
-    std::vector<pitch_level_t> expected_pitches = {
-        pitch_level(PitchClass::C, 5),
-        pitch_level(PitchClass::A, 4),
-        pitch_level(PitchClass::F, 4),
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO_STRAIGHT_DOWN, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::ARPEGGIO_STRAIGHT_DOWN));
-
-            // [THEN] We expect that each sub-note has expected timestamp and duration
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamp.at(i));
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Chord_Arpeggio_Straight_Up
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4+A4+C4 quarter chord marked by the Arpeggio Straight Up articulation
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Straight_Up) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_straight_up/chord_arpeggio_straight_up.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 3;
-    int expected_offset = 60000;
-
-    std::vector<timestamp_t> expected_timestamp = {
-        0,
-        expected_offset,
-        expected_offset * 2,
-    };
-
-    std::vector<duration_t> expected_durations = {::quarter_note_duration, ::quarter_note_duration - expected_offset,
-                                                  ::quarter_note_duration - expected_offset * 2};
-
-    std::vector<pitch_level_t> expected_pitches = {
-        pitch_level(PitchClass::F, 4),
-        pitch_level(PitchClass::A, 4),
-        pitch_level(PitchClass::C, 5),
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO_STRAIGHT_UP, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::ARPEGGIO_STRAIGHT_UP));
-
-            // [THEN] We expect that each sub-note has expected timestamp and duration
-            EXPECT_EQ(note_event.nominal_timestamp, expected_timestamp.at(i));
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Chord_Arpeggio_Straight_Up
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4+A4+C4 quarter chord marked by the Arpeggio Bracket, which means that chord should be played
- *          like it has not arpeggio
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Chord_Arpeggio_Bracket) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "chord_arpeggio_bracket/chord_arpeggio_bracket.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 3;
-
-    std::vector<duration_t> expected_durations = {::quarter_note_duration, ::quarter_note_duration, ::quarter_note_duration};
-
-    std::vector<pitch_level_t> expected_pitches = {
-        pitch_level(PitchClass::F, 4),
-        pitch_level(PitchClass::A, 4),
-        pitch_level(PitchClass::C, 5),
-    };
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::STANDARD));
-
-            // [THEN] We expect that each sub-note has expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_PartiallyTiedArpeggio
- */
-TEST_F(EngravingPlaybackEventsRendererTests, PartiallyTiedArpeggio) {
-    // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "partially_tied_arpeggio.mscx");
-    ASSERT_TRUE(score);
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::ARPEGGIO_UP, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Render the score
-    TrackEvents result;
-    for (const RepeatSegment *repeat : score->repeat_list()) {
-        const int tick_position_offset = repeat->utick - repeat->tick;
-
-        for (const Measure *m : repeat->measure_list()) {
-            for (const Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
-                const EngravingItem *el = s->element(0);
-                if (!el || !el->is_chord()) {
-                    continue;
+    // Baroque trill: 10 sub-notes starting on upper neighbor, lower neighbor before last, ending on F4.
+    {
+        const TrackEvents result =
+            render_first_chord("single_note_trill_baroque/single_note_trill_baroque.mscx", {ArticulationType::TRILL_BAROQUE});
+        for (const auto group : note_groups(result)) {
+            EXPECT_EQ(group.size(), 10u);
+            for (size_t i = 0; i < group.size(); ++i) {
+                EXPECT_EQ(result.note_articulations(group[i]).size(), 1u);
+                EXPECT_TRUE(contains_articulation(result.note_articulations(group[i]), ArticulationType::TRILL_BAROQUE));
+                if (i == 0 || (i % 2 == 0 && i < group.size() - 2)) {
+                    EXPECT_EQ(group[i].nominal_pitch_level, f4 + 2 * pitch_level_step);
                 }
-
-                render(to_chord(el), tick_position_offset, ctx, result);
+                if (i == group.size() - 2) EXPECT_EQ(group[i].nominal_pitch_level, f4 - pitch_level_step);
+                if (i == group.size() - 1) EXPECT_EQ(group[i].nominal_pitch_level, f4);
             }
         }
     }
+}
 
-    const std::vector<timestamp_t> expected_arpeggio_timestamps{
-        0,       // 1st measure
-        3500000, // 2nd measure
-        7500000, // 2nd measure (repeated)
+TEST_F(EngravingPlaybackEventsRendererTests, Ornaments_TurnsAndMordents) {
+    constexpr pitch_level_t f4 = pitch_level(PitchClass::F, 4);
+    constexpr pitch_level_t plus = f4 + 2 * pitch_level_step;
+    constexpr pitch_level_t minus = f4 - pitch_level_step;
+    constexpr duration_t turn_sub = k_quaver / 4;
+    constexpr duration_t turn_tail = 312500;
+    constexpr duration_t mordent_tail = 3 * k_quarter / 4;
+
+    struct Case {
+        const char *file;
+        ArticulationType art;
+        std::vector<ExpectedNote> notes;
     };
 
-    const std::vector<duration_t> expected_arpeggio_durations{
-        ::quarter_note_duration,     // 1st measure
-        ::quarter_note_duration * 2, // 2nd measure
-        ::quarter_note_duration,     // 2nd measure (repeated)
+    const Case cases[] = {
+        {"single_note_regular_turn/single_note_regular_turn.mscx",
+         ArticulationType::TURN,
+         {{timestamp_t{0}, turn_sub, plus, ArticulationType::TURN},
+          {turn_sub, turn_sub, f4, ArticulationType::TURN},
+          {turn_sub * 2, turn_sub, minus, ArticulationType::TURN},
+          {turn_sub * 3, turn_tail, f4, ArticulationType::TURN}}},
+        {"single_note_inverted_turn/single_note_inverted_turn.mscx",
+         ArticulationType::INVERTED_TURN,
+         {{timestamp_t{0}, turn_sub, minus, ArticulationType::INVERTED_TURN},
+          {turn_sub, turn_sub, f4, ArticulationType::INVERTED_TURN},
+          {turn_sub * 2, turn_sub, plus, ArticulationType::INVERTED_TURN},
+          {turn_sub * 3, turn_tail, f4, ArticulationType::INVERTED_TURN}}},
+        {"single_note_inverted_turn_slash_variation/single_note_inverted_turn_slash_variation.mscx",
+         ArticulationType::INVERTED_TURN,
+         {{timestamp_t{0}, turn_sub, minus, ArticulationType::INVERTED_TURN},
+          {turn_sub, turn_sub, f4, ArticulationType::INVERTED_TURN},
+          {turn_sub * 2, turn_sub, plus, ArticulationType::INVERTED_TURN},
+          {turn_sub * 3, turn_tail, f4, ArticulationType::INVERTED_TURN}}},
+        {"single_note_upper_mordent/single_note_upper_mordent.mscx",
+         ArticulationType::UPPER_MORDENT,
+         {{timestamp_t{0}, k_demisemiquaver, f4, ArticulationType::UPPER_MORDENT},
+          {k_demisemiquaver, k_demisemiquaver, plus, ArticulationType::UPPER_MORDENT},
+          {k_demisemiquaver * 2, mordent_tail, f4, ArticulationType::UPPER_MORDENT}}},
+        {"single_note_lower_mordent/single_note_lower_mordent.mscx",
+         ArticulationType::LOWER_MORDENT,
+         {{timestamp_t{0}, k_demisemiquaver, f4, ArticulationType::LOWER_MORDENT},
+          {k_demisemiquaver, k_demisemiquaver, minus, ArticulationType::LOWER_MORDENT},
+          {k_demisemiquaver * 2, mordent_tail, f4, ArticulationType::LOWER_MORDENT}}},
     };
 
-    size_t arpeggio_num = 0;
-
-    for (const auto group : note_groups(result)) {
-        for (size_t i = 0; i < group.size(); ++i) {
-
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            ASSERT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::ARPEGGIO_UP));
-
-            // [THEN] Each note event has the correct timestamp & duration
-            ASSERT_TRUE(arpeggio_num < expected_arpeggio_timestamps.size());
-            ASSERT_TRUE(arpeggio_num < expected_arpeggio_durations.size());
-
-            const duration_t expected_offset = 60000 * i;
-            const timestamp_t expected_timestamp = expected_arpeggio_timestamps.at(arpeggio_num) + expected_offset;
-            const duration_t expected_duration = expected_arpeggio_durations.at(arpeggio_num) - expected_offset;
-
-            EXPECT_EQ(note_event.actual_timestamp, expected_timestamp);
-            EXPECT_EQ(note_event.actual_duration, expected_duration);
-        }
-
-        arpeggio_num++;
+    for (const Case &c : cases) {
+        SCOPED_TRACE(c.file);
+        expect_group_notes(render_first_chord(c.file, {c.art}), c.notes);
     }
-
-    delete score;
 }
 
-/**
- * @brief PlaybackEventsRendererTests_Single_Note_Tremolo
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4 half note marked by the 8-th Tremolo articulation
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Single_Note_Tremolo) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_note_tremolo/single_note_tremolo.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_sub_notes_count = 4;
-
-    std::vector<duration_t> expected_durations = {::quaver_note_duration, ::quaver_note_duration, ::quaver_note_duration,
-                                                  ::quaver_note_duration};
-
-    std::vector<pitch_level_t> expected_pitches = {pitch_level(PitchClass::F, 4), pitch_level(PitchClass::F, 4),
-                                                   pitch_level(PitchClass::F, 4), pitch_level(PitchClass::F, 4)};
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::TREMOLO8TH, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::TREMOLO8TH));
-
-            // [THEN] We expect that each sub-note has expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(i));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(i));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Single_Note_Tremolo_OnTiedNote
- * @details In this case we're gonna render a simple piece of score with 3 measures,
- *          which starts with an A4 half note tied to another A4 half note marked by the 32nd Tremolo articulation
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Single_Note_Tremolo_OnTiedNote) {
-    // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
-    Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_tremolo_on_tied_note/single_note_tremolo_on_tied_note.mscx");
-    ASSERT_TRUE(score);
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
-    (*default_profile_)->set_pattern(ArticulationType::TREMOLO32ND, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [GIVEN] Chord of the 1st tied note (without tremolo)
-    const Chord *chord = find_chord(score, 1920);
-    ASSERT_TRUE(chord);
-    ASSERT_EQ(chord->notes().size(), 1);
-
-    const Note *first_tied_note = chord->notes().front();
-    ASSERT_TRUE(first_tied_note->tie_for());
-    ASSERT_FALSE(first_tied_note->tie_back());
-
-    // [WHEN] Request to render the 1st chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    // [THEN] Note event has normal duration and standard articulation (no tremolo)
-    ASSERT_EQ(result.notes.size(), 1u);
-    const NoteRecord &resulting_note_event = result.notes[0];
-    EXPECT_EQ(result.note_articulations(resulting_note_event).size(), 1);
-    EXPECT_TRUE(contains_articulation(result.note_articulations(resulting_note_event), ArticulationType::STANDARD));
-    EXPECT_EQ(resulting_note_event.nominal_pitch_level, pitch_level(PitchClass::A, 4));
-    EXPECT_EQ(resulting_note_event.nominal_duration, ::half_note_duration);
-
-    // [GIVEN] Chord of the 2nd tied note (with tremolo)
-    chord = find_chord(score, 2880);
-    ASSERT_TRUE(chord);
-    ASSERT_EQ(chord->notes().size(), 1);
-
-    const Note *last_tied_note = chord->notes().front();
-    ASSERT_TRUE(last_tied_note->tie_back());
-    ASSERT_FALSE(last_tied_note->tie_for());
-
-    // [WHEN] Request to render the 2nd chord
-    result = {};
-    render(chord, 0, ctx, result);
-
-    constexpr int expected_sub_notes_count = 16;
-    constexpr mpe::duration_t expected_duration = ::half_note_duration / expected_sub_notes_count;
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] We expect that rendered note events number will match expectations
-        EXPECT_EQ(group.size(), expected_sub_notes_count);
-
-        for (size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::TREMOLO32ND));
-
-            // [THEN] We expect that each sub-note has expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_duration);
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, pitch_level(PitchClass::A, 4));
-        }
-    }
-
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Single_Note_Tremolo_OnTiedNote_PlaybackDisabled
- * @details This test verifies that tied notes with tremolo markings are NOT rendered
- *          when the tremolo's playTremolo setting is disabled (false).
- *          This is the fix for issue #30858 - preventing double playback when tremolo is disabled.
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Single_Note_Tremolo_OnTiedNote_PlaybackDisabled) {
-    // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
-    Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + "single_note_tremolo_on_tied_note/single_note_tremolo_on_tied_note.mscx");
-    ASSERT_TRUE(score);
-
-    // [GIVEN] Find the chord with tremolo and disable tremolo playback
-    const Chord *chord = find_chord(score, 2880); // Chord with tremolo
-    ASSERT_TRUE(chord);
-    ASSERT_EQ(chord->notes().size(), 1);
-
-    const Note *last_tied_note = chord->notes().front();
-    ASSERT_TRUE(last_tied_note->tie_back());
-    ASSERT_FALSE(last_tied_note->tie_for());
-
-    // [GIVEN] Disable tremolo playback - this simulates the user unchecking "Play tremolo"
-    TremoloSingleChord *tremolo_single = chord->tremolo_single_chord();
-    TremoloTwoChord *tremolo_two = chord->tremolo_two_chord();
-
-    if (tremolo_single) {
-        tremolo_single->set_play_tremolo(false);
-    }
-    if (tremolo_two) {
-        tremolo_two->set_play_tremolo(false);
-    }
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
-    (*default_profile_)->set_pattern(ArticulationType::TREMOLO32ND, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [GIVEN] First tied note (without tremolo) - should render normally
-    const Chord *first_chord = find_chord(score, 1920);
-    ASSERT_TRUE(first_chord);
-    ASSERT_EQ(first_chord->notes().size(), 1);
-
-    const Note *first_tied_note = first_chord->notes().front();
-    ASSERT_TRUE(first_tied_note->tie_for());
-    ASSERT_FALSE(first_tied_note->tie_back());
-
-    // [WHEN] Request to render the first chord (without tremolo)
-    TrackEvents result;
-    render(first_chord, 0, ctx, result);
-
-    // [THEN] First note renders normally (standard articulation)
-    ASSERT_EQ(result.notes.size(), 1u);
-    const NoteRecord &first_note_event = result.notes[0];
-    EXPECT_EQ(result.note_articulations(first_note_event).size(), 1);
-    EXPECT_TRUE(contains_articulation(result.note_articulations(first_note_event), ArticulationType::STANDARD));
-    EXPECT_EQ(first_note_event.nominal_pitch_level, pitch_level(PitchClass::A, 4));
-    EXPECT_EQ(first_note_event.nominal_duration, ::whole_note_duration); // Full note, not half note
-
-    // [WHEN] Request to render the second chord (with tremolo disabled)
-    result = {};
-    render(chord, 0, ctx, result);
-
-    // [THEN] Since tremolo playback is disabled, this should NOT render the tied note
-    // This verifies that our fix prevents double playback when playTremolo = false
-    EXPECT_EQ(note_groups(result, /*allow_empty*/ true).size(), 0); // No events should be rendered for disabled tremolo on tied note
-
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Single_Chord_Tremolo
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4+A4+C5 quarter notes chord marked by the 16-th Tremolo articulation
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Single_Chord_Tremolo) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "single_chord_tremolo/single_chord_tremolo.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_chords_count = 4;
-    int expected_sub_notes_count = 3;
-
-    std::vector<duration_t> expected_durations = {::semi_quaver_note_duration, ::semi_quaver_note_duration, ::semi_quaver_note_duration,
-                                                  ::semi_quaver_note_duration};
-
-    std::vector<pitch_level_t> expected_pitches = {pitch_level(PitchClass::F, 4), pitch_level(PitchClass::A, 4),
-                                                   pitch_level(PitchClass::C, 5)};
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::TREMOLO16TH, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    // [THEN] We expect that rendered note events number will match expectations
-    EXPECT_EQ(result.notes.size(), expected_chords_count * expected_sub_notes_count);
-
-    for (int chord_idx = 0; chord_idx < expected_chords_count; ++chord_idx) {
-        for (int note_idx = 0; note_idx < expected_sub_notes_count; ++note_idx) {
-            int event_idx = (chord_idx * expected_sub_notes_count) + note_idx;
-
-            const NoteRecord &note_event = result.notes[event_idx];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::TREMOLO16TH));
-
-            // [THEN] We expect that each sub-note has expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(chord_idx));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitches.at(note_idx));
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Single_Chord_Tremolo_TiedNotes
- * @details In this case we're gonna render a simple piece of score with 3 single measures.
- *          The second measure has a whole note tied to a whole note in the third measure.
- *          Each note has a Tremolo32nd.
- *          This test checks that all tied notes have the correct tremolo time and duration
- *          See: https://github.com/musescore/MuseScore/issues/23168
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Single_Chord_Tremolo_TiedNotes) {
-    // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
-    Score *score =
-        ScoreRW::read_score(::playback_events_rendering_dir + "single_chord_tremolo_tied_notes/single_chord_tremolo_tied_notes.mscx");
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    auto sustained_pattern = dummy_pattern_;
-    auto later_segment = dummy_pattern_segment_;
-    later_segment.arrangement_pattern.duration_factor_value = fifty_percent;
-    constexpr dynamic_level_t later_level = dynamic_level_from_type(mpe::DynamicType::MF);
-    later_segment.expression_pattern = tests::create_simple_expression_pattern(later_level);
-    sustained_pattern.emplace(hundred_percent, later_segment);
-    (*default_profile_)->set_pattern(ArticulationType::TREMOLO32ND, sustained_pattern);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Render the score
-    TrackEvents result;
-
-    for (const Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) {
-        for (const Segment *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
-            const mu::engraving::EngravingItem *element = segment->element(0);
-            if (element && element->is_chord()) {
-                render(to_chord(element), 0, ctx, result);
-            }
-        }
-    }
-
-    // [THEN] We expect 2 lists of events (for 2 tied notes)
-    EXPECT_EQ(note_groups(result).size(), 2);
-
-    constexpr timestamp_t expected_tremolo_timestamp = 2000000;                  // timestamp of the 1st tied note
-    constexpr timestamp_t expected_tremolo_duration = ::whole_note_duration * 2; // total duration of all tied notes
-    constexpr timestamp_t expected_tremolo_timestamp_to = expected_tremolo_timestamp + expected_tremolo_duration;
-
-    constexpr pitch_level_t expected_pitch_level = pitch_level(PitchClass::F, 4);
-    constexpr duration_t expected_sub_note_duration = 62500;
-
-    size_t tremolo_start_range_event_count = 0;
-    size_t tremolo_end_range_event_count = 0;
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] Expected number of sub-notes
-        EXPECT_EQ(group.size(), 32);
-
-        for (std::size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            ASSERT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::TREMOLO32ND));
-
-            // [THEN] Each note event has the correct articulation time and duration
-            const ArticulationRecord &art = result.note_articulations(note_event).front();
-            EXPECT_EQ(art.type, ArticulationType::TREMOLO32ND);
-            EXPECT_EQ(art.timestamp, expected_tremolo_timestamp);
-            EXPECT_EQ(art.overall_duration, expected_tremolo_duration);
-
-            const timestamp_t note_timestamp_to = note_event.nominal_timestamp + note_event.nominal_duration;
-
-            // Count sub-notes at the two ends of the articulation.
-            if (note_event.nominal_timestamp == expected_tremolo_timestamp) {
-                tremolo_start_range_event_count++;
-            } else if (note_timestamp_to == expected_tremolo_timestamp_to) {
-                tremolo_end_range_event_count++;
-            }
-
-            // [THEN] Each note event has the correct pitch level
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitch_level);
-
-            // [THEN] Each note event has the correct duration
-            EXPECT_EQ(note_event.nominal_duration, expected_sub_note_duration);
-            EXPECT_EQ(note_event.nominal_timestamp, note_event.group_timestamp + static_cast<duration_t>(i) * expected_sub_note_duration);
-            EXPECT_EQ(note_event.actual_timestamp, note_event.nominal_timestamp);
-            // Subdivisions after the onset use the later segment, including after the tie.
-            const bool onset = note_event.nominal_timestamp == expected_tremolo_timestamp;
-            EXPECT_EQ(note_event.actual_duration, onset ? expected_sub_note_duration : expected_sub_note_duration / 2);
-            EXPECT_EQ(max_amplitude_level(result.expression_curve(note_event)),
-                      onset ? dynamic_level_from_type(mpe::DynamicType::NATURAL) : later_level);
-        }
-    }
-
-    // [THEN] We expect only 1 start & end event for the tremolo
-    EXPECT_EQ(tremolo_start_range_event_count, 1);
-    EXPECT_EQ(tremolo_end_range_event_count, 1);
-
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_PartiallyTiedTremolo
- */
-TEST_F(EngravingPlaybackEventsRendererTests, PartiallyTiedTremolo) {
-    // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "partially_tied_tremolo.mscx");
-    ASSERT_TRUE(score);
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::TREMOLO16TH, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Render the score
-    TrackEvents result;
-    for (const RepeatSegment *repeat : score->repeat_list()) {
-        const int tick_position_offset = repeat->utick - repeat->tick;
-
-        for (const Measure *m : repeat->measure_list()) {
-            for (const Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
-                const EngravingItem *el = s->element(0);
-                if (!el || !el->is_chord()) {
-                    continue;
-                }
-
-                render(to_chord(el), tick_position_offset, ctx, result);
-            }
-        }
-    }
-
-    // [THEN] We expect 4 lists of events (for each note with tremolo)
-    EXPECT_EQ(note_groups(result).size(), 4);
-
-    const std::vector<timestamp_t> expected_tremolo_timestamps{
-        0,        // 1st measure
-        5000000,  // 3rd measure, outgoing partially tied A4
-        5000000,  // 1st measure (repeated), incoming A4
-        11000000, // 3rd measure (repeated), outgoing A4 note
-    };
-
-    const std::vector<duration_t> expected_tremolo_durations{
-        ::half_note_duration,     // 1st measure
-        ::half_note_duration * 2, // 3rd measure: total duration of all partially tied notes
-        ::half_note_duration * 2, // 1st measure (repeated): total duration of all partially tied notes
-        ::half_note_duration,     // 3rd measure (repeated)
-    };
-
-    constexpr pitch_level_t expected_pitch_level = pitch_level(PitchClass::A, 4);
-    constexpr size_t expected_sub_note_count = 8;
-    constexpr duration_t expected_sub_note_duration = ::half_note_duration / expected_sub_note_count;
-
-    size_t tremolo_note_num = 0;
-    size_t tremolo_start_range_event_count = 0;
-    size_t tremolo_end_range_event_count = 0;
-
-    for (const auto group : note_groups(result)) {
-        // [THEN] Expected number of sub-notes
-        EXPECT_EQ(group.size(), expected_sub_note_count);
-
-        const timestamp_t expected_tremolo_timestamp = expected_tremolo_timestamps.at(tremolo_note_num);
-        const duration_t expected_tremolo_duration = expected_tremolo_durations.at(tremolo_note_num);
-        const timestamp_t expected_tremolo_timestamp_to = expected_tremolo_timestamp + expected_tremolo_duration;
-
-        for (std::size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            ASSERT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::TREMOLO16TH));
-
-            // [THEN] Each note event has the correct articulation time and duration
-            const ArticulationRecord &art = result.note_articulations(note_event).front();
-            EXPECT_EQ(art.type, ArticulationType::TREMOLO16TH);
-            EXPECT_EQ(art.timestamp, expected_tremolo_timestamp);
-            EXPECT_EQ(art.overall_duration, expected_tremolo_duration);
-
-            const timestamp_t note_timestamp_to = note_event.nominal_timestamp + note_event.nominal_duration;
-
-            // Count sub-notes at the two ends of the articulation.
-            if (note_event.nominal_timestamp == expected_tremolo_timestamp) {
-                tremolo_start_range_event_count++;
-            } else if (note_timestamp_to == expected_tremolo_timestamp_to) {
-                tremolo_end_range_event_count++;
-            }
-
-            // [THEN] Each note event has the correct pitch level
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitch_level);
-
-            // [THEN] Each note event has the correct duration
-            EXPECT_EQ(note_event.nominal_duration, expected_sub_note_duration);
-            EXPECT_EQ(note_event.nominal_timestamp, note_event.group_timestamp + static_cast<duration_t>(i) * expected_sub_note_duration);
-            EXPECT_EQ(note_event.actual_timestamp, note_event.nominal_timestamp);
-            EXPECT_EQ(note_event.actual_duration, expected_sub_note_duration);
-        }
-
-        tremolo_note_num++;
-    }
-
-    // [THEN] We expect 3 start & end events for each tremolo
-    EXPECT_EQ(tremolo_start_range_event_count, 3);
-    EXPECT_EQ(tremolo_end_range_event_count, 3);
-
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Two_Chords_Tremolo
- * @details In this case we're gonna render a simple piece of score with a single measure,
- *          which starts with the F4+A4+C5 chord and ends with C5+E5+G5 chord connected by the 16-th Tremolo articulation
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Two_Chords_Tremolo) {
-    // [GIVEN] Simple piece of score (piano, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "two_chords_tremolo/two_chords_tremolo.mscx");
-
-    Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    ChordRest *chord = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(chord);
-
-    // [GIVEN] Expected disclosure
-    int expected_chords_count = 16;
-    int chord_notes_count = 3;
-
-    std::vector<duration_t> expected_durations(expected_chords_count, ::semi_quaver_note_duration);
-
-    std::vector<pitch_level_t> first_chord_pitches = {pitch_level(PitchClass::F, 4), pitch_level(PitchClass::A, 4),
-                                                      pitch_level(PitchClass::C, 5)};
-
-    std::vector<pitch_level_t> second_chord_pitches = {pitch_level(PitchClass::C, 5), pitch_level(PitchClass::E, 5),
-                                                       pitch_level(PitchClass::G, 5)};
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::TREMOLO16TH, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Request to render a chord
-    TrackEvents result;
-    render(chord, 0, ctx, result);
-
-    // [THEN] We expect that rendered note events number will match expectations
-    EXPECT_EQ(result.notes.size(), expected_chords_count * chord_notes_count);
-
-    for (int chord_idx = 0; chord_idx < expected_chords_count; ++chord_idx) {
-        for (int note_idx = 0; note_idx < chord_notes_count; ++note_idx) {
-            int event_idx = (chord_idx * chord_notes_count) + note_idx;
-
-            const NoteRecord &note_event = result.notes[event_idx];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            EXPECT_EQ(result.note_articulations(note_event).size(), 1);
-            EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::TREMOLO16TH));
-
-            // [THEN] We expect that each sub-note has expected duration
-            EXPECT_EQ(note_event.nominal_duration, expected_durations.at(chord_idx));
-
-            // [THEN] We expect that each note event will match expected pitch disclosure
-            if (chord_idx % 2 == 0) {
-                EXPECT_EQ(note_event.nominal_pitch_level, first_chord_pitches.at(note_idx));
+// Regressions for MuseScore#18676 and MuseScore#27472: trill line and trill ornament on tied notes.
+TEST_F(EngravingPlaybackEventsRendererTests, Ornaments_TiedTrills) {
+    // Trill line covering only the middle 2 of 4 tied whole notes.
+    {
+        const auto score = read_score("trill_line_on_tied_notes.mscx");
+        ASSERT_TRUE(score);
+        reset_profile({ArticulationType::STANDARD, ArticulationType::TRILL});
+        const TrackEvents result = render_all_chords(score.get(), loia::make_arc<PlaybackContext>(score.get()), /*with_repeats*/ false);
+
+        const auto groups = note_groups(result);
+        ASSERT_EQ(groups.size(), 4u);
+        constexpr timestamp_t trill_start = k_whole;
+        constexpr duration_t trill_dur = k_whole * 2;
+        constexpr size_t sub_notes = 32;
+        constexpr duration_t sub_dur = k_whole / sub_notes;
+        size_t start_hits = 0, end_hits = 0;
+
+        for (size_t g = 0; g < groups.size(); ++g) {
+            const auto group = groups[g];
+            if (g == 0 || g == 3) {
+                ASSERT_EQ(group.size(), 1u);
+                EXPECT_EQ(result.note_articulations(group[0]).size(), 1u);
+                EXPECT_TRUE(contains_articulation(result.note_articulations(group[0]), ArticulationType::STANDARD));
+                EXPECT_EQ(group[0].nominal_pitch_level, pitch_level(PitchClass::A, 4));
+                EXPECT_EQ(group[0].actual_duration, k_whole);
             } else {
-                EXPECT_EQ(note_event.nominal_pitch_level, second_chord_pitches.at(note_idx));
-            }
-        }
-    }
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_Pauses
- *  @details Checks whether we correctly calculate note durations when there are pauses in the score. See:
- * https://github.com/musescore/MuseScore/issues/20669
- * https://github.com/musescore/MuseScore/issues/20557
- * https://github.com/musescore/MuseScore/issues/21289
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Pauses) {
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "pauses/pauses.mscx");
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Render the score
-    TrackEvents result;
-
-    for (const RepeatSegment *repeat_segment : score->repeat_list()) {
-        int tick_position_offset = repeat_segment->utick - repeat_segment->tick;
-
-        for (const Measure *m : repeat_segment->measure_list()) {
-            for (const Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
-                const EngravingItem *el = s->element(0);
-                if (!el || !el->is_chord()) {
-                    continue;
+                ASSERT_EQ(group.size(), sub_notes);
+                for (size_t i = 0; i < group.size(); ++i) {
+                    const NoteRecord &note = group[i];
+                    ASSERT_EQ(result.note_articulations(note).size(), 1u);
+                    const ArticulationRecord &art = result.note_articulations(note).front();
+                    EXPECT_EQ(art.type, ArticulationType::TRILL);
+                    EXPECT_EQ(art.timestamp, trill_start);
+                    EXPECT_EQ(art.overall_duration, trill_dur);
+                    if (note.nominal_timestamp == trill_start)
+                        ++start_hits;
+                    else if (note.nominal_timestamp + note.nominal_duration == trill_start + trill_dur)
+                        ++end_hits;
+                    EXPECT_EQ(note.nominal_duration, sub_dur);
+                    EXPECT_EQ(note.nominal_timestamp, note.group_timestamp + static_cast<duration_t>(i) * sub_dur);
+                    EXPECT_EQ(note.actual_timestamp, note.nominal_timestamp);
+                    EXPECT_EQ(note.actual_duration, sub_dur);
                 }
-
-                render(to_chord(el), tick_position_offset, ctx, result);
             }
         }
+        EXPECT_EQ(start_hits, 1u);
+        EXPECT_EQ(end_hits, 1u);
     }
 
-    // [THEN] Expected time and duration of each event
-    timestamp_t second_measure_time = ::quarter_note_duration * 4;
+    // Trill ornament on 2 tied whole notes inside a repeated section.
+    {
+        const auto score = read_score("trill_on_tied_notes.mscx");
+        ASSERT_TRUE(score);
+        ASSERT_EQ(score->repeat_list().size(), 2u);
+        reset_profile({ArticulationType::TRILL});
 
-    timestamp_t third_measure_time =
-        second_measure_time + ::quarter_note_duration + 2000000 + ::half_note_duration + ::quarter_note_duration + 4000000;
+        const ChordRest *cr = first_chord_rest(score.get());
+        ASSERT_TRUE(cr && cr->is_chord());
+        const Chord *chord = to_chord(cr);
+        ASSERT_EQ(chord->notes().size(), 1u);
+        ASSERT_EQ(chord->articulations().size(), 1u);
+        ASSERT_TRUE(chord->articulations().front()->is_ornament());
+        ASSERT_EQ(to_ornament(chord->articulations().front())->sym_id(), SymId::ORNAMENT_TRILL);
 
-    timestamp_t fourth_measure_time =
-        third_measure_time + ::half_note_duration + ::quarter_note_duration + 3000000 + ::quarter_note_duration;
-
-    timestamp_t fifth_measure_time =
-        fourth_measure_time + ::whole_note_duration * 2 + 5000000; // repeat: only final iteration carries the section-break pause
-
-    std::vector<TimestampAndDuration> expected_tn_d_list{
-        // 1st measure (no notes)
-
-        // 2nd measure
-        {second_measure_time, ::quarter_note_duration}, // + 2s pause (caesura)
-        {second_measure_time + ::quarter_note_duration + 2000000, ::half_note_duration},
-        {second_measure_time + ::quarter_note_duration + 2000000 + ::half_note_duration,
-         ::quarter_note_duration}, // + 4s pause (section break)
-
-        // 3rd measure
-        {third_measure_time, ::half_note_duration + ::quarter_note_duration}, // tied half + quarter notes + 3s pause (caesura)
-        {third_measure_time + ::half_note_duration + ::quarter_note_duration + 3000000, ::quarter_note_duration},
-
-        // 4th measure (whole note inside repeat + section break)
-        {fourth_measure_time, ::whole_note_duration},                         // no extra pause (non-final segment)
-        {fourth_measure_time + ::whole_note_duration, ::whole_note_duration}, // final iteration carries the 5s section-break pause
-
-        // 5th measure
-        {fifth_measure_time, ::half_note_duration},
-    };
-
-    EXPECT_FALSE(result.notes.empty());
-
-    int tnd_num = 0;
-    for (const auto group : note_groups(result)) {
-        for (const NoteRecord &note_event : group) {
-            const TimestampAndDuration &expected_tn_d = expected_tn_d_list.at(tnd_num);
-
-            EXPECT_EQ(note_event.group_timestamp, expected_tn_d.timestamp);
-            EXPECT_EQ(note_event.actual_timestamp, expected_tn_d.timestamp);
-            EXPECT_EQ(note_event.actual_duration, expected_tn_d.duration);
-
-            ++tnd_num;
+        const PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score.get());
+        TrackEvents result;
+        for (const RepeatSegment *repeat : score->repeat_list()) {
+            render(chord, repeat->utick - repeat->tick, ctx, result);
         }
-    }
 
-    EXPECT_EQ(tnd_num, expected_tn_d_list.size());
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_TiedNotesAndRepeats
- *  @details Checks whether we correctly calculate tied note durations when they are inside/outside repeats. See:
- *  https://github.com/musescore/MuseScore/issues/22863
- *  https://github.com/musescore/MuseScore/issues/27661
- */
-TEST_F(EngravingPlaybackEventsRendererTests, TiedNotesAndRepeats) {
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "tied_notes_and_repeats.mscx");
-    ASSERT_TRUE(score);
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Render the score
-    TrackEvents result;
-
-    for (const RepeatSegment *repeat_segment : score->repeat_list()) {
-        const int tick_position_offset = repeat_segment->utick - repeat_segment->tick;
-
-        for (const Measure *m : repeat_segment->measure_list()) {
-            for (const Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
-                const EngravingItem *el = s->element(0);
-                if (!el || !el->is_chord()) {
-                    continue;
-                }
-
-                render(to_chord(el), tick_position_offset, ctx, result);
-            }
-        }
-    }
-
-    // [THEN] Expected pitch, time and duration of each event
-    const std::vector<pitch_level_t> expected_pitch_list{
-        // 1st measure (no notes)
-
-        // 2nd measure
-        pitch_level(PitchClass::C, 5),
-        pitch_level(PitchClass::A, 4),
-
-        // 2nd measure (repeated)
-        pitch_level(PitchClass::C, 5),
-        pitch_level(PitchClass::A, 4),
-
-        // 3rd measure
-        pitch_level(PitchClass::B, 4),
-
-        // 4th measure
-        pitch_level(PitchClass::B, 4),
-
-        // 4th measure (repeated)
-        pitch_level(PitchClass::B, 4),
-    };
-
-    constexpr timestamp_t second_measure_time = ::whole_note_duration;
-    constexpr timestamp_t second_mesaure_repeated_time = ::whole_note_duration * 2;
-    constexpr timestamp_t third_measure = ::whole_note_duration * 3;
-    constexpr timestamp_t fourth_measure = ::whole_note_duration * 4;
-    constexpr timestamp_t fourth_measure_repeated = ::whole_note_duration * 5;
-
-    const std::vector<TimestampAndDuration> expected_tn_d_list{
-        // 1st measure (no notes)
-
-        // 2nd measure
-        {second_measure_time, ::quarter_note_duration * 2},                        // 2 tied C5
-        {second_measure_time + ::quarter_note_duration * 2, ::half_note_duration}, // A4 tied to a quarter A4 outside of the repeat
-
-        // 2nd measure (repeated)
-        {second_mesaure_repeated_time, ::quarter_note_duration * 2}, // 2 tied C5
-        {second_mesaure_repeated_time + ::half_note_duration,
-         ::half_note_duration + ::quarter_note_duration}, // A4 tied to a quarter A4 outside of the repeat
-
-        // 3rd measure
-        {third_measure + ::quarter_note_duration * 3, ::quarter_note_duration * 2}, // B4 tied to a quarter B4 in the next measure
-
-        // 4th measure
-        {fourth_measure + ::quarter_note_duration * 3, ::quarter_note_duration * 2}, // B4 tied to a quarter B4 in the next repeat segment
-
-        // 4th measure (repeated)
-        {fourth_measure_repeated + ::quarter_note_duration * 3,
-         ::quarter_note_duration + ::half_note_duration}, // B4 tied to a half B4 in the next measure
-    };
-
-    ASSERT_EQ(expected_pitch_list.size(), expected_tn_d_list.size());
-    EXPECT_FALSE(result.notes.empty());
-
-    int event_num = 0;
-    for (const auto group : note_groups(result)) {
-        for (const NoteRecord &note_event : group) {
-            const TimestampAndDuration &expected_tn_d = expected_tn_d_list.at(event_num);
-
-            EXPECT_EQ(note_event.group_timestamp, expected_tn_d.timestamp);
-            EXPECT_EQ(note_event.actual_timestamp, expected_tn_d.timestamp);
-            EXPECT_EQ(note_event.actual_duration, expected_tn_d.duration);
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitch_list.at(event_num));
-
-            ++event_num;
-        }
-    }
-
-    EXPECT_EQ(event_num, expected_tn_d_list.size());
-
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_PartialTie
- * @details Checks whether we correctly calculate the duration of partially tied notes
- */
-TEST_F(EngravingPlaybackEventsRendererTests, PartialTie) {
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "partial_tie.mscx");
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Render the score
-    TrackEvents result;
-
-    for (const RepeatSegment *repeat_segment : score->repeat_list()) {
-        int tick_position_offset = repeat_segment->utick - repeat_segment->tick;
-
-        for (const Measure *m : repeat_segment->measure_list()) {
-            for (const Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
-                const EngravingItem *el = s->element(0);
-                if (!el || !el->is_chord()) {
-                    continue;
-                }
-
-                render(to_chord(el), tick_position_offset, ctx, result);
-            }
-        }
-    }
-
-    // [THEN] Expected pitch, time and duration of each event
-    std::vector<pitch_level_t> expected_pitch_list{
-        // 1st measure
-        pitch_level(PitchClass::A, 4),
-
-        // 2nd measure: no notes
-
-        // 3rd measure
-        pitch_level(PitchClass::F, 4),
-        pitch_level(PitchClass::F, 4),
-        pitch_level(PitchClass::F, 4),
-        pitch_level(PitchClass::A, 4), // partial tie to a whole note, also tied to a quarter note in the 4th measure
-
-        // 1st measure (repeated)
-        // 2nd measure (repeated)
-
-        // 3rd measure (repeated)
-        pitch_level(PitchClass::F, 4),
-        pitch_level(PitchClass::F, 4),
-        pitch_level(PitchClass::F, 4),
-        pitch_level(PitchClass::A, 4),
-
-        // 4th measure (2nd repeat segment): 1 tied quarter A4 note, skip
-    };
-
-    timestamp_t third_measure_time = ::whole_note_duration * 2;
-    timestamp_t third_measure_repeated_time = ::whole_note_duration * 3 + ::whole_note_duration * 2;
-
-    std::vector<TimestampAndDuration> expected_tn_d_list{
-        // 1st measure
-        {0, ::whole_note_duration},
-
-        // 2nd measure: no notes
-
-        // 3rd measure
-        {third_measure_time, ::quarter_note_duration},
-        {third_measure_time + ::quarter_note_duration, ::quarter_note_duration},
-        {third_measure_time + ::quarter_note_duration * 2, ::quarter_note_duration},
-        {third_measure_time + ::quarter_note_duration * 3,
-         ::quarter_note_duration + ::whole_note_duration}, // partial tie to a whole A4 note
-
-        // 1st measure (repeated): skip the whole A4 note
-        // 2nd measure (repeated): no notes
-
-        // 3rd measure (repeated)
-        {third_measure_repeated_time, ::quarter_note_duration},
-        {third_measure_repeated_time + ::quarter_note_duration, ::quarter_note_duration},
-        {third_measure_repeated_time + ::quarter_note_duration * 2, ::quarter_note_duration},
-        {third_measure_repeated_time + ::quarter_note_duration * 3,
-         ::quarter_note_duration * 2}, // also tied to a quarter note in the 4th measure
-
-        // 4th measure (2nd repeat segment): 1 tied quarter A4 note, skip
-    };
-
-    ASSERT_EQ(expected_pitch_list.size(), expected_tn_d_list.size());
-    EXPECT_FALSE(result.notes.empty());
-
-    int event_num = 0;
-    for (const auto group : note_groups(result)) {
-        for (const NoteRecord &note_event : group) {
-            const TimestampAndDuration &expected_tn_d = expected_tn_d_list.at(event_num);
-
-            EXPECT_EQ(note_event.group_timestamp, expected_tn_d.timestamp);
-            EXPECT_EQ(note_event.actual_timestamp, expected_tn_d.timestamp);
-            EXPECT_EQ(note_event.actual_duration, expected_tn_d.duration);
-            EXPECT_EQ(note_event.nominal_pitch_level, expected_pitch_list.at(event_num));
-
-            ++event_num;
-        }
-    }
-
-    EXPECT_EQ(event_num, expected_tn_d_list.size());
-
-    delete score;
-}
-
-/**
- * @brief PlaybackEventsRendererTests_TrillLine_TiedNotes
- * Checks that we can render the trill line if it doesn't last the full duration of the tied notes
- * See: https://github.com/musescore/MuseScore/issues/18676
- */
-TEST_F(EngravingPlaybackEventsRendererTests, TrillLine_TiedNotes) {
-    // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "trill_line_on_tied_notes.mscx");
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
-    (*default_profile_)->set_pattern(ArticulationType::TRILL, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Render the score
-    TrackEvents result;
-
-    for (const Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) {
-        for (const Segment *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
-            const mu::engraving::EngravingItem *element = segment->element(0);
-            if (element && element->is_chord()) {
-                render(to_chord(element), 0, ctx, result);
-            }
-        }
-    }
-
-    // [THEN] We expect 4 lists of events (for 4 tied notes)
-    EXPECT_EQ(note_groups(result).size(), 4);
-
-    constexpr timestamp_t expected_trill_timestamp = ::whole_note_duration; // timestamp of the 2nd tied note (where the trill starts)
-    constexpr duration_t expected_trill_duration = ::whole_note_duration * 2;
-    constexpr timestamp_t expected_trill_timestamp_to = expected_trill_timestamp + expected_trill_duration;
-
-    size_t note_num = 0;
-    size_t trill_start_range_event_count = 0;
-    size_t trill_end_range_event_count = 0;
-
-    for (const auto group : note_groups(result)) {
-        for (std::size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            ASSERT_EQ(result.note_articulations(note_event).size(), 1);
-
-            if (note_num == 0 || note_num == 3) {
-                // [THEN] Normal notes (no trill)
-                EXPECT_EQ(group.size(), 1);
-                EXPECT_TRUE(contains_articulation(result.note_articulations(note_event), ArticulationType::STANDARD));
-                EXPECT_EQ(note_event.nominal_pitch_level, pitch_level(PitchClass::A, 4));
-
-                // [THEN] Each note event has the correct duration
-                EXPECT_EQ(note_event.actual_duration, ::whole_note_duration);
-            } else {
-                // [THEN] Notes under the trill line
-                constexpr size_t expected_sub_notes = 32;
-                EXPECT_EQ(group.size(), expected_sub_notes);
-
-                // [THEN] Each note event has the correct articulation time and duration
-                const ArticulationRecord &art = result.note_articulations(note_event).front();
+        const auto groups = note_groups(result);
+        ASSERT_EQ(groups.size(), 2u);
+        constexpr duration_t trill_dur = k_whole * 2;
+        constexpr timestamp_t expected_ts[] = {0, trill_dur};
+        constexpr size_t sub_notes = 64;
+        constexpr duration_t sub_dur = trill_dur / sub_notes;
+        size_t start_hits = 0, end_hits = 0;
+
+        for (size_t r = 0; r < groups.size(); ++r) {
+            ASSERT_EQ(groups[r].size(), sub_notes);
+            for (size_t i = 0; i < groups[r].size(); ++i) {
+                const NoteRecord &note = groups[r][i];
+                ASSERT_EQ(result.note_articulations(note).size(), 1u);
+                const ArticulationRecord &art = result.note_articulations(note).front();
                 EXPECT_EQ(art.type, ArticulationType::TRILL);
-                EXPECT_EQ(art.timestamp, expected_trill_timestamp);
-                EXPECT_EQ(art.overall_duration, expected_trill_duration);
-
-                const timestamp_t note_timestamp_to = note_event.nominal_timestamp + note_event.nominal_duration;
-
-                // Count sub-notes at the two ends of the articulation.
-                if (note_event.nominal_timestamp == expected_trill_timestamp) {
-                    trill_start_range_event_count++;
-                } else if (note_timestamp_to == expected_trill_timestamp_to) {
-                    trill_end_range_event_count++;
-                }
-
-                // [THEN] Each note event has the correct duration
-                constexpr duration_t expected_sub_note_duration = ::whole_note_duration / expected_sub_notes;
-                EXPECT_EQ(note_event.nominal_duration, expected_sub_note_duration);
-                EXPECT_EQ(note_event.nominal_timestamp,
-                          note_event.group_timestamp + static_cast<duration_t>(i) * expected_sub_note_duration);
-                EXPECT_EQ(note_event.actual_timestamp, note_event.nominal_timestamp);
-                EXPECT_EQ(note_event.actual_duration, expected_sub_note_duration);
+                EXPECT_EQ(art.timestamp, expected_ts[r]);
+                EXPECT_EQ(art.overall_duration, trill_dur);
+                if (note.nominal_timestamp == expected_ts[r])
+                    ++start_hits;
+                else if (note.nominal_timestamp + note.nominal_duration == expected_ts[r] + trill_dur)
+                    ++end_hits;
+                EXPECT_EQ(note.nominal_duration, sub_dur);
+                EXPECT_EQ(note.nominal_timestamp, note.group_timestamp + static_cast<duration_t>(i) * sub_dur);
+                EXPECT_EQ(note.actual_timestamp, note.nominal_timestamp);
+                EXPECT_EQ(note.actual_duration, sub_dur);
             }
         }
-
-        ++note_num;
+        EXPECT_EQ(start_hits, 2u);
+        EXPECT_EQ(end_hits, 2u);
     }
-
-    // [THEN] We expect only 1 start & end event for the trill
-    EXPECT_EQ(trill_start_range_event_count, 1);
-    EXPECT_EQ(trill_end_range_event_count, 1);
-
-    delete score;
 }
 
-/**
- * @brief PlaybackEventsRendererTests_Trill_TiedNotes
- * Checks that we can render the normal trill (ornament) if it starts from a tied note
- * See: https://github.com/musescore/MuseScore/issues/18676
- * See: https://github.com/musescore/MuseScore/issues/27472
- */
-TEST_F(EngravingPlaybackEventsRendererTests, Trill_TiedNotes) {
-    // [GIVEN] Simple piece of score (violin, 4/4, 120 bpm, Treble Cleff)
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "trill_on_tied_notes.mscx");
-
-    ASSERT_TRUE(score);
-    ASSERT_EQ(score->repeat_list().size(), 2);
-
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::TRILL, dummy_pattern_);
-
-    // [GIVEN] Dummy context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [GIVEN] The chord we want to render
-    const Measure *first_measure = score->first_measure();
-    ASSERT_TRUE(first_measure);
-
-    const Segment *first_segment = first_measure->segments().first_cr_segment();
-    ASSERT_TRUE(first_segment);
-
-    const ChordRest *cr = first_segment->next_chord_rest(0);
-    ASSERT_TRUE(cr);
-    ASSERT_TRUE(cr->is_chord());
-
-    const Chord *chord = to_chord(cr);
-    ASSERT_EQ(chord->notes().size(), 1);
-    ASSERT_EQ(chord->articulations().size(), 1);
-
-    const Articulation *articulation = chord->articulations().front();
-    ASSERT_TRUE(articulation->is_ornament());
-    ASSERT_EQ(to_ornament(articulation)->sym_id(), SymId::ORNAMENT_TRILL);
-
-    // [WHEN] Render the chord
-    TrackEvents result;
-    for (const RepeatSegment *repeat_segment : score->repeat_list()) {
-        int tick_position_offset = repeat_segment->utick - repeat_segment->tick;
-        render(to_chord(chord), tick_position_offset, ctx, result);
+TEST_F(EngravingPlaybackEventsRendererTests, Glissando_DiscreteAndContinuous) {
+    // Discrete chromatic glissando (F4 -> B4).
+    {
+        const size_t steps = pitch_steps_count(std::abs(pitch_level_diff(PitchClass::F, 4, PitchClass::B, 4)));
+        const float step_dur = static_cast<float>(k_quarter) / steps;
+        std::vector<ExpectedNote> expected;
+        for (size_t i = 0; i < steps; ++i) {
+            expected.push_back({timestamp_t{static_cast<int>(i * step_dur)}, duration_t{static_cast<int>(step_dur)},
+                                pitch_level(PitchClass::F, 4) + static_cast<int>(i) * pitch_level_step,
+                                ArticulationType::DISCRETE_GLISSANDO});
+        }
+        expect_group_notes(
+            render_first_chord("two_notes_discrete_glissando/two_notes_discrete_glissando.mscx", {ArticulationType::DISCRETE_GLISSANDO}),
+            expected);
     }
 
-    // [THEN] We expect 2 lists of events (for each repeat segment)
-    EXPECT_EQ(note_groups(result).size(), score->repeat_list().size());
+    // Continuous glissando in a repeated measure (MuseScore#27287).
+    {
+        const auto score = read_score("two_notes_continuous_glissando/two_notes_continuous_glissando.mscx");
+        ASSERT_TRUE(score);
+        ASSERT_EQ(score->repeat_list().size(), 2u);
+        const ChordRest *chord = first_chord_rest(score.get());
+        ASSERT_TRUE(chord);
+        reset_profile({ArticulationType::CONTINUOUS_GLISSANDO});
+        const PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score.get());
+        TrackEvents result;
+        for (const RepeatSegment *repeat : score->repeat_list()) {
+            render(chord, repeat->utick - repeat->tick, ctx, result);
+        }
 
-    constexpr duration_t expected_trill_duration = ::whole_note_duration * 2; // 2 tied notes
-    const std::vector<timestamp_t> expected_trill_timestamps{
-        0,
-        expected_trill_duration, // 2nd repeat segment
+        const auto groups = note_groups(result);
+        ASSERT_EQ(groups.size(), 2u);
+        constexpr timestamp_t expected_ts[] = {0, k_whole};
+        for (size_t g = 0; g < groups.size(); ++g) {
+            ASSERT_EQ(groups[g].size(), 1u);
+            const NoteRecord &note = groups[g][0];
+            EXPECT_EQ(note.nominal_duration, k_quarter);
+            EXPECT_EQ(note.nominal_timestamp, expected_ts[g]);
+            EXPECT_EQ(note.nominal_pitch_level, pitch_level(PitchClass::F, 4));
+            const auto arts = result.note_articulations(note);
+            EXPECT_EQ(arts.size(), 1u);
+            auto it = std::ranges::find(arts, ArticulationType::CONTINUOUS_GLISSANDO, &ArticulationRecord::type);
+            ASSERT_NE(it, arts.end());
+            EXPECT_EQ(it->timestamp, expected_ts[g]);
+            EXPECT_EQ(it->overall_duration, k_quarter);
+        }
+    }
+
+    // Glissando marked "no play" falls back to Standard.
+    expect_group_notes(render_first_chord("two_notes_continuous_glissando_no_play/two_notes_continuous_glissando_no_play.mscx",
+                                          {ArticulationType::STANDARD}),
+                       {{timestamp_t{0}, k_quarter, pitch_level(PitchClass::F, 4), ArticulationType::STANDARD}});
+
+    // Discrete harp glissando with pedal diagrams (whole-tone ascending, then Cmaj descending).
+    {
+        const auto score = read_score("TwoNotes_Discrete_Harp_Glissando/TwoNotes_Discrete_Harp_Glissando.mscx");
+        ASSERT_TRUE(score);
+        const ChordRest *first = first_chord_rest(score.get());
+        ASSERT_TRUE(first);
+        const Measure *second_measure = score->first_measure()->next_measure();
+        ASSERT_TRUE(second_measure && second_measure->segments().first_cr_segment());
+        const ChordRest *second = second_measure->segments().first_cr_segment()->next_chord_rest(0);
+        ASSERT_TRUE(second);
+
+        reset_profile({ArticulationType::DISCRETE_GLISSANDO});
+        const PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score.get());
+
+        TrackEvents result1;
+        render(first, 0, ctx, result1);
+        constexpr int wt_steps[] = {0, 0, 2, 4, 6, 8, 10, 12};
+        const float dur1 = static_cast<float>(k_whole) / 8;
+        std::vector<ExpectedNote> exp1;
+        for (size_t i = 0; i < 8; ++i) {
+            exp1.push_back({timestamp_t{static_cast<int>(i * dur1)}, duration_t{static_cast<int>(dur1)},
+                            pitch_level(PitchClass::C, 4) + wt_steps[i] * pitch_level_step, ArticulationType::DISCRETE_GLISSANDO});
+        }
+        expect_group_notes(result1, exp1);
+
+        TrackEvents result2;
+        render(second, 0, ctx, result2);
+        constexpr int desc_steps[] = {0, 1, 3, 6};
+        const float dur2 = static_cast<float>(k_whole) / 4;
+        std::vector<ExpectedNote> exp2;
+        for (size_t i = 0; i < 4; ++i) {
+            exp2.push_back({k_whole + static_cast<int>(i * dur2), duration_t{static_cast<int>(dur2)},
+                            pitch_level(PitchClass::C, 5) - desc_steps[i] * pitch_level_step, ArticulationType::DISCRETE_GLISSANDO});
+        }
+        expect_group_notes(result2, exp2);
+    }
+}
+
+TEST_F(EngravingPlaybackEventsRendererTests, Glissando_OnTiedNotes) {
+    const auto score = read_score("glissando_on_tied_notes/glissando_on_tied_notes.mscx");
+    ASSERT_TRUE(score);
+    reset_profile({ArticulationType::DISCRETE_GLISSANDO, ArticulationType::CONTINUOUS_GLISSANDO});
+    const PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score.get());
+    constexpr pitch_level_t a4 = pitch_level(PitchClass::A, 4);
+    constexpr duration_t step_dur = k_quarter / 4;
+
+    // 1st tied A4 extends into the 1st discrete glissando sub-note with Standard articulation.
+    const Chord *chord = find_chord(score.get(), 960);
+    ASSERT_TRUE(chord && chord->notes().size() == 1 && chord->notes().front()->tie_for());
+    TrackEvents result;
+    render(chord, 0, ctx, result);
+    ASSERT_EQ(result.notes.size(), 1u);
+    EXPECT_EQ(result.note_articulations(result.notes[0]).size(), 1u);
+    EXPECT_TRUE(contains_articulation(result.note_articulations(result.notes[0]), ArticulationType::STANDARD));
+    EXPECT_EQ(result.notes[0].nominal_pitch_level, a4);
+    EXPECT_EQ(result.notes[0].nominal_duration, k_quarter + step_dur);
+
+    // 2nd tied A4 emits the remaining 3 discrete glissando steps.
+    chord = find_chord(score.get(), 1440);
+    ASSERT_TRUE(chord && chord->notes().size() == 1 && chord->notes().front()->tie_back());
+    result = {};
+    render(chord, 0, ctx, result);
+    const timestamp_t start_ts = timestamp_from_ticks(score.get(), chord->tick().ticks()) + step_dur;
+    expect_group_notes(result, {{start_ts, step_dur, a4 - pitch_level_step, ArticulationType::DISCRETE_GLISSANDO},
+                                {start_ts + step_dur, step_dur, a4 - 2 * pitch_level_step, ArticulationType::DISCRETE_GLISSANDO},
+                                {start_ts + 2 * step_dur, step_dur, a4 - 3 * pitch_level_step, ArticulationType::DISCRETE_GLISSANDO}});
+
+    // Continuous glissando on a tied A4 spans both quarters.
+    chord = find_chord(score.get(), 4800);
+    ASSERT_TRUE(chord && !chord->notes().empty() && chord->notes().front()->tie_for());
+    result = {};
+    render(chord, 0, ctx, result);
+    expect_group_notes(
+        result, {{timestamp_from_ticks(score.get(), chord->tick().ticks()), k_quarter * 2, a4, ArticulationType::CONTINUOUS_GLISSANDO}});
+}
+
+TEST_F(EngravingPlaybackEventsRendererTests, GraceNotes) {
+    constexpr duration_t acc_dur = k_demisemiquaver / 2;
+    constexpr pitch_level_t f4 = pitch_level(PitchClass::F, 4);
+    constexpr pitch_level_t g4 = pitch_level(PitchClass::G, 4);
+    constexpr pitch_level_t a4 = pitch_level(PitchClass::A, 4);
+    constexpr pitch_level_t b4 = pitch_level(PitchClass::B, 4);
+    constexpr pitch_level_t d5 = pitch_level(PitchClass::D, 5);
+    constexpr pitch_level_t f5 = pitch_level(PitchClass::F, 5);
+
+    struct Case {
+        const char *file;
+        ArticulationType pattern;
+        std::vector<ExpectedNote> notes;
     };
 
-    size_t repeat_segment_num = 0;
-    size_t trill_start_range_event_count = 0;
-    size_t trill_end_range_event_count = 0;
+    const Case cases[] = {
+        {"single_note_acciaccatura/single_note_acciaccatura.mscx",
+         ArticulationType::ACCIACCATURA,
+         {{timestamp_t{0}, acc_dur, g4, ArticulationType::ACCIACCATURA}, {acc_dur, k_quarter - acc_dur, f4, ArticulationType::STANDARD}}},
+        {"single_note_acciaccatura_chord/single_note_acciaccatura_chord.mscx",
+         ArticulationType::ACCIACCATURA,
+         {{timestamp_t{0}, acc_dur, g4, ArticulationType::ACCIACCATURA},
+          {timestamp_t{0}, acc_dur, b4, ArticulationType::ACCIACCATURA},
+          {timestamp_t{0}, acc_dur, d5, ArticulationType::ACCIACCATURA},
+          {timestamp_t{0}, acc_dur, f5, ArticulationType::ACCIACCATURA},
+          {acc_dur, k_quarter - acc_dur, f4, ArticulationType::STANDARD}}},
+        {"single_note_multi_acciaccatura/single_note_multi_acciaccatura.mscx",
+         ArticulationType::ACCIACCATURA,
+         {{timestamp_t{0}, acc_dur, a4, ArticulationType::ACCIACCATURA},
+          {acc_dur, acc_dur, g4, ArticulationType::ACCIACCATURA},
+          {k_demisemiquaver, k_quarter - k_demisemiquaver, f4, ArticulationType::STANDARD}}},
+        {"grace_note_with_tied_notes/grace_note_with_tied_notes.mscx",
+         ArticulationType::PRE_APPOGGIATURA,
+         {{timestamp_t{0}, k_half / 2, f4, ArticulationType::PRE_APPOGGIATURA},
+          {k_half / 2, 2 * k_half - k_half / 2, g4, ArticulationType::STANDARD}}},
+        {"single_note_appoggiatura_post/single_note_appoggiatura_post.mscx",
+         ArticulationType::POST_APPOGGIATURA,
+         {{timestamp_t{0}, k_quaver, f4, ArticulationType::STANDARD}, {k_quaver, k_quaver, g4, ArticulationType::POST_APPOGGIATURA}}},
+        {"single_note_appoggiatura_chord_post/single_note_appoggiatura_chord_post.mscx",
+         ArticulationType::POST_APPOGGIATURA,
+         {{timestamp_t{0}, k_quaver, f4, ArticulationType::STANDARD},
+          {k_quaver, k_quaver, g4, ArticulationType::POST_APPOGGIATURA},
+          {k_quaver, k_quaver, b4, ArticulationType::POST_APPOGGIATURA},
+          {k_quaver, k_quaver, d5, ArticulationType::POST_APPOGGIATURA},
+          {k_quaver, k_quaver, f5, ArticulationType::POST_APPOGGIATURA}}},
+        {"single_note_multi_appoggiatura_post/single_note_multi_appoggiatura_post.mscx",
+         ArticulationType::POST_APPOGGIATURA,
+         {{timestamp_t{0}, k_quarter - k_semiquaver - k_demisemiquaver, f4, ArticulationType::STANDARD},
+          {k_quarter - k_semiquaver - k_demisemiquaver, k_semiquaver, g4, ArticulationType::POST_APPOGGIATURA},
+          {k_quarter - k_demisemiquaver, k_demisemiquaver, a4, ArticulationType::POST_APPOGGIATURA}}},
+    };
 
-    for (const auto group : note_groups(result)) {
-        // [THEN] Sub-notes of the trill
-        constexpr size_t expected_sub_notes = 64;
-        EXPECT_EQ(group.size(), expected_sub_notes);
-
-        const timestamp_t expected_trill_timestamp = expected_trill_timestamps.at(repeat_segment_num);
-        const timestamp_t expected_trill_timestamp_to = expected_trill_timestamp + expected_trill_duration;
-        ++repeat_segment_num;
-
-        for (std::size_t i = 0; i < group.size(); ++i) {
-            const NoteRecord &note_event = group[i];
-
-            // [THEN] We expect that each note event has only one articulation applied
-            ASSERT_EQ(result.note_articulations(note_event).size(), 1);
-
-            // [THEN] Each note event has the correct articulation time and duration
-            const ArticulationRecord &art = result.note_articulations(note_event).front();
-            EXPECT_EQ(art.type, ArticulationType::TRILL);
-            EXPECT_EQ(art.timestamp, expected_trill_timestamp);
-            EXPECT_EQ(art.overall_duration, expected_trill_duration);
-
-            const timestamp_t note_timestamp_to = note_event.nominal_timestamp + note_event.nominal_duration;
-
-            // Count sub-notes at the two ends of the articulation.
-            if (note_event.nominal_timestamp == expected_trill_timestamp) {
-                trill_start_range_event_count++;
-            } else if (note_timestamp_to == expected_trill_timestamp_to) {
-                trill_end_range_event_count++;
-            }
-
-            // [THEN] Each note event has the correct duration
-            constexpr duration_t expected_sub_note_duration = expected_trill_duration / expected_sub_notes;
-            EXPECT_EQ(note_event.nominal_duration, expected_sub_note_duration);
-            EXPECT_EQ(note_event.nominal_timestamp, note_event.group_timestamp + static_cast<duration_t>(i) * expected_sub_note_duration);
-            EXPECT_EQ(note_event.actual_timestamp, note_event.nominal_timestamp);
-            EXPECT_EQ(note_event.actual_duration, expected_sub_note_duration);
-        }
+    for (const Case &c : cases) {
+        SCOPED_TRACE(c.file);
+        expect_group_notes(render_first_chord(c.file, {c.pattern}), c.notes);
     }
-
-    // [THEN] We expect 2 start & end event for each trill
-    EXPECT_EQ(trill_start_range_event_count, 2);
-    EXPECT_EQ(trill_end_range_event_count, 2);
-
-    delete score;
 }
 
-TEST_F(EngravingPlaybackEventsRendererTests, CountIn) {
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "count_in.mscx");
+TEST_F(EngravingPlaybackEventsRendererTests, Arpeggios) {
+    constexpr pitch_level_t e4 = pitch_level(PitchClass::E, 4);
+    constexpr pitch_level_t f4 = pitch_level(PitchClass::F, 4);
+    constexpr pitch_level_t a4 = pitch_level(PitchClass::A, 4);
+    constexpr pitch_level_t b4 = pitch_level(PitchClass::B, 4);
+    constexpr pitch_level_t c5 = pitch_level(PitchClass::C, 5);
+    constexpr pitch_level_t d5 = pitch_level(PitchClass::D, 5);
+    constexpr duration_t arp16 = k_semiquaver / 3;
+    constexpr duration_t arp60 = 60000;
+
+    struct Case {
+        const char *file;
+        std::vector<ArticulationType> patterns;
+        std::vector<ExpectedNote> notes;
+    };
+
+    const Case cases[] = {
+        {"chord_arpeggio/chord_arpeggio.mscx",
+         {ArticulationType::ARPEGGIO},
+         {{timestamp_t{0}, k_semiquaver, f4, ArticulationType::ARPEGGIO},
+          {arp16, k_semiquaver - arp16, a4, ArticulationType::ARPEGGIO},
+          {arp16 * 2, k_semiquaver - arp16 * 2, c5, ArticulationType::ARPEGGIO}}},
+        {"chord_arpeggio_grace/chord_arpeggio_grace.mscx",
+         {ArticulationType::ARPEGGIO, ArticulationType::ACCIACCATURA},
+         {{loia::nullopt, loia::nullopt, e4, loia::nullopt},
+          {loia::nullopt, loia::nullopt, f4, loia::nullopt},
+          {loia::nullopt, loia::nullopt, a4, loia::nullopt},
+          {loia::nullopt, loia::nullopt, c5, loia::nullopt}}},
+        {"chord_arpeggio_up/chord_arpeggio_up.mscx",
+         {ArticulationType::ARPEGGIO_UP},
+         {{timestamp_t{0}, k_quarter, f4, ArticulationType::ARPEGGIO_UP},
+          {arp60, k_quarter - arp60, a4, ArticulationType::ARPEGGIO_UP},
+          {arp60 * 2, k_quarter - arp60 * 2, c5, ArticulationType::ARPEGGIO_UP}}},
+        {"chord_arpeggio_with_tied_notes/chord_arpeggio_with_tied_notes.mscx",
+         {ArticulationType::ARPEGGIO_UP},
+         {{timestamp_t{0}, k_half * 3, b4, ArticulationType::ARPEGGIO_UP}, {arp60, k_half * 3 - arp60, d5, ArticulationType::ARPEGGIO_UP}}},
+        {"chord_arpeggio_down/chord_arpeggio_down.mscx",
+         {ArticulationType::ARPEGGIO_DOWN},
+         {{timestamp_t{0}, k_quarter, c5, ArticulationType::ARPEGGIO_DOWN},
+          {arp60, k_quarter - arp60, a4, ArticulationType::ARPEGGIO_DOWN},
+          {arp60 * 2, k_quarter - arp60 * 2, f4, ArticulationType::ARPEGGIO_DOWN}}},
+        {"chord_arpeggio_straight_down/chord_arpeggio_straight_down.mscx",
+         {ArticulationType::ARPEGGIO_STRAIGHT_DOWN},
+         {{timestamp_t{0}, k_quarter, c5, ArticulationType::ARPEGGIO_STRAIGHT_DOWN},
+          {arp60, k_quarter - arp60, a4, ArticulationType::ARPEGGIO_STRAIGHT_DOWN},
+          {arp60 * 2, k_quarter - arp60 * 2, f4, ArticulationType::ARPEGGIO_STRAIGHT_DOWN}}},
+        {"chord_arpeggio_straight_up/chord_arpeggio_straight_up.mscx",
+         {ArticulationType::ARPEGGIO_STRAIGHT_UP},
+         {{timestamp_t{0}, k_quarter, f4, ArticulationType::ARPEGGIO_STRAIGHT_UP},
+          {arp60, k_quarter - arp60, a4, ArticulationType::ARPEGGIO_STRAIGHT_UP},
+          {arp60 * 2, k_quarter - arp60 * 2, c5, ArticulationType::ARPEGGIO_STRAIGHT_UP}}},
+        {"chord_arpeggio_bracket/chord_arpeggio_bracket.mscx",
+         {ArticulationType::STANDARD},
+         {{loia::nullopt, k_quarter, f4, ArticulationType::STANDARD},
+          {loia::nullopt, k_quarter, a4, ArticulationType::STANDARD},
+          {loia::nullopt, k_quarter, c5, ArticulationType::STANDARD}}},
+    };
+
+    for (const Case &c : cases) {
+        SCOPED_TRACE(c.file);
+        expect_group_notes(render_first_chord(c.file, c.patterns), c.notes);
+    }
+}
+
+TEST_F(EngravingPlaybackEventsRendererTests, PartiallyTiedArpeggio) {
+    const auto score = read_score("partially_tied_arpeggio.mscx");
     ASSERT_TRUE(score);
+    reset_profile({ArticulationType::ARPEGGIO_UP});
+    const TrackEvents result = render_all_chords(score.get(), loia::make_arc<PlaybackContext>(score.get()), /*with_repeats*/ true);
 
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::STANDARD, dummy_pattern_);
+    constexpr timestamp_t expected_ts[] = {0, 3500000, 7500000};
+    constexpr duration_t expected_dur[] = {k_quarter, k_quarter * 2, k_quarter};
+    const auto groups = note_groups(result);
+    ASSERT_LE(groups.size(), 3u);
+    for (size_t g = 0; g < groups.size(); ++g) {
+        for (size_t i = 0; i < groups[g].size(); ++i) {
+            const NoteRecord &note = groups[g][i];
+            EXPECT_EQ(result.note_articulations(note).size(), 1u);
+            ASSERT_TRUE(contains_articulation(result.note_articulations(note), ArticulationType::ARPEGGIO_UP));
+            const duration_t offset = 60000 * static_cast<duration_t>(i);
+            EXPECT_EQ(note.actual_timestamp, expected_ts[g] + offset);
+            EXPECT_EQ(note.actual_duration, expected_dur[g] - offset);
+        }
+    }
+}
 
-    // [GIVEN] Anacrusis measure (1/4)
-    const Measure *anacrusis_measure_1_4 = score->first_measure();
-    ASSERT_TRUE(anacrusis_measure_1_4);
+TEST_F(EngravingPlaybackEventsRendererTests, Tremolo_SingleAndTwoChord) {
+    constexpr pitch_level_t f4 = pitch_level(PitchClass::F, 4);
+    constexpr pitch_level_t a4 = pitch_level(PitchClass::A, 4);
+    constexpr pitch_level_t c5 = pitch_level(PitchClass::C, 5);
+    constexpr pitch_level_t e5 = pitch_level(PitchClass::E, 5);
+    constexpr pitch_level_t g5 = pitch_level(PitchClass::G, 5);
 
-    // [WHEN] Render the anacrusis measure
-    TrackEvents result;
-    FreezeProgress progress;
-    duration_t count_in_duration = 0;
-    int start_tick = anacrusis_measure_1_4->tick().ticks();
-    renderer_.render_count_in(score, start_tick, 0, default_profile_, result, progress, count_in_duration);
+    // Single-note 8th tremolo on F4 half note (4 strokes).
+    expect_group_notes(render_first_chord("single_note_tremolo/single_note_tremolo.mscx", {ArticulationType::TREMOLO8TH}),
+                       std::vector<ExpectedNote>(4, {loia::nullopt, k_quaver, f4, ArticulationType::TREMOLO8TH}));
 
-    // [THEN] 7 quarter note events
-    EXPECT_EQ(note_groups(result).size(), 7);
-    EXPECT_EQ(count_in_duration, ::quarter_note_duration * 7);
-
-    timestamp_t expected_timestamp = 0;
-
-    for (const auto group : note_groups(result)) {
-        EXPECT_EQ(group.size(), 1);
-
-        for (const NoteRecord &note_event : group) {
-            EXPECT_EQ(note_event.actual_duration, ::quarter_note_duration);
-            EXPECT_EQ(note_event.actual_timestamp, expected_timestamp);
-
-            expected_timestamp += ::quarter_note_duration;
+    // Single-chord 16th tremolo on F4+A4+C5 quarter chord (4 strokes x 3 notes).
+    {
+        const TrackEvents result = render_first_chord("single_chord_tremolo/single_chord_tremolo.mscx", {ArticulationType::TREMOLO16TH});
+        const pitch_level_t pitches[] = {f4, a4, c5};
+        ASSERT_EQ(result.notes.size(), 12u);
+        for (size_t c = 0; c < 4; ++c) {
+            for (size_t n = 0; n < 3; ++n) {
+                const NoteRecord &note = result.notes[c * 3 + n];
+                EXPECT_EQ(result.note_articulations(note).size(), 1u);
+                EXPECT_TRUE(contains_articulation(result.note_articulations(note), ArticulationType::TREMOLO16TH));
+                EXPECT_EQ(note.nominal_duration, k_semiquaver);
+                EXPECT_EQ(note.nominal_pitch_level, pitches[n]);
+            }
         }
     }
 
-    // [GIVEN] Second measure (4/4)
-    const Measure *second_measure_4_4 = anacrusis_measure_1_4->next_measure();
-    ASSERT_TRUE(second_measure_4_4);
-
-    // [WHEN] Render Count In events starting from the beginning of the measure (4/4)
-    result = {};
-    count_in_duration = 0;
-    start_tick = second_measure_4_4->tick().ticks();
-    renderer_.render_count_in(score, start_tick, 0, default_profile_, result, progress, count_in_duration);
-
-    // [THEN] 4 quarter note events
-    EXPECT_EQ(note_groups(result).size(), 4);
-    EXPECT_EQ(count_in_duration, ::quarter_note_duration * 4);
-
-    expected_timestamp = 0;
-
-    for (const auto group : note_groups(result)) {
-        EXPECT_EQ(group.size(), 1);
-
-        for (const NoteRecord &note_event : group) {
-            EXPECT_EQ(note_event.actual_duration, ::quarter_note_duration);
-            EXPECT_EQ(note_event.actual_timestamp, expected_timestamp);
-
-            expected_timestamp += ::quarter_note_duration;
+    // Two-chord 16th tremolo alternating F4+A4+C5 and C5+E5+G5 (16 strokes x 3 notes).
+    {
+        const TrackEvents result = render_first_chord("two_chords_tremolo/two_chords_tremolo.mscx", {ArticulationType::TREMOLO16TH});
+        const pitch_level_t first_pitches[] = {f4, a4, c5};
+        const pitch_level_t second_pitches[] = {c5, e5, g5};
+        ASSERT_EQ(result.notes.size(), 48u);
+        for (size_t c = 0; c < 16; ++c) {
+            for (size_t n = 0; n < 3; ++n) {
+                const NoteRecord &note = result.notes[c * 3 + n];
+                EXPECT_EQ(result.note_articulations(note).size(), 1u);
+                EXPECT_TRUE(contains_articulation(result.note_articulations(note), ArticulationType::TREMOLO16TH));
+                EXPECT_EQ(note.nominal_duration, k_semiquaver);
+                EXPECT_EQ(note.nominal_pitch_level, (c % 2 == 0 ? first_pitches : second_pitches)[n]);
+            }
         }
     }
+}
 
-    // [WHEN] Render the same measure (4/4), but starting from the 3rd beat
-    result = {};
-    count_in_duration = 0;
-    start_tick = second_measure_4_4->tick().ticks() + 480 + 480;
-    renderer_.render_count_in(score, start_tick, 0, default_profile_, result, progress, count_in_duration);
+// Tied note into tremolo, and MuseScore#30858: disabled tremolo playback must not double-play the tied note.
+TEST_F(EngravingPlaybackEventsRendererTests, Tremolo_OnTiedNotes) {
+    for (const bool disable_playback : {false, true}) {
+        SCOPED_TRACE(disable_playback ? "playback_disabled" : "playback_enabled");
+        const auto score = read_score("single_note_tremolo_on_tied_note/single_note_tremolo_on_tied_note.mscx");
+        ASSERT_TRUE(score);
+        const Chord *first_chord = find_chord(score.get(), 1920);
+        const Chord *second_chord = find_chord(score.get(), 2880);
+        ASSERT_TRUE(first_chord && first_chord->notes().size() == 1);
+        ASSERT_TRUE(first_chord->notes().front()->tie_for() && !first_chord->notes().front()->tie_back());
+        ASSERT_TRUE(second_chord && second_chord->notes().size() == 1);
+        ASSERT_TRUE(second_chord->notes().front()->tie_back() && !second_chord->notes().front()->tie_for());
 
-    // [THEN] 6 quarter note events
-    EXPECT_EQ(note_groups(result).size(), 6);
-    EXPECT_EQ(count_in_duration, ::quarter_note_duration * 6);
+        if (disable_playback) {
+            if (auto *t1 = second_chord->tremolo_single_chord()) t1->set_play_tremolo(false);
+            if (auto *t2 = second_chord->tremolo_two_chord()) t2->set_play_tremolo(false);
+        }
 
-    expected_timestamp = 0;
+        reset_profile({ArticulationType::STANDARD, ArticulationType::TREMOLO32ND});
+        const PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score.get());
 
-    for (const auto group : note_groups(result)) {
-        EXPECT_EQ(group.size(), 1);
+        TrackEvents first_result;
+        render(first_chord, 0, ctx, first_result);
+        ASSERT_EQ(first_result.notes.size(), 1u);
+        EXPECT_EQ(first_result.note_articulations(first_result.notes[0]).size(), 1u);
+        EXPECT_TRUE(contains_articulation(first_result.note_articulations(first_result.notes[0]), ArticulationType::STANDARD));
+        EXPECT_EQ(first_result.notes[0].nominal_pitch_level, pitch_level(PitchClass::A, 4));
+        EXPECT_EQ(first_result.notes[0].nominal_duration, disable_playback ? k_whole : k_half);
 
-        for (const NoteRecord &note_event : group) {
-            EXPECT_EQ(note_event.actual_duration, ::quarter_note_duration);
-            EXPECT_EQ(note_event.actual_timestamp, expected_timestamp);
-
-            expected_timestamp += ::quarter_note_duration;
+        TrackEvents second_result;
+        render(second_chord, 0, ctx, second_result);
+        if (disable_playback) {
+            EXPECT_EQ(note_groups(second_result, /*allow_empty*/ true).size(), 0u);
+        } else {
+            expect_group_notes(second_result, std::vector<ExpectedNote>(16, {loia::nullopt, k_half / 16, pitch_level(PitchClass::A, 4),
+                                                                             ArticulationType::TREMOLO32ND}));
         }
     }
+}
 
-    // [GIVEN] The next measure we want to render (3/8)
-    const Measure *third_measure_3_8 = second_measure_4_4->next_measure();
-    ASSERT_TRUE(third_measure_3_8);
+// Regression for MuseScore#23168 (tied tremolo span) and partially tied tremolo across repeats.
+TEST_F(EngravingPlaybackEventsRendererTests, Tremolo_TiedSpanAndRepeats) {
+    // Two tied whole notes with 32nd tremolo; subdivisions after onset use the later pattern segment.
+    {
+        const auto score = read_score("single_chord_tremolo_tied_notes/single_chord_tremolo_tied_notes.mscx");
+        ASSERT_TRUE(score);
+        auto sustained = dummy_pattern_;
+        auto later = dummy_pattern_segment_;
+        later.arrangement_pattern.duration_factor_value = fifty_percent;
+        constexpr dynamic_level_t later_level = dynamic_level_from_type(mpe::DynamicType::MF);
+        later.expression_pattern = tests::create_simple_expression_pattern(later_level);
+        sustained.emplace(hundred_percent, later);
+        default_profile_ = loia::make_arc<ArticulationsProfile>();
+        (*default_profile_)->set_pattern(ArticulationType::TREMOLO32ND, sustained);
 
-    // [WHEN] Render the 3rd measure (3/8)
-    result = {};
-    count_in_duration = 0;
-    start_tick = third_measure_3_8->tick().ticks();
-    renderer_.render_count_in(score, start_tick, 0, default_profile_, result, progress, count_in_duration);
+        const TrackEvents result = render_all_chords(score.get(), loia::make_arc<PlaybackContext>(score.get()), /*with_repeats*/ false);
+        const auto groups = note_groups(result);
+        ASSERT_EQ(groups.size(), 2u);
 
-    // [THEN] 3 quaver note events
-    EXPECT_EQ(note_groups(result).size(), 3);
-    EXPECT_EQ(count_in_duration, ::quaver_note_duration * 3);
+        constexpr timestamp_t trem_start = 2000000;
+        constexpr duration_t trem_dur = k_whole * 2;
+        constexpr duration_t sub_dur = 62500;
+        size_t start_hits = 0, end_hits = 0;
 
-    expected_timestamp = 0;
-
-    for (const auto group : note_groups(result)) {
-        EXPECT_EQ(group.size(), 1);
-
-        for (const NoteRecord &note_event : group) {
-            EXPECT_EQ(note_event.actual_duration, ::quaver_note_duration);
-            EXPECT_EQ(note_event.actual_timestamp, expected_timestamp);
-
-            expected_timestamp += ::quaver_note_duration;
+        for (const auto group : groups) {
+            ASSERT_EQ(group.size(), 32u);
+            for (size_t i = 0; i < group.size(); ++i) {
+                const NoteRecord &note = group[i];
+                EXPECT_EQ(result.note_articulations(note).size(), 1u);
+                ASSERT_TRUE(contains_articulation(result.note_articulations(note), ArticulationType::TREMOLO32ND));
+                const ArticulationRecord &art = result.note_articulations(note).front();
+                EXPECT_EQ(art.type, ArticulationType::TREMOLO32ND);
+                EXPECT_EQ(art.timestamp, trem_start);
+                EXPECT_EQ(art.overall_duration, trem_dur);
+                if (note.nominal_timestamp == trem_start)
+                    ++start_hits;
+                else if (note.nominal_timestamp + note.nominal_duration == trem_start + trem_dur)
+                    ++end_hits;
+                EXPECT_EQ(note.nominal_pitch_level, pitch_level(PitchClass::F, 4));
+                EXPECT_EQ(note.nominal_duration, sub_dur);
+                EXPECT_EQ(note.nominal_timestamp, note.group_timestamp + static_cast<duration_t>(i) * sub_dur);
+                EXPECT_EQ(note.actual_timestamp, note.nominal_timestamp);
+                const bool onset = note.nominal_timestamp == trem_start;
+                EXPECT_EQ(note.actual_duration, onset ? sub_dur : sub_dur / 2);
+                EXPECT_EQ(max_amplitude_level(result.expression_curve(note)),
+                          onset ? dynamic_level_from_type(mpe::DynamicType::NATURAL) : later_level);
+            }
         }
+        EXPECT_EQ(start_hits, 1u);
+        EXPECT_EQ(end_hits, 1u);
     }
 
-    // [WHEN] Render the 3rd measure (3/8) from some random tick that is not equal to any beat position
-    result = {};
-    count_in_duration = 0;
-    start_tick = third_measure_3_8->tick().ticks() + 333;
-    renderer_.render_count_in(score, start_tick, 0, default_profile_, result, progress, count_in_duration); // tick: 240 + 93
+    // Partially tied 16th tremolo across repeats.
+    {
+        const auto score = read_score("partially_tied_tremolo.mscx");
+        ASSERT_TRUE(score);
+        reset_profile({ArticulationType::TREMOLO16TH});
+        const TrackEvents result = render_all_chords(score.get(), loia::make_arc<PlaybackContext>(score.get()), /*with_repeats*/ true);
 
-    // [THEN] 5 quaver note events (3 + 2)
-    constexpr int closest_main_beat = 2880;
-    EXPECT_EQ(note_groups(result).size(), 5);
-    EXPECT_EQ(count_in_duration, ::quaver_note_duration * 5 - duration_from_tempo_and_ticks(2.0, closest_main_beat - start_tick));
+        const auto groups = note_groups(result);
+        ASSERT_EQ(groups.size(), 4u);
+        constexpr timestamp_t expected_ts[] = {0, 5000000, 5000000, 11000000};
+        constexpr duration_t expected_dur[] = {k_half, k_half * 2, k_half * 2, k_half};
+        constexpr duration_t sub_dur = k_half / 8;
+        size_t start_hits = 0, end_hits = 0;
 
-    expected_timestamp = 0;
-
-    for (const auto group : note_groups(result)) {
-        EXPECT_EQ(group.size(), 1);
-
-        for (const NoteRecord &note_event : group) {
-            EXPECT_EQ(note_event.actual_duration, ::quaver_note_duration);
-            EXPECT_EQ(note_event.actual_timestamp, expected_timestamp);
-
-            expected_timestamp += ::quaver_note_duration;
+        for (size_t g = 0; g < groups.size(); ++g) {
+            ASSERT_EQ(groups[g].size(), 8u);
+            for (size_t i = 0; i < groups[g].size(); ++i) {
+                const NoteRecord &note = groups[g][i];
+                EXPECT_EQ(result.note_articulations(note).size(), 1u);
+                ASSERT_TRUE(contains_articulation(result.note_articulations(note), ArticulationType::TREMOLO16TH));
+                const ArticulationRecord &art = result.note_articulations(note).front();
+                EXPECT_EQ(art.type, ArticulationType::TREMOLO16TH);
+                EXPECT_EQ(art.timestamp, expected_ts[g]);
+                EXPECT_EQ(art.overall_duration, expected_dur[g]);
+                if (note.nominal_timestamp == expected_ts[g])
+                    ++start_hits;
+                else if (note.nominal_timestamp + note.nominal_duration == expected_ts[g] + expected_dur[g])
+                    ++end_hits;
+                EXPECT_EQ(note.nominal_pitch_level, pitch_level(PitchClass::A, 4));
+                EXPECT_EQ(note.nominal_duration, sub_dur);
+                EXPECT_EQ(note.nominal_timestamp, note.group_timestamp + static_cast<duration_t>(i) * sub_dur);
+                EXPECT_EQ(note.actual_timestamp, note.nominal_timestamp);
+                EXPECT_EQ(note.actual_duration, sub_dur);
+            }
         }
+        EXPECT_EQ(start_hits, 3u);
+        EXPECT_EQ(end_hits, 3u);
     }
+}
 
-    delete score;
+// Regressions for MuseScore#20669, #20557, #21289: caesura and section-break pauses across repeats.
+TEST_F(EngravingPlaybackEventsRendererTests, Pauses) {
+    const auto score = read_score("pauses/pauses.mscx");
+    ASSERT_TRUE(score);
+    reset_profile({ArticulationType::STANDARD});
+    const TrackEvents result = render_all_chords(score.get(), loia::make_arc<PlaybackContext>(score.get()), /*with_repeats*/ true);
+
+    constexpr timestamp_t m2 = k_quarter * 4;
+    constexpr timestamp_t m3 = m2 + k_quarter + 2000000 + k_half + k_quarter + 4000000;
+    constexpr timestamp_t m4 = m3 + k_half + k_quarter + 3000000 + k_quarter;
+    constexpr timestamp_t m5 = m4 + k_whole * 2 + 5000000;
+
+    expect_timed_sequence(result, {{m2, k_quarter},
+                                   {m2 + k_quarter + 2000000, k_half},
+                                   {m2 + k_quarter + 2000000 + k_half, k_quarter},
+                                   {m3, k_half + k_quarter},
+                                   {m3 + k_half + k_quarter + 3000000, k_quarter},
+                                   {m4, k_whole},
+                                   {m4 + k_whole, k_whole},
+                                   {m5, k_half}});
+}
+
+// Regressions for MuseScore#22863 and #27661: tied note durations inside/outside repeats.
+TEST_F(EngravingPlaybackEventsRendererTests, TiedNotesAndRepeats) {
+    const auto score = read_score("tied_notes_and_repeats.mscx");
+    ASSERT_TRUE(score);
+    reset_profile({ArticulationType::STANDARD});
+    const TrackEvents result = render_all_chords(score.get(), loia::make_arc<PlaybackContext>(score.get()), /*with_repeats*/ true);
+
+    constexpr pitch_level_t a4 = pitch_level(PitchClass::A, 4);
+    constexpr pitch_level_t b4 = pitch_level(PitchClass::B, 4);
+    constexpr pitch_level_t c5 = pitch_level(PitchClass::C, 5);
+
+    expect_timed_sequence(result, {{k_whole, k_quarter * 2, c5},
+                                   {k_whole + k_quarter * 2, k_half, a4},
+                                   {k_whole * 2, k_quarter * 2, c5},
+                                   {k_whole * 2 + k_half, k_half + k_quarter, a4},
+                                   {k_whole * 3 + k_quarter * 3, k_quarter * 2, b4},
+                                   {k_whole * 4 + k_quarter * 3, k_quarter * 2, b4},
+                                   {k_whole * 5 + k_quarter * 3, k_quarter + k_half, b4}});
+}
+
+TEST_F(EngravingPlaybackEventsRendererTests, PartialTie) {
+    const auto score = read_score("partial_tie.mscx");
+    ASSERT_TRUE(score);
+    reset_profile({ArticulationType::STANDARD});
+    const TrackEvents result = render_all_chords(score.get(), loia::make_arc<PlaybackContext>(score.get()), /*with_repeats*/ true);
+
+    constexpr pitch_level_t f4 = pitch_level(PitchClass::F, 4);
+    constexpr pitch_level_t a4 = pitch_level(PitchClass::A, 4);
+    constexpr timestamp_t m3 = k_whole * 2;
+    constexpr timestamp_t m3_rep = k_whole * 3 + k_whole * 2;
+
+    expect_timed_sequence(result, {{0, k_whole, a4},
+                                   {m3, k_quarter, f4},
+                                   {m3 + k_quarter, k_quarter, f4},
+                                   {m3 + k_quarter * 2, k_quarter, f4},
+                                   {m3 + k_quarter * 3, k_quarter + k_whole, a4},
+                                   {m3_rep, k_quarter, f4},
+                                   {m3_rep + k_quarter, k_quarter, f4},
+                                   {m3_rep + k_quarter * 2, k_quarter, f4},
+                                   {m3_rep + k_quarter * 3, k_quarter * 2, a4}});
 }
 
 TEST_F(EngravingPlaybackEventsRendererTests, HandbellsLetVibrate) {
-    // [GIVEN] Score with LV & Damp techniques
-    Score *score = ScoreRW::read_score(::playback_events_rendering_dir + "handbells_let_vibrate.mscx");
+    const auto score = read_score("handbells_let_vibrate.mscx");
     ASSERT_TRUE(score);
-    ASSERT_EQ(score->parts().size(), 1);
+    ASSERT_EQ(score->parts().size(), 1u);
+    reset_profile({ArticulationType::PEDAL});
 
-    // [GIVEN] Fulfill articulations profile with dummy patterns
-    (*default_profile_)->set_pattern(ArticulationType::PEDAL, dummy_pattern_);
+    const PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score.get());
+    const TrackRange track_range = score->parts().front()->track_range();
+    (*ctx)->update(track_range.start_track, track_range.end_track, 0, score->end_tick().ticks());
+    const TrackEvents result = render_all_chords(score.get(), ctx, /*with_repeats*/ false);
 
-    // [GIVEN] Playback context
-    PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
-
-    // [WHEN] Parse the score
-    const Part *part = score->parts().front();
-    const TrackRange track_range = part->track_range();
-    const int last_tick = score->end_tick().ticks();
-    (*ctx)->update(track_range.start_track, track_range.end_track, 0, last_tick);
-
-    // [WHEN] Render the score
-    TrackEvents result;
-
-    for (const Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) {
-        for (const Segment *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
-            const mu::engraving::EngravingItem *element = segment->element(0);
-            if (element && element->is_chord()) {
-                render(to_chord(element), 0, ctx, result);
-            }
-        }
-    }
-
-    // [THEN] Pedal is correctly applied to the note events
-    constexpr mpe::timestamp_t first_lv_start_timestamp = 0;        // 1st measure: LV
-    constexpr mpe::timestamp_t first_lv_end_timestamp = 2000000;    // 2nd measure: Damp
-    constexpr mpe::timestamp_t second_lv_start_timestamp = 4000000; // 3rd measure: LV (no Damp)
+    constexpr timestamp_t lv1_start = 0;
+    constexpr timestamp_t lv1_end = 2000000;
+    constexpr timestamp_t lv2_start = 4000000;
 
     EXPECT_FALSE(result.notes.empty());
-
     for (const auto group : note_groups(result)) {
         EXPECT_FALSE(group.empty());
-
-        for (const NoteRecord &note_event : group) {
-            const mpe::timestamp_t timestamp = note_event.actual_timestamp;
-            const auto articulations = result.note_articulations(note_event);
-
-            auto pedal_it = std::ranges::find(articulations, mpe::ArticulationType::PEDAL, &ArticulationRecord::type);
-
-            if (timestamp < first_lv_end_timestamp) {
-                ASSERT_NE(pedal_it, articulations.end());
-
-                const ArticulationRecord &meta = *pedal_it;
-                EXPECT_EQ(meta.timestamp, first_lv_start_timestamp);
-                EXPECT_EQ(meta.overall_duration, first_lv_end_timestamp);
-            } else if (timestamp >= first_lv_end_timestamp && timestamp < second_lv_start_timestamp) {
-                ASSERT_EQ(pedal_it, articulations.end());
+        for (const NoteRecord &note : group) {
+            const auto arts = result.note_articulations(note);
+            auto it = std::ranges::find(arts, ArticulationType::PEDAL, &ArticulationRecord::type);
+            if (note.actual_timestamp < lv1_end) {
+                ASSERT_NE(it, arts.end());
+                EXPECT_EQ(it->timestamp, lv1_start);
+                EXPECT_EQ(it->overall_duration, lv1_end);
+            } else if (note.actual_timestamp < lv2_start) {
+                ASSERT_EQ(it, arts.end());
             } else {
-                ASSERT_NE(pedal_it, articulations.end());
-
-                const ArticulationRecord &meta = *pedal_it;
-                EXPECT_EQ(meta.timestamp, second_lv_start_timestamp);
-                EXPECT_EQ(meta.overall_duration, mpe::infinite_duration); // no Damp
+                ASSERT_NE(it, arts.end());
+                EXPECT_EQ(it->timestamp, lv2_start);
+                EXPECT_EQ(it->overall_duration, infinite_duration);
             }
         }
     }
-
-    delete score;
 }
