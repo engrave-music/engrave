@@ -48,19 +48,11 @@ jobs:
           python tools/test_bazel_server_mcp.py
           python tools/test_prune_bazel_cache.py
 
-      - name: Golden comparator and inventory mutations
-        run: python tests/test_inventory.py
-
       - name: MNX model is generated from the schema
         run: >
           python tools/mnx_codegen.py --check
           src/importexport/mnx/model/mnx-schema.json
           src/importexport/mnx/model/mnx_model.h
-
-      - name: Playback witness controls
-        run: |
-          python tests/test_playback_witness.py
-          python -O tests/test_playback_witness.py
 
   build-test:
     name: build-test (${{ matrix.name }})

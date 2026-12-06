@@ -1,70 +1,31 @@
-"""Golden-output capture and comparison for the native MCP server.
+"""Golden-output normalization, description, allow-list, and comparison helpers for the engine gate.
 
-Capture exports a fixed fixture set through the official Python MCP client,
-normalizes known-volatile fields, and stores one directory per fixture plus an
-``index.json`` manifest of sha256 values. Compare re-captures the same tree and
-diffs it against the stored goldens, honoring an explicit allow-list.
-
-Allow entries name exact fixture/output pairs and platform SHA-256 pins for
-``different`` or ``extra`` artifacts. Missing artifacts cannot be waived.
-Every entry in the comparison context must be exercised; stale entries fail.
-Archive MSCX exceptions are restricted to the engine-gate context. ``pin``
-prints skeleton entries from an existing report for review; missing-artifact
-skeletons are diagnostic only and are rejected by the policy loader.
-
-Volatile fields normalized (observed by running twice):
+Volatile fields normalized:
   * Every MSCX/MSCZ inner ``<eid>`` and EID-reference value (``linkedTo``,
     ``startElement``, ``endElement``, ``NoteEID``, ``mmRestLast``,
     ``startMeasure``, ``endMeasure``, ``sharedPart``) is mapped to a stable
-    token (``e1``, ``e2``, ...) in order of first appearance per document (per
-    file, after the whole file is read), preserving element identity and
-    endpoint relationships across non-deterministic runtime EID allocations.
+    token (``e1``, ``e2``, ...) in order of first appearance per document,
+    preserving element identity and endpoint relationships across
+    non-deterministic runtime EID allocations.
   * MSCX ``programVersion``/``programRevision`` and metaTag ``creationDate``/
-    ``platform``; MusicXML ``encoding-date``/``software`` and the mirrored
+    ``platform``; MusicXML ``encoding-date``/``software`` and mirrored
     ``miscellaneous-field`` creationDate/platform values.
   * PDF: cairo writes CreationDate/Producer inside a compressed object stream.
     The PDF is opened with PyMuPDF, metadata is cleared, and the re-serialized
     bytes are hashed (garbage=3, deflate, no new id). ``bytes`` is the size of
     that normalized PDF because the raw export size varies by one byte.
-    MusicXML also mirrors the MSCX creationDate/platform metaTags as
-    ``miscellaneous-field`` values; those are blanked too.
+
 Everything else is compared byte for byte, except ``audio.json`` which uses
-the documented numeric tolerances. ``audio.json`` also stores exact silence
-evidence per 0.25 s window: ``nonzeroSamples`` counts, per channel, the WAV
-samples that are not exactly zero. A spectral centroid is compared (2.0 Hz)
-in every window except those whose count is zero on *both* sides, i.e. windows
-the PCM proves are exactly all-zero; a rounded-zero RMS envelope alone is not
-evidence of silence. A baseline without the field is rejected instead of
-falling back to a weaker rule.
-
-All current MNX, edit and excerpt artifacts share the platform index.
-
-``semantic.json`` (the exported MSCZ) and ``semantic-source.json`` (the fixture
-file) come from the ``semantic_dump`` dev tool next to the server binary. They
-record musical content read from the in-memory DOM, independent of the MSCX
-format version, and provide an independent musical-content oracle.
-
-EID normalization preserves target identity through stable tokens.
-
-Usage:
-  golden.py capture --binary B --resources R --soundfont SF --golden DIR \\
-                    [--allow-errors]
-  golden.py compare --binary B --resources R --soundfont SF --golden DIR \\
-                    --allow tests/data/golden/allow.json --output OUTDIR \\
-                    [--platform windows|linux]
-  golden.py pin --golden DIR --output OUTDIR [--platform windows|linux]
+the documented numeric tolerances and exact per-window ``nonzeroSamples``
+silence evidence before skipping any spectral-centroid window.
 """
 
 from __future__ import annotations
 
-import difflib
 import hashlib
 import io
 import json
 import re
-import shutil
-import subprocess
-import sys
 import zipfile
 from pathlib import Path
 
@@ -75,8 +36,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_DIR = REPO_ROOT / "tests/data/inputs" / "golden"
 
 EXTRA_FIXTURES = (REPO_ROOT / "tests/data/inputs" / "evening.musicxml",)
-
-GENERATE_EXCERPTS = {"chordline_path.mscx"}
 
 MNX_FIXTURES = (
     "engine/two-notes.mnx",
@@ -98,8 +57,6 @@ AUDIO_EXACT = {"sampleRate", "channels", "frames"}
 SILENCE_EVIDENCE = "nonzeroSamples"
 
 ALLOW_KINDS = ("different", "extra")
-
-DEFAULT_PLATFORM = "windows" if sys.platform.startswith("win") else "linux"
 
 
 def sha256(data: bytes) -> str:
@@ -178,25 +135,11 @@ def normalize_svg(text: str) -> str:
     return text
 
 
-def round_json(value):
-    if isinstance(value, float):
-        return round(value, 4)
-    if isinstance(value, dict):
-        return {key: round_json(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [round_json(item) for item in value]
-    return value
-
-
 def image_size(data: bytes) -> dict:
     from PIL import Image
 
     with Image.open(io.BytesIO(data)) as image:
         return {"width": image.width, "height": image.height}
-
-
-def load_rounded(path: Path):
-    return round_json(json.loads(read_text(path)))
 
 
 def describe_png(path: Path) -> dict:
@@ -470,52 +413,7 @@ def describe_midi(data: bytes) -> dict:
     return {"format": midi_format, "division": division, "tracks": tracks}
 
 
-def positions(path):
-    result = load_rounded(path)
-    result["pageSize"] = result.pop("page_size")
-    if path.name.startswith("segment"):
-        for item in result["elements"]:
-            for key in ("x", "y"):
-                if not float(item[key]).is_integer():
-                    raise ValueError(f"non-integral segment {key}: {item[key]}")
-                item[key] = int(item[key])
-    return result
-
-
-def sanitize(text: str, roots: list[Path]) -> str:
-    for root in roots:
-        text = text.replace(str(root), "<tmp>")
-    return text
-
-
-SEMANTIC_DUMP: dict = {}
-
-
-def semantic_dump(source: Path, dest: Path, roots, *extra: str, config=None) -> None:
-    """Run the semantic_dump dev tool next to the server binary; errors become .error.txt."""
-    if not source.is_file():
-        write_text(dest.with_suffix(".error.txt"), "source export missing\n")
-        return
-    config = SEMANTIC_DUMP if config is None else config
-    result = subprocess.run(
-        [
-            str(config["binary"]),
-            str(config["resources"]),
-            str(source),
-            *extra,
-        ],
-        capture_output=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        write_text(
-            dest.with_suffix(".error.txt"),
-            sanitize(result.stderr.decode("utf-8", "replace"), roots) + "\n",
-        )
-        return
-    write_json(dest, json.loads(result.stdout.decode("utf-8")))
-
-
+# Pinned in tests/data/golden/inputs.json for verify_input_provenance().
 EDIT_SCENARIOS = {
     "edit-replace-measures": {
         "source": "created.json",
@@ -563,28 +461,6 @@ def mnx_fixture_files() -> list[Path]:
     if missing:
         raise FileNotFoundError(f"missing MNX fixtures: {missing}")
     return files
-
-
-def reset_root(root: Path) -> None:
-    if root.exists():
-        for child in root.iterdir():
-            if child.is_dir():
-                shutil.rmtree(child)
-            else:
-                child.unlink()
-    root.mkdir(parents=True, exist_ok=True)
-
-
-def build_index(root: Path) -> dict:
-    index = {}
-    for folder in sorted(path for path in root.iterdir() if path.is_dir()):
-        files = {}
-        for path in sorted(folder.rglob("*")):
-            if path.is_file():
-                files[path.relative_to(folder).as_posix()] = sha256(path.read_bytes())
-        index[folder.name] = files
-    write_json(root / "index.json", index)
-    return index
 
 
 def load_allow(path: Path, context: str = "host") -> list[dict]:
@@ -728,23 +604,6 @@ def files_equal(golden: Path, actual: Path, output: str) -> bool:
     return golden.read_bytes() == actual.read_bytes()
 
 
-def write_diff(root: Path, fixture: str, output: str, golden: Path, actual: Path) -> None:
-    lines = list(
-        difflib.unified_diff(
-            read_text(golden).splitlines(keepends=True),
-            read_text(actual).splitlines(keepends=True),
-            fromfile=f"golden/{fixture}/{output}",
-            tofile=f"actual/{fixture}/{output}",
-        )
-    )
-    if len(lines) > 2000:
-        lines = lines[:2000] + ["... truncated after 2000 diff lines ...\n"]
-    write_text(
-        root / fixture / f"{output}.diff",
-        "".join(line if line.endswith("\n") else line + "\n" for line in lines),
-    )
-
-
 INPUT_MANIFEST_SHA256 = "79c29d609ec8374363a37942140c8b02032b86fa45d9ab47b450dd43b634e717"
 
 
@@ -784,200 +643,3 @@ def verify_input_provenance(*, root=None, sources=None, fixture_dir=None, scenar
         return issues
     except (OSError, ValueError, KeyError, TypeError) as exc:
         return [f"invalid input provenance: {exc}"]
-
-
-def compare_trees(
-    golden_root: Path,
-    actual_root: Path,
-    allow: list[dict],
-    output: Path,
-    platform: str,
-    *,
-    provenance_check=verify_input_provenance,
-) -> int:
-    golden_index = json.loads(read_text(golden_root / "index.json"))
-    counts = {
-        key: 0
-        for key in (
-            "identical",
-            "allowed",
-            "different",
-            "missing",
-            "extra",
-            "goldenError",
-            "extraFixture",
-            "index",
-        )
-    }
-    report = {
-        "golden": str(golden_root),
-        "actual": str(actual_root),
-        "fixtures": {},
-        "stale": [],
-        "extraFixtures": [],
-        "indexIssues": [],
-        "counts": counts,
-        "status": "pass",
-    }
-    matched_allow: set[int] = set()
-    diff_root = output / "diff"
-    if diff_root.exists():
-        shutil.rmtree(diff_root)
-
-    report["indexIssues"].extend(verify_golden_index(golden_root, golden_index))
-    report["indexIssues"].extend(provenance_check())
-    counts["index"] = len(report["indexIssues"])
-    for issue in report["indexIssues"]:
-        print(f"index    {issue}")
-    actual_fixtures = {path.name for path in actual_root.iterdir() if path.is_dir()}
-    for fixture in sorted(actual_fixtures - set(golden_index)):
-        report["extraFixtures"].append(fixture)
-        counts["extraFixture"] += 1
-        print(f"extra fixture  {fixture}")
-
-    for fixture in sorted(golden_index):
-        expected = golden_index[fixture]
-        golden_dir, actual_dir = golden_root / fixture, actual_root / fixture
-        actual_files = (
-            {path.relative_to(actual_dir).as_posix() for path in actual_dir.rglob("*") if path.is_file()}
-            if actual_dir.is_dir()
-            else set()
-        )
-        results = report["fixtures"].setdefault(fixture, {})
-        for name in sorted(set(expected) | actual_files):
-            golden_file = golden_dir / name
-            actual_file = actual_dir / name
-            golden_sha = sha256(golden_file.read_bytes()) if golden_file.is_file() else None
-            actual_sha = sha256(actual_file.read_bytes()) if actual_file.is_file() else None
-            golden_error = golden_sha is not None and name.endswith(".error.txt")
-            golden_format = None
-            if actual_sha is None:
-                kind = "missing"
-            elif name not in expected:
-                kind = "extra"
-            elif golden_sha is None:
-                kind = "different"
-            else:
-                try:
-                    same = files_equal(golden_file, actual_file, name)
-                except GoldenFormatError as exc:
-                    # A baseline missing required evidence is an error, not a difference an
-                    # allow entry may cover: it must be recaptured.
-                    same, golden_format = False, str(exc)
-                kind = None if same and not golden_error else "different"
-            if kind is None:
-                counts["identical"] += 1
-                results[name] = {"status": "identical", "sha256": actual_sha}
-                continue
-            if golden_format:
-                counts["goldenError"] += 1
-                results[name] = {
-                    "status": "golden-format",
-                    "kind": kind,
-                    "goldenSha256": golden_sha,
-                    "actualSha256": actual_sha,
-                    "error": golden_format,
-                }
-                print(f"golden-format {fixture}/{name}: {golden_format}")
-                continue
-
-            position, entry, problem = allow_accept(allow, fixture, name, kind, actual_sha, platform)
-            if entry:
-                matched_allow.add(position)
-                counts["allowed"] += 1
-                results[name] = {
-                    "status": "allowed",
-                    "kind": kind,
-                    "step": entry["step"],
-                    "reason": entry["reason"],
-                    "actualSha256": actual_sha,
-                    "goldenSha256": golden_sha,
-                }
-                print(f"allowed  {fixture}/{name} ({kind}; {entry['step']}: {entry['reason']})")
-            else:
-                status = "golden-error" if golden_error else kind
-                counts["goldenError" if golden_error else kind] += 1
-                results[name] = {
-                    "status": status,
-                    "kind": kind,
-                    "goldenSha256": golden_sha,
-                    "actualSha256": actual_sha,
-                }
-                suffix = f" (allow mismatch: {problem})" if problem else ""
-                label = "missing" if kind == "missing" else status
-                print(f"{label:<12} {fixture}/{name} actual sha256={actual_sha or 'none'}{suffix}")
-            if kind == "different" and golden_file.is_file() and actual_sha != golden_sha:
-                write_diff(diff_root, fixture, name, golden_file, actual_file)
-
-    for position, entry in enumerate(allow):
-        # An entry is only expected to match on the platforms it pins.
-        if position not in matched_allow and platform in entry["sha256"]:
-            report["stale"].append(entry)
-            print(
-                f"stale    allow entry fixture={entry['fixture']} output={entry['output']} "
-                f"({entry['step']}: {entry['reason']})"
-            )
-
-    failing = sum(
-        counts[key]
-        for key in (
-            "different",
-            "missing",
-            "extra",
-            "goldenError",
-            "extraFixture",
-            "index",
-        )
-    )
-    failing += len(report["stale"])
-    report["status"] = "pass" if failing == 0 else "fail"
-    write_json(output / "report.json", report, indent=2)
-    total = sum(
-        counts[key]
-        for key in (
-            "identical",
-            "allowed",
-            "different",
-            "missing",
-            "extra",
-            "goldenError",
-        )
-    )
-    print(f"golden compare: {len(golden_index)} fixtures, {total} outputs")
-    for key in counts:
-        print(f"{key}: {counts[key]}")
-    print(f"result: {'PASS' if failing == 0 else 'FAIL'}")
-    return 0 if failing == 0 else 1
-
-
-def command_pin(args) -> int:
-    report_path = args.output / "report.json"
-    if not report_path.is_file():
-        raise SystemExit(f"report does not exist: {report_path}")
-    report = json.loads(read_text(report_path))
-    if not isinstance(report.get("fixtures"), dict):
-        raise SystemExit("invalid golden report: expected fixtures mapping")
-    entries = []
-    for fixture, results in sorted(report["fixtures"].items()):
-        for name, result in sorted(results.items()):
-            if result.get("status") not in (
-                "different",
-                "missing",
-                "extra",
-                "golden-error",
-            ):
-                continue
-            kind = result.get("kind") or result["status"]
-            sha = {} if kind == "missing" else {"sha256": {args.platform: result["actualSha256"]}}
-            entries.append(
-                {
-                    "fixture": fixture,
-                    "output": name,
-                    "step": "TODO",
-                    "reason": "TODO",
-                    "kind": kind,
-                    **sha,
-                }
-            )
-    print(json.dumps(entries, indent=1, sort_keys=True))
-    return int(bool(entries))

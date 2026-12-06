@@ -154,10 +154,9 @@ python tools/install_assets.py <destination_dir> --verify
 
 ### 测试布局
 
-- `tests/integration/`：独立可执行的集成测试脚本（`test_assets.py`、`test_excerpts.py`、`test_engine_audio.py`、`test_roundtrip.py`、`test_archives.py`、`test_export_options.py`、`test_oracle_harness.py`、`test_public_output.py`、`test_upstream_gtest.py`、`test_playback_dod.py`、`test_playback_harness.py`）。直接执行，切勿作为 Python 模块导入。
-- `tests/engrave_testing/`：共享测试辅助包（`golden`、`paths`、`public_output`、`dependencies`、`inventory`、`links`、`mscx`、`export_formats` 等）。
+- `tests/integration/`：独立可执行的集成测试脚本（`test_assets.py`、`test_excerpts.py`、`test_engine_audio.py`、`test_archives.py`、`test_upstream_gtest.py`、`test_playback_dod.py`）。直接执行，切勿作为 Python 模块导入。
+- `tests/engrave_testing/`：共享测试辅助包（`golden`、`paths`、`public_output`、`dependencies`、`inventory`、`links`、`export_formats`、`playback_harness` 等）。
 - `tests/gate.py`：公共 C++ 边界门禁运行器。
-- `tests/test_inventory.py`：面向黄金比对器、清单完整性与基线变异的校验套件。
 - `tests/data/`：黄金基线、测试输入与平台允许列表（`tests/data/golden/allow.json`）。
 
 ### 构建测试二进制
@@ -173,7 +172,6 @@ bazelisk build --config=release //:engine_tests
 ```bash
 python tools/install_assets.py .runtime/assets
 python tests/gate.py --build-dir build/gate --assets .runtime/assets --soundfont /path/to/FluidR3Mono_GM.sf3 --output notes/runs/gate
-python tests/test_inventory.py
 ```
 
 关键选项与环境要求：
@@ -208,7 +206,7 @@ python tests/integration/test_assets.py --binary build/gate/assets_test.exe --as
 
 `.github/workflows/ci.yml` 在推送到 `main`、发起 Pull Request 或手动触发时运行：
 
-- **`python-checks`**：安装 `tests/requirements.txt` 与 `pip install -e .`，随后运行 `tools/test_install_assets.py`、`tools/test_gen_pid_support.py`、`tools/gen_pid_support.py --check`、`tools/test_bazel_server_mcp.py`、`tools/test_prune_bazel_cache.py`、`tests/test_inventory.py`、`tools/mnx_codegen.py --check` 以及 `tests/test_playback_witness.py`（同时以 `python -O` 运行）。
+- **`python-checks`**：安装 `tests/requirements.txt` 与 `pip install -e .`，随后运行 `tools/test_install_assets.py`、`tools/test_gen_pid_support.py`、`tools/gen_pid_support.py --check`、`tools/test_bazel_server_mcp.py`、`tools/test_prune_bazel_cache.py` 与 `tools/mnx_codegen.py --check`。
 - **`build-test`**：在 Windows 与 Linux 上使用 Bazel 与隔离的 `xclang` 构建 release 单元测试与 `example_embedder`，校验运行时资源后运行 `engrave_core_tests`、`engrave_output_test`（使用 `tests/data/engine_audio/sine.sf2` 与生成的第二个正弦 SoundFont）、MNX schema 检查、两套上游 GTest 套件以及无 SoundFont 黄金比对。
 - **`asan`**：在 Linux 上启用 ASan、LSan 与 UBSan（`--config=asan`），运行 4 个分片的 `engrave_core_tests`、2 个分片的 `engrave_output_test`（使用两份正弦 SoundFont）、MNX schema 检查、两套上游 GTest 套件及无 SoundFont 黄金探针。
 - **`tsan`**：在 Linux 上启用 ThreadSanitizer（`--config=tsan`），运行 2 个分片的 `engrave_output_test`（配合两份正弦 SoundFont 与 `engrave_output_probe`），覆盖并行音频合成、异步编码、后台 `PreparedAudio::run` 与多页 PNG 编码。各消毒器任务均使用与 release 分离的磁盘缓存键。

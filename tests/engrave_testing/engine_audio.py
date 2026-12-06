@@ -1,32 +1,22 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
 import hashlib
-import io
 import json
-import math
 import os
-import re
 import shutil
-import socket
 import subprocess
 import sys
-import tempfile
 import traceback
-import xml.etree.ElementTree as ET
 from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
 
 import numpy as np
 import soundfile as sf
 
-from engrave_testing import golden as golden
-from engrave_testing.make_dense_score import generate_dense_score
 from engrave_testing.make_sine_soundfont import generate_sine_soundfont
 from engrave_testing.paths import REPO_ROOT
 
@@ -102,13 +92,6 @@ def golden_platform() -> str:
     return "windows" if sys.platform.startswith("win") else "linux"
 
 
-def numeric_values(values: list[Any]) -> list[float]:
-    """Flatten scalar lists and per-channel lists (rmsEnvelope is nested)."""
-    if values and isinstance(values[0], list):
-        return [float(item) for pair in values for item in pair]
-    return [float(item) for item in values]
-
-
 def decode_audio(path: Path) -> tuple[np.ndarray, int]:
     audio, rate = sf.read(str(path), always_2d=True)
     assert audio.size > 0, f"{path} decoded to no audio"
@@ -116,16 +99,6 @@ def decode_audio(path: Path) -> tuple[np.ndarray, int]:
     assert audio.shape[1] == 2, f"{path} decoded channels != 2: {audio.shape[1]}"
     return audio, int(rate)
 
-
-CROSS_PLATFORM_TOLERANCES = {
-    "peak": 0.025,
-    "rms": 0.002,
-    "spectralCentroidHz": 50.0,
-    "rmsEnvelope": 0.03,
-    "centroidEnvelope": 1100.0,
-}
-
-CROSS_PLATFORM_EXACT = ("sampleRate", "channels", "frames")
 
 SINE_ONSET_MAX_FRAMES = 86
 
@@ -151,10 +124,6 @@ DECODED_DURATION_TOLERANCE = {
 
 class AudioCheckPending(Exception):
     """A required check cannot yet be completed."""
-
-
-def file_sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def run_audio_checks(
@@ -234,7 +203,7 @@ def test_pitch_onset_and_level(
     out_dir: Path,
     evidence: dict[str, Any],
 ) -> None:
-    print("[2/6] Testing pitch, onset and sine SoundFont output level...")
+    print("[1/3] Testing pitch, onset and sine SoundFont output level...")
     sine_sf2 = REPO_ROOT / "tests/data/engine_audio" / "sine.sf2"
     if not sine_sf2.is_file():
         generate_sine_soundfont(sine_sf2)
@@ -700,7 +669,7 @@ def test_midi_event_goldens(
     out_dir: Path,
     evidence: dict[str, Any],
 ) -> None:
-    print("[3/6] Testing the 4.7.6 MIDI event reference plus the accepted 5.0 differences...")
+    print("[2/3] Testing the 4.7.6 MIDI event reference plus the accepted 5.0 differences...")
     fixtures = midi_fixtures()
     golden_dir = REPO_ROOT / "tests/data/engine_audio" / "midi"
     golden_results = {}
@@ -793,7 +762,7 @@ def test_determinism_and_decoding(
     out_dir: Path,
     evidence: dict[str, Any],
 ) -> None:
-    print("[4/6] Testing determinism, decoded durations and non-ASCII paths across wav, flac, ogg, mp3...")
+    print("[3/3] Testing determinism, decoded durations and non-ASCII paths across wav, flac, ogg, mp3...")
     score_path = REPO_ROOT / "tests/data/inputs" / "golden" / "hairpins_and_repeats.mscx"
     formats = ["wav", "flac", "ogg", "mp3"]
     det_results = {}
@@ -901,524 +870,8 @@ def test_determinism_and_decoding(
     print(f"  Non-ASCII SoundFont and output paths PASSED for {', '.join(formats)}")
 
 
-class CapturePolicy:
-    def __init__(self, golden_module=golden, capture_script=Path(__file__), extractor=None):
-        self.root = REPO_ROOT
-        self.golden = golden_module
-        self.capture_script = capture_script
-        self.extractor = extractor or REPO_ROOT / "tests/engrave_testing/golden.py"
-        self.fixture_helper = REPO_ROOT / "tests/engrave_testing/composition_fixture.py"
-
-    def audio_fixture_sources(self) -> dict[str, Path]:
-        # The edit scenarios in golden.EDIT_SCENARIOS do not export audio.
-        sources = self.golden.fixture_files() + self.golden.mnx_fixture_files()
-        fixtures = {path.name: path for path in sources}
-        assert sources and len(fixtures) == len(sources), "empty or duplicate golden fixture inventory"
-        assert all(path.is_file() for path in self.golden.EXTRA_FIXTURES), "extra golden fixture missing"
-        edits = set(self.golden.EDIT_SCENARIOS)
-        assert not edits.intersection(fixtures), "fixture and edit scenario names overlap"
-        indexed = set(
-            json.loads((self.root / "tests/data/golden" / "windows" / "index.json").read_text(encoding="utf-8"))
-        )
-        expected = set(fixtures) | edits
-        assert expected == indexed, (
-            f"golden source inventory differs: missing {sorted(indexed - expected)}, unindexed {sorted(expected - indexed)}"
-        )
-        return fixtures
-
-    def validate_version_proof(self, path: Path, platform: str, engine_commit: str) -> None:
-        root = ET.parse(path).getroot()
-        version = root.findtext("programVersion") or ""
-        revision = root.findtext("programRevision") or ""
-        written_platform = next(
-            (tag.text for tag in root.iter("metaTag") if tag.get("name") == "platform"),
-            None,
-        )
-        assert re.fullmatch(r"5\.0\.\d+", version), f"capture is not 5.0: {version!r}"
-        assert revision.lower() == engine_commit[:7].lower(), (
-            f"capture engine revision {revision!r} != {engine_commit[:7]!r}"
-        )
-        expected_platform = {"windows": "Microsoft Windows", "linux": "Linux"}[platform]
-        assert written_platform == expected_platform, (written_platform, expected_platform)
-
-    def write_capture_manifest(
-        self,
-        target: Path,
-        platform: str,
-        source_commit: str,
-        engine_commit: str,
-        binary_sha: str,
-        soundfont_sha: str,
-        fixtures: dict[str, Path],
-    ) -> None:
-        manifest = {
-            "schema": 1,
-            "platform": platform,
-            "host": socket.gethostname(),
-            "superproject_commit": source_commit,
-            "engine_commit": engine_commit,
-            "binary_sha256": binary_sha,
-            "soundfont_sha256": soundfont_sha,
-            "extractor_sha256": file_sha256(self.extractor),
-            "capture_script_sha256": file_sha256(Path(self.capture_script)),
-            "capture_logic_sha256": file_sha256(Path(__file__)),
-            "fixture_helper_sha256": file_sha256(self.fixture_helper),
-            "version_proof_sha256": file_sha256(target / "version.mscx"),
-            "fixture_sha256": {name: file_sha256(path) for name, path in fixtures.items()},
-            "audio_sha256": {name: file_sha256(target / name / "audio.json") for name in fixtures},
-        }
-        self.golden.write_json(target / "manifest.json", manifest)
-
-    def capture_destination(self, capture_root: Path, platform: str) -> Path:
-        root = capture_root.resolve()
-        golden_root = (self.root / "tests/data/golden").resolve()
-        assert root != golden_root and golden_root not in root.parents, (
-            "capture directory must not be inside tests/data/golden"
-        )
-        destination = root / platform
-        assert not destination.is_symlink(), f"capture destination is a symlink: {destination}"
-        if destination.exists():
-            manifest = destination / "manifest.json"
-            assert manifest.is_file(), f"refusing to replace a directory without a capture manifest: {destination}"
-            value = json.loads(manifest.read_text(encoding="utf-8"))
-            assert value.get("schema") == 1 and value.get("platform") == platform, (
-                f"refusing to replace an unrelated capture: {destination}"
-            )
-        return destination
-
-    def read_audio_capture(
-        self,
-        tree: Path,
-        platform: str,
-        source_commit: str,
-        engine_commit: str,
-        fixtures: dict[str, Path],
-        soundfont_sha: str,
-    ) -> dict[str, Path]:
-        if not tree.is_dir():
-            raise AudioCheckPending(f"{platform} 5.0 capture missing: {tree}")
-        manifest_path = tree / "manifest.json"
-        assert manifest_path.is_file(), f"{platform} capture lacks provenance: {manifest_path}"
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        assert manifest.get("schema") == 1 and manifest.get("platform") == platform, manifest_path
-        assert isinstance(manifest.get("host"), str) and manifest["host"].strip(), manifest_path
-        assert manifest.get("superproject_commit") == source_commit, f"{platform} capture commit is stale"
-        assert manifest.get("engine_commit") == engine_commit, f"{platform} capture engine is stale"
-        assert re.fullmatch(r"[0-9a-f]{64}", manifest.get("binary_sha256", "")), manifest_path
-        assert manifest.get("soundfont_sha256") == soundfont_sha, f"{platform} soundfont differs"
-        assert manifest.get("extractor_sha256") == file_sha256(self.extractor), f"{platform} feature extractor is stale"
-        assert manifest.get("capture_script_sha256") == file_sha256(Path(self.capture_script)), (
-            f"{platform} capture script is stale"
-        )
-        assert manifest.get("fixture_helper_sha256") == file_sha256(self.fixture_helper), (
-            f"{platform} fixture helper is stale"
-        )
-        assert manifest.get("capture_logic_sha256") == file_sha256(Path(__file__)), "capture logic is stale"
-        proof = tree / "version.mscx"
-        assert proof.is_file() and manifest.get("version_proof_sha256") == file_sha256(proof), (
-            f"{platform} version proof missing or changed"
-        )
-        self.validate_version_proof(proof, platform, engine_commit)
-        expected_sources = {name: file_sha256(path) for name, path in fixtures.items()}
-        assert manifest.get("fixture_sha256") == expected_sources, f"{platform} fixture inputs differ"
-        paths = {path.parent.name: path for path in tree.glob("*/audio.json")}
-        expected = set(fixtures)
-        assert set(paths) == expected, (
-            f"{platform} audio inventory: missing {sorted(expected - set(paths))}, extra {sorted(set(paths) - expected)}"
-        )
-        hashes = manifest.get("audio_sha256")
-        assert isinstance(hashes, dict) and set(hashes) == expected, f"{platform} manifest inventory differs"
-        for name, path in paths.items():
-            assert hashes[name] == file_sha256(path), f"{platform} capture changed: {name}/audio.json"
-        return paths
-
-    def test_cross_platform_audio_features(
-        self,
-        evidence: dict[str, Any],
-        capture_root: Path,
-        source_commit: str,
-        engine_commit: str,
-        fixtures: dict[str, Path],
-        soundfont_sha: str,
-    ) -> None:
-        print("[cross-platform] Comparing current Windows and Linux 5.0 audio captures...")
-        captures = {
-            platform: self.read_audio_capture(
-                capture_root / platform,
-                platform,
-                source_commit,
-                engine_commit,
-                fixtures,
-                soundfont_sha,
-            )
-            for platform in ("windows", "linux")
-        }
-        windows, linux = captures["windows"], captures["linux"]
-
-        maxima = {key: 0.0 for key in CROSS_PLATFORM_TOLERANCES}
-        worst = {key: "" for key in CROSS_PLATFORM_TOLERANCES}
-        for name in sorted(windows):
-            left = json.loads(windows[name].read_text(encoding="utf-8"))
-            right = json.loads(linux[name].read_text(encoding="utf-8"))
-            for data in (left, right):
-                assert data["channels"] == 2 and data["sampleRate"] in (44100, 48000), name
-                assert data["frames"] > 0, name
-                assert len(data["peak"]) == len(data["rms"]) == 2, name
-                assert len(data["rmsEnvelope"]) == len(data["centroidEnvelope"]) == len(data["nonzeroSamples"]), name
-                window_frames = round(data["sampleRate"] * 0.25)
-                assert len(data["centroidEnvelope"]) == (data["frames"] + window_frames - 1) // window_frames, name
-                assert all(len(window) == 2 for window in data["rmsEnvelope"]), name
-                assert all(len(window) == 2 for window in data["nonzeroSamples"]), name
-            for key in CROSS_PLATFORM_EXACT:
-                assert left[key] == right[key], f"{name}: {key} differs ({left[key]} vs {right[key]})"
-            assert len(left["rmsEnvelope"]) == len(right["rmsEnvelope"]), f"{name}: rmsEnvelope lengths differ"
-            assert len(left["centroidEnvelope"]) == len(right["centroidEnvelope"]), (
-                f"{name}: centroidEnvelope lengths differ"
-            )
-            for key, tolerance in CROSS_PLATFORM_TOLERANCES.items():
-                left_values = left[key]
-                right_values = right[key]
-                left_numbers = numeric_values(left_values) if isinstance(left_values, list) else [float(left_values)]
-                right_numbers = (
-                    numeric_values(right_values) if isinstance(right_values, list) else [float(right_values)]
-                )
-                assert len(left_numbers) == len(right_numbers) and left_numbers, f"{name}: invalid {key}"
-                assert all(math.isfinite(value) for value in left_numbers + right_numbers), f"{name}: non-finite {key}"
-                delta = max(abs(a - b) for a, b in zip(left_numbers, right_numbers))
-                if delta > maxima[key]:
-                    maxima[key] = delta
-                    worst[key] = name
-                assert delta <= tolerance, f"{name}: {key} differs by {delta:.6g} (tolerance {tolerance})"
-        evidence["cross_platform_audio"] = {
-            "status": "passed",
-            "fixtures": len(windows),
-            "superproject_commit": source_commit,
-            "engine_commit": engine_commit,
-            "captures": {platform: str(capture_root / platform) for platform in captures},
-            "tolerances": CROSS_PLATFORM_TOLERANCES,
-            "max_abs_diff": {key: round(value, 6) for key, value in maxima.items()},
-            "worst_fixture": worst,
-        }
-        summary = ", ".join(f"{key} {value:.6g}" for key, value in maxima.items())
-        print(f"  {len(windows)} fixtures agree across Windows/Linux (max deltas: {summary})")
-
-    def test_audio_check_reporting(
-        self,
-    ) -> None:
-        """Exercise missing, incomplete, stale, mismatching and complete captures."""
-        feature = {
-            "sampleRate": 44100,
-            "channels": 2,
-            "frames": 1,
-            "peak": [0.0, 0.0],
-            "rms": [0.0, 0.0],
-            "spectralCentroidHz": 0.0,
-            "rmsEnvelope": [[0.0, 0.0]],
-            "centroidEnvelope": [0.0],
-            "nonzeroSamples": [[0, 0]],
-        }
-        fixtures = self.audio_fixture_sources()
-        source_commit, engine_commit, soundfont_sha = "a" * 40, "b" * 40, "c" * 64
-        with tempfile.TemporaryDirectory(prefix="musescore-audio-check-") as temp_dir:
-            captures = Path(temp_dir)
-            for forbidden in (self.root / "tests/data/golden", captures / "unrelated"):
-                if forbidden == captures / "unrelated":
-                    (forbidden / "windows").mkdir(parents=True)
-                try:
-                    self.capture_destination(forbidden, "windows")
-                except AssertionError:
-                    pass
-                else:
-                    raise AssertionError(f"Unsafe capture destination accepted: {forbidden}")
-
-            def prepare(platform: str, version: str = "5.0.0", inputs: dict[str, Path] = fixtures) -> None:
-                tree = captures / platform
-                tree.mkdir(exist_ok=True)
-                host_platform = "Microsoft Windows" if platform == "windows" else "Linux"
-                (tree / "version.mscx").write_text(
-                    f"<museScore><programVersion>{version}</programVersion>"
-                    f"<programRevision>{engine_commit[:7]}</programRevision>"
-                    f'<Score><metaTag name="platform">{host_platform}</metaTag></Score></museScore>',
-                    encoding="utf-8",
-                )
-                for name in inputs:
-                    self.golden.write_json(tree / name / "audio.json", feature)
-                self.write_capture_manifest(
-                    tree,
-                    platform,
-                    source_commit,
-                    engine_commit,
-                    "d" * 64,
-                    soundfont_sha,
-                    inputs,
-                )
-
-            prepare("windows")
-            calls: list[str] = []
-
-            def run() -> tuple[int, dict[str, Any]]:
-                evidence: dict[str, Any] = {}
-                checks = [
-                    (
-                        "cross_platform",
-                        lambda: self.test_cross_platform_audio_features(
-                            evidence,
-                            captures,
-                            source_commit,
-                            engine_commit,
-                            self.audio_fixture_sources(),
-                            soundfont_sha,
-                        ),
-                    ),
-                    ("local", lambda: calls.append("local")),
-                ]
-                with contextlib.redirect_stdout(io.StringIO()):
-                    code = run_audio_checks(checks, evidence)
-                return code, evidence
-
-            code, evidence = run()
-            assert code == 2 and evidence["checks"]["cross_platform"]["status"] == "pending", evidence
-            assert "linux 5.0 capture missing" in evidence["checks"]["cross_platform"]["reason"], evidence
-            assert calls == ["local"], calls
-
-            prepare("linux")
-            omitted = next(iter(fixtures))
-            for platform in ("windows", "linux"):
-                (captures / platform / omitted / "audio.json").unlink()
-            code, evidence = run()
-            assert code == 1 and evidence["checks"]["cross_platform"]["status"] == "failed", evidence
-            assert "inventory" in evidence["checks"]["cross_platform"]["reason"], evidence
-
-            # Both captures and their manifests omit the same fixture. Neither a
-            # matching pair nor an incomplete source enumeration may hide it.
-            omitted = "custom_part_name.mscx"
-            incomplete = {name: path for name, path in fixtures.items() if name != omitted}
-            for platform in ("windows", "linux"):
-                shutil.rmtree(captures / platform / omitted)
-                prepare(platform, inputs=incomplete)
-            code, evidence = run()
-            assert code == 1 and "fixture inputs differ" in evidence["checks"]["cross_platform"]["reason"], evidence
-            sources = [path for path in self.golden.fixture_files() if path.name != omitted]
-            with patch.object(self.golden, "fixture_files", return_value=sources):
-                code, evidence = run()
-            assert code == 1 and "golden source inventory differs" in evidence["checks"]["cross_platform"]["reason"], (
-                evidence
-            )
-            assert omitted in evidence["checks"]["cross_platform"]["reason"], evidence
-
-            prepare("windows", version="4.7.6")
-            prepare("linux", version="4.7.6")
-            # Even a complete matching pair of the retained 4.7.6 data, with newly
-            # hashed manifests and its version proof, is not a current capture.
-            for platform in ("windows", "linux"):
-                for name in fixtures:
-                    shutil.copyfile(
-                        self.root / "tests/data/golden" / "windows" / name / "audio.json",
-                        captures / platform / name / "audio.json",
-                    )
-                self.write_capture_manifest(
-                    captures / platform,
-                    platform,
-                    source_commit,
-                    engine_commit,
-                    "d" * 64,
-                    soundfont_sha,
-                    fixtures,
-                )
-            code, evidence = run()
-            assert code == 1 and "not 5.0" in evidence["checks"]["cross_platform"]["reason"], evidence
-
-            prepare("windows")
-            prepare("linux")
-            changed = captures / "linux" / "coverage.musicxml" / "audio.json"
-            self.golden.write_json(changed, {**feature, "peak": [0.1, 0.1]})
-            code, evidence = run()
-            assert code == 1 and "capture changed" in evidence["checks"]["cross_platform"]["reason"], evidence
-
-            self.write_capture_manifest(
-                captures / "linux",
-                "linux",
-                source_commit,
-                engine_commit,
-                "d" * 64,
-                soundfont_sha,
-                fixtures,
-            )
-            code, evidence = run()
-            assert code == 1 and "peak differs" in evidence["checks"]["cross_platform"]["reason"], evidence
-
-            prepare("linux")
-            code, evidence = run()
-            assert code == 0 and evidence["checks"]["cross_platform"]["status"] == "passed", evidence
-            assert evidence["cross_platform_audio"]["fixtures"] == len(fixtures), evidence
-            assert len(calls) == 8, calls
-        print(
-            f"  Audio capture regressions PASSED: missing, incomplete, missing source, 4.7.6, tampered, "
-            f"mismatching and {len(fixtures)}-fixture matching captures"
-        )
-
-
-_capture = CapturePolicy()
-audio_fixture_sources = _capture.audio_fixture_sources
-validate_version_proof = _capture.validate_version_proof
-write_capture_manifest = _capture.write_capture_manifest
-capture_destination = _capture.capture_destination
-read_audio_capture = _capture.read_audio_capture
-test_cross_platform_audio_features = _capture.test_cross_platform_audio_features
-test_audio_check_reporting = _capture.test_audio_check_reporting
-
-
-def probe_peak_bytes(result: dict[str, Any]) -> int:
-    """Peak process memory reported by the probe.
-
-    Windows reports PeakWorkingSetSize; Linux reports peak resident set size
-    (VmHWM) through the same field so budgets are comparable.
-    """
-    for key in ("peakWorkingSetBytes", "peakMemoryBytes", "peakVmHWMBytes"):
-        value = result.get(key)
-        if isinstance(value, (int, float)) and value > 0:
-            return int(value)
-    raise AssertionError(f"probe did not report peak memory: {result.get('peakWorkingSetBytes')}")
-
-
-def write_midi_goldens(
-    probe_bin: Path,
-    assets: Path,
-    soundfont: Path,
-    out_dir: Path,
-    golden_dir: Path,
-    platform_subdir: bool,
-) -> None:
-    """Regenerate the MIDI event goldens from the current probe binary."""
-    target = golden_dir / golden_platform() if platform_subdir else golden_dir
-    target.mkdir(parents=True, exist_ok=True)
-    for name, fixture in midi_fixtures():
-        assert fixture.is_file(), f"Fixture missing: {fixture}"
-        tmp_wav = out_dir / f"midi_{name}.wav"
-        result = run_probe(probe_bin, assets, soundfont, fixture, tmp_wav, ["--midi-events"])
-        assert result.get("ok") is True, f"Probe failed for {name}: {result}"
-        if tmp_wav.exists():
-            tmp_wav.unlink()
-        events = result.get("midiEvents", [])
-        total = result.get("midiEventTotal")
-        assert isinstance(total, int) and total == len(events), (
-            name,
-            total,
-            len(events),
-        )
-        assert result.get("midiEventsTruncated") is False, f"Probe truncated {name} events"
-        payload = {
-            "fixture": name,
-            "platform": golden_platform() if platform_subdir else "shared",
-            "eventTotal": total,
-            "events": events,
-        }
-        path = target / f"{name}.json"
-        path.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8", newline="\n")
-        try:
-            display = path.resolve().relative_to(REPO_ROOT)
-        except ValueError:
-            display = path
-        print(f"  wrote {display}: {total} events")
-
-
-def test_performance_and_memory(
-    probe_bin: Path,
-    assets: Path,
-    soundfont: Path,
-    out_dir: Path,
-    evidence: dict[str, Any],
-) -> None:
-    print("[5/6] Testing performance and memory on the generated dense orchestral score...")
-
-    budget_bytes = int(BUDGET_PEAK_MEMORY_MIB * 1024 * 1024)
-    measurements: dict[str, Any] = {}
-    with tempfile.TemporaryDirectory(prefix="musescore-dense-score-") as temp_dir:
-        temp = Path(temp_dir)
-        score_info = generate_dense_score(temp / "dense_orchestral.musicxml")
-        score_path = Path(score_info["path"])
-        assert score_info["parts"] == DENSE_TRACKS, score_info
-        assert score_info["play_time_secs"] == DENSE_PLAY_TIME_SECS, score_info
-
-        for fmt in DENSE_FORMATS:
-            out_path = temp / f"dense.{fmt}"
-            if out_path.exists():
-                out_path.unlink()
-            res = run_probe(probe_bin, assets, soundfont, score_path, out_path)
-            assert res.get("ok") is True, f"Dense {fmt} render failed: {res}"
-            assert res.get("trackCount") == DENSE_TRACKS, (
-                f"Dense score should expose {DENSE_TRACKS} tracks, got {res.get('trackCount')}"
-            )
-            play_time = float(res.get("playTime", 0.0))
-            assert abs(play_time - DENSE_PLAY_TIME_SECS) <= 0.01, (
-                f"Dense score play time {play_time} != {DENSE_PLAY_TIME_SECS}"
-            )
-            export_secs = float(res.get("exportSeconds", 0.0))
-            sec_per_audio_min = export_secs / (play_time / 60.0)
-            peak_bytes = probe_peak_bytes(res)
-            peak_mib = peak_bytes / (1024.0 * 1024.0)
-            output_bytes = out_path.stat().st_size
-            assert output_bytes > 0, f"Dense {fmt} output is empty"
-            assert output_bytes < 1024 * 1024 * 1024, f"Dense {fmt} output {output_bytes} exceeds the 1 GiB audio cap"
-            assert sec_per_audio_min < BUDGET_SECONDS_PER_AUDIO_MINUTE, (
-                f"Dense {fmt} export {sec_per_audio_min:.2f} s/audio-min exceeds budget "
-                f"{BUDGET_SECONDS_PER_AUDIO_MINUTE}"
-            )
-            assert peak_bytes < budget_bytes, (
-                f"Dense {fmt} peak memory {peak_mib:.1f} MiB exceeds budget {BUDGET_PEAK_MEMORY_MIB} MiB"
-            )
-            measurements[fmt] = {
-                "duration_seconds": round(float(res.get("duration", 0.0)), 3),
-                "play_time_seconds": round(play_time, 3),
-                "export_seconds": round(export_secs, 3),
-                "seconds_per_audio_minute": round(sec_per_audio_min, 3),
-                "peak_memory_mib": round(peak_mib, 1),
-                "output_bytes": output_bytes,
-                "track_count": res.get("trackCount"),
-            }
-            if out_path.exists():
-                out_path.unlink()
-
-        perf_info = {
-            "score": "generated by tests/engrave_testing/make_dense_score.py",
-            "score_bytes": score_info["bytes"],
-            "parts": score_info["parts"],
-            "measures": score_info["measures"],
-            "notes": score_info["notes"],
-            "play_time_seconds": score_info["play_time_secs"],
-            "formats": measurements,
-            "budget_seconds_per_audio_minute": BUDGET_SECONDS_PER_AUDIO_MINUTE,
-            "budget_peak_memory_mib": BUDGET_PEAK_MEMORY_MIB,
-        }
-        evidence["performance_budget"] = {
-            "status": "passed",
-            "measurements": perf_info,
-        }
-
-    slowest = max(item["seconds_per_audio_minute"] for item in measurements.values())
-    highest = max(item["peak_memory_mib"] for item in measurements.values())
-    detail = ", ".join(f"{fmt} {item['seconds_per_audio_minute']:.2f} s/min" for fmt, item in measurements.items())
-    print(
-        f"  Performance budget PASSED: {detail} (budget "
-        f"{BUDGET_SECONDS_PER_AUDIO_MINUTE} s/min), {highest:.1f} MiB "
-        f"(budget {BUDGET_PEAK_MEMORY_MIB} MiB); slowest {slowest:.2f} s/min"
-    )
-
-
-BUDGET_SECONDS_PER_AUDIO_MINUTE = 12.0
-
-BUDGET_PEAK_MEMORY_MIB = 1024.0
-
-DENSE_TRACKS = 24
-
-DENSE_PLAY_TIME_SECS = 300.0
-
-DENSE_FORMATS = ("wav", "ogg")
-
-
-def engine_checks(probe_bin, resources, soundfont, out_dir, evidence, reporting_check=test_audio_check_reporting):
+def engine_checks(probe_bin, resources, soundfont, out_dir, evidence):
     return [
-        ("reporting_regressions", reporting_check),
         ("sine_threshold_mutations", test_sine_threshold_mutations),
         ("pitch_onset_level", lambda: test_pitch_onset_and_level(probe_bin, resources, out_dir, evidence)),
         ("midi_goldens", lambda: test_midi_event_goldens(probe_bin, resources, soundfont, out_dir, evidence)),

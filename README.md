@@ -154,10 +154,9 @@ The engine operates on a single dedicated owner thread per process for DOM acces
 
 ### Test Layout
 
-- `tests/integration/`: Standalone executable integration test scripts (`test_assets.py`, `test_excerpts.py`, `test_engine_audio.py`, `test_roundtrip.py`, `test_archives.py`, `test_export_options.py`, `test_oracle_harness.py`, `test_public_output.py`, `test_upstream_gtest.py`, `test_playback_dod.py`, `test_playback_harness.py`). Run directly; never imported as Python modules.
-- `tests/engrave_testing/`: Shared helper package (`golden`, `paths`, `public_output`, `dependencies`, `inventory`, `links`, `mscx`, `export_formats`, etc.).
+- `tests/integration/`: Standalone executable integration test scripts (`test_assets.py`, `test_excerpts.py`, `test_engine_audio.py`, `test_archives.py`, `test_upstream_gtest.py`, `test_playback_dod.py`). Run directly; never imported as Python modules.
+- `tests/engrave_testing/`: Shared helper package (`golden`, `paths`, `public_output`, `dependencies`, `inventory`, `links`, `export_formats`, `playback_harness`, etc.).
 - `tests/gate.py`: Public C++ boundary gate runner.
-- `tests/test_inventory.py`: Verification suite for golden comparators, inventory integrity, and baseline mutations.
 - `tests/data/`: Golden baselines, test inputs, and platform allow-lists (`tests/data/golden/allow.json`).
 
 ### Building Test Binaries
@@ -173,7 +172,6 @@ bazelisk build --config=release //:engine_tests
 ```bash
 python tools/install_assets.py .runtime/assets
 python tests/gate.py --build-dir build/gate --assets .runtime/assets --soundfont /path/to/FluidR3Mono_GM.sf3 --output notes/runs/gate
-python tests/test_inventory.py
 ```
 
 Key options and environment requirements:
@@ -208,7 +206,7 @@ python tests/integration/test_assets.py --binary build/gate/assets_test.exe --as
 
 `.github/workflows/ci.yml` runs on pushes to `main`, pull requests, and manual dispatch:
 
-- **`python-checks`**: Installs `tests/requirements.txt` and `pip install -e .`, then runs `tools/test_install_assets.py`, `tools/test_gen_pid_support.py`, `tools/gen_pid_support.py --check`, `tools/test_bazel_server_mcp.py`, `tools/test_prune_bazel_cache.py`, `tests/test_inventory.py`, `tools/mnx_codegen.py --check`, and `tests/test_playback_witness.py` (also with `python -O`).
+- **`python-checks`**: Installs `tests/requirements.txt` and `pip install -e .`, then runs `tools/test_install_assets.py`, `tools/test_gen_pid_support.py`, `tools/gen_pid_support.py --check`, `tools/test_bazel_server_mcp.py`, `tools/test_prune_bazel_cache.py`, and `tools/mnx_codegen.py --check`.
 - **`build-test`** builds release unit tests and `example_embedder` on Windows and Linux with Bazel and hermetic `xclang`. It verifies runtime assets, then runs `engrave_core_tests`, `engrave_output_test` (with `tests/data/engine_audio/sine.sf2` and a generated second sine SoundFont), the MNX schema check, both upstream GTest suites, and the SoundFont-free golden comparison.
 - **`asan`** runs four shards of `engrave_core_tests`, two shards of `engrave_output_test` (with the two sine SoundFonts), the MNX schema check, both upstream GTest suites, and the SoundFont-free golden probes on Linux with ASan, LSan, and UBSan (`--config=asan`).
 - **`tsan`** runs two shards of `engrave_output_test` (with the two sine SoundFonts and `engrave_output_probe`) on Linux with ThreadSanitizer (`--config=tsan`), covering parallel audio synthesis, async encoding, background `PreparedAudio::run`, and multi-page PNG encoding. Each sanitizer job uses a disk cache key distinct from release.

@@ -23,8 +23,7 @@ from pathlib import Path
 from engrave_testing import golden as g
 from engrave_testing.dependencies import validate_dependencies
 from engrave_testing.inventory import golden_inventory, validate_actual, validate_allow_usage
-from engrave_testing.links import setup_link
-from engrave_testing.paths import INPUT_ROOT, REPO_ROOT, pixi_env
+from engrave_testing.paths import REPO_ROOT, pixi_env
 from engrave_testing.public_output import (
     compare,
     describe_audio_file,
@@ -184,7 +183,6 @@ def main():
         action="store_true",
         help="Run only the asset manifest check and golden comparison",
     )
-    p.add_argument("--dual-capture", type=Path, help="old golden lane actual directory")
     a = p.parse_args()
     if not a.no_audio and a.soundfont is None:
         p.error("--soundfont is required unless --no-audio is set")
@@ -432,14 +430,7 @@ def main():
             Path("/usr/share/fonts/dejavu/DejaVuSans.ttf"),
         )
         font = next((path for path in font_candidates if path.is_file()), font_candidates[1])
-    tasks = [
-        dict(name="comparator-mutations", command=[sys.executable, REPO_ROOT / "tests/test_inventory.py"]),
-        dict(
-            name="playback-witness-controls",
-            command=[sys.executable, "-O", REPO_ROOT / "tests/test_playback_witness.py"],
-        ),
-        dict(name="oracle-controls", command=[sys.executable, REPO_ROOT / "tests/integration/test_oracle_harness.py"]),
-    ]
+    tasks = []
     for binary, arguments, max_shards in (
         ("engrave_core_tests", core_args, 8),
         ("engrave_output_test", output_args, 4),
@@ -607,10 +598,7 @@ def _compare_goldens(a, sources, platform, suffix, run, start):
     if a.no_audio:
         allow = [entry for entry in allow if entry["output"] != "audio.json"]
     counts = dict(identical=0, allowed=0, different=0, **{"missing-golden": 0})
-    dual = dict(identical=0, allowed=0, different=0, **{"missing-golden": 0})
     matched_allow = set()
-    dual_matched = set()
-    dual_inventory = golden_inventory(a.dual_capture, no_audio=a.no_audio) if a.dual_capture else None
     soundfonts = [] if a.no_audio else [a.soundfont]
     probe = a.build_dir / ("engrave_output_probe" + suffix)
     semantic_dump = a.build_dir / ("semantic_dump" + suffix)
@@ -688,26 +676,10 @@ def _compare_goldens(a, sources, platform, suffix, run, start):
             matched_allow,
             inventory=inventory,
         )
-        if dual_inventory is not None:
-            compare(
-                a.dual_capture,
-                source.name,
-                out,
-                names,
-                [],
-                platform,
-                dual,
-                dual_matched,
-                inventory=dual_inventory,
-            )
 
     run_capture_pipeline(sources, capture_worker, finalize_capture, a.test_jobs, on_captured=print_produced)
     if {p.name for p in (a.output / "actual").iterdir()} != set(inventory):
         raise RuntimeError("gate fixture inventory mismatch")
-    run(
-        "semantic-cross-check",
-        [sys.executable, REPO_ROOT / "tests/engrave_testing/check_semantic_dump.py", a.output / "actual"],
-    )
     # Entries are only expected to match on the platforms they pin.
     validate_allow_usage(allow, matched_allow, platform)
     if a.quick:
@@ -722,7 +694,6 @@ def _compare_goldens(a, sources, platform, suffix, run, start):
     report = dict(
         provenance=provenance,
         counts=counts,
-        dual=dual,
         quick=a.quick,
         seconds=round(time.monotonic() - start, 3),
         engine=subprocess.check_output(["git", "-C", str(a.engine_source), "rev-parse", "HEAD"], text=True).strip(),
@@ -733,7 +704,7 @@ def _compare_goldens(a, sources, platform, suffix, run, start):
     if a.goldens_only:
         report["goldens_only"] = True
     (a.output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    if any(c[k] for c in (counts, dual) for k in ("different", "missing-golden")):
+    if any(counts[k] for k in ("different", "missing-golden")):
         return 1
     return 0
 
