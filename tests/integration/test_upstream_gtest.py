@@ -22,7 +22,7 @@ from engrave_testing.paths import REPO_ROOT
 
 EXPECTED_SUITES = {
     "engraving_playback_tests": {"total": 94, "test_suites": 10},
-    "mpe_tests": {"total": 9, "test_suites": 3},
+    "mpe_tests": {"total": 10, "test_suites": 3},
 }
 ALLOWED_SKIPS: set[str] = set()
 ALLOWED_DISABLED = 0

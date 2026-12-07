@@ -67,6 +67,7 @@ void stable_sort_with_poll(loia::Vec<T> &items, Comp comp) {
     const loia::usize n = items.size();
     if (n <= 1) return;
     loia::Vec<T> scratch;
+    charge(n * sizeof(T));
     scratch.reserve(n);
     for (loia::usize width = 1; width < n; width *= 2) {
         scratch.clear();
@@ -501,7 +502,7 @@ bool sort_legacy_percussion_notes(loia::Vec<LegacyNote> &notes, const Chord &cho
             previous_tied = entry.pitch;
         }
     }
-    // Unison order is observable through NoteIdx. Use the reader's exact sort.
+    // Unison order is observable through NoteIdx. Both writer and reader (Chord::sort_notes) use stable sort.
     stable_sort_with_poll(notes, [](const LegacyNote &a, const LegacyNote &b) {
         poll();
         if (a.line != b.line) return a.line > b.line;

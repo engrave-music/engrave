@@ -43,7 +43,7 @@ private:
     io::NativeFileSystem *file_system() const { return &file_system_; }
 
     // optional preserves cached load failures (a cached nullopt is still a cache hit).
-    mutable loia::Array<loia::Optional<ArticulationsProfilePtr>, static_cast<size_t>(SoundCategory::LAST)> default_profiles_;
+    mutable loia::Array<loia::Optional<ArticulationsProfilePtr>, static_cast<loia::usize>(SoundCategory::LAST)> default_profiles_;
 
     io::NativeFileSystem &file_system_;
 };

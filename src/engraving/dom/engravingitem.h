@@ -898,7 +898,7 @@ struct Hash<mu::engraving::SnapNode> {
     using is_avalanching = void;
 
     [[nodiscard]] u64 operator()(const mu::engraving::SnapNode &node) const noexcept {
-        return hash_combine(hash_u64(reinterpret_cast<uintptr_t>(node.item)), hash_u64(node.seg_idx));
+        return hash_combine(hash_u64(reinterpret_cast<uptr>(node.item)), hash_u64(node.seg_idx));
     }
 };
 } // namespace loia

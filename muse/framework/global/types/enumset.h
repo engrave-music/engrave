@@ -2,6 +2,7 @@
 #pragma once
 
 #include <initializer_list>
+#include <stdexcept>
 
 #include <loia/bitset.h>
 #include <loia/types.h>
@@ -46,7 +47,7 @@ struct EnumSet {
 
     loia::usize size() const { return bits_.count(); }
 
-    void insert(E value) { bits_.set((static_cast<loia::usize>(value) + 1)); }
+    void insert(E value) { bits_.set(checked_index(value)); }
 
     template <class It>
     void insert(It first, It last) {
@@ -57,7 +58,7 @@ struct EnumSet {
 
     void emplace(E value) { insert(value); }
 
-    void erase(E value) { bits_.reset((static_cast<loia::usize>(value) + 1)); }
+    void erase(E value) { bits_.reset(checked_index(value)); }
 
     void clear() { bits_.reset(); }
 
@@ -81,6 +82,14 @@ struct EnumSet {
 
     bool operator==(const EnumSet &) const = default;
 private:
+    static loia::usize checked_index(E value) {
+        const auto i = static_cast<loia::usize>(value) + 1;
+        if (i >= N + 1) {
+            throw std::out_of_range("EnumSet index out of range");
+        }
+        return i;
+    }
+
     loia::BitSet<N + 1> bits_;
 };
 

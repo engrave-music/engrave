@@ -220,13 +220,14 @@ void XmlStreamReader::try_parse_entity(Xml *xml) {
         return;
     }
 
+    const loia::StrView dtd(node_value);
     const char *scan_pos = node_value;
     while (true) {
-        const auto pos = loia::StrView(scan_pos).find("ENTITY");
+        const auto pos = dtd.find("ENTITY", static_cast<loia::usize>(scan_pos - node_value));
         if (!pos) {
             break;
         }
-        const char *entity_pos = scan_pos + *pos;
+        const char *entity_pos = node_value + *pos;
 
         const char *cur = entity_pos + 6; // after "ENTITY"
 

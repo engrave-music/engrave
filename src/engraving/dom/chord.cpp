@@ -1847,7 +1847,7 @@ void Chord::request_show_stem_slash(bool show) {
 }
 
 void Chord::sort_notes() {
-    loia::sort(notes_.begin(), notes_.end(), [this](NoteId a, NoteId b) noexcept { return note_is_before(resolve(a), resolve(b)); });
+    loia::stable_sort(notes_.begin(), notes_.end(), [this](NoteId a, NoteId b) noexcept { return note_is_before(resolve(a), resolve(b)); });
 }
 
 //    Return next chord if all notes in this chord are tied to it.

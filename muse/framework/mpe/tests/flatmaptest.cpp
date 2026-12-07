@@ -136,6 +136,24 @@ TEST(MpeFlatMapTest, EnumSetMembershipAndOrder) {
     EXPECT_EQ(it, set.end());
 }
 
+TEST(MpeFlatMapTest, EnumSetBoundsChecked) {
+    enum class E : int { UNDEF = -1, A = 0, B = 1, C = 2 };
+    EnumSet<E, 3> set;
+    set.insert(E::UNDEF);
+    EXPECT_TRUE(set.contains(E::UNDEF));
+    set.erase(E::UNDEF);
+    EXPECT_FALSE(set.contains(E::UNDEF));
+
+    const auto below = static_cast<E>(-2);
+    const auto above = static_cast<E>(3);
+    EXPECT_FALSE(set.contains(below));
+    EXPECT_FALSE(set.contains(above));
+    EXPECT_THROW(set.insert(below), std::out_of_range);
+    EXPECT_THROW(set.erase(below), std::out_of_range);
+    EXPECT_THROW(set.insert(above), std::out_of_range);
+    EXPECT_THROW(set.erase(above), std::out_of_range);
+}
+
 TEST(MpeFlatMapTest, ProfileReplacementKeepsExistingAppliedPattern) {
     ArticulationsProfile profile;
     const auto make_pattern = [](duration_percentage_t factor) {

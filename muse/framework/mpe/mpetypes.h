@@ -187,8 +187,8 @@ constexpr inline pitch_level_t pitch_level_diff(const PitchClass f_class, const 
     return pitch_level(f_class, f_octave) - pitch_level(s_class, s_octave);
 }
 
-constexpr inline size_t pitch_steps_count(const pitch_level_t pitch_range) {
-    size_t range = pitch_range > 0 ? pitch_range : -pitch_range;
+constexpr inline loia::usize pitch_steps_count(const pitch_level_t pitch_range) {
+    loia::usize range = pitch_range > 0 ? pitch_range : -pitch_range;
     return range / ::muse::mpe::pitch_level_step;
 }
 
@@ -457,8 +457,8 @@ struct PitchPattern {
 
     PitchPattern() = default;
 
-    PitchPattern(size_t size, percentage_t step, pitch_level_t default_value) {
-        for (size_t i = 0; i < size; ++i) {
+    PitchPattern(loia::usize size, percentage_t step, pitch_level_t default_value) {
+        for (loia::usize i = 0; i < size; ++i) {
             pitch_offset_map.emplace(step * static_cast<int>(i), default_value);
         }
     }
@@ -479,8 +479,8 @@ struct ExpressionPattern {
 
     ExpressionPattern() = default;
 
-    ExpressionPattern(size_t size, percentage_t step, dynamic_level_t default_value) {
-        for (size_t i = 0; i < size; ++i) {
+    ExpressionPattern(loia::usize size, percentage_t step, dynamic_level_t default_value) {
+        for (loia::usize i = 0; i < size; ++i) {
             dynamic_offset_map.emplace(step * static_cast<int>(i), default_value);
         }
     }
@@ -658,7 +658,7 @@ private:
 
 //! Ascending ArticulationType determines precedence for averaging fallbacks, per-note emission, and articulation selection.
 struct ArticulationMap : public loia::FlatMap<ArticulationType, ArticulationAppliedData> {
-    static constexpr size_t expected_size = (::muse::mpe::hundred_percent / ::muse::mpe::ten_percent) + 1;
+    static constexpr loia::usize expected_size = (::muse::mpe::hundred_percent / ::muse::mpe::ten_percent) + 1;
 
     void update_occupied_range(const ArticulationType type, const duration_percentage_t input_occupied_from,
                                const duration_percentage_t input_occupied_to) {

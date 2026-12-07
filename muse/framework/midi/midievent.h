@@ -685,16 +685,16 @@ private:
 
     void assert_opcode([[maybe_unused]] std::initializer_list<Opcode> supported_opcodes) const { assert(is_opcode_in(supported_opcodes)); }
 
-    static uint32_t scale_up(uint32_t src_val, size_t src_bits, size_t dst_bits) {
+    static uint32_t scale_up(uint32_t src_val, loia::usize src_bits, loia::usize dst_bits) {
         // simple bit shift
-        size_t scale_bits = dst_bits - src_bits;
+        loia::usize scale_bits = dst_bits - src_bits;
         uint32_t bit_shifted_value = src_val << scale_bits;
         uint32_t src_center = static_cast<uint32_t>(2 ^ (src_bits - 1));
         if (src_val <= src_center) {
             return bit_shifted_value;
         }
         // expanded bit repeat scheme
-        size_t repeat_bits = src_bits - 1;
+        loia::usize repeat_bits = src_bits - 1;
         uint32_t repeat_mask = static_cast<uint32_t>((2 ^ repeat_bits) - 1);
         uint32_t repeat_value = src_val & repeat_mask;
         if (scale_bits > repeat_bits) {
@@ -709,8 +709,8 @@ private:
         return bit_shifted_value;
     }
 
-    static uint32_t scale_down(uint32_t src_val, size_t src_bits, size_t dst_bits) {
-        size_t scale_bits = (src_bits - dst_bits);
+    static uint32_t scale_down(uint32_t src_val, loia::usize src_bits, loia::usize dst_bits) {
+        loia::usize scale_bits = (src_bits - dst_bits);
         return src_val >> scale_bits;
     }
 

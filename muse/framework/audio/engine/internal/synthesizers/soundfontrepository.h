@@ -54,7 +54,7 @@ private:
 
     SoundFontsMap sound_fonts_;
 
-    size_t loading_sound_font_count_ = 0;
+    loia::usize loading_sound_font_count_ = 0;
     loia::UniqueFn<void() const> on_sound_fonts_changed_;
 };
 } // namespace muse::audio::synth

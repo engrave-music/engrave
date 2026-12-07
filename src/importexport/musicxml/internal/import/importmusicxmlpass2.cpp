@@ -2142,10 +2142,12 @@ static void cleanup_unterminated_tie(Tie *tie, const Score *score, bool fix_for_
 
 static bool is_likely_incorrect_part_name(const loia::String &part_name) {
     const auto text = part_name.view();
+    if (text.size() <= 1 || text.front() != 'P') {
+        return false;
+    }
     const auto sub = text.substr(1);
-    return text.size() > 1 && text.front() == 'P' && loia::all_of(sub.begin(), sub.end(), [](char c) noexcept {
-               return muse::text_ops::is_unicode_digit(static_cast<unsigned char>(c));
-           });
+    return loia::all_of(sub.begin(), sub.end(),
+                        [](char c) noexcept { return muse::text_ops::is_unicode_digit(static_cast<unsigned char>(c)); });
 }
 
 //---------------------------------------------------------

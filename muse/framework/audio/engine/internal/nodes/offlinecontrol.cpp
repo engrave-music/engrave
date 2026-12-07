@@ -22,6 +22,8 @@
 
 #include "offlinecontrol.h"
 
+#include <loia/types.h>
+
 #include "../dsp/audiomathutils.h"
 
 using namespace muse;
@@ -92,10 +94,10 @@ void OfflineControl::do_self_process(float *buffer, samples_t samples_per_channe
 
     const audioch_t channels_count = output_spec_.audio_channel_count;
 
-    for (size_t s = 0; s < samples_per_channel; ++s) {
-        const size_t frame_offset = s * channels_count;
-        for (size_t ch = 0; ch < channels_count; ++ch) {
-            const size_t idx = frame_offset + ch;
+    for (loia::usize s = 0; s < samples_per_channel; ++s) {
+        const loia::usize frame_offset = s * channels_count;
+        for (loia::usize ch = 0; ch < channels_count; ++ch) {
+            const loia::usize idx = frame_offset + ch;
             dsp::SmoothLinearValue<float> &gain = channel_gains_[ch];
             buffer[idx] = buffer[idx] * gain.get_value();
             gain.tick();
